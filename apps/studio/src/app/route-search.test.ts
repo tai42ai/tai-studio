@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { safeInternalPath } from './route-search';
+import { parseTags, safeInternalPath } from './route-search';
 
 describe('safeInternalPath', () => {
   it('passes unambiguous internal paths through unchanged', () => {
@@ -15,7 +15,7 @@ describe('safeInternalPath', () => {
       '/',
       '/tools',
       '/tools?tool=demo',
-      '/observability?tab=tracing&status=error',
+      '/observability?tab=tracing&outcome=error',
       '/plugins/acme/dashboard',
       '/settings#section',
       '/x/%2Fnot-a-separator', // a percent-encoded slash stays a path segment
@@ -68,5 +68,20 @@ describe('safeInternalPath', () => {
     for (const evil of ['evil.com', 'tools', ' /tools', '']) {
       expect(safeInternalPath(evil)).toBe('/');
     }
+  });
+});
+
+describe('parseTags', () => {
+  it('accepts a JSON string array', () => {
+    expect(parseTags('["x","y"]')).toEqual(['x', 'y']);
+  });
+
+  it('splits a comma-separated list and drops blanks', () => {
+    expect(parseTags(' a, ,b ')).toEqual(['a', 'b']);
+  });
+
+  it('is undefined when nothing remains', () => {
+    expect(parseTags(' , ')).toBeUndefined();
+    expect(parseTags(undefined)).toBeUndefined();
   });
 });

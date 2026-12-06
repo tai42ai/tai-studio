@@ -167,7 +167,7 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
       listRuns: vi.fn().mockResolvedValue({ items: [], page: 1, nextPage: null }),
     };
     const { navigate } = renderWithProviders(
-      <ObservabilityPage search={{ from: 'F', status: 'error' }} />,
+      <ObservabilityPage search={{ from: 'F', outcome: 'error' }} />,
       { client },
     );
 
@@ -175,7 +175,7 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
     expect(navigate).toHaveBeenCalledWith('observability', {
       tab: 'tracing',
       from: 'F',
-      status: 'error',
+      outcome: 'error',
     });
   });
 
@@ -185,7 +185,7 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
     };
     const { navigate } = renderWithProviders(
-      <ObservabilityPage search={{ from: 'F', minCost: 2 }} />,
+      <ObservabilityPage search={{ from: 'F', outcome: 'parked' }} />,
       { client },
     );
 
@@ -193,7 +193,7 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
     expect(navigate).toHaveBeenCalledWith('observability', {
       tab: 'tracing',
       from: 'F',
-      minCost: 2,
+      outcome: 'parked',
     });
   });
 });
@@ -203,7 +203,9 @@ describe('ObservabilityPage — tracing tab from the URL', () => {
     const listRuns = vi.fn().mockResolvedValue({ items: [], page: 1, nextPage: null });
     const client: StubApiClient = { listRuns };
     renderWithProviders(
-      <ObservabilityPage search={{ tab: 'tracing', status: 'success', minTokens: 10 }} />,
+      <ObservabilityPage
+        search={{ tab: 'tracing', from: '2026-01-01T00:00:00Z', outcome: 'success' }}
+      />,
       { client },
     );
 
@@ -211,6 +213,11 @@ describe('ObservabilityPage — tracing tab from the URL', () => {
       expect(listRuns).toHaveBeenCalled();
     });
     const params = listRuns.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(params).toMatchObject({ status: 'success', minTokens: 10, page: 1 });
+    expect(params).toEqual({
+      from: '2026-01-01T00:00:00Z',
+      to: undefined,
+      outcome: 'success',
+      page: 1,
+    });
   });
 });

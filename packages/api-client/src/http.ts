@@ -107,23 +107,20 @@ function retryAfterSeconds(header: string | null): number | undefined {
 }
 
 /**
- * Read the JSON body of a request response, applying the transport's error
- * policy: a non-2xx status throws (a 409 as `ApiConflictError` carrying the
- * parsed body, every other as `ApiError` with the server message/code and the
- * named `Retry-After` delay), a non-2xx whose recycle roll does not match its schema
- * throws `ApiSchemaError`, and a body that is not JSON throws `ApiSchemaError` on a
- * 2xx or `ApiError` otherwise. Returns the parsed payload only for a 2xx.
+ * Throw the error a non-2xx response stands for: a 409 as `ApiConflictError` carrying the
+ * parsed body, every other as `ApiError` with the server message/code and the named
+ * `Retry-After` delay; a failure body that is not JSON throws `ApiError` with the status
+ * text, and a recycle roll that does not match its schema throws `ApiSchemaError`.
  */
-async function readJsonPayload(
+async function throwResponseError(
   response: Response,
   path: string,
   retryAfter: number | undefined,
-): Promise<unknown> {
+): Promise<never> {
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
-    if (response.ok) throw new ApiSchemaError(path, 'response was not valid JSON');
     throw new ApiError(
       response.statusText || 'request failed',
       response.status,
@@ -131,18 +128,30 @@ async function readJsonPayload(
       retryAfter,
     );
   }
+  checkFailedReplyRoll(path, payload);
+  const { message, code } = extractError(payload);
+  const text = message ?? (response.statusText || 'request failed');
+  // The parsed body rides the error so a caller can key a follow-up on its structured
+  // fields (e.g. a reconcile refusal's `orphans`), never on the message prose.
+  if (response.status === 409) throw new ApiConflictError(text, payload);
+  throw new ApiError(text, response.status, code, retryAfter, payload);
+}
 
-  if (!response.ok) {
-    checkFailedReplyRoll(path, payload);
-    const { message, code } = extractError(payload);
-    const text = message ?? (response.statusText || 'request failed');
-    // The parsed body rides the error so a caller can key a follow-up on its structured
-    // fields (e.g. a reconcile refusal's `orphans`), never on the message prose.
-    if (response.status === 409) throw new ApiConflictError(text, payload);
-    throw new ApiError(text, response.status, code, retryAfter, payload);
+/**
+ * Read the JSON body of a 2xx request response; a non-2xx throws as
+ * {@link throwResponseError} says, and a 2xx body that is not JSON throws `ApiSchemaError`.
+ */
+async function readJsonPayload(
+  response: Response,
+  path: string,
+  retryAfter: number | undefined,
+): Promise<unknown> {
+  if (!response.ok) return throwResponseError(response, path, retryAfter);
+  try {
+    return await response.json();
+  } catch {
+    throw new ApiSchemaError(path, 'response was not valid JSON');
   }
-
-  return payload;
 }
 
 /** Unwrap the `{ data }` envelope and validate it against `schema`; a missing
@@ -216,7 +225,8 @@ export async function apiText(
  * Fetch a raw file download (the skeleton's backup export and observability
  * exports stream a document, NOT a `{ data }` envelope). Attaches the auth
  * header, serializes a JSON body when one is given (POST exports), and returns
- * the response as a `Blob`. Non-2xx throws loudly — no silent empty download.
+ * the response as a `Blob`. Non-2xx throws loudly with the server's failure text, as
+ * {@link throwResponseError} says — no silent empty download.
  */
 export async function apiDownload(
   config: ApiConfig,
@@ -237,7 +247,13 @@ export async function apiDownload(
   });
 
   if (response.status === 401) throw new ApiUnauthorizedError();
-  if (!response.ok) throw new ApiError(response.statusText || 'download failed', response.status);
+  if (!response.ok) {
+    await throwResponseError(
+      response,
+      path,
+      retryAfterSeconds(response.headers.get('Retry-After')),
+    );
+  }
   return response.blob();
 }
 

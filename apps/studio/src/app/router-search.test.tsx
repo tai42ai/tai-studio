@@ -39,45 +39,27 @@ describe('observability search parsing', () => {
 
   it('parses a tab + filters URL into the typed search', async () => {
     const search = await loadObservabilitySearch(
-      '/observability?tab=tracing&from=24h&to=2026-01-01T00:00:00Z&tags=a,b' +
-        '&status=error&minCost=1.5&maxTokens=1000&minLatencyMs=50' +
-        '&sort=cost&dir=asc&trace=t-123',
+      '/observability?tab=tracing&from=24h&to=2026-01-01T00:00:00Z&outcome=parked&trace=t-123',
     );
-    expect(search).toMatchObject({
+    expect(search).toEqual({
       tab: 'tracing',
       from: '24h',
       to: '2026-01-01T00:00:00Z',
-      tags: ['a', 'b'],
-      status: 'error',
-      minCost: 1.5,
-      maxTokens: 1000,
-      minLatencyMs: 50,
-      sort: 'cost',
-      dir: 'asc',
+      outcome: 'parked',
       trace: 't-123',
     });
   });
 
-  it('accepts tags as a JSON array', async () => {
-    const search = await loadObservabilitySearch('/observability?tags=["x","y"]');
-    expect(search.tags).toEqual(['x', 'y']);
-  });
-
-  it('drops garbage numerics and invalid enums without throwing', async () => {
-    const search = await loadObservabilitySearch(
-      '/observability?tab=bogus&status=maybe&minCost=abc&sort=nope&dir=sideways',
-    );
+  it('drops invalid enums without throwing', async () => {
+    const search = await loadObservabilitySearch('/observability?tab=bogus&outcome=maybe');
     expect(search.tab).toBeUndefined();
-    expect(search.status).toBeUndefined();
-    expect(search.minCost).toBeUndefined();
-    expect(search.sort).toBeUndefined();
-    expect(search.dir).toBeUndefined();
+    expect(search.outcome).toBeUndefined();
   });
 
   it('treats a bare /observability as valid empty search', async () => {
     const search = await loadObservabilitySearch('/observability');
     expect(search.tab).toBeUndefined();
-    expect(search.tags).toBeUndefined();
+    expect(search.outcome).toBeUndefined();
     expect(search.trace).toBeUndefined();
   });
 });

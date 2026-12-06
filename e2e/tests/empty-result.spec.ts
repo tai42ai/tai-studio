@@ -40,7 +40,7 @@ test.describe('the run panel', () => {
 });
 
 const TRACE_ID = 'trace-empty-output';
-const RUNS_PATH = '/api/observability/runs';
+const TRACES_PATH = '/api/observability/runs';
 
 /** A run whose one tool span ended without error and returned an empty object. */
 const TRACE = {
@@ -73,19 +73,10 @@ const TRACE = {
   ],
 } as const;
 
-/** Serve the monitoring reads the tracing tab draws, with {@link TRACE} as the one trace. */
+/** Serve the trace read the trace view draws, with {@link TRACE} as the one trace. */
 async function stubTrace(page: Page): Promise<void> {
   await seedCredential(page);
-  await stubRead(page, '/api/observability/capabilities', {
-    data: {
-      pageSizeMax: 100,
-      sortKeys: ['createdAt'],
-      incompatibleFilters: {},
-      metrics: { measures: ['count'], dimensions: [] },
-    },
-  });
-  await stubRead(page, RUNS_PATH, { data: { items: [], page: 1, nextPage: null } });
-  await stubRead(page, `${RUNS_PATH}/${TRACE_ID}/trace`, { data: TRACE });
+  await stubRead(page, `${TRACES_PATH}/${TRACE_ID}/trace`, { data: TRACE });
 }
 
 test('a tool span that ended with an empty output says the tool returned an empty result', async ({

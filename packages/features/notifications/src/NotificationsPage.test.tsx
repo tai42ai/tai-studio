@@ -394,7 +394,7 @@ describe('NotificationsPage', () => {
     expect(screen.queryByTestId('notifications-list')).not.toBeInTheDocument();
   });
 
-  it('a scoped projection shows the per-identity empty-state copy', async () => {
+  it("a person's empty page reads the one text of what they read", async () => {
     const client = stubClient(vi.fn().mockResolvedValue({ notifications: [] }));
     renderWithProviders(<NotificationsPage search={{}} />, {
       client,
@@ -402,15 +402,16 @@ describe('NotificationsPage', () => {
     });
 
     expect(
-      await screen.findByText('Notifications addressed to you appear here.'),
+      await screen.findByText(
+        'Notifications addressed to you, sent by your things or about them, appear here.',
+      ),
     ).toBeInTheDocument();
   });
 
-  it('a full projection shows the default empty-state copy (not the per-identity copy) once resolved', async () => {
-    // The default copy also renders while the projection is still LOADING, so drive
-    // `getMe` through a deferred and only assert AFTER resolving it to full — that
-    // barrier makes the assertion exercise the ready+full branch, and the negative
-    // (the per-identity copy is absent) fails if the ready/full logic were inverted.
+  it("an administrator's empty page also names the deployment's records once the role resolves", async () => {
+    // Drive `getMe` through a deferred and only assert AFTER resolving it to the
+    // administrator's projection, so the assertion exercises the ready+administrator
+    // branch, not the line shown while the projection loads.
     const client = stubClient(vi.fn().mockResolvedValue({ notifications: [] }));
     const deferred = deferredProjection();
     renderWithProviders(<NotificationsPage search={{}} />, {
@@ -423,11 +424,34 @@ describe('NotificationsPage', () => {
     });
 
     expect(
-      await screen.findByText('Messages recorded with no delivery channel will appear here.'),
+      await screen.findByText(
+        "Notifications addressed to you, sent by your things or about them, and the deployment's appear here.",
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Notifications addressed to you appear here.'),
+      screen.queryByText(
+        'Notifications addressed to you, sent by your things or about them, appear here.',
+      ),
     ).not.toBeInTheDocument();
+  });
+
+  it('names what a record is about in its meta row: a registered kind and name, or a run', async () => {
+    const client = stubClient(
+      vi.fn().mockResolvedValue({
+        notifications: [
+          { ...record, id: 'thing', about: { kind: 'preset', name: 'nightly-digest' } },
+          { ...record, id: 'run', about: { run: 'Zq3vK8mP2xL9wT4nR7bY1c' } },
+          { ...record, id: 'none', about: null },
+        ],
+      }),
+    );
+    renderWithProviders(<NotificationsPage search={{}} />, { client });
+
+    const metas = await screen.findAllByTestId('notification-meta');
+    expect(metas).toHaveLength(3);
+    expect(metas[0]).toHaveTextContent('About: preset nightly-digest');
+    expect(metas[1]).toHaveTextContent('About: run Zq3vK8mP2xL9wT4nR7bY1c');
+    expect(metas[2]).not.toHaveTextContent('About:');
   });
 
   it('surfaces a loud error state when the feed request rejects', async () => {

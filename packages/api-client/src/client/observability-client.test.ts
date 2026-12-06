@@ -2,7 +2,8 @@
  * Transport-level tests for the observability client methods:
  * `getObservabilityMetrics`, `listRuns` (the runs index), `getRunTrace`, and the `exportTrace` /
  * `exportRuns` DOWNLOADS — URL, HTTP method, the `{ data }` envelope unwrap, the
- * raw-`Blob` downloads with a LOUD error on a non-2xx (never a silent empty Blob),
+ * raw-`Blob` downloads with a LOUD error carrying the server's text on a non-2xx (never a
+ * silent empty Blob),
  * and the `RunsPageQuery` → query-string encoding: each filter, pagination and the
  * omission of unset keys. A fake `fetch`
  * records each request and returns a canned body.
@@ -308,5 +309,31 @@ describe('observability downloads', () => {
   it('exportRuns throws LOUDLY on a non-2xx (no silent empty Blob)', async () => {
     const { client } = harness(() => jsonResponse({ error: 'export failed' }, 500));
     await expect(client.exportRuns({ format: 'json' })).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("exportRuns past the server's bound carries the server's 413 text, not the status text", async () => {
+    const text = 'the export exceeds TAI_RUNS_EXPORT_MAX_ROWS (10000); narrow the filters';
+    const { client } = harness(
+      () =>
+        new Response(JSON.stringify({ error: text }), {
+          status: 413,
+          statusText: 'Payload Too Large',
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    await expect(client.exportRuns({ format: 'csv' })).rejects.toMatchObject({
+      message: text,
+      status: 413,
+    });
+  });
+
+  it('a download failure whose body is not JSON carries the status text', async () => {
+    const { client } = harness(
+      () => new Response('<html>bad gateway</html>', { status: 502, statusText: 'Bad Gateway' }),
+    );
+    await expect(client.exportTrace('trace_1')).rejects.toMatchObject({
+      message: 'Bad Gateway',
+      status: 502,
+    });
   });
 });

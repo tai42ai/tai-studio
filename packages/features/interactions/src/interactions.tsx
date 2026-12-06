@@ -20,11 +20,9 @@ import {
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
-  isFullProjection,
   PageHeader,
   Stack,
   useApi,
-  useCapabilities,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -44,7 +42,6 @@ import { INBOX_PAGE_SIZE, useInbox } from './use-inbox';
 export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const { state } = useCapabilities();
   const inbox = useInbox();
   const mutation = useMutation({
     mutationFn: (vars: { id: string; answer: unknown }) =>
@@ -76,9 +73,6 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
 
   const submittingId = mutation.isPending ? mutation.variables.id : undefined;
   const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError, mutation.error);
-  // The server list/stream are `audience`-filtered, so a scoped caller sees only the
-  // questions addressed to it; the empty-state copy reflects that per-identity feed.
-  const scoped = state.status === 'ready' && !isFullProjection(state.projection);
   // A read failure (stream OR list) that left nothing to show must not sit beside a
   // misleading "all caught up" empty state — the error alone speaks then.
   const readFailed = inbox.streamError !== null || inbox.loadError !== null;
@@ -88,14 +82,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
     body = <InboxLoading />;
   } else if (inbox.interactions.length === 0) {
     body = readFailed ? null : (
-      <EmptyState
-        title="No pending questions"
-        description={
-          scoped
-            ? 'Questions addressed to you appear here.'
-            : 'Questions that need your input will appear here.'
-        }
-      />
+      <EmptyState title="No pending questions" description="Questions you may see appear here." />
     );
   } else {
     body = (

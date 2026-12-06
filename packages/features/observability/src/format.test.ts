@@ -12,8 +12,6 @@ import {
   formatMetricValue,
   formatTimestamp,
   formatTokenCount,
-  previewTree,
-  previewValue,
 } from './format';
 
 describe('formatLatencyMs', () => {
@@ -96,52 +94,5 @@ describe('formatMetricValue', () => {
 
   it('falls back to a token count for an unknown metric', () => {
     expect(formatMetricValue('unknown', 1234)).toBe((1234).toLocaleString());
-  });
-});
-
-describe('previewValue', () => {
-  it('shows the placeholder for null and undefined', () => {
-    expect(previewValue(null)).toBe(EMPTY_PLACEHOLDER);
-    expect(previewValue(undefined)).toBe(EMPTY_PLACEHOLDER);
-  });
-
-  it('renders a short string verbatim and JSON-encodes non-strings', () => {
-    expect(previewValue('hello')).toBe('hello');
-    expect(previewValue({ a: 1 })).toBe('{"a":1}');
-    expect(previewValue(42)).toBe('42');
-  });
-
-  it('truncates a long value to 80 chars plus an ellipsis', () => {
-    const long = 'x'.repeat(200);
-    const out = previewValue(long);
-    expect(out).toBe(`${'x'.repeat(80)}…`);
-    expect(out).toHaveLength(81);
-  });
-
-  it('keeps a value exactly at the 80-char boundary intact', () => {
-    const exact = 'y'.repeat(80);
-    expect(previewValue(exact)).toBe(exact);
-  });
-});
-
-describe('previewTree', () => {
-  it('returns an object or array value as-is for exploring', () => {
-    const obj = { a: 1, b: { c: 2 } };
-    expect(previewTree(obj)).toBe(obj);
-    const arr = [1, 2, 3];
-    expect(previewTree(arr)).toBe(arr);
-  });
-
-  it('parses a string that is itself JSON so it too can be expanded', () => {
-    expect(previewTree('{"a":1}')).toEqual({ a: 1 });
-    expect(previewTree('[1,2]')).toEqual([1, 2]);
-  });
-
-  it('returns null for a plain scalar/string with no structure', () => {
-    expect(previewTree('hello')).toBeNull();
-    expect(previewTree('42')).toBeNull();
-    expect(previewTree(42)).toBeNull();
-    expect(previewTree(null)).toBeNull();
-    expect(previewTree(undefined)).toBeNull();
   });
 });

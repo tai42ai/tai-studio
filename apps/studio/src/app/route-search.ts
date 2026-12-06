@@ -79,16 +79,13 @@ export function parseObservabilitySearch(
     tab: parseEnum(search.tab, ['dashboard', 'tracing'] as const),
     from: typeof search.from === 'string' ? search.from : undefined,
     to: typeof search.to === 'string' ? search.to : undefined,
-    tags: parseTags(search.tags),
-    status: parseEnum(search.status, ['error', 'success'] as const),
-    minCost: parseNumber(search.minCost),
-    maxCost: parseNumber(search.maxCost),
-    minTokens: parseNumber(search.minTokens),
-    maxTokens: parseNumber(search.maxTokens),
-    minLatencyMs: parseNumber(search.minLatencyMs),
-    maxLatencyMs: parseNumber(search.maxLatencyMs),
-    sort: parseEnum(search.sort, ['createdAt', 'cost', 'latencyMs', 'totalTokens'] as const),
-    dir: parseEnum(search.dir, ['asc', 'desc'] as const),
+    outcome: parseEnum(search.outcome, [
+      'running',
+      'success',
+      'error',
+      'parked',
+      'aborted',
+    ] as const),
     trace: typeof search.trace === 'string' ? search.trace : undefined,
   };
 }

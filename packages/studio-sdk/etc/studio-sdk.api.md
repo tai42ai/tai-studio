@@ -2518,16 +2518,7 @@ export interface RouteSearchByToken {
         tab?: 'dashboard' | 'tracing';
         from?: string;
         to?: string;
-        tags?: string[];
-        status?: 'error' | 'success';
-        minCost?: number;
-        maxCost?: number;
-        minTokens?: number;
-        maxTokens?: number;
-        minLatencyMs?: number;
-        maxLatencyMs?: number;
-        sort?: 'createdAt' | 'cost' | 'latencyMs' | 'totalTokens';
-        dir?: 'asc' | 'desc';
+        outcome?: 'running' | 'success' | 'error' | 'parked' | 'aborted';
         trace?: string;
     };
     // (undocumented)

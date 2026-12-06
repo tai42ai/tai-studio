@@ -82,15 +82,9 @@
  *   - dashboard-by-model-unavailable — the same Dashboard with the by-model card in
  *                  its degraded state, via a forced `byModelAvailable:false` payload
  *                  the live backend never returns.
- *   - tracing-sort-guard — the Tracing tab under a cost sort with the filters that sort
- *                  cannot carry disabled, via a forced `GET /api/observability/capabilities`
- *                  payload: a backend that declares exclusions, held in this script. The live
- *                  demo backend declares no sort × filter exclusion, so it never disables a
- *                  filter; the runs list, the sort and the rows stay live.
- *   - tracing-link-not-served — the Tracing tab opened from a link whose cost sort the same
- *                  forced declaration excludes with its status filter: the not-served notice
- *                  with its "Sort newest first" button in place of the table, the filter bar
- *                  keeping the link's values. No runs read is sent for that link.
+ *   - tracing-runs — the Tracing tab over the runs index: the caller's own run read whole
+ *                  and another principal's run as its facts alone, via a forced `GET /api/runs`
+ *                  page (the demo backend dispatches no run into the index).
  *   - trace-llm-parts — the newest seeded trace's model-call span: its input and output
  *                  messages in the parts view (the user prompt, the assistant text and the
  *                  "finish: stop" footer).
@@ -209,7 +203,7 @@
  *   - scoped-interactions  — `/interactions` under the owned key: only the seeded
  *                  audience-addressed question (the stream is audience-filtered).
  *   - scoped-notifications — `/notifications` under the owned key: only the seeded
- *                  audience-addressed notification (the read door is audience-filtered).
+ *                  notification addressed to it (the read answers its own principal's records).
  *   - mint-claim-link      — the minted-key dialog's claim-link QR step (full key),
  *                  driven from the API-keys tab through the mint flow.
  *
@@ -503,38 +497,50 @@ const BY_MODEL_UNAVAILABLE_METRICS = {
   granularity: 'day',
 };
 
-// A forced served-capabilities payload for the sort-guard and not-served states: a
-// backend that declares exclusions (its metric sorts cannot carry the status / cost /
-// token / latency / version filters). The live demo backend combines every sort with
-// every filter, so it never declares an exclusion.
-const METRIC_FILTERS = [
-  'maxCost',
-  'maxLatencyMs',
-  'maxTokens',
-  'minCost',
-  'minLatencyMs',
-  'minTokens',
-  'status',
-  'version',
-];
-const EXCLUDING_CAPABILITIES = {
-  pageSizeMax: 100,
-  sortKeys: ['createdAt', 'cost', 'latencyMs', 'totalTokens'],
-  incompatibleFilters: {
-    cost: METRIC_FILTERS,
-    latencyMs: METRIC_FILTERS,
-    totalTokens: METRIC_FILTERS,
-  },
-  metrics: { measures: ['cost', 'count', 'latency', 'tokens'], dimensions: ['model'] },
+// A forced runs-index page for the Tracing tab: the caller's own run, read whole, and another
+// principal's run of a preset the caller reads, as its facts alone. The demo backend dispatches
+// no run into the index, so the page is fixed here.
+const RUNS_INDEX_PAGE = {
+  items: [
+    {
+      runId: 'Zq3vK8mP2xL9wT4nR7bY1c',
+      kind: 'tool',
+      door: 'api:tools',
+      principal: 'alice',
+      key: null,
+      tool: 'studio_demo_echo',
+      preset: null,
+      version: null,
+      outcome: 'success',
+      startedAt: '2026-08-01T09:12:00.000Z',
+      endedAt: '2026-08-01T09:12:00.240Z',
+      costUsd: 0.0123,
+      inputTokens: 400,
+      outputTokens: 112,
+      traceId: 'docs-demo-024',
+      session: null,
+      turn: null,
+      interactionId: null,
+      attempts: [{ outcome: 'success' }],
+      calls: [],
+      connections: [],
+      resumedInteractions: null,
+    },
+    {
+      kind: 'tool',
+      door: 'mcp',
+      preset: 'shared-digest',
+      outcome: 'error',
+      costUsd: 0.004,
+      inputTokens: 120,
+      outputTokens: null,
+      startedAt: '2026-08-01T09:10:00.000Z',
+      endedAt: '2026-08-01T09:10:00.050Z',
+    },
+  ],
+  page: 1,
+  nextPage: null,
 };
-
-/** Serve the declaration that excludes the metric filters under a metric sort. */
-async function forceExcludingCapabilities(page) {
-  await page.route(
-    (url) => url.pathname === '/api/observability/capabilities',
-    (route) => route.fulfill({ json: { data: EXCLUDING_CAPABILITIES } }),
-  );
-}
 
 // The newest seeded docs-demo trace: its model call records its prompt and answer in the
 // GenAI parts shape, its `summarise` step references that answer, and its `follow_up` step
@@ -586,7 +592,7 @@ function pendingSavesPage(status) {
   const failed = {
     id: '41',
     status: 'failed',
-    run_id: '7c2e9a1f-4b6d-4e0a-9f3b-5c8d1e2a7b40',
+    run_id: 'Zq3vK8mP2xL9wT4nR7bY1c',
     states: ['notes'],
     subjects: [{ state: 'notes', subject: PENDING_SAVES_SUBJECT }],
     calls: [{ kind: 'tool', target: 'studio_demo_echo' }],
@@ -600,7 +606,7 @@ function pendingSavesPage(status) {
   const held = {
     id: '42',
     status: 'pending',
-    run_id: '0b8d3f6a-2c1e-4a7b-8e9f-0a1b2c3d4e5f',
+    run_id: 'Hf6tN2qW8eR4yU1iO9pA3s',
     states: ['notes'],
     subjects: [{ state: 'notes', subject: PENDING_SAVES_SUBJECT }],
     calls: [],
@@ -2151,53 +2157,16 @@ const AUTHED_PAGES = [
     },
   },
   {
-    name: 'tracing-sort-guard',
-    path: '/observability?tab=tracing&sort=cost&dir=desc',
-    // A seeded run row: the runs list is the live demo backend's, under the live cost sort.
-    wait: '[data-testid^="run-row-docs-demo-"]',
-    // Force the served capabilities to a declaration the live demo backend never makes
-    // (a backend that declares exclusions), so the filters a cost sort cannot carry render
-    // disabled. Matched on the pathname, registered before navigation.
-    setup: forceExcludingCapabilities,
-    // The guard is the shot: refuse to capture unless the excluded filters are disabled.
-    action: async (page) => {
-      for (const label of ['Min cost', 'Max latency (ms)']) {
-        await page
-          .getByLabel(label)
-          .and(page.locator(':disabled'))
-          .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT })
-          .catch((error) => {
-            throw new Error(
-              `tracing-sort-guard: the "${label}" filter is not disabled under the cost sort — refusing to ship a wrong screenshot`,
-              { cause: error },
-            );
-          });
-      }
-    },
-  },
-  {
-    name: 'tracing-link-not-served',
-    path: '/observability?tab=tracing&sort=cost&dir=desc&status=error',
-    wait: '[data-testid="observability-read-not-served"]',
-    // The same forced declaration: a cost sort cannot carry the status filter the link sets.
-    setup: forceExcludingCapabilities,
-    // The notice is the shot: refuse to capture unless it names the sort and offers the way out.
-    action: async (page) => {
-      const notice = page.getByTestId('observability-read-not-served');
-      const expected = [
-        notice.getByText(
-          'The monitoring backend does not sort runs by Cost with the filters in this link.',
-        ),
-        notice.getByRole('button', { name: 'Sort newest first' }),
-      ];
-      for (const locator of expected) {
-        await locator.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT }).catch((error) => {
-          throw new Error(
-            'tracing-link-not-served: the not-served notice does not show its message and its "Sort newest first" button — refusing to ship a wrong screenshot',
-            { cause: error },
-          );
-        });
-      }
+    name: 'tracing-runs',
+    path: '/observability?tab=tracing',
+    wait: '[data-testid="run-row-facts"]',
+    // The forced runs-index page above, registered before navigation and matched on the
+    // pathname (the read carries its window and filters in the query string).
+    setup: async (page) => {
+      await page.route(
+        (url) => url.pathname === '/api/runs',
+        (route) => route.fulfill({ json: { data: RUNS_INDEX_PAGE } }),
+      );
     },
   },
   {
@@ -2768,8 +2737,8 @@ const AUTHED_PAGES = [
     wait: 'text=Approve the staging deploy',
   },
   {
-    // The scoped notifications inbox: the read door is audience-filtered to the owned
-    // identity, so only the seeded audience-addressed notification renders. Waits on
+    // The scoped notifications inbox: the read answers the owned key the records of its
+    // own principal, so only the seeded notification addressed to it renders. Waits on
     // that notification's message (seeded by docs-screenshots.sh).
     //
     // Nondeterministic: the row renders its `created_at`, which the sink stamps

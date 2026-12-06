@@ -39,7 +39,7 @@ describe('InteractionsPage — inbox lifecycle', () => {
     expect(screen.queryByTestId('interactions-loading')).not.toBeInTheDocument();
   });
 
-  it('a scoped projection shows the per-identity empty-state copy', async () => {
+  it('a scoped projection reads the one empty-state text of what the server returns', async () => {
     const channel = makeChannel();
     const client = stubClient({ channel });
     renderWithProviders(<InteractionsPage search={{}} />, {
@@ -48,14 +48,10 @@ describe('InteractionsPage — inbox lifecycle', () => {
     });
     await settle();
 
-    expect(await screen.findByText('Questions addressed to you appear here.')).toBeInTheDocument();
+    expect(await screen.findByText('Questions you may see appear here.')).toBeInTheDocument();
   });
 
-  it('a full projection shows the default empty-state copy (not the per-identity copy) once resolved', async () => {
-    // The default copy also renders while the projection is still LOADING, so drive
-    // `getMe` through a deferred and only assert AFTER resolving it to full — that
-    // barrier makes the assertion exercise the ready+full branch, and the negative
-    // (the per-identity copy is absent) fails if the ready/full logic were inverted.
+  it('a full projection reads the same empty-state text once resolved', async () => {
     const channel = makeChannel();
     const client = stubClient({ channel });
     const deferred = deferredProjection();
@@ -69,10 +65,7 @@ describe('InteractionsPage — inbox lifecycle', () => {
       deferred.resolve(fullProjection());
     });
 
-    expect(
-      await screen.findByText('Questions that need your input will appear here.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Questions addressed to you appear here.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Questions you may see appear here.')).toBeInTheDocument();
   });
 
   it('adds a card when an interaction.add frame arrives', async () => {

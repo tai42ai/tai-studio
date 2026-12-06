@@ -3,22 +3,19 @@
  * seeded neutral demo backend (`e2e/docs-demo/monitoring-plugin`, loaded by
  * `boot/manifest.yml`).
  *
- * Two kinds of leg:
- * - live — no `page.route` on the monitoring reads: the served capabilities are the
- *   demo reader's own declaration (every sort combines with every filter), the runs
- *   list is the seeded dataset, and a span's Resolved toggle goes through the real
- *   resolved route — the newest seeded trace's `summarise` step resolves to the seeded
- *   answer and its `follow_up` step references a record the backend does not hold
- *   (the 502 panel). These need the seeded backend this suite boots, so a target run
- *   skips them.
- * - forced — the monitoring reads are fulfilled via `page.route` with fixed payloads,
- *   for the states the seeded backend does not produce: a declared sort × filter
- *   exclusion (a backend that declares exclusions, held in this spec), a link whose
- *   sort the backend does not serve (the not-served notice, with no runs read sent),
- *   a too-broad answer to a sort-header click (the notice and the focused time range),
- *   a trace whose first ERROR span is auto-selected, the waterfall and its span
- *   filter, the summary bar, the by-model card's unavailable state, and by-model
- *   captions wider than a phone's screen.
+ * Three kinds of leg:
+ * - live — the trace view's `404` for a trace the caller does not read, printed as the
+ *   server words it.
+ * - seeded — a span's Resolved toggle goes through the real resolved route: the newest
+ *   seeded trace's `summarise` step resolves to the seeded answer and its `follow_up` step
+ *   references a record the backend does not hold (the 502 panel). These need the seeded
+ *   backend this suite boots, so a target run skips them.
+ * - forced — the runs index and the monitoring reads are fulfilled via `page.route` with
+ *   fixed payloads, for what the boot does not hold: the tab's scope (the caller's own row
+ *   whole, another principal's as its facts, no drill-in on a facts row), the empty page's
+ *   text, the export's filters and the server's `413` text, a trace whose first ERROR span
+ *   is auto-selected, the waterfall and its span filter, the summary bar, the by-model
+ *   card's unavailable state, and by-model captions wider than a phone's screen.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
@@ -28,71 +25,52 @@ import { seedCredential } from './helpers';
 
 needs();
 
-const RUNS_PATH = '/api/observability/runs';
+const RUNS_PATH = '/api/runs';
+const RUNS_EXPORT_PATH = '/api/runs/export';
+const TRACES_PATH = '/api/observability/runs';
 const METRICS_PATH = '/api/observability/metrics';
-const CAPABILITIES_PATH = '/api/observability/capabilities';
 const TRACE_ID = 'trace-with-error';
 
-/** Two runs: a clean success, and one in error status with no cost/latency/tokens. */
-const RUNS_PAGE = {
-  items: [
-    {
-      id: 'run-ok',
-      traceId: TRACE_ID,
-      createdAt: '2026-08-01T00:00:00.000Z',
-      tags: ['prod'],
-      status: 'success',
-      cost: 0.0123,
-      latencyMs: 240,
-      totalTokens: 512,
-      inputPreview: 'hello',
-      outputPreview: 'world',
-    },
-    {
-      id: 'run-degraded',
-      traceId: 'trace-missing',
-      createdAt: '2026-08-01T00:01:00.000Z',
-      tags: [],
-      status: 'error',
-      cost: null,
-      latencyMs: null,
-      totalTokens: null,
-      inputPreview: 'x',
-      outputPreview: 'y',
-    },
-  ],
-  page: 1,
-  nextPage: null,
+/** The caller's own run, read whole, with a trace to open. */
+const OWN_RUN = {
+  runId: 'Zq3vK8mP2xL9wT4nR7bY1c',
+  kind: 'tool',
+  door: 'api:tools',
+  principal: 'alice',
+  key: 'key-owned',
+  tool: 'summarize',
+  preset: null,
+  version: null,
+  outcome: 'success',
+  startedAt: '2026-08-01T00:00:00.000Z',
+  endedAt: '2026-08-01T00:00:00.240Z',
+  costUsd: 0.0123,
+  inputTokens: 400,
+  outputTokens: 112,
+  traceId: TRACE_ID,
+  session: null,
+  turn: null,
+  interactionId: null,
+  attempts: [{ outcome: 'success' }],
+  calls: [],
+  connections: [],
+  resumedInteractions: null,
 };
 
-/** The four run-list sorts and the metric filters, as the capabilities read names them. */
-const SORT_KEYS = ['createdAt', 'cost', 'latencyMs', 'totalTokens'] as const;
-const METRIC_FILTERS = [
-  'maxCost',
-  'maxLatencyMs',
-  'maxTokens',
-  'minCost',
-  'minLatencyMs',
-  'minTokens',
-  'status',
-  'version',
-] as const;
-
-/**
- * A backend that declares exclusions: its metric sorts cannot carry the status / cost /
- * token / latency / version filters, so the guard legs react to a declared sort × filter
- * exclusion.
- */
-const CAPABILITIES = {
-  pageSizeMax: 100,
-  sortKeys: SORT_KEYS,
-  incompatibleFilters: {
-    cost: METRIC_FILTERS,
-    latencyMs: METRIC_FILTERS,
-    totalTokens: METRIC_FILTERS,
-  },
-  metrics: { measures: ['cost', 'count', 'latency', 'tokens'], dimensions: ['model'] },
+/** Another principal's run of a preset the caller reads: its facts alone. */
+const FACTS_RUN = {
+  kind: 'tool',
+  door: 'mcp',
+  preset: 'shared-digest',
+  outcome: 'error',
+  costUsd: null,
+  inputTokens: null,
+  outputTokens: null,
+  startedAt: '2026-08-01T00:01:00.000Z',
+  endedAt: '2026-08-01T00:01:00.050Z',
 };
+
+const RUNS_PAGE = { items: [OWN_RUN, FACTS_RUN], page: 1, nextPage: null };
 
 /** A three-span trace whose ERROR span is NOT the first root — proves first-error select. */
 const TRACE = {
@@ -187,7 +165,7 @@ const METRICS = {
   granularity: 'day',
 };
 
-/** Stub the monitoring read endpoints before the SPA boots. */
+/** Stub the runs index and the monitoring read endpoints before the SPA boots. */
 async function stubObservability(page: Page): Promise<void> {
   await seedCredential(page);
   await page.route(
@@ -197,29 +175,36 @@ async function stubObservability(page: Page): Promise<void> {
     },
   );
   await page.route(
-    (url) => url.pathname === CAPABILITIES_PATH,
-    async (route) => {
-      await route.fulfill({ json: { data: CAPABILITIES } });
-    },
-  );
-  await page.route(
     (url) => url.pathname === RUNS_PATH,
     async (route) => {
       await route.fulfill({ json: { data: RUNS_PAGE } });
     },
   );
   await page.route(
-    (url) => url.pathname === `${RUNS_PATH}/${TRACE_ID}/trace`,
+    (url) => url.pathname === `${TRACES_PATH}/${TRACE_ID}/trace`,
     async (route) => {
       await route.fulfill({ json: { data: TRACE } });
     },
   );
 }
 
-test('a range preset writes the relative window to the URL and the picker reflects it', async ({
+/** Collect every runs-index read the page sends. */
+function recordRunsReads(page: Page): URL[] {
+  const reads: URL[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === RUNS_PATH) reads.push(url);
+  });
+  return reads;
+}
+
+const DAY_MS = 86_400_000;
+
+test('a range preset writes the relative window to the URL and reads the index from an instant', async ({
   page,
 }) => {
   await stubObservability(page);
+  const reads = recordRunsReads(page);
   await page.goto('/observability?tab=tracing');
 
   const picker = page.getByRole('group', { name: 'Run time range' });
@@ -233,166 +218,86 @@ test('a range preset writes the relative window to the URL and the picker reflec
     'true',
   );
   await expect(picker.getByRole('status')).toContainText('Last 7 days');
+  // The index reads instants only: the token reaches it as the instant seven days back.
+  await expect
+    .poll(() =>
+      reads.some((read) => {
+        const from = Date.parse(read.searchParams.get('from') ?? '');
+        return Math.abs(Date.now() - 7 * DAY_MS - from) < DAY_MS / 24;
+      }),
+    )
+    .toBe(true);
 });
-
-test('the served capabilities disable the filters a sort cannot carry, and the sort a filter excludes', async ({
-  page,
-}) => {
-  await stubObservability(page);
-
-  // The tracing tab reads the backend's served capabilities.
-  const capabilitiesRead = page.waitForRequest((request) =>
-    request.url().includes(CAPABILITIES_PATH),
-  );
-  await page.goto('/observability?tab=tracing&sort=cost&dir=desc');
-  await capabilitiesRead;
-  // A cost sort → the filters it cannot carry are disabled; tags stay legal.
-  await expect(page.getByLabel('Min cost')).toBeDisabled();
-  await expect(page.getByLabel('Max latency (ms)')).toBeDisabled();
-  await expect(page.getByLabel('Tags (comma-separated)')).toBeEnabled();
-
-  // The mirror guard: a status filter set → the Cost sort header cannot be chosen.
-  await page.goto('/observability?tab=tracing&status=error');
-  const costHeader = page.getByRole('button', { name: 'Cost', exact: true });
-  await expect(costHeader).toBeVisible();
-  await expect(costHeader).toBeDisabled();
-  // The time sort combines with every filter — the When header stays available.
-  await expect(page.getByRole('button', { name: 'When', exact: true })).toBeEnabled();
-});
-
-/** Collect every runs-list request the page sends. */
-function recordRunsReads(page: Page): URL[] {
-  const reads: URL[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.pathname === RUNS_PATH) reads.push(url);
-  });
-  return reads;
-}
-
-test('a hand-built sort and filter URL the declaration excludes shows the not-served notice', async ({
-  page,
-}) => {
-  await stubObservability(page);
-  const runsReads = recordRunsReads(page);
-  const capabilitiesRead = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === CAPABILITIES_PATH,
-  );
-  await page.goto('/observability?tab=tracing&sort=cost&dir=desc&status=error');
-  await capabilitiesRead;
-
-  // The link is shown as it is: the URL keeps its sort and the notice names why.
-  const notice = page.getByTestId('observability-read-not-served');
-  await expect(notice).toHaveAttribute('role', 'alert');
-  await expect(notice).toContainText('This request is not served by the monitoring backend');
-  await expect(notice).toContainText(
-    'The monitoring backend does not sort runs by Cost with the filters in this link.',
-  );
-  await expect(page).toHaveURL(/sort=cost/);
-  await expect(page).toHaveURL(/dir=desc/);
-  await expect(page.getByRole('button', { name: 'Refresh' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
-  expect(runsReads).toEqual([]);
-
-  // "Sort newest first" drops the sort and its direction, keeps the filter, and loads.
-  await notice.getByRole('button', { name: 'Sort newest first' }).click();
-  await page.waitForURL(/status=error/);
-  await expect(page).not.toHaveURL(/sort=/);
-  await expect(page).not.toHaveURL(/dir=/);
-  await expect(page.getByTestId('run-row-run-ok')).toBeVisible();
-  expect(runsReads.length).toBeGreaterThan(0);
-  for (const read of runsReads) {
-    expect(read.searchParams.get('status')).toBe('error');
-    expect(read.searchParams.has('sort')).toBe(false);
-  }
-});
-
-test('a link whose sort the backend does not list shows the not-served notice', async ({
-  page,
-}) => {
-  await stubObservability(page);
-  // Registered after the shared stub, so this declaration answers the capabilities read.
-  await page.route(
-    (url) => url.pathname === CAPABILITIES_PATH,
-    async (route) => {
-      await route.fulfill({
-        json: {
-          data: {
-            ...CAPABILITIES,
-            sortKeys: SORT_KEYS.filter((key) => key !== 'cost'),
-            incompatibleFilters: {},
-          },
-        },
-      });
-    },
-  );
-  const runsReads = recordRunsReads(page);
-  await page.goto('/observability?tab=tracing&sort=cost');
-
-  const notice = page.getByTestId('observability-read-not-served');
-  await expect(notice).toContainText('The monitoring backend does not sort runs by Cost.');
-  await expect(page.getByRole('button', { name: 'Refresh' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
-  expect(runsReads).toEqual([]);
-
-  await notice.getByRole('button', { name: 'Sort newest first' }).click();
-  await expect(page.getByTestId('run-row-run-ok')).toBeVisible();
-  await expect(page).not.toHaveURL(/sort=/);
-});
-
-/** The backend's guidance for a ranked read over too many runs in the time range. */
-const TOO_BROAD_MESSAGE =
-  'This list reads at most 2,000 runs in the time range to rank by latency, and this range holds more. Narrow the time range or add filters.';
 
 for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`a too-broad sort-header click (${scheme})`, () => {
+  test.describe(`the tab's scope (${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
-    test('shows the too-broad notice and moves focus to the pressed range chip', async ({
+    test("shows the caller's own row whole and another principal's as its facts, with no drill-in on it", async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await stubObservability(page);
-      // A backend that combines every sort with every filter, ranking over a bounded walk.
-      await page.route(
-        (url) => url.pathname === CAPABILITIES_PATH,
-        async (route) => {
-          await route.fulfill({ json: { data: { ...CAPABILITIES, incompatibleFilters: {} } } });
-        },
-      );
-      await page.route(
-        (url) => url.pathname === RUNS_PATH && url.searchParams.get('sort') === 'latencyMs',
-        async (route) => {
-          await route.fulfill({
-            status: 400,
-            json: { error: TOO_BROAD_MESSAGE, code: 'monitoring-read-too-broad' },
-          });
-        },
-      );
       await page.goto('/observability?tab=tracing');
-      await expect(page.getByTestId('run-row-run-ok')).toBeVisible();
-      const theme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-      expect(theme).toBe(scheme);
 
-      await page.getByRole('button', { name: 'Latency', exact: true }).click();
+      const own = page.getByTestId(`run-row-${OWN_RUN.runId}`);
+      await expect(own).toBeVisible();
+      for (const text of ['alice', 'key-owned', 'summarize', 'api:tools', 'success']) {
+        await expect(own).toContainText(text);
+      }
+      const facts = page.getByTestId('run-row-facts');
+      await expect(facts).toContainText('shared-digest');
+      await expect(facts).toContainText('error');
+      await expect(facts).not.toContainText('alice');
+      await expect(facts).not.toHaveAttribute('tabindex');
 
-      const notice = page.getByTestId('observability-read-too-broad');
-      await expect(notice).toHaveAttribute('role', 'alert');
-      await expect(notice).toContainText(TOO_BROAD_MESSAGE);
-      const chip = page
-        .getByRole('group', { name: 'Run time range' })
-        .getByRole('button', { name: 'Last 30 days' });
-      await expect(chip).toHaveAttribute('aria-pressed', 'true');
-      await expect(chip).toBeFocused();
+      await facts.click();
+      await expect(page).not.toHaveURL(/trace=/);
 
-      const results = await new AxeBuilder({ page })
-        .include('[data-testid="observability-read-too-broad"]')
-        .include('[role="group"][aria-label="Run time range"]')
-        .analyze();
+      const results = await new AxeBuilder({ page }).include('table').analyze();
       expect(results.violations).toEqual([]);
     });
   });
 }
+
+test('an empty page reads "No runs you may read."', async ({ page }) => {
+  await stubObservability(page);
+  await page.route(
+    (url) => url.pathname === RUNS_PATH,
+    async (route) => {
+      await route.fulfill({ json: { data: { items: [], page: 1, nextPage: null } } });
+    },
+  );
+  await page.goto('/observability?tab=tracing&outcome=aborted');
+
+  await expect(page.getByText('No runs you may read.')).toBeVisible();
+});
+
+test("Export downloads the same filters and a refused export shows the server's 413 text", async ({
+  page,
+}) => {
+  const text = 'the export exceeds TAI_RUNS_EXPORT_MAX_ROWS (10000); narrow the filters';
+  await stubObservability(page);
+  const exports: URL[] = [];
+  await page.route(
+    (url) => url.pathname === RUNS_EXPORT_PATH,
+    async (route) => {
+      exports.push(new URL(route.request().url()));
+      await route.fulfill({ status: 413, json: { error: text } });
+    },
+  );
+  await page.goto('/observability?tab=tracing&from=2026-07-01T00:00:00.000Z&outcome=error');
+  await expect(page.getByTestId(`run-row-${OWN_RUN.runId}`)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+
+  await expect(page.getByText(text)).toBeVisible();
+  expect(exports).toHaveLength(1);
+  const [read] = exports;
+  expect(read?.searchParams.get('from')).toBe('2026-07-01T00:00:00.000Z');
+  expect(read?.searchParams.get('outcome')).toBe('error');
+  expect(read?.searchParams.get('format')).toBe('csv');
+});
 
 test('opening a run drills into the two-pane trace with the first ERROR span auto-selected', async ({
   page,
@@ -400,7 +305,7 @@ test('opening a run drills into the two-pane trace with the first ERROR span aut
   await stubObservability(page);
   await page.goto('/observability?tab=tracing');
 
-  await page.getByTestId('run-row-run-ok').click();
+  await page.getByTestId(`run-row-${OWN_RUN.runId}`).click();
   await page.waitForURL(new RegExp(`trace=${TRACE_ID}`));
 
   // Summary bar totals: overall status error (an error span exists), span count 3.
@@ -434,6 +339,22 @@ test('opening a run drills into the two-pane trace with the first ERROR span aut
   await page.getByRole('textbox', { name: 'Filter spans' }).fill('generation');
   await expect(page.locator('[data-testid="waterfall-row"][data-span-id="gen"]')).toBeVisible();
   await expect(page.locator('[data-testid="waterfall-row"][data-span-id="err"]')).toHaveCount(0);
+});
+
+test("the trace view prints the server's 404 for a trace the caller does not read", async ({
+  page,
+}) => {
+  await seedCredential(page);
+  const traceId = 'not-a-trace-of-yours';
+  const read = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === `${TRACES_PATH}/${traceId}/trace`,
+  );
+  await page.goto(`/observability?tab=tracing&trace=${traceId}`);
+
+  expect((await read).status()).toBe(404);
+  await expect(page.getByText('Trace not available')).toBeVisible();
+  await expect(page.getByText(`trace ${traceId} is not yours or does not exist`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 });
 
 test('the by-model card shows the unavailable notice, not empty bars, when byModelAvailable is false', async ({
@@ -526,49 +447,12 @@ const MISSING_OBSERVATION_ID = 'docs-demo-not-recorded';
 /** The generation answer the `summarise` reference points at, as the seed records it. */
 const SEEDED_ANSWER =
   'The outage began at 09:12 when the cache tier stopped answering; service recovered at 09:40.';
-/** The tag every seeded trace carries. The runs list is narrowed to it because the other
- * suites' tool runs record into the same backend. */
-const SEEDED_TAG = 'docs-demo';
-
 function resolvedPath(spanId: string): string {
-  return `${RUNS_PATH}/${SEEDED_TRACE_ID}/spans/${spanId}/resolved`;
+  return `${TRACES_PATH}/${SEEDED_TRACE_ID}/spans/${spanId}/resolved`;
 }
 
 test.describe('over the seeded monitoring backend', () => {
   needs('setting:monitoring-seed');
-
-  test('the served capabilities turn every served key into a sort and keep every filter under a sort', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    const capabilitiesRead = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === CAPABILITIES_PATH,
-    );
-    await page.goto(`/observability?tab=tracing&tags=${SEEDED_TAG}&sort=cost&dir=desc`);
-
-    // The backend's own declaration: the four run-list sorts, no sort × filter exclusion.
-    const response = await capabilitiesRead;
-    expect(response.status()).toBe(200);
-    const served = ((await response.json()) as { data: Record<string, unknown> }).data;
-    expect([...(served.sortKeys as string[])].sort()).toEqual([
-      'cost',
-      'createdAt',
-      'latencyMs',
-      'totalTokens',
-    ]);
-    expect(served.incompatibleFilters).toEqual({});
-
-    // The seeded runs are listed by the real list read, under the cost sort.
-    await expect(page.getByTestId(`run-row-${SEEDED_TRACE_ID}`)).toBeVisible();
-    for (const header of ['When', 'Cost', 'Latency', 'Tokens']) {
-      await expect(page.getByRole('button', { name: header, exact: true })).toBeEnabled();
-    }
-    // A sort the backend combines with every filter leaves every filter usable.
-    for (const label of ['Min cost', 'Max latency (ms)', 'Min tokens', 'Tags (comma-separated)']) {
-      await expect(page.getByLabel(label)).toBeEnabled();
-    }
-    await expect(page).toHaveURL(/sort=cost/);
-  });
 
   test('a recorded reference opens resolved through the real resolved route', async ({ page }) => {
     await seedCredential(page);

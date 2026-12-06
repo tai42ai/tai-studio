@@ -5,12 +5,12 @@
  * the runs tab, the empty/loading states, and the 501 and loud-error paths.
  */
 import { ApiError, type DashboardMetrics } from '@tai42/api-client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StatsTab } from './StatsTab';
-import { renderWithLiveUrl, renderWithProviders, type StubApiClient } from './test-utils';
+import { renderWithProviders, type StubApiClient } from './test-utils';
 
 function metricsFixture(overrides: Partial<DashboardMetrics> = {}): DashboardMetrics {
   return {
@@ -143,12 +143,12 @@ describe('StatsTab', () => {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
     };
     const { navigate } = renderWithProviders(
-      <StatsTab search={{ tab: 'dashboard', status: 'error' }} />,
+      <StatsTab search={{ tab: 'dashboard', outcome: 'error' }} />,
       { client },
     );
 
     await user.click(screen.getByRole('button', { name: 'View runs' }));
-    expect(navigate).toHaveBeenCalledWith('observability', { tab: 'tracing', status: 'error' });
+    expect(navigate).toHaveBeenCalledWith('observability', { tab: 'tracing', outcome: 'error' });
   });
 
   it('shows empty states when there is no time-series or per-model data', async () => {
@@ -170,88 +170,6 @@ describe('StatsTab', () => {
     renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
 
     expect(await screen.findByTestId('observability-read-not-supported')).toBeInTheDocument();
-  });
-
-  it('renders the backend guidance inline on a too-broad 400 — never the marketplace pitch', async () => {
-    const client: StubApiClient = {
-      getObservabilityMetrics: vi
-        .fn()
-        .mockRejectedValue(
-          new ApiError('Narrow the time range to under 30 days.', 400, 'monitoring-read-too-broad'),
-        ),
-    };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
-
-    const notice = await screen.findByTestId('observability-read-too-broad');
-    expect(notice).toHaveTextContent('Narrow the time range to under 30 days.');
-    expect(screen.queryByTestId('observability-read-not-supported')).not.toBeInTheDocument();
-    // The range picker stays on screen so the reader can narrow and retry.
-    expect(screen.getByLabelText('Metrics time range')).toBeInTheDocument();
-  });
-
-  it('moves focus to the pressed range chip when a range change reads too broad', async () => {
-    const user = userEvent.setup();
-    let rejectWide: (error: unknown) => void = () => {
-      throw new Error('the wide read was never sent');
-    };
-    const getObservabilityMetrics = vi.fn((query?: { from?: string }) =>
-      query?.from === '90d'
-        ? new Promise<DashboardMetrics>((_resolve, reject) => {
-            rejectWide = reject;
-          })
-        : Promise.resolve(metricsFixture()),
-    );
-    renderWithLiveUrl<'observability'>((search) => <StatsTab search={search} />, {
-      client: { getObservabilityMetrics },
-      initialSearch: { tab: 'dashboard' },
-    });
-
-    await screen.findByText('Total runs');
-    await user.click(screen.getByRole('button', { name: 'Last 90 days' }));
-    // The picker is disabled while the read is in flight, so focus leaves it.
-    await waitFor(() => {
-      expect(getObservabilityMetrics).toHaveBeenCalledWith(
-        expect.objectContaining({ from: '90d' }),
-        expect.anything(),
-      );
-    });
-    const viewRuns = screen.getByRole('button', { name: 'View runs' });
-    act(() => {
-      viewRuns.focus();
-    });
-    expect(viewRuns).toHaveFocus();
-    await act(async () => {
-      rejectWide(
-        new ApiError('Narrow the time range to under 30 days.', 400, 'monitoring-read-too-broad'),
-      );
-      await Promise.resolve();
-    });
-
-    const notice = await screen.findByTestId('observability-read-too-broad');
-    expect(notice).toHaveAttribute('role', 'alert');
-    const chip = within(screen.getByRole('group', { name: 'Metrics time range' })).getByRole(
-      'button',
-      { name: 'Last 90 days' },
-    );
-    expect(chip).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() => {
-      expect(chip).toHaveFocus();
-    });
-  });
-
-  it('does not move focus when the dashboard opens straight into a too-broad read', async () => {
-    const client: StubApiClient = {
-      getObservabilityMetrics: vi
-        .fn()
-        .mockRejectedValue(new ApiError('Narrow it.', 400, 'monitoring-read-too-broad')),
-    };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
-
-    await screen.findByTestId('observability-read-too-broad');
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(document.body).toHaveFocus();
   });
 
   it('renders the backend message in the not-served notice on a not-served 400', async () => {

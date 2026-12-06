@@ -3,16 +3,10 @@
  * source of truth is the SDK route contract, so the filter type is DERIVED from
  * `PageProps<'observability'>['search']` rather than re-declared. These helpers
  * project that search state onto the two typed api-client query shapes
- * (`MetricsQuery` for the dashboard, `RunsQuery` for the runs table) and merge
+ * (`MetricsQuery` for the dashboard, `RunsQuery` for the runs index) and merge
  * partial edits back into a full search object for `navigate`.
- *
- * They also read the sort × filter combinations the monitoring backend serves from
- * its served capabilities (`getObservabilityCapabilities`), so a shared or
- * hand-edited URL whose sort the backend does not serve is named before any read
- * is sent, and the widgets that would create an unserved combination are guarded
- * on both sides.
  */
-import type { MetricsQuery, ObservabilityCapabilities, RunsQuery } from '@tai42/api-client';
+import type { MetricsQuery, RunsQuery } from '@tai42/api-client';
 import type { DateRangeValue, PageProps } from '@tai42/studio-sdk';
 
 /** The full observability route search state (tab + drill-in trace + filters). */
@@ -20,11 +14,17 @@ export type ObservabilitySearch = PageProps<'observability'>['search'];
 
 export type TabId = 'dashboard' | 'tracing';
 
-/** A sort key the runs table can carry. */
-export type SortKey = NonNullable<ObservabilitySearch['sort']>;
+/** A run outcome the runs index filters on. */
+export type RunOutcome = NonNullable<ObservabilitySearch['outcome']>;
 
 /** Time-series bucket size. Not a URL filter — a dashboard-local view control. */
 export type Granularity = 'hour' | 'day' | 'week';
+
+/** A relative range token: a count of hours, days or weeks back from now. */
+const RELATIVE_TOKEN = /^(\d+)([hdw])$/;
+
+/** The relative token the picker shows when no window is set (the metrics backend's default). */
+const DEFAULT_RELATIVE_TOKEN = '30d';
 
 export function activeTab(search: ObservabilitySearch): TabId {
   return search.tab ?? 'dashboard';
@@ -39,24 +39,46 @@ export function metricsParams(
 }
 
 /**
- * The runs-table filter set. `page` is supplied per-request by the infinite
- * query, not from the URL, so it is intentionally absent here.
+ * The runs-table filter set as the URL holds it: the window as written (a relative
+ * token or an instant) and the outcome. An absent `from` is the window the picker
+ * shows for it.
  */
-export function runsParams(search: ObservabilitySearch): RunsQuery {
+export interface RunsFilter {
+  readonly from: string;
+  readonly to?: string;
+  readonly outcome?: RunOutcome;
+}
+
+export function runsFilter(search: ObservabilitySearch): RunsFilter {
   return {
-    from: search.from,
-    to: search.to,
-    tags: search.tags,
-    status: search.status,
-    minCost: search.minCost,
-    maxCost: search.maxCost,
-    minTokens: search.minTokens,
-    maxTokens: search.maxTokens,
-    minLatencyMs: search.minLatencyMs,
-    maxLatencyMs: search.maxLatencyMs,
-    sort: search.sort,
-    dir: search.dir,
+    from: search.from === undefined || search.from === '' ? DEFAULT_RELATIVE_TOKEN : search.from,
+    to: search.to === '' ? undefined : search.to,
+    outcome: search.outcome,
   };
+}
+
+/**
+ * The runs-index query of a filter at `now`. The index reads instants only, so a
+ * relative token resolves against `now`; an instant (or a malformed hand-edited
+ * value, which the server refuses loudly) passes through.
+ */
+export function runsQuery(filter: RunsFilter, now: Date): RunsQuery {
+  return {
+    from: windowInstant(filter.from, now),
+    to: filter.to === undefined ? undefined : windowInstant(filter.to, now),
+    outcome: filter.outcome,
+  };
+}
+
+/** The length of each relative token's unit. */
+const UNIT_MS = { h: 3_600_000, d: 86_400_000, w: 604_800_000 } as const;
+
+function windowInstant(value: string, now: Date): string {
+  const match = RELATIVE_TOKEN.exec(value);
+  if (match === null) return value;
+  const count = Number(match[1]);
+  const unit = match[2] as keyof typeof UNIT_MS;
+  return new Date(now.getTime() - count * UNIT_MS[unit]).toISOString();
 }
 
 /** Merge a partial edit into the current search, dropping keys set to `undefined`. */
@@ -72,76 +94,7 @@ export function mergeSearch(
   return next;
 }
 
-// -- served sort × filter combinations ----------------------------------------
-
-/** True when the backend serves `key` as a run-list sort. */
-export function isSortServed(cap: ObservabilityCapabilities, key: SortKey): boolean {
-  return cap.sortKeys.includes(key);
-}
-
-/** The run-list filter params the backend cannot combine with `sort` (none without a sort). */
-export function incompatibleFilters(
-  cap: ObservabilityCapabilities,
-  sort: SortKey | undefined,
-): readonly string[] {
-  if (sort === undefined) return [];
-  return cap.incompatibleFilters[sort] ?? [];
-}
-
-/** True when a filter the backend cannot combine with `sort` is set in the search. */
-export function hasIncompatibleFilter(
-  search: ObservabilitySearch,
-  cap: ObservabilityCapabilities,
-  sort: SortKey | undefined,
-): boolean {
-  const values = search as Record<string, unknown>;
-  return incompatibleFilters(cap, sort).some((param) => values[param] !== undefined);
-}
-
-/** The header label of each runs-table sort. */
-export const SORT_LABELS: Readonly<Record<SortKey, string>> = {
-  createdAt: 'When',
-  cost: 'Cost',
-  latencyMs: 'Latency',
-  totalTokens: 'Tokens',
-};
-
-/** A search's sort the backend does not serve, alone or with the filters it sets. */
-export interface BlockedSort {
-  readonly sort: SortKey;
-  readonly withFilters: boolean;
-}
-
-/**
- * The search's sort when the backend does not serve it, alone or with a filter
- * the search sets; ``null`` when the backend serves the search as it is.
- */
-export function blockedSort(
-  search: ObservabilitySearch,
-  cap: ObservabilityCapabilities,
-): BlockedSort | null {
-  const sort = search.sort;
-  if (sort === undefined) return null;
-  if (!isSortServed(cap, sort)) return { sort, withFilters: false };
-  if (hasIncompatibleFilter(search, cap, sort)) return { sort, withFilters: true };
-  return null;
-}
-
-/** The one sentence the runs table shows for a sort the backend does not serve. */
-export function blockedSortMessage(blocked: BlockedSort): string {
-  const label = SORT_LABELS[blocked.sort];
-  return blocked.withFilters
-    ? `The monitoring backend does not sort runs by ${label} with the filters in this link.`
-    : `The monitoring backend does not sort runs by ${label}.`;
-}
-
 // -- date range ⇄ search window ----------------------------------------------
-
-/** A relative range token the backend resolves against its own clock. */
-const RELATIVE_TOKEN = /^(\d+)([hdw])$/;
-
-/** The relative token the picker shows when no window is set (backend default). */
-const DEFAULT_RELATIVE_TOKEN = '30d';
 
 /** Whether a string parses to a real instant (the picker renders it via Intl). */
 function isValidInstant(value: string): boolean {

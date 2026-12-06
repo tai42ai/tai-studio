@@ -16,7 +16,7 @@ function save(over: Partial<PendingSave> = {}): PendingSave {
   return {
     id: '17',
     status: 'failed',
-    run_id: 'run-0123456789abcdef',
+    run_id: 'Zq3vK8mP2xL9wT4nR7bY1c',
     states: ['profile'],
     subjects: [
       { state: 'profile', subject },
@@ -135,7 +135,7 @@ describe('PendingSavesCard', () => {
     expect(cells.getByText('profile · thread/t-1')).toBeInTheDocument();
     expect(cells.getByText(/\+1 more/)).toBeInTheDocument();
     expect(cells.getByText('notify')).toBeInTheDocument();
-    expect(cells.getByText('run-01234567…')).toHaveAttribute('title', 'run-0123456789abcdef');
+    expect(cells.getByText('Zq3vK8mP2xL9…')).toHaveAttribute('title', 'Zq3vK8mP2xL9wT4nR7bY1c');
     expect(cells.getByText(/3 minutes ago/)).toBeInTheDocument();
     expect(cells.getByText('2')).toBeInTheDocument();
     expect(cells.getByText(/^ValueValidationError: x+…$/)).toBeInTheDocument();

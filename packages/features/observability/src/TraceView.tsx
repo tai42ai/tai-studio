@@ -7,9 +7,10 @@
  * first root — is auto-selected on open.
  *
  * Every span/trace string renders as ESCAPED text through DS components, so a
- * payload containing markup can never become an HTML sink. A missing trace (404)
- * renders a dedicated "not available" state — never a retry-forever error — while
- * a trace with no spans still shows its summary and empty waterfall.
+ * payload containing markup can never become an HTML sink. A trace the server answers
+ * `404` for (not the caller's, or not there) renders a dedicated "not available" state
+ * carrying the server's text — never a retry-forever error — while a trace with no
+ * spans still shows its summary and empty waterfall.
  */
 import { ApiError, type RunTrace } from '@tai42/api-client';
 import {
@@ -33,16 +34,14 @@ import { traceKey } from './keys';
 import {
   isReadNotServed,
   isReadNotSupported,
-  isReadTooBroad,
   ReadNotServedNotice,
   ReadNotSupported,
-  ReadTooBroadNotice,
 } from './read-support';
 import { SpanDetail } from './SpanDetail';
 import { buildTree, defaultSelectedId, traceTotals } from './trace-tree';
 import { TraceWaterfall } from './TraceWaterfall';
 
-/** True when the failure is a 404 — a trace that does not exist. Retrying is futile. */
+/** True when the failure is a 404 — a trace the caller may not read or that does not exist. Retrying is futile. */
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }
@@ -250,15 +249,10 @@ export function TraceView({
       ) : query.isError ? (
         isReadNotSupported(query.error) ? (
           <ReadNotSupported />
-        ) : isReadTooBroad(query.error) ? (
-          <ReadTooBroadNotice message={errorMessage(query.error)} />
         ) : isReadNotServed(query.error) ? (
           <ReadNotServedNotice message={errorMessage(query.error)} />
         ) : isNotFound(query.error) ? (
-          <EmptyState
-            title="Trace not available"
-            description="This run has no trace to show. It may have expired, or no monitoring detail was recorded for it."
-          />
+          <EmptyState title="Trace not available" description={errorMessage(query.error)} />
         ) : (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         )
