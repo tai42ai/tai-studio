@@ -72,7 +72,7 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
     setOpen(null);
   };
 
-  if (listQuery.isError) {
+  if (listQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(listQuery.error)}
@@ -84,7 +84,7 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
     return <Spinner label="Loading profiles" />;
   }
   // The masks are a manager-only read; surface a schema failure loudly there too.
-  if (canManage && schemaQuery.isError) {
+  if (canManage && schemaQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(schemaQuery.error)}

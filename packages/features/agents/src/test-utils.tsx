@@ -22,8 +22,8 @@ import {
   SystemKindsProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderResult, screen } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, type RenderResult, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { type Mock, vi } from 'vitest';
 
@@ -238,6 +238,16 @@ export function stubClient(parts: Partial<ApiClient> = {}): ApiClient {
       ]),
     ...parts,
   } as unknown as ApiClient;
+}
+
+/** The window loses and regains focus, so every stale read re-reads. */
+export function refocusWindow(): void {
+  act(() => {
+    focusManager.setFocused(false);
+  });
+  act(() => {
+    focusManager.setFocused(true);
+  });
 }
 
 /** Every agents-explorer entry name, in list order. */

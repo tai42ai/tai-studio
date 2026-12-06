@@ -85,6 +85,7 @@ export function AgentEditorSections({
         onChange={(instructions) => {
           change({ instructions });
         }}
+        error={fieldError(refusal, 'instructions')}
         disabled={disabled}
       />
       <AgentEnvironmentSection
@@ -104,6 +105,7 @@ export function AgentEditorSections({
         onChange={(skills) => {
           change({ skills });
         }}
+        error={fieldError(refusal, 'skills')}
         disabled={disabled}
       />
       <AgentToolsSection

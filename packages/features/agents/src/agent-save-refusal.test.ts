@@ -13,6 +13,8 @@ describe('saveRefusalOf', () => {
   it.each([
     ['name', 'name'],
     ['kind', 'kind'],
+    ['instructions', 'instructions'],
+    ['skills', 'skills'],
     ['tools', 'tools'],
     ['network', 'network'],
     ['kind_settings', 'kindSettings'],
@@ -76,6 +78,21 @@ describe('saveRefusalOf', () => {
       conflict: false,
     });
   });
+
+  it('a validation refusal naming skills sits under Skills', () => {
+    const error = new ApiError('invalid request body', 422, undefined, undefined, {
+      error: 'invalid request body',
+      fields: [{ loc: ['skills'], type: 'value_error' }],
+    });
+    expect(saveRefusalOf(error).field).toBe('skills');
+  });
+
+  it.each(['environment', 'keep_running'])(
+    'a refusal naming %j, a member with no control of its own, sits under the footer',
+    (member) => {
+      expect(saveRefusalOf(refusal('refused', member)).field).toBeNull();
+    },
+  );
 
   it('a validation refusal of a member the editor has no control for sits under the footer', () => {
     const error = new ApiError('invalid request body', 422, undefined, undefined, {

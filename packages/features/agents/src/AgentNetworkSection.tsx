@@ -57,7 +57,7 @@ export type NetworkCeiling =
 /** The deployment ceiling from `GET /api/sandbox`; a ceiling that is no tier is a failed read. */
 export function useNetworkCeiling(): NetworkCeiling {
   const sandbox = useSandbox();
-  if (sandbox.isError) {
+  if (sandbox.isLoadingError) {
     return {
       status: 'failed',
       message: `The deployment ceiling could not be read: ${errorMessage(sandbox.error)}`,

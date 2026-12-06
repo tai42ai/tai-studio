@@ -6,12 +6,13 @@ import {
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EnvironmentTab } from './EnvironmentTab';
-import { renderWithProviders } from './test-utils';
+import { refocusWindow, renderWithProviders } from './test-utils';
 
 function schemaFixture(): SettingsSchema {
   return {
@@ -149,6 +150,49 @@ describe('EnvironmentTab unsaved-changes guard', () => {
     await user.click(screen.getByRole('tab', { name: 'Other' }));
     expect(await screen.findByText('other panel')).toBeInTheDocument();
     expect(screen.queryByText(/unsaved changes/)).toBeNull();
+  });
+});
+
+describe('EnvironmentTab reads', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('keeps unsaved edits through a failed background re-read', async () => {
+    let down = false;
+    const getEnvConfig = vi.fn(() =>
+      down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(envFixture()),
+    );
+    const getSettingsSchema = vi.fn(() =>
+      down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(schemaFixture()),
+    );
+    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+      client: stubClient({ getEnvConfig, getSettingsSchema }),
+    });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Value of variable FOO'), 'x');
+    down = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(getEnvConfig.mock.calls.length).toBeGreaterThan(1);
+      expect(getSettingsSchema.mock.calls.length).toBeGreaterThan(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('bad gateway')).toBeNull();
+    });
+    expect(screen.getByLabelText('Value of variable FOO')).toHaveValue('barx');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('walls a failed opening read with its own text and Retry', async () => {
+    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig: () => Promise.resolve(envFixture()),
+        getSettingsSchema: () => Promise.reject(new ApiError('schema down', 503)),
+      }),
+    });
+    expect(await screen.findByText('schema down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });
 

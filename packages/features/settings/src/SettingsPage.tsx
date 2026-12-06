@@ -90,7 +90,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
     // Fail closed while the gate is unknown — never read the mode or open a tab before
     // the projection resolves (the shell shows this same placeholder via its boundary).
     body = <SettingsLoading />;
-  } else if (configVisible && modeQuery.isError) {
+  } else if (configVisible && modeQuery.isLoadingError) {
     body = (
       <ErrorState
         message={errorMessage(modeQuery.error)}

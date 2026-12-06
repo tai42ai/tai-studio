@@ -4,23 +4,13 @@
  * "Roll back to…" behind a confirm. A rollback makes that version the active one.
  */
 import type { AgentTemplateVersion } from '@tai42/api-client';
-import {
-  Badge,
-  Button,
-  Card,
-  ConfirmDialog,
-  errorMessage,
-  ErrorState,
-  Skeleton,
-  useApi,
-} from '@tai42/studio-sdk';
+import { Badge, Button, Card, ConfirmDialog, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { useAgentVersions } from './agent-reads';
-
 export interface AgentVersionsRailProps {
   readonly name: string;
+  readonly versions: readonly AgentTemplateVersion[];
   /** The session owns the template, so the rows offer the rollback. */
   readonly canRollBack: boolean;
   /** Called once a rollback has landed, so the editor reloads the active version. */
@@ -66,11 +56,11 @@ function VersionRow({
 
 export function AgentVersionsRail({
   name,
+  versions,
   canRollBack,
   onRolledBack,
 }: AgentVersionsRailProps): ReactNode {
   const api = useApi();
-  const versions = useAgentVersions(name);
   const [target, setTarget] = useState<number | null>(null);
   const rollback = useMutation({
     mutationFn: (version: number) => api.rollbackAgent(name, version),
@@ -80,38 +70,21 @@ export function AgentVersionsRail({
     },
   });
 
-  let body: ReactNode;
-  if (versions.isPending) {
-    body = (
-      <div className="tai-stack tai-stack-2" data-testid="agent-versions-loading">
-        <Skeleton height={24} />
-        <Skeleton height={24} />
-      </div>
-    );
-  } else if (versions.isError) {
-    body = (
-      <ErrorState message={errorMessage(versions.error)} onRetry={() => void versions.refetch()} />
-    );
-  } else {
-    const newestFirst = [...versions.data].sort((a, b) => b.version - a.version);
-    body = (
-      <ul className="tai-stack tai-stack-3" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {newestFirst.map((version) => (
-          <VersionRow
-            key={version.version}
-            version={version}
-            onRollback={canRollBack ? setTarget : undefined}
-          />
-        ))}
-      </ul>
-    );
-  }
+  const newestFirst = [...versions].sort((a, b) => b.version - a.version);
 
   return (
     <Card>
       <div className="tai-stack">
         <h2 className="tai-card-title">Versions</h2>
-        {body}
+        <ul className="tai-stack tai-stack-3" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {newestFirst.map((version) => (
+            <VersionRow
+              key={version.version}
+              version={version}
+              onRollback={canRollBack ? setTarget : undefined}
+            />
+          ))}
+        </ul>
       </div>
       {target === null ? null : (
         <ConfirmDialog

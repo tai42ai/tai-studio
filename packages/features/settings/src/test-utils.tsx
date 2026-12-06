@@ -13,8 +13,14 @@ import {
   ThemeProvider,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderOptions, type RenderResult, waitFor } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  act,
+  render,
+  type RenderOptions,
+  type RenderResult,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { expect, vi } from 'vitest';
@@ -89,6 +95,16 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
 }
 
 /** A total (admin) projection: every surface reachable. */
+/** The window loses and regains focus, so every stale read re-reads. */
+export function refocusWindow(): void {
+  act(() => {
+    focusManager.setFocused(false);
+  });
+  act(() => {
+    focusManager.setFocused(true);
+  });
+}
+
 export function fullProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return { ...baseProjection, admin: true, ...overrides };
 }

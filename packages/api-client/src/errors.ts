@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 
-import { type RefusedField, refusedField } from './schemas/error-body';
+import { type RefusedField, refusedField, refusedMember } from './schemas/error-body';
 import { type ReferenceHolder, referenceHolder } from './schemas/presets';
 
 /** The skeleton returned `{ "error": "<message>" }` (or a non-2xx status). */
@@ -121,14 +121,15 @@ export const holdersFromError = (error: unknown): ReferenceHolder[] | null => {
 };
 
 /**
- * The request-body member a refusal is about: an `ApiError` whose body carries a string
- * `field` answers it. Any other error, or a body without one, answers `null`.
+ * The request-body member a refusal is about: an `ApiError` whose body carries `field`
+ * answers it, parsed (a `field` that is no string throws). Any other error, or a body
+ * without `field`, answers `null`.
  */
 export const refusedFieldFromError = (error: unknown): string | null => {
   if (!(error instanceof ApiError)) return null;
   const body = error.body;
   if (typeof body !== 'object' || body === null || !('field' in body)) return null;
-  return typeof body.field === 'string' ? body.field : null;
+  return refusedMember.parse(body.field);
 };
 
 /**

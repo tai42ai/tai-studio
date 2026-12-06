@@ -4,10 +4,16 @@
  * no member, or one the editor has no control for. A `409` is a conflict: under its member
  * where the body names one, else under the footer with Reload where the form has one.
  */
-import { ApiError, refusedFieldFromError, refusedFieldsFromError } from '@tai42/api-client';
+import {
+  type AgentTemplateBody,
+  ApiError,
+  refusedFieldFromError,
+  refusedFieldsFromError,
+} from '@tai42/api-client';
 import { errorMessage } from '@tai42/studio-sdk';
 
-export type AgentField = 'name' | 'kind' | 'tools' | 'network' | 'kindSettings';
+export type AgentField =
+  'name' | 'kind' | 'instructions' | 'skills' | 'tools' | 'network' | 'kindSettings';
 
 export interface SaveRefusal {
   readonly message: string;
@@ -16,14 +22,24 @@ export interface SaveRefusal {
   readonly conflict: boolean;
 }
 
-/** The editor's control of each request-body member a refusal may name. */
-const MEMBER_FIELDS: ReadonlyMap<string, AgentField> = new Map([
-  ['name', 'name'],
-  ['kind', 'kind'],
-  ['tools', 'tools'],
-  ['network', 'network'],
-  ['kind_settings', 'kindSettings'],
-]);
+/** The editor's control of each request-body member; `null` shows its refusal under the footer. */
+const MEMBER_FIELDS: Readonly<Record<keyof AgentTemplateBody | 'name', AgentField | null>> = {
+  name: 'name',
+  kind: 'kind',
+  instructions: 'instructions',
+  environment: null,
+  skills: 'skills',
+  tools: 'tools',
+  network: 'network',
+  keep_running: null,
+  kind_settings: 'kindSettings',
+};
+
+function fieldOfMember(member: string): AgentField | null {
+  return Object.hasOwn(MEMBER_FIELDS, member)
+    ? MEMBER_FIELDS[member as keyof typeof MEMBER_FIELDS]
+    : null;
+}
 
 /**
  * The request-body member a refusal names: its `field`, else its first `fields` entry's
@@ -41,7 +57,7 @@ export function saveRefusalOf(error: unknown): SaveRefusal {
   const member = refusedMemberOf(error);
   return {
     message: errorMessage(error),
-    field: member === null ? null : (MEMBER_FIELDS.get(member) ?? null),
+    field: member === null ? null : fieldOfMember(member),
     conflict: error instanceof ApiError && error.status === 409,
   };
 }

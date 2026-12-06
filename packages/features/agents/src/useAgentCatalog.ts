@@ -33,7 +33,7 @@ export interface AgentCatalog {
   readonly folderIdByName: ReadonlyMap<string, string | null>;
   /** Each entry's overlay tags — what the explorer's tag chips filter on. */
   readonly tagsByName: ReadonlyMap<string, readonly string[]>;
-  /** The overlay read succeeded, so the folders and each entry's folder are known. */
+  /** The overlay has been read, so the folders and each entry's folder are known. */
   readonly overlayLoaded: boolean;
   readonly onFoldersChanged: FoldersChanged;
 }
@@ -79,7 +79,7 @@ export function useAgentCatalog(): AgentCatalog {
     folders,
     folderIdByName,
     tagsByName,
-    overlayLoaded: metaQuery.isSuccess,
+    overlayLoaded: metaQuery.data !== undefined,
     onFoldersChanged,
   };
 }

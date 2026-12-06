@@ -3,6 +3,7 @@ import type { SettingsTabProps } from '@tai42/studio-sdk';
 import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { reportHeading } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -12,6 +13,7 @@ import { SettingsPage } from './SettingsPage';
 import {
   clickWhenInteractable,
   fullProjection,
+  refocusWindow,
   renderWithProviders,
   scopedProjection,
 } from './test-utils';
@@ -134,6 +136,43 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('SettingsPage — a re-read', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('keeps the open tab and its unsaved edits through a failed background re-read', async () => {
+    let down = false;
+    const read =
+      <T,>(value: () => T) =>
+      (): Promise<T> =>
+        down ? Promise.reject(new Error('bad gateway')) : Promise.resolve(value());
+    const getConfigMode = vi.fn(
+      read(() => ({ config_mode: 'env-file' as const, read_only: false })),
+    );
+    const client = stubClient({
+      getConfigMode,
+      getSettingsSchema: vi.fn(read(() => ({ groups: [] }))),
+      getEnvConfig: vi.fn(
+        read(() => ({ env: { KEY: 'value' }, secret_keys: [], deployment_keys: [] })),
+      ),
+    });
+    renderWithProviders(<SettingsPage search={{}} />, { client, projection: fullProjection() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Environment' }));
+    await user.type(await screen.findByLabelText('Value of variable KEY'), 'x');
+    down = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(getConfigMode.mock.calls.length).toBeGreaterThan(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('bad gateway')).toBeNull();
+    });
+    expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('valuex');
   });
 });
 

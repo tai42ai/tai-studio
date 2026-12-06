@@ -24,7 +24,7 @@ function KindSelect({
   onKindChange,
 }: Pick<AgentsFilterSelectsProps, 'kind' | 'onKindChange'>): ReactNode {
   const kinds = useAgentKinds();
-  if (kinds.isError) {
+  if (kinds.isLoadingError) {
     return (
       <ErrorState
         message={`Agent kinds could not be loaded: ${errorMessage(kinds.error)}`}

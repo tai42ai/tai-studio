@@ -14713,6 +14713,9 @@ export const refusedFieldFromError: (error: unknown) => string | null;
 // @public
 export const refusedFieldsFromError: (error: unknown) => RefusedField[] | null;
 
+// @public
+const refusedMember: z.ZodString;
+
 // @public (undocumented)
 export type ReloadConfigResult = z.infer<typeof reloadConfigResult>;
 
@@ -15802,6 +15805,7 @@ declare namespace schemas {
         DoorDeclaration,
         doorListing,
         DoorListing,
+        refusedMember,
         refusedField,
         RefusedField,
         extension,

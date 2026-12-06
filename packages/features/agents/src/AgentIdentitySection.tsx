@@ -34,8 +34,8 @@ function kindOptions(kinds: readonly AgentKind[], stored: string) {
 }
 
 /** Whether the section draws the kind's select: a failed kinds read is drawn in its place. */
-export function showsKindControl(kinds: { readonly isError: boolean }): boolean {
-  return !kinds.isError;
+export function showsKindControl(kinds: { readonly isLoadingError: boolean }): boolean {
+  return !kinds.isLoadingError;
 }
 
 function KindField({

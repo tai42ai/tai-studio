@@ -318,19 +318,14 @@ export function EnvironmentTab({ readOnly }: EnvironmentTabProps): ReactNode {
     queryFn: ({ signal }) => api.getSettingsSchema(signal),
   });
 
-  if (envQuery.isError || schemaQuery.isError) {
-    const error = envQuery.error ?? schemaQuery.error;
-    return (
-      <ErrorState
-        message={errorMessage(error)}
-        onRetry={() => {
-          void envQuery.refetch();
-          void schemaQuery.refetch();
-        }}
-      />
-    );
+  for (const query of [envQuery, schemaQuery]) {
+    if (query.isLoadingError) {
+      return (
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      );
+    }
   }
-  if (envQuery.isPending || schemaQuery.isPending) {
+  if (envQuery.data === undefined || schemaQuery.data === undefined) {
     return <Spinner label="Loading environment" />;
   }
 

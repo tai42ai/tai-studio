@@ -21,6 +21,7 @@ import { EditorSection } from './EditorSection';
 export interface AgentSkillsSectionProps {
   readonly skills: readonly AgentTemplateSkill[];
   readonly onChange: (skills: AgentTemplateSkill[]) => void;
+  readonly error: string | undefined;
   readonly disabled: boolean;
 }
 
@@ -38,7 +39,8 @@ function SkillChips({ skills, onChange, disabled }: AgentSkillsSectionProps): Re
     <div className="tai-row" role="list" aria-label="Skills">
       {skills.map((skill) => (
         <span key={skill.source} role="listitem" className="tai-chip tai-chip-static">
-          <span className="tai-mono">{skill.source}</span>
+          <span className="tai-mono">{skill.name}</span>
+          <span className="tai-muted">{skill.source}</span>
           <button
             type="button"
             className="tai-icon-btn"
@@ -59,7 +61,7 @@ function SkillChips({ skills, onChange, disabled }: AgentSkillsSectionProps): Re
 function AddSkill({ skills, onChange, disabled }: AgentSkillsSectionProps): ReactNode {
   const api = useApi();
   const files = useQuery(storedFileIdsQuery(api));
-  if (files.isError) {
+  if (files.isLoadingError) {
     return (
       <ErrorState
         message={`Your stored files could not be loaded: ${errorMessage(files.error)}`}
@@ -90,8 +92,12 @@ function AddSkill({ skills, onChange, disabled }: AgentSkillsSectionProps): Reac
 export function AgentSkillsSection(props: AgentSkillsSectionProps): ReactNode {
   return (
     <EditorSection id="agent-skills" title="Skills">
-      <SkillChips {...props} />
-      <AddSkill {...props} />
+      <Field label="Skills" group error={props.error}>
+        <div className="tai-stack tai-stack-2">
+          <SkillChips {...props} />
+          <AddSkill {...props} />
+        </div>
+      </Field>
     </EditorSection>
   );
 }

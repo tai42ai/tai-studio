@@ -1,13 +1,16 @@
 import type { AgentSummary, ToolMetaRecord } from '@tai42/api-client';
-import { screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AgentsPage } from './agents';
+import { AgentsPage, limitsLine } from './agents';
 import {
   agent,
   findAgentNames,
   fullProjection,
+  limits,
+  refocusWindow,
   renderWithProviders,
   scopedProjection,
   stubClient,
@@ -193,5 +196,174 @@ describe('AgentsPage folders', () => {
 
     expect(await findAgentNames()).toEqual(['writer', 'planner']);
     expect(await screen.findByRole('alert')).toHaveTextContent('overlay store unreachable');
+  });
+});
+
+/** A read that answers `value` until `down()` says the server is down. */
+function failing<T>(down: () => boolean, value: () => T) {
+  return vi.fn(() =>
+    down() ? Promise.reject(new Error('bad gateway')) : Promise.resolve(value()),
+  );
+}
+
+/** The refresh notice's message, once it shows. */
+function findRefreshNotice(): Promise<HTMLElement> {
+  return screen.findByText(/^Could not refresh; this screen shows its last read\./);
+}
+
+describe('AgentsPage through a re-read', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  const folder = (id: string, name: string) => ({ id, name, parent_id: null });
+  const filed = (name: string, folderId: string): ToolMetaRecord => ({
+    tool_name: name,
+    folder_id: folderId,
+    display_name: null,
+    hidden: null,
+    tags: [],
+    badges: [],
+  });
+  const overlay = () => ({
+    folders: [folder('f-agents', 'Agents')],
+    meta: [filed('writer', 'f-agents')],
+  });
+  const twoAgents = () => {
+    const agents = [agent({ name: 'writer' }), agent({ name: 'planner' })];
+    return { items: agents, total: agents.length };
+  };
+
+  it('keeps the list and the filter selects through a failed list re-read; Retry clears the notice', async () => {
+    let down = false;
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({ listAgents: failing(() => down, twoAgents) }),
+    );
+    expect(await findAgentNames()).toEqual(['writer', 'planner']);
+    down = true;
+    refocusWindow();
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    expect(await findAgentNames()).toEqual(['writer', 'planner']);
+    expect(screen.getByRole('group', { name: 'Filter agents' })).toBeInTheDocument();
+    down = false;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    });
+  });
+
+  it('keeps the limits line through a failed limits re-read, and says the failure', async () => {
+    let down = false;
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listAgents: listOf(agent()),
+        getMyLimits: failing(
+          () => down,
+          () => limits(),
+        ),
+      }),
+    );
+    expect(await screen.findByText('12 of 20 agents')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    expect(screen.getByText('12 of 20 agents')).toBeInTheDocument();
+    expect(screen.queryByText(/Your agent limit could not be read/)).toBeNull();
+  });
+
+  it('keeps the folders and their actions through a failed overlay re-read, and says the failure', async () => {
+    let down = false;
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listAgents: () => Promise.resolve(twoAgents()),
+        listToolMeta: failing(() => down, overlay),
+      }),
+      { projection: fullProjection() },
+    );
+    expect(await screen.findByRole('button', { name: 'Rename folder Agents' })).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    expect(screen.getByRole('button', { name: 'Rename folder Agents' })).toBeInTheDocument();
+    expect(screen.queryByText(/Folders could not be loaded/)).toBeNull();
+    expect(await findAgentNames()).toEqual(['planner']);
+  });
+
+  it('says a failed re-read of the list on the mount after a delete', async () => {
+    let down = false;
+    const { rerender } = renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listAgents: failing(() => down, twoAgents),
+        deleteAgent: () => {
+          down = true;
+          return Promise.resolve({ name: 'writer' });
+        },
+      }),
+      { projection: fullProjection() },
+    );
+    expect(await findAgentNames()).toEqual(['writer', 'planner']);
+    rerender(<AgentsPage search={{ agent: 'writer' }} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    rerender(<AgentsPage search={{}} />);
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    expect(await findAgentNames()).toEqual(['writer', 'planner']);
+  });
+
+  it('says one text once when two reads fail with it', async () => {
+    let down = false;
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listAgents: failing(() => down, twoAgents),
+        getMyLimits: failing(
+          () => down,
+          () => limits(),
+        ),
+      }),
+    );
+    expect(await screen.findByText('12 of 20 agents')).toBeInTheDocument();
+    await findAgentNames();
+    down = true;
+    refocusWindow();
+    const notice = await findRefreshNotice();
+    await waitFor(() => {
+      expect(notice.textContent).toBe(
+        'Could not refresh; this screen shows its last read.\nbad gateway',
+      );
+    });
+  });
+});
+
+describe('limitsLine', () => {
+  const read = (
+    over: Partial<Parameters<typeof limitsLine>[0]>,
+  ): Parameters<typeof limitsLine>[0] => ({
+    isLoadingError: false,
+    error: null,
+    data: undefined,
+    ...over,
+  });
+
+  it("states the caller's templates against its limit", () => {
+    expect(limitsLine(read({ data: limits(3, 5) }))).toBe('3 of 5 agents');
+  });
+
+  it('states a failed opening read', () => {
+    expect(limitsLine(read({ isLoadingError: true, error: new Error('limits store down') }))).toBe(
+      'Your agent limit could not be read: limits store down',
+    );
+  });
+
+  it('says nothing while the read is pending', () => {
+    expect(limitsLine(read({}))).toBeUndefined();
   });
 });

@@ -9,9 +9,10 @@ import {
   ApiConflictError,
   ApiError,
 } from '@tai42/api-client';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentsPage } from './agents';
 import { DEFAULT_TOOLS_LINE } from './AgentToolsSection';
@@ -20,6 +21,7 @@ import {
   defaults,
   fullProjection,
   kind,
+  refocusWindow,
   renderWithProviders,
   sandbox,
   stubClient,
@@ -266,9 +268,8 @@ describe('the new agent editor', () => {
       expect(screen.getByRole('combobox', { name: 'Add a file' })).toBeEnabled();
     });
     await pickOption('Add a file', 'skills/review.md');
-    expect(
-      within(screen.getByRole('list', { name: 'Skills' })).getByRole('listitem'),
-    ).toHaveTextContent('skills/review.md');
+    const chip = within(screen.getByRole('list', { name: 'Skills' })).getByRole('listitem');
+    expect(chip).toHaveTextContent(/^review\.mdskills\/review\.md$/);
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'planner');
     await pickOption('Kind', 'claude-code — A coding agent.');
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
@@ -277,6 +278,57 @@ describe('the new agent editor', () => {
         skills: [{ name: 'review.md', source: 'skills/review.md' }],
       });
     });
+  });
+
+  it('two files with one last segment are two chips with one name; a refusal naming skills sits under Skills', async () => {
+    const stored = (id: string) => ({
+      id,
+      owner: 'u-test',
+      visibility: 'private' as const,
+      shared_with: null,
+      enabled: true,
+      runs_as: null,
+      runs_as_fingerprint: null,
+      transferred_at: null,
+      transferred_by: null,
+    });
+    renderWithProviders(
+      <AgentsPage search={{ create: true }} />,
+      stubClient({
+        listStorageResources: () =>
+          Promise.resolve({ resources: [stored('docs/README.md'), stored('guides/README.md')] }),
+        createAgent: () =>
+          Promise.reject(
+            new ApiError('invalid request body', 422, undefined, undefined, {
+              error: 'invalid request body',
+              fields: [{ loc: ['skills'], type: 'value_error' }],
+            }),
+          ),
+      }),
+    );
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Add a file' })).toBeEnabled();
+    });
+    await pickOption('Add a file', 'docs/README.md');
+    await pickOption('Add a file', 'guides/README.md');
+    const chips = within(screen.getByRole('list', { name: 'Skills' })).getAllByRole('listitem');
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      'README.mddocs/README.md',
+      'README.mdguides/README.md',
+    ]);
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    const group = screen.getByRole('group', { name: 'Skills' });
+    await waitFor(() => {
+      expect(group).toHaveAccessibleDescription('invalid request body');
+    });
+    expect(screen.getByRole('combobox', { name: 'Add a file' })).toHaveFocus();
+    // The text sits under Skills alone, never under the footer.
+    expect(screen.getAllByRole('alert').map((alert) => alert.id)).toEqual([
+      group.getAttribute('aria-describedby'),
+    ]);
   });
 
   it("shows a refusal naming a field under that field, with the server's text", async () => {
@@ -814,6 +866,155 @@ describe('the editor of an existing agent', () => {
   });
 });
 
+describe('the editor through a re-read', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('keeps the draft and every control through a failed background re-read of its reads', async () => {
+    let down = false;
+    const read = <T,>(value: () => T) => {
+      return (): Promise<T> =>
+        down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(value());
+    };
+    const getAgent = vi.fn(read(() => template()));
+    const listAgentVersions = vi.fn(read(() => [version(1, false), version(2, true)]));
+    const getAgentDefaults = vi.fn(read(() => defaults()));
+    const listAgentKinds = vi.fn(read(() => ({ items: [kind()], total: 1 })));
+    const getSandbox = vi.fn(read(() => sandbox()));
+    const listStorageResources = vi.fn(read(() => ({ resources: [] })));
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent,
+        listAgentVersions,
+        getAgentDefaults,
+        listAgentKinds,
+        getSandbox,
+        listStorageResources,
+      }),
+      asOwner,
+    );
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Add a file' })).toBeEnabled();
+    });
+    await userEvent.setup().type(file, ' EDITED');
+    down = true;
+    refocusWindow();
+    for (const reader of [
+      getAgent,
+      listAgentVersions,
+      getAgentDefaults,
+      listAgentKinds,
+      getSandbox,
+      listStorageResources,
+    ]) {
+      await waitFor(() => {
+        expect(reader.mock.calls.length).toBeGreaterThan(1);
+      });
+    }
+    await waitFor(() => {
+      expect(screen.queryByText(/bad gateway/)).toBeNull();
+    });
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveTextContent(
+      'claude-code — A coding agent.',
+    );
+    expect(screen.getByRole('combobox', { name: 'Network' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Add a file' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('agent-version')).toHaveLength(2);
+  });
+
+  it('places a refusal naming Kind under its select after a failed kinds re-read', async () => {
+    let kindsDown = false;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        listAgentKinds: () =>
+          kindsDown
+            ? Promise.reject(new ApiError('kinds down', 500))
+            : Promise.resolve({ items: [kind()], total: 1 }),
+        saveAgentVersion: () =>
+          Promise.reject(
+            new ApiError('kind claude-code is not registered', 400, undefined, undefined, {
+              error: 'kind claude-code is not registered',
+              field: 'kind',
+            }),
+          ),
+      }),
+      asOwner,
+    );
+    const save = await enabledSave('Save as v3');
+    kindsDown = true;
+    refocusWindow();
+    await userEvent.setup().click(save);
+    const kindSelect = screen.getByRole('combobox', { name: 'Kind' });
+    await waitFor(() => {
+      expect(kindSelect).toHaveAccessibleDescription('kind claude-code is not registered');
+    });
+    expect(screen.queryByText(/kinds down/)).toBeNull();
+  });
+
+  it('walls a failed re-read after Reload with Retry, and Retry reopens on the server copy', async () => {
+    let stored: 'old' | 'down' | 'new' = 'old';
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) => {
+          if (stored === 'down') return Promise.reject(new ApiError('bad gateway', 502));
+          return Promise.resolve(
+            stored === 'new'
+              ? template({ name, instructions: 'Write the new notes.' })
+              : template({ name }),
+          );
+        },
+        saveAgentVersion: () =>
+          Promise.reject(new ApiConflictError('agent writer has a newer version 3')),
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await user.click(await enabledSave('Save as v3'));
+    const alert = await screen.findByRole('alert');
+    stored = 'down';
+    await user.click(within(alert).getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByText('bad gateway')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Agent file' })).toBeNull();
+    stored = 'new';
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the new notes.',
+    );
+    expect(screen.queryByText('bad gateway')).toBeNull();
+  });
+
+  it('walls a failed re-read after a save that landed, with Retry', async () => {
+    let down = false;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          down
+            ? Promise.reject(new ApiError('bad gateway', 502))
+            : Promise.resolve(template({ name })),
+        saveAgentVersion: (name: string) => {
+          down = true;
+          return Promise.resolve(template({ name, version: 3 }));
+        },
+      }),
+      asOwner,
+    );
+    await userEvent.setup().click(await enabledSave('Save as v3'));
+    expect(await screen.findByText('bad gateway')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save as v3' })).toBeNull();
+  });
+});
+
 describe('the editor of an agent shared with the session', () => {
   const sharee = fullProjection({ user_id: 'u-bob' });
 
@@ -843,7 +1044,7 @@ describe('the editor of an agent shared with the session', () => {
     renderWithProviders(<AgentsPage search={{ agent: 'writer' }} />, stubClient(), {
       projection: fullProjection({ user_id: 'key-1', owner_user_id: 'u-test' }),
     });
-    expect(await screen.findByRole('button', { name: 'Save as v3' })).toBeEnabled();
+    expect(await enabledSave('Save as v3')).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Share…' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });

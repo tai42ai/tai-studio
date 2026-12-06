@@ -75,17 +75,17 @@ describe('refusedFieldFromError', () => {
     expect(refusedFieldFromError(error)).toBe('kind');
   });
 
-  it('answers null for a body naming no member, a field that is no string, no body or no ApiError', () => {
+  it('answers null for a body naming no member, no body or no ApiError', () => {
     expect(
       refusedFieldFromError(new ApiError('boom', 400, undefined, undefined, { error: 'boom' })),
     ).toBeNull();
-    expect(
-      refusedFieldFromError(
-        new ApiError('boom', 400, undefined, undefined, { error: 'boom', field: 3 }),
-      ),
-    ).toBeNull();
     expect(refusedFieldFromError(new ApiError('boom', 400))).toBeNull();
     expect(refusedFieldFromError(new Error('boom'))).toBeNull();
+  });
+
+  it('throws on a field that is no string', () => {
+    const error = new ApiError('boom', 400, undefined, undefined, { error: 'boom', field: 3 });
+    expect(() => refusedFieldFromError(error)).toThrow(ZodError);
   });
 });
 

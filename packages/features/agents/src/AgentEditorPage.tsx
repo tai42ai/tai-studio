@@ -5,11 +5,12 @@
  * header's Delete — are offered to the template's owner once it is read; any other session
  * reads the template only. The page waits for the reads the form opens on — the template,
  * its history and the deployment's defaults — and walls a failed one with Retry. A save, a
- * rollback or a reload reopens the form on the template as it now stands; a new agent's
- * save opens its own page, and a delete that lands closes the form and returns to the
- * explorer.
+ * rollback or a reload re-reads the template and reopens the form on it as it now stands,
+ * walling a failed re-read with Retry; a re-read the page did not ask for changes nothing on
+ * screen. A new agent's save opens its own page, and a delete that lands closes the form
+ * and returns to the explorer.
  */
-import type { AgentDefaults, AgentTemplate } from '@tai42/api-client';
+import type { AgentDefaults, AgentTemplate, AgentTemplateVersion } from '@tai42/api-client';
 import {
   Button,
   Card,
@@ -74,11 +75,13 @@ function NewAgentEditor({ defaults }: { readonly defaults: AgentDefaults }): Rea
 
 function ExistingAgentEditor({
   template,
+  versions,
   isOwner,
   newestVersion,
   defaults,
 }: {
   readonly template: AgentTemplate;
+  readonly versions: readonly AgentTemplateVersion[];
   readonly isOwner: boolean;
   readonly newestVersion: number;
   readonly defaults: AgentDefaults;
@@ -86,14 +89,30 @@ function ExistingAgentEditor({
   const queryClient = useQueryClient();
   // Each reopening of the form on the template as it now stands; never a background refetch.
   const [revision, setRevision] = useState(0);
+  const [reopenFailure, setReopenFailure] = useState<unknown>(null);
   const reopen = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: agentTemplateKey(template.name) }),
-      queryClient.invalidateQueries({ queryKey: agentVersionsKey(template.name) }),
-      queryClient.invalidateQueries({ queryKey: agentsListKey }),
-    ]);
+    void queryClient.invalidateQueries({ queryKey: agentsListKey });
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries(
+          { queryKey: agentTemplateKey(template.name) },
+          { throwOnError: true },
+        ),
+        queryClient.invalidateQueries(
+          { queryKey: agentVersionsKey(template.name) },
+          { throwOnError: true },
+        ),
+      ]);
+    } catch (error: unknown) {
+      setReopenFailure(error);
+      return;
+    }
+    setReopenFailure(null);
     setRevision((current) => current + 1);
   };
+  if (reopenFailure !== null) {
+    return <ErrorState message={errorMessage(reopenFailure)} onRetry={() => void reopen()} />;
+  }
   return (
     <AgentEditorForm
       key={revision}
@@ -109,6 +128,7 @@ function ExistingAgentEditor({
         <>
           <AgentVersionsRail
             name={template.name}
+            versions={versions}
             canRollBack={isOwner}
             onRolledBack={() => void reopen()}
           />
@@ -131,7 +151,7 @@ function ExistingAgentBody({
   const template = useAgentTemplate(name);
   const versions = useAgentVersions(name);
   for (const read of [template, versions]) {
-    if (read.isError) {
+    if (read.isLoadingError) {
       return <ErrorState message={errorMessage(read.error)} onRetry={() => void read.refetch()} />;
     }
   }
@@ -140,6 +160,7 @@ function ExistingAgentBody({
   return (
     <ExistingAgentEditor
       template={template.data}
+      versions={versions.data}
       isOwner={isOwner}
       newestVersion={newestVersion}
       defaults={defaults}
@@ -159,7 +180,7 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   let body: ReactNode;
   if (deleted) {
     body = null;
-  } else if (defaults.isError) {
+  } else if (defaults.isLoadingError) {
     body = (
       <ErrorState
         message={`The agent defaults could not be read: ${errorMessage(defaults.error)}`}

@@ -1,13 +1,15 @@
-import type { ApiClient, SettingsSchema } from '@tai42/api-client';
+import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import { GuardedTabs } from '@tai42/studio-sdk';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProfilesTab } from './ProfilesTab';
 import {
   decorBorderedControls,
   fullProjection,
+  refocusWindow,
   renderWithProviders,
   scopedProjection,
 } from './test-utils';
@@ -75,6 +77,56 @@ function stubClient(methods: Stub): ApiClient {
     ...methods,
   } as unknown as ApiClient;
 }
+
+// -- re-reads ----------------------------------------------------------------
+
+describe('ProfilesTab — the edit dialog through a re-read', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('keeps unsaved edits through a failed background re-read', async () => {
+    let down = false;
+    const read =
+      <T,>(value: () => T) =>
+      (): Promise<T> =>
+        down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(value());
+    const listSettingsProfiles = vi.fn(read(profilesFixture));
+    const getSettingsSchema = vi.fn(read(schemaFixture));
+    const getSettingsProfile = vi.fn(read(prodBody));
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({ listSettingsProfiles, getSettingsSchema, getSettingsProfile }),
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit profile prod' }));
+    await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
+    down = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(listSettingsProfiles.mock.calls.length).toBeGreaterThan(1);
+      expect(getSettingsSchema.mock.calls.length).toBeGreaterThan(1);
+      expect(getSettingsProfile.mock.calls.length).toBeGreaterThan(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('bad gateway')).toBeNull();
+    });
+    expect(screen.getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('walls a failed opening read of the profile with Retry', async () => {
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        getSettingsProfile: vi.fn(() => Promise.reject(new ApiError('profile down', 503))),
+      }),
+      projection: fullProjection(),
+    });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Edit profile prod' }));
+    expect(await screen.findByText('profile down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
 
 // -- list --------------------------------------------------------------------
 

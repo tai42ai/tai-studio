@@ -4,9 +4,10 @@
  * and the tag chips over the overlay tags (kept in `?tags=`).
  */
 import type { AgentSummary, ToolMetaRecord } from '@tai42/api-client';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentsPage } from './agents';
 import {
@@ -14,6 +15,7 @@ import {
   findAgentNames,
   fullProjection,
   kind,
+  refocusWindow,
   renderWithProviders,
   stubClient,
 } from './test-utils';
@@ -97,6 +99,71 @@ describe('AgentsPage filter', () => {
       expect(screen.queryByRole('group', { name: 'Filter agents by tag' })).toBeNull();
     });
     expect(screen.getByRole('textbox', { name: 'Filter agents' })).toBeInTheDocument();
+  });
+});
+
+describe('AgentsPage filter through a re-read', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it('keeps the ?tags= filter and its chips through a failed overlay re-read, and says the failure', async () => {
+    let down = false;
+    const listToolMeta = vi.fn(() =>
+      down
+        ? Promise.reject(new Error('bad gateway'))
+        : Promise.resolve({
+            folders: [],
+            meta: [tagged('writer', ['text']), tagged('planner', ['steps'])],
+          }),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ tags: ['text'] }} />,
+      stubClient({
+        listAgents: listOf(agent({ name: 'writer' }), agent({ name: 'planner' })),
+        listToolMeta,
+      }),
+      { projection: fullProjection() },
+    );
+    expect(await findAgentNames()).toEqual(['writer']);
+    down = true;
+    refocusWindow();
+    const notice = await screen.findByText(/^Could not refresh; this screen shows its last read\./);
+    expect(notice).toHaveTextContent('bad gateway');
+    expect(screen.getByRole('group', { name: 'Filter agents by tag' })).toBeInTheDocument();
+    expect(await findAgentNames()).toEqual(['writer']);
+  });
+
+  it('keeps the kind select and its options through a failed kinds re-read, with no notice', async () => {
+    let down = false;
+    const listAgentKinds = vi.fn(() =>
+      down
+        ? Promise.reject(new Error('kinds down'))
+        : Promise.resolve({ items: [kind(), kind({ name: 'echo', description: '' })], total: 2 }),
+    );
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({ listAgents: listOf(agent({ name: 'writer' })), listAgentKinds }),
+    );
+    const filters = await screen.findByRole('group', { name: 'Filter agents' });
+    await waitFor(() => {
+      expect(within(filters).getByRole('combobox', { name: 'Kind' })).toBeEnabled();
+    });
+    down = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(listAgentKinds.mock.calls.length).toBeGreaterThan(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(/kinds down/)).toBeNull();
+    });
+    await userEvent.setup().click(within(filters).getByRole('combobox', { name: 'Kind' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'All kinds',
+      'claude-code',
+      'echo',
+    ]);
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 });
 

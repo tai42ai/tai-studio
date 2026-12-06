@@ -263,7 +263,7 @@ export function ProfileFormDialog({
       </Dialog>
     );
   }
-  if (editing && bodyQuery.isError) {
+  if (editing && bodyQuery.isLoadingError) {
     return (
       <Dialog
         title={`Edit profile — ${name}`}

@@ -11,12 +11,14 @@ import { EditorSection } from './EditorSection';
 export interface AgentInstructionsSectionProps {
   readonly instructions: string;
   readonly onChange: (instructions: string) => void;
+  readonly error: string | undefined;
   readonly disabled: boolean;
 }
 
 export function AgentInstructionsSection({
   instructions,
   onChange,
+  error,
   disabled,
 }: AgentInstructionsSectionProps): ReactNode {
   return (
@@ -28,7 +30,7 @@ export function AgentInstructionsSection({
             value: 'write',
             label: 'Write',
             content: (
-              <Field label="Agent file" hideLabel>
+              <Field label="Agent file" hideLabel error={error}>
                 <Textarea
                   className="tai-mono"
                   rows={14}

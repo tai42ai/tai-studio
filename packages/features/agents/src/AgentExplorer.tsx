@@ -5,9 +5,12 @@
  * overlay row files it in. The reads and their derivations come in as the page's one
  * `useAgentCatalog` read.
  *
- * The list read is load-bearing — its failure walls the list. An overlay failure is said
- * loudly above a list that stays usable. Once the overlay is loaded, every folder carries
- * the shared folder actions, each shown only where the caller may make that write.
+ * An opening read that failed walls its place; a read with data keeps it. A failed re-read
+ * of the list, the overlay or the limits — the reads this feature's writes invalidate — is
+ * said once above the content; a failed re-read of the kinds changes nothing. An overlay
+ * that never loaded is said loudly above a list that stays usable. Once the overlay is
+ * loaded, every folder carries the shared folder actions, each shown only where the caller
+ * may make that write.
  *
  * The filter is the URL-backed one `useAgentsFilter` builds: the kind and visibility
  * selects narrow the entries the explorer receives, and the explorer's own search and tag
@@ -27,6 +30,7 @@ import {
   Skeleton,
   useAppNavigate,
 } from '@tai42/studio-sdk';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 
 import type { AgentEntry } from './agent-entries';
@@ -62,7 +66,7 @@ export function AgentExplorer(props: AgentExplorerProps): ReactNode {
       </div>
     );
   }
-  if (agentsQuery.isError) {
+  if (agentsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(agentsQuery.error)}
@@ -89,6 +93,25 @@ export function NewAgentButton(): ReactNode {
   );
 }
 
+const REFRESH_FAILED = 'Could not refresh; this screen shows its last read.';
+
+/** The failed re-reads of reads with data on screen, said once with Retry. */
+export function FailedRefreshNotice({
+  reads,
+}: {
+  readonly reads: readonly UseQueryResult[];
+}): ReactNode {
+  const failed = reads.filter((read) => read.isRefetchError);
+  if (failed.length === 0) return null;
+  const texts = new Set(failed.map((read) => errorMessage(read.error)));
+  return (
+    <ErrorState
+      message={[REFRESH_FAILED, ...texts].join('\n')}
+      onRetry={() => void Promise.all(failed.map((read) => read.refetch()))}
+    />
+  );
+}
+
 /** The explorer over a loaded list, with its URL-backed filter. */
 function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode {
   const navigate = useAppNavigate();
@@ -104,7 +127,7 @@ function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode
     onFoldersChanged,
   } = catalog;
 
-  const filter = useAgentsFilter(search, tagsByName, metaQuery.isSuccess);
+  const filter = useAgentsFilter(search, tagsByName, overlayLoaded);
   const { matchesSelects } = filter;
   const shown = useMemo(() => entries.filter(matchesSelects), [entries, matchesSelects]);
   const clearFilters = (
@@ -115,7 +138,7 @@ function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode
 
   return (
     <div className="tai-stack" ref={filter.containerRef}>
-      {metaQuery.isError ? (
+      {metaQuery.isLoadingError ? (
         // Without the overlay the folders are unknown, so every agent shows at the root.
         <ErrorState
           message={`Folders could not be loaded: ${errorMessage(metaQuery.error)}`}
