@@ -2,15 +2,16 @@
  * The agent editor's one form: its sections in order, then the footer — "Save
  * as v<n+1>" and "Cancel". While saving the button reads "Saving…", and Save waits until
  * the installed kinds are read. A refused save shows the server's text under the field it
- * names, or under the footer; a conflict adds "Reload". A form that is read only
- * — a template the session does not own — has every control disabled and no footer. The
+ * names, or under the footer; a conflict adds "Reload". A refusal under a field scrolls its
+ * control into view and focuses it. A form that is read only — a template the session does
+ * not own — opens on a line saying so, has every control disabled and no footer. The
  * form registers its unsaved edits with the page's dirty guard, and a save that lands
  * clears them before the page moves on. The form sits in the editor's sectioned page, its
  * section nav naming *Kind settings* only for a kind that has settings.
  */
 import type { AgentDefaults, AgentTemplate } from '@tai42/api-client';
 import { Button, SectionedFormPage, useAppNavigate, useRegisterDirty } from '@tai42/studio-sdk';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { type AgentDraft, draftChanged } from './agent-draft';
@@ -117,6 +118,14 @@ export function AgentEditorForm({
     },
   });
   const { refusal } = save;
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (refusal?.field == null) return;
+    const control = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (control == null) return;
+    control.scrollIntoView({ block: 'center' });
+    control.focus({ preventScroll: true });
+  }, [refusal]);
   const disabled = save.isPending || readOnly;
   const canSave = !disabled && draft.kind !== '' && save.ready;
   const change = (patch: Partial<AgentDraft>): void => {
@@ -130,6 +139,7 @@ export function AgentEditorForm({
       rail={rail}
     >
       <form
+        ref={formRef}
         className="tai-stack"
         aria-label={isNew ? 'New agent' : `Agent ${initial.name}`}
         onSubmit={(event) => {
@@ -137,6 +147,11 @@ export function AgentEditorForm({
           if (canSave) save.save(draft);
         }}
       >
+        {readOnly ? (
+          <p className="tai-muted" data-testid="agent-read-only">
+            Shared with you. Only its owner can change this agent.
+          </p>
+        ) : null}
         <AgentEditorSections
           draft={draft}
           change={change}

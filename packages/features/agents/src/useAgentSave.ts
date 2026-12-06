@@ -7,6 +7,7 @@
 import type { AgentDefaults, AgentKind, AgentTemplate } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { agentBody, type AgentDraft } from './agent-draft';
 import { useAgentKinds } from './agent-reads';
@@ -37,7 +38,7 @@ export interface AgentSave {
   /** The installed kinds are read, so a save may post. */
   readonly ready: boolean;
   readonly isPending: boolean;
-  /** The refused save as the form shows it, or `null`. */
+  /** The refused save as the form shows it, or `null`; one object per refused save while its field holds. */
   readonly refusal: SaveRefusal | null;
   /** Clear the refusal. */
   readonly reset: () => void;
@@ -62,6 +63,8 @@ export function useAgentSave({
       onLanded(saved, template);
     },
   });
+  const { isError, error } = mutation;
+  const refused = useMemo(() => (isError ? saveRefusalOf(error) : null), [isError, error]);
   const onScreen = (field: AgentField): boolean => {
     if (field === 'kind') return showsKindControl(kinds);
     if (field === 'network') return showsNetworkControl(ceiling);
@@ -74,7 +77,7 @@ export function useAgentSave({
     },
     ready: kinds.data !== undefined,
     isPending: mutation.isPending,
-    refusal: mutation.isError ? placeRefusal(saveRefusalOf(mutation.error, isNew), onScreen) : null,
+    refusal: refused === null ? null : placeRefusal(refused, onScreen),
     reset: () => {
       mutation.reset();
     },

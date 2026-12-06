@@ -302,23 +302,57 @@ describe('the new agent editor', () => {
     });
   });
 
-  it('a name that exists shows the server text under Name, with no Reload', async () => {
+  it('a name that exists shows the server text under Name, focused, with no Reload', async () => {
     renderWithProviders(
       <AgentsPage search={{ create: true }} />,
       stubClient({
-        createAgent: () => Promise.reject(new ApiConflictError('agent planner already exists')),
+        createAgent: () =>
+          Promise.reject(
+            new ApiConflictError('agent planner already exists', {
+              error: 'agent planner already exists',
+              field: 'name',
+            }),
+          ),
       }),
     );
     const user = userEvent.setup();
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
     await pickOption('Kind', 'claude-code — A coding agent.');
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    const name = screen.getByRole('textbox', { name: 'Name' });
     await waitFor(() => {
-      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(
-        'agent planner already exists',
-      );
+      expect(name).toHaveAccessibleDescription('agent planner already exists');
     });
+    expect(name).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+    // The focus moves once per refused save: typing elsewhere keeps the focus there.
+    const agentFile = screen.getByRole('textbox', { name: 'Agent file' });
+    await user.type(agentFile, ' More.');
+    expect(agentFile).toHaveFocus();
+  });
+
+  it('a refusal naming Kind moves focus to the kind select', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ create: true }} />,
+      stubClient({
+        createAgent: () =>
+          Promise.reject(
+            new ApiError('kind claude-code is not registered', 400, undefined, undefined, {
+              error: 'kind claude-code is not registered',
+              field: 'kind',
+            }),
+          ),
+      }),
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    const kindSelect = screen.getByRole('combobox', { name: 'Kind' });
+    await waitFor(() => {
+      expect(kindSelect).toHaveAccessibleDescription('kind claude-code is not registered');
+    });
+    expect(kindSelect).toHaveFocus();
   });
 
   it('reads "Saving…" while the save is in flight', async () => {
@@ -703,6 +737,9 @@ describe('the editor of an agent shared with the session', () => {
       { projection: sharee },
     );
     expect(await screen.findByRole('textbox', { name: 'Agent file' })).toBeDisabled();
+    expect(screen.getByTestId('agent-read-only')).toHaveTextContent(
+      'Shared with you. Only its owner can change this agent.',
+    );
     expect(await screen.findAllByTestId('agent-version')).toHaveLength(2);
     expect(screen.getByTestId('agent-sharing')).toHaveTextContent('Shared');
     expect(screen.queryByRole('button', { name: /^Save as/ })).toBeNull();

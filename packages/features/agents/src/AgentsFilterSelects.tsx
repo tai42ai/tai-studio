@@ -36,7 +36,7 @@ function KindSelect({
   return (
     <Field label="Kind">
       <Select
-        value={kinds.isPending ? undefined : (kind ?? ANY)}
+        value={kinds.isPending ? '' : (kind ?? ANY)}
         disabled={kinds.isPending}
         placeholder="Loading kinds…"
         onValueChange={(next) => {

@@ -152,7 +152,9 @@ test('the explorer lists each agent with its kind, version and sharing, and filt
   await expect(digest).toContainText('echo');
   await expect(digest).toContainText('v3');
   await expect(digest).toContainText('Private');
-  await expect(relay).toContainText('relay');
+  const relayCells = relay.getByRole('cell');
+  await expect(relayCells.nth(1)).toHaveText('relay');
+  await expect(relayCells.nth(2)).toHaveText('v1');
   await expect(relay).toContainText('Shared');
 
   const filters = page.getByRole('group', { name: 'Filter agents' });
@@ -201,7 +203,10 @@ test('a new agent saves as v1 and opens its page; a taken name shows the server 
         return;
       }
       if (conflict) {
-        await route.fulfill({ status: 409, json: { error: 'agent status-digest already exists' } });
+        await route.fulfill({
+          status: 409,
+          json: { error: 'agent status-digest already exists', field: 'name' },
+        });
         return;
       }
       await route.fulfill({ json: { data: TEMPLATE_VIEW } });

@@ -56,7 +56,7 @@ function KindField({
   return (
     <Field label="Kind" error={kindError}>
       <Select
-        value={kinds.isPending || kind === '' ? undefined : kind}
+        value={kinds.isPending ? '' : kind}
         placeholder={kinds.isPending ? 'Loading kinds…' : 'Select a kind'}
         disabled={disabled || kinds.isPending}
         onValueChange={onKindChange}

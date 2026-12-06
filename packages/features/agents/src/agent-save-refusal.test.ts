@@ -17,7 +17,7 @@ describe('saveRefusalOf', () => {
     ['network', 'network'],
     ['kind_settings', 'kindSettings'],
   ] as const)('a refusal naming %j sits under its control', (member, field) => {
-    expect(saveRefusalOf(refusal('refused', member), false)).toEqual({
+    expect(saveRefusalOf(refusal('refused', member))).toEqual({
       message: 'refused',
       field,
       conflict: false,
@@ -25,39 +25,44 @@ describe('saveRefusalOf', () => {
   });
 
   it('reads the member from the body, never the text', () => {
-    expect(saveRefusalOf(refusal('unknown tool notes_search'), false).field).toBeNull();
-    expect(saveRefusalOf(refusal('kind ghost is not registered', 'tools'), false).field).toBe(
-      'tools',
-    );
+    expect(saveRefusalOf(refusal('unknown tool notes_search')).field).toBeNull();
+    expect(saveRefusalOf(refusal('kind ghost is not registered', 'tools')).field).toBe('tools');
   });
 
   it('a member the editor has no control for sits under the footer', () => {
-    expect(saveRefusalOf(refusal('invalid agent name', 'new_name'), false).field).toBeNull();
+    expect(saveRefusalOf(refusal('invalid agent name', 'new_name')).field).toBeNull();
   });
 
-  it('a 409 on a saved agent is a conflict under the footer', () => {
-    expect(saveRefusalOf(new ApiConflictError('agent planner has a newer version'), false)).toEqual(
-      { message: 'agent planner has a newer version', field: null, conflict: true },
-    );
+  it('a 409 that names no member is a conflict under the footer', () => {
+    const error = new ApiConflictError('agent planner has a newer version', {
+      error: 'agent planner has a newer version',
+    });
+    expect(saveRefusalOf(error)).toEqual({
+      message: 'agent planner has a newer version',
+      field: null,
+      conflict: true,
+    });
   });
 
-  it('a 409 on a new agent is its name taken, under the name, with no conflict', () => {
-    expect(saveRefusalOf(new ApiConflictError('agent planner already exists'), true)).toEqual({
+  it('a 409 that names a member is a conflict under its control', () => {
+    const error = new ApiConflictError('agent planner already exists', {
+      error: 'agent planner already exists',
+      field: 'name',
+    });
+    expect(saveRefusalOf(error)).toEqual({
       message: 'agent planner already exists',
       field: 'name',
-      conflict: false,
+      conflict: true,
     });
   });
 
   it('any other refusal sits under the footer with its text', () => {
-    expect(saveRefusalOf(new ApiError('you have 20 agents; the limit is 20.', 429), true)).toEqual({
+    expect(saveRefusalOf(new ApiError('you have 20 agents; the limit is 20.', 429))).toEqual({
       message: 'you have 20 agents; the limit is 20.',
       field: null,
       conflict: false,
     });
-    expect(
-      saveRefusalOf(new ApiError('invalid agent: kind: too short', 422), false).field,
-    ).toBeNull();
+    expect(saveRefusalOf(new ApiError('invalid agent: kind: too short', 422)).field).toBeNull();
   });
 });
 

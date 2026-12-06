@@ -6558,7 +6558,7 @@
             "type": "string"
           },
           "fields": {
-            "description": "Each failed member of a request body that did not validate: its location and the failure's type, never the value sent. Present on such refusals.",
+            "description": "Each member of the request — its body's, or its query's — that did not validate: its location and the failure's type, never the value sent. Present on every such refusal.",
             "items": {
               "properties": {
                 "loc": {
