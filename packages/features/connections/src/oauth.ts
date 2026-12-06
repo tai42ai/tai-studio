@@ -43,6 +43,12 @@ export interface UseOAuthPopupOptions {
    * flow's answer; the caller shows what the person reads.
    */
   readonly onSuccess: (answer: FlowAnswer) => void;
+  /**
+   * The outcome of a flow that settled before the hook mounted (a blocked popup's
+   * redirect, back on its return), shown as `notice` until the next `start` or its
+   * dismiss.
+   */
+  readonly settled?: OAuthNotice | null;
 }
 
 /**
@@ -80,11 +86,11 @@ function completionFailure(err: unknown): OAuthNotice {
 export const OAUTH_WRITE = 'OAuth consent';
 
 export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResult {
-  const { onSuccess } = options;
+  const { onSuccess, settled = null } = options;
   const api = useApi();
   const queryClient = useQueryClient();
 
-  const [notice, setNotice] = useState<OAuthNotice | null>(null);
+  const [notice, setNotice] = useState<OAuthNotice | null>(settled);
   const [pending, setPending] = useState(false);
 
   /** Tears down the current flow's listener + interval; replaced on each `start`. */
@@ -209,12 +215,6 @@ interface ResumeParams {
 }
 
 export interface UseOAuthRedirectResumeResult {
-  /** The settled outcome of a resumed redirect flow, or `null` when none ran. */
-  readonly notice: OAuthNotice | null;
-  /** Dismiss the current notice. */
-  readonly clearNotice: () => void;
-  /** True while the resumed completion is in flight. */
-  readonly pending: boolean;
   /**
    * Whether a forwarded result is being resumed: from the page's load until its completion
    * ends without a connection. A completion that connects leaves the rest of the flow to
@@ -229,6 +229,13 @@ export interface UseOAuthRedirectResumeOptions {
    * answer and the act its redirect stash says it still owes (`null` for none).
    */
   readonly onSuccess: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
+  /**
+   * Runs where the completion ends without a connection — the sign-in failed or was
+   * cancelled, its completion could not be made, or its stash could not be read — with
+   * the notice that says which. As with `onSuccess`, the first render's callback is the
+   * one called, so it reads only values that hold across renders.
+   */
+  readonly onFailure: (notice: OAuthNotice) => void;
 }
 
 /**
@@ -243,12 +250,10 @@ export interface UseOAuthRedirectResumeOptions {
 export function useOAuthRedirectResume(
   options: UseOAuthRedirectResumeOptions,
 ): UseOAuthRedirectResumeResult {
-  const { onSuccess } = options;
+  const { onSuccess, onFailure } = options;
   const api = useApi();
   const queryClient = useQueryClient();
 
-  const [notice, setNotice] = useState<OAuthNotice | null>(null);
-  const [pending, setPending] = useState(false);
   // Captured once on first render: a later router-driven URL normalisation must not
   // race the read away before the effect runs.
   const paramsRef = useRef<ResumeParams | null>(null);
@@ -266,7 +271,7 @@ export function useOAuthRedirectResume(
 
   useEffect(() => {
     const endWithout = (failure: OAuthNotice): void => {
-      setNotice(failure);
+      onFailure(failure);
       setResuming(false);
     };
     if (startedRef.current) return;
@@ -290,7 +295,6 @@ export function useOAuthRedirectResume(
       return;
     }
 
-    setPending(true);
     api
       .completeOAuth(
         params.state,
@@ -299,21 +303,15 @@ export function useOAuthRedirectResume(
         params.iss ?? undefined,
       )
       .then((result) => {
-        setPending(false);
         const failure = applyCompletion(result, queryClient, (answer) => {
           onSuccess(answer, pendingAct);
         });
         if (failure !== null) endWithout(failure);
       })
       .catch((err: unknown) => {
-        setPending(false);
         endWithout(completionFailure(err));
       });
-  }, [api, queryClient, onSuccess]);
+  }, [api, queryClient, onSuccess, onFailure]);
 
-  const clearNotice = useCallback(() => {
-    setNotice(null);
-  }, []);
-
-  return { notice, clearNotice, pending, resuming };
+  return { resuming };
 }

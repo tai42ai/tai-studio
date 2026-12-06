@@ -9,7 +9,9 @@
  * or one no page of the Studio awaits, which the callback page forwards here — is
  * completed on arrival, makes the act its redirect stash says the flow still owes
  * (install and connect's share), and leaves the same line on the view it returned to;
- * it ends the connect page only where the person is still on it.
+ * it ends the connect page only where the person is still on it. A sign-in that ends
+ * without a connection leaves its notice there instead; on the connect page, the dialog
+ * it opens carries it.
  *
  * The last finished act's line stands on the view it lands on until the person
  * leaves that view, dismisses it, or finishes another act; every disconnect returns
@@ -26,8 +28,7 @@ import { outcomeLine } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
 import { ConnectionsScreen } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
-import { Notice } from './notice';
-import { OAUTH_WRITE, useOAuthRedirectResume } from './oauth';
+import { useOAuthRedirectResume } from './oauth';
 import type { ScreenDialog } from './screen-dialog';
 import { connectSubjectOf, partitionConnections } from './services';
 import { useConnectionsReads } from './use-connections-reads';
@@ -46,12 +47,12 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const pageAsk = search.ask ?? null;
   const selected = search.connection;
   const detailId = selected !== undefined && selected !== '' ? selected : null;
-  const actLine = useActLine(detailId);
+  const { line, leave: leaveLine, dismiss: dismissLine } = useActLine(detailId);
   const connected = (at: string | null, text: string): void => {
-    actLine.leave({ at, kind: 'connected', text });
+    leaveLine({ at, kind: 'connected', text });
   };
   const disconnected = (result: DisconnectResult): void => {
-    actLine.leave(
+    leaveLine(
       result.upstream_revoke_outcome === 'failed' ? { at: null, kind: 'vendor-grant-live' } : null,
     );
   };
@@ -72,7 +73,12 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     connected(returnedTo.detailId, outcomeLine(answer, returnedTo.ask !== null));
     leaveConnectPage(returnedTo.connector);
   });
-  const resume = useOAuthRedirectResume({ onSuccess: resumed.finish });
+  const resume = useOAuthRedirectResume({
+    onSuccess: resumed.finish,
+    onFailure: (notice) => {
+      leaveLine({ at: returnedTo.detailId, kind: 'not-connected', notice });
+    },
+  });
 
   const connectors = reads.connectors.status === 'ready' ? reads.connectors.data : null;
   const connectionsSettled = reads.connections.status !== 'loading';
@@ -84,8 +90,15 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     const yours = partitionConnections(
       reads.connections.status === 'ready' ? reads.connections.data : [],
     ).yours;
+    const settled = line?.kind === 'not-connected' ? line.notice : null;
+    if (settled !== null) dismissLine();
     setConnectPageOpened(true);
-    setDialog({ kind: 'connect', subject: connectSubjectOf(connector, yours), ask: pageAsk });
+    setDialog({
+      kind: 'connect',
+      subject: connectSubjectOf(connector, yours),
+      ask: pageAsk,
+      settled,
+    });
   }, [
     pageConnector,
     pageAsk,
@@ -94,6 +107,8 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     connector,
     connectionsSettled,
     reads.connections,
+    line,
+    dismissLine,
   ]);
 
   const notInstalled =
@@ -101,9 +116,6 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
 
   return (
     <Stack gap={4}>
-      {resume.notice !== null ? (
-        <Notice notice={resume.notice} onDismiss={resume.clearNotice} scope={OAUTH_WRITE} />
-      ) : null}
       {resumed.shareError !== null ? (
         <WriteFailure error={resumed.shareError} scope="share" />
       ) : null}
@@ -113,10 +125,10 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
           connectionId={detailId}
           reads={reads}
           lines={{
-            line: actLine.line,
-            onDismiss: actLine.dismiss,
+            line,
+            onDismiss: dismissLine,
             onLine: (text) => {
-              if (text === null) actLine.leave(null);
+              if (text === null) leaveLine(null);
               else connected(detailId, text);
             },
             onDisconnected: disconnected,
@@ -135,8 +147,8 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
             connected(detailId, outcomeLine(answer, ask !== null));
             leaveConnectPage(pageConnector);
           }}
-          line={actLine.line}
-          onDismissLine={actLine.dismiss}
+          line={line}
+          onDismissLine={dismissLine}
           onDisconnected={disconnected}
         />
       )}

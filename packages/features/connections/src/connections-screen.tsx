@@ -76,7 +76,12 @@ export function ConnectionsScreen({
         reads={reads}
         canConnect={canConnect}
         onConnect={(connector) => {
-          setDialog({ kind: 'connect', subject: connectSubjectOf(connector, yours), ask: null });
+          setDialog({
+            kind: 'connect',
+            subject: connectSubjectOf(connector, yours),
+            ask: null,
+            settled: null,
+          });
         }}
         onInstall={(listing) => {
           setDialog({ kind: 'install', listing });

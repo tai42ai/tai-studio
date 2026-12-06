@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 import type { FlowAnswer } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
 import { ConnectorRefusalNotice, Notice } from './notice';
-import { OAUTH_WRITE } from './oauth';
+import { OAUTH_WRITE, type OAuthNotice } from './oauth';
 import { type ConnectSubject, useConnectFlow } from './use-connect-flow';
 
 export const CHOOSER_LABEL = 'How do you want to connect?';
@@ -78,6 +78,7 @@ export function ConnectBody({
   subject,
   ask,
   pendingAct = null,
+  settled = null,
   onConnected,
   onCancel,
 }: {
@@ -86,10 +87,15 @@ export function ConnectBody({
   readonly ask: string | null;
   /** What the flow still owes once the connection is made; a blocked popup's redirect carries it. */
   readonly pendingAct?: PendingAct | null;
+  /**
+   * The outcome of this subject's sign-in where it settled before the body mounted (a
+   * blocked popup's redirect, back on its return), read once.
+   */
+  readonly settled?: OAuthNotice | null;
   readonly onConnected: (answer: FlowAnswer) => void;
   readonly onCancel: () => void;
 }): ReactNode {
-  const flow = useConnectFlow(subject, ask, onConnected, pendingAct);
+  const flow = useConnectFlow(subject, ask, onConnected, pendingAct, settled);
   const { connector } = subject;
   const reconnecting = subject.mode === 'reconnect';
   const { way } = flow;

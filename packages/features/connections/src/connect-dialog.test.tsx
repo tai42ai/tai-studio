@@ -31,7 +31,13 @@ function open(subject: ConnectSubject, client = makeClient({}), ask: string | nu
   const onConnected = vi.fn();
   const onClose = vi.fn();
   const utils = renderWithProviders(
-    <ConnectDialog subject={subject} ask={ask} onConnected={onConnected} onClose={onClose} />,
+    <ConnectDialog
+      subject={subject}
+      ask={ask}
+      settled={null}
+      onConnected={onConnected}
+      onClose={onClose}
+    />,
     { client, projection: fullProjection() },
   );
   return { ...utils, onConnected, onClose };

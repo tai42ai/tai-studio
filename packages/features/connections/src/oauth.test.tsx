@@ -10,7 +10,7 @@ import {
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FlowAnswer } from './connect-outcome';
@@ -20,10 +20,12 @@ import {
   OAUTH_MESSAGE_TYPE,
   OAUTH_REDIRECT_STORAGE_KEY,
   OAUTH_RESUME_PARAMS,
+  type OAuthNotice,
   POPUP_BLOCKED_NO_STATE,
   useOAuthPopup,
   useOAuthRedirectResume,
 } from './oauth';
+import { UNREADABLE_STASH } from './oauth-callback';
 import {
   type FakePopup,
   makeClient,
@@ -36,12 +38,14 @@ function Harness({
   url,
   onSuccess = () => undefined,
   pendingAct = null,
+  settled = null,
 }: {
   url: string;
   onSuccess?: (answer: FlowAnswer) => void;
   pendingAct?: PendingAct | null;
+  settled?: OAuthNotice | null;
 }): React.ReactNode {
-  const oauth = useOAuthPopup({ onSuccess });
+  const oauth = useOAuthPopup({ onSuccess, settled });
   return (
     <div>
       <button
@@ -51,6 +55,7 @@ function Harness({
       >
         start
       </button>
+      <button onClick={oauth.clearNotice}>dismiss</button>
       <div data-testid="notice">
         {oauth.notice ? `${oauth.notice.kind}:${oauth.notice.message}` : ''}
       </div>
@@ -61,15 +66,13 @@ function Harness({
 
 function ResumeHarness({
   onSuccess = () => undefined,
+  onFailure = () => undefined,
 }: {
   onSuccess?: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
+  onFailure?: (notice: OAuthNotice) => void;
 }): React.ReactNode {
-  const resume = useOAuthRedirectResume({ onSuccess });
-  return (
-    <div data-testid="notice">
-      {resume.notice ? `${resume.notice.kind}:${resume.notice.message}` : ''}
-    </div>
-  );
+  const resume = useOAuthRedirectResume({ onSuccess, onFailure });
+  return <div data-testid="resuming">{String(resume.resuming)}</div>;
 }
 
 const goodMessage = {
@@ -423,6 +426,34 @@ describe('useOAuthPopup — popup lifecycle', () => {
   });
 });
 
+describe('useOAuthPopup — a flow that settled before it mounted', () => {
+  const settled: OAuthNotice = { kind: 'failed', message: 'denied' };
+
+  it('shows the settled outcome as its notice from the first render', () => {
+    renderWithProviders(<Harness url="https://provider/auth" settled={settled} />, {
+      client: makeClient({}),
+    });
+    expect(screen.getByTestId('notice').textContent).toBe('failed:denied');
+  });
+
+  it('clears the settled outcome when a new flow starts', () => {
+    stubOpen(makeFakePopup());
+    renderWithProviders(<Harness url="https://provider/auth" settled={settled} />, {
+      client: makeClient({}),
+    });
+    fireEvent.click(screen.getByText('start'));
+    expect(screen.getByTestId('notice').textContent).toBe('');
+  });
+
+  it('clears the settled outcome on its dismiss', () => {
+    renderWithProviders(<Harness url="https://provider/auth" settled={settled} />, {
+      client: makeClient({}),
+    });
+    fireEvent.click(screen.getByText('dismiss'));
+    expect(screen.getByTestId('notice').textContent).toBe('');
+  });
+});
+
 describe('useOAuthRedirectResume — completing a redirect flow', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
@@ -455,6 +486,7 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
         null,
       );
     });
+    expect(screen.getByTestId('resuming').textContent).toBe('true');
     // The single-use params are stripped so a reload cannot re-fire the state; the
     // unrelated `connection` param is preserved.
     expect(window.location.search).not.toContain(OAUTH_RESUME_PARAMS.state);
@@ -525,44 +557,78 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
 
     await Promise.resolve();
     expect(completeOAuth).not.toHaveBeenCalled();
-    expect(screen.getByTestId('notice').textContent).toBe('');
+    expect(screen.getByTestId('resuming').textContent).toBe('false');
   });
 
-  it('surfaces the failure reason when the exchange fails', async () => {
+  it.each([
+    [
+      'its sign-in failed',
+      () => Promise.resolve({ kind: 'failed', reason: 'token exchange rejected' } as const),
+      { kind: 'failed', message: 'token exchange rejected' },
+    ],
+    [
+      'its sign-in was cancelled',
+      () => Promise.resolve({ kind: 'cancelled', message: 'user said no' } as const),
+      { kind: 'cancelled', message: 'user said no' },
+    ],
+    [
+      'its completion is refused',
+      () => Promise.reject(new Error('resume boom')),
+      { kind: 'error', message: 'resume boom' },
+    ],
+  ] as const)(
+    'reports the notice once and ends resuming where %s',
+    async (_name, completion, notice) => {
+      window.history.replaceState(
+        null,
+        '',
+        `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+      );
+      const onFailure = vi.fn();
+      const onSuccess = vi.fn();
+      renderWithProviders(<ResumeHarness onSuccess={onSuccess} onFailure={onFailure} />, {
+        client: makeClient({ completeOAuth: vi.fn(completion) }),
+      });
+      expect(screen.getByTestId('resuming').textContent).toBe('true');
+
+      await waitFor(() => {
+        expect(screen.getByTestId('resuming').textContent).toBe('false');
+      });
+      expect(onFailure).toHaveBeenCalledTimes(1);
+      expect(onFailure).toHaveBeenCalledWith(expect.objectContaining(notice));
+      expect(onSuccess).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reports the notice once and ends resuming where its stash cannot be read', async () => {
+    window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, 'not json');
     window.history.replaceState(
       null,
       '',
       `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
     );
-    const completeOAuth = vi
-      .fn()
-      .mockResolvedValue({ kind: 'failed', reason: 'token exchange rejected' });
-    renderWithProviders(<ResumeHarness />, { client: makeClient({ completeOAuth }) });
+    const completeOAuth = vi.fn();
+    const onFailure = vi.fn();
+    renderWithProviders(<ResumeHarness onFailure={onFailure} />, {
+      client: makeClient({ completeOAuth }),
+    });
 
     await waitFor(() => {
-      expect(screen.getByTestId('notice').textContent).toBe('failed:token exchange rejected');
+      expect(screen.getByTestId('resuming').textContent).toBe('false');
     });
-  });
-
-  it('surfaces a loud error when the resumed exchange rejects', async () => {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    expect(onFailure).toHaveBeenCalledTimes(1);
+    expect(onFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error', message: UNREADABLE_STASH }),
     );
-    const completeOAuth = vi.fn().mockRejectedValue(new Error('resume boom'));
-    renderWithProviders(<ResumeHarness />, { client: makeClient({ completeOAuth }) });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('notice').textContent).toBe('error:resume boom');
-    });
+    expect(completeOAuth).not.toHaveBeenCalled();
   });
 });
 
 function ResumeNoticeHarness(): React.ReactNode {
-  const resume = useOAuthRedirectResume({ onSuccess: () => undefined });
-  return resume.notice === null ? null : (
-    <Notice notice={resume.notice} onDismiss={vi.fn()} scope="OAuth consent" />
+  const [notice, setNotice] = useState<OAuthNotice | null>(null);
+  useOAuthRedirectResume({ onSuccess: () => undefined, onFailure: setNotice });
+  return notice === null ? null : (
+    <Notice notice={notice} onDismiss={vi.fn()} scope="OAuth consent" />
   );
 }
 

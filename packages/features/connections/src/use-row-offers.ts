@@ -63,6 +63,7 @@ export function useRowOffers({ connectors, shared, acts, openDialog }: OfferInpu
             kind: 'connect',
             subject: { mode: 'reconnect', connector, connection },
             ask: null,
+            settled: null,
           });
         },
       });

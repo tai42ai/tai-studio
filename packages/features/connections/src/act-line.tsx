@@ -7,14 +7,17 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { Notice } from './notice';
+import { OAUTH_WRITE, type OAuthNotice } from './oauth';
 
 /**
  * A finished act's line. `at` is the view it lands on: a connection's id for its
- * detail, `null` for the list.
+ * detail, `null` for the list. `not-connected` is a sign-in that ended without a
+ * connection, its `notice` saying how.
  */
 export type ActLine =
   | { readonly at: string | null; readonly kind: 'connected'; readonly text: string }
-  | { readonly at: string | null; readonly kind: 'vendor-grant-live' };
+  | { readonly at: string | null; readonly kind: 'vendor-grant-live' }
+  | { readonly at: string | null; readonly kind: 'not-connected'; readonly notice: OAuthNotice };
 
 /**
  * The last finished act's line, shown while `view` is the view it landed on. Leaving
@@ -44,6 +47,9 @@ export function ActLineNotice({
   if (line === null) return null;
   if (line.kind === 'connected') {
     return <Notice notice={{ kind: 'success', message: line.text }} onDismiss={onDismiss} />;
+  }
+  if (line.kind === 'not-connected') {
+    return <Notice notice={line.notice} onDismiss={onDismiss} scope={OAUTH_WRITE} />;
   }
   return (
     <p role="status" className="tai-status tai-status-warn" style={{ margin: 0 }}>

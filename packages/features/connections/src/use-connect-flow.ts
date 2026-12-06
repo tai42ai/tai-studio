@@ -20,7 +20,7 @@ import type { FlowAnswer } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
 import { connectionKey, CONNECTIONS_KEY } from './keys';
 import { readConnectorRefusal } from './notice';
-import { useOAuthPopup } from './oauth';
+import { type OAuthNotice, useOAuthPopup } from './oauth';
 
 /** What the flow connects: a new connection of a connector, or a reconnect of one of its records. */
 export type ConnectSubject =
@@ -77,6 +77,7 @@ export function useConnectFlow(
   ask: string | null,
   onConnected: (answer: FlowAnswer) => void,
   pendingAct: PendingAct | null,
+  settled: OAuthNotice | null,
 ) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -85,7 +86,7 @@ export function useConnectFlow(
   const [values, setValues] = useState<Readonly<Record<string, Record<string, string>>>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const oauth = useOAuthPopup({ onSuccess: onConnected });
+  const oauth = useOAuthPopup({ onSuccess: onConnected, settled });
 
   const flow = useMutation({
     mutationFn: (args: ConnectWayArgs) =>

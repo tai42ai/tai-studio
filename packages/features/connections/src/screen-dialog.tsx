@@ -14,12 +14,19 @@ import { ConnectDialog } from './connect-dialog';
 import type { FlowAnswer } from './connect-outcome';
 import { DisconnectDialog, ReplaceSharedDialog } from './connection-dialogs';
 import { InstallAndConnectDialog } from './install-and-connect-dialog';
+import type { OAuthNotice } from './oauth';
 import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
 import type { useConnectionActs } from './use-connection-acts';
 
 export type ScreenDialog =
-  | { readonly kind: 'connect'; readonly subject: ConnectSubject; readonly ask: string | null }
+  | {
+      readonly kind: 'connect';
+      readonly subject: ConnectSubject;
+      readonly ask: string | null;
+      /** The outcome of the subject's sign-in that settled before the dialog opened. */
+      readonly settled: OAuthNotice | null;
+    }
   | { readonly kind: 'install'; readonly listing: MarketplaceSearchRow }
   | {
       readonly kind: 'replace';
@@ -54,6 +61,7 @@ export function ScreenDialogView({
         <ConnectDialog
           subject={dialog.subject}
           ask={dialog.ask}
+          settled={dialog.settled}
           onConnected={(answer) => {
             onConnected(answer, dialog.ask);
           }}

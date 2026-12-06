@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { ConnectBody } from './connect-body';
 import type { FlowAnswer } from './connect-outcome';
 import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
+import type { OAuthNotice } from './oauth';
 import { StateBadge } from './state-badge';
 import type { ConnectSubject } from './use-connect-flow';
 
@@ -29,11 +30,14 @@ export function SubjectState({ subject }: { readonly subject: ConnectSubject }):
 export function ConnectDialog({
   subject,
   ask,
+  settled,
   onConnected,
   onClose,
 }: {
   readonly subject: ConnectSubject;
   readonly ask: string | null;
+  /** The outcome of the subject's sign-in that settled before the dialog opened. */
+  readonly settled: OAuthNotice | null;
   readonly onConnected: (answer: FlowAnswer) => void;
   readonly onClose: () => void;
 }): ReactNode {
@@ -49,7 +53,13 @@ export function ConnectDialog({
     >
       <SubjectState subject={subject} />
       <p style={{ margin: 0 }}>{subjectLine(subject)}</p>
-      <ConnectBody subject={subject} ask={ask} onConnected={onConnected} onCancel={onClose} />
+      <ConnectBody
+        subject={subject}
+        ask={ask}
+        settled={settled}
+        onConnected={onConnected}
+        onCancel={onClose}
+      />
     </Dialog>
   );
 }

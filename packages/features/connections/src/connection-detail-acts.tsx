@@ -60,6 +60,7 @@ export function ConnectionDetailActs({
         <ConnectDialog
           subject={{ mode: 'reconnect', connector, connection }}
           ask={null}
+          settled={null}
           onConnected={(answer) => {
             close();
             onLine(outcomeLine(answer, false));
