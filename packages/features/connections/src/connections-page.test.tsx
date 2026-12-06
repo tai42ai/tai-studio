@@ -580,6 +580,76 @@ describe('the connect page', () => {
     expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  describe('left for the list before its services are read, after a sign-in returning to it failed', () => {
+    const other = connector({ id: 'other', display_name: 'Other' });
+
+    /** The routed connect page left for the list once the failed sign-in settled, its services read after. */
+    async function leaveBeforeTheReads() {
+      returnSignIn('connect=acme_files');
+      const completion = deferred<unknown>();
+      const reads = deferred<unknown>();
+      const page = renderRoutedPage(
+        {
+          completeOAuth: vi.fn().mockReturnValue(completion.promise),
+          listConnectors: vi.fn().mockReturnValue(reads.promise),
+        },
+        { connect: 'acme_files' },
+      );
+      await act(async () => {
+        completion.resolve({ kind: 'failed', reason: 'denied' });
+        await completion.promise;
+      });
+      page.visit({});
+      await act(async () => {
+        reads.resolve(connectorsAnswer([connector(), other]));
+        await reads.promise;
+      });
+      return page;
+    }
+
+    it("shows the notice under the list's header", async () => {
+      await leaveBeforeTheReads();
+      const notice = await waitFor(() => exposedNotice('Sign-in failed'));
+      expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
+      expect(within(notice).getByText('denied')).toBeInTheDocument();
+    });
+
+    it("opens another connector's connect page with no notice in its dialog, the list's notice standing", async () => {
+      const { visit } = await leaveBeforeTheReads();
+      await screen.findByRole('button', { name: 'Connect Acme Files' });
+      visit({ connect: 'other' });
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Other' });
+      expect(within(dialog).queryByText('Sign-in failed')).not.toBeInTheDocument();
+      const [standing, ...more] = screen.getAllByText('Sign-in failed');
+      expect(more).toEqual([]);
+      expect(dialog).not.toContainElement(standing ?? null);
+    });
+
+    it("opens the same connector's connect page with the notice in its dialog alone", async () => {
+      const { visit } = await leaveBeforeTheReads();
+      await screen.findByRole('button', { name: 'Connect Acme Files' });
+      visit({ connect: 'acme_files' });
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+      expect(dialog).toContainElement(exposedNotice('Sign-in failed'));
+      expect(screen.getAllByText('Sign-in failed')).toHaveLength(1);
+    });
+  });
+
+  it("opens with no notice in its dialog after a sign-in that returned to the list failed, the list's notice standing", async () => {
+    returnSignIn();
+    const { visit } = renderRoutedPage({
+      completeOAuth: signInFailed(),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    await waitFor(() => exposedNotice('Sign-in failed'));
+    visit({ connect: 'acme_files' });
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    expect(within(dialog).queryByText('Sign-in failed')).not.toBeInTheDocument();
+    const [standing, ...more] = screen.getAllByText('Sign-in failed');
+    expect(more).toEqual([]);
+    expect(dialog).not.toContainElement(standing ?? null);
+  });
 });
 
 describe('a sign-in no page awaits', () => {
@@ -878,6 +948,61 @@ describe('the line a finished act leaves', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+  });
+
+  describe('of a sign-in whose owed share failed', () => {
+    /** The URL and the redirect stash of a sign-in returning to the list, owing a share. */
+    function returnOwingShare(): void {
+      window.sessionStorage.setItem(
+        OAUTH_REDIRECT_STORAGE_KEY,
+        JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
+      );
+      returnSignIn();
+    }
+
+    it("stands under the list's header, and is gone on a detail opened after it and on the list after that", async () => {
+      returnOwingShare();
+      renderRoutedPage({
+        completeOAuth: signedIn('c-new'),
+        shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+        getConnection: byId(connection()),
+      });
+      const failure = await screen.findByText(/share refused/);
+      expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
+      fireEvent.click(
+        await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+      );
+      expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+      expect(
+        await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+    });
+
+    it('is replaced by the line of a connect finished on the list after it', async () => {
+      returnOwingShare();
+      renderPage({
+        completeOAuth: signedIn('c-new'),
+        shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
+        startConnect: vi.fn().mockResolvedValue({
+          ...connection({ way: 'key', kind: 'form' }),
+          ask_held: null,
+          ask_closed: null,
+        }),
+      });
+      expect(await screen.findByText(/share refused/)).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+      const dialog = screen.getByRole('dialog', { name: 'Connect Acme Files' });
+      fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+    });
   });
 
   it.each([

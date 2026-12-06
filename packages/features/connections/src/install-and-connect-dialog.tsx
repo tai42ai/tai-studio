@@ -114,7 +114,10 @@ export function InstallAndConnectDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const [step, setStep] = useState<Step>({ kind: 'install' });
-  const { finish, shareError } = useFinishFlow(onConnected);
+  const [shareError, setShareError] = useState<unknown>(null);
+  const { finish } = useFinishFlow(onConnected, (error) => {
+    setShareError(error);
+  });
   const onReady = useCallback((connector: ConnectorView) => {
     setStep({ kind: 'who', connector });
   }, []);
@@ -153,6 +156,7 @@ export function InstallAndConnectDialog({
             ask={null}
             pendingAct={pendingAct}
             onConnected={(answer) => {
+              setShareError(null);
               finish(answer, pendingAct);
             }}
             onCancel={onClose}

@@ -5,6 +5,7 @@
  * path, where a blocked popup sent the tab to the sign-in; no listing for a session that
  * may not install.
  */
+import { deferred } from '@tai42/studio-sdk/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -190,6 +191,34 @@ describe('install and connect', () => {
     });
     expect(reconnect).toHaveBeenCalledWith('mail-old', { fields: { key: 'k' } });
     expect(startConnect).not.toHaveBeenCalled();
+  });
+
+  it("ends the share's failure at the next Connect of the same step", async () => {
+    const secondShare = deferred<unknown>();
+    const shareConnection = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('share refused'))
+      .mockReturnValueOnce(secondShare.promise);
+    renderInstallScene({
+      startConnect: vi.fn().mockResolvedValue({
+        ...connection({ connection_id: 'mail-1', connector_id: 'acme_mail', way: 'key' }),
+        ask_held: null,
+        ask_closed: null,
+      }),
+      shareConnection,
+    });
+    const dialog = await installMail();
+    fireEvent.click(within(dialog).getByRole('radio', { name: EVERYONE }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    fireEvent.change(await within(dialog).findByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^(Connect|Reconnect)$/ }));
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledTimes(2);
+    });
+    expect(within(dialog).queryByText(/share refused/)).not.toBeInTheDocument();
   });
 
   it("shows the kept record's state badge and its text over its Reconnect step", async () => {

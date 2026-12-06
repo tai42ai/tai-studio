@@ -24,9 +24,13 @@ export function isPendingAct(value: unknown): value is PendingAct {
 
 /**
  * Finish a flow: make its pending act, then hand the answer to `onFinished`; with
- * none, hand it on at once. A failed share leaves `shareError` for the caller to show.
+ * none, hand it on at once. A share that fails is handed to `onShareFailed` with its
+ * rejected value; the caller shows it.
  */
-export function useFinishFlow(onFinished: (answer: FlowAnswer) => void) {
+export function useFinishFlow(
+  onFinished: (answer: FlowAnswer) => void,
+  onShareFailed: (error: unknown) => void,
+) {
   const api = useApi();
   const queryClient = useQueryClient();
   const share = useMutation({
@@ -34,6 +38,9 @@ export function useFinishFlow(onFinished: (answer: FlowAnswer) => void) {
     onSuccess: (_record, answer) => {
       void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
       onFinished(answer);
+    },
+    onError: (error) => {
+      onShareFailed(error);
     },
   });
   const { mutate } = share;
@@ -44,5 +51,5 @@ export function useFinishFlow(onFinished: (answer: FlowAnswer) => void) {
     },
     [mutate, onFinished],
   );
-  return { finish, shareError: share.isError ? share.error : null };
+  return { finish };
 }

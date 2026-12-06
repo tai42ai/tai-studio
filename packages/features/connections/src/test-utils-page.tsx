@@ -6,9 +6,9 @@
  */
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { NavigationProvider } from '@tai42/studio-sdk';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
 
 import { ConnectionsPage } from './connections-page';
@@ -17,6 +17,7 @@ import {
   fullProjection,
   makeClient,
   renderWithProviders,
+  type RenderWithProvidersResult,
   scopedProjection,
 } from './test-utils';
 
@@ -49,9 +50,30 @@ export function renderPage(
   });
 }
 
+/** The screen's search as the shell's router holds it: read by the page, moved by every navigation to the screen. */
+function routeOf(initial: RouteSearch<'connections'>) {
+  let search = initial;
+  const listeners = new Set<() => void>();
+  return {
+    read: (): RouteSearch<'connections'> => search,
+    move: (next: RouteSearch<'connections'>): void => {
+      search = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+type Route = ReturnType<typeof routeOf>;
+
 /** The page under a navigation whose `navigate` to the screen moves its search, as the shell's router does. */
-function RoutedPage({ initial }: { readonly initial: RouteSearch<'connections'> }): ReactNode {
-  const [search, setSearch] = useState(initial);
+function RoutedPage({ route }: { readonly route: Route }): ReactNode {
+  const search = useSyncExternalStore(route.subscribe, route.read);
   return (
     <NavigationProvider
       value={{
@@ -59,7 +81,7 @@ function RoutedPage({ initial }: { readonly initial: RouteSearch<'connections'> 
         navigatePlugin: vi.fn(),
         resolvePluginPath: () => '/x',
         navigate: (token, next) => {
-          if (token === 'connections') setSearch((next ?? {}) as RouteSearch<'connections'>);
+          if (token === 'connections') route.move((next ?? {}) as RouteSearch<'connections'>);
         },
       }}
     >
@@ -68,15 +90,25 @@ function RoutedPage({ initial }: { readonly initial: RouteSearch<'connections'> 
   );
 }
 
-/** The routed page for an administrator, opened at `initial`. */
+/**
+ * The routed page for an administrator, opened at `initial`; `visit` moves it to the
+ * screen at `search`, as a link of the shell's does.
+ */
 export function renderRoutedPage(
   overrides: Parameters<typeof makeClient>[0],
   initial: RouteSearch<'connections'> = {},
-) {
-  return renderWithProviders(<RoutedPage initial={initial} />, {
+): RenderWithProvidersResult & { readonly visit: (search: RouteSearch<'connections'>) => void } {
+  const route = routeOf(initial);
+  const rendered = renderWithProviders(<RoutedPage route={route} />, {
     client: makeClient(overrides),
     projection: fullProjection(),
   });
+  const visit = (search: RouteSearch<'connections'>): void => {
+    act(() => {
+      route.move(search);
+    });
+  };
+  return { ...rendered, visit };
 }
 
 /** One of the page's parts, by its heading. */
