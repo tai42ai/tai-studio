@@ -614,10 +614,13 @@ describe('the editor of an existing agent', () => {
   });
 
   it('lists the versions newest first with their tags, and rolls back behind a confirm', async () => {
-    const rollbackAgent = vi.fn(() => Promise.resolve(template({ version: 1 })));
+    const rolledBack = template({ version: 1, instructions: 'Write the first notes.' });
+    const rollbackAgent = vi.fn(() => Promise.resolve(rolledBack));
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(rollbackAgent.mock.calls.length > 0 ? rolledBack : template({ name })),
         listAgentVersions: () =>
           Promise.resolve([{ ...version(1, false), tags: ['first'] }, version(2, true)]),
         rollbackAgent,
@@ -636,6 +639,11 @@ describe('the editor of an existing agent', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Roll back' }));
     await waitFor(() => {
       expect(rollbackAgent).toHaveBeenCalledWith('writer', 1);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+        'Write the first notes.',
+      );
     });
   });
 
@@ -712,26 +720,33 @@ describe('the editor of an existing agent', () => {
   });
 
   it('a conflict shows the server text under the footer, and Reload reopens the form', async () => {
-    const getAgent = vi.fn((name: string) => Promise.resolve(template({ name })));
+    let newer = false;
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({
-        getAgent,
+        getAgent: (name: string) =>
+          Promise.resolve(
+            newer ? template({ name, instructions: 'Write the new notes.' }) : template({ name }),
+          ),
         saveAgentVersion: () =>
           Promise.reject(new ApiConflictError('agent writer has a newer version 3')),
       }),
       asOwner,
     );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Save as v3' }));
+    await user.click(await enabledSave('Save as v3'));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('agent writer has a newer version 3');
-    const reads = getAgent.mock.calls.length;
+    newer = true;
     await user.click(within(alert).getByRole('button', { name: 'Reload' }));
     await waitFor(() => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
-    expect(getAgent.mock.calls.length).toBeGreaterThan(reads);
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+        'Write the new notes.',
+      );
+    });
   });
 
   it('a refusal whose field is not on screen shows under the footer', async () => {

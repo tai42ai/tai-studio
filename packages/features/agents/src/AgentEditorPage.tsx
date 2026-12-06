@@ -10,7 +10,7 @@
  * screen. A new agent's save opens its own page, and a delete that lands closes the form
  * and returns to the explorer.
  */
-import type { AgentDefaults, AgentTemplate, AgentTemplateVersion } from '@tai42/api-client';
+import type { AgentDefaults } from '@tai42/api-client';
 import {
   Button,
   Card,
@@ -74,72 +74,6 @@ function NewAgentEditor({ defaults }: { readonly defaults: AgentDefaults }): Rea
 }
 
 function ExistingAgentEditor({
-  template,
-  versions,
-  isOwner,
-  newestVersion,
-  defaults,
-}: {
-  readonly template: AgentTemplate;
-  readonly versions: readonly AgentTemplateVersion[];
-  readonly isOwner: boolean;
-  readonly newestVersion: number;
-  readonly defaults: AgentDefaults;
-}): ReactNode {
-  const queryClient = useQueryClient();
-  // Each reopening of the form on the template as it now stands; never a background refetch.
-  const [revision, setRevision] = useState(0);
-  const [reopenFailure, setReopenFailure] = useState<unknown>(null);
-  const reopen = async (): Promise<void> => {
-    void queryClient.invalidateQueries({ queryKey: agentsListKey });
-    try {
-      await Promise.all([
-        queryClient.invalidateQueries(
-          { queryKey: agentTemplateKey(template.name) },
-          { throwOnError: true },
-        ),
-        queryClient.invalidateQueries(
-          { queryKey: agentVersionsKey(template.name) },
-          { throwOnError: true },
-        ),
-      ]);
-    } catch (error: unknown) {
-      setReopenFailure(error);
-      return;
-    }
-    setReopenFailure(null);
-    setRevision((current) => current + 1);
-  };
-  if (reopenFailure !== null) {
-    return <ErrorState message={errorMessage(reopenFailure)} onRetry={() => void reopen()} />;
-  }
-  return (
-    <AgentEditorForm
-      key={revision}
-      initial={templateDraft(template, defaults)}
-      isNew={false}
-      readOnly={!isOwner}
-      newestVersion={newestVersion}
-      defaults={defaults}
-      followsDefaultTools={template.tools === null}
-      onSaved={() => void reopen()}
-      onReload={() => void reopen()}
-      rail={
-        <>
-          <AgentVersionsRail
-            name={template.name}
-            versions={versions}
-            canRollBack={isOwner}
-            onRolledBack={() => void reopen()}
-          />
-          <AgentSharingRail template={template} canShare={isOwner} />
-        </>
-      }
-    />
-  );
-}
-
-function ExistingAgentBody({
   name,
   isOwner,
   defaults,
@@ -148,22 +82,58 @@ function ExistingAgentBody({
   readonly isOwner: boolean;
   readonly defaults: AgentDefaults;
 }): ReactNode {
+  const queryClient = useQueryClient();
   const template = useAgentTemplate(name);
   const versions = useAgentVersions(name);
+  // Each reopening of the form on the template as it now stands; never a background refetch.
+  const [revision, setRevision] = useState(0);
+  const [reopenFailure, setReopenFailure] = useState<unknown>(null);
+  const reopen = async (): Promise<void> => {
+    void queryClient.invalidateQueries({ queryKey: agentsListKey });
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: agentTemplateKey(name) }, { throwOnError: true }),
+        queryClient.invalidateQueries({ queryKey: agentVersionsKey(name) }, { throwOnError: true }),
+      ]);
+    } catch (error: unknown) {
+      setReopenFailure(error);
+      return;
+    }
+    setReopenFailure(null);
+    setRevision((current) => current + 1);
+  };
   for (const read of [template, versions]) {
     if (read.isLoadingError) {
       return <ErrorState message={errorMessage(read.error)} onRetry={() => void read.refetch()} />;
     }
   }
   if (template.data === undefined || versions.data === undefined) return <EditorLoading />;
+  if (reopenFailure !== null) {
+    return <ErrorState message={errorMessage(reopenFailure)} onRetry={() => void reopen()} />;
+  }
   const newestVersion = Math.max(0, ...versions.data.map((version) => version.version));
   return (
-    <ExistingAgentEditor
-      template={template.data}
-      versions={versions.data}
-      isOwner={isOwner}
+    <AgentEditorForm
+      key={revision}
+      initial={templateDraft(template.data, defaults)}
+      isNew={false}
+      readOnly={!isOwner}
       newestVersion={newestVersion}
       defaults={defaults}
+      followsDefaultTools={template.data.tools === null}
+      onSaved={() => void reopen()}
+      onReload={() => void reopen()}
+      rail={
+        <>
+          <AgentVersionsRail
+            name={name}
+            versions={versions.data}
+            canRollBack={isOwner}
+            onRolledBack={() => void reopen()}
+          />
+          <AgentSharingRail template={template.data} canShare={isOwner} />
+        </>
+      }
     />
   );
 }
@@ -192,7 +162,7 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   } else if (name === null) {
     body = <NewAgentEditor defaults={defaults.data} />;
   } else {
-    body = <ExistingAgentBody name={name} isOwner={isOwner} defaults={defaults.data} />;
+    body = <ExistingAgentEditor name={name} isOwner={isOwner} defaults={defaults.data} />;
   }
 
   return (
