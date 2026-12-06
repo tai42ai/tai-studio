@@ -22,8 +22,8 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import type { ReactElement, ReactNode } from 'react';
 
 import { assertSlotElement } from '../element-slot';
+import { useModalFocusReturn } from './focus-return';
 import { CloseIcon } from './icons';
-import { useModalFocusReturn } from './modal-focus';
 
 export interface DrawerProps {
   /** The dialog's accessible name. */

@@ -353,7 +353,7 @@ describe('@tai42/jq-studio confinement', () => {
 /**
  * The test support (`@tai42/test-support`): helpers shared by the features' tests, never
  * built. A feature reaches it from test code alone, so a test helper never lands in a built
- * feature; the package itself reaches only the API client.
+ * feature; the package itself reaches only the API client and its own externals.
  */
 describe('@tai42/test-support confinement', () => {
   const strictRule = boundariesDependenciesRule(false);
@@ -386,6 +386,18 @@ describe('@tai42/test-support confinement', () => {
     );
     expect(refused).toHaveLength(1);
     expect(refused[0]?.message).toContain('to elements of type "sdk"');
+  });
+
+  it('lets the test support import the query cache and the testing library, and no other external', async () => {
+    const allowed = await boundaryErrorsAt(
+      testSupportFile,
+      "import '@tanstack/react-query';\nimport '@testing-library/react';\n",
+      strictRule,
+    );
+    expect(allowed).toEqual([]);
+    const refused = await boundaryErrorsAt(testSupportFile, "import 'zustand';\n", strictRule);
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.message).toContain('zustand');
   });
 });
 

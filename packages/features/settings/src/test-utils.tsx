@@ -13,14 +13,8 @@ import {
   ThemeProvider,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  render,
-  type RenderOptions,
-  type RenderResult,
-  waitFor,
-} from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, type RenderOptions, type RenderResult, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { expect, vi } from 'vitest';
@@ -92,27 +86,6 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
   }
 
   return render(ui as ReactElement, { wrapper: Wrapper, ...renderOptions });
-}
-
-/** The window loses and regains focus, so every stale read re-reads. */
-export function refocusWindow(): void {
-  act(() => {
-    focusManager.setFocused(false);
-  });
-  act(() => {
-    focusManager.setFocused(true);
-  });
-}
-
-/**
- * Let a re-read whose stub already answered reach the screen: one macrotask for its promise
- * chain to land in the cache, one for the cache's notification to render.
- */
-export async function settleReads(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
 }
 
 /** A total (admin) projection: every surface reachable. */

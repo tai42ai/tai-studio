@@ -4,6 +4,7 @@
  * and the tag chips over the overlay tags (kept in `?tags=`).
  */
 import type { AgentSummary, ToolMetaRecord } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,7 +16,6 @@ import {
   findAgentNames,
   fullProjection,
   kind,
-  refocusWindow,
   renderWithProviders,
   stubClient,
 } from './test-utils';

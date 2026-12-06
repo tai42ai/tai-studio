@@ -14,7 +14,7 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { type ReactElement, type ReactNode, useRef } from 'react';
 
 import { assertSlotElement } from '../element-slot';
-import { useModalFocusReturn } from './modal-focus';
+import { useModalFocusReturn } from './focus-return';
 
 export interface DialogProps {
   readonly title: string;

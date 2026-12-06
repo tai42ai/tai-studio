@@ -6,11 +6,11 @@
  * control into view and focuses it. A form that is read only — a template the session does
  * not own — opens on a line saying so, has every control disabled and no footer. The form
  * holds a draft over the copy it opened on: while the draft is unchanged the form follows
- * that copy as it is read again, and once changed it holds the draft until a save lands or
- * the page reopens it; a form the page reopened opens with focus on Save. The form
- * registers its unsaved edits with the page's dirty guard, and a save that lands clears
- * them before the page moves on. The form sits in the editor's sectioned page, its section
- * nav naming *Kind settings* only for a kind that has settings.
+ * that copy as it is read again, and once changed it holds the draft until a save has
+ * landed — its re-read settled — or the page reopens it; a form the page reopened opens with
+ * focus on Save. The form registers its unsaved edits with the page's dirty guard, and a
+ * save that lands clears them before the page moves on. The form sits in the editor's
+ * sectioned page, its section nav naming *Kind settings* only for a kind that has settings.
  */
 import type { AgentTemplate } from '@tai42/api-client';
 import {
@@ -110,15 +110,6 @@ export function AgentEditorForm({
   const [draft, setDraft] = useState(initial);
   // The draft the form compares against: what it opened on, then what it last saved.
   const [baseline, setBaseline] = useState(initial);
-  // While the draft is unchanged, a newer copy becomes the draft.
-  useFollowCopy(
-    initial,
-    () => draftChanged(draft, baseline),
-    (copy) => {
-      setDraft(copy);
-      setBaseline(copy);
-    },
-  );
   useRegisterDirty(draftChanged(draft, baseline));
 
   const kind = kinds.data?.items.find((item) => item.name === draft.kind);
@@ -134,6 +125,15 @@ export function AgentEditorForm({
       return onSaved(template);
     },
   });
+  // While the draft is unchanged and no save is in flight, a newer copy becomes the draft.
+  useFollowCopy(
+    initial,
+    () => draftChanged(draft, baseline) || save.isPending,
+    (copy) => {
+      setDraft(copy);
+      setBaseline(copy);
+    },
+  );
   const { refusal } = save;
   const formRef = useRef<HTMLFormElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);

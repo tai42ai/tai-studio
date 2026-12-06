@@ -2,7 +2,7 @@ import type { ApiClient, SettingsSchema } from '@tai42/api-client';
 import type { SettingsTabProps } from '@tai42/studio-sdk';
 import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { reportHeading } from '@tai42/test-support';
+import { refocusWindow, reportHeading } from '@tai42/test-support';
 import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,7 +13,6 @@ import { SettingsPage } from './SettingsPage';
 import {
   clickWhenInteractable,
   fullProjection,
-  refocusWindow,
   renderWithProviders,
   scopedProjection,
 } from './test-utils';

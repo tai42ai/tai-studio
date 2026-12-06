@@ -24,7 +24,8 @@ import tseslint from 'typescript-eslint';
  *   - the SDK (`packages/studio-sdk`) imports only the API client internally;
  *   - the API client (`packages/api-client`) imports nothing internal;
  *   - the test support (`packages/test-support`, helpers shared by tests) imports
- *     only the API client, and a feature reaches it from TEST code alone.
+ *     only the API client and the packages in TEST_SUPPORT_EXTERNAL, and a feature
+ *     reaches it from TEST code alone.
  *
  * The SDK's dependency on the API client must be TYPE-ONLY at runtime: the
  * `@typescript-eslint/no-restricted-imports` rule further below enforces that
@@ -100,6 +101,9 @@ const SDK_TEST_EXTERNAL = [
   '@tanstack/react-query',
 ];
 const API_CLIENT_TEST_EXTERNAL = ['vitest'];
+// The test support is test code throughout: its helpers drive the query cache and the
+// testing library the features' tests render with.
+const TEST_SUPPORT_EXTERNAL = ['@tanstack/react-query', '@testing-library/*'];
 
 /** Test and test-support source files (e.g. `test-setup.ts`, `test-utils.tsx`). */
 export const TEST_GLOBS = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/test-*.{ts,tsx}'];
@@ -219,10 +223,15 @@ export function boundariesDependenciesRule(includeTestExternals) {
           from: { element: { type: 'api-client' } },
           allow: external(API_CLIENT_EXTERNAL, API_CLIENT_TEST_EXTERNAL),
         },
-        // The test support imports only the API client, the source of the readers it hands out.
+        // The test support imports only the API client, the source of the readers it hands out,
+        // and its own externals.
         {
           from: { element: { type: 'test-support' } },
           allow: { to: { element: { type: ['api-client'] } } },
+        },
+        {
+          from: { element: { type: 'test-support' } },
+          allow: external(TEST_SUPPORT_EXTERNAL, []),
         },
         ...coreInTests,
       ],

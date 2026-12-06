@@ -18,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
 import { Drawer } from './drawer';
-import { useModalFocusReturn } from './modal-focus';
+import { useModalFocusReturn } from './focus-return';
 import { Button } from './primitives';
 
 /**

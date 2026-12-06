@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -85,6 +85,31 @@ describe('FailedRefreshBoundary', () => {
     expect(screen.getByText(NOTICE)).toHaveTextContent('bad gateway');
     rerender(<FailedRefreshBoundary>{null}</FailedRefreshBoundary>);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a Retry that lands puts the reader back at the content the block stood above', async () => {
+    function Screen(): ReactNode {
+      const [failed, setFailed] = useState(true);
+      const own = read({
+        isRefetchError: failed,
+        error: failed ? new Error('bad gateway') : null,
+        refetch: () => {
+          setFailed(false);
+          return Promise.resolve();
+        },
+      });
+      return (
+        <section aria-label="screen">
+          <FailedRefreshBoundary reads={[own]}>
+            <p>content</p>
+          </FailedRefreshBoundary>
+        </section>
+      );
+    }
+    render(<Screen />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('region', { name: 'screen' })).toHaveFocus();
   });
 
   it('a read registered outside a boundary says nothing', () => {

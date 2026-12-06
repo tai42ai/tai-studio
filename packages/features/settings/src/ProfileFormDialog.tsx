@@ -2,10 +2,12 @@
  * The profile create/edit dialog: a real form (Enter-to-submit) over the profile's
  * name (create only — the identity is immutable), description, and its env map as
  * masked key/value rows (reveal-on-click for secret cells, a per-row secret toggle
- * for unowned keys). Submitting PUTs the whole document (a full replace). The edit form
- * follows the profile as it is read while unchanged and holds a changed draft; a failed
- * re-read of it is said above the fields, and its save waits while the profile is being
- * read again or its last re-read failed.
+ * for unowned keys). Submitting PUTs the whole document (a full replace). The edit dialog
+ * opens on a settled copy of the profile — the read of this opening where the cache's copy
+ * is being read again — and walls a failed one with Retry; while open, the form follows the
+ * profile as it is read while unchanged and holds a changed draft; a failed re-read of it is
+ * said above the fields, and its save waits while the profile is being read again or its
+ * last re-read failed.
  *
  * `useRegisterDirty` reports a diverging draft so a tab switch confirms before the
  * unsaved profile is dropped.
@@ -271,8 +273,13 @@ export function ProfileFormDialog({
     queryFn: ({ signal }) => api.getSettingsProfile(name ?? '', signal),
     enabled: editing,
   });
+  // A copy a closed dialog left in the cache may be behind the save that closed it: the
+  // form opens only on a copy that is settled and read.
+  const [opened, setOpened] = useState(false);
+  const settled = bodyQuery.isSuccess && !bodyQuery.isFetching;
+  if (editing && !opened && settled) setOpened(true);
 
-  if (editing && bodyQuery.isPending) {
+  if (editing && !opened && !settled) {
     return (
       <Dialog
         title={`Edit profile — ${name}`}
@@ -281,28 +288,21 @@ export function ProfileFormDialog({
           if (!next) onClose();
         }}
       >
-        <Skeleton height={120} />
-      </Dialog>
-    );
-  }
-  if (editing && bodyQuery.isLoadingError) {
-    return (
-      <Dialog
-        title={`Edit profile — ${name}`}
-        open
-        onOpenChange={(next) => {
-          if (!next) onClose();
-        }}
-      >
-        <ErrorState
-          message={errorMessage(bodyQuery.error)}
-          onRetry={() => void bodyQuery.refetch()}
-        />
-        <div className="tai-dialog-actions">
-          <Button type="button" onClick={onClose}>
-            Close
-          </Button>
-        </div>
+        {bodyQuery.isError ? (
+          <>
+            <ErrorState
+              message={errorMessage(bodyQuery.error)}
+              onRetry={() => void bodyQuery.refetch()}
+            />
+            <div className="tai-dialog-actions">
+              <Button type="button" onClick={onClose}>
+                Close
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Skeleton height={120} />
+        )}
       </Dialog>
     );
   }

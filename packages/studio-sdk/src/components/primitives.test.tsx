@@ -180,6 +180,37 @@ describe('ErrorState', () => {
     expect(alert).toHaveTextContent('Something went wrong');
     expect(alert).toHaveTextContent('Your role cannot delete scopes.');
   });
+
+  it('that leaves while its Retry holds focus puts the reader back at its container', () => {
+    const host = (shown: boolean) => (
+      <section aria-label="content">
+        {shown ? <ErrorState message="it broke" onRetry={vi.fn()} /> : null}
+        <p>after</p>
+      </section>
+    );
+    const { rerender } = render(host(true));
+    screen.getByRole('button', { name: 'Retry' }).focus();
+    rerender(host(false));
+    const container = screen.getByRole('region', { name: 'content' });
+    expect(container).toHaveFocus();
+    expect(container).toHaveAttribute('tabindex', '-1');
+    container.blur();
+    expect(container).not.toHaveAttribute('tabindex');
+  });
+
+  it('that leaves while focus is elsewhere leaves focus where it is', () => {
+    const host = (shown: boolean) => (
+      <section aria-label="content">
+        {shown ? <ErrorState message="it broke" onRetry={vi.fn()} /> : null}
+        <button type="button">elsewhere</button>
+      </section>
+    );
+    const { rerender } = render(host(true));
+    screen.getByRole('button', { name: 'elsewhere' }).focus();
+    rerender(host(false));
+    expect(screen.getByRole('button', { name: 'elsewhere' })).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'content' })).not.toHaveAttribute('tabindex');
+  });
 });
 
 describe('status/loading primitives', () => {

@@ -25,6 +25,8 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
-    "@tai42/api-client": "workspace:*"
+    "@tai42/api-client": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@testing-library/react": "catalog:"
   }
 }

@@ -1,5 +1,6 @@
 /**
- * Focus return for a modal that renders no Radix `Trigger`.
+ * Focus return: for a modal that renders no Radix `Trigger`, and for a block that
+ * leaves the document while focus is inside it.
  *
  * Radix composes its own close handler AFTER the consumer's — `composeEventHandlers`
  * runs the consumer's `onCloseAutoFocus` first and skips Radix's only when that
@@ -47,7 +48,7 @@
  * Radix's own restore runs untouched — there is never a second mechanism
  * competing with the primitive.
  */
-import { useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 
 export interface ModalFocusReturnHandlers {
   /** Runs before Radix moves focus into the panel, while the opener still holds it. */
@@ -98,6 +99,30 @@ function focusAsFallback(element: HTMLElement): boolean {
     );
   }
   return true;
+}
+
+/** Focuses the first element of `chain` still in the document that will take focus. */
+function focusFirstConnected(chain: readonly HTMLElement[]): void {
+  for (const element of chain) {
+    if (element.isConnected && focusAsFallback(element)) return;
+  }
+}
+
+/**
+ * While `root` leaves the document with focus inside it, the reader is put back at
+ * its nearest ancestor still in the document.
+ */
+export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(
+    () => () => {
+      const element = root.current;
+      if (element === null) return;
+      const active = element.ownerDocument.activeElement;
+      if (!(active instanceof HTMLElement) || !element.contains(active)) return;
+      focusFirstConnected(ancestorChain(element));
+    },
+    [root],
+  );
 }
 
 /**
@@ -154,10 +179,7 @@ export function useModalFocusReturn(hasTrigger: boolean): ModalFocusReturnHandle
       // The opener would not take focus — it was removed, disabled or hidden by
       // the action this modal confirmed. Fall back to the nearest ancestor that
       // is still in the document, so the reader keeps their place in the page.
-      const chain = opener.isConnected ? ancestorChain(opener) : openedUnder;
-      for (const ancestor of chain) {
-        if (ancestor.isConnected && focusAsFallback(ancestor)) return;
-      }
+      focusFirstConnected(opener.isConnected ? ancestorChain(opener) : openedUnder);
     },
   };
 }

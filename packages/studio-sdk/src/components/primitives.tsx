@@ -26,7 +26,9 @@ import type {
   ReactNode,
   Ref,
 } from 'react';
+import { useRef } from 'react';
 
+import { useFocusReturnOnLeave } from './focus-return';
 import { XCircleIcon } from './icons';
 
 // -- Link safety --------------------------------------------------------------
@@ -429,6 +431,8 @@ export function EmptyState({ title, description, action, className, style }: Emp
 }
 
 // -- ErrorState (loud, visible) ----------------------------------------------
+// An ErrorState that leaves while its Retry holds focus puts the reader back at its
+// nearest ancestor still in the document.
 
 /**
  * The headline every `ErrorState` wears.
@@ -453,8 +457,15 @@ export interface ErrorStateProps extends SurfaceProps {
 }
 
 export function ErrorState({ message, onRetry, className, style }: ErrorStateProps) {
+  const root = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(root);
   return (
-    <div role="alert" className={surfaceClass('tai-error-state', className)} style={style}>
+    <div
+      ref={root}
+      role="alert"
+      className={surfaceClass('tai-error-state', className)}
+      style={style}
+    >
       {/* The icon carries the state alongside the color, never the color alone,
           and it is the ERROR mark: the crossed circle. The warning triangle is
           the warn surfaces' mark and would state a second severity here. */}

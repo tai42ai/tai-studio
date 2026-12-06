@@ -22,8 +22,8 @@ import {
   SystemKindsProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, type RenderResult, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, type RenderResult, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { type Mock, vi } from 'vitest';
 
@@ -238,27 +238,6 @@ export function stubClient(parts: Partial<ApiClient> = {}): ApiClient {
       ]),
     ...parts,
   } as unknown as ApiClient;
-}
-
-/** The window loses and regains focus, so every stale read re-reads. */
-export function refocusWindow(): void {
-  act(() => {
-    focusManager.setFocused(false);
-  });
-  act(() => {
-    focusManager.setFocused(true);
-  });
-}
-
-/**
- * Let a re-read whose stub already answered reach the screen: one macrotask for its promise
- * chain to land in the cache, one for the cache's notification to render.
- */
-export async function settleReads(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
 }
 
 /** Every agents-explorer entry name, in list order. */

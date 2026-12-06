@@ -10,6 +10,7 @@ import {
   ApiConflictError,
   ApiError,
 } from '@tai42/api-client';
+import { refocusWindow, settleReads } from '@tai42/test-support';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,10 +23,8 @@ import {
   defaults,
   fullProjection,
   kind,
-  refocusWindow,
   renderWithProviders,
   sandbox,
-  settleReads,
   stubClient,
   template,
 } from './test-utils';
@@ -1280,6 +1279,137 @@ describe('the editor through a re-read', () => {
     expect(await screen.findByRole('button', { name: 'Save as v4' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Save as v4' })).toHaveFocus();
     expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
+  });
+
+  it('a changed form that saves after a held re-read shows what it saved through the re-read, then the copy read', async () => {
+    let newer = false;
+    let saved = false;
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const savedCopy = template({ version: 4, instructions: 'Write the notes. EDITED' });
+    const saveAgentVersion = vi.fn(() => {
+      saved = true;
+      return Promise.resolve(savedCopy);
+    });
+    let reread = false;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          saved
+            ? held.then(() => savedCopy)
+            : Promise.resolve(
+                newer
+                  ? template({ name, version: 3, instructions: 'Write the newer notes.' })
+                  : template({ name }),
+              ),
+        listAgentVersions: () => {
+          if (!saved) {
+            return Promise.resolve(
+              newer
+                ? [version(1, false), version(2, false), version(3, true)]
+                : [version(1, false), version(2, true)],
+            );
+          }
+          reread = true;
+          return held.then(() => [
+            version(1, false),
+            version(2, false),
+            version(3, false),
+            version(4, true),
+          ]);
+        },
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    await enabledSave('Save as v3');
+    await user.type(file, ' EDITED');
+    newer = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
+    });
+    focusManager.setFocused(undefined);
+    await user.click(await enabledSave('Save as v4'));
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await waitFor(() => {
+      expect(reread).toBe(true);
+    });
+    await settleReads();
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    release?.();
+    expect(await screen.findByRole('button', { name: 'Save as v5' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+  });
+
+  it('a changed form that saves after a held re-read keeps what it saved under the notice when the re-read fails', async () => {
+    let newer = false;
+    let saved = false;
+    let down = false;
+    const read = <T,>(value: () => T) => {
+      return (): Promise<T> =>
+        down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(value());
+    };
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: read(() =>
+          saved
+            ? template({ version: 4, instructions: 'Write the notes. EDITED' })
+            : newer
+              ? template({ version: 3, instructions: 'Write the newer notes.' })
+              : template(),
+        ),
+        listAgentVersions: read(() =>
+          saved
+            ? [version(1, false), version(2, false), version(3, false), version(4, true)]
+            : newer
+              ? [version(1, false), version(2, false), version(3, true)]
+              : [version(1, false), version(2, true)],
+        ),
+        saveAgentVersion: (name: string) => {
+          saved = true;
+          down = true;
+          return Promise.resolve(
+            template({ name, version: 4, instructions: 'Write the notes. EDITED' }),
+          );
+        },
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    await enabledSave('Save as v3');
+    await user.type(file, ' EDITED');
+    newer = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
+    });
+    focusManager.setFocused(undefined);
+    await user.click(await enabledSave('Save as v4'));
+    expect(await screen.findByText(REFRESH_NOTICE)).toHaveTextContent('bad gateway');
+    expect(await enabledSave('Save as v4')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('button', { name: 'Save as v5' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+    expect(screen.queryByText(REFRESH_NOTICE)).toBeNull();
   });
 
   it('Reload waits for the copy as for an opening read, then opens the form on it', async () => {

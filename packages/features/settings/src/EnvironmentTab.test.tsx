@@ -2,6 +2,7 @@ import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client
 import { FailedRefreshBoundary, GuardedTabs } from '@tai42/studio-sdk';
 import {
   failureWithRoll,
+  refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -12,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EnvironmentTab } from './EnvironmentTab';
-import { refocusWindow, renderWithProviders } from './test-utils';
+import { renderWithProviders } from './test-utils';
 
 function schemaFixture(): SettingsSchema {
   return {

@@ -67,7 +67,6 @@ function NewAgentEditor({ defaults }: { readonly defaults: AgentDefaults }): Rea
       readOnly={false}
       newestVersion={0}
       onSaved={(template) => {
-        queryClient.setQueryData(agentTemplateKey(template.name), template);
         void queryClient.invalidateQueries({ queryKey: agentsListKey });
         void queryClient.invalidateQueries({ queryKey: myLimitsKey });
         navigate('agents', { agent: template.name }, { replace: true });
