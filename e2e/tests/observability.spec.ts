@@ -6,10 +6,12 @@
  * Three kinds of leg:
  * - live — the trace view's `404` for a trace the caller does not read, printed as the
  *   server words it.
- * - seeded — a span's Resolved toggle goes through the real resolved route: the newest
- *   seeded trace's `summarise` step resolves to the seeded answer and its `follow_up` step
- *   references a record the backend does not hold (the 502 panel). These need the seeded
- *   backend this suite boots, so a target run skips them.
+ * - seeded — the seeded traces' runs-index rows (`boot.sh` writes them as the owner's runs)
+ *   list on the tab and open their traces through the real list and trace routes; a span's
+ *   Resolved toggle goes through the real resolved route: the newest seeded trace's
+ *   `summarise` step resolves to the seeded answer and its `follow_up` step references a
+ *   record the backend does not hold (the 502 panel). These need the seeded backend this
+ *   suite boots, so a target run skips them.
  * - forced — the runs index and the monitoring reads are fulfilled via `page.route` with
  *   fixed payloads, for what the boot does not hold: the tab's scope (the caller's own row
  *   whole, another principal's as its facts, no drill-in on a facts row), the empty page's
@@ -453,6 +455,33 @@ function resolvedPath(spanId: string): string {
 
 test.describe('over the seeded monitoring backend', () => {
   needs('setting:monitoring-seed');
+
+  test("the newest seeded run lists as the owner's own row and opens its trace", async ({
+    page,
+  }) => {
+    await seedCredential(page);
+    const listRead = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === RUNS_PATH,
+    );
+    await page.goto('/observability?tab=tracing');
+    expect((await listRead).status()).toBe(200);
+
+    // The newest row naming the trace: a kept database holds an earlier day's seed beside it.
+    const row = page.locator(`[data-trace-id="${SEEDED_TRACE_ID}"]`).first();
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('tools_agent');
+    await expect(row).toContainText('api:tools');
+
+    const traceRead = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === `${TRACES_PATH}/${SEEDED_TRACE_ID}/trace`,
+    );
+    await row.click();
+    expect((await traceRead).status()).toBe(200);
+    await expect(page.getByTestId('trace-summary')).toBeVisible();
+    await expect(
+      page.locator(`[data-testid="waterfall-row"][data-span-id="${ROOT_SPAN_ID}"]`),
+    ).toBeVisible();
+  });
 
   test('a recorded reference opens resolved through the real resolved route', async ({ page }) => {
     await seedCredential(page);

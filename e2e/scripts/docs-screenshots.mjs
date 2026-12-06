@@ -82,9 +82,8 @@
  *   - dashboard-by-model-unavailable — the same Dashboard with the by-model card in
  *                  its degraded state, via a forced `byModelAvailable:false` payload
  *                  the live backend never returns.
- *   - tracing-runs — the Tracing tab over the runs index: the caller's own run read whole
- *                  and another principal's run as its facts alone, via a forced `GET /api/runs`
- *                  page (the demo backend dispatches no run into the index).
+ *   - tracing-runs — the Tracing tab over the runs index: the seeded docs-demo runs, the
+ *                  owner's own rows read whole, each opening its seeded trace.
  *   - trace-llm-parts — the newest seeded trace's model-call span: its input and output
  *                  messages in the parts view (the user prompt, the assistant text and the
  *                  "finish: stop" footer).
@@ -495,51 +494,6 @@ const BY_MODEL_UNAVAILABLE_METRICS = {
   byModel: [],
   byModelAvailable: false,
   granularity: 'day',
-};
-
-// A forced runs-index page for the Tracing tab: the caller's own run, read whole, and another
-// principal's run of a preset the caller reads, as its facts alone. The demo backend dispatches
-// no run into the index, so the page is fixed here.
-const RUNS_INDEX_PAGE = {
-  items: [
-    {
-      runId: 'Zq3vK8mP2xL9wT4nR7bY1c',
-      kind: 'tool',
-      door: 'api:tools',
-      principal: 'alice',
-      key: null,
-      tool: 'studio_demo_echo',
-      preset: null,
-      version: null,
-      outcome: 'success',
-      startedAt: '2026-08-01T09:12:00.000Z',
-      endedAt: '2026-08-01T09:12:00.240Z',
-      costUsd: 0.0123,
-      inputTokens: 400,
-      outputTokens: 112,
-      traceId: 'docs-demo-024',
-      session: null,
-      turn: null,
-      interactionId: null,
-      attempts: [{ outcome: 'success' }],
-      calls: [],
-      connections: [],
-      resumedInteractions: null,
-    },
-    {
-      kind: 'tool',
-      door: 'mcp',
-      preset: 'shared-digest',
-      outcome: 'error',
-      costUsd: 0.004,
-      inputTokens: 120,
-      outputTokens: null,
-      startedAt: '2026-08-01T09:10:00.000Z',
-      endedAt: '2026-08-01T09:10:00.050Z',
-    },
-  ],
-  page: 1,
-  nextPage: null,
 };
 
 // The newest seeded docs-demo trace: its model call records its prompt and answer in the
@@ -2157,17 +2111,11 @@ const AUTHED_PAGES = [
     },
   },
   {
+    // The runs-index rows the runner seeds for the docs-demo traces (docs-screenshots.sh):
+    // waits on the newest seeded trace's row.
     name: 'tracing-runs',
     path: '/observability?tab=tracing',
-    wait: '[data-testid="run-row-facts"]',
-    // The forced runs-index page above, registered before navigation and matched on the
-    // pathname (the read carries its window and filters in the query string).
-    setup: async (page) => {
-      await page.route(
-        (url) => url.pathname === '/api/runs',
-        (route) => route.fulfill({ json: { data: RUNS_INDEX_PAGE } }),
-      );
-    },
+    wait: `[data-trace-id="${SEEDED_TRACE_ID}"]`,
   },
   {
     name: 'trace-llm-parts',

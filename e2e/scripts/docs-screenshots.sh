@@ -338,6 +338,27 @@ fi
 # owner key so it authenticates every full-admin shot.
 export STUDIO_API_KEY="${DEMO_KEY}"
 
+# The runs-index rows of the docs-demo backend's seeded traces, as the owner's runs through
+# the key setup minted: the Tracing tab lists them and their traces open, since a trace is
+# served only to the caller whose runs-index row names it and the backend seeds its traces
+# in memory, never through a dispatch. Written through the skeleton's own runs-index store
+# into the `default` database boot.sh configured; a target stack keeps its own index.
+if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
+  read -r SETUP_OWNER_ID SETUP_KEY_ID < <(printf '%s' "${setup_resp}" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(d["owner_user_id"], d["key_user_id"])')
+  [[ -n "${SETUP_OWNER_ID:-}" && -n "${SETUP_KEY_ID:-}" ]] \
+    || die "POST /api/setup did not name the owner and its key: ${setup_resp}"
+  log "seeding the runs-index rows of the docs-demo traces for ${SETUP_OWNER_ID}"
+  TAI_DATABASE_DEFAULT_PG_HOST="${TAI_DATABASE_DEFAULT_PG_HOST:-127.0.0.1}" \
+    TAI_DATABASE_DEFAULT_PG_PORT="${PG_HOST_PORT:-55432}" \
+    TAI_DATABASE_DEFAULT_PG_USER="${TAI_DATABASE_DEFAULT_PG_USER:-postgres}" \
+    TAI_DATABASE_DEFAULT_PG_PASSWORD="${TAI_DATABASE_DEFAULT_PG_PASSWORD:-postgres}" \
+    TAI_DATABASE_DEFAULT_PG_DB="${TAI_DATABASE_DEFAULT_PG_DB:-tai}" \
+    "${MONOREPO_DIR}/.venv/bin/python" "${E2E_DIR}/docs-demo/monitoring-plugin/seed_run_index.py" \
+    --principal "${SETUP_OWNER_ID}" --key "${SETUP_KEY_ID}" \
+    || die "seeding the runs-index rows of the docs-demo traces failed"
+fi
+
 # The page-scoped member action that creates a new member (invite a user). Its opaque
 # catalog key is read from the LIVE catalog (GET /api/auth/member-actions) rather than
 # encoded here — the runner never mints the key itself. Exactly one page-scoped action is

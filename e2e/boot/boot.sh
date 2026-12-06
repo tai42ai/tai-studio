@@ -152,9 +152,9 @@ uv pip install --python "${VENV_PY}" --quiet "${E2E_DIR}/reference-plugin"
 
 # The seeded neutral monitoring backend both manifests name (`monitoring_module:
 # docs_demo_monitoring`): a real MonitoringWriter/MonitoringReader over an in-memory
-# store seeded at build. The observability suite's live legs read its served
-# capabilities, its seeded runs, and its recorded references through the real resolved
-# route; the docs-screenshot runner shoots the same data.
+# store seeded at build. The observability suite's live legs open its seeded traces and
+# read their recorded references through the real resolved route; the docs-screenshot
+# runner shoots the same data.
 log "installing the docs-demo monitoring backend into the skeleton env"
 uv pip install --python "${VENV_PY}" --quiet "${E2E_DIR}/docs-demo/monitoring-plugin"
 
@@ -272,6 +272,14 @@ if [[ "${STUDIO_SEED_AUTH}" == "1" ]]; then
   # denied); it keeps the reverse index for revoke/edit. Mirrors provider.provision.
   redis_cli HSET "ac:key:${KEY_HASH}" user_id "${STUDIO_USER_ID}" description "e2e studio key" owner_user_id "${STUDIO_OWNER_ID}" >/dev/null
   redis_cli SET "ac:management:key:${STUDIO_USER_ID}" "${KEY_HASH}" >/dev/null
+
+  # (e) The runs-index rows of the docs-demo backend's seeded traces, as the owner's runs
+  # through the seeded key: a trace is served only to the caller whose runs-index row names
+  # it, and the backend seeds its traces in memory, never through a dispatch. Written
+  # through the skeleton's own runs-index store; a row already held is left as it is.
+  log "seeding the runs-index rows of the docs-demo traces (Postgres)"
+  "${VENV_PY}" "${E2E_DIR}/docs-demo/monitoring-plugin/seed_run_index.py" \
+    --principal "${STUDIO_OWNER_ID}" --key "${STUDIO_USER_ID}" >&2
 else
   log "STUDIO_SEED_AUTH=0 — seeding no identity; the deployment needs POST /api/setup"
 fi
