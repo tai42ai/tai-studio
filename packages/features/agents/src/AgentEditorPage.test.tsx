@@ -283,7 +283,13 @@ describe('the new agent editor', () => {
     renderWithProviders(
       <AgentsPage search={{ create: true }} />,
       stubClient({
-        createAgent: () => Promise.reject(new ApiError('unknown tool notes_*', 400)),
+        createAgent: () =>
+          Promise.reject(
+            new ApiError('unknown tool notes_*', 400, undefined, undefined, {
+              error: 'unknown tool notes_*',
+              field: 'tools',
+            }),
+          ),
       }),
     );
     const user = userEvent.setup();
@@ -558,7 +564,16 @@ describe('the editor of an existing agent', () => {
         getSandbox: () => Promise.reject(new Error('sandbox down')),
         saveAgentVersion: () =>
           Promise.reject(
-            new ApiError('network egress is above the deployment ceiling internal', 400),
+            new ApiError(
+              'network egress is above the deployment ceiling internal',
+              400,
+              undefined,
+              undefined,
+              {
+                error: 'network egress is above the deployment ceiling internal',
+                field: 'network',
+              },
+            ),
           ),
       }),
       asOwner,

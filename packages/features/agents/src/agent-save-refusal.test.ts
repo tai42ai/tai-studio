@@ -3,19 +3,36 @@ import { describe, expect, it } from 'vitest';
 
 import { placeRefusal, saveRefusalOf } from './agent-save-refusal';
 
+/** A `400` whose body names the request-body `member` it refuses. */
+function refusal(message: string, member?: string): ApiError {
+  const body = member === undefined ? { error: message } : { error: message, field: member };
+  return new ApiError(message, 400, undefined, undefined, body);
+}
+
 describe('saveRefusalOf', () => {
   it.each([
-    ["invalid agent name 'A B': must match ^[a-z]", 'name'],
-    ['kind ghost is not registered', 'kind'],
-    ['unknown tool notes_search', 'tools'],
-    ['network egress is above the deployment ceiling internal', 'network'],
-    ['kind_settings is not valid for kind claude-code: model: required', 'kindSettings'],
-  ] as const)('a 400 %j sits under its field', (message, field) => {
-    expect(saveRefusalOf(new ApiError(message, 400), false)).toEqual({
-      message,
+    ['name', 'name'],
+    ['kind', 'kind'],
+    ['tools', 'tools'],
+    ['network', 'network'],
+    ['kind_settings', 'kindSettings'],
+  ] as const)('a refusal naming %j sits under its control', (member, field) => {
+    expect(saveRefusalOf(refusal('refused', member), false)).toEqual({
+      message: 'refused',
       field,
       conflict: false,
     });
+  });
+
+  it('reads the member from the body, never the text', () => {
+    expect(saveRefusalOf(refusal('unknown tool notes_search'), false).field).toBeNull();
+    expect(saveRefusalOf(refusal('kind ghost is not registered', 'tools'), false).field).toBe(
+      'tools',
+    );
+  });
+
+  it('a member the editor has no control for sits under the footer', () => {
+    expect(saveRefusalOf(refusal('invalid agent name', 'new_name'), false).field).toBeNull();
   });
 
   it('a 409 on a saved agent is a conflict under the footer', () => {

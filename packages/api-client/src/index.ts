@@ -80,6 +80,7 @@ export {
   ApiSchemaError,
   ApiSetupFailedError,
   ApiUnauthorizedError,
+  refusedFieldFromError,
 } from './errors';
 export type { FailedMcpEntry } from './failed-mcp-roster';
 export { failedMcpsFromReport } from './failed-mcp-roster';

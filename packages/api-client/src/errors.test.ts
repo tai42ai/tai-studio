@@ -1,8 +1,13 @@
-/** The structured-error readers: the holders of a refused rename or delete, and the
- *  stored preset a read could not walk. */
+/** The structured-error readers: the holders of a refused rename or delete, the stored
+ *  preset a read could not walk, and the request-body member a refusal names. */
 import { describe, expect, it } from 'vitest';
 
-import { ApiError, holdersFromError, storedPresetFaultFromError } from './errors';
+import {
+  ApiError,
+  holdersFromError,
+  refusedFieldFromError,
+  storedPresetFaultFromError,
+} from './errors';
 
 const holder = {
   kind: 'hook',
@@ -56,5 +61,28 @@ describe('storedPresetFaultFromError', () => {
   it('answers null for any other error', () => {
     expect(storedPresetFaultFromError(new ApiError('x', 500, 'other'))).toBeNull();
     expect(storedPresetFaultFromError(new Error('x'))).toBeNull();
+  });
+});
+
+describe('refusedFieldFromError', () => {
+  it('answers the request-body member a refusal names', () => {
+    const error = new ApiError('kind ghost is not registered', 400, undefined, undefined, {
+      error: 'kind ghost is not registered',
+      field: 'kind',
+    });
+    expect(refusedFieldFromError(error)).toBe('kind');
+  });
+
+  it('answers null for a body naming no member, a field that is no string, no body or no ApiError', () => {
+    expect(
+      refusedFieldFromError(new ApiError('boom', 400, undefined, undefined, { error: 'boom' })),
+    ).toBeNull();
+    expect(
+      refusedFieldFromError(
+        new ApiError('boom', 400, undefined, undefined, { error: 'boom', field: 3 }),
+      ),
+    ).toBeNull();
+    expect(refusedFieldFromError(new ApiError('boom', 400))).toBeNull();
+    expect(refusedFieldFromError(new Error('boom'))).toBeNull();
   });
 });

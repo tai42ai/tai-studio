@@ -469,7 +469,7 @@ export type EnvView = z.infer<typeof envView>;
 export const eraseAck = z.object({ "erased": z.boolean() });
 export type EraseAck = z.infer<typeof eraseAck>;
 
-export const error = z.object({ "code": z.string().optional(), "error": z.string() });
+export const error = z.object({ "code": z.string().optional(), "error": z.string(), "field": z.string().optional(), "fields": z.array(z.object({ "loc": z.array(z.union([z.string(), z.number().int()])), "type": z.string() })).default([]) });
 export type Error = z.infer<typeof error>;
 
 export const extensionView = z.object({ "config_schema": z.record(z.string(), z.unknown()).nullable(), "kind": z.string(), "multiple": z.boolean(), "name": z.string() });

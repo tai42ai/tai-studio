@@ -119,6 +119,17 @@ export const holdersFromError = (error: unknown): ReferenceHolder[] | null => {
   return z.array(referenceHolder).parse(body.holders);
 };
 
+/**
+ * The request-body member a refusal is about: an `ApiError` whose body carries a string
+ * `field` answers it. Any other error, or a body without one, answers `null`.
+ */
+export const refusedFieldFromError = (error: unknown): string | null => {
+  if (!(error instanceof ApiError)) return null;
+  const body = error.body;
+  if (typeof body !== 'object' || body === null || !('field' in body)) return null;
+  return typeof body.field === 'string' ? body.field : null;
+};
+
 const STORED_PRESET_UNREADABLE = 'stored-preset-unreadable';
 
 /**

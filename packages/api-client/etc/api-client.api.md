@@ -14698,6 +14698,9 @@ const referenceHolder: z.ZodObject<{
     tag: z.ZodString;
 }, z.core.$strict>;
 
+// @public
+export const refusedFieldFromError: (error: unknown) => string | null;
+
 // @public (undocumented)
 export type ReloadConfigResult = z.infer<typeof reloadConfigResult>;
 
