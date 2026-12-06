@@ -4,8 +4,8 @@
 # NOT A PRODUCTION TEMPLATE. Like the e2e boot it pairs with a test-only API key
 # and loopback Redis/Postgres. Unlike the lean e2e manifest (e2e/boot/manifest.yml,
 # which stays SEPARATE and untouched), this one loads EVERY UI-facing router plus
-# the real plugins so every Studio screen renders populated content — the agents
-# list, the observability dashboard, the manifest tab, the templates list, the
+# the real plugins so every Studio screen renders populated content — the
+# observability dashboard, the manifest tab, the templates list, the
 # System health card, the notifications inbox, the conversation monitor, and the
 # marketplace detail + install dialog (backed by the minimal seeded registry the
 # runner boots and points MARKETPLACE_URL at), and the entry-gate panel on a web
