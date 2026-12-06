@@ -2,8 +2,11 @@
  * The Connections screen: its three parts, each connection listed once in the part
  * its visibility names, the owner's menu, the share and its replacement dialog, the
  * Connect that opens Reconnect over the caller's record, the connect page with its
- * ask, the completion of a sign-in no page awaits, and install and connect.
+ * ask, the completion of a sign-in no page awaits, install and connect, and the line
+ * a finished act leaves on the view it lands on.
  */
+import type { ConnectionView } from '@tai42/api-client';
+import { ApiError } from '@tai42/api-client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +26,7 @@ import {
   connectorsAnswer,
   twoWayConnector,
 } from './test-utils';
-import { part, renderPage, theirs } from './test-utils-page';
+import { part, renderPage, renderRoutedPage, theirs } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -356,5 +359,124 @@ describe('a sign-in no page awaits', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+  });
+});
+
+describe('the line a finished act leaves', () => {
+  const signedIn = (connectionId: string) =>
+    vi.fn().mockResolvedValue({
+      kind: 'success',
+      connection_id: connectionId,
+      return_url: '/',
+      ask_held: null,
+      ask_closed: null,
+    });
+  const disconnected = (outcome: 'success' | 'failed') =>
+    vi.fn().mockResolvedValue({
+      connection_id: 'conn-1',
+      upstream_revoke_outcome: outcome,
+      upstream_revoke_status: outcome === 'failed' ? 500 : 200,
+    });
+  const byId = (...records: ConnectionView[]) =>
+    vi.fn((id: string) => {
+      const found = records.find((record) => record.connection_id === id);
+      return found === undefined
+        ? Promise.reject(new ApiError('connection not found', 404))
+        : Promise.resolve(found);
+    });
+
+  async function confirmDisconnect(): Promise<void> {
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disconnect' }),
+    );
+  }
+
+  it('of a sign-in on the list is not shown on a detail opened after it', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    const failing = connection({ connection_id: 'conn-2', state: 'error', state_text: 'boom' });
+    renderRoutedPage({
+      completeOAuth: signedIn('c-new'),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([failing])),
+      getConnection: byId(failing),
+    });
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+    );
+    expect(await screen.findByText('boom')).toBeInTheDocument();
+    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+  });
+
+  it('of a reconnect on the detail is gone from the list its disconnect returns to', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?connection=conn-1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    renderRoutedPage(
+      {
+        completeOAuth: signedIn('conn-1'),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        getConnection: byId(connection()),
+        disconnect: disconnected('success'),
+      },
+      { connection: 'conn-1' },
+    );
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    await confirmDisconnect();
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
+    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+  });
+
+  it('of a disconnect the vendor did not revoke does not return after a detail is visited', async () => {
+    const other = connection({ connection_id: 'conn-2' });
+    renderRoutedPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([other])),
+        getConnection: byId(connection(), other),
+        disconnect: disconnected('failed'),
+      },
+      { connection: 'conn-1' },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    await confirmDisconnect();
+    expect(await screen.findByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+    );
+    fireEvent.click(await screen.findByRole('link', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
+    expect(screen.queryByText(VENDOR_GRANT_LIVE)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['says the grant is still live where the vendor did not revoke it', 'failed', true],
+    ['says nothing of the vendor where it revoked the grant', 'success', false],
+  ] as const)("of the list's Disconnect %s", async (_name, outcome, shown) => {
+    const disconnect = disconnected(outcome);
+    renderRoutedPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+      disconnect,
+    });
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('button', {
+        name: 'Actions for Acme Files',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Disconnect' }));
+    await confirmDisconnect();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(disconnect).toHaveBeenCalledWith('conn-1');
+    expect(screen.queryByText(VENDOR_GRANT_LIVE) !== null).toBe(shown);
   });
 });

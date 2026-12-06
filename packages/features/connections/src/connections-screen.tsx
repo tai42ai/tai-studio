@@ -7,6 +7,7 @@ import { apiRoutes } from '@tai42/api-client';
 import { PageHeader, Stack, useCanWrite, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { type ActLine, ActLineNotice } from './act-line';
 import type { FlowAnswer } from './connect-outcome';
 import {
   ConnectionsPart,
@@ -15,8 +16,6 @@ import {
   SHARED_EMPTY,
   YOURS_EMPTY,
 } from './connection-rows';
-import { VENDOR_GRANT_LIVE } from './connection-text';
-import { Notice } from './notice';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
 import { connectorsById, connectSubjectOf, partitionConnections } from './services';
 import { ServicesPanel } from './services-panel';
@@ -37,7 +36,6 @@ export function ConnectionsScreen({
   onConnected,
   line,
   onDismissLine,
-  vendorGrantLive,
   onDisconnected,
 }: {
   readonly reads: ConnectionsReads;
@@ -45,11 +43,9 @@ export function ConnectionsScreen({
   readonly setDialog: (dialog: ScreenDialog | null) => void;
   /** A finished connect's answer, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
-  /** The line a finished connect leaves, while it stands. */
-  readonly line: string | null;
+  /** The line a finished act left on the list, while it stands. */
+  readonly line: ActLine | null;
   readonly onDismissLine: () => void;
-  /** Whether the last disconnect left its grant live at the vendor. */
-  readonly vendorGrantLive: boolean;
   readonly onDisconnected: (result: DisconnectResult) => void;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
@@ -69,14 +65,7 @@ export function ConnectionsScreen({
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Connections" title="Connections" />
-      {line !== null ? (
-        <Notice notice={{ kind: 'success', message: line }} onDismiss={onDismissLine} />
-      ) : null}
-      {vendorGrantLive ? (
-        <p role="status" className="tai-status tai-status-warn" style={{ margin: 0 }}>
-          {VENDOR_GRANT_LIVE}
-        </p>
-      ) : null}
+      <ActLineNotice line={line} onDismiss={onDismissLine} />
       {failedAct !== undefined ? (
         <WriteFailure
           error={failedAct.error}

@@ -15,11 +15,11 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { type ActLine, ActLineNotice } from './act-line';
 import { ConnectionDetailActs } from './connection-detail-acts';
 import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detail-cards';
 import { ConnectionSubServices } from './connection-sub-services';
 import { connectionKey } from './keys';
-import { Notice } from './notice';
 import { connectorsById, ownsConnection, serviceNameOf, wayLabelOf } from './services';
 import { useActing } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
@@ -47,11 +47,12 @@ function Unreachable({ labels }: { readonly labels: readonly string[] }): ReactN
   );
 }
 
-/** The lines the page keeps across its list and its detail, and the disconnect it is told of. */
+/** The page's line on this detail, and the acts' finishes the page is told of. */
 export interface DetailLines {
-  /** The line a finished act leaves, while it stands. */
-  readonly line: string | null;
-  /** Sets the line; `null` clears it. */
+  /** The line a finished act left on this detail, while it stands. */
+  readonly line: ActLine | null;
+  readonly onDismiss: () => void;
+  /** A finished act's line text; `null` where an act starts and ends the standing line. */
   readonly onLine: (line: string | null) => void;
   readonly onDisconnected: (result: DisconnectResult) => void;
 }
@@ -91,14 +92,7 @@ function DetailBody({
         way={wayLabelOf(connection, connectors)}
         owned={owned}
       />
-      {lines.line !== null ? (
-        <Notice
-          notice={{ kind: 'success', message: lines.line }}
-          onDismiss={() => {
-            lines.onLine(null);
-          }}
-        />
-      ) : null}
+      <ActLineNotice line={lines.line} onDismiss={lines.onDismiss} />
       <Unreachable labels={unreachable} />
       {owned && choices.length > 0 ? (
         <ConnectionSubServices connection={connection} choices={choices} onLine={lines.onLine} />

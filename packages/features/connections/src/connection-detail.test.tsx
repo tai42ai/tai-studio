@@ -4,11 +4,7 @@
  * and Disconnect behind a confirmation.
  */
 import { ApiError } from '@tai42/api-client';
-import type { RouteSearch } from '@tai42/studio-sdk';
-import { NavigationProvider } from '@tai42/studio-sdk';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
@@ -22,25 +18,7 @@ import {
   makeFakePopup,
   renderWithProviders,
 } from './test-utils';
-
-/** The page under a navigation whose `navigate` to the screen moves its search, as the shell's router does. */
-function RoutedPage({ initial }: { readonly initial: RouteSearch<'connections'> }): ReactNode {
-  const [search, setSearch] = useState(initial);
-  return (
-    <NavigationProvider
-      value={{
-        resolvePath: () => '/x',
-        navigatePlugin: vi.fn(),
-        resolvePluginPath: () => '/x',
-        navigate: (token, next) => {
-          if (token === 'connections') setSearch((next ?? {}) as RouteSearch<'connections'>);
-        },
-      }}
-    >
-      <ConnectionsPage search={search} />
-    </NavigationProvider>
-  );
-}
+import { renderRoutedPage } from './test-utils-page';
 
 function renderDetail(overrides: Parameters<typeof makeClient>[0]) {
   return renderWithProviders(<ConnectionsPage search={{ connection: 'conn-1' }} />, {
@@ -139,14 +117,14 @@ describe('the connection detail', () => {
       .fn()
       .mockResolvedValueOnce(connection())
       .mockRejectedValue(new ApiError('connection not found', 404));
-    renderWithProviders(<RoutedPage initial={{ connection: 'conn-1' }} />, {
-      client: makeClient({
+    renderRoutedPage(
+      {
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         getConnection,
         disconnect,
-      }),
-      projection: fullProjection(),
-    });
+      },
+      { connection: 'conn-1' },
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();

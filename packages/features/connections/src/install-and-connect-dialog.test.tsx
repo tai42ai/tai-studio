@@ -192,6 +192,23 @@ describe('install and connect', () => {
     expect(startConnect).not.toHaveBeenCalled();
   });
 
+  it("shows the kept record's state badge and its text over its Reconnect step", async () => {
+    const kept = connection({
+      connection_id: 'mail-old',
+      connector_id: 'acme_mail',
+      way: 'key',
+      kind: 'form',
+      state: 'error',
+      state_text: 'the key was refused',
+    });
+    renderInstallScene({ listConnections: vi.fn().mockResolvedValue(connectionsAnswer([kept])) });
+    const dialog = await installMail();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    expect(await within(dialog).findByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Error')).toBeInTheDocument();
+    expect(within(dialog).getByText('the key was refused')).toBeInTheDocument();
+  });
+
   it("puts the share confirmation's line directly under the Everyone radio where a shared one is listed", async () => {
     renderInstallScene({
       listConnections: vi

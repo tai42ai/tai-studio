@@ -21,6 +21,11 @@ export function subjectLine(subject: ConnectSubject): string {
     : PRIVATE_LINE;
 }
 
+/** A reconnect subject's record state, shown under the title; a new connection has none. */
+export function SubjectState({ subject }: { readonly subject: ConnectSubject }): ReactNode {
+  return subject.mode === 'reconnect' ? <StateBadge connection={subject.connection} /> : null;
+}
+
 export function ConnectDialog({
   subject,
   ask,
@@ -42,7 +47,7 @@ export function ConnectDialog({
         if (!open) onClose();
       }}
     >
-      {subject.mode === 'reconnect' ? <StateBadge connection={subject.connection} /> : null}
+      <SubjectState subject={subject} />
       <p style={{ margin: 0 }}>{subjectLine(subject)}</p>
       <ConnectBody subject={subject} ask={ask} onConnected={onConnected} onCancel={onClose} />
     </Dialog>

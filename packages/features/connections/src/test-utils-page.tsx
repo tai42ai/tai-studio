@@ -1,9 +1,15 @@
 /**
  * The Connections page under test: rendered for an administrator, or for a session
- * reaching the connections routes and the marketplace search alone, and the parts it
- * draws looked up by name.
+ * reaching the connections routes and the marketplace search alone; or routed, its
+ * search moved by every navigation to the screen; and the parts it draws looked up
+ * by name.
  */
+import type { RouteSearch } from '@tai42/studio-sdk';
+import { NavigationProvider } from '@tai42/studio-sdk';
 import { screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { vi } from 'vitest';
 
 import { ConnectionsPage } from './connections-page';
 import {
@@ -40,6 +46,36 @@ export function renderPage(
             { path: '/api/marketplace/search', methods: ['GET'] },
           ],
         }),
+  });
+}
+
+/** The page under a navigation whose `navigate` to the screen moves its search, as the shell's router does. */
+function RoutedPage({ initial }: { readonly initial: RouteSearch<'connections'> }): ReactNode {
+  const [search, setSearch] = useState(initial);
+  return (
+    <NavigationProvider
+      value={{
+        resolvePath: () => '/x',
+        navigatePlugin: vi.fn(),
+        resolvePluginPath: () => '/x',
+        navigate: (token, next) => {
+          if (token === 'connections') setSearch((next ?? {}) as RouteSearch<'connections'>);
+        },
+      }}
+    >
+      <ConnectionsPage search={search} />
+    </NavigationProvider>
+  );
+}
+
+/** The routed page for an administrator, opened at `initial`. */
+export function renderRoutedPage(
+  overrides: Parameters<typeof makeClient>[0],
+  initial: RouteSearch<'connections'> = {},
+) {
+  return renderWithProviders(<RoutedPage initial={initial} />, {
+    client: makeClient(overrides),
+    projection: fullProjection(),
   });
 }
 

@@ -3,7 +3,7 @@
  * three steps — Install (the marketplace's install form), Who uses it ("Only me" or
  * "Everyone in this deployment (shared fallback)"), Connect (the connect dialog's
  * body, Reconnect over the caller's own record where a service's Connect opens one,
- * its line following that choice). The server sees two acts, the install and the
+ * with that record's state badge and its text, its line following that choice). The server sees two acts, the install and the
  * connect (or reconnect), then the share act where "Everyone" was chosen, owed across
  * a redirected sign-in; for a `one` connector that share replaces the shared
  * connection the deployment holds, so where the screen lists one the "Everyone"
@@ -21,6 +21,7 @@ import {
 import { type ReactNode, useCallback, useState } from 'react';
 
 import { ConnectBody } from './connect-body';
+import { SubjectState } from './connect-dialog';
 import type { FlowAnswer } from './connect-outcome';
 import { BECOMES_SHARED_LINE, PRIVATE_LINE, replaceSharedLine } from './connection-text';
 import { type PendingAct, useFinishFlow } from './finish-flow';
@@ -138,15 +139,17 @@ export function InstallAndConnectDialog({
         />
       );
       break;
-    case 'connect':
+    case 'connect': {
+      const subject = connectSubjectOf(step.connector, yours);
       body = (
         <>
+          <SubjectState subject={subject} />
           <p style={{ margin: 0 }}>
             {step.who === 'everyone' ? BECOMES_SHARED_LINE : PRIVATE_LINE}
           </p>
           {shareError !== null ? <WriteFailure error={shareError} scope="share" /> : null}
           <ConnectBody
-            subject={connectSubjectOf(step.connector, yours)}
+            subject={subject}
             ask={null}
             pendingAct={pendingAct}
             onConnected={(answer) => {
@@ -157,6 +160,7 @@ export function InstallAndConnectDialog({
         </>
       );
       break;
+    }
   }
 
   return (
