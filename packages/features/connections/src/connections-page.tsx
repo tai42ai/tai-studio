@@ -18,14 +18,13 @@
  * The last finished act's line stands on the view it lands on until the person
  * leaves that view, dismisses it, or finishes another act; a share or unshare that
  * goes through leaves none; an act the server refused leaves its failure, unless the
- * dialog that started it is still open and shows it; every disconnect returns to the
- * list.
+ * dialog that started it is still open and shows it; a disconnect from a record's
+ * detail returns to the list where the person is still on that record.
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import type { PageProps } from '@tai42/studio-sdk';
-import { ErrorState } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
 import { useActLine } from './act-line';
 import { outcomeLine } from './connect-outcome';
@@ -33,33 +32,21 @@ import { ConnectionDetail } from './connection-detail';
 import { ConnectionsScreen } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { useOAuthRedirectResume } from './oauth';
-import type { ScreenDialog } from './screen-dialog';
-import { type ConnectDialog, useConnectPage } from './use-connect-page';
 import type { ActEnd, ConnectionAct, ConnectionActEnds } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
-import { useOpenDialog } from './use-open-dialog';
-
-/** The line of a connect page naming a connector no installed service carries. */
-export function notInstalledLine(connectorId: string): string {
-  return `No installed service carries the connector ${connectorId}.`;
-}
+import { useLeaveForList } from './use-leave-for-list';
 
 export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode {
   const reads = useConnectionsReads();
-  const dialogs = useOpenDialog<ScreenDialog>();
-  const { open: openDialog } = dialogs;
   const pageConnector = search.connect ?? null;
   const pageAsk = search.ask ?? null;
   const selected = search.connection;
   const detailId = selected !== undefined && selected !== '' ? selected : null;
+  const leaveConnectPage = useLeaveForList(pageConnector, { replace: true });
+  const leaveDetail = useLeaveForList(detailId, { replace: false });
   const { line, leave: leaveLine, dismiss: dismissLine } = useActLine(detailId);
   const connected = (at: string | null, text: string): void => {
     leaveLine({ at, kind: 'connected', text });
-  };
-  const disconnected = (result: DisconnectResult): void => {
-    leaveLine(
-      result.upstream_revoke_outcome === 'failed' ? { at: null, kind: 'vendor-grant-live' } : null,
-    );
   };
   const failedAt =
     (at: string | null, act: ConnectionAct) =>
@@ -70,7 +57,14 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     leaveLine(null);
   };
   const disconnectOn = (at: string | null): ActEnd<DisconnectResult> => ({
-    onDone: disconnected,
+    onDone: (result) => {
+      leaveLine(
+        result.upstream_revoke_outcome === 'failed'
+          ? { at: null, kind: 'vendor-grant-live' }
+          : null,
+      );
+      leaveDetail(at);
+    },
     onFailed: failedAt(at, 'disconnect'),
   });
   const listEnds: ConnectionActEnds = {
@@ -84,11 +78,11 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const resumed = useFinishFlow(
     (answer) => {
       connected(returnedTo.detailId, outcomeLine(answer, returnedTo.ask !== null));
-      connectPage.leave(returnedTo.connector);
+      leaveConnectPage(returnedTo.connector);
     },
     (error) => {
       failedAt(returnedTo.detailId, 'share')(error);
-      connectPage.leave(returnedTo.connector);
+      leaveConnectPage(returnedTo.connector);
     },
   );
   const resume = useOAuthRedirectResume({
@@ -100,21 +94,6 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   // The connect page's dialog carries the notice of the sign-in that returned to it.
   const carried =
     pageConnector === returnedTo.connector && line?.kind === 'not-connected' ? line.notice : null;
-  const openConnectDialog = useCallback(
-    (next: ConnectDialog): void => {
-      openDialog(next);
-      if (next.settled !== null) dismissLine();
-    },
-    [openDialog, dismissLine],
-  );
-  const connectPage = useConnectPage({
-    connector: pageConnector,
-    ask: pageAsk,
-    reads,
-    resuming: resume.resuming || resumed.pending,
-    carried,
-    openDialog: openConnectDialog,
-  });
 
   return detailId !== null ? (
     <ConnectionDetail
@@ -133,22 +112,18 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   ) : (
     <ConnectionsScreen
       reads={reads}
-      dialog={dialogs.dialog}
-      openDialog={openDialog}
-      closeDialog={(which) => {
-        if (dialogs.close(which)) connectPage.leave(pageConnector);
+      connectPage={{
+        connector: pageConnector,
+        ask: pageAsk,
+        resuming: resume.resuming || resumed.pending,
+        carried,
+        leave: leaveConnectPage,
       }}
-      endOfDialogAct={dialogs.endOfDialogAct}
       onConnected={(answer, ask) => {
         connected(detailId, outcomeLine(answer, ask !== null));
       }}
-      line={connectPage.dialogAwaited ? null : line}
+      line={line}
       onDismissLine={dismissLine}
-      messages={
-        connectPage.notInstalled !== null ? (
-          <ErrorState message={notInstalledLine(connectPage.notInstalled)} />
-        ) : null
-      }
       ends={listEnds}
     />
   );

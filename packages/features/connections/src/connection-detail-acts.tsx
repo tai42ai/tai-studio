@@ -1,10 +1,10 @@
 /**
  * A connection's owner acts from its detail: Reconnect, the connect dialog over the
  * record (offered where its connector is installed), and Disconnect behind its
- * confirmation, which purges the record and so returns to the list.
+ * confirmation.
  */
 import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
-import { Button, useAppNavigate } from '@tai42/studio-sdk';
+import { Button } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { ConnectDialog } from './connect-dialog';
@@ -28,7 +28,6 @@ export function ConnectionDetailActs({
   /** How this record's disconnect ended. */
   readonly disconnected: ActEnd<DisconnectResult>;
 }): ReactNode {
-  const navigate = useAppNavigate();
   const dialogs = useOpenDialog<{ readonly kind: 'reconnect' | 'disconnect' }>();
   const { dialog } = dialogs;
 
@@ -55,6 +54,7 @@ export function ConnectionDetailActs({
       </div>
       {dialog?.kind === 'reconnect' && connector !== undefined ? (
         <ConnectDialog
+          key={dialogs.key}
           subject={{ mode: 'reconnect', connector, connection }}
           ask={null}
           settled={null}
@@ -69,15 +69,10 @@ export function ConnectionDetailActs({
       ) : null}
       {dialog?.kind === 'disconnect' ? (
         <DisconnectDialog
+          key={dialogs.key}
           connection={connection}
           service={service}
-          end={dialogs.endOfDialogAct(dialog, {
-            onDone: (result) => {
-              disconnected.onDone(result);
-              navigate('connections', {});
-            },
-            onFailed: disconnected.onFailed,
-          })}
+          end={dialogs.endOfDialogAct(dialog, disconnected)}
           onClose={() => {
             dialogs.close(dialog);
           }}

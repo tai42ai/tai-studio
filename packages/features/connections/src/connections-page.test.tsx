@@ -402,6 +402,37 @@ describe('the connect page', () => {
     expect(nav.navigate).toHaveBeenCalledWith('connections', {}, { replace: true });
   });
 
+  it.each([
+    ['is left for the list, replaced, where the person is still on it', false],
+    ['moves no one where the page was left', true],
+  ] as const)('when a sign-in returning to it completes, %s', async (_shape, left) => {
+    returnSignIn('connect=acme_files');
+    const completed = deferred<unknown>();
+    const { nav, unmount } = renderPage(
+      {
+        completeOAuth: vi.fn().mockReturnValue(completed.promise),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      },
+      { search: { connect: 'acme_files' } },
+    );
+    await screen.findByRole('heading', { name: 'Connections' });
+    if (left) unmount();
+    await act(async () => {
+      completed.resolve({
+        kind: 'success',
+        connection_id: 'c1',
+        return_url: '/',
+        ask_held: null,
+        ask_closed: null,
+      });
+      await completed.promise;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(vi.mocked(nav.navigate).mock.calls).toEqual(
+      left ? [] : [['connections', {}, { replace: true }]],
+    );
+  });
+
   it('says so under the header where no installed service carries its connector', async () => {
     renderPage({}, { search: { connect: 'nowhere' } });
     const line = await screen.findByText('No installed service carries the connector nowhere.');

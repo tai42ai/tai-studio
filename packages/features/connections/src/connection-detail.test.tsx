@@ -236,6 +236,75 @@ describe('the connection detail', () => {
       expect(screen.getByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
       expect(failure.closest('[role="dialog"]')).toBeNull();
     });
+
+    it("and goes through while another record's detail is open leaves the person on that detail", async () => {
+      const done = deferred<unknown>();
+      const other = connection({ connection_id: 'conn-2', connector_id: 'other' });
+      const { visit, search } = renderRoutedPage(
+        {
+          listConnectors: vi
+            .fn()
+            .mockResolvedValue(
+              connectorsAnswer([connector(), connector({ id: 'other', display_name: 'Other' })]),
+            ),
+          listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), other])),
+          getConnection: vi.fn((id: string) =>
+            Promise.resolve(id === 'conn-2' ? other : connection()),
+          ),
+          disconnect: vi.fn().mockReturnValue(done.promise),
+        },
+        { connection: 'conn-1' },
+      );
+      await screen.findByRole('heading', { name: 'Acme Files' });
+      fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+      const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      visit({});
+      visit({ connection: 'conn-2' });
+      await screen.findByRole('heading', { name: 'Other' });
+      await act(async () => {
+        done.resolve({
+          connection_id: 'conn-1',
+          upstream_revoke_outcome: 'success',
+          upstream_revoke_status: 200,
+        });
+        await done.promise;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(search()).toEqual({ connection: 'conn-2' });
+      expect(screen.getByRole('heading', { name: 'Other' })).toBeInTheDocument();
+    });
+  });
+
+  it('moves no one where its Disconnect goes through after the page was left', async () => {
+    const done = deferred<unknown>();
+    const { nav, unmount } = renderDetail({
+      getConnection: vi.fn().mockResolvedValue(connection()),
+      disconnect: vi.fn().mockReturnValue(done.promise),
+    });
+    await screen.findByRole('heading', { name: 'Acme Files' });
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    unmount();
+    await act(async () => {
+      done.resolve({
+        connection_id: 'conn-1',
+        upstream_revoke_outcome: 'success',
+        upstream_revoke_status: 200,
+      });
+      await done.promise;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(nav.navigate).not.toHaveBeenCalled();
   });
 
   it('shows a Disconnect refused while its dialog is open in the dialog alone', async () => {

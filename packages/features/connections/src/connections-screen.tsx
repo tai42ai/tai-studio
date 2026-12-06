@@ -1,10 +1,12 @@
 /**
  * The Connections screen's list: Services, Your connections and Shared connections,
- * the dialog their actions open, and the lines a finished act leaves.
+ * the one dialog their actions and the connect page open, and the lines a finished act
+ * leaves.
  */
 import { apiRoutes } from '@tai42/api-client';
-import { PageHeader, Stack, useCanWrite } from '@tai42/studio-sdk';
+import { ErrorState, PageHeader, Stack, useCanWrite } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
+import { useCallback } from 'react';
 
 import { type ActLine, ActLineNotice } from './act-line';
 import type { FlowAnswer } from './connect-outcome';
@@ -15,16 +17,14 @@ import {
   SHARED_EMPTY,
   YOURS_EMPTY,
 } from './connection-rows';
+import type { OAuthNotice } from './oauth';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
 import { connectorsById, connectSubjectOf, partitionConnections } from './services';
 import { ServicesPanel } from './services-panel';
-import {
-  type ActEnd,
-  type ConnectionActEnds,
-  useIsConnectionsAdmin,
-  useRowActs,
-} from './use-connection-acts';
+import { type ConnectDialog, notInstalledLine, useConnectPage } from './use-connect-page';
+import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
+import { useOpenDialog } from './use-open-dialog';
 import { useRowOffers } from './use-row-offers';
 
 /** The line under Shared connections: an administrator's, in both states, once the list is read. */
@@ -33,38 +33,58 @@ function sharedLineOf(isAdmin: boolean, reads: ConnectionsReads, sharedCount: nu
   return { line: sharedCount === 0 ? SHARED_ADMIN_LINE_EMPTY : SHARED_ADMIN_LINE_ROWS };
 }
 
+/** The connect page the route names, as the screen opens its dialog. */
+export interface ConnectPage {
+  /** The connector the route names; `null` off the connect page. */
+  readonly connector: string | null;
+  /** The session ask the link named. */
+  readonly ask: string | null;
+  /** Whether the sign-in that returned here is still running; the dialog waits for it. */
+  readonly resuming: boolean;
+  /** The notice of the sign-in that returned to this connect page, while its line stands. */
+  readonly carried: OAuthNotice | null;
+  /** End the connect page for `connector` where the person is still on it. */
+  readonly leave: (connector: string | null) => void;
+}
+
 export function ConnectionsScreen({
   reads,
-  dialog,
-  openDialog,
-  closeDialog,
-  endOfDialogAct,
+  connectPage,
   onConnected,
   line,
   onDismissLine,
-  messages,
   ends,
 }: {
   readonly reads: ConnectionsReads;
-  readonly dialog: ScreenDialog | null;
-  readonly openDialog: (dialog: ScreenDialog) => void;
-  /** Close `dialog` where it is still the one open. */
-  readonly closeDialog: (dialog: ScreenDialog) => void;
-  /** The view's `end` of an act `dialog` started, its failure held back while `dialog` is the one open. */
-  readonly endOfDialogAct: <R>(dialog: ScreenDialog, end: ActEnd<R>) => ActEnd<R>;
+  readonly connectPage: ConnectPage;
   /** A finished connect's answer, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
-  /** What the page itself says, shown with the lines under the header. */
-  readonly messages: ReactNode;
   /** How each act on a listed connection ended. */
   readonly ends: ConnectionActEnds;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
   const canConnect = useCanWrite(apiRoutes.post_api_connections_start.path);
   const acts = useRowActs(ends);
+  const dialogs = useOpenDialog<ScreenDialog>();
+  const { dialog, open: openDialog } = dialogs;
+  const openConnectDialog = useCallback(
+    (next: ConnectDialog): void => {
+      openDialog(next);
+      if (next.settled !== null) onDismissLine();
+    },
+    [openDialog, onDismissLine],
+  );
+  const page = useConnectPage({
+    connector: connectPage.connector,
+    ask: connectPage.ask,
+    reads,
+    resuming: connectPage.resuming,
+    carried: connectPage.carried,
+    openDialog: openConnectDialog,
+  });
 
   const connectors = connectorsById(
     reads.connectors.status === 'ready' ? reads.connectors.data : [],
@@ -77,8 +97,10 @@ export function ConnectionsScreen({
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Connections" title="Connections" />
-      <ActLineNotice line={line} onDismiss={onDismissLine} />
-      {messages}
+      <ActLineNotice line={page.dialogAwaited ? null : line} onDismiss={onDismissLine} />
+      {page.notInstalled !== null ? (
+        <ErrorState message={notInstalledLine(page.notInstalled)} />
+      ) : null}
       <ServicesPanel
         reads={reads}
         canConnect={canConnect}
@@ -113,17 +135,18 @@ export function ConnectionsScreen({
       />
       {dialog !== null ? (
         <ScreenDialogView
+          key={dialogs.key}
           dialog={dialog}
           connectors={connectors}
           yours={yours}
           shared={shared}
           ends={{
-            share: endOfDialogAct(dialog, ends.share),
-            disconnect: endOfDialogAct(dialog, ends.disconnect),
+            share: dialogs.endOfDialogAct(dialog, ends.share),
+            disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
           }}
           onConnected={onConnected}
           onClose={() => {
-            closeDialog(dialog);
+            if (dialogs.close(dialog)) connectPage.leave(connectPage.connector);
           }}
         />
       ) : null}
