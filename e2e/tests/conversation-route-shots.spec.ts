@@ -85,13 +85,14 @@ const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
 /** The fields every stub route row shares. */
 const ROUTE_BASE = {
-  door: 'channel',
+  door: 'channel:whatsapp',
+  owner: 'studio-e2e',
   target_kind: 'agent',
   target_name: 'assistant',
   start_expr: null,
   reply_expr: null,
-  execution_key: 'studio-e2e',
-  execution_key_fingerprint: 'fp-demo',
+  runs_as: 'studio-e2e',
+  runs_as_fingerprint: 'fp-demo',
   initial_mode: 'agent',
   our_identity: '+10000000000',
   callback_url: null,
@@ -110,7 +111,6 @@ const OVERLAP_CUSTOM = { running: 'cancel', deliver: 'all', settle_seconds: 5 } 
 const EDIT_ROUTE = {
   ...ROUTE_BASE,
   route_name: 'assistant-line',
-  channel: 'whatsapp',
   target_kind: 'tool',
   target_name: 'studio_demo_echo',
   start_expr: { content: '{ text: .message.text }' },
@@ -120,8 +120,8 @@ const EDIT_ROUTE = {
 
 /** The two routes the table frame lists: one default policy, one non-default. */
 const TABLE_ROUTES = [
-  { ...ROUTE_BASE, route_name: 'assistant-line', channel: 'whatsapp', overlap: OVERLAP_DEFAULT },
-  { ...ROUTE_BASE, route_name: 'status-relay', channel: 'telegram', overlap: OVERLAP_CUSTOM },
+  { ...ROUTE_BASE, route_name: 'assistant-line', overlap: OVERLAP_DEFAULT },
+  { ...ROUTE_BASE, route_name: 'status-relay', door: 'channel:telegram', overlap: OVERLAP_CUSTOM },
 ];
 
 /** The transcript frame's route, thread and three records. */
@@ -131,7 +131,7 @@ const TRANSCRIPT_ADDRESS = '+10000000000';
 
 const RECORD_BASE = {
   route_name: TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
   thread_id: TRANSCRIPT_THREAD,
   client_address: TRANSCRIPT_ADDRESS,
   caller_principal: null,
@@ -814,10 +814,12 @@ async function stubPickerLists(page: Page): Promise<void> {
     items: [
       {
         name: PICKED.agent,
-        description: '',
-        tool_name: `run_${PICKED.agent}`,
-        input_schema: {},
-        spec_runnable: false,
+        kind: 'claude-code',
+        version: 1,
+        owner: 'studio-e2e',
+        visibility: 'private',
+        shared_with: null,
+        enabled: true,
       },
     ],
     total: 1,
@@ -851,7 +853,7 @@ const isRouteWrite = (pathname: string): boolean =>
   pathname.startsWith('/api/conversations/') && pathname.split('/').length === 4;
 
 /** The create door's answer for a channel route named `routeName`. */
-function written(routeName: string, executionKey: string): { readonly data: unknown } {
+function written(routeName: string, executionKey: string | null): { readonly data: unknown } {
   return {
     data: {
       route_name: routeName,
@@ -861,9 +863,9 @@ function written(routeName: string, executionKey: string): { readonly data: unkn
         ...ROUTE_BASE,
         route_name: routeName,
         target_name: PICKED.agent,
-        channel: PICKED.channel,
+        door: `channel:${PICKED.channel}`,
         our_identity: PICKED.identity,
-        execution_key: executionKey,
+        runs_as: executionKey,
         overlap: OVERLAP_DEFAULT,
       },
     },
@@ -894,11 +896,10 @@ test.describe('route dialog pickers', () => {
 
     const body = bodyOf(await write);
     expect(body).toMatchObject({
-      execution_key: 'alice',
+      runs_as: 'alice',
       target_kind: 'agent',
       target_name: PICKED.agent,
-      door: 'channel',
-      channel: PICKED.channel,
+      door: `channel:${PICKED.channel}`,
       our_identity: PICKED.identity,
     });
   });
@@ -908,10 +909,12 @@ test.describe('route dialog pickers', () => {
   }) => {
     const agent = (name: string) => ({
       name,
-      description: '',
-      tool_name: `run_${name}`,
-      input_schema: {},
-      spec_runnable: false,
+      kind: 'claude-code',
+      version: 1,
+      owner: 'studio-e2e',
+      visibility: 'private',
+      shared_with: null,
+      enabled: true,
     });
     await stubGet(page, '/api/agents', {
       items: [agent(PICKED.agent), agent('relay-agent'), agent('status-agent')],
@@ -987,8 +990,7 @@ test.describe('route dialog pickers', () => {
     expect(bodyOf(await write)).toMatchObject({
       target_kind: 'agent',
       target_name: PICKED.agent,
-      door: 'channel',
-      channel: PICKED.channel,
+      door: `channel:${PICKED.channel}`,
     });
   });
 
@@ -1043,7 +1045,7 @@ test.describe('route dialog pickers', () => {
     await stubGet(
       page,
       '/api/conversations',
-      pageOf([{ ...bound, execution_key: 'svc-x', overlap: OVERLAP_DEFAULT }]),
+      pageOf([{ ...bound, runs_as: 'svc-x', overlap: OVERLAP_DEFAULT }]),
     );
     await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
     await stubKeyList(page, { keys: [] });
@@ -1072,11 +1074,11 @@ test.describe('route dialog pickers', () => {
     await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveCount(0);
   });
 
-  test('with access control off the dialog shows no key field and sends the fill identity', async ({
+  test('with access control off the dialog shows no key field and sends no runs_as', async ({
     page,
   }) => {
     await stubSession(page, gateOffSession);
-    await serveWrite(page, 'POST', isRouteWrite, written('open-line', '__no_auth__'));
+    await serveWrite(page, 'POST', isRouteWrite, written('open-line', null));
     await page.goto('/conversations');
 
     const dialog = await fillPickedRoute(page, 'open-line');
@@ -1086,6 +1088,6 @@ test.describe('route dialog pickers', () => {
     const write = nextRequest(page, 'POST', isRouteWrite);
     await create.click();
 
-    expect(bodyOf(await write).execution_key).toBe('__no_auth__');
+    expect(bodyOf(await write)).not.toHaveProperty('runs_as');
   });
 });

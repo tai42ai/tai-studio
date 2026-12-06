@@ -7405,6 +7405,16 @@ export function createApiClient(config: ApiConfig): {
         name: string;
         version: string;
     }[]>;
+    readonly listDoors: (signal?: AbortSignal) => Promise<{
+        doors: {
+            identity: "record" | "caller" | "continuation" | "platform" | "public";
+            may_start: ("model-call" | "tool-run" | "tool-submit")[];
+            name: string;
+            owner: string;
+            studio_page: string | null;
+            thread: "session" | "none" | "one-shot";
+        }[];
+    }>;
     readonly listConnectors: (signal?: AbortSignal) => Promise<{
         categories: {
             display_name: string;
@@ -10126,6 +10136,62 @@ const displayBlockKind: z.ZodEnum<{
 
 // @public
 export function doorChannel(door: string): string | null;
+
+// @public (undocumented)
+export type DoorDeclaration = z.infer<typeof doorDeclaration>;
+
+// @public
+const doorDeclaration: z.ZodObject<{
+    identity: z.ZodEnum<{
+        record: "record";
+        caller: "caller";
+        continuation: "continuation";
+        platform: "platform";
+        public: "public";
+    }>;
+    may_start: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+        "model-call": "model-call";
+        "tool-run": "tool-run";
+        "tool-submit": "tool-submit";
+    }>>>;
+    name: z.ZodString;
+    owner: z.ZodString;
+    studio_page: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    thread: z.ZodEnum<{
+        session: "session";
+        none: "none";
+        "one-shot": "one-shot";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type DoorListing = z.infer<typeof doorListing>;
+
+// @public
+const doorListing: z.ZodObject<{
+    doors: z.ZodArray<z.ZodObject<{
+        identity: z.ZodEnum<{
+            record: "record";
+            caller: "caller";
+            continuation: "continuation";
+            platform: "platform";
+            public: "public";
+        }>;
+        may_start: z.ZodDefault<z.ZodArray<z.ZodEnum<{
+            "model-call": "model-call";
+            "tool-run": "tool-run";
+            "tool-submit": "tool-submit";
+        }>>>;
+        name: z.ZodString;
+        owner: z.ZodString;
+        studio_page: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        thread: z.ZodEnum<{
+            session: "session";
+            none: "none";
+            "one-shot": "one-shot";
+        }>;
+    }, z.core.$strict>>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 const editApiKeyResult: z.ZodObject<{
@@ -15225,6 +15291,10 @@ declare namespace schemas {
         ConversationThreadDeleted,
         conversationPersonDeleted,
         ConversationPersonDeleted,
+        doorDeclaration,
+        DoorDeclaration,
+        doorListing,
+        DoorListing,
         extension,
         extensions,
         Extension,

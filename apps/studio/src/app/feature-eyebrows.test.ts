@@ -23,7 +23,13 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { DASHBOARD_TOKEN, FEATURE_TOKENS, type FeatureToken, NAV_SECTIONS } from './routes';
+import {
+  DASHBOARD_TOKEN,
+  DOORS_SECTION_LABEL,
+  FEATURE_TOKENS,
+  type FeatureToken,
+  NAV_SECTIONS,
+} from './routes';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const featuresDir = resolve(repoRoot, 'packages/features');
@@ -38,7 +44,8 @@ const PAGE_SOURCES: Record<FeatureToken, string> = {
   agents: 'agents/src/agents.tsx',
   presets: 'presets/src/PresetsPage.tsx',
   states: 'states/src/StatesPage.tsx',
-  connectors: 'connectors/src/connectors-page.tsx',
+  connections: 'connectors/src/connectors-page.tsx',
+  doors: 'doors/src/DoorsPage.tsx',
   servedEndpoints: 'manifest/src/ServedEndpointsPage.tsx',
   hooks: 'hooks/src/HooksPage.tsx',
   scheduling: 'scheduling/src/SchedulingPage.tsx',
@@ -69,10 +76,18 @@ function eyebrowOf(token: FeatureToken): string {
   return only;
 }
 
-/** Token → the nav section label it renders under; the dashboard token sits in none. */
+/**
+ * Token → the nav section label it renders under; the dashboard token sits in none, and a
+ * page no section lists is one the door registry places in the Doors group.
+ */
 const sectionLabelOf = new Map<FeatureToken, string>();
 for (const section of NAV_SECTIONS) {
   for (const token of section.tokens) sectionLabelOf.set(token, section.label);
+}
+for (const token of FEATURE_TOKENS) {
+  if (token !== DASHBOARD_TOKEN && !sectionLabelOf.has(token)) {
+    sectionLabelOf.set(token, DOORS_SECTION_LABEL);
+  }
 }
 
 describe('feature page eyebrows track their nav section', () => {

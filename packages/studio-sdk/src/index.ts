@@ -133,6 +133,7 @@ export { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from './fe
 export {
   agentsListKey,
   channelsListKey,
+  doorsListKey,
   envConfigKey,
   extensionsQueryKey,
   installedMarketplacePluginsKey,

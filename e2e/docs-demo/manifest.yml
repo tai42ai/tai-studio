@@ -65,7 +65,8 @@ routers_modules:
   - tai42_skeleton.routers.templates
   - tai42_skeleton.routers.storage # /api/storage          (Templates page storage-provider gate)
   - tai42_skeleton.routers.manifest
-  - tai42_skeleton.routers.connectors
+  - tai42_skeleton.routers.connections
+  - tai42_skeleton.routers.doors # /api/doors             (Doors page, the nav's Doors group)
   - tai42_skeleton.routers.hooks
   - tai42_skeleton.routers.tool_runs
   # Scheduling (`/api/schedules*`). The Schedules screen's add-schedule dialog reads this
@@ -133,11 +134,8 @@ tools:
     module: tai42_skeleton.tools.builtin.interactions
 
 # --- Agents -----------------------------------------------------------------
-# Registers `tools_agent` (spec_runnable) so GET /api/agents populates the Agents
-# screen with a real agent row, and — because it is authorable — the authoring
-# section renders its compose affordance rather than the "no authorable agent
-# installed" state. Registration + listing need no LLM credentials (only running
-# an agent would; the capture never does).
+# Registers the agents plugin's `tools_agent` tool. Registration needs no LLM
+# credentials (only running the agent would; the capture never does).
 agents:
   - title: demo-agents
     module: tai42_agents.tools_agent

@@ -74,6 +74,41 @@ const DASHBOARD_METRICS = {
   granularity: 'day',
 };
 
+/**
+ * The door registry's page tokens in the spine's order (`GET /api/doors`), one door per
+ * page; `sessions` names a page this Studio does not hold.
+ */
+export const REGISTRY_PAGES = [
+  'sessions',
+  'agents',
+  'presets',
+  'storage',
+  'tools',
+  'conversations',
+  'connections',
+  'members',
+  'doors',
+  'scheduling',
+  'states',
+  'manifest',
+  'settings',
+  'marketplace',
+  'servedEndpoints',
+  'hooks',
+  'interactions',
+] as const;
+
+const REGISTRY = {
+  doors: REGISTRY_PAGES.map((page) => ({
+    name: `door:${page}`,
+    identity: 'caller',
+    thread: 'none',
+    may_start: [],
+    studio_page: page,
+    owner: 'core',
+  })),
+};
+
 const defaultHandlers = [
   http.get('*/api/login/methods', () =>
     HttpResponse.json({ data: { methods: [], needs_setup: false, claim_fragment_key: 'claim' } }),
@@ -88,6 +123,8 @@ const defaultHandlers = [
   // the tool-meta overlay on mount; an empty overlay (no display names) is the
   // default, and the strict `onUnhandledFrame` guard would fail without it.
   http.get('*/api/tool-meta', () => HttpResponse.json({ data: { folders: [], meta: [] } })),
+  // The nav builds its Doors group from the door registry on every authenticated render.
+  http.get('*/api/doors', () => HttpResponse.json({ data: REGISTRY })),
   // The shell-mounted interactions badge reads the paged pending base on mount
   // (`GET /api/interactions`); an empty page (nothing pending) is the default, and
   // the strict `onUnhandledFrame` guard would fail without an answer here.

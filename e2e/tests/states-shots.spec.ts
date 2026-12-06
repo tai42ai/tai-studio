@@ -157,7 +157,7 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
         name: CONSUMER_HOOK,
         topic: STATE,
         tool: TARGET_NAME,
-        execution_key: process.env.STUDIO_USER_ID ?? 'studio-e2e',
+        runs_as: process.env.STUDIO_USER_ID ?? 'studio-e2e',
         subject: {
           target_kind: TARGET_KIND,
           target_name: TARGET_NAME,

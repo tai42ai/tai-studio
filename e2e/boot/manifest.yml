@@ -95,7 +95,9 @@ routers_modules:
   - tai42_skeleton.routers.backup
   - tai42_skeleton.routers.templates
   - tai42_skeleton.routers.manifest
-  - tai42_skeleton.routers.connectors
+  - tai42_skeleton.routers.connections
+  # The door registry (`/api/doors`): the nav's Doors group and the Doors page read it.
+  - tai42_skeleton.routers.doors
   - tai42_skeleton.routers.hooks
   # Background tool-runs (`/api/tool-runs*`). Every tool page's RunPanel drives this
   # surface: it renders a "Recent background runs" list that GETs

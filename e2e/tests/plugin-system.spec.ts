@@ -319,14 +319,13 @@ test('a route on the synthetic channel shows the panel the reference plugin cont
   const created = await page.request.post(`/api/conversations/${routeName}`, {
     headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
     data: {
-      door: 'channel',
-      channel: 'synthetic',
+      door: 'channel:synthetic',
       our_identity: identity,
       target_kind: 'tool',
       target_name: 'studio_demo_echo',
       start_expr: { content: '{ message: .message.text }' },
       reply_expr: { content: '{ text: .result.echoed }' },
-      execution_key: EXECUTION_KEY_ID,
+      runs_as: EXECUTION_KEY_ID,
     },
   });
   expect(created.status()).toBe(200);

@@ -177,7 +177,7 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isLinks);
     await dialog.getByRole('button', { name: 'Create link' }).click();
 
-    expect(bodyOf(await write).execution_key).toBe(EXECUTION_KEY_ID);
+    expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 
   test('an account session over an empty key list reads the note and cannot create', async ({
@@ -194,7 +194,7 @@ test.describe('the execution key a session can bind', () => {
     await expect(dialog.getByRole('button', { name: 'Create link' })).toBeDisabled();
   });
 
-  test('with access control off the dialog shows no key field and sends the fill identity', async ({
+  test('with access control off the dialog shows no key field and sends no runs_as', async ({
     page,
   }) => {
     await seedCredential(page);
@@ -210,7 +210,7 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isLinks);
     await create.click();
 
-    expect(bodyOf(await write).execution_key).toBe('__no_auth__');
+    expect(bodyOf(await write)).not.toHaveProperty('runs_as');
   });
 
   test("a refused key list reads the note, offers no retry, and binds the session's identity", async ({
@@ -230,6 +230,6 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isLinks);
     await dialog.getByRole('button', { name: 'Create link' }).click();
 
-    expect(bodyOf(await write).execution_key).toBe(EXECUTION_KEY_ID);
+    expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 });

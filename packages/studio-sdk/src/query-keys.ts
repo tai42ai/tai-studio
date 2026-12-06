@@ -131,3 +131,9 @@ export function marketplacePluginKey(ref: string): readonly ['marketplace', 'plu
 
 /** The deployment env map (`GET /api/config/env` → `{ env, secret_keys }`). */
 export const envConfigKey = ['env-config'] as const;
+
+/**
+ * The door registry (`GET /api/doors`): the shell's nav builds its Doors group from it and
+ * the Doors page lists it, so the two share one read.
+ */
+export const doorsListKey = ['doors'] as const;

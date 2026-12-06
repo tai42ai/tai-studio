@@ -28,8 +28,9 @@ const HOOK = {
   name: 'notify-events',
   topic: 'events.created',
   tool: 'slack.post',
-  execution_key: 'studio-e2e',
-  execution_key_fingerprint: 'e2e00000000000000000000000000000',
+  owner: 'studio-e2e',
+  runs_as: 'studio-e2e',
+  runs_as_fingerprint: 'e2e00000000000000000000000000000',
   tool_kwargs: {},
   condition: null,
   start_expr: null,
@@ -104,7 +105,7 @@ test('with access control off the Edit door shows no key field and sends the sto
   const write = nextRequest(page, 'POST', isHooks);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
 
-  expect(bodyOf(await write).execution_key).toBe(HOOK.execution_key);
+  expect(bodyOf(await write).runs_as).toBe(HOOK.runs_as);
 });
 
 test("a stored key that is neither listed nor the session's identity is flagged, and its refusal shown", async ({
@@ -125,7 +126,7 @@ test("a stored key that is neither listed nor the session's identity is flagged,
 
   await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit hook' });
-  const key = HOOK.execution_key;
+  const key = HOOK.runs_as;
   await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveText(
     `${key} (not a listed key)`,
   );

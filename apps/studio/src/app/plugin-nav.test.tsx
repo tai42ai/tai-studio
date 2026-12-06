@@ -298,17 +298,18 @@ describe('plugin nav sections', () => {
     expect(screen.queryByRole('list', { name: 'acme' })).toBeNull();
   });
 
-  it('renders a Doors plugin entry after the Doors core rows, States last among them', async () => {
+  it("renders a Doors plugin entry after the Doors page and the registry's pages", async () => {
     landWithEntry('Doors');
 
     const doors = await screen.findByRole('list', { name: 'Doors' });
     await within(doors).findByRole('link', { name: 'Reference' });
+    await within(doors).findByRole('link', { name: 'Hooks' });
     expect(rowTexts(doors)).toEqual([
+      'Doors',
       'Conversations',
-      'Hooks',
       'Scheduling',
       'Served endpoints',
-      'States',
+      'Hooks',
       'Reference',
     ]);
     expect(screen.queryByRole('list', { name: 'Plugins' })).toBeNull();

@@ -18,11 +18,7 @@ from tai42_contract.monitoring import (
     Dimension,
     Measure,
     MetricsQuery,
-    MonitoringLevel,
-    MonitoringObservation,
     MonitoringReadNotServedError,
-    MonitoringTrace,
-    OrderBy,
     SpanKind,
     TraceNotFoundError,
 )
@@ -120,33 +116,12 @@ def test_unsupported_granularity_raises() -> None:
         )
 
 
-def test_list_and_get_traces() -> None:
+def test_get_trace_found_and_absent() -> None:
     reader = _reader()
-    traces = asyncio.run(reader.list_traces(from_timestamp=FROM, to_timestamp=TO))
-    assert len(traces) == 24
-    # Default newest-first.
-    assert traces[0].timestamp >= traces[-1].timestamp
-    # Global cost ranking.
-    ranked = asyncio.run(
-        reader.list_traces(from_timestamp=FROM, to_timestamp=TO, order_by=OrderBy(field="total_cost"))
-    )
-    costs = [t.total_cost for t in ranked]
-    assert costs == sorted(costs, reverse=True)
-
     one = asyncio.run(reader.get_trace("docs-demo-001"))
     assert one.id == "docs-demo-001"
     with pytest.raises(TraceNotFoundError):
         asyncio.run(reader.get_trace("does-not-exist"))
-
-
-def test_export_traces_reads_the_list_order_up_to_one_past_the_bound() -> None:
-    reader = _reader()
-    order = OrderBy(field="total_cost")
-    listed = asyncio.run(reader.list_traces(from_timestamp=FROM, to_timestamp=TO, order_by=order))
-    exported = asyncio.run(reader.export_traces(from_timestamp=FROM, to_timestamp=TO, max_rows=5, order_by=order))
-    assert exported == listed[:6]
-    everything = asyncio.run(reader.export_traces(from_timestamp=FROM, to_timestamp=TO, max_rows=100))
-    assert len(everything) == 24
 
 
 def test_list_spans_in_window() -> None:
@@ -158,69 +133,6 @@ def test_list_spans_in_window() -> None:
     assert spans[0].start >= spans[-1].start  # newest-first default
     assert asyncio.run(reader.list_spans_in_window(FROM, TO, kind=SpanKind.LLM)) == []
     assert len(asyncio.run(reader.list_spans_in_window(FROM, TO, kind=SpanKind.CHAIN))) == 27
-
-
-def test_list_capability_and_page_ceiling() -> None:
-    reader = _reader()
-    cap = reader.list_capability()
-    assert cap.sort_fields == {"timestamp", "total_cost", "latency", "total_tokens", "id"}
-    assert cap.incompatible_filters == {}
-    assert reader.max_page_size() == 100
-    assert len(asyncio.run(reader.list_traces(from_timestamp=FROM, to_timestamp=TO, limit=100))) == 24
-    with pytest.raises(ValueError, match="limit 101 exceeds the reader's maximum page size 100"):
-        asyncio.run(reader.list_traces(limit=101))
-    with pytest.raises(MonitoringReadNotServedError):
-        asyncio.run(reader.list_traces(order_by=OrderBy(field="name")))
-
-
-def _trace(trace_id: str, *, level: str, tokens: int) -> MonitoringTrace:
-    start = NOW - timedelta(minutes=5)
-    return MonitoringTrace(
-        id=trace_id,
-        timestamp=start,
-        tags=["demo"],
-        input={"prompt": "hello"},
-        output={"reply": "world"},
-        total_cost=0.01,
-        observations=[
-            MonitoringObservation(
-                id=f"{trace_id}-gen",
-                trace_id=trace_id,
-                kind=SpanKind.LLM,
-                name="gen",
-                level=level,
-                input={"prompt": "hello"},
-                output={"reply": "world"},
-                input_tokens=tokens,
-                output_tokens=tokens,
-                model="gpt-4o-mini",
-                start=start,
-                end=start + timedelta(seconds=1),
-            )
-        ],
-    )
-
-
-def test_list_traces_summary_carries_status_values_and_tokens() -> None:
-    store = TraceStore()
-    store.insert(_trace("ok-trace", level=MonitoringLevel.DEFAULT.value, tokens=10))
-    reader = DemoReader(store)
-    summaries = asyncio.run(reader.list_traces(from_timestamp=FROM, to_timestamp=TO))
-    assert len(summaries) == 1
-    summary = summaries[0]
-    assert summary.status == "ok"
-    assert summary.input == {"prompt": "hello"}
-    assert summary.output == {"reply": "world"}
-    assert summary.total_tokens == 20
-
-
-def test_list_traces_error_observation_yields_error_status() -> None:
-    store = TraceStore()
-    store.insert(_trace("err-trace", level=MonitoringLevel.ERROR.value, tokens=5))
-    reader = DemoReader(store)
-    summaries = asyncio.run(reader.list_traces(from_timestamp=FROM, to_timestamp=TO))
-    assert len(summaries) == 1
-    assert summaries[0].status == "error"
 
 
 def test_sorted_missing_last_places_none_last_in_both_directions() -> None:

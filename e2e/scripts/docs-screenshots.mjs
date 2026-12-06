@@ -48,6 +48,7 @@
  *                  recycle (a forced save response: the docs-demo stack runs bare): the
  *                  recycle rows, captured as the whole Environment variables card.
  *   - agents     — the registered `tools_agent` from `GET /api/agents`.
+ *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
  *                  `studio_demo_echo` presets, the master pane rendered full-width (no
  *                  selection). The version detail is NOT shot — its version panel stamps
@@ -728,7 +729,7 @@ const ATTACHMENT_PNG = placeholderPng(240, 150);
 const ATTACHMENT_TRANSCRIPT_RECORD = {
   message_id: 'm-201',
   route_name: ATTACHMENT_TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
   thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
   client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
   caller_principal: null,
@@ -753,7 +754,7 @@ const ATTACHMENT_MINUTES_AGO = 8;
 // transcript's relative time labels read the same on every run.
 const SENDS_RECORD_BASE = {
   route_name: ATTACHMENT_TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
   thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
   client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
   caller_principal: null,
@@ -943,15 +944,15 @@ async function stubGet(page, pathname, data) {
  * or records serves this route and its reads instead. */
 const STUB_CHANNEL_ROUTE = {
   route_name: ATTACHMENT_TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
+  owner: 'studio-docs',
   target_kind: 'agent',
   target_name: 'assistant',
   start_expr: null,
   reply_expr: null,
-  execution_key: 'studio-docs',
-  execution_key_fingerprint: 'fp-docs',
+  runs_as: 'studio-docs',
+  runs_as_fingerprint: 'fp-docs',
   initial_mode: 'agent',
-  channel: 'whatsapp',
   our_identity: '+10000000000',
   callback_url: null,
   turns_per_hour_override: null,
@@ -1108,11 +1109,11 @@ async function stubConnectorsScene(page) {
     ),
     sceneMcpEntry(CONNECTORS_SCENE_SERVER, null),
   ];
-  await stubGet(page, '/api/connectors/providers', {
+  await stubGet(page, '/api/connections/connectors', {
     providers: CONNECTORS_SCENE_PROVIDERS,
     categories: [{ id: 'tools', display_name: 'Tools', sort_order: 1 }],
   });
-  await stubGet(page, '/api/connectors/connections', {
+  await stubGet(page, '/api/connections', {
     items: CONNECTORS_SCENE_CONNECTIONS,
     total: CONNECTORS_SCENE_CONNECTIONS.length,
     unhealthy: 0,
@@ -1471,7 +1472,7 @@ const AUTHED_PAGES = [
       await stubGet(
         page,
         '/api/conversations',
-        pageOf([{ ...STUB_CHANNEL_ROUTE, execution_key: 'svc-other' }]),
+        pageOf([{ ...STUB_CHANNEL_ROUTE, runs_as: 'svc-other' }]),
       );
       await stubSessionFields(page, { user_id: FRAMED_SESSION_USER });
     },
@@ -1767,6 +1768,9 @@ const AUTHED_PAGES = [
   },
   // The agents explorer marks every entry's name (`data-testid="agent-name"`).
   { name: 'agents', path: '/agents', wait: '[data-testid="agent-name"]' },
+  // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the
+  // core always registers its doors, so the first row is the settled signal.
+  { name: 'doors', path: '/doors', wait: 'table tbody tr' },
   {
     // The Presets screen's list — the two seeded `studio_demo_echo` presets (name +
     // fixed `message`), rendered by the presets router the docs-demo manifest mounts.
@@ -2323,7 +2327,7 @@ const AUTHED_PAGES = [
     // server's entries, and the registry's marketplace listings) above "Your
     // connections". The stubbed connections' rows are the settled signal.
     name: 'connectors',
-    path: '/connectors',
+    path: '/connections',
     wait: 'text=Your connections',
     setup: stubConnectorsScene,
     action: async (page) => {

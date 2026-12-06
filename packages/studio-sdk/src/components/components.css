@@ -1042,6 +1042,19 @@
     background: var(--tai-color-border-strong);
   }
 
+  /* A row that names a page this Studio does not hold: shown in place, never a link,
+     and answering no pointer. */
+  .tai-nav-item[aria-disabled='true'],
+  .tai-nav-link[aria-disabled='true'] {
+    color: var(--tai-color-text-disabled);
+    cursor: not-allowed;
+  }
+
+  .tai-nav-item[aria-disabled='true']:hover,
+  .tai-nav-link[aria-disabled='true']:hover {
+    background: none;
+  }
+
   .tai-nav-item[aria-current='page'],
   .tai-nav-link[aria-current='page'] {
     background: var(--tai-color-accent-tint);

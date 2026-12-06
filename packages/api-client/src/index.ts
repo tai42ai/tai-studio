@@ -155,6 +155,8 @@ export type {
   DashboardMetrics,
   DisplayBlock,
   DisplayBlockKind,
+  DoorDeclaration,
+  DoorListing,
   Extension,
   FieldWording,
   FleetOutcome,

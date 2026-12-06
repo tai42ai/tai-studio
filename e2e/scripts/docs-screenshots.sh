@@ -609,7 +609,7 @@ else
 fi
 
 # The identity the demo key resolves to, read back from its own projection rather than
-# assumed: it is the route's `execution_key`, the identity every turn runs AS.
+# assumed: it is the route's `runs_as`, the identity every turn runs AS.
 DEMO_USER_ID="$(api "${BASE_URL}/api/auth/me" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["user_id"])' 2>/dev/null || true)"
 [[ -n "${DEMO_USER_ID}" ]] || die "could not resolve the demo key's own user_id — the conversation route has no execution key"
@@ -631,12 +631,12 @@ end'
 route_body="$(EXECUTION_KEY="${DEMO_USER_ID}" REPLY_EXPR="${CONVERSATION_REPLY_EXPR}" python3 -c '
 import json, os
 print(json.dumps({
-    "door": "api",
+    "door": "api:conversations-messages",
     "target_kind": "tool",
     "target_name": "studio_demo_echo",
     "start_expr": {"content": "{message: .message}"},
     "reply_expr": {"content": os.environ["REPLY_EXPR"]},
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "runs_as": os.environ["EXECUTION_KEY"],
     "callback_url": "https://docs-demo.invalid/conversations/answers",
 }))')"
 route_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/conversations/${CONVERSATION_ROUTE}" -d "${route_body}")"
@@ -691,13 +691,12 @@ seed_web_route() {
   body="$(ROUTE="${name}" EXECUTION_KEY="${DEMO_USER_ID}" python3 -c '
 import json, os
 print(json.dumps({
-    "door": "channel",
-    "channel": "web",
+    "door": "channel:web",
     "our_identity": os.environ["ROUTE"],
     "target_kind": "tool",
     "target_name": "studio_demo_echo",
     "start_expr": {"content": "{message: .message}"},
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "runs_as": os.environ["EXECUTION_KEY"],
 }))')"
   resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/conversations/${name}" -d "${body}")"
   case "${resp}" in
@@ -892,7 +891,7 @@ esac
 
 # 4. A consumer: a hook whose subject `kind` the state declares, so the Consumers tab
 #    lists it (its `Open` link points at the Hooks screen). Re-created after a best-effort
-#    delete so a rerun does not hit the duplicate-name guard. `execution_key` is the demo
+#    delete so a rerun does not hit the duplicate-name guard. `runs_as` is the demo
 #    key's own identity (resolved in §7e); `key_expr` is unevaluated at register time.
 api -X DELETE "${BASE_URL}/api/hooks/notes-updater" >/dev/null 2>&1 || true
 hook_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/hooks" \
@@ -902,7 +901,7 @@ print(json.dumps({
     "name": "notes-updater",
     "topic": "notes",
     "tool": "studio_demo_echo",
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "runs_as": os.environ["EXECUTION_KEY"],
     "subject": {
         "target_kind": os.environ["TARGET_KIND"],
         "target_name": os.environ["TARGET_NAME"],
@@ -925,7 +924,7 @@ print(json.dumps({
     "name": "gate-watch",
     "topic": "notes",
     "tool": "studio_demo_echo",
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "runs_as": os.environ["EXECUTION_KEY"],
     "condition": {"id": "jq/gate"},
 }))')")"
 case "${gate_resp}" in

@@ -53,7 +53,7 @@ describe('shell navigation', () => {
   it('resolvePath encodes typed search params into the href', () => {
     const nav = makeNav();
     expect(nav.resolvePath('tools', { tool: 'echo' })).toBe('/tools?tool=echo');
-    expect(nav.resolvePath('connectors', { connection: 'c1' })).toBe('/connectors?connection=c1');
+    expect(nav.resolvePath('connections', { connection: 'c1' })).toBe('/connections?connection=c1');
     expect(nav.resolvePath('storage', { id: 'welcome.md' })).toBe('/storage?id=welcome.md');
   });
 

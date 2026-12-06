@@ -7,7 +7,7 @@
 import type { PluginContext } from '@tai42/studio-sdk';
 import { STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,13 +45,24 @@ describe('TOKEN_REQUIREMENTS map', () => {
     expect(tokenCovered(projection, 'settings')).toBe(true);
   });
 
-  it('tokenCovered: connectors is reachable via EITHER /api/connectors or /api/mcp-status', () => {
-    // The unified Connectors page hosts the MCP config surface, whose own doors are
+  it('tokenCovered: connections is reachable via EITHER /api/connections or /api/mcp-status', () => {
+    // The unified Connections page hosts the MCP config surface, whose own doors are
     // /api/mcp-status etc. A session holding only the MCP doors must still see the
-    // Connectors nav entry, so the requirement is an anyOf over both route families.
-    expect(tokenCovered(scoped(['/api/connectors']), 'connectors')).toBe(true);
-    expect(tokenCovered(scoped(['/api/mcp-status']), 'connectors')).toBe(true);
-    expect(tokenCovered(scoped(['/api/tools']), 'connectors')).toBe(false);
+    // Connections nav entry, so the requirement is an anyOf over both route families.
+    expect(tokenCovered(scoped(['/api/connections']), 'connections')).toBe(true);
+    expect(tokenCovered(scoped(['/api/mcp-status']), 'connections')).toBe(true);
+    expect(tokenCovered(scoped(['/api/tools']), 'connections')).toBe(false);
+  });
+
+  it('tokenCovered: the Dashboard is reachable via its metrics or the runs index', () => {
+    expect(tokenCovered(scoped(['/api/observability']), 'observability')).toBe(true);
+    expect(tokenCovered(scoped(['/api/runs']), 'observability')).toBe(true);
+    expect(tokenCovered(scoped(['/api/tools']), 'observability')).toBe(false);
+  });
+
+  it('tokenCovered: doors is reachable via the registry read', () => {
+    expect(tokenCovered(scoped(['/api/doors']), 'doors')).toBe(true);
+    expect(tokenCovered(scoped(['/api/tools']), 'doors')).toBe(false);
   });
 
   it('tokenCovered: storage keys off the MANAGEMENT surface, not the always-mounted presence read', () => {
@@ -100,13 +111,13 @@ describe('capability-gated nav', () => {
     expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull();
   });
 
-  it('renders Connectors for a session holding only the MCP doors (not /api/connectors)', async () => {
-    // The Connectors page now hosts the MCP config surface; a session that reaches only
-    // /api/mcp-status must keep the nav entry discoverable even without /api/connectors.
+  it('renders Connections for a session holding only the MCP doors (not /api/connections)', async () => {
+    // The Connections page hosts the MCP config surface; a session that reaches only
+    // /api/mcp-status must keep the nav entry discoverable even without /api/connections.
     server.use(meHandler(scoped(['/api/mcp-status'])), okPlugins, okChannels);
     renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
 
-    expect(await screen.findByRole('link', { name: 'Connectors' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Connections' })).toBeInTheDocument();
   });
 
   it('a minimal projection renders only always-on settings', async () => {
@@ -152,9 +163,9 @@ describe('grouped nav structure', () => {
 
   const SECTION_LINKS: Record<(typeof SECTIONS)[number], readonly string[]> = {
     Capabilities: ['Tools', 'Agents', 'Presets'],
-    Connections: ['Connectors'],
-    Doors: ['Conversations', 'Hooks', 'Scheduling', 'Served endpoints', 'States'],
-    Activity: ['Interactions', 'Notifications'],
+    Connections: ['Connections'],
+    Doors: ['Doors', 'Conversations', 'Scheduling', 'Served endpoints', 'Hooks'],
+    Activity: ['Interactions', 'Notifications', 'States'],
     Administration: ['Members', 'Settings', 'Storage', 'Marketplace', 'Manifest', 'System'],
   };
 
@@ -187,6 +198,8 @@ describe('grouped nav structure', () => {
   it('renders every section with its links in order', async () => {
     landAuthed();
     await screen.findByRole('link', { name: 'Tools' });
+    // The Doors group's registry pages land with the registry read.
+    await screen.findByRole('link', { name: 'Conversations' });
     for (const section of SECTIONS) {
       const links = within(screen.getByRole('list', { name: section }))
         .getAllByRole('link')
@@ -227,6 +240,56 @@ describe('grouped nav structure', () => {
     expect(await screen.findByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByText('Administration')).toBeInTheDocument();
     expect(screen.queryByText('Capabilities')).toBeNull();
+  });
+});
+
+describe('the Doors group', () => {
+  const doorsList = (): HTMLElement => screen.getByRole('list', { name: 'Doors' });
+
+  it("shows a token the Studio has no page for as itself, disabled, after the registry's pages", async () => {
+    landAuthed();
+    await screen.findByRole('link', { name: 'Conversations' });
+    const noPage = within(doorsList()).getByText('sessions (no page)');
+    expect(noPage).toHaveAttribute('aria-disabled', 'true');
+    expect(noPage.closest('a')).toBeNull();
+    // Every page appears once: a page a section lists is never repeated in the group.
+    expect(within(doorsList()).queryByRole('link', { name: 'Tools' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'States' })).toHaveLength(1);
+  });
+
+  it('holds the Doors page alone while the registry loads', async () => {
+    server.use(http.get('*/api/doors', () => new Promise<never>(() => undefined)));
+    landAuthed();
+    await screen.findByRole('link', { name: 'Tools' });
+    expect(
+      within(doorsList())
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Doors']);
+  });
+
+  it('says the registry could not be loaded, and reads it again on Retry', async () => {
+    let attempts = 0;
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.use(
+      http.get('*/api/doors', () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json({ error: 'registry down' }, { status: 500 })
+          : HttpResponse.json({ data: { doors: [] } });
+      }),
+    );
+    const user = userEvent.setup();
+    landAuthed();
+    // The nav lands first; the group's line follows the registry read.
+    await screen.findByRole('link', { name: 'Tools' });
+    expect(await within(doorsList()).findByText('Doors could not be loaded.')).toBeInTheDocument();
+    await user.click(within(doorsList()).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(within(doorsList()).queryByText('Doors could not be loaded.')).toBeNull();
+    });
+    expect(attempts).toBe(2);
+    spy.mockRestore();
   });
 });
 

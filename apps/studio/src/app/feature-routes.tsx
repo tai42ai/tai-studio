@@ -9,6 +9,7 @@ import { schemas } from '@tai42/api-client';
 import { AgentsPage } from '@tai42/feature-agents';
 import { ConnectorsPage } from '@tai42/feature-connectors';
 import { ConversationsPage } from '@tai42/feature-conversations';
+import { DoorsPage } from '@tai42/feature-doors';
 import { HooksPage } from '@tai42/feature-hooks';
 import { InteractionsPage } from '@tai42/feature-interactions';
 import { ManifestPage, ServedEndpointsPage } from '@tai42/feature-manifest';
@@ -142,17 +143,23 @@ function buildActivityRoutes(authedLayout: AuthedLayoutRoute) {
   return [interactionsRoute, notificationsRoute, conversationsRoute, observabilityRoute];
 }
 
-/** The integration surfaces: connectors, served endpoints, hooks, storage, manifest. */
+/** The integration surfaces: connections, doors, served endpoints, hooks, storage, manifest. */
 function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
-  const connectorsRoute = createRoute({
+  const connectionsRoute = createRoute({
     getParentRoute: () => authedLayout,
-    path: '/connectors',
-    validateSearch: (search: Record<string, unknown>): RouteSearch<'connectors'> => ({
+    path: '/connections',
+    validateSearch: (search: Record<string, unknown>): RouteSearch<'connections'> => ({
       connection: typeof search.connection === 'string' ? search.connection : undefined,
     }),
-    component: function ConnectorsRoute(): ReactNode {
-      return <ConnectorsPage search={useSearch({ from: '/authed/connectors' })} />;
+    component: function ConnectionsRoute(): ReactNode {
+      return <ConnectorsPage search={useSearch({ from: '/authed/connections' })} />;
     },
+  });
+
+  const doorsRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/doors',
+    component: (): ReactNode => <DoorsPage search={{}} />,
   });
 
   const servedEndpointsRoute = createRoute({
@@ -190,7 +197,14 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
     component: (): ReactNode => <ManifestPage search={{}} />,
   });
 
-  return [connectorsRoute, servedEndpointsRoute, hooksRoute, storageRoute, manifestRoute];
+  return [
+    connectionsRoute,
+    doorsRoute,
+    servedEndpointsRoute,
+    hooksRoute,
+    storageRoute,
+    manifestRoute,
+  ];
 }
 
 /** The administration surfaces + the runtime plugin-page catch-all. */

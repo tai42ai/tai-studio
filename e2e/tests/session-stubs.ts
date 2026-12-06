@@ -47,9 +47,9 @@ export function accountSession(live: LiveSession): SessionFields {
   };
 }
 
-/** A deployment with access control off: every session is the fill identity. */
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffSession(): SessionFields {
-  return { access_control_enabled: false, user_id: '__no_auth__' };
+  return { access_control_enabled: false, user_id: 'deployment' };
 }
 
 /**

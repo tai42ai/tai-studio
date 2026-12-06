@@ -3,7 +3,7 @@
  * parameters, against the LIVE boot skeleton with the reads the dialog depends on served
  * through `page.route`: the route list, the agent and channel lists its pickers draw, the
  * storage-presence signal and the template catalog. Access control is served off, so the
- * dialog binds the fill identity and asks for no key. The route write is served too, so
+ * dialog posts no runs_as and asks for no key. The route write is served too, so
  * each case reads the body the dialog sends.
  *
  * Legs: a start expression picked as a stored template with a render parameter is sent
@@ -38,14 +38,14 @@ const STORED_START = { id: CATALOG[0], kwargs: { field: 'text' } } as const;
 /** An existing channel route to an agent whose start expression is {@link STORED_START}. */
 const ROUTE = {
   route_name: 'assistant-line',
-  door: 'channel',
-  channel: CHANNEL,
+  door: `channel:${CHANNEL}`,
+  owner: 'studio-e2e',
   target_kind: 'agent',
   target_name: AGENT,
   start_expr: STORED_START,
   reply_expr: null,
-  execution_key: '__no_auth__',
-  execution_key_fingerprint: 'fp-demo',
+  runs_as: null,
+  runs_as_fingerprint: 'fp-demo',
   initial_mode: 'agent',
   our_identity: '+10000000000',
   callback_url: null,
@@ -80,10 +80,12 @@ async function stubRouteDialog(page: Page, routes: readonly unknown[]): Promise<
       items: [
         {
           name: AGENT,
-          description: '',
-          tool_name: `run_${AGENT}`,
-          input_schema: {},
-          spec_runnable: false,
+          kind: 'claude-code',
+          version: 1,
+          owner: 'studio-e2e',
+          visibility: 'private',
+          shared_with: null,
+          enabled: true,
         },
       ],
       total: 1,

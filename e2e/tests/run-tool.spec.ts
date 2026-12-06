@@ -160,12 +160,12 @@ test('an expanded, filled Subject section sends the chosen subject on the run', 
   const created = await page.request.post(`/api/conversations/${routeName}`, {
     headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
     data: {
-      door: 'api',
+      door: 'api:conversations-messages',
       target_kind: 'tool',
       target_name: 'studio_demo_echo',
       start_expr: { content: '{ message: .message }' },
       reply_expr: { content: '{ text: .result }' },
-      execution_key: EXECUTION_KEY_ID,
+      runs_as: EXECUTION_KEY_ID,
       callback_url: 'https://run-tool-subject.invalid/cb',
     },
   });
@@ -219,12 +219,12 @@ async function createToolRoute(page: Page, name: string): Promise<void> {
   const created = await page.request.post(`/api/conversations/${name}`, {
     headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
     data: {
-      door: 'api',
+      door: 'api:conversations-messages',
       target_kind: 'tool',
       target_name: 'studio_demo_echo',
       start_expr: { content: '{ message: .message }' },
       reply_expr: { content: '{ text: .result }' },
-      execution_key: EXECUTION_KEY_ID,
+      runs_as: EXECUTION_KEY_ID,
       callback_url: 'https://parking-ask-subject.invalid/cb',
     },
   });

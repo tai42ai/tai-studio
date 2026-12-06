@@ -8,7 +8,7 @@
  * The session cases serve `GET /api/auth/me`, the api-key list and the register write
  * through `page.route`: a key session binds its own identity over an empty or refused key
  * list, an account session reads the account note with Register disabled, and with access
- * control off the form shows no key field and sends the fill identity.
+ * control off the form shows no key field and sends no runs_as.
  *
  * The door-display and verifier-bind assertions below depend on the skeleton
  * populating the topic → door map, so they run against the booted skeleton this
@@ -174,7 +174,7 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isHooks);
     await registerForm(page).getByRole('button', { name: 'Register' }).click();
 
-    expect(bodyOf(await write).execution_key).toBe(EXECUTION_KEY_ID);
+    expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 
   test('an account session over an empty key list reads the note and cannot register', async ({
@@ -192,7 +192,7 @@ test.describe('the execution key a session can bind', () => {
     await expect(form.getByRole('button', { name: 'Register' })).toBeDisabled();
   });
 
-  test('with access control off the form shows no key field and sends the fill identity', async ({
+  test('with access control off the form shows no key field and sends no runs_as', async ({
     page,
   }) => {
     await seedCredential(page);
@@ -209,7 +209,7 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isHooks);
     await register.click();
 
-    expect(bodyOf(await write).execution_key).toBe('__no_auth__');
+    expect(bodyOf(await write)).not.toHaveProperty('runs_as');
   });
 
   test("a refused key list reads the note, offers no retry, and binds the session's identity", async ({
@@ -230,6 +230,6 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isHooks);
     await form.getByRole('button', { name: 'Register' }).click();
 
-    expect(bodyOf(await write).execution_key).toBe(EXECUTION_KEY_ID);
+    expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 });

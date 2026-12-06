@@ -185,7 +185,7 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isSchedules);
     await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
-    expect(bodyOf(await write).execution_key).toBe(EXECUTION_KEY_ID);
+    expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 
   test('an account session over an empty key list reads the note', async ({ page }) => {
@@ -200,9 +200,7 @@ test.describe('the execution key a session can bind', () => {
     await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveCount(0);
   });
 
-  test('with access control off a door-contract jq is sent with the fill identity', async ({
-    page,
-  }) => {
+  test('with access control off a door-contract jq is sent with no runs_as', async ({ page }) => {
     await seedCredential(page);
     await stubSession(page, gateOffSession);
     const name = `e2e-gate-off-${String(Date.now())}`;
@@ -218,7 +216,7 @@ test.describe('the execution key a session can bind', () => {
     await create.click();
 
     const body = bodyOf(await write);
-    expect(body.execution_key).toBe('__no_auth__');
+    expect(body).not.toHaveProperty('runs_as');
     expect(body.start_expr).toBeDefined();
   });
 
@@ -239,6 +237,6 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isSchedules);
     await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
-    expect(bodyOf(await write).execution_key).toBe(EXECUTION_KEY_ID);
+    expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 });

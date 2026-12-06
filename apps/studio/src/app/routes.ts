@@ -4,7 +4,12 @@
  * token resolves to, so a route rename is a one-line change here and a compile
  * break at any call site that used a now-removed token.
  */
-import type { NavEntrySection, RouteToken } from '@tai42/studio-sdk';
+import {
+  type NavEntrySection,
+  type PageToken,
+  ROUTE_LABELS,
+  type RouteToken,
+} from '@tai42/studio-sdk';
 
 /**
  * Token → path. Every {@link RouteToken} in the SDK contract has an entry.
@@ -18,7 +23,8 @@ export const PATH: Record<RouteToken, string> = {
   interactions: '/interactions',
   notifications: '/notifications',
   conversations: '/conversations',
-  connectors: '/connectors',
+  connections: '/connections',
+  doors: '/doors',
   servedEndpoints: '/served-endpoints',
   hooks: '/hooks',
   storage: '/storage',
@@ -33,24 +39,21 @@ export const PATH: Record<RouteToken, string> = {
 
 /**
  * The standalone lead nav row, shown above the labeled sections with no section
- * header of its own. Its {@link NAV_LABELS} label is already "Dashboard".
+ * header of its own. Its {@link ROUTE_LABELS} label is already "Dashboard".
  */
 export const DASHBOARD_TOKEN = 'observability' as const satisfies RouteToken;
 
 /**
- * The primary nav's grouped structure and its ORDER: the single source of truth
- * for how feature tokens are labelled into sections and the sequence they render
- * in. {@link FEATURE_TOKENS} is derived from this (Dashboard first, then each
- * section in turn), so nav order and the flat token list can never drift apart.
+ * The primary nav's grouped structure and its ORDER: the pages each section lists, in
+ * the sequence they render in. The Doors group lists the Doors page here; the pages after
+ * it come from the door registry at load (`doors-group.ts`): every page a door names that
+ * no section lists, so every page appears in the nav once.
  */
 export const NAV_SECTIONS = [
   { label: 'Capabilities', tokens: ['tools', 'agents', 'presets'] },
-  { label: 'Connections', tokens: ['connectors'] },
-  {
-    label: 'Doors',
-    tokens: ['conversations', 'hooks', 'scheduling', 'servedEndpoints', 'states'],
-  },
-  { label: 'Activity', tokens: ['interactions', 'notifications'] },
+  { label: 'Connections', tokens: ['connections'] },
+  { label: 'Doors', tokens: ['doors'] },
+  { label: 'Activity', tokens: ['interactions', 'notifications', 'states'] },
   {
     label: 'Administration',
     tokens: ['members', 'settings', 'storage', 'marketplace', 'manifest', 'system'],
@@ -60,15 +63,27 @@ export const NAV_SECTIONS = [
   readonly tokens: readonly RouteToken[];
 }[];
 
-/**
- * The feature routes the shell mounts (every token EXCEPT `login`), each backed
- * by its `@tai42/feature-*` page. DERIVED from {@link DASHBOARD_TOKEN} +
- * {@link NAV_SECTIONS} (order-preserving, Dashboard first) so the nav grouping is
- * the one place tokens are declared — the type below and every consumer track it.
- */
-export const FEATURE_TOKENS = [
+/** The section the door registry adds its pages to. */
+export const DOORS_SECTION_LABEL = 'Doors' satisfies NavEntrySection;
+
+/** A page the shell mounts: every route token except `login`. */
+export type FeatureToken = PageToken;
+
+/** The pages the nav lists without the door registry, in nav order: Dashboard, then each section's. */
+const LISTED_IN_ORDER: readonly FeatureToken[] = [
   DASHBOARD_TOKEN,
   ...NAV_SECTIONS.flatMap((section) => section.tokens),
-] as const satisfies readonly RouteToken[];
+];
 
-export type FeatureToken = (typeof FEATURE_TOKENS)[number];
+/** The pages the nav lists without the door registry. */
+export const LISTED_TOKENS: ReadonlySet<string> = new Set<string>(LISTED_IN_ORDER);
+
+/**
+ * The feature routes the shell mounts, each backed by its `@tai42/feature-*` page: the
+ * listed pages in nav order (Dashboard first), then the pages only the door registry
+ * places.
+ */
+export const FEATURE_TOKENS: readonly FeatureToken[] = [
+  ...LISTED_IN_ORDER,
+  ...(Object.keys(ROUTE_LABELS) as FeatureToken[]).filter((token) => !LISTED_TOKENS.has(token)),
+];

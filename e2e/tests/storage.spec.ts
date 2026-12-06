@@ -60,7 +60,9 @@ async function stubStorage(page: Page): Promise<string[]> {
     (url) => url.pathname === '/api/storage/resources',
     async (route) => {
       if (route.request().method() === 'GET') {
-        await route.fulfill({ json: { data: { resources: ids } } });
+        await route.fulfill({
+          json: { data: { resources: ids.map((id) => ({ id, owner: 'studio-e2e' })) } },
+        });
         return;
       }
       await route.fallback();

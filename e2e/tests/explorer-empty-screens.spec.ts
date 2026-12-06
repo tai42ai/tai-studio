@@ -42,10 +42,7 @@ test('the presets screen with no preset keeps a stored folder and its actions', 
 
 test('the agents screen with no agent keeps a stored folder and its actions', async ({ page }) => {
   await stubFolderOnly(page);
-  for (const pathname of ['/api/agents', '/api/agents/spec-runnable']) {
-    await stubRead(page, pathname, { data: { items: [], total: 0 } });
-  }
-  await stubRead(page, '/api/presets', { data: [] });
+  await stubRead(page, '/api/agents', { data: { items: [], total: 0 } });
   await page.goto('/agents');
 
   await expect(page.getByText('No agents registered', { exact: true })).toBeVisible();

@@ -28,6 +28,7 @@ function schemaFixture(): SettingsSchema {
             env_var: 'OWNED_SECRET',
             accepted_env_vars: ['OWNED_SECRET'],
             key_material: false,
+            templated_text: false,
             reload_class: 'hot',
             type: 'string',
             default: null,

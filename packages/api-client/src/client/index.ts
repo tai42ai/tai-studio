@@ -14,6 +14,7 @@ import { channelsClient } from './channels-client';
 import { configClient } from './config-client';
 import { connectorsClient } from './connectors-client';
 import { conversationsClient } from './conversations-client';
+import { doorsClient } from './doors-client';
 import { hooksClient } from './hooks-client';
 import { interactionsClient, interactionsStreamClient } from './interactions-client';
 import { loginClient, logoutClient } from './login-client';
@@ -117,6 +118,7 @@ export function createApiClient(config: ApiConfig) {
     ...profilesClient(t),
     ...manifestSecretEnvClient(t),
     ...connectorsClient(t),
+    ...doorsClient(t),
     ...pluginsClient(t),
     ...interactionsClient(t),
     ...channelsClient(t),

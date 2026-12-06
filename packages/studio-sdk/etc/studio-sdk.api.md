@@ -719,6 +719,9 @@ export interface Discriminator {
 export const DoorsIcon: IconComponent;
 
 // @public
+export const doorsListKey: readonly ["doors"];
+
+// @public
 export function downloadBlob(blob: Blob, filename: string): void;
 
 // @public (undocumented)
@@ -1555,6 +1558,9 @@ export function isForbiddenError(error: unknown): boolean;
 export function isFullProjection(projection: MeProjection): boolean;
 
 // @public
+export function isPageToken(token: string): token is PageToken;
+
+// @public
 export function isRenderableMediaSrc(url: string, grammar: ServedMediaGrammar, allowDataImage?: boolean): boolean;
 
 // @public
@@ -2119,6 +2125,9 @@ export interface PageProps<T extends RouteToken> {
 }
 
 // @public
+export type PageToken = Exclude<RouteToken, 'login'>;
+
+// @public
 export function parseAdapter(jq: string): MappingRow[] | null;
 
 // @public
@@ -2407,6 +2416,9 @@ export interface RevealInputProps {
     // (undocumented)
     readonly value: string;
 }
+
+// @public (undocumented)
+export const ROUTE_LABELS: Readonly<Record<PageToken, string>>;
 
 // @public
 export interface RouteItem {
@@ -3484,7 +3496,6 @@ export function ToolPicker(input: ToolPickerProps): JSX.Element;
 // @public (undocumented)
 export interface ToolPickerProps {
     readonly 'aria-label'?: string;
-    readonly agentToolNames?: ReadonlySet<string>;
     readonly badgesByTool?: Readonly<Record<string, readonly string[]>>;
     readonly description?: string;
     // (undocumented)

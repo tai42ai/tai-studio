@@ -64,12 +64,12 @@ export async function createBoundRoute(
   await ok(
     await api.post(`/api/conversations/${route}`, {
       data: {
-        door: 'api',
+        door: 'api:conversations-messages',
         target_kind: 'tool',
         target_name: tool,
         start_expr: { content: '{ message: .message }' },
         reply_expr: { content: '{ text: .result }' },
-        execution_key: EXECUTION_KEY_ID,
+        runs_as: EXECUTION_KEY_ID,
         callback_url: 'https://holders-route.invalid/cb',
       },
     }),
