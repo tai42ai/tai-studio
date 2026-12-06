@@ -74,7 +74,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
       expect(createTriggerLink).toHaveBeenCalledWith({
         topic: 'events.created',
         name: undefined,
-        execution_key: 'svc-events',
+        runs_as: 'svc-events',
         require_api_key: false,
         ttl_seconds: null,
         tool_kwargs: undefined,
@@ -442,7 +442,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
 
   it("surfaces the server's pass-role refusal VERBATIM", async () => {
     const user = userEvent.setup({ delay: null });
-    const message = 'execution_key svc-events is not yours to delegate';
+    const message = 'runs_as svc-events is not yours to delegate';
     const createTriggerLink = vi.fn().mockRejectedValue(new ApiError(message, 403, 'pass_role'));
     renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
@@ -458,10 +458,10 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
   it("surfaces the server's token-free-evaluable refusal VERBATIM", async () => {
     const user = userEvent.setup({ delay: null });
     const message =
-      'execution_key svc-events has a request-context-conditional policy and cannot be bound';
+      'runs_as svc-events has a request-context-conditional policy and cannot be bound';
     const createTriggerLink = vi
       .fn()
-      .mockRejectedValue(new ApiError(message, 400, 'execution_key_not_token_free'));
+      .mockRejectedValue(new ApiError(message, 400, 'runs_as_not_token_free'));
     renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),

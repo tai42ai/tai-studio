@@ -69,7 +69,6 @@ const FULL_PROJECTION = {
     },
   ],
   tools: ['echo'],
-  agents: ['researcher'],
   mintable: true,
 };
 

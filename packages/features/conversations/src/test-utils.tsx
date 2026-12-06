@@ -75,7 +75,6 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
@@ -269,7 +268,8 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
   // as the door union it stands for.
   return {
     route_name: 'chat',
-    door: 'channel',
+    door: 'channel:whatsapp',
+    owner: 'alice',
     target_kind: 'agent',
     target_name: 'assistant',
     start_expr: null,
@@ -278,13 +278,12 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     resume_expr: null,
     extras_expr: null,
     initial_mode: 'agent',
-    execution_key: 'svc-chat',
-    channel: 'whatsapp',
+    runs_as: 'svc-chat',
     our_identity: '+15550000000',
     callback_url: null,
     turns_per_hour_override: null,
     reply_texts: null,
-    execution_key_fingerprint: 'fp-1',
+    runs_as_fingerprint: 'fp-1',
     locale: null,
     overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
     ...overrides,
@@ -422,12 +421,12 @@ export function adminKeySessionProjection(overrides: Partial<MeProjection> = {})
   };
 }
 
-/** A deployment with access control off: every session is the fill identity `__no_auth__`. */
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     access_control_enabled: false,
-    user_id: '__no_auth__',
+    user_id: 'deployment',
     admin: true,
     ...overrides,
   };
@@ -447,15 +446,17 @@ export function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPa
   };
 }
 
-/** The registered-agent list holding `names`. */
+/** The agents list holding a template of each of `names`. */
 export function agentListing(names: readonly string[]): AgentListing {
   return {
     items: names.map((name) => ({
       name,
-      description: '',
-      tool_name: `run_${name}`,
-      input_schema: {},
-      spec_runnable: false,
+      kind: 'claude-code',
+      version: 1,
+      owner: 'alice',
+      visibility: 'private',
+      shared_with: null,
+      enabled: true,
     })),
     total: names.length,
   };

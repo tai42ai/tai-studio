@@ -16,6 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SchedulingPage } from './SchedulingPage';
 import {
   clickWhenInteractable,
+  gateOffProjection,
   makeClient,
   renderWithProviders,
   schedulableTags,
@@ -220,7 +221,10 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report', 'sync')),
         addSchedule,
       });
-      renderWithProviders(<SchedulingPage search={{}} />, { client });
+      renderWithProviders(<SchedulingPage search={{}} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
       const dialog = await screen.findByRole('dialog');
@@ -265,7 +269,10 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
         addSchedule,
       });
-      renderWithProviders(<SchedulingPage search={{}} />, { client });
+      renderWithProviders(<SchedulingPage search={{}} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
       const dialog = await screen.findByRole('dialog');

@@ -337,7 +337,7 @@ describe('RouteFormDialog — create', () => {
     await waitFor(() => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith({
         route_name: 'events',
-        door: 'channel',
+        door: 'channel:whatsapp',
         target_kind: 'tool',
         target_name: 'lookup_record',
         start_expr: null,
@@ -346,8 +346,7 @@ describe('RouteFormDialog — create', () => {
         resume_expr: null,
         extras_expr: null,
         initial_mode: 'agent',
-        execution_key: 'svc-events',
-        channel: 'whatsapp',
+        runs_as: 'svc-events',
         our_identity: '+15550000000',
         callback_url: null,
         turns_per_hour_override: null,
@@ -474,7 +473,11 @@ describe('RouteFormDialog — create', () => {
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
       created: true,
       route_name: 'account',
-      route: makeRoute({ route_name: 'account', door: 'api', channel: null, our_identity: null }),
+      route: makeRoute({
+        route_name: 'account',
+        door: 'api:conversations-messages',
+        our_identity: null,
+      }),
       callback_secret: null,
     });
     renderDialog({ client: { createOrReplaceConversationRoute } });
@@ -490,7 +493,7 @@ describe('RouteFormDialog — create', () => {
     });
     expect(createOrReplaceConversationRoute.mock.calls[0]?.[0]).toMatchObject({
       route_name: 'account',
-      door: 'api',
+      door: 'api:conversations-messages',
       callback_url: null,
     });
   });
@@ -499,7 +502,7 @@ describe('RouteFormDialog — create', () => {
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
       created: true,
       route_name: 'account',
-      route: makeRoute({ route_name: 'account', door: 'api' }),
+      route: makeRoute({ route_name: 'account', door: 'api:conversations-messages' }),
       callback_secret: 'super-secret-token',
     });
     renderDialog({ client: { createOrReplaceConversationRoute }, onClose });
@@ -559,14 +562,14 @@ describe('RouteFormDialog — "Our identity" description', () => {
   });
 
   it('reads the loading line while the channel list is pending', () => {
-    const initial = makeRoute({ channel: 'whatsapp' });
+    const initial = makeRoute({ door: 'channel:whatsapp' });
     renderDialog({ initial, client: { listChannels: vi.fn().mockReturnValue(never()) } });
 
     expect(identityBox()).toHaveAccessibleDescription("Loading this channel's hint…");
   });
 
   it('reads the could-not-load line and the error when the channel list fails', async () => {
-    const initial = makeRoute({ channel: 'whatsapp' });
+    const initial = makeRoute({ door: 'channel:whatsapp' });
     renderDialog({
       initial,
       client: { listChannels: vi.fn().mockRejectedValue(new ApiError('boom', 500)) },
@@ -586,7 +589,7 @@ describe('RouteFormDialog — "Our identity" description', () => {
       .fn()
       .mockRejectedValue(new ApiError("route channel 'sms' is not a registered channel", 400));
     renderDialog({
-      initial: makeRoute({ channel: 'sms' }),
+      initial: makeRoute({ door: 'channel:sms' }),
       client: { createOrReplaceConversationRoute },
     });
 
@@ -621,7 +624,7 @@ describe('RouteFormDialog — refused and failed picker reads', () => {
       callback_secret: null,
     });
     renderDialog({
-      initial: makeRoute({ execution_key: 'svc-events' }),
+      initial: makeRoute({ runs_as: 'svc-events' }),
       client: { listAgents: vi.fn(forbidden), createOrReplaceConversationRoute },
     });
 
@@ -740,7 +743,7 @@ describe('RouteFormDialog — shared list reads', () => {
 });
 
 describe('RouteFormDialog — access control off', () => {
-  it('shows no execution key field, reads no key list, and creates as the fill identity', async () => {
+  it('shows no execution key field, reads no key list, and posts no runs_as', async () => {
     const user = userEvent.setup({ delay: null });
     const listTokensPayload = vi.fn();
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
@@ -761,10 +764,9 @@ describe('RouteFormDialog — access control off', () => {
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     await waitFor(() => {
-      expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ execution_key: '__no_auth__' }),
-      );
+      expect(createOrReplaceConversationRoute).toHaveBeenCalledTimes(1);
     });
+    expect(createOrReplaceConversationRoute.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     expect(listTokensPayload).not.toHaveBeenCalled();
   });
 
@@ -777,7 +779,7 @@ describe('RouteFormDialog — access control off', () => {
       callback_secret: null,
     });
     renderDialog({
-      initial: makeRoute({ execution_key: 'svc-chat' }),
+      initial: makeRoute({ runs_as: 'svc-chat' }),
       projection: gateOffProjection(),
       client: { createOrReplaceConversationRoute },
     });
@@ -786,7 +788,7 @@ describe('RouteFormDialog — access control off', () => {
 
     await waitFor(() => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ execution_key: 'svc-chat' }),
+        expect.objectContaining({ runs_as: 'svc-chat' }),
       );
     });
   });
@@ -867,8 +869,7 @@ describe('RouteFormDialog — overlap', () => {
 describe('RouteFormDialog — edit', () => {
   const existing = makeRoute({
     route_name: 'chat',
-    door: 'api',
-    channel: null,
+    door: 'api:conversations-messages',
     our_identity: null,
     callback_url: 'https://sink.example/answers',
     target_kind: 'tool',
@@ -876,7 +877,7 @@ describe('RouteFormDialog — edit', () => {
     start_expr: { content: '.message' },
     reply_expr: null,
     initial_mode: 'manual',
-    execution_key: 'svc-events',
+    runs_as: 'svc-events',
   });
 
   it('prefills from the route and shows the name read-only', async () => {
@@ -911,12 +912,12 @@ describe('RouteFormDialog — edit', () => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
         expect.objectContaining({
           route_name: 'chat',
-          door: 'api',
+          door: 'api:conversations-messages',
           target_kind: 'tool',
           target_name: 'lookup_account',
           start_expr: { content: '.message' },
           initial_mode: 'manual',
-          execution_key: 'svc-events',
+          runs_as: 'svc-events',
           callback_url: 'https://sink.example/answers',
         }),
       );

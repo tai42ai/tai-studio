@@ -10,9 +10,13 @@ import { formValueToBody, routeFormSchema, type RouteFormValue } from './route-s
 
 describe('requiredFieldErrors', () => {
   it('flags the blank required identity fields on a create', () => {
-    const errors = requiredFieldErrors({ initial_mode: 'agent' }, false);
+    const errors = requiredFieldErrors({ initial_mode: 'agent', runs_as: '' }, false);
     expect(errors.route_name).toBe('A route name is required.');
-    expect(errors.execution_key).toBe('An execution key is required.');
+    expect(errors.runs_as).toBe('An execution key is required.');
+  });
+
+  it('asks for no execution key where the form binds none (access control off)', () => {
+    expect(requiredFieldErrors({ initial_mode: 'agent' }, false).runs_as).toBeUndefined();
   });
 
   it('rejects a non-slug route name with the field text', () => {
@@ -29,7 +33,7 @@ describe('requiredFieldErrors', () => {
     const toolChannel = requiredFieldErrors(
       {
         route_name: 'ok',
-        execution_key: 'svc',
+        runs_as: 'svc',
         target: { target_kind: 'tool', target_name: '  ' },
         delivery: { door: 'channel', channel: '', our_identity: '' },
       },
@@ -42,7 +46,7 @@ describe('requiredFieldErrors', () => {
     const agentApi = requiredFieldErrors(
       {
         route_name: 'ok',
-        execution_key: 'svc',
+        runs_as: 'svc',
         target: { target_kind: 'agent', target_name: '' },
         delivery: { door: 'api', callback_url: '' },
       },
@@ -55,7 +59,7 @@ describe('requiredFieldErrors', () => {
 describe('routeFormErrors', () => {
   const apiRoute = (callback_url: string): RouteFormValue => ({
     route_name: 'ok',
-    execution_key: 'svc',
+    runs_as: 'svc',
     target: { target_kind: 'agent', target_name: 'assistant' },
     delivery: { door: 'api', callback_url },
   });
@@ -64,7 +68,10 @@ describe('routeFormErrors', () => {
 
   it('accepts a poll-only api route, with no callback URL', () => {
     expect(routeFormErrors(routeFormSchema(), apiRoute(''), false)).toEqual({});
-    expect(formValueToBody(apiRoute(''))).toMatchObject({ door: 'api', callback_url: null });
+    expect(formValueToBody(apiRoute(''))).toMatchObject({
+      door: 'api:conversations-messages',
+      callback_url: null,
+    });
   });
 
   it('refuses a callback URL with a user name in-form, with the field text', () => {
@@ -86,7 +93,7 @@ describe('routeFormErrors', () => {
         routeFormSchema(),
         {
           route_name: 'ok',
-          execution_key: 'svc',
+          runs_as: 'svc',
           target: { target_kind: 'agent', target_name: 'assistant' },
           delivery: { door: 'channel', channel, our_identity: '+1' },
         },
@@ -118,7 +125,9 @@ describe('routeFormErrors', () => {
     expect(props?.route_name?.pattern).toBe('^[a-z0-9-]+$');
     const [api, channel] = props?.delivery?.oneOf ?? [];
     expect(api?.required).toEqual(['door']);
-    expect(channel?.required).toEqual(['door', 'channel', 'our_identity']);
+    expect(channel?.required).toEqual(['door', 'our_identity', 'channel']);
+    // The channel name's rule is the channel door's, read without its `channel:` prefix.
+    expect(channel?.properties?.channel?.pattern).toBe('^[^:]*[^:\\s][^:]*$');
     expect(props?.turns_per_hour_override).toMatchObject({ type: ['integer', 'null'], minimum: 1 });
   });
 
@@ -127,7 +136,7 @@ describe('routeFormErrors', () => {
       requiredFieldErrors(
         {
           route_name: 'ok-1',
-          execution_key: 'svc',
+          runs_as: 'svc',
           target: { target_kind: 'tool', target_name: 'lookup' },
           delivery: { door: 'channel', channel: 'sms', our_identity: '+1' },
         },

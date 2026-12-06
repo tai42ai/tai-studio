@@ -48,12 +48,7 @@ export type {
   RoleCreateBody,
   RoleUpdateBody,
 } from './auth-client';
-export type {
-  AddServerArgs,
-  DiscoverServerTarget,
-  SetProviderClientArgs,
-  StartConnectArgs,
-} from './connectors-client';
+export type { ConnectWayArgs, StartConnectArgs } from './connectors-client';
 export type {
   ConversationMessageSearchQuery,
   ConversationThreadFilters,
@@ -69,7 +64,7 @@ export type {
   MarketplaceSearchQuery,
   MarketplaceUninstallBody,
 } from './marketplace-client';
-export type { MetricsQuery, RunsQuery } from './observability-client';
+export type { MetricsQuery, RunsPageQuery, RunsQuery } from './observability-client';
 export type { ValidateConditionBody } from './policy-client';
 export type { CreatePresetBody, SavePresetVersionBody, ValidatePresetBody } from './presets-client';
 export type {

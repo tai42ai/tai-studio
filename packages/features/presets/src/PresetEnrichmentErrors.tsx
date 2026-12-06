@@ -34,7 +34,6 @@ export function PresetEnrichmentErrors({
     presetsQuery,
     tagsQuery,
     toolMetaQuery,
-    agentsQuery,
     schemaQuery,
     enrichmentFailed,
     retryEnrichment,
@@ -56,12 +55,6 @@ export function PresetEnrichmentErrors({
         <p className="tai-field-error" style={{ margin: 0 }}>
           <XCircleIcon />
           {`Overlay tags are unavailable: ${errorMessage(toolMetaQuery.error)}`}
-        </p>
-      ) : null}
-      {agentsQuery.isError ? (
-        <p className="tai-field-error" style={{ margin: 0 }}>
-          <XCircleIcon />
-          {`Agent labelling is unavailable: ${errorMessage(agentsQuery.error)}`}
         </p>
       ) : null}
       {schemaQuery.isError ? (

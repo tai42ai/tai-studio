@@ -88,7 +88,7 @@ describe('HooksPage — list', () => {
           hook({
             name: 'keyed-hook',
             topic: 'events.created',
-            execution_key: 'svc-least-privilege',
+            runs_as: 'svc-least-privilege',
           }),
         ],
         total: 1,
@@ -227,7 +227,7 @@ describe('HooksPage — register', () => {
         name: 'greet',
         topic: 'events.created',
         tool: 'notify',
-        execution_key: 'svc-events',
+        runs_as: 'svc-events',
         tool_kwargs: { channel: 'ops' },
         subject: null,
         condition: null,
@@ -386,7 +386,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
 
   it("surfaces the server's pass-role refusal VERBATIM", async () => {
     const user = userEvent.setup({ delay: null });
-    const message = 'execution_key svc-events is not yours to delegate';
+    const message = 'runs_as svc-events is not yours to delegate';
     const registerHook = vi.fn().mockRejectedValue(new ApiError(message, 403, 'pass_role'));
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
@@ -409,10 +409,10 @@ describe('HooksPage — register: execution key + trigger auth', () => {
   it("surfaces the server's token-free-evaluable refusal VERBATIM", async () => {
     const user = userEvent.setup({ delay: null });
     const message =
-      'execution_key svc-events has a request-context-conditional policy and cannot be bound';
+      'runs_as svc-events has a request-context-conditional policy and cannot be bound';
     const registerHook = vi
       .fn()
-      .mockRejectedValue(new ApiError(message, 400, 'execution_key_not_token_free'));
+      .mockRejectedValue(new ApiError(message, 400, 'runs_as_not_token_free'));
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHookVerifiers: vi.fn().mockResolvedValue([]),

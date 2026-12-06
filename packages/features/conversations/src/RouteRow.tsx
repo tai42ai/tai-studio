@@ -4,7 +4,7 @@
  * target, and the write-gated Edit / Delete actions. Every server-supplied value
  * renders as escaped React text; no route field is interpreted as markup.
  */
-import type { ConversationRouteView } from '@tai42/api-client';
+import { type ConversationRouteView, doorChannel } from '@tai42/api-client';
 import { AppLink, Badge, Button, TD, TR } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -59,7 +59,7 @@ export function RouteRow({
         </AppLink>
       </TD>
       <TD>
-        <Badge>{route.channel ?? route.door}</Badge>
+        <Badge>{doorChannel(route.door) ?? 'api'}</Badge>
       </TD>
       <TD>
         <span className="tai-mono">{route.our_identity ?? EMPTY_PLACEHOLDER}</span>

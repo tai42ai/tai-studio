@@ -90,9 +90,11 @@ function targetNameError(target: NonNullable<RouteFormValue['target']>): Record<
   };
 }
 
-/** The execution-key blank check. */
+/** The execution-key blank check, where the form binds a key (access control on). */
 function executionKeyError(value: RouteFormValue): Record<string, string> {
-  return isBlank(value.execution_key) ? { execution_key: 'An execution key is required.' } : {};
+  return value.runs_as !== undefined && isBlank(value.runs_as)
+    ? { runs_as: 'An execution key is required.' }
+    : {};
 }
 
 /** The channel-door blank checks: a channel and an identity are required. */

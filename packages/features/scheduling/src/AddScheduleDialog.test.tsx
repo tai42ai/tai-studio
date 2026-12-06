@@ -81,7 +81,10 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report', 'sync')),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+      renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       const dialog = await screen.findByRole('dialog');
       await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -126,7 +129,10 @@ describe(
         }),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       const dialog = await screen.findByRole('dialog');
       await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -166,7 +172,10 @@ describe(
           listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
           addSchedule,
         });
-        renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+        renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+          client,
+          projection: gateOffProjection(),
+        });
 
         const dialog = await screen.findByRole('dialog');
         await user.type(within(dialog).getByLabelText('Name'), 'hourly-sync');
@@ -321,7 +330,10 @@ describe('AddScheduleDialog — mutation states', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule: vi.fn().mockReturnValue(pending.promise),
     });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+      client,
+      projection: gateOffProjection(),
+    });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -351,7 +363,10 @@ describe('AddScheduleDialog — mutation states', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule: vi.fn().mockRejectedValue(new ApiError('schedule name already exists', 409)),
     });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+      client,
+      projection: gateOffProjection(),
+    });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -588,8 +603,7 @@ describe('AddScheduleDialog — close paths', () => {
 });
 
 describe('AddScheduleDialog — execution-key binding', () => {
-  const KEY_REQUIRED =
-    'A door-contract jq (start / cancel / resume / extras) needs an execution key.';
+  const KEY_REQUIRED = 'An execution key is required.';
   const forbiddenKeys = (): Promise<never> => Promise.reject(new ApiError('forbidden', 403));
 
   async function fillSchedule(
@@ -614,7 +628,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
   }
 
   it(
-    'access control off: no key field; a door-contract create carries the fill identity',
+    'access control off: no key field; a door-contract create carries no runs_as',
     async () => {
       const user = userEvent.setup({ delay: null });
       const { client, addSchedule } = keyClient(vi.fn().mockResolvedValue([]));
@@ -631,14 +645,14 @@ describe('AddScheduleDialog — execution-key binding', () => {
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledOnce();
       });
-      expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ execution_key: '__no_auth__' });
+      expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
       expect(client.listTokensPayload).not.toHaveBeenCalled();
     },
     SUBMIT_FLOW_TIMEOUT_MS,
   );
 
   it(
-    'access control off: a create with no door contract carries no execution key',
+    'access control off: a create with no door contract carries no runs_as',
     async () => {
       const user = userEvent.setup({ delay: null });
       const { client, addSchedule } = keyClient(vi.fn().mockResolvedValue([]));
@@ -654,7 +668,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledOnce();
       });
-      expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('execution_key');
+      expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     },
     SUBMIT_FLOW_TIMEOUT_MS,
   );
@@ -688,7 +702,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
         await waitFor(() => {
           expect(addSchedule).toHaveBeenCalledOnce();
         });
-        expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'alice-key' });
+        expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
       },
       SUBMIT_FLOW_TIMEOUT_MS,
     );

@@ -8,7 +8,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AddScheduleDialog } from './AddScheduleDialog';
-import { makeClient, renderWithProviders, schedulableTags } from './test-utils';
+import { gateOffProjection, makeClient, renderWithProviders, schedulableTags } from './test-utils';
 
 /**
  * Open the shared `ToolPicker` (a Radix combobox portalled to body). The trigger is
@@ -102,7 +102,10 @@ describe('AddScheduleDialog — state binding advisory + serialization', () => {
         getToolSchema: vi.fn().mockResolvedValue({ input: {}, output: null, description: null }),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       const dialog = await screen.findByRole('dialog');
       await user.type(within(dialog).getByLabelText('Name'), 'tally-schedule');

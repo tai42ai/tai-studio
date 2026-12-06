@@ -400,16 +400,14 @@ describe('ToolsPage — tag chip overflow', () => {
 describe('ToolsPage — capability projection', () => {
   const catalog = { listTools: vi.fn().mockResolvedValue(['echo', 'search']), ...emptyTags };
 
-  it('a scoped projection shows only its projected tools', async () => {
+  it('a scoped projection lists every tool the server returns: the Studio filters nothing', async () => {
     renderWithProviders(<ToolsPage search={{}} />, {
       client: { ...catalog },
       projection: scopedProjection({ tools: ['echo'] }),
     });
 
     expect(await screen.findByText('echo')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.queryByText('search')).not.toBeInTheDocument();
-    });
+    expect(await screen.findByText('search')).toBeInTheDocument();
   });
 
   it('a full projection shows every tool in the catalog', async () => {
@@ -422,9 +420,9 @@ describe('ToolsPage — capability projection', () => {
     expect(await screen.findByText('search')).toBeInTheDocument();
   });
 
-  it('a scoped projection with no projected tools shows the empty state', async () => {
+  it('a scoped session the server returns no tools to shows the empty state', async () => {
     renderWithProviders(<ToolsPage search={{}} />, {
-      client: { listTools: vi.fn().mockResolvedValue(['echo']), ...emptyTags },
+      client: { listTools: vi.fn().mockResolvedValue([]), ...emptyTags },
       projection: scopedProjection({ tools: [] }),
     });
 

@@ -73,19 +73,21 @@ function requiredFieldsValid(
   return true;
 }
 
+/** The optional attribution fields, each a string when present. */
+const OPTIONAL_TEXT_FIELDS = ['channel', 'recipient', 'origin', 'audience'] as const;
+
 /**
  * The optional fields, each rejected only when PRESENT with the wrong type: an
- * absent value takes its schema default (`null`, or `false` for `sensitive`) on assembly. `media`
- * items stay unknown by design — each is validated per item by the renderer.
+ * absent value takes its schema default (`null`, or `false` for `sensitive`) on assembly.
+ * `media` items stay unknown by design — each is validated per item by the renderer.
  */
 function optionalFieldsValid(obj: Record<string, unknown>): boolean {
   if (obj.sensitive !== undefined && typeof obj.sensitive !== 'boolean') return false;
   if (obj.server_verified !== undefined && typeof obj.server_verified !== 'boolean') return false;
-  if (obj.channel !== undefined && typeof obj.channel !== 'string') return false;
-  if (obj.recipient !== undefined && typeof obj.recipient !== 'string') return false;
-  if (obj.origin !== undefined && typeof obj.origin !== 'string') return false;
-  if (obj.audience !== undefined && typeof obj.audience !== 'string') return false;
+  if (OPTIONAL_TEXT_FIELDS.some((key) => obj[key] !== undefined && typeof obj[key] !== 'string'))
+    return false;
   if (obj.media !== undefined && !Array.isArray(obj.media)) return false;
+  if (obj.payload != null && !isRecord(obj.payload)) return false;
   return true;
 }
 
@@ -108,6 +110,7 @@ function buildInteraction(obj: Record<string, unknown> & RequiredFrameFields): I
     // The items stay unvalidated here: the renderer validates each one, so one malformed
     // item is a per-item notice rather than a dropped frame.
     media: Array.isArray(obj.media) ? (obj.media as Interaction['media']) : null,
+    payload: isRecord(obj.payload) ? obj.payload : null,
   };
 }
 

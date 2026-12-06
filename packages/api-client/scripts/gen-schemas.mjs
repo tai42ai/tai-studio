@@ -18,7 +18,8 @@
 // Rules the generator applies:
 // - A field the platform marks `x-tai42-templated-text`, and every `$ref` to the TemplatedText
 //   sub-shape, maps to the shared `templatedText` zod (never a bare string).
-// - A `oneOf` of `$ref`s with a `discriminator` becomes `z.discriminatedUnion`.
+// - A `oneOf` of `$ref`s with a `discriminator` becomes `z.discriminatedUnion`; without one, the
+//   exclusive `z.xor` (exactly one member matches, as `oneOf` says).
 // - An `anyOf` of one schema and `null` becomes that schema's `.nullable()`.
 // - An OpenAPI component named `X`, `X-Input` or `X-Output`, where `X` is a bundle document,
 //   re-exports the bundle const when the two JSON schemas are equal once every `$ref` is compared
@@ -158,8 +159,8 @@ const applyPydanticDefaults = (node) => {
  * The parser override shared by both generators. json-schema-to-zod does not resolve `$ref`
  * itself, and detects a discriminated union only when every member is an inline object with a
  * `const` tag; this seam (a) points every reference at its const, (b) maps a templated-text
- * field to the shared `templatedText` zod, (c) emits a `oneOf` of `$ref`s with a
- * `discriminator` as `z.discriminatedUnion` and (d) emits an `anyOf` of one schema and `null`
+ * field to the shared `templatedText` zod, (c) emits a `oneOf` of `$ref`s as
+ * `z.discriminatedUnion` where it carries a `discriminator`, else as the exclusive `z.xor`, and (d) emits an `anyOf` of one schema and `null`
  * as `.nullable()`, so a consumer reaches the inner schema with `.unwrap()`.
  */
 const makeParserOverride = (refConst) => (schema, refs) => {
@@ -176,13 +177,14 @@ const makeParserOverride = (refConst) => (schema, refs) => {
   if ('x-tai42-templated-text' in schema) return SHARED_TEMPLATED_TEXT;
   if (
     Array.isArray(schema.oneOf) &&
-    isPlainObject(schema.discriminator) &&
-    typeof schema.discriminator.propertyName === 'string' &&
     schema.oneOf.length > 0 &&
     schema.oneOf.every((member) => isPlainObject(member) && typeof member.$ref === 'string')
   ) {
     const members = schema.oneOf.map((member) => refConst(member.$ref)).join(', ');
-    const union = `z.discriminatedUnion(${JSON.stringify(schema.discriminator.propertyName)}, [${members}])`;
+    const union =
+      isPlainObject(schema.discriminator) && typeof schema.discriminator.propertyName === 'string'
+        ? `z.discriminatedUnion(${JSON.stringify(schema.discriminator.propertyName)}, [${members}])`
+        : `z.xor([${members}])`;
     return withMeta(schema, union);
   }
   if (Array.isArray(schema.anyOf) && schema.anyOf.length === 2) {

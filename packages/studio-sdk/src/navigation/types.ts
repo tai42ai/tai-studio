@@ -59,7 +59,9 @@ export interface RouteSearchByToken {
     // per-target configs tab and marks that config's row.
     config?: string;
   };
-  connectors: { connection?: string };
+  connections: { connection?: string };
+  // The door registry, read-only. No search parameters.
+  doors: Record<string, never>;
   // The Served Endpoints surface (the promoted sub-MCP servers): a curated subset
   // of tools served on a transport. No search parameters — a flat list + create form.
   servedEndpoints: Record<string, never>;

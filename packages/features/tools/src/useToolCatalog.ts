@@ -5,17 +5,10 @@
  * read failure never takes down browsing — the merged view still renders from whatever
  * loaded, under a loud notice surfaced through `sideReadError`.
  */
-import {
-  type CapabilityState,
-  type Folder,
-  toFolders,
-  toolMetaKey,
-  useApi,
-} from '@tai42/studio-sdk';
+import { type Folder, toFolders, toolMetaKey, useApi } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 
 import { toolsListKey, toolTagsKey } from './keys';
-import { projectedTools } from './toolProjection';
 import { buildToolViews, type ToolView } from './toolView';
 
 export interface ToolCatalog {
@@ -32,7 +25,7 @@ export interface ToolCatalog {
   readonly onRetrySideRead: () => void;
 }
 
-export function useToolCatalog(state: CapabilityState): ToolCatalog {
+export function useToolCatalog(): ToolCatalog {
   const api = useApi();
   const toolsQuery = useQuery({ queryKey: toolsListKey, queryFn: () => api.listTools() });
   const tagsQuery = useQuery({ queryKey: toolTagsKey, queryFn: () => api.listToolTags() });
@@ -40,10 +33,7 @@ export function useToolCatalog(state: CapabilityState): ToolCatalog {
 
   const overlayRows = metaQuery.data?.meta ?? [];
   const folders = toFolders(metaQuery.data?.folders ?? []);
-  const allViews = projectedTools(
-    buildToolViews(toolsQuery.data ?? [], tagsQuery.data ?? [], overlayRows),
-    state,
-  );
+  const allViews = buildToolViews(toolsQuery.data ?? [], tagsQuery.data ?? [], overlayRows);
   const sideReadError = tagsQuery.isError
     ? tagsQuery.error
     : metaQuery.isError

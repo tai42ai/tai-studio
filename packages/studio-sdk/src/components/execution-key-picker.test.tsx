@@ -60,7 +60,7 @@ function checked(own: Partial<OwnIdentity> = {}): ExecutionKeyBinding {
   return { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false, ...own } };
 }
 const ACCOUNT = checked({ kind: 'account' });
-const UNCHECKED: ExecutionKeyBinding = { mode: 'unchecked', fillKey: '__no_auth__' };
+const UNCHECKED: ExecutionKeyBinding = { mode: 'unchecked' };
 const PENDING: ExecutionKeyBinding = { mode: 'pending' };
 
 function renderPicker(

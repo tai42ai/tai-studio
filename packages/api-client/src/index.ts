@@ -5,33 +5,20 @@
  * validated and every failure throws. No caching of its own — server state
  * lives in TanStack Query in the feature packages.
  */
+export type { AgentListing, AgentSummary } from './agents';
+export { agentList, agentSummary } from './agents';
 export type {
-  AgentEvent,
-  AgentListing,
-  AgentSummary,
-  ParsedAgentEvent,
-  UnknownAgentEvent,
-} from './agents';
-export {
-  agentEventSchema,
-  agentList,
-  agentSummary,
-  parseAgentFrame,
-  parseAgentTranscript,
-} from './agents';
-export type {
-  AddServerArgs,
   AddUrlToScopeBody,
   ApiClient,
   ApiKeyBody,
   ApiToolsListsBody,
   ClaimLinkBody,
+  ConnectWayArgs,
   ConversationMessageSearchQuery,
   ConversationThreadFilters,
   ConversationThreadMessageBody,
   ConversationTranscriptQuery,
   CreatePresetBody,
-  DiscoverServerTarget,
   InvokeMemberActionBody,
   MarketplaceInstallBody,
   MarketplaceInstallPreviewBody,
@@ -42,11 +29,11 @@ export type {
   PinRoutePublicBody,
   RoleCreateBody,
   RoleUpdateBody,
+  RunsPageQuery,
   RunsQuery,
   RunToolArgs,
   SavePresetVersionBody,
   SetMcpSecretEnvBody,
-  SetProviderClientArgs,
   StartConnectArgs,
   StateAttachmentBody,
   StateDeclarationBody,
@@ -99,6 +86,13 @@ export { API_KEY_HEADER } from './headers';
 export type { ApiConfig, RequestOptions } from './http';
 export { apiDownload, apiRequest, apiText } from './http';
 export { isMcpStarting } from './mcp-failure';
+export {
+  API_ROUTE_DOOR,
+  CHANNEL_DOOR_PREFIX,
+  channelDoor,
+  doorChannel,
+  isChannelRoute,
+} from './route-door';
 export type {
   AnswerFormat,
   AnswerPageWording,
@@ -126,6 +120,9 @@ export type {
   ConnectionView,
   ConnectorCategoryView,
   ConnectorRef,
+  ConnectorsResponse,
+  ConnectorView,
+  ConnectorWayView,
   ConsumerLink,
   ConsumerRow,
   ConversationAnswerStatus,
@@ -156,7 +153,6 @@ export type {
   ConversationTranscriptPage,
   CountdownWording,
   DashboardMetrics,
-  DiscoveredServer,
   DisplayBlock,
   DisplayBlockKind,
   Extension,
@@ -269,9 +265,6 @@ export type {
   Principal,
   PrincipalKind,
   PrincipalRef,
-  ProviderCatalogResponse,
-  ProviderMutationResult,
-  ProviderView,
   ReactionEvent,
   ReactionEventKind,
   RecordCheckItem,
@@ -283,7 +276,6 @@ export type {
   RecycleStop,
   ReferenceHolder,
   ReloadConfigResult,
-  RemoveProviderResult,
   ResolvedSpanValue,
   RoleAuditEvent,
   RoleBody,
@@ -308,6 +300,7 @@ export type {
   SetupBody,
   SetupResult,
   SpanKind,
+  StartConnectResult,
   StateAttach,
   StateAttached,
   StateAttachment,

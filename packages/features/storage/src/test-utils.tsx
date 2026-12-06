@@ -44,7 +44,6 @@ export function fullProjection(overrides: Partial<MeProjection> = {}): MeProject
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };

@@ -40,7 +40,7 @@ export function HookRow({
       <TD>{hook.topic}</TD>
       <TD>{hook.tool}</TD>
       <TD>
-        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{hook.execution_key}</code>
+        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{hook.runs_as ?? hook.owner}</code>
       </TD>
       <TD>
         <Badge variant="neutral">

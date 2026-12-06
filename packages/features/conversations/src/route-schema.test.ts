@@ -19,7 +19,7 @@ import {
 } from './route-schema';
 import { makeRoute } from './test-utils';
 
-/** A stored catalogue with every member unset, as the server returns it. */
+/** A catalogue with every member the form authors unset. */
 const NO_REPLY_TEXTS = {
   error: null,
   slow_down: null,
@@ -117,7 +117,7 @@ describe('routeFormSchema', () => {
         reply_expr: { content: '.' },
       },
       delivery: { door: 'channel', channel: 'whatsapp', our_identity: '+1' },
-      execution_key: 'svc',
+      runs_as: 'svc',
       initial_mode: 'agent',
     };
     expect(validateAgainstSchema(routeFormSchema(), value)).toEqual({});
@@ -135,8 +135,7 @@ describe('routeToFormValue', () => {
     const value = routeToFormValue(
       makeRoute({
         route_name: 'acct',
-        door: 'api',
-        channel: null,
+        door: 'api:conversations-messages',
         our_identity: null,
         callback_url: 'https://x/y',
         target_kind: 'tool',
@@ -145,12 +144,17 @@ describe('routeToFormValue', () => {
         reply_expr: { content: '.result' },
         initial_mode: 'manual',
         turns_per_hour_override: 30,
-        reply_texts: { ...NO_REPLY_TEXTS, error: 'sorry', slow_down: 'One moment.' },
+        reply_texts: {
+          ...NO_REPLY_TEXTS,
+          unavailable: null,
+          error: 'sorry',
+          slow_down: 'One moment.',
+        },
       }),
     );
     expect(value).toEqual({
       route_name: 'acct',
-      execution_key: 'svc-chat',
+      runs_as: 'svc-chat',
       initial_mode: 'manual',
       overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
       turns_per_hour_override: 30,
@@ -172,8 +176,7 @@ describe('routeToFormValue', () => {
         target_name: 'assistant',
         start_expr: null,
         reply_expr: null,
-        door: 'channel',
-        channel: 'sms',
+        door: 'channel:sms',
         our_identity: '+1555',
         turns_per_hour_override: null,
         reply_texts: null,
@@ -212,14 +215,14 @@ describe('formValueToBody', () => {
         cancel_expr: { content: '$parked[].id' },
       },
       delivery: { door: 'channel', channel: 'whatsapp', our_identity: '+1' },
-      execution_key: 'svc',
+      runs_as: 'svc',
       initial_mode: 'agent',
       turns_per_hour_override: 12,
       reply_texts: { error: 'oops', pairing_code: 'Your code: {pairing_code}', slow_down: '  ' },
     });
     expect(body).toEqual({
       route_name: 'events',
-      door: 'channel',
+      door: 'channel:whatsapp',
       target_kind: 'tool',
       target_name: 'lookup',
       start_expr: { content: '.a' },
@@ -228,8 +231,7 @@ describe('formValueToBody', () => {
       resume_expr: null,
       extras_expr: null,
       initial_mode: 'agent',
-      execution_key: 'svc',
-      channel: 'whatsapp',
+      runs_as: 'svc',
       our_identity: '+1',
       callback_url: null,
       turns_per_hour_override: 12,
@@ -247,7 +249,7 @@ describe('formValueToBody', () => {
         start_expr: { content: '{ q: .message }' },
       },
       delivery: { door: 'api', callback_url: 'https://x/y' },
-      execution_key: 'svc',
+      runs_as: 'svc',
       initial_mode: 'manual',
     });
     expect(body).toMatchObject({
@@ -257,9 +259,8 @@ describe('formValueToBody', () => {
       cancel_expr: null,
       resume_expr: null,
       extras_expr: null,
-      door: 'api',
+      door: 'api:conversations-messages',
       callback_url: 'https://x/y',
-      channel: null,
       our_identity: null,
       turns_per_hour_override: null,
       reply_texts: null,
@@ -270,7 +271,7 @@ describe('formValueToBody', () => {
     const body = formValueToBody({});
     expect(body).toEqual({
       route_name: '',
-      door: 'api',
+      door: 'api:conversations-messages',
       target_kind: 'agent',
       target_name: '',
       start_expr: null,
@@ -279,8 +280,6 @@ describe('formValueToBody', () => {
       resume_expr: null,
       extras_expr: null,
       initial_mode: 'agent',
-      execution_key: '',
-      channel: null,
       our_identity: null,
       callback_url: null,
       turns_per_hour_override: null,
@@ -291,10 +290,10 @@ describe('formValueToBody', () => {
 });
 
 describe('overlap policy', () => {
-  it('inserts the overlap group after delivery and before execution_key', () => {
+  it('inserts the overlap group after delivery and before runs_as', () => {
     const keys = Object.keys(routeFormSchema().properties ?? {});
     expect(keys.indexOf('overlap')).toBe(keys.indexOf('delivery') + 1);
-    expect(keys.indexOf('overlap')).toBe(keys.indexOf('execution_key') - 1);
+    expect(keys.indexOf('overlap')).toBe(keys.indexOf('runs_as') - 1);
   });
 
   it('is a plain-object group titled Overlap with no required fields', () => {
@@ -329,7 +328,7 @@ describe('overlap policy', () => {
       route_name: 'events',
       target: { target_kind: 'agent', target_name: 'assistant' },
       delivery: { door: 'channel', channel: 'whatsapp', our_identity: '+1' },
-      execution_key: 'svc',
+      runs_as: 'svc',
       overlap: { running: 'cancel' },
     };
     expect(validateAgainstSchema(routeFormSchema(), value)).toEqual({});
@@ -347,7 +346,7 @@ describe('overlap policy', () => {
       route_name: 'acct',
       target: { target_kind: 'agent', target_name: 'assistant' },
       delivery: { door: 'api', callback_url: 'https://x/y' },
-      execution_key: 'svc',
+      runs_as: 'svc',
     });
     expect('overlap' in body).toBe(false);
   });
@@ -357,7 +356,7 @@ describe('overlap policy', () => {
       route_name: 'acct',
       target: { target_kind: 'agent', target_name: 'assistant' },
       delivery: { door: 'api', callback_url: 'https://x/y' },
-      execution_key: 'svc',
+      runs_as: 'svc',
       overlap: { deliver: 'all' },
     });
     expect(body.overlap).toEqual({ deliver: 'all' });
@@ -368,7 +367,7 @@ describe('overlap policy', () => {
       route_name: 'acct',
       target: { target_kind: 'agent', target_name: 'assistant' },
       delivery: { door: 'api', callback_url: 'https://x/y' },
-      execution_key: 'svc',
+      runs_as: 'svc',
       overlap: { running: 'cancel', deliver: 'all', settle_seconds: 5 },
     });
     expect(body.overlap).toEqual({ running: 'cancel', deliver: 'all', settle_seconds: 5 });
@@ -378,7 +377,7 @@ describe('overlap policy', () => {
     requiredFieldErrors(
       {
         route_name: 'ok',
-        execution_key: 'svc',
+        runs_as: 'svc',
         target: { target_kind: 'agent', target_name: 'assistant' },
         delivery: { door: 'channel', channel: 'sms', our_identity: '+1' },
         overlap,
@@ -410,12 +409,12 @@ describe('overlap policy', () => {
 describe('reply texts', () => {
   const apiRoute = (callback_url: string): RouteFormValue => ({
     route_name: 'ok',
-    execution_key: 'svc',
+    runs_as: 'svc',
     target: { target_kind: 'agent', target_name: 'assistant' },
     delivery: { door: 'api', callback_url },
   });
 
-  it('groups one optional text field per contract member, each with the document bounds', () => {
+  it('groups one optional text field per member the form authors, each with the document bounds', () => {
     const group = routeFormSchema().properties?.reply_texts;
     expect(group).toMatchObject({ type: 'object', title: 'Reply texts' });
     expect(group?.required).toBeUndefined();
@@ -451,8 +450,27 @@ describe('reply texts', () => {
     expect(body.reply_texts).toBeNull();
   });
 
+  it('carries a stored member the form does not draw through an edit unchanged', () => {
+    const stored = {
+      ...NO_REPLY_TEXTS,
+      unavailable: 'Back on Monday.',
+      error: 'Sorry.',
+    };
+    const value = routeToFormValue(makeRoute({ reply_texts: stored }));
+    expect(value.reply_texts).toEqual({ unavailable: 'Back on Monday.', error: 'Sorry.' });
+    expect(formValueToBody(value).reply_texts).toEqual({
+      unavailable: 'Back on Monday.',
+      error: 'Sorry.',
+    });
+  });
+
   it('round-trips a stored catalogue through the form unchanged', () => {
-    const stored = { ...NO_REPLY_TEXTS, pairing_linked: 'Linked.', rejected_too_large: 'Too big.' };
+    const stored = {
+      ...NO_REPLY_TEXTS,
+      unavailable: null,
+      pairing_linked: 'Linked.',
+      rejected_too_large: 'Too big.',
+    };
     const value = routeToFormValue(makeRoute({ reply_texts: stored }));
     expect(formValueToBody(value).reply_texts).toEqual({
       pairing_linked: 'Linked.',
@@ -504,7 +522,7 @@ describe('routeSettingsSchema', () => {
 
   it('holds none of the fields the dialog authors itself', () => {
     const keys = Object.keys(routeSettingsSchema('agent').properties ?? {});
-    for (const authored of ['route_name', 'delivery', 'execution_key']) {
+    for (const authored of ['route_name', 'delivery', 'runs_as']) {
       expect(keys).not.toContain(authored);
     }
     const target = routeSettingsSchema('tool').properties?.target?.properties ?? {};

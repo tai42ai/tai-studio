@@ -75,6 +75,26 @@ describe('auth api-key principal-owner transport', () => {
     expect(out[1]?.orphaned).toBe(true);
   });
 
+  it("parses a key row owned by the deployment's own principal", async () => {
+    const owner = { user_id: 'deployment', kind: 'deployment', display_name: 'deployment' };
+    const { client } = harness(() =>
+      jsonResponse({
+        data: [
+          {
+            user_id: 'u3',
+            description: 'stdio key',
+            scopes: [],
+            policy_data: {},
+            principal: owner,
+            orphaned: false,
+          },
+        ],
+      }),
+    );
+    const out = await client.listTokensPayload();
+    expect(out[0]?.principal).toEqual(owner);
+  });
+
   it('createApiKey carries owner_user_id when an admin mints for another principal', async () => {
     const body: ApiKeyBody = {
       user_id: 'k1',
@@ -124,6 +144,21 @@ describe('auth principals client transport', () => {
     expect(captured[0]?.url).toBe('/api/auth/principals');
     expect(out[0]?.created_by).toBeNull();
     expect(out[1]?.kind).toBe('service');
+  });
+
+  it("listPrincipals parses the deployment's own principal row", async () => {
+    const deployment = {
+      user_id: 'deployment',
+      kind: 'deployment',
+      display_name: 'deployment',
+      created_by: null,
+      disabled: false,
+      created_at: '2026-07-21T00:00:00Z',
+    };
+    const { client } = harness(() => jsonResponse({ data: [owner, deployment, service] }));
+    const out = await client.listPrincipals();
+    expect(out.map((row) => row.kind)).toEqual(['human', 'deployment', 'service']);
+    expect(out[1]?.created_by).toBeNull();
   });
 
   it('throws ApiSchemaError LOUDLY on a principal row with an unknown kind', async () => {

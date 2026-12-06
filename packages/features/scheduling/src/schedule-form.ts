@@ -144,7 +144,8 @@ export interface ScheduleBodyInput {
   readonly subjectKind: string;
   readonly subjectKey: string;
   readonly stateBinding: StateBinding | null;
-  readonly executionKey: string;
+  /** The key every fire runs as; `undefined` sends none (access control off). */
+  readonly executionKey: string | undefined;
   readonly contract: ScheduleDoorContract;
 }
 
@@ -171,9 +172,8 @@ function doorContractBody(contract: ScheduleDoorContract): Partial<ScheduleBody>
  * fields split from the typed expression — and the schedule name. The optional subject is
  * either fully specified (target + kind + key) and sent as the top-level door field (the
  * fire's state context, never a tool argument), or omitted; a partial subject is a loud
- * validation failure. A door-contract jq requires an execution key (the recurring fire has no
- * live caller to rebind a park under), so a set jq with no key is refused loudly, mirroring
- * the server's own rule.
+ * validation failure. A bound key that is blank is refused loudly: with access control on, a
+ * recurring schedule runs as the key it names, mirroring the server's own rule.
  */
 export function buildScheduleBody(
   v: ScheduleBodyInput,
@@ -197,13 +197,9 @@ export function buildScheduleBody(
   if (!subject.ok) {
     return { ok: false, field: 'subject', message: subject.message };
   }
-  const executionKey = v.executionKey.trim();
-  if (hasDoorContract(v.contract) && executionKey === '') {
-    return {
-      ok: false,
-      field: 'executionKey',
-      message: 'A door-contract jq (start / cancel / resume / extras) needs an execution key.',
-    };
+  const executionKey = v.executionKey?.trim();
+  if (executionKey === '') {
+    return { ok: false, field: 'executionKey', message: 'An execution key is required.' };
   }
   return {
     ok: true,
@@ -214,7 +210,7 @@ export function buildScheduleBody(
       schedule_name: v.name.trim(),
       // Each optional field is sent only when set — an absent key leaves the server default.
       ...(subject.subject !== null ? { subject: subject.subject } : {}),
-      ...(executionKey !== '' ? { execution_key: executionKey } : {}),
+      ...(executionKey !== undefined ? { runs_as: executionKey } : {}),
       ...(v.stateBinding !== null ? { state_binding: v.stateBinding } : {}),
       ...doorContractBody(v.contract),
     },

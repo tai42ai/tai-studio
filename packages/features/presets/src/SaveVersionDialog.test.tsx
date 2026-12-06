@@ -15,6 +15,14 @@ import { fullProjection, renderWithProviders, type StubApiClient } from './test-
 
 const detail = {
   name: 'paris_weather',
+  owner: 'alice',
+  enabled: true,
+  visibility: 'private' as const,
+  shared_with: null,
+  runs_as: null,
+  runs_as_fingerprint: null,
+  transferred_at: null,
+  transferred_by: null,
   base_tool: 'weather',
   description: 'Paris weather',
   active_version: 2,

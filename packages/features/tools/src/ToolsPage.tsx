@@ -249,7 +249,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
 
   // One catalog read for the page: the list and the edit dialog draw the same live tree,
   // so a folder created from the dialog's own picker appears in it at once.
-  const catalog = useToolCatalog(state);
+  const catalog = useToolCatalog();
   // The tool being edited; its form seeds from the view it opened with.
   const [editing, setEditing] = useState<ToolView | null>(null);
 

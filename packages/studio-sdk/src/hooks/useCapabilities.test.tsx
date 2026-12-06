@@ -31,7 +31,6 @@ function projection(overrides: Partial<MeProjection> = {}): MeProjection {
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -496,12 +495,12 @@ describe('executionKeyBindingOf', () => {
     });
   });
 
-  it('is unchecked with the projection user as the fill when access control is off', () => {
+  it('is unchecked, with no key to fill, when access control is off', () => {
     const state = {
       status: 'ready' as const,
-      projection: projection({ access_control_enabled: false, user_id: '__no_auth__' }),
+      projection: projection({ access_control_enabled: false, user_id: 'deployment' }),
     };
-    expect(executionKeyBindingOf(state)).toEqual({ mode: 'unchecked', fillKey: '__no_auth__' });
+    expect(executionKeyBindingOf(state)).toEqual({ mode: 'unchecked' });
   });
 
   it('is checked with kind key for an owned key and for an ownerless key', () => {
@@ -532,12 +531,12 @@ describe('executionKeyBindingOf', () => {
 });
 
 describe('boundExecutionKey', () => {
-  const unchecked = { mode: 'unchecked', fillKey: '__no_auth__' } as const;
+  const unchecked = { mode: 'unchecked' } as const;
   const checked = { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false } } as const;
 
-  it('fills a blank value under unchecked and keeps a non-blank one', () => {
-    expect(boundExecutionKey('', unchecked)).toBe('__no_auth__');
-    expect(boundExecutionKey('  ', unchecked)).toBe('__no_auth__');
+  it('sends no key for a blank value under unchecked and keeps a non-blank one', () => {
+    expect(boundExecutionKey('', unchecked)).toBeUndefined();
+    expect(boundExecutionKey('  ', unchecked)).toBeUndefined();
     expect(boundExecutionKey('svc', unchecked)).toBe('svc');
   });
 

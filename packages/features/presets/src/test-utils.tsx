@@ -133,7 +133,6 @@ export function fullProjection(overrides: Partial<MeProjection> = {}): MeProject
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -171,7 +170,6 @@ export function baseClient(overrides: StubApiClient = {}): StubApiClient {
       hidden: null,
     }),
     listExtensions: vi.fn().mockResolvedValue([]),
-    listAgents: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     getEnvConfig: vi.fn().mockResolvedValue({
       env: { SERVICE_API_TOKEN: 's3cr3t' },
       secret_keys: ['SERVICE_API_TOKEN'],
@@ -240,10 +238,9 @@ export async function clickWhenInteractable(
 }
 
 /**
- * Selects a base tool from the picker. The " (agent)" labels and the kwargs hint
- * come from reads that run only once a base is chosen (the agents read and the
- * base-schema read), so a test that asserts either picks a base with this helper
- * first and reopens the picker to read the labelled options. Tag grouping, the
+ * Selects a base tool from the picker. The kwargs hint comes from the base-schema read,
+ * which runs only once a base is chosen, so a test that asserts it picks a base with
+ * this helper first. Tag grouping, the
  * effective-hidden exclusion and badges come from the tag + overlay reads, which run
  * on the empty form, so they need no pick.
  */

@@ -47,7 +47,7 @@ describe('HooksList — row doors', () => {
             name: 'notify-event',
             topic: 'events.created',
             tool: 'slack.post_message',
-            execution_key: 'svc-events',
+            runs_as: 'svc-events',
           }),
         ],
         total: 1,
@@ -124,7 +124,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
     const client: StubApiClient = {
       listTokensPayload,
       listHooks: vi.fn().mockResolvedValue({
-        items: [hook({ name: 'notify-event', execution_key: 'svc-x' })],
+        items: [hook({ name: 'notify-event', runs_as: 'svc-x' })],
         total: 1,
         trigger_auth: {},
       }),
@@ -181,7 +181,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledTimes(2);
     });
-    expect(registerHook.mock.calls[1]?.[0]).toMatchObject({ execution_key: 'svc-a' });
+    expect(registerHook.mock.calls[1]?.[0]).toMatchObject({ runs_as: 'svc-a' });
   });
 
   it('an account session over no keys keeps the stored key as the sole flagged option', async () => {
@@ -233,6 +233,6 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'svc-x' });
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'svc-x' });
   });
 });

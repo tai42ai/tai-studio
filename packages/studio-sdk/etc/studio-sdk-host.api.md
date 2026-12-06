@@ -4,14 +4,15 @@
 
 ```ts
 
+import type { API_ROUTE_DOOR } from '@tai42/api-client';
 import type { ComponentType } from 'react';
 import type { ConversationRouteView } from '@tai42/api-client';
 import type { MeProjection } from '@tai42/api-client';
 import type { ReferenceHolder } from '@tai42/api-client';
 
 // @public
-export type ChannelConversationRoute = Extract<ConversationRouteView, {
-    readonly door: 'channel';
+export type ChannelConversationRoute = Exclude<ConversationRouteView, {
+    readonly door: typeof API_ROUTE_DOOR;
 }>;
 
 // @public

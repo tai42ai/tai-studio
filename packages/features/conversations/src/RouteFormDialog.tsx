@@ -95,7 +95,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
     event.preventDefault();
     const submitted: RouteFormValue = {
       ...value,
-      execution_key: boundExecutionKey(value.execution_key ?? '', pickers.binding),
+      runs_as: boundExecutionKey(value.runs_as ?? '', pickers.binding),
     };
     const found: SchemaFormErrors = routeFormErrors(schema, submitted, editing);
     setErrors(found);

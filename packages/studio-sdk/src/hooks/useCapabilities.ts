@@ -230,12 +230,12 @@ export interface OwnIdentity {
   readonly admin: boolean;
 }
 
-/** How a form binds the execution key a stored record runs as, read from the session's projection. */
+/** How a form binds the key a stored record runs as (`runs_as`), read from the session's projection. */
 export type ExecutionKeyBinding =
   /** The projection is not ready (loading, or failed: the shell shows its own error); the form cannot submit. */
   | { readonly mode: 'pending' }
-  /** Access control is off: no identity is checked, no key field is shown, a blank key is sent as `fillKey`. */
-  | { readonly mode: 'unchecked'; readonly fillKey: string }
+  /** Access control is off: no identity is checked, no key field is shown, a blank key is sent as none. */
+  | { readonly mode: 'unchecked' }
   /** Access control is on: the key list, plus the session's own identity. */
   | { readonly mode: 'checked'; readonly own: OwnIdentity };
 
@@ -244,7 +244,7 @@ export function executionKeyBindingOf(state: CapabilityState): ExecutionKeyBindi
   if (state.status !== 'ready') return { mode: 'pending' };
   const { projection } = state;
   if (!projection.access_control_enabled) {
-    return { mode: 'unchecked', fillKey: projection.user_id };
+    return { mode: 'unchecked' };
   }
   return {
     mode: 'checked',
@@ -262,7 +262,10 @@ export function useExecutionKeyBinding(): ExecutionKeyBinding {
   return useMemo(() => executionKeyBindingOf(state), [state]);
 }
 
-/** The key a write sends: the form's value; with access control off and a blank value, the fill key. */
-export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string {
-  return binding.mode === 'unchecked' && value.trim() === '' ? binding.fillKey : value;
+/**
+ * The `runs_as` a write sends: the form's value; with access control off and a blank value,
+ * none, so the record runs as its owner.
+ */
+export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string | undefined {
+  return binding.mode === 'unchecked' && value.trim() === '' ? undefined : value;
 }

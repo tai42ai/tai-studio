@@ -33,7 +33,8 @@ import { useExecutionKeys } from './use-execution-keys';
 interface CreateBodyValues {
   readonly topic: string;
   readonly name: string;
-  readonly executionKey: string;
+  /** The key a fire runs as; `undefined` sends none, and the link runs as its owner. */
+  readonly executionKey: string | undefined;
   readonly requireApiKey: boolean;
   readonly expiryChoice: ExpiryChoice;
   readonly customSeconds: string;
@@ -67,7 +68,7 @@ function resolveCreateBody(values: CreateBodyValues): CreateBodyResult {
     body: {
       topic: values.topic.trim(),
       name: trimmedName === '' ? undefined : trimmedName,
-      execution_key: values.executionKey,
+      ...(values.executionKey !== undefined ? { runs_as: values.executionKey } : {}),
       require_api_key: values.requireApiKey,
       ttl_seconds: ttlSeconds,
       tool_kwargs: toolKwargs,
@@ -145,7 +146,7 @@ export function useCreateTriggerLink(): CreateTriggerLinkForm {
   const topicMissing = topic.trim() === '';
   const boundKey = boundExecutionKey(executionKey, binding);
   const executionKeyMissing = boundKey === '';
-  const unsatisfiable = fireGateUnsatisfiable(keysQuery, binding, boundKey);
+  const unsatisfiable = fireGateUnsatisfiable(keysQuery, binding, boundKey ?? '');
   const url = link !== null ? composeTriggerUrl(api.baseUrl, link.trigger_path) : null;
   // Held by identity so a re-render does not re-encode + re-write the QR's innerHTML.
   const qr = useMemo(() => (url === null ? null : { __html: renderSVG(url) }), [url]);

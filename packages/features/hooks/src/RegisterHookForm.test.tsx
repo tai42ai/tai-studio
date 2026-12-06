@@ -268,7 +268,7 @@ describe('RegisterHookForm — edit mode', () => {
       name: 'notify-event',
       topic: 'events.created',
       tool: 'slack.post_message',
-      execution_key: 'svc-events',
+      runs_as: 'svc-events',
       tool_kwargs: { channel: 'ops' },
       // A stored-template condition prefilled into the control; an edit that never
       // touches it must save it back verbatim.
@@ -301,7 +301,7 @@ describe('RegisterHookForm — edit mode', () => {
         name: 'notify-event',
         topic: 'events.created',
         tool: 'slack.post_message',
-        execution_key: 'svc-events',
+        runs_as: 'svc-events',
         tool_kwargs: { channel: 'ops' },
         condition: { id: 'shape.big-event', kwargs: { threshold: 100 } },
       }),
@@ -325,10 +325,10 @@ describe('RegisterHookForm — edit mode', () => {
       kind: 'person',
       key_expr: { id: 'stored-jq', kwargs: { field: 'actor' } },
     };
-    renderWithProviders(
-      <RegisterHookForm initial={hook({ execution_key: 'svc-events', subject })} />,
-      { client, projection: accountSessionProjection() },
-    );
+    renderWithProviders(<RegisterHookForm initial={hook({ runs_as: 'svc-events', subject })} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -624,7 +624,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     return { client, registerHook };
   }
 
-  it('access control off: no key field, no key read, registers as the fill identity', async () => {
+  it('access control off: no key field, no key read, registers with no runs_as', async () => {
     const user = userEvent.setup({ delay: null });
     const { client, registerHook } = keyClient(vi.fn().mockResolvedValue([apiKey()]));
     renderWithProviders(<RegisterHookForm />, { client, projection: gateOffProjection() });
@@ -636,7 +636,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ execution_key: '__no_auth__' });
+    expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     expect(client.listTokensPayload).not.toHaveBeenCalled();
   });
 
@@ -666,10 +666,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     const user = userEvent.setup({ delay: null });
     const { client, registerHook } = keyClient(vi.fn().mockResolvedValue([]));
     renderWithProviders(
-      <RegisterHookForm
-        initial={hook({ name: 'greet', execution_key: 'svc' })}
-        onClose={vi.fn()}
-      />,
+      <RegisterHookForm initial={hook({ name: 'greet', runs_as: 'svc' })} onClose={vi.fn()} />,
       { client, projection: gateOffProjection() },
     );
 
@@ -684,7 +681,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'svc' });
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'svc' });
   });
 
   it('with no projection the key field is pending, unread, and Register is off', async () => {
@@ -719,7 +716,7 @@ describe('RegisterHookForm — execution-key binding', () => {
       await waitFor(() => {
         expect(registerHook).toHaveBeenCalledOnce();
       });
-      expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'alice-key' });
+      expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
     });
 
     it(`a key session over ${label} with the key left blank shows the field error`, async () => {

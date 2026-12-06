@@ -1,0 +1,16 @@
+{
+  "connection_id": "conn_9f8e7d6c",
+  "connector_id": "github",
+  "way": "token",
+  "kind": "form",
+  "owner": "alice",
+  "visibility": "private",
+  "state": "connected",
+  "holds_slot": true,
+  "account_identity": "octocat",
+  "enabled_sub_services": ["issues"],
+  "granted_scopes": [],
+  "created_at": "2026-06-01T12:00:00+00:00",
+  "ask_held": null,
+  "ask_closed": null
+}

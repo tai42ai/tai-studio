@@ -10,6 +10,7 @@ const holder = {
   name: 'h',
   locator: { hook: 'h' },
   summary: "hook 'h' names 'p'",
+  owned_kind: null,
 };
 
 function clientAnswering(status: number, body: unknown) {

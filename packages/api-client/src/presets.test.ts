@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import * as schemas from './schemas';
 
 const record = {
+  owner: 'alice',
   name: 'paris_weather',
   base_tool: 'weather',
   description: 'Paris weather',
@@ -260,6 +261,7 @@ describe('holdersPreview — rename and delete preflight', () => {
     name: 'nightly',
     locator: { preset: 'nightly' },
     summary: 'base of preset nightly',
+    owned_kind: null,
   };
 
   it('parses an action plus its holder list', () => {

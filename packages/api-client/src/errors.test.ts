@@ -10,6 +10,7 @@ const holder = {
   name: 'h',
   locator: { hook: 'h' },
   summary: "hook 'h' names 'jq/gate' at condition",
+  owned_kind: null,
 };
 
 describe('holdersFromError', () => {

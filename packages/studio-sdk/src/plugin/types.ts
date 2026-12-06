@@ -20,7 +20,7 @@
  *     its own. Bundled third-party base CSS is exempt from rule (c) but rules
  *     (a) and (b) still bind it.
  */
-import type { ConversationRouteView, ReferenceHolder } from '@tai42/api-client';
+import type { API_ROUTE_DOOR, ConversationRouteView, ReferenceHolder } from '@tai42/api-client';
 import type { ComponentType } from 'react';
 
 import type { PluginSearch } from '../navigation/types';
@@ -219,13 +219,16 @@ export interface RegisteredSettingsTab extends SettingsTabContribution {
   readonly pluginId: string;
 }
 
-/** A conversation route row as `GET /api/conversations` lists it, on the `channel` door. */
-export type ChannelConversationRoute = Extract<ConversationRouteView, { readonly door: 'channel' }>;
+/** A conversation route row as `GET /api/conversations` lists it, on a `channel:<channel>` door. */
+export type ChannelConversationRoute = Exclude<
+  ConversationRouteView,
+  { readonly door: typeof API_ROUTE_DOOR }
+>;
 
 /** Props a contributed route panel receives. */
 export interface RoutePanelProps {
   readonly pluginId: string;
-  /** The route row the panel decorates; its `channel` is the contribution's channel. */
+  /** The route row the panel decorates; its door names the contribution's channel. */
   readonly route: ChannelConversationRoute;
 }
 
@@ -234,7 +237,7 @@ export interface RoutePanelProps {
  * one channel. One panel per channel deployment-wide.
  */
 export interface RoutePanelContribution {
-  /** The channel name whose routes this panel decorates (`ConversationRouteView.channel`). */
+  /** The channel name whose routes this panel decorates (`doorChannel` of the route's door). */
   readonly channel: string;
   /** Names the panel region (its aria-label and the error card label). */
   readonly title: string;

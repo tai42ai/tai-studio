@@ -121,7 +121,7 @@ describe('buildScheduleBody', () => {
     subjectKind: '',
     subjectKey: '',
     stateBinding: null,
-    executionKey: '',
+    executionKey: undefined,
     contract: { startExpr: null, cancelExpr: null, resumeExpr: null, extrasExpr: null },
   };
 
@@ -218,7 +218,7 @@ describe('buildScheduleBody', () => {
     );
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.body.execution_key).toBe('svc-events');
+      expect(result.body.runs_as).toBe('svc-events');
       expect(result.body.start_expr).toEqual({ content: '.args' });
       expect(result.body.extras_expr).toEqual({ content: '{ trace: true }' });
       expect('cancel_expr' in result.body).toBe(false);
@@ -226,23 +226,17 @@ describe('buildScheduleBody', () => {
     }
   });
 
-  it('refuses a door-contract jq with no execution key', () => {
-    const result = buildScheduleBody(
-      {
-        ...base,
-        contract: {
-          startExpr: { content: '.args' },
-          cancelExpr: null,
-          resumeExpr: null,
-          extrasExpr: null,
-        },
-      },
-      {},
-    );
-    expect(result).toEqual({
+  it('refuses a bound execution key left blank', () => {
+    expect(buildScheduleBody({ ...base, executionKey: ' ' }, {})).toEqual({
       ok: false,
       field: 'executionKey',
-      message: 'A door-contract jq (start / cancel / resume / extras) needs an execution key.',
+      message: 'An execution key is required.',
     });
+  });
+
+  it('sends no runs_as when no key is bound', () => {
+    const result = buildScheduleBody(base, {});
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.body).not.toHaveProperty('runs_as');
   });
 });

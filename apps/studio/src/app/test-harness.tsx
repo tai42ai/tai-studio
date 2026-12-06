@@ -38,7 +38,6 @@ export const FULL_PROJECTION: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: true,
 };
 

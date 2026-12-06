@@ -1,6 +1,6 @@
 /**
  * The add-schedule dialog's door-contract section: the execution-key picker (the api
- * key a contract-bearing recurring fire runs as) and the four door-contract jq fields.
+ * key every recurring fire runs as) and the four door-contract jq fields.
  */
 import {
   type ExecutionKeyBinding,

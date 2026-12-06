@@ -125,7 +125,11 @@ function TargetFields({
     onChange({ ...value, target: { ...target, target_name: next } });
   };
   return (
-    <Field group label="Target" description={TARGET_DESCRIPTION[kind ?? 'none']}>
+    <Field
+      group
+      label="Target"
+      description={TARGET_DESCRIPTION[kind === 'agent' || kind === 'tool' ? kind : 'none']}
+    >
       <Field label="Target kind" error={errors?.target}>
         <Select
           value={kind ?? ''}
@@ -255,11 +259,11 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
       <ExecutionKeyPicker
         query={pickers.keys}
         binding={pickers.binding}
-        value={value.execution_key ?? ''}
+        value={value.runs_as ?? ''}
         onValueChange={(next) => {
-          onChange({ ...value, execution_key: next });
+          onChange({ ...value, runs_as: next });
         }}
-        error={errors?.execution_key}
+        error={errors?.runs_as}
         description={EXECUTION_KEY_DESCRIPTION}
       />
     </>

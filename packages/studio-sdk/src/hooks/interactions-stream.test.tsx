@@ -361,6 +361,27 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
     expect(result.current.interactions[0]?.media).toEqual(media);
   });
 
+  it("carries an add frame's payload through, null when the frame omits it", async () => {
+    const payload = { order: 7 };
+    const { result } = renderStream(
+      scriptedClient([{ event: 'interaction.add', data: addData('a', { payload }) }, add('b')]),
+      {},
+    );
+    await flush();
+    expect(result.current.error).toBeNull();
+    expect(result.current.interactions.map((item) => item.payload)).toEqual([payload, null]);
+  });
+
+  it('surfaces an add with a present non-object payload as an error, not a blank card', async () => {
+    const { result } = renderStream(
+      scriptedClient([{ event: 'interaction.add', data: addData('a', { payload: 'oops' }) }]),
+      {},
+    );
+    await flush();
+    expect(result.current.error).toBeInstanceOf(Error);
+    expect(result.current.interactions).toHaveLength(0);
+  });
+
   it('reads media as null when the add frame omits it', async () => {
     const { result } = renderStream(scriptedClient([add('a')]), {});
     await flush();

@@ -6,6 +6,7 @@
 
 import { AgentListing } from '@tai42/api-client';
 import type { AnchorHTMLAttributes } from 'react';
+import type { API_ROUTE_DOOR } from '@tai42/api-client';
 import type { ApiClient } from '@tai42/api-client';
 import { AriaAttributes } from 'react';
 import type { ButtonHTMLAttributes } from 'react';
@@ -295,7 +296,7 @@ export interface BindingTemplateOption {
 }
 
 // @public
-export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string;
+export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string | undefined;
 
 // @public (undocumented)
 export type Breakpoint = 'phone' | 'compact' | 'medium' | 'full';
@@ -388,8 +389,8 @@ export interface CardProps extends SurfaceProps {
 export function changedTopLevelKeys(previous: unknown, next: unknown): string[];
 
 // @public
-export type ChannelConversationRoute = Extract<ConversationRouteView, {
-    readonly door: 'channel';
+export type ChannelConversationRoute = Exclude<ConversationRouteView, {
+    readonly door: typeof API_ROUTE_DOOR;
 }>;
 
 // @public
@@ -715,6 +716,9 @@ export interface Discriminator {
 }
 
 // @public
+export const DoorsIcon: IconComponent;
+
+// @public
 export function downloadBlob(blob: Blob, filename: string): void;
 
 // @public (undocumented)
@@ -845,10 +849,9 @@ export type ExecutionKeyBinding =
     {
     readonly mode: 'pending';
 }
-/** Access control is off: no identity is checked, no key field is shown, a blank key is sent as `fillKey`. */
+/** Access control is off: no identity is checked, no key field is shown, a blank key is sent as none. */
 | {
     readonly mode: 'unchecked';
-    readonly fillKey: string;
 }
 /** Access control is on: the key list, plus the session's own identity. */
 | {
@@ -2449,7 +2452,7 @@ export interface RouteSearchByToken {
         q?: string;
     };
     // (undocumented)
-    connectors: {
+    connections: {
         connection?: string;
     };
     // (undocumented)
@@ -2461,6 +2464,8 @@ export interface RouteSearchByToken {
         q?: string;
         config?: string;
     };
+    // (undocumented)
+    doors: Record<string, never>;
     // (undocumented)
     hooks: {
         hook?: string;

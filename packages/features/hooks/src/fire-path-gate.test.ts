@@ -30,7 +30,7 @@ const QUERIES: [string, ExecutionKeyQuery][] = [
 ];
 const BINDINGS: [string, ExecutionKeyBinding][] = [
   ['pending', { mode: 'pending' }],
-  ['unchecked', { mode: 'unchecked', fillKey: '__no_auth__' }],
+  ['unchecked', { mode: 'unchecked' }],
   ['checked key', { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false } }],
   ['checked account', { mode: 'checked', own: { userId: 'me', kind: 'account', admin: false } }],
 ];

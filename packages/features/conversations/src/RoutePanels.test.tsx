@@ -59,8 +59,7 @@ async function registerPanel(
 
 const syntheticRoute = makeRoute({
   route_name: 'relay',
-  door: 'channel',
-  channel: 'synthetic',
+  door: 'channel:synthetic',
   our_identity: 'relay-ident',
 });
 
@@ -90,8 +89,11 @@ describe('RoutePanels', () => {
   });
 
   const hidden: { name: string; route: ReturnType<typeof makeRoute> }[] = [
-    { name: 'an api-door route', route: makeRoute({ route_name: 'relay', door: 'api' }) },
-    { name: 'another channel', route: makeRoute({ route_name: 'relay', channel: 'other' }) },
+    {
+      name: 'an api-door route',
+      route: makeRoute({ route_name: 'relay', door: 'api:conversations-messages' }),
+    },
+    { name: 'another channel', route: makeRoute({ route_name: 'relay', door: 'channel:other' }) },
   ];
   for (const { name, route } of hidden) {
     it(`renders nothing for ${name}`, async () => {

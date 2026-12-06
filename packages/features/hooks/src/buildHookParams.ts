@@ -14,7 +14,8 @@ export interface HookFormValues {
   readonly name: string;
   readonly topic: string;
   readonly tool: string;
-  readonly executionKey: string;
+  /** The key the hook runs as; `undefined` sends none, and the hook runs as its owner. */
+  readonly executionKey: string | undefined;
   readonly toolKwargs: string;
   readonly subjectTarget: string;
   readonly subjectKind: string;
@@ -74,7 +75,7 @@ export function buildHookParams(values: HookFormValues): HookParamsResult {
       name: values.name.trim(),
       topic: values.topic.trim(),
       tool: values.tool.trim(),
-      execution_key: values.executionKey,
+      ...(values.executionKey !== undefined ? { runs_as: values.executionKey } : {}),
       tool_kwargs: toolKwargs,
       subject,
       condition: values.condition,

@@ -5,8 +5,8 @@
  * flat `ConversationRouteCreate` wire body.
  *
  * The document's own constraints — the route-name slug, each door's delivery fields (an
- * `api` door's optional absolute-https `callback_url`; a `channel` door's `:`-free
- * `channel` and its non-blank `our_identity`), the reply-text bounds, the positive
+ * `api` door's optional absolute-https `callback_url`; a `channel:<channel>` door's
+ * `:`-free channel name and its non-blank `our_identity`), the reply-text bounds, the positive
  * turn rate and the overlap policy's bounds — are read from it, so the SDK validator
  * refuses what the server refuses, in-form (`route-form-errors` shows those errors). The two discriminated unions keep an invalid
  * target-kind/door combination unauthorable:
@@ -27,13 +27,18 @@
  * text itself, carried from a stored route to the wire body unchanged. The feature
  * builds NO seam of its own.
  */
-import type {
-  ApiConversationRouteCreate,
-  ChannelConversationRouteCreate,
-  ConversationMode,
-  ConversationRouteCreate,
-  ConversationRouteView,
-  TemplatedText,
+import {
+  API_ROUTE_DOOR,
+  type ApiConversationRouteCreate,
+  CHANNEL_DOOR_PREFIX,
+  type ChannelConversationRouteCreate,
+  channelDoor,
+  type ConversationMode,
+  type ConversationRouteCreate,
+  type ConversationRouteView,
+  doorChannel,
+  isChannelRoute,
+  type TemplatedText,
 } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 
@@ -202,7 +207,7 @@ function deliveryApiVariant(): JsonSchema {
     type: 'object',
     required: deliveryRequired(API_VARIANT.required),
     properties: {
-      door: { ...documentConstraints(API_VARIANT.properties.door), title: 'Door' },
+      door: { const: 'api', title: 'Door' },
       callback_url: {
         ...documentConstraints(API_VARIANT.properties.callback_url),
         title: 'Callback URL',
@@ -218,18 +223,28 @@ function deliveryRequired(required: readonly string[]): string[] {
 }
 
 /** The fields the `delivery` group holds; the rest of a variant is the route's own. */
-const DELIVERY_FIELDS = new Set(['door', 'callback_url', 'channel', 'our_identity']);
+const DELIVERY_FIELDS = new Set(['door', 'callback_url', 'our_identity']);
+
+/**
+ * The channel name's constraints: the channel door's own pattern, read without its
+ * `channel:` prefix, since the form picks the channel and the door is named from it.
+ */
+function channelNameConstraints(): JsonSchema {
+  const door = documentConstraints(CHANNEL_VARIANT.properties.door);
+  const pattern = door.pattern?.replace(`^${CHANNEL_DOOR_PREFIX}`, '^');
+  return { type: 'string', ...(pattern !== undefined ? { pattern } : {}) };
+}
 
 /** The `channel`-door branch of the discriminated `delivery` union. */
 function deliveryChannelVariant(): JsonSchema {
   return {
     title: 'Channel',
     type: 'object',
-    required: deliveryRequired(CHANNEL_VARIANT.required),
+    required: [...deliveryRequired(CHANNEL_VARIANT.required), 'channel'],
     properties: {
-      door: { ...documentConstraints(CHANNEL_VARIANT.properties.door), title: 'Door' },
+      door: { const: 'channel', title: 'Door' },
       channel: {
-        ...documentConstraints(CHANNEL_VARIANT.properties.channel),
+        ...channelNameConstraints(),
         title: 'Channel',
         description: 'The registry channel name (":"-free) the medium adapter delivers through.',
       },
@@ -288,8 +303,8 @@ function overlapProperty(): JsonSchema {
   };
 }
 
-/** The `execution_key` property — the api-key user_id a turn runs as. */
-function executionKeyProperty(): JsonSchema {
+/** The `runs_as` property — the api-key user_id a turn runs as. */
+function runsAsProperty(): JsonSchema {
   return {
     type: 'string',
     title: 'Execution key',
@@ -330,13 +345,13 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
   return {
     $defs: DOOR_EXPR_DEFS,
     type: 'object',
-    required: ['route_name', 'target', 'delivery', 'execution_key'],
+    required: ['route_name', 'target', 'delivery'],
     properties: {
       route_name: routeNameProperty(fixedRouteName),
       target: targetSchema(),
       delivery: deliverySchema(),
       overlap: overlapProperty(),
-      execution_key: executionKeyProperty(),
+      runs_as: runsAsProperty(),
       initial_mode: initialModeProperty(),
       turns_per_hour_override: turnsPerHourProperty(),
       reply_texts: replyTextsProperty(),
@@ -346,18 +361,18 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
 
 /**
  * The part of the route form a `SchemaForm` renders: the five door-contract jq fields of
- * the picked target kind (grouped under `target` as "Expressions"; absent until a kind is
- * picked), the overlap policy, the initial mode, the turn-rate override and the reply
+ * the picked target kind (grouped under `target` as "Expressions"; absent until an agent
+ * or a tool kind is picked), the overlap policy, the initial mode, the turn-rate override and the reply
  * texts. The route name, the target kind and name, the door and its delivery fields, and
  * the execution key are authored by the dialog's own fields; `routeFormSchema` stays the
  * whole value's validation schema.
  */
-export function routeSettingsSchema(targetKind: 'agent' | 'tool' | undefined): JsonSchema {
+export function routeSettingsSchema(targetKind: RouteTargetKind | undefined): JsonSchema {
   return {
     $defs: DOOR_EXPR_DEFS,
     type: 'object',
     properties: {
-      ...(targetKind === undefined
+      ...(targetKind !== 'agent' && targetKind !== 'tool'
         ? {}
         : {
             target: {
@@ -374,10 +389,14 @@ export function routeSettingsSchema(targetKind: 'agent' | 'tool' | undefined): J
   };
 }
 
+/** A stored route's target kind; the form authors `agent` and `tool`. */
+export type RouteTargetKind = ConversationRouteView['target_kind'];
+
 /** The form's (nested) value shape — the mirror image of {@link routeFormSchema}. */
 export interface RouteFormValue {
   route_name?: string;
-  execution_key?: string;
+  // Absent when access control is off: the route then runs as its owner.
+  runs_as?: string;
   initial_mode?: ConversationMode;
   turns_per_hour_override?: number;
   reply_texts?: ReplyTextsValue;
@@ -390,7 +409,7 @@ export interface RouteFormValue {
     settle_seconds?: number;
   };
   target?: {
-    target_kind?: 'agent' | 'tool';
+    target_kind?: RouteTargetKind;
     target_name?: string;
     // The five door-contract jq fields, each inline jq or a stored template; both target
     // kinds carry them. An unset field is absent.
@@ -432,7 +451,7 @@ function routeTargetValue(route: ConversationRouteView): NonNullable<RouteFormVa
 export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
   return {
     route_name: route.route_name,
-    execution_key: route.execution_key,
+    ...(route.runs_as !== null ? { runs_as: route.runs_as } : {}),
     initial_mode: route.initial_mode,
     // The platform always returns the resolved policy on a route read; copy it in so
     // the group shows the stored values and an edit round-trips them unchanged.
@@ -448,10 +467,13 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
     ...(route.reply_texts !== null ? { reply_texts: replyTextsValue(route.reply_texts) } : {}),
     // Both target kinds carry the five door jqs, prefilled as stored.
     target: routeTargetValue(route),
-    delivery:
-      route.door === 'api'
-        ? { door: 'api', callback_url: route.callback_url ?? '' }
-        : { door: 'channel', channel: route.channel, our_identity: route.our_identity },
+    delivery: isChannelRoute(route)
+      ? {
+          door: 'channel',
+          channel: doorChannel(route.door) ?? '',
+          our_identity: route.our_identity,
+        }
+      : { door: 'api', callback_url: route.callback_url ?? '' },
   };
 }
 
@@ -460,7 +482,7 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
  * errors are clear, so the required fields are present; the `??` fallbacks satisfy the
  * type checker for the unreachable unset case. The body is the door's variant of the
  * route-create union: an `api` route carries its callback URL (blank is a poll-only
- * route, sent as `null`) and a `channel` route its channel and identity.
+ * route, sent as `null`) and a `channel` route its `channel:<channel>` door and identity.
  */
 /** The target-kind/name fields plus the five door-contract jq expressions, carried on
  * BOTH target kinds. An unset field rides the wire as `null`. */
@@ -492,17 +514,12 @@ function scalarBodyFields(
   value: RouteFormValue,
 ): Pick<
   ConversationRouteCreate,
-  | 'route_name'
-  | 'initial_mode'
-  | 'execution_key'
-  | 'turns_per_hour_override'
-  | 'reply_texts'
-  | 'locale'
+  'route_name' | 'initial_mode' | 'runs_as' | 'turns_per_hour_override' | 'reply_texts' | 'locale'
 > {
   return {
     route_name: value.route_name ?? '',
     initial_mode: value.initial_mode ?? 'agent',
-    execution_key: value.execution_key ?? '',
+    ...(value.runs_as !== undefined ? { runs_as: value.runs_as } : {}),
     turns_per_hour_override: value.turns_per_hour_override ?? null,
     reply_texts: replyTextsBody(value.reply_texts ?? {}),
     // Carried through unchanged — the form does not author the locale, and the upsert
@@ -537,8 +554,7 @@ export function formValueToBody(value: RouteFormValue): ConversationRouteCreate 
   if (delivery.door === 'channel') {
     const channelRoute: ChannelConversationRouteCreate = {
       ...shared,
-      door: 'channel',
-      channel: delivery.channel ?? '',
+      door: channelDoor(delivery.channel ?? ''),
       our_identity: delivery.our_identity ?? '',
       callback_url: null,
     };
@@ -546,9 +562,8 @@ export function formValueToBody(value: RouteFormValue): ConversationRouteCreate 
   }
   const apiRoute: ApiConversationRouteCreate = {
     ...shared,
-    door: 'api',
+    door: API_ROUTE_DOOR,
     callback_url: isBlank(delivery.callback_url) ? null : (delivery.callback_url ?? null),
-    channel: null,
     our_identity: null,
   };
   return apiRoute;

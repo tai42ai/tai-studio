@@ -60,7 +60,7 @@ function identitySeed(initial?: HookParams): IdentitySeed {
     cancelExpr: initial.cancel_expr,
     resumeExpr: initial.resume_expr,
     extrasExpr: initial.extras_expr,
-    executionKey: initial.execution_key,
+    executionKey: initial.runs_as ?? '',
     stateBinding: initial.state_binding,
   };
 }

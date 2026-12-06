@@ -64,6 +64,7 @@ export {
   ConversationsIcon,
   DashboardIcon,
   DatabaseIcon,
+  DoorsIcon,
   HooksIcon,
   InteractionsIcon,
   ManifestIcon,

@@ -1,21 +1,9 @@
 /**
  * Test harness for the agents feature: the shell provider stack plus a stub
- * `ApiClient`. `stubClient` defaults EVERY method the `AgentsPage` touches (the
- * run stream AND the authoring reads/mutations) to a benign empty response, so a
- * test overrides only what it exercises. `hangingStream` yields a scripted event
- * sequence and then parks until its abort signal fires, so a Stop/disconnect can
- * be exercised.
+ * `ApiClient`. `stubClient` defaults EVERY method the `AgentsPage` touches to a benign
+ * empty response, so a test overrides only what it exercises.
  */
-import type {
-  AgentSummary,
-  ApiClient,
-  KindStatus,
-  MeProjection,
-  ParsedAgentEvent,
-  PresetDetail,
-  PresetRecord,
-  ToolTagEntry,
-} from '@tai42/api-client';
+import type { AgentSummary, ApiClient, KindStatus, MeProjection } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
@@ -26,7 +14,6 @@ import {
 } from '@tai42/studio-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { type Mock, vi } from 'vitest';
 
@@ -126,76 +113,21 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
-/** A minimal agent summary for list/run tests. */
+/** One agent template as the list returns it. */
 export function agent(overrides: Partial<AgentSummary> = {}): AgentSummary {
   return {
     name: 'faker',
-    description: 'A fake agent.',
-    tool_name: 'faker',
-    // A declared-property object (as an agent's ToolInput emits); `prompt` is
-    // optional so an empty auto-form validates and the run can start.
-    input_schema: { type: 'object', properties: { prompt: { type: 'string' } } },
-    spec_runnable: false,
+    kind: 'claude-code',
+    version: 1,
+    owner: 'u-test',
+    visibility: 'private',
+    shared_with: null,
+    enabled: true,
     ...overrides,
   };
-}
-
-/** An authorable agent carrying the composable spec fields on its `ToolInput`. */
-export function authorableAgent(overrides: Partial<AgentSummary> = {}): AgentSummary {
-  return agent({
-    name: 'authorable_agent',
-    description: 'A fake authorable agent.',
-    tool_name: 'authorable_agent',
-    spec_runnable: true,
-    input_schema: {
-      type: 'object',
-      properties: {
-        user_message: { type: 'string', default: '' },
-        system_prompt: { type: 'string', default: '' },
-        tool_names: { type: 'array', items: { type: 'string' }, default: [] },
-        presets: { type: 'array', default: [] },
-        subagents: { type: 'array', default: [] },
-        strategy: { default: null },
-      },
-    },
-    ...overrides,
-  });
-}
-
-/** A preset record (an authored agent is a preset over an agent-tool). */
-export function presetRecord(overrides: Partial<PresetRecord> = {}): PresetRecord {
-  return {
-    name: 'assistant',
-    base_tool: 'authorable_agent',
-    description: 'An assistant agent',
-    active_version: 1,
-    extensions: [],
-    output_schema: null,
-    input_schema: null,
-    input_map: null,
-    output_map: null,
-    conflicted: false,
-    conflicted_reason: null,
-    uses: [],
-    used_by: [],
-    ...overrides,
-  };
-}
-
-type ListAgents = () => Promise<{ items: AgentSummary[]; total: number }>;
-
-function emptyStream(): ApiClient['streamAgentRun'] {
-  return () =>
-    Promise.resolve(
-      (async function* (): AsyncGenerator<ParsedAgentEvent> {
-        await Promise.resolve();
-        for (const event of [] as ParsedAgentEvent[]) yield event;
-      })(),
-    );
 }
 
 /**
@@ -203,133 +135,15 @@ function emptyStream(): ApiClient['streamAgentRun'] {
  * last, so a test supplies only the methods it exercises.
  */
 export function stubClient(parts: Partial<ApiClient> = {}): ApiClient {
-  const noAgents: ListAgents = () => Promise.resolve({ items: [], total: 0 });
   return {
-    listAgents: noAgents,
-    listSpecRunnableAgents: noAgents,
-    listPresets: () => Promise.resolve([] as PresetRecord[]),
-    listTools: () => Promise.resolve([] as string[]),
-    listToolTags: () => Promise.resolve([] as ToolTagEntry[]),
-    // Compose writes overlay tags after a create; a benign default so a test that
-    // enters tags does not have to stub the write, and the merged-map read is empty.
+    listAgents: () => Promise.resolve({ items: [], total: 0 }),
     listToolMeta: () => Promise.resolve({ folders: [], meta: [] }),
-    upsertToolMeta: vi.fn(() =>
-      Promise.resolve({
-        tool_name: 'assistant',
-        display_name: null,
-        folder_id: null,
-        tags: [],
-        hidden: null,
-      }),
-    ),
-    streamAgentRun: emptyStream(),
-    streamAuthoredAgentRun: emptyStream(),
     ...parts,
   } as unknown as ApiClient;
 }
 
-/** A `streamAgentRun`/`streamAuthoredAgentRun` that yields `events` then completes. */
-export function scriptedStream(events: ParsedAgentEvent[]): ApiClient['streamAgentRun'] {
-  return () =>
-    Promise.resolve(
-      (async function* (): AsyncGenerator<ParsedAgentEvent> {
-        await Promise.resolve();
-        for (const event of events) yield event;
-      })(),
-    );
-}
-
-/**
- * A `streamAgentRun` that yields `events` then parks until its abort signal
- * fires — leaving the run "running" so a Stop can be exercised. The captured
- * signal lets a test assert the fetch was aborted.
- */
-export function hangingStream(
-  events: ParsedAgentEvent[],
-  captured: { signal: AbortSignal | undefined },
-): ApiClient['streamAgentRun'] {
-  return (_name: string, _input: unknown, signal?: AbortSignal) => {
-    captured.signal = signal;
-    return Promise.resolve(
-      (async function* (): AsyncGenerator<ParsedAgentEvent> {
-        for (const event of events) yield event;
-        await new Promise<void>((resolve) => {
-          if (signal === undefined) return;
-          if (signal.aborted) {
-            resolve();
-            return;
-          }
-          signal.addEventListener(
-            'abort',
-            () => {
-              resolve();
-            },
-            { once: true },
-          );
-        });
-      })(),
-    );
-  };
-}
-
-/** A stub client wired for the compose dialog: the tool/tag/preset reads plus create. */
-export function composeClient(over = {}): ApiClient {
-  return stubClient({
-    listTools: () => Promise.resolve(['echo', 'weather']),
-    listToolTags: () => Promise.resolve([]),
-    listPresets: () => Promise.resolve([]),
-    createPreset: vi.fn(() => Promise.resolve(presetRecord())),
-    ...over,
-  });
-}
-
-/** Open the base-agent picker and choose the default authorable agent. */
-export async function pickBaseAgent(): Promise<void> {
-  await userEvent.click(await screen.findByRole('combobox', { name: 'Base agent' }));
-  // The option label is `name — description`, so match by the name fragment.
-  await userEvent.click(await screen.findByRole('option', { name: /authorable_agent/ }));
-}
-
-// Name + description — both REQUIRED, both gate submit. Used by every test that drives
-// a successful create (an empty description would block it like a missing name).
-export async function fillNameAndDescription(name: string): Promise<void> {
-  await userEvent.type(screen.getByLabelText('Name'), name);
-  await userEvent.type(screen.getByLabelText('Description'), 'An assistant agent');
-}
-
-/** A stored preset's full detail record, for the expand-into-inline-spec paths. */
-export const presetDetail = (over: Partial<PresetDetail> = {}): PresetDetail => ({
-  name: 'echo_pinned',
-  base_tool: 'echo',
-  description: 'Pinned echo',
-  active_version: 1,
-  extensions: [],
-  output_schema: null,
-  input_schema: null,
-  input_map: null,
-  output_map: null,
-  conflicted: false,
-  conflicted_reason: null,
-  uses: [],
-  used_by: [],
-  fixed_kwargs: {},
-  ...over,
-});
-
-/** The explorer's table row for one agents entry, found by its name and kind. */
-export async function findAgentRow(
-  name: string,
-  kind: 'registered' | 'authored',
-): Promise<HTMLElement> {
+/** Every agents-explorer entry name, in list order. */
+export async function findAgentNames(): Promise<string[]> {
   const names = await screen.findAllByTestId('agent-name');
-  const match = names.find((node) => node.dataset.agent === name && node.dataset.kind === kind);
-  const row = match?.closest('tr');
-  if (row == null) throw new Error(`no ${kind} agent row for ${name}`);
-  return row;
-}
-
-/** Every agents-explorer entry name of one kind, in list order. */
-export async function findAgentNames(kind: 'registered' | 'authored'): Promise<string[]> {
-  const names = await screen.findAllByTestId('agent-name');
-  return names.filter((node) => node.dataset.kind === kind).map((node) => node.dataset.agent ?? '');
+  return names.map((node) => node.dataset.agent ?? '');
 }

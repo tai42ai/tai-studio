@@ -121,7 +121,6 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
@@ -314,6 +313,7 @@ export function pendingItem(id: string, extra: Partial<Interaction> = {}): Inter
     origin: null,
     audience: null,
     media: null,
+    payload: null,
     ...extra,
   };
 }

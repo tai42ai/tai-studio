@@ -46,16 +46,16 @@ function harness(responder: () => Response) {
 
 const route = {
   route_name: 'chat',
-  door: 'channel',
+  door: 'channel:whatsapp',
+  owner: 'alice',
   target_kind: 'agent',
   target_name: 'assistant',
   start_expr: null,
   reply_expr: null,
-  execution_key: 'svc-chat',
-  channel: 'whatsapp',
+  runs_as: 'svc-chat',
   our_identity: '+15550000000',
   callback_url: null,
-  execution_key_fingerprint: 'fp-1',
+  runs_as_fingerprint: 'fp-1',
 };
 
 const thread = {
@@ -107,21 +107,20 @@ describe('conversation routes transport', () => {
     expect(captured[0]?.url).toBe('/api/conversations');
     expect(out.total).toBe(1);
     expect(out.items[0]?.route_name).toBe('chat');
-    expect(out.items[0]?.door).toBe('channel');
+    expect(out.items[0]?.door).toBe('channel:whatsapp');
   });
 
   it('accepts an api-door row (callback_url set, no channel identity)', async () => {
     const apiRow = {
       ...route,
-      door: 'api',
-      channel: null,
+      door: 'api:conversations-messages',
       our_identity: null,
       callback_url: 'https://sink.example/answers',
     };
     const { client } = harness(() => jsonResponse({ data: { items: [apiRow], total: 1 } }));
     const out = await client.listConversationRoutes();
     expect(out.items[0]?.callback_url).toBe('https://sink.example/answers');
-    expect(out.items[0]?.channel).toBeNull();
+    expect(out.items[0]?.our_identity).toBeNull();
   });
 
   it('throws ApiSchemaError LOUDLY on an unknown door value', async () => {
@@ -159,8 +158,7 @@ describe('conversation route write transport', () => {
     route: {
       ...route,
       route_name: 'account',
-      door: 'api',
-      channel: null,
+      door: 'api:conversations-messages',
       our_identity: null,
       callback_url: 'https://sink.example/answers',
       target_kind: 'tool',
@@ -173,14 +171,13 @@ describe('conversation route write transport', () => {
     const { client, captured } = harness(() => jsonResponse({ data: written }));
     const out = await client.createOrReplaceConversationRoute({
       route_name: 'account',
-      door: 'api',
+      door: 'api:conversations-messages',
       target_kind: 'tool',
       target_name: 'lookup_account',
       start_expr: null,
       reply_expr: null,
       initial_mode: 'agent',
-      execution_key: 'svc-account',
-      channel: null,
+      runs_as: 'svc-account',
       our_identity: null,
       callback_url: 'https://sink.example/answers',
       turns_per_hour_override: null,
@@ -190,7 +187,7 @@ describe('conversation route write transport', () => {
     expect(captured[0]?.url).toBe('/api/conversations/account');
     expect(captured[0]?.body).toMatchObject({
       route_name: 'account',
-      door: 'api',
+      door: 'api:conversations-messages',
       target_kind: 'tool',
       callback_url: 'https://sink.example/answers',
     });
@@ -203,14 +200,13 @@ describe('conversation route write transport', () => {
     const { client, captured } = harness(() => jsonResponse({ data: written }));
     await client.createOrReplaceConversationRoute({
       route_name: 'account',
-      door: 'channel',
+      door: 'channel:whatsapp',
       target_kind: 'agent',
       target_name: 'assistant',
       start_expr: null,
       reply_expr: null,
       initial_mode: 'agent',
-      execution_key: 'svc',
-      channel: 'whatsapp',
+      runs_as: 'svc',
       our_identity: '+1',
       callback_url: null,
       turns_per_hour_override: null,
@@ -228,14 +224,13 @@ describe('conversation route write transport', () => {
     );
     await client.createOrReplaceConversationRoute({
       route_name: 'a b/c',
-      door: 'channel',
+      door: 'channel:whatsapp',
       target_kind: 'agent',
       target_name: 'assistant',
       start_expr: null,
       reply_expr: null,
       initial_mode: 'agent',
-      execution_key: 'svc',
-      channel: 'whatsapp',
+      runs_as: 'svc',
       our_identity: '+1',
       callback_url: null,
       turns_per_hour_override: null,
@@ -261,14 +256,13 @@ describe('conversation route write transport', () => {
     await expect(
       client.createOrReplaceConversationRoute({
         route_name: 'account',
-        door: 'channel',
+        door: 'channel:whatsapp',
         target_kind: 'agent',
         target_name: 'assistant',
         start_expr: null,
         reply_expr: null,
         initial_mode: 'agent',
-        execution_key: 'svc',
-        channel: 'whatsapp',
+        runs_as: 'svc',
         our_identity: '+1',
         callback_url: null,
         turns_per_hour_override: null,

@@ -57,6 +57,16 @@ export const ConnectorsIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** Doors: an open door in its frame, its knob on the leaf. */
+export const DoorsIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <path d="M4 21h16" />
+    <path d="M6 21V3h12v18" />
+    <path d="M6 3l7 2.5V21" />
+    <path d="M10.5 12.5v1" />
+  </Icon>
+);
+
 /** Hooks: a webhook fan-out — one source branching to two subscribers. */
 export const HooksIcon: IconComponent = (props) => (
   <Icon {...props}>

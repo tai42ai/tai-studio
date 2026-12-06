@@ -29,7 +29,7 @@ export function TriggerLinkRow({ record, canRevoke, onRevoke }: TriggerLinkRowPr
       <TD>{record.name}</TD>
       <TD>{record.topic}</TD>
       <TD>
-        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{record.execution_key}</code>
+        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{record.runs_as ?? record.owner}</code>
       </TD>
       <TD>
         <Badge variant="neutral">{describeTriggerAuth(record.trigger_auth)}</Badge>

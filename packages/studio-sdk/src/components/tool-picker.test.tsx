@@ -420,43 +420,6 @@ describe('ToolPicker', () => {
     expect(screen.queryByRole('option', { name: 'beta' })).toBeNull();
   });
 
-  it('suffixes agent run tool option labels with " (agent)" (flat rendering)', async () => {
-    const user = userEvent.setup();
-    render(
-      <ToolPicker
-        query={loaded(TOOLS)}
-        emptyNote={EMPTY}
-        value={null}
-        onChange={vi.fn()}
-        agentToolNames={new Set(['beta'])}
-      />,
-    );
-
-    await user.click(screen.getByRole('combobox'));
-    // The agent tool's label carries the suffix; a non-agent tool does not.
-    expect(await screen.findByRole('option', { name: 'beta (agent)' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'alpha' })).toBeInTheDocument();
-  });
-
-  it('suffixes agent run tool option labels with " (agent)" (grouped rendering)', async () => {
-    const user = userEvent.setup();
-    render(
-      <ToolPicker
-        query={loaded(TOOLS)}
-        emptyNote={EMPTY}
-        value={null}
-        onChange={vi.fn()}
-        tagsByTool={{ alpha: ['geo'], beta: ['geo'], gamma: ['scratch'] }}
-        agentToolNames={new Set(['beta'])}
-      />,
-    );
-
-    const tool = toolCombobox();
-    await user.click(tool);
-
-    expect(await screen.findByRole('option', { name: 'beta (agent)' })).toBeInTheDocument();
-  });
-
   it('with tagsByTool, groups options under their tag labels', async () => {
     const user = userEvent.setup();
     render(
@@ -626,25 +589,6 @@ describe('ToolPicker', () => {
     // the " (beta)" a naive `${display} (raw)` would emit.
     expect(await screen.findByRole('option', { name: 'beta' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: ' (beta)' })).toBeNull();
-  });
-
-  it('composes the display name and the agent suffix as "Display (raw) (agent)"', async () => {
-    const user = userEvent.setup();
-    render(
-      <ToolPicker
-        query={loaded(TOOLS)}
-        emptyNote={EMPTY}
-        value={null}
-        onChange={vi.fn()}
-        displayNames={{ beta: 'Beta Tool' }}
-        agentToolNames={new Set(['beta'])}
-      />,
-    );
-
-    await user.click(screen.getByRole('combobox'));
-    expect(
-      await screen.findByRole('option', { name: 'Beta Tool (beta) (agent)' }),
-    ).toBeInTheDocument();
   });
 
   it('fires onChange with the raw name when a display-labeled option is chosen', async () => {

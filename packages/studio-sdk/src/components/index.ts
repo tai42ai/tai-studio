@@ -238,6 +238,7 @@ export {
   CopyIcon,
   DashboardIcon,
   DatabaseIcon,
+  DoorsIcon,
   EditIcon,
   ExternalLinkIcon,
   EyeIcon,

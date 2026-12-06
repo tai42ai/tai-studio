@@ -71,12 +71,22 @@ describe('storage client transport', () => {
 
   it('listStorageResources GETs the resources route with no query', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { resources: ['a.txt', 'nested/b.bin'] } }),
+      jsonResponse({
+        data: {
+          resources: [
+            { id: 'a.txt', owner: 'alice' },
+            { id: 'nested/b.bin', owner: 'bob' },
+          ],
+        },
+      }),
     );
     const out = await client.listStorageResources();
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/storage/resources');
-    expect(out.resources).toEqual(['a.txt', 'nested/b.bin']);
+    expect(out.resources.map((row) => [row.id, row.owner])).toEqual([
+      ['a.txt', 'alice'],
+      ['nested/b.bin', 'bob'],
+    ]);
   });
 
   it('statStorageResource encodes a nested id per segment (preserving /)', async () => {

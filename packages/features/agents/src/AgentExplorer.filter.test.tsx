@@ -1,6 +1,5 @@
 /**
- * The agents explorer's filter: the search box over the tool name and the description
- * (committed to `?q=` on Enter), and the tag chips over the overlay tags (kept in
+ * The agents explorer's filter: the search box over the template's name (committed to `?q=` on Enter), and the tag chips over the overlay tags (kept in
  * `?tags=`).
  */
 import type { AgentSummary, ToolMetaRecord } from '@tai42/api-client';
@@ -34,10 +33,7 @@ const tagged = (toolName: string, tags: string[]): ToolMetaRecord => ({
 
 function filterClient(listToolMeta?: () => Promise<never>) {
   return stubClient({
-    listAgents: listOf(
-      agent({ name: 'writer', description: 'Drafts long-form text' }),
-      agent({ name: 'planner', description: 'Breaks a goal into steps' }),
-    ),
+    listAgents: listOf(agent({ name: 'writer' }), agent({ name: 'planner' })),
     listToolMeta:
       listToolMeta ??
       (() =>
@@ -55,15 +51,7 @@ describe('AgentsPage filter', () => {
     });
 
     expect(await screen.findByRole('textbox', { name: 'Filter agents' })).toHaveValue('writ');
-    expect(await findAgentNames('registered')).toEqual(['writer']);
-  });
-
-  it('filters by the committed ?q= over the description', async () => {
-    renderWithProviders(<AgentsPage search={{ q: 'goal' }} />, filterClient(), {
-      projection: fullProjection(),
-    });
-
-    expect(await findAgentNames('registered')).toEqual(['planner']);
+    expect(await findAgentNames()).toEqual(['writer']);
   });
 
   it('commits the trimmed query to ?q= on Enter, keeping the tags', async () => {
@@ -90,7 +78,7 @@ describe('AgentsPage filter', () => {
       { projection: fullProjection() },
     );
 
-    expect(await findAgentNames('registered')).toEqual(['writer']);
+    expect(await findAgentNames()).toEqual(['writer']);
     await user.click(await screen.findByRole('button', { name: 'steps (1)' }));
     expect(navigate).toHaveBeenCalledWith('agents', { tags: ['text', 'steps'], q: undefined });
   });

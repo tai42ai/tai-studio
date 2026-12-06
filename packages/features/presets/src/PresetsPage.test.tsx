@@ -23,6 +23,14 @@ afterEach(() => {
 function record(name: string): PresetRecord {
   return {
     name,
+    owner: 'alice',
+    enabled: true,
+    visibility: 'private',
+    shared_with: null,
+    runs_as: null,
+    runs_as_fingerprint: null,
+    transferred_at: null,
+    transferred_by: null,
     base_tool: 'weather',
     description: 'A preset',
     active_version: 1,

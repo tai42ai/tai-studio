@@ -1,0 +1,50 @@
+{
+  "connectors": [
+    {
+      "id": "github",
+      "item": "tai42/mcp-github",
+      "display_name": "GitHub",
+      "description": "Connect a GitHub account to expose repository tools.",
+      "icon_url": "https://cdn.example.com/icons/github.svg",
+      "category": "developer",
+      "cardinality": "one",
+      "ways": [
+        {
+          "id": "oauth",
+          "label": "Sign in with GitHub",
+          "kind": "oauth",
+          "fields": []
+        },
+        {
+          "id": "token",
+          "label": "Personal access token",
+          "kind": "form",
+          "fields": [
+            {
+              "key": "GITHUB_TOKEN",
+              "label": "Personal access token",
+              "target": "env",
+              "required": true,
+              "secret": true
+            }
+          ]
+        }
+      ],
+      "sub_services": [
+        {
+          "id": "issues",
+          "display_name": "Issues",
+          "description": "Read and write repository issues.",
+          "scopes": ["repo:issues"]
+        }
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "developer",
+      "display_name": "Developer tools",
+      "sort_order": 1
+    }
+  ]
+}

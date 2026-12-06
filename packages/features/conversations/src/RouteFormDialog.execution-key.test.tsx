@@ -58,7 +58,7 @@ function renderDialog({
       : vi.fn().mockResolvedValue(keys.map((user_id) => apiKey({ user_id })));
   return renderWithProviders(
     <RouteFormDialog
-      initial={boundTo === undefined ? undefined : makeRoute({ execution_key: boundTo })}
+      initial={boundTo === undefined ? undefined : makeRoute({ runs_as: boundTo })}
       onClose={onClose}
     />,
     {
@@ -156,7 +156,7 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
     expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-      expect.objectContaining({ execution_key: 'ops-human' }),
+      expect.objectContaining({ runs_as: 'ops-human' }),
     );
   });
 
@@ -178,7 +178,7 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
 
     await waitFor(() => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ execution_key: 'root-key' }),
+        expect.objectContaining({ runs_as: 'root-key' }),
       );
     });
   });
@@ -229,7 +229,7 @@ describe("RouteFormDialog — the session's own identity", () => {
 
     await waitFor(() => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ execution_key: 'alice-key' }),
+        expect.objectContaining({ runs_as: 'alice-key' }),
       );
     });
   });

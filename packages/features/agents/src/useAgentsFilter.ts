@@ -1,6 +1,6 @@
 /**
  * The agents explorer's filter, the one the tools screen has: a search box over the
- * tool name and the description, committed to `?q=` on Enter or an edited blur, and
+ * template's name, committed to `?q=` on Enter or an edited blur, and
  * tag chips over the overlay tags, kept in `?tags=` (offered only once the overlay is
  * loaded, so the chips never filter on missing data). The commit listener sits on the
  * container the returned ref attaches to.
@@ -15,7 +15,7 @@ import {
 } from '@tai42/studio-sdk';
 import { type RefObject, useCallback, useMemo, useRef } from 'react';
 
-import { type AgentEntry, entryDescription } from './agent-entries';
+import type { AgentEntry } from './agent-entries';
 
 /** The search box's accessible name; the commit listener keys the search input on it. */
 export const AGENTS_SEARCH_LABEL = 'Filter agents';
@@ -36,7 +36,7 @@ export interface AgentsFilter {
 
 export function useAgentsFilter(
   search: RouteSearch<'agents'>,
-  tagsByTool: ReadonlyMap<string, readonly string[]>,
+  tagsByName: ReadonlyMap<string, readonly string[]>,
   tagsAvailable: boolean,
 ): AgentsFilter {
   const navigate = useAppNavigate();
@@ -63,13 +63,13 @@ export function useAgentsFilter(
     search: {
       value: query,
       onChange: setQuery,
-      texts: (entry) => [entry.toolName, entryDescription(entry)],
+      texts: (entry) => [entry.name],
       label: AGENTS_SEARCH_LABEL,
-      placeholder: 'Filter by name or description',
+      placeholder: 'Filter by name',
     },
     tags: tagsAvailable
       ? {
-          getTags: (entry) => tagsByTool.get(entry.toolName) ?? [],
+          getTags: (entry) => tagsByName.get(entry.name) ?? [],
           selected: selectedTags,
           // A tag toggle keeps the live draft, so the reader's uncommitted text stays.
           onChange: (next) => {

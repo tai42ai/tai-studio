@@ -44,7 +44,12 @@ describe('StoragePage', () => {
     const list = vi
       .fn()
       .mockResolvedValueOnce({ resources: [] })
-      .mockResolvedValue({ resources: ['note.txt'] });
+      .mockResolvedValue({
+        resources: [
+          { id: 'note.txt', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      });
     const upload = vi.fn().mockResolvedValue({ id: 'note.txt', stored: true });
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
@@ -135,7 +140,12 @@ describe('StoragePage', () => {
     const upload = vi.fn();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [
+          { id: 'a.txt', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      }),
       uploadStorageResource: upload,
     });
     renderWithProviders(<StoragePage search={{}} />, { client });
@@ -250,7 +260,12 @@ describe('StoragePage', () => {
     const blob = new Blob(['x'], { type: 'application/octet-stream' });
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['nested/b.bin'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [
+          { id: 'nested/b.bin', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      }),
       readStorageResource: vi.fn().mockResolvedValue({
         kind: 'binary',
         id: 'nested/b.bin',
@@ -272,7 +287,12 @@ describe('StoragePage', () => {
     const user = userEvent.setup();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['gone'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [
+          { id: 'gone', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      }),
       readStorageResource: vi.fn().mockResolvedValue(textEntry('gone')),
       downloadStorageResource: vi.fn().mockRejectedValue(new Error("resource 'gone' not found")),
     });
@@ -289,7 +309,12 @@ describe('StoragePage', () => {
     const navigate = vi.fn();
     const list = vi
       .fn()
-      .mockResolvedValueOnce({ resources: ['a.txt'] })
+      .mockResolvedValueOnce({
+        resources: [
+          { id: 'a.txt', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      })
       .mockResolvedValue({ resources: [] });
     const del = vi.fn().mockResolvedValue({ id: 'a.txt', deleted: true });
     const client = stubClient({
@@ -322,7 +347,12 @@ describe('StoragePage', () => {
     });
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [
+          { id: 'a.txt', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      }),
       readStorageResource: vi.fn().mockResolvedValue(textEntry('a.txt')),
       deleteStorageResource: vi.fn().mockRejectedValue(refusal),
     });
@@ -343,7 +373,14 @@ describe('StoragePage', () => {
   it('wears the low-emphasis (ghost) style on both the resource and directory Delete actions', async () => {
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['reports/x.csv', 'a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [
+          { id: 'reports/x.csv', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+          { id: 'a.txt', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      }),
       readStorageResource: vi.fn().mockResolvedValue(textEntry('a.txt')),
     });
     renderWithProviders(<StoragePage search={{ id: 'a.txt' }} />, { client });
@@ -364,7 +401,12 @@ describe('StoragePage', () => {
     const user = userEvent.setup();
     const list = vi
       .fn()
-      .mockResolvedValueOnce({ resources: ['reports/x.csv'] })
+      .mockResolvedValueOnce({
+        resources: [
+          { id: 'reports/x.csv', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      })
       .mockResolvedValue({ resources: [] });
     const delDir = vi.fn().mockResolvedValue({ dir: 'reports', deleted: true });
     const client = stubClient({
@@ -393,7 +435,12 @@ describe('StoragePage', () => {
     const message = "directory 'reports' could not be removed";
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['reports/x.csv'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [
+          { id: 'reports/x.csv', owner: 'alice' },
+          { id: 'alice', owner: 'alice' },
+        ],
+      }),
       deleteStorageDir: vi.fn().mockRejectedValue(new Error(message)),
     });
     renderWithProviders(<StoragePage search={{}} />, { client });

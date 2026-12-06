@@ -41,7 +41,7 @@ export function ResourceBrowser({
     queryKey: listKey(door),
     queryFn: async ({ signal }): Promise<string[]> =>
       door === 'storage'
-        ? (await api.listStorageResources(signal)).resources
+        ? (await api.listStorageResources(signal)).resources.map((row) => row.id)
         : api.listTemplates(signal),
   });
   useEffect(() => {

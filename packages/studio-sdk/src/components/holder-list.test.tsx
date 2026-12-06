@@ -36,7 +36,7 @@ function holder(
   name: string,
   locator: ReferenceHolder['locator'] = {},
 ): ReferenceHolder {
-  return { kind, tag: 'presets', name, locator, summary: `${kind} ${name}` };
+  return { kind, tag: 'presets', name, locator, summary: `${kind} ${name}`, owned_kind: null };
 }
 
 function renderList(
@@ -143,6 +143,7 @@ describe('HolderList', () => {
       name: 'states',
       locator: { count: 2 },
       summary: `${kind}: 2 not readable with your role`,
+      owned_kind: null,
     });
     renderList(
       [count('preset version'), count('report node'), holder('hook', 'h')],

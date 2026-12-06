@@ -53,8 +53,7 @@ describe('RoutesTable', () => {
         items: [
           makeRoute({
             route_name: 'account',
-            door: 'api',
-            channel: null,
+            door: 'api:conversations-messages',
             our_identity: null,
             callback_url: 'https://sink.example/answers',
             target_kind: 'tool',

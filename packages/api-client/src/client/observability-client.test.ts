@@ -1,15 +1,15 @@
 /**
  * Transport-level tests for the observability client methods:
- * `getObservabilityMetrics`, `listRuns`, `getRunTrace`, and the `exportTrace` /
+ * `getObservabilityMetrics`, `listRuns` (the runs index), `getRunTrace`, and the `exportTrace` /
  * `exportRuns` DOWNLOADS — URL, HTTP method, the `{ data }` envelope unwrap, the
  * raw-`Blob` downloads with a LOUD error on a non-2xx (never a silent empty Blob),
- * and the `RunsQuery` → query-string encoding: each filter, pagination, sort, the
- * `JSON.stringify`-ed `tags`, and the omission of unset keys. A fake `fetch`
+ * and the `RunsPageQuery` → query-string encoding: each filter, pagination and the
+ * omission of unset keys. A fake `fetch`
  * records each request and returns a canned body.
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { type ApiConfig, ApiError, ApiSchemaError, type RunsQuery } from '../index';
+import { type ApiConfig, ApiError, ApiSchemaError, type RunsPageQuery } from '../index';
 import { createApiClient } from './index';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -66,16 +66,17 @@ const metrics = {
 const runsPage = {
   items: [
     {
-      id: 'run_1',
+      runId: 'run_1',
       traceId: 'trace_1',
-      createdAt: '2026-07-11T00:00:00Z',
-      tags: ['prod'],
-      status: 'success',
-      cost: 0.04,
-      latencyMs: 42,
-      totalTokens: 300,
-      inputPreview: 'hi',
-      outputPreview: 'ok',
+      kind: 'tool',
+      door: 'api:tools',
+      tool: 'echo',
+      outcome: 'success',
+      startedAt: '2026-07-11T00:00:00Z',
+      endedAt: '2026-07-11T00:00:01Z',
+      costUsd: 0.04,
+      inputTokens: 200,
+      outputTokens: 100,
     },
   ],
   page: 1,
@@ -115,60 +116,50 @@ describe('observability metrics + runs transport', () => {
     expect(captured[0]?.url).toBe('/api/observability/metrics');
   });
 
-  it('listRuns GETs the runs route and parses the page', async () => {
+  it('listRuns GETs the runs index and parses the page', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: runsPage }));
     const out = await client.listRuns();
     expect(captured[0]?.method).toBe('GET');
-    expect(captured[0]?.url).toBe('/api/observability/runs');
-    expect(out.items[0]?.id).toBe('run_1');
+    expect(captured[0]?.url).toBe('/api/runs');
+    expect(out.items[0]?.runId).toBe('run_1');
     expect(out.nextPage).toBeNull();
   });
 
-  it('listRuns encodes every filter, JSON-stringifies tags, and preserves pagination/sort', async () => {
+  it('listRuns encodes every filter and the pagination', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: runsPage }));
-    const params: RunsQuery = {
+    const params: RunsPageQuery = {
+      preset: 'nightly',
+      version: 3,
+      principal: 'alice',
+      session: 'ses_1',
+      interaction: 'ask_1',
+      outcome: 'error',
       from: '2026-07-01',
       to: '2026-07-11',
-      tags: ['prod', 'eu'],
-      status: 'error',
-      minCost: 0.01,
-      maxCost: 1,
-      minTokens: 10,
-      maxTokens: 1000,
-      minLatencyMs: 5,
-      maxLatencyMs: 500,
-      sort: 'cost',
-      dir: 'desc',
       page: 2,
       pageSize: 50,
     };
     await client.listRuns(params);
     const q = query(captured[0]?.url ?? '');
-    expect(q.get('from')).toBe('2026-07-01');
-    expect(q.get('to')).toBe('2026-07-11');
-    // tags is JSON-encoded, not repeated params.
-    expect(q.get('tags')).toBe('["prod","eu"]');
-    expect(q.get('status')).toBe('error');
-    expect(q.get('minCost')).toBe('0.01');
-    expect(q.get('maxCost')).toBe('1');
-    expect(q.get('minTokens')).toBe('10');
-    expect(q.get('maxTokens')).toBe('1000');
-    expect(q.get('minLatencyMs')).toBe('5');
-    expect(q.get('maxLatencyMs')).toBe('500');
-    expect(q.get('sort')).toBe('cost');
-    expect(q.get('dir')).toBe('desc');
-    expect(q.get('page')).toBe('2');
-    expect(q.get('pageSize')).toBe('50');
+    expect(Object.fromEntries(q)).toEqual({
+      preset: 'nightly',
+      version: '3',
+      principal: 'alice',
+      session: 'ses_1',
+      interaction: 'ask_1',
+      outcome: 'error',
+      from: '2026-07-01',
+      to: '2026-07-11',
+      page: '2',
+      pageSize: '50',
+    });
   });
 
   it('listRuns omits every unset key (a single filter yields exactly that param)', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: runsPage }));
     await client.listRuns({ from: '2026-07-01' });
     const q = query(captured[0]?.url ?? '');
-    expect(q.get('from')).toBe('2026-07-01');
     expect([...q.keys()]).toEqual(['from']);
-    // An absent tags list is dropped entirely, never sent as an empty JSON array.
-    expect(q.has('tags')).toBe(false);
   });
 
   it('getRunTrace GETs the id-encoded trace route and parses the trace', async () => {
@@ -179,8 +170,8 @@ describe('observability metrics + runs transport', () => {
     expect(out.traceId).toBe('trace_1');
   });
 
-  it('throws ApiSchemaError LOUDLY on a drifting run row (status not in the enum)', async () => {
-    const drifted = { ...runsPage, items: [{ ...runsPage.items[0], status: 'weird' }] };
+  it('throws ApiSchemaError LOUDLY on a drifting run row (outcome not in the enum)', async () => {
+    const drifted = { ...runsPage, items: [{ ...runsPage.items[0], outcome: 'weird' }] };
     const { client } = harness(() => jsonResponse({ data: drifted }));
     await expect(client.listRuns()).rejects.toBeInstanceOf(ApiSchemaError);
   });
@@ -203,20 +194,14 @@ describe('observability metrics + runs transport', () => {
 });
 
 describe('observability capabilities, outline and resolved values', () => {
-  const capabilities = {
-    pageSizeMax: 7,
-    sortKeys: ['createdAt', 'latencyMs'],
-    incompatibleFilters: { latencyMs: ['user'] },
-    metrics: { measures: ['count'], dimensions: [] },
-  };
+  const capabilities = { metrics: { measures: ['count'], dimensions: ['model'] } };
 
   it('getObservabilityCapabilities GETs the capabilities route and parses the declaration', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: capabilities }));
     const out = await client.getObservabilityCapabilities();
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/observability/capabilities');
-    expect(out.pageSizeMax).toBe(7);
-    expect(out.incompatibleFilters.latencyMs).toEqual(['user']);
+    expect(out).toEqual(capabilities);
   });
 
   it('getRunTraceOutline GETs the id-encoded outline route and parses spans without payloads', async () => {
@@ -309,12 +294,12 @@ describe('observability downloads', () => {
     const { client, captured } = harness(
       () => new Response(bytes, { status: 200, headers: { 'content-type': 'text/csv' } }),
     );
-    const blob = await client.exportRuns({ tags: ['prod'], status: 'success', format: 'csv' });
+    const blob = await client.exportRuns({ preset: 'nightly', outcome: 'success', format: 'csv' });
     const q = query(captured[0]?.url ?? '');
     expect(captured[0]?.method).toBe('GET');
-    expect(captured[0]?.url.split('?')[0]).toBe('/api/observability/runs/export');
-    expect(q.get('tags')).toBe('["prod"]');
-    expect(q.get('status')).toBe('success');
+    expect(captured[0]?.url.split('?')[0]).toBe('/api/runs/export');
+    expect(q.get('preset')).toBe('nightly');
+    expect(q.get('outcome')).toBe('success');
     expect(q.get('format')).toBe('csv');
     expect(blob.type).toBe('text/csv');
     expect(await blob.text()).toBe('id,cost\nrun_1,0.04\n');

@@ -19,10 +19,12 @@ function listing(names: readonly string[]): AgentListing {
   return {
     items: names.map((name) => ({
       name,
-      description: '',
-      tool_name: `run_${name}`,
-      input_schema: {},
-      spec_runnable: false,
+      kind: 'claude-code',
+      version: 1,
+      owner: 'alice',
+      visibility: 'private' as const,
+      shared_with: null,
+      enabled: true,
     })),
     total: names.length,
   };

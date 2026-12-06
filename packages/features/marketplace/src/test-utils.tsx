@@ -63,7 +63,6 @@ export function scopedProjection(overrides: Partial<MeProjection> = {}): MeProje
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };

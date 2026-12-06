@@ -34,7 +34,6 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { schedulesKey } from './keys';
 import {
   buildScheduleBody,
-  hasDoorContract,
   hasFieldError,
   parseKwargs,
   type ScheduleBody,
@@ -108,9 +107,7 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
         subjectKind: subject.kind,
         subjectKey: subject.key,
         stateBinding,
-        executionKey: hasDoorContract(contract.contract)
-          ? boundExecutionKey(contract.executionKey, binding)
-          : contract.executionKey,
+        executionKey: boundExecutionKey(contract.executionKey, binding),
         contract: contract.contract,
       },
       kwargsResult.value,

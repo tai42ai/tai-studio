@@ -64,7 +64,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     tool: fields.tool.trim() === '',
     executionKey: executionKey === '',
   };
-  const unsatisfiable = fireGateUnsatisfiable(data.keysQuery, data.binding, executionKey);
+  const unsatisfiable = fireGateUnsatisfiable(data.keysQuery, data.binding, executionKey ?? '');
   // A register POST is an upsert: warn when the typed name hits ANOTHER hook — never
   // the one being edited, whose own name saving back over is the point of the edit.
   const replacesExisting =

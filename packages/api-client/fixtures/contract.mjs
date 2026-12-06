@@ -9,7 +9,7 @@
  *    from the live e2e skeleton into `fixtures/<name>.json`.
  *  - EXCLUDED: secret-bearing (or secret-CAPABLE) GETs, never captured
  *    automatically — a live secret committed into public fixtures is the exact
- *    regression the guard test pins against. env-config and every connector
+ *    regression the guard test pins against. env-config and every connection
  *    endpoint are excluded OUTRIGHT; manifest / mcp-config / config-mode are
  *    excluded from AUTOMATED capture because a live manifest can embed MCP tokens
  *    (they get hand-authored redacted fixtures instead).
@@ -48,9 +48,9 @@ export const FIXTURE_ENDPOINTS = [
  */
 
 /**
- * MUTATION endpoints (POST/DELETE/PATCH). No live capture exists for these, so the
+ * MUTATION endpoints (POST/PUT/DELETE). No live capture exists for these, so the
  * canonical response shape is pinned by a hand-authored fixture per variant. Union
- * schemas get one fixture per meaningful variant (connect-start: oauth vs manual;
+ * schemas get one fixture per meaningful variant (connect-start: oauth vs form;
  * oauth-complete: success/failed/cancelled).
  */
 export const MUTATION_FIXTURES = [
@@ -155,81 +155,51 @@ export const MUTATION_FIXTURES = [
   },
   {
     name: 'connect-start.oauth',
-    path: '/api/connectors/connections/start',
+    path: '/api/connections/start',
     file: 'mutations/connect-start.oauth.json',
     schema: 'startConnectResult',
   },
   {
-    name: 'connect-start.manual',
-    path: '/api/connectors/connections/start',
-    file: 'mutations/connect-start.manual.json',
+    name: 'connect-start.form',
+    path: '/api/connections/start',
+    file: 'mutations/connect-start.form.json',
     schema: 'startConnectResult',
   },
   {
     name: 'disconnect',
-    path: '/api/connectors/connections/{id}',
+    path: '/api/connections/{id}',
     file: 'mutations/disconnect.json',
     schema: 'disconnectResult',
   },
   {
     name: 'reconnect',
-    path: '/api/connectors/connections/{id}/reconnect',
+    path: '/api/connections/{id}/reconnect',
     file: 'mutations/reconnect.json',
-    schema: 'reconnectResult',
+    schema: 'startConnectResult',
   },
   {
     name: 'patch-sub-services',
-    path: '/api/connectors/connections/{id}/sub-services',
+    path: '/api/connections/{id}/sub-services',
     file: 'mutations/patch-sub-services.json',
     schema: 'patchSubServicesResult',
   },
   {
     name: 'oauth-complete.success',
-    path: '/api/connectors/oauth/complete',
+    path: '/api/connections/oauth/complete',
     file: 'mutations/oauth-complete.success.json',
     schema: 'oauthCompleteResult',
   },
   {
     name: 'oauth-complete.failed',
-    path: '/api/connectors/oauth/complete',
+    path: '/api/connections/oauth/complete',
     file: 'mutations/oauth-complete.failed.json',
     schema: 'oauthCompleteResult',
   },
   {
     name: 'oauth-complete.cancelled',
-    path: '/api/connectors/oauth/complete',
+    path: '/api/connections/oauth/complete',
     file: 'mutations/oauth-complete.cancelled.json',
     schema: 'oauthCompleteResult',
-  },
-  {
-    name: 'discover-server.registration',
-    path: '/api/connectors/providers/discover',
-    file: 'mutations/discover-server.registration.json',
-    schema: 'discoveredServer',
-  },
-  {
-    name: 'discover-server.manual',
-    path: '/api/connectors/providers/discover',
-    file: 'mutations/discover-server.manual.json',
-    schema: 'discoveredServer',
-  },
-  {
-    name: 'add-server',
-    path: '/api/connectors/providers',
-    file: 'mutations/add-server.json',
-    schema: 'providerMutationResult',
-  },
-  {
-    name: 'remove-provider',
-    path: '/api/connectors/providers/{provider_id}',
-    file: 'mutations/remove-provider.json',
-    schema: 'removeProviderResult',
-  },
-  {
-    name: 'set-provider-client',
-    path: '/api/connectors/providers/{provider_id}/client',
-    file: 'mutations/set-provider-client.json',
-    schema: 'providerMutationResult',
   },
   {
     name: 'register-hook',
@@ -401,7 +371,7 @@ export const MUTATION_FIXTURES = [
 /**
  * REDACTED fixtures for the secret-bearing GETs the UI actually reads. These stand
  * in for the EXCLUDED-from-capture endpoints (env-config, config-mode, manifest, and
- * the connector reads) so those response shapes are still pinned in CI — but authored
+ * the connection reads) so those response shapes are still pinned in CI — but authored
  * by hand with placeholder/redacted values (e.g. env values as `"***"`) so no live
  * secret is ever committed. Every `path` here MUST match an `EXCLUDED_FROM_CAPTURE`
  * prefix; the authored-fixtures test asserts that alignment.
@@ -426,20 +396,20 @@ export const REDACTED_FIXTURES = [
     schema: 'manifestView',
   },
   {
-    name: 'providers',
-    path: '/api/connectors/providers',
-    file: 'redacted/providers.json',
-    schema: 'providers',
+    name: 'connectors',
+    path: '/api/connections/connectors',
+    file: 'redacted/connectors.json',
+    schema: 'connectors',
   },
   {
     name: 'connections',
-    path: '/api/connectors/connections',
+    path: '/api/connections',
     file: 'redacted/connections.json',
     schema: 'connectionsList',
   },
   {
     name: 'connection',
-    path: '/api/connectors/connections/conn_9f8e7d6c',
+    path: '/api/connections/conn_9f8e7d6c',
     file: 'redacted/connection.json',
     schema: 'connectionView',
   },
@@ -541,7 +511,7 @@ export const REDACTED_FIXTURES = [
   },
   {
     name: 'observability-runs',
-    path: '/api/observability/runs',
+    path: '/api/runs',
     file: 'redacted/observability-runs.json',
     schema: 'runsPage',
   },
@@ -586,7 +556,7 @@ export const REDACTED_FIXTURES = [
 /**
  * Endpoints that must NEVER be captured automatically. Each entry is a PREFIX: a
  * captured path is excluded when it equals or starts with one of these. The
- * connector prefix covers the whole `/api/connectors/*` surface.
+ * connection prefix covers the whole `/api/connections/*` surface.
  */
 export const EXCLUDED_FROM_CAPTURE = [
   '/api/config/env', // env-config — raw secret material, excluded outright
@@ -595,7 +565,7 @@ export const EXCLUDED_FROM_CAPTURE = [
   '/api/manifest', // live manifest can embed MCP tokens — audited class
   '/api/mcp-config', // mcp-config (+ /schema) — audited class
   '/api/sub-mcp', // sub-MCP configs can embed MCP tokens/credentials — excluded outright
-  '/api/connectors', // every connector endpoint — excluded outright
+  '/api/connections', // every connection endpoint — excluded outright
   '/api/hooks', // hook tool_kwargs can carry secrets — excluded outright
   '/api/auth', // scopes / tokens / api-keys — secret-bearing, excluded outright
   '/api/backup', // backup sections/export — secret-bearing, excluded outright
@@ -604,6 +574,7 @@ export const EXCLUDED_FROM_CAPTURE = [
   '/api/schedules',
   '/api/presets', // preset fixed_kwargs can embed credentials — excluded outright
   '/api/observability', // run inputs/outputs can carry secrets — excluded outright
+  '/api/runs', // runs-index rows carry each run's calls and attempts — excluded outright
   '/api/tool-runs', // background run records embed tool arguments/output — secret-bearing
 ];
 

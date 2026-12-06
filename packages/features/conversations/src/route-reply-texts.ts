@@ -127,12 +127,19 @@ export function replyTextsProperty(): JsonSchema {
   };
 }
 
-/** The reply-text sub-value prefilled from a stored catalogue: its set members only. */
+/** Every member of the wire's catalogue, drawn by the form or not. */
+const REPLY_TEXT_NAMES = Object.keys(REPLY_TEXTS.properties) as ReplyTextName[];
+
+/**
+ * The reply-text sub-value prefilled from a stored catalogue: its set members only, the
+ * ones the form does not draw among them — the upsert replaces the whole row, so carrying
+ * them through keeps one set elsewhere.
+ */
 export function replyTextsValue(
   stored: NonNullable<ConversationRouteView['reply_texts']>,
 ): ReplyTextsValue {
   const value: ReplyTextsValue = {};
-  for (const { name } of REPLY_TEXT_MEMBERS) {
+  for (const name of REPLY_TEXT_NAMES) {
     const text = stored[name];
     if (text !== null) value[name] = text;
   }
@@ -140,12 +147,13 @@ export function replyTextsValue(
 }
 
 /**
- * The reply-text catalogue body: each member the operator filled in, or `null` when none is
+ * The reply-text catalogue body: each member set and not blank, a member the form does not
+ * draw carried through unchanged (the upsert replaces the whole row), or `null` when none is
  * (the contract refuses an empty catalogue, and no catalogue sends every built-in reply).
  */
 export function replyTextsBody(value: ReplyTextsValue): ConversationRouteCreate['reply_texts'] {
   const body: NonNullable<ConversationRouteCreate['reply_texts']> = {};
-  for (const { name } of REPLY_TEXT_MEMBERS) {
+  for (const name of REPLY_TEXT_NAMES) {
     const text = value[name];
     if (text !== undefined && text.trim() !== '') body[name] = text;
   }

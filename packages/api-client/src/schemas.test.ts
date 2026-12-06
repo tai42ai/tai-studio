@@ -1049,22 +1049,26 @@ describe('conversation thread message-sent schema', () => {
   });
 });
 
-describe('run row schema — summary-projected, no per-trace fetchError', () => {
-  it('parses a run row that carries no fetchError field', () => {
+describe('run row schema — one runs-index row', () => {
+  it('parses a facts-only row, defaulting what a whole read alone carries', () => {
     const parsed = schemas.run.parse({
-      id: 'run_1',
-      traceId: 'trace_1',
-      createdAt: '2026-07-11T00:00:00Z',
-      tags: ['prod'],
-      status: 'success',
-      cost: 0.04,
-      latencyMs: 42,
-      totalTokens: 300,
-      inputPreview: 'hi',
-      outputPreview: 'ok',
+      kind: 'turn',
+      door: 'api:sessions',
+      outcome: 'running',
+      startedAt: '2026-07-11T00:00:00Z',
     });
-    expect(parsed.id).toBe('run_1');
-    expect('fetchError' in parsed).toBe(false);
+    expect(parsed).toMatchObject({ kind: 'turn', tool: null, endedAt: null, costUsd: null });
+  });
+
+  it('refuses a row of an unknown kind', () => {
+    expect(() =>
+      schemas.run.parse({
+        kind: 'agent-run',
+        door: 'api:tools',
+        outcome: 'success',
+        startedAt: '2026-07-11T00:00:00Z',
+      }),
+    ).toThrow();
   });
 });
 

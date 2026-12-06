@@ -48,10 +48,16 @@ describe('schedules client transport', () => {
     name: 'nightly',
     tool: 'backup',
     cadence: { kind: 'interval', every: 60, relative: false },
+    paused: false,
     enabled: true,
+    owner: 'alice',
+    visibility: 'private',
+    shared_with: null,
     next_run_at_ts: null,
     next_run_at_iso: null,
     error: null,
+    transferred_at: null,
+    transferred_by: null,
   };
 
   it('listSchedules GETs /api/schedules and parses the typed rows', async () => {

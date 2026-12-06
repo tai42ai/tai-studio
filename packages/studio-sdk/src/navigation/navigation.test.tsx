@@ -76,12 +76,12 @@ describe('navigation', () => {
     const nav = makeNav();
     wrap(
       nav,
-      <AppLink to="connectors" search={{ connection: 'c1' }}>
+      <AppLink to="connections" search={{ connection: 'c1' }}>
         Open
       </AppLink>,
     );
     const link = screen.getByRole('link', { name: 'Open' });
-    expect(link).toHaveAttribute('href', '/connectors?connection=c1');
+    expect(link).toHaveAttribute('href', '/connections?connection=c1');
   });
 
   it('AppLink forwards aria-current onto the real anchor', () => {

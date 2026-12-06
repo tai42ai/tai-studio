@@ -67,6 +67,7 @@ export function seedItem(id: string, extra: Partial<Interaction> = {}): Interact
     origin: null,
     audience: null,
     media: null,
+    payload: null,
     ...extra,
   };
 }

@@ -261,7 +261,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
     await user.click(screen.getByRole('radio', { name: 'Permanent' }));
   }
 
-  it('access control off: no key field, Create link mints as the fill identity', async () => {
+  it('access control off: no key field, Create link mints with no runs_as', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(minted);
     const listTokensPayload = vi.fn().mockResolvedValue([apiKey()]);
@@ -277,7 +277,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
     await waitFor(() => {
       expect(createTriggerLink).toHaveBeenCalledOnce();
     });
-    expect(createTriggerLink.mock.calls[0]?.[0]).toMatchObject({ execution_key: '__no_auth__' });
+    expect(createTriggerLink.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     expect(listTokensPayload).not.toHaveBeenCalled();
   });
 
@@ -303,7 +303,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       await waitFor(() => {
         expect(createTriggerLink).toHaveBeenCalledOnce();
       });
-      expect(createTriggerLink.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'alice-key' });
+      expect(createTriggerLink.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
     });
 
     it(`a key session over ${label} with the key left blank shows the field error`, async () => {

@@ -129,8 +129,14 @@ export function hook(overrides: Partial<HookParams> = {}): HookParams {
     name: 'notify-on-event',
     topic: 'events.created',
     tool: 'slack.post_message',
-    execution_key: 'svc-events',
-    execution_key_fingerprint: 'fp-events',
+    owner: 'alice',
+    runs_as: 'svc-events',
+    runs_as_fingerprint: 'fp-events',
+    enabled: true,
+    visibility: 'private',
+    shared_with: null,
+    transferred_at: null,
+    transferred_by: null,
     tool_kwargs: {},
     subject: null,
     condition: null,
@@ -148,15 +154,20 @@ export function triggerLink(overrides: Partial<TriggerLinkRecord> = {}): Trigger
   return {
     name: 'wall-poster',
     topic: 'events.created',
-    execution_key: 'svc-events',
+    owner: 'alice',
+    runs_as: 'svc-events',
     trigger_auth: 'token',
     tool_kwargs: null,
-    created_by: null,
     created_at: '2026-07-22T09:00:00Z',
     expires_at: null,
     token_hash_prefix: 'abc123def456',
-    execution_key_fingerprint: 'fp-events',
+    runs_as_fingerprint: 'fp-events',
     require_api_key: false,
+    enabled: true,
+    visibility: 'private',
+    shared_with: null,
+    transferred_at: null,
+    transferred_by: null,
     ...overrides,
   };
 }
@@ -188,7 +199,6 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
@@ -226,12 +236,12 @@ export function accountSessionProjection(overrides: Partial<MeProjection> = {}):
   };
 }
 
-/** A deployment with access control off: every session is the fill identity `__no_auth__`. */
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     access_control_enabled: false,
-    user_id: '__no_auth__',
+    user_id: 'deployment',
     admin: true,
     ...overrides,
   };

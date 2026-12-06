@@ -43,6 +43,7 @@ function harness(responder: () => Response) {
 }
 
 const record = {
+  owner: 'alice',
   name: 'paris_weather',
   base_tool: 'weather',
   description: 'Paris weather',
@@ -419,6 +420,7 @@ describe('preset client transport', () => {
       name: 'nightly',
       locator: { preset: 'nightly' },
       summary: 'base of preset nightly',
+      owned_kind: null,
     };
     const { client, captured } = harness(() =>
       jsonResponse({ data: { action: 'delete', holders: [holder] } }),

@@ -31,10 +31,6 @@
  *  - `tagsByTool` (from GET /api/tools/tags) turns on tag GROUPING + a tag FILTER:
  *    the options are grouped under their tag and a filter control narrows them to
  *    a chosen tag.
- *  - `agentToolNames` suffixes the LABEL of any option whose name is an agent run
- *    tool with " (agent)" (in grouped and flat renderings alike) — a purely visual
- *    honesty cue; the value stays the bare name and no option is excluded, since an
- *    agent run tool is a legal preset base for an authored agent.
  *  - `displayNames` (from the tool-meta overlay) overlays a human name onto the
  *    LABEL: a mapped option reads `Display Name (raw_name)`, an unmapped name (or a
  *    mapping equal to the raw name) reads the bare raw name. The value stays the raw
@@ -121,8 +117,6 @@ export interface ToolPickerProps {
   readonly excludeNames?: readonly string[];
   /** Per-tool native tags; when present, options are grouped and a tag filter shows. */
   readonly tagsByTool?: Readonly<Record<string, readonly string[]>>;
-  /** Tool names that are agent run tools; their option labels are suffixed " (agent)". */
-  readonly agentToolNames?: ReadonlySet<string>;
   /**
    * Human display names keyed by raw tool name (from the tool-meta overlay). A
    * mapped option's label reads `Display Name (raw_name)`; an unmapped name — or a
@@ -314,7 +308,6 @@ export function ToolPicker({
   'aria-label': ariaLabel,
   excludeNames,
   tagsByTool,
-  agentToolNames,
   displayNames,
   toolDescriptions,
   badgesByTool,
@@ -353,7 +346,6 @@ export function ToolPicker({
       disabled={view.disabled}
       displayNames={displayNames}
       toolDescriptions={toolDescriptions}
-      agentToolNames={agentToolNames}
       leading={leading}
     />
   );

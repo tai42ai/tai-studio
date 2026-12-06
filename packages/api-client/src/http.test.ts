@@ -266,8 +266,9 @@ describe('createApiClient', () => {
               name: 'h',
               topic: 't',
               tool: 'notify',
-              execution_key: 'svc-notify',
-              execution_key_fingerprint: 'fp-notify',
+              owner: 'alice',
+              runs_as: 'svc-notify',
+              runs_as_fingerprint: 'fp-notify',
             },
           ],
           total: 1,
@@ -280,13 +281,13 @@ describe('createApiClient', () => {
     const out = await client.listHooks();
     expect(capturedUrl).toContain('/api/hooks');
     expect(capturedUrl).not.toContain('topic=');
-    // Optional fields default; `execution_key` does not. The door is a top-level map.
+    // Optional fields default. The door is a top-level map.
     expect(out.items[0]).toMatchObject({
       name: 'h',
       tool_kwargs: {},
       condition: null,
       start_expr: null,
-      execution_key: 'svc-notify',
+      runs_as: 'svc-notify',
     });
     expect(out.trigger_auth).toEqual({ t: 'public' });
   });
@@ -314,7 +315,7 @@ describe('createApiClient', () => {
       name: 'h',
       topic: 't',
       tool: 'notify',
-      execution_key: 'svc-notify',
+      runs_as: 'svc-notify',
       tool_kwargs: { to: '#ops' },
       subject: null,
       condition: null,
@@ -325,7 +326,7 @@ describe('createApiClient', () => {
     expect(capturedBody).toMatchObject({
       name: 'h',
       tool: 'notify',
-      execution_key: 'svc-notify',
+      runs_as: 'svc-notify',
     });
   });
 
@@ -520,10 +521,10 @@ describe('stream cancellation (AbortSignal)', () => {
 
 // A representative endpoint asserting ApiError surfaces for a drifted response.
 describe('contract drift', () => {
-  it('surfaces a drifted providers response as ApiSchemaError', async () => {
+  it('surfaces a drifted connectors response as ApiSchemaError', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ data: [{ id: 'x' }] })); // missing required fields
     const client = createApiClient(config(fetchImpl));
-    await expect(client.listProviders()).rejects.toBeInstanceOf(ApiSchemaError);
+    await expect(client.listConnectors()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
   it('surfaces a drifted hook list (missing total) as ApiSchemaError', async () => {

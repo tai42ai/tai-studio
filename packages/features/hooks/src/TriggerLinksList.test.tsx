@@ -61,7 +61,7 @@ describe('TriggerLinksList — table', () => {
           triggerLink({ name: 'plain-token' }),
           triggerLink({
             name: 'keyed-token',
-            execution_key: 'svc-least-privilege',
+            runs_as: 'svc-least-privilege',
             trigger_auth: 'token+api_key',
           }),
           triggerLink({

@@ -108,7 +108,13 @@ export function schedule(overrides: Partial<ScheduleListRow> = {}): ScheduleList
       month_of_year: '*',
       day_of_week: '*',
     },
+    paused: false,
     enabled: true,
+    owner: 'alice',
+    visibility: 'private',
+    shared_with: null,
+    transferred_at: null,
+    transferred_by: null,
     next_run_at_ts: null,
     next_run_at_iso: null,
     error: null,
@@ -179,7 +185,6 @@ export function keySessionProjection(overrides: Partial<MeProjection> = {}): MeP
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -190,11 +195,11 @@ export function accountSessionProjection(overrides: Partial<MeProjection> = {}):
   return keySessionProjection({ user_id: 'alice', owner_user_id: null, ...overrides });
 }
 
-/** A deployment with access control off: every session is the fill identity `__no_auth__`. */
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return keySessionProjection({
     access_control_enabled: false,
-    user_id: '__no_auth__',
+    user_id: 'deployment',
     owner_user_id: null,
     principal: null,
     admin: true,

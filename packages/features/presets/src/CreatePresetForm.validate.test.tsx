@@ -1,6 +1,6 @@
 /**
  * The create-preset form — the dry-run validate verdict, the base-picker labelling
- * (agent suffix, overlay display names), and the enrichment/state-binding read
+ * (overlay display names), and the enrichment/state-binding read
  * resilience (a failed enrichment read is stated per-line without walling the form).
  */
 import { ApiError } from '@tai42/api-client';
@@ -104,25 +104,6 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     expect(screen.queryByText('Draft binds cleanly')).toBeNull();
   });
 
-  it('labels an agent run tool in the base picker with a " (agent)" suffix once a base is selected', async () => {
-    const user = userEvent.setup({ delay: null });
-    const client = baseClient({
-      listTools: vi.fn().mockResolvedValue(['weather', 'writer_agent']),
-      listAgents: vi
-        .fn()
-        .mockResolvedValue({ items: [{ name: 'writer', tool_name: 'writer_agent' }], total: 1 }),
-    });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, { client });
-
-    // The agents read that supplies the " (agent)" suffix runs only for a selected
-    // base: pick a base, then reopen the picker to read the labelled options.
-    await pickBase(user, 'weather');
-    await openBasePicker(user);
-    expect(await screen.findByRole('option', { name: 'writer_agent (agent)' })).toBeInTheDocument();
-    // A non-agent tool keeps its bare label.
-    expect(screen.getByRole('option', { name: 'weather' })).toBeInTheDocument();
-  });
-
   it('labels a base-picker option "Display (raw)" from the tool-meta overlay', async () => {
     const user = userEvent.setup({ delay: null });
     const client = baseClient({ listTools: vi.fn().mockResolvedValue(['weather']) });
@@ -188,36 +169,21 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     );
   });
 
-  it.each([
-    [
-      'listToolTags',
-      { listToolTags: vi.fn().mockRejectedValue(new Error('tags down')) },
-      'Tag grouping is unavailable: tags down. The tool search matches tool names only.',
-    ],
-    [
-      'listAgents',
-      { listAgents: vi.fn().mockRejectedValue(new Error('agents down')) },
-      'Agent labelling is unavailable: agents down',
-    ],
-  ])(
-    'says so when the %s enrichment read fails, without walling the base picker',
-    async (_label, override, expected) => {
-      // These two only ENRICH the picker (grouping, the " (agent)" suffix), so they
-      // must not wall the form — but a silent degradation reads as the truth about
-      // the deployment: an unlabelled agent base looks like a plain tool. The tag read
-      // fires on the empty form and the agent read on a pick, so picking a base has
-      // both fired regardless of which one this case fails.
-      const user = userEvent.setup({ delay: null });
-      renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-        client: baseClient(override),
-      });
+  it('says so when the tag enrichment read fails, without walling the base picker', async () => {
+    // The tag read only ENRICHES the picker (grouping), so it must not wall the form —
+    // but a silent degradation reads as the truth about the deployment.
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
+      client: baseClient({ listToolTags: vi.fn().mockRejectedValue(new Error('tags down')) }),
+    });
 
-      await pickBase(user, 'weather');
-      expect(await screen.findByRole('alert')).toHaveTextContent(expected);
-      // The picker is still there and still usable.
-      expect(await screen.findByRole('combobox')).toBeEnabled();
-    },
-  );
+    await pickBase(user, 'weather');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Tag grouping is unavailable: tags down. The tool search matches tool names only.',
+    );
+    // The picker is still there and still usable.
+    expect(await screen.findByRole('combobox')).toBeEnabled();
+  });
 
   it('says so when the base-tool SCHEMA read fails, without walling the kwargs field', async () => {
     // The schema supplies only the "Base tool inputs: …" hint. On a failure the
@@ -285,18 +251,20 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
       client: baseClient({
         listToolTags: vi.fn().mockRejectedValue(new Error('tags down')),
-        listAgents: vi.fn().mockRejectedValue(new Error('agents down')),
+        getToolSchema: vi.fn().mockRejectedValue(new Error('schema down')),
       }),
     });
 
-    // The tag read fires on the empty form and the agent read on a pick: picking a
+    // The tag read fires on the empty form and the base-schema read on a pick: picking a
     // base has fired both, so both failure lines are present.
     await pickBase(user, 'weather');
-    const alert = await screen.findByRole('alert');
-    const lines = [...alert.querySelectorAll('p')];
+    await waitFor(() => {
+      expect(screen.getByRole('alert').querySelectorAll('p')).toHaveLength(2);
+    });
+    const lines = [...screen.getByRole('alert').querySelectorAll('p')];
     expect(lines.map((line) => line.textContent)).toEqual([
       'Tag grouping is unavailable: tags down. The tool search matches tool names only.',
-      'Agent labelling is unavailable: agents down',
+      'Base tool input names are unavailable: schema down',
     ]);
     // Each line is the published wrapping carrier, so a 320 px viewport never
     // widens on a long server message — and each carries the ERROR mark, so the
@@ -307,19 +275,17 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     }
   });
 
-  it('issues the tag + overlay reads on the empty form but NOT the agent/base-schema reads, so the empty form never shows the agent-labelling note', async () => {
+  it('issues the tag + overlay reads on the empty form but NOT the base-schema read, so the empty form shows no enrichment error', async () => {
     const listToolTags = vi.fn().mockResolvedValue([]);
     const listToolMeta = vi.fn().mockResolvedValue({ folders: [], meta: [] });
-    const listAgents = vi.fn().mockRejectedValue(new Error('agents down'));
     const getToolSchema = vi.fn().mockRejectedValue(new Error('schema down'));
     renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({ listToolTags, listToolMeta, listAgents, getToolSchema }),
+      client: baseClient({ listToolTags, listToolMeta, getToolSchema }),
     });
 
     // The tag + overlay reads run on the empty form — they group, label and hide-filter
-    // the picker before any pick. The agent-labelling and base-schema reads wait for a
-    // pick, so neither fires here even though both would reject: the empty form carries
-    // no enrichment error and never the "Agent labelling is unavailable" note.
+    // the picker before any pick. The base-schema read waits for a pick, so it does not
+    // fire here even though it would reject: the empty form carries no enrichment error.
     await waitFor(() => {
       expect(screen.getByRole('combobox')).toBeEnabled();
     });
@@ -327,9 +293,7 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
       expect(listToolTags).toHaveBeenCalled();
     });
     expect(listToolMeta).toHaveBeenCalled();
-    expect(listAgents).not.toHaveBeenCalled();
     expect(getToolSchema).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Agent labelling is unavailable/)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -10,6 +10,7 @@
  * host-state store once the pass commits. A throwing panel is contained in the SDK's
  * error card, named by the panel's title.
  */
+import { doorChannel, isChannelRoute } from '@tai42/api-client';
 import {
   Card,
   ErrorBoundary,
@@ -45,8 +46,9 @@ export function RoutePanels({ route }: { readonly route: string }): ReactNode {
   }
 
   const row = routes.data?.items.find((item) => item.route_name === route);
-  if (row?.door !== 'channel' || status !== 'ready' || state.status !== 'ready') return null;
-  const panel = contributions.routePanels.get(row.channel);
+  if (row === undefined || !isChannelRoute(row) || status !== 'ready' || state.status !== 'ready')
+    return null;
+  const panel = contributions.routePanels.get(doorChannel(row.door) ?? '');
   if (panel === undefined || !contributionCovered(state.projection, panel.requiredCapabilities)) {
     return null;
   }

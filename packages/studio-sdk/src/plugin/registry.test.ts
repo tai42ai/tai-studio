@@ -613,6 +613,7 @@ describe('plugin registry — holder links', () => {
         name: 'f',
         locator: { node: 'n1' },
         summary: 's',
+        owned_kind: null,
       }),
     ).toEqual({ pagePath: 'reports', params: 'f' });
   });
