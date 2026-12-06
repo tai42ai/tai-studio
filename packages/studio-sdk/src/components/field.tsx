@@ -4,7 +4,8 @@
  * the invalid flag) through a context; a nested control reads them via
  * `useFieldControl` and spreads them, so the label's `htmlFor`, the control's
  * `aria-describedby`, and its `aria-invalid` stay wired without the caller
- * threading ids by hand.
+ * threading ids by hand. The invalid flag alone is inherited: an errored Field's
+ * invalid state reaches every control under it, through a nested Field too.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { createContext, useContext, useId } from 'react';
@@ -36,7 +37,8 @@ export interface FieldControlProps {
  * group container itself already carries the name and the description. Only
  * `aria-invalid` still crosses that boundary, because `role="group"` does not
  * support it (ARIA 1.2), so the control is the sole place an errored group can
- * expose its invalid state.
+ * expose its invalid state. It crosses a nested Field too: a control under a
+ * Field nested inside an errored Field reads `aria-invalid` as well.
  */
 export function useFieldControl(): FieldControlProps {
   const ctx = useContext(FieldContext);
@@ -86,7 +88,8 @@ export interface FieldProps {
    * control that spread them would take the group's own name and description for
    * itself. `aria-invalid` still crosses: `role="group"` does not support it
    * (ARIA 1.2), so the control is the only place an errored group can expose its
-   * invalid state.
+   * invalid state. It crosses a nested Field as well, so a composite that opens
+   * its own Field inside an errored group Field still marks its controls invalid.
    *
    * Naming therefore happens BY CONSTRUCTION rather than by the call site
    * remembering to read a hook. The cost is one extra container announcement
@@ -117,6 +120,42 @@ export interface FieldProps {
   readonly hideLabel?: boolean;
 }
 
+/**
+ * The wiring a Field publishes to the controls under it.
+ *
+ * `invalid` is the Field's own error or the enclosing Field's: a nested Field's
+ * Provider replaces the enclosing value whole, so without the inheritance a
+ * composite that opens its own Field inside an errored group Field would hide
+ * the group's invalid state from every control under it. Nothing else is
+ * inherited: a nested Field names and describes its own control.
+ *
+ * A group withholds the ID and the DESCRIPTION — there is no single element to
+ * carry them, and a control that spread them inside a group would take the
+ * group's own name and description for itself — but it still publishes
+ * `invalid`. `aria-invalid` is not supported on `role="group"` (ARIA 1.2), so
+ * if the group Field withheld it too, a group Field carrying an `error` would
+ * expose its invalid state NOWHERE in the accessibility tree.
+ */
+function usePublishedWiring({
+  group,
+  controlId,
+  labelId,
+  describedBy,
+  error,
+}: {
+  readonly group: boolean;
+  readonly controlId: string;
+  readonly labelId: string;
+  readonly describedBy: string | undefined;
+  readonly error: string | undefined;
+}): FieldContextValue {
+  const enclosing = useContext(FieldContext);
+  const invalid = error !== undefined || (enclosing?.invalid ?? false);
+  return group
+    ? { controlId: undefined, labelId: undefined, describedBy: undefined, invalid }
+    : { controlId, labelId, describedBy, invalid };
+}
+
 export function Field({
   label,
   description,
@@ -137,20 +176,7 @@ export function Field({
   if (error !== undefined) describedByIds.push(errorId);
   const describedBy = describedByIds.length > 0 ? describedByIds.join(' ') : undefined;
 
-  // A group withholds the ID and the DESCRIPTION — there is no single element to
-  // carry them, and a control that spread them inside a group would take the
-  // group's own name and description for itself — but it still publishes
-  // `invalid`. `aria-invalid` is not supported on `role="group"` (ARIA 1.2), so
-  // if the group Field withheld it too, a group Field carrying an `error` would
-  // expose its invalid state NOWHERE in the accessibility tree.
-  const value: FieldContextValue = group
-    ? {
-        controlId: undefined,
-        labelId: undefined,
-        describedBy: undefined,
-        invalid: error !== undefined,
-      }
-    : { controlId, labelId, describedBy, invalid: error !== undefined };
+  const value = usePublishedWiring({ group, controlId, labelId, describedBy, error });
 
   // The label keeps its `htmlFor`/`id` wiring either way — `hideLabel` only drops
   // its PAINT, so the accessible name it gives the control is unchanged.

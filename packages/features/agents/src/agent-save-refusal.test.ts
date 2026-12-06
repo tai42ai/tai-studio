@@ -64,6 +64,35 @@ describe('saveRefusalOf', () => {
     });
     expect(saveRefusalOf(new ApiError('invalid agent: kind: too short', 422)).field).toBeNull();
   });
+
+  it('a validation refusal sits under the control of the member its first fields entry names', () => {
+    const error = new ApiError('invalid request body', 422, undefined, undefined, {
+      error: 'invalid request body',
+      fields: [{ loc: ['tools'], type: 'value_error' }],
+    });
+    expect(saveRefusalOf(error)).toEqual({
+      message: 'invalid request body',
+      field: 'tools',
+      conflict: false,
+    });
+  });
+
+  it('a validation refusal of a member the editor has no control for sits under the footer', () => {
+    const error = new ApiError('invalid request body', 422, undefined, undefined, {
+      error: 'invalid request body',
+      fields: [{ loc: ['environment', 'image'], type: 'string_type' }],
+    });
+    expect(saveRefusalOf(error).field).toBeNull();
+  });
+
+  it('a field in the body wins over its fields', () => {
+    const error = new ApiError('kind ghost is not registered', 400, undefined, undefined, {
+      error: 'kind ghost is not registered',
+      field: 'kind',
+      fields: [{ loc: ['tools'], type: 'value_error' }],
+    });
+    expect(saveRefusalOf(error).field).toBe('kind');
+  });
 });
 
 describe('placeRefusal', () => {

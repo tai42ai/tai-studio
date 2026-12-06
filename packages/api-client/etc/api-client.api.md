@@ -14701,6 +14701,12 @@ const referenceHolder: z.ZodObject<{
 // @public
 export const refusedFieldFromError: (error: unknown) => string | null;
 
+// @public
+export const refusedFieldsFromError: (error: unknown) => {
+    loc: (string | number)[];
+    type: string;
+}[] | null;
+
 // @public (undocumented)
 export type ReloadConfigResult = z.infer<typeof reloadConfigResult>;
 

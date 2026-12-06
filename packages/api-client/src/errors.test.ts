@@ -6,6 +6,7 @@ import {
   ApiError,
   holdersFromError,
   refusedFieldFromError,
+  refusedFieldsFromError,
   storedPresetFaultFromError,
 } from './errors';
 
@@ -84,5 +85,35 @@ describe('refusedFieldFromError', () => {
     ).toBeNull();
     expect(refusedFieldFromError(new ApiError('boom', 400))).toBeNull();
     expect(refusedFieldFromError(new Error('boom'))).toBeNull();
+  });
+});
+
+describe('refusedFieldsFromError', () => {
+  it('answers the request members a validation refusal names', () => {
+    const fields = [
+      { loc: ['tools'], type: 'value_error' },
+      { loc: ['environment', 'mounts', 0], type: 'string_type' },
+    ];
+    const error = new ApiError('invalid request body', 422, undefined, undefined, {
+      error: 'invalid request body',
+      fields,
+    });
+    expect(refusedFieldsFromError(error)).toEqual(fields);
+  });
+
+  it('answers null for a body without fields, no body or no ApiError', () => {
+    expect(
+      refusedFieldsFromError(new ApiError('boom', 400, undefined, undefined, { error: 'boom' })),
+    ).toBeNull();
+    expect(refusedFieldsFromError(new ApiError('boom', 422))).toBeNull();
+    expect(refusedFieldsFromError(new Error('boom'))).toBeNull();
+  });
+
+  it('throws on a malformed fields list', () => {
+    const error = new ApiError('invalid request body', 422, undefined, undefined, {
+      error: 'invalid request body',
+      fields: [{ loc: 'tools' }],
+    });
+    expect(() => refusedFieldsFromError(error)).toThrow();
   });
 });

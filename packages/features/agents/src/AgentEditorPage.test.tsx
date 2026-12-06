@@ -355,6 +355,97 @@ describe('the new agent editor', () => {
     expect(kindSelect).toHaveFocus();
   });
 
+  it('a refusal naming Tools marks the add-tool select invalid and moves focus to it', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ create: true }} />,
+      stubClient({
+        createAgent: () =>
+          Promise.reject(
+            new ApiError('unknown tool notes_*', 400, undefined, undefined, {
+              error: 'unknown tool notes_*',
+              field: 'tools',
+            }),
+          ),
+      }),
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Tools' })).toHaveAccessibleDescription(
+        'unknown tool notes_*',
+      );
+    });
+    const addTool = screen.getByRole('combobox', { name: 'Add a tool' });
+    expect(addTool).toHaveAttribute('aria-invalid', 'true');
+    expect(addTool).toHaveFocus();
+  });
+
+  it('a body-validation 422 naming tools shows its text under Tools, the add-tool select focused', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ create: true }} />,
+      stubClient({
+        createAgent: () =>
+          Promise.reject(
+            new ApiError('invalid request body', 422, undefined, undefined, {
+              error: 'invalid request body',
+              fields: [{ loc: ['tools'], type: 'value_error' }],
+            }),
+          ),
+      }),
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Tools' })).toHaveAccessibleDescription(
+        'invalid request body',
+      );
+    });
+    expect(screen.getByRole('combobox', { name: 'Add a tool' })).toHaveFocus();
+  });
+
+  it('a refusal naming Kind settings marks the first settings control invalid and moves focus to it', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ create: true }} />,
+      stubClient({
+        listAgentKinds: () =>
+          Promise.resolve({
+            items: [
+              kind({
+                kind_settings_schema: {
+                  type: 'object',
+                  properties: { model: { type: 'string', title: 'Model' } },
+                },
+              }),
+            ],
+            total: 1,
+          }),
+        createAgent: () =>
+          Promise.reject(
+            new ApiError('kind_settings: model is required', 400, undefined, undefined, {
+              error: 'kind_settings: model is required',
+              field: 'kind_settings',
+            }),
+          ),
+      }),
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Kind settings' })).toHaveAccessibleDescription(
+        'kind_settings: model is required',
+      );
+    });
+    const model = screen.getByRole('textbox', { name: 'Model' });
+    expect(model).toHaveAttribute('aria-invalid', 'true');
+    expect(model).toHaveFocus();
+  });
+
   it('reads "Saving…" while the save is in flight', async () => {
     renderWithProviders(
       <AgentsPage search={{ create: true }} />,
