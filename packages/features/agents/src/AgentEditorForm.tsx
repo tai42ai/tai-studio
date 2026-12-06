@@ -7,14 +7,20 @@
  * not own — opens on a line saying so, has every control disabled and no footer. The form
  * holds a draft over the copy it opened on: while the draft is unchanged the form follows
  * that copy as it is read again, and once changed it holds the draft until a save lands or
- * the page reopens it. The form registers its unsaved edits with the page's dirty guard,
- * and a save that lands clears them before the page moves on. The form sits in the
- * editor's sectioned page, its section nav naming *Kind settings* only for a kind that has
- * settings.
+ * the page reopens it; a form the page reopened opens with focus on Save. The form
+ * registers its unsaved edits with the page's dirty guard, and a save that lands clears
+ * them before the page moves on. The form sits in the editor's sectioned page, its section
+ * nav naming *Kind settings* only for a kind that has settings.
  */
-import type { AgentDefaults, AgentTemplate } from '@tai42/api-client';
-import { Button, SectionedFormPage, useAppNavigate, useRegisterDirty } from '@tai42/studio-sdk';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { AgentTemplate } from '@tai42/api-client';
+import {
+  Button,
+  SectionedFormPage,
+  useAppNavigate,
+  useFollowCopy,
+  useRegisterDirty,
+} from '@tai42/studio-sdk';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { type AgentDraft, draftChanged } from './agent-draft';
@@ -32,7 +38,8 @@ export interface AgentEditorFormProps {
   readonly readOnly: boolean;
   /** The newest version the template has; `0` for a new agent. */
   readonly newestVersion: number;
-  readonly defaults: AgentDefaults;
+  /** The page reopened the form after the person dropped its draft; it opens with focus on Save. */
+  readonly reopened?: boolean;
   /** Called once a save landed; the save reads as in flight until what it returns settles. */
   readonly onSaved: (template: AgentTemplate) => void | Promise<void>;
   /** Reopen the form on the saved template as it now stands, after a conflict; a new agent has none. */
@@ -42,6 +49,7 @@ export interface AgentEditorFormProps {
 }
 
 function EditorFooter({
+  saveRef,
   newestVersion,
   saving,
   canSave,
@@ -49,6 +57,7 @@ function EditorFooter({
   onSave,
   onReload,
 }: {
+  readonly saveRef: RefObject<HTMLButtonElement | null>;
   readonly newestVersion: number;
   readonly saving: boolean;
   readonly canSave: boolean;
@@ -61,7 +70,7 @@ function EditorFooter({
   return (
     <div className="tai-stack tai-stack-2">
       <div className="tai-row">
-        <Button type="button" variant="primary" disabled={!canSave} onClick={onSave}>
+        <Button ref={saveRef} type="button" variant="primary" disabled={!canSave} onClick={onSave}>
           {saving ? 'Saving…' : `Save as v${String(newestVersion + 1)}`}
         </Button>
         <Button
@@ -92,7 +101,7 @@ export function AgentEditorForm({
   isNew,
   readOnly,
   newestVersion,
-  defaults,
+  reopened = false,
   onSaved,
   onReload,
   rail,
@@ -101,20 +110,21 @@ export function AgentEditorForm({
   const [draft, setDraft] = useState(initial);
   // The draft the form compares against: what it opened on, then what it last saved.
   const [baseline, setBaseline] = useState(initial);
-  // The copy the form last took; while the draft is unchanged, a newer copy becomes the draft.
-  const [opened, setOpened] = useState(initial);
-  if (draftChanged(initial, opened) && !draftChanged(draft, baseline)) {
-    setOpened(initial);
-    setDraft(initial);
-    setBaseline(initial);
-  }
+  // While the draft is unchanged, a newer copy becomes the draft.
+  useFollowCopy(
+    initial,
+    () => draftChanged(draft, baseline),
+    (copy) => {
+      setDraft(copy);
+      setBaseline(copy);
+    },
+  );
   useRegisterDirty(draftChanged(draft, baseline));
 
   const kind = kinds.data?.items.find((item) => item.name === draft.kind);
   const schema = kindSettingsSchema(kind);
   const save = useAgentSave({
     isNew,
-    defaults,
     kind,
     onLanded: (saved, template) => {
       // Commit the clean state, its dirty registration included, before the page moves on.
@@ -126,6 +136,10 @@ export function AgentEditorForm({
   });
   const { refusal } = save;
   const formRef = useRef<HTMLFormElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (reopened) saveRef.current?.focus();
+  }, [reopened]);
   useEffect(() => {
     if (refusal?.field == null) return;
     const control = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
@@ -163,7 +177,6 @@ export function AgentEditorForm({
           draft={draft}
           change={change}
           isNew={isNew}
-          defaults={defaults}
           kind={kind}
           schema={schema}
           refusal={refusal}
@@ -171,6 +184,7 @@ export function AgentEditorForm({
         />
         {readOnly ? null : (
           <EditorFooter
+            saveRef={saveRef}
             newestVersion={newestVersion}
             saving={save.isPending}
             canSave={canSave}

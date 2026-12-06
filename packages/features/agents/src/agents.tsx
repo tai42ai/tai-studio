@@ -7,7 +7,7 @@
 import type { MyLimits } from '@tai42/api-client';
 import {
   errorMessage,
-  FailedRefreshNotice,
+  FailedRefreshBoundary,
   PageHeader,
   type PageProps,
   Stack,
@@ -43,8 +43,9 @@ function AgentExplorerPage({ search }: PageProps<'agents'>): ReactNode {
         description={limitsLine(limits)}
         actions={<NewAgentButton />}
       />
-      <FailedRefreshNotice reads={[catalog.agentsQuery, catalog.metaQuery, limits]} />
-      <AgentExplorer catalog={catalog} search={search} />
+      <FailedRefreshBoundary reads={[catalog.agentsQuery, catalog.metaQuery, limits]}>
+        <AgentExplorer catalog={catalog} search={search} />
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

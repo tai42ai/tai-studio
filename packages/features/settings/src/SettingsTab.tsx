@@ -9,9 +9,9 @@
  * outcome. The store is env strings, so every edited value is serialised the way
  * pydantic-settings re-parses it.
  *
- * State follows the shared convention: <Spinner> while loading, <ErrorState> (loud)
- * on any failure — a rejected request or a zod mismatch is always a visible error,
- * never a silent render. Read-only config mode disables every input and Save.
+ * <Spinner> while loading; a failed opening read — a rejected request or a zod mismatch —
+ * walls with <ErrorState>; a failed re-read is said above the screen's content, the edits
+ * kept. Read-only config mode disables every input and Save.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -23,6 +23,7 @@ import {
   FleetOutcomeReport,
   Spinner,
   useApi,
+  useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -81,6 +82,7 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
     queryKey: settingsSchemaKey,
     queryFn: ({ signal }) => api.getSettingsSchema(signal),
   });
+  useRegisterRefreshableRead(schemaQuery);
 
   // Pending edits, keyed by env var. A value present here overrides the field's
   // reported value in the input and is what Save posts.
@@ -99,7 +101,7 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
     setPending((current) => ({ ...current, [envVar]: value }));
   };
 
-  if (schemaQuery.isError) {
+  if (schemaQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(schemaQuery.error)}
@@ -109,7 +111,7 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
       />
     );
   }
-  if (schemaQuery.isPending) {
+  if (schemaQuery.data === undefined) {
     return <Spinner label="Loading settings" />;
   }
 

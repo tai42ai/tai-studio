@@ -5,7 +5,7 @@
  * control on screen shows under the footer. A save reads as in flight until what its
  * `onLanded` returns has settled.
  */
-import type { AgentDefaults, AgentKind, AgentTemplate } from '@tai42/api-client';
+import type { AgentKind, AgentTemplate } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -24,7 +24,6 @@ import { showsNetworkControl, useNetworkCeiling } from './AgentNetworkSection';
 
 export interface AgentSaveOptions {
   readonly isNew: boolean;
-  readonly defaults: AgentDefaults;
   /** The chosen kind, where it is installed. */
   readonly kind: AgentKind | undefined;
   /** Called with the draft that was saved and the template it became. */
@@ -43,13 +42,13 @@ export interface AgentSave {
   readonly reset: () => void;
 }
 
-export function useAgentSave({ isNew, defaults, kind, onLanded }: AgentSaveOptions): AgentSave {
+export function useAgentSave({ isNew, kind, onLanded }: AgentSaveOptions): AgentSave {
   const api = useApi();
   const kinds = useAgentKinds();
   const ceiling = useNetworkCeiling();
   const mutation = useMutation({
     mutationFn: (draft: AgentDraft) => {
-      const body = agentBody(draft, { defaults, kind });
+      const body = agentBody(draft, { kind });
       return isNew ? api.createAgent(draft.name, body) : api.saveAgentVersion(draft.name, body);
     },
     onSuccess: (template, saved) => onLanded(saved, template),

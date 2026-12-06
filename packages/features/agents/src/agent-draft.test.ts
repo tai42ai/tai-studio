@@ -11,22 +11,26 @@ const imaged = kind({
 });
 
 describe('the agent draft', () => {
-  it('opens a new agent on the default agent file and the default tools', () => {
+  it('opens a new agent on the default agent file and the default tools, following them', () => {
     const draft = newAgentDraft(defaults());
     expect(draft.instructions).toBe(defaults().instructions);
     expect(draft.tools).toEqual(['docs_search']);
+    expect(draft.defaultTools).toEqual(['docs_search']);
     expect(draft.network).toBeNull();
   });
 
-  it('opens a template that stores no tools on the default', () => {
-    expect(templateDraft(template({ tools: null }), defaults()).tools).toEqual(['docs_search']);
-    expect(templateDraft(template({ tools: ['a'] }), defaults()).tools).toEqual(['a']);
+  it('opens a template that stores no tools on the default it follows, and a pinning one on its own', () => {
+    const following = templateDraft(template({ tools: null }), defaults());
+    expect(following.tools).toEqual(['docs_search']);
+    expect(following.defaultTools).toEqual(['docs_search']);
+    const pinning = templateDraft(template({ tools: ['a'] }), defaults());
+    expect(pinning.tools).toEqual(['a']);
+    expect(pinning.defaultTools).toBeNull();
   });
 
-  it('stores no tools while the default is unchanged on an agent that follows it', () => {
+  it('stores no tools while they are the default the draft follows', () => {
     const draft = newAgentDraft(defaults());
-    const context = { defaults: defaults(), kind: kind() };
-    expect(draft.followsDefaultTools).toBe(true);
+    const context = { kind: kind() };
     expect(agentBody(draft, context).tools).toBeNull();
     expect(agentBody({ ...draft, tools: ['docs_search', 'x_*'] }, context).tools).toEqual([
       'docs_search',
@@ -34,22 +38,18 @@ describe('the agent draft', () => {
     ]);
     // An agent that pins the default's own list keeps its pin.
     const pinned = templateDraft(template({ tools: ['docs_search'] }), defaults());
-    expect(pinned.followsDefaultTools).toBe(false);
     expect(agentBody(pinned, context).tools).toEqual(['docs_search']);
   });
 
   it('sends the image only for a kind that allows one, and no packages when none is listed', () => {
     const draft = { ...newAgentDraft(defaults()), image: ' ghcr.io/acme/base:1 ' };
-    const context = { defaults: defaults() };
-    expect(agentBody(draft, { ...context, kind: kind() }).environment).toEqual({
+    expect(agentBody(draft, { kind: kind() }).environment).toEqual({
       image: null,
       packages: null,
     });
     expect(
-      agentBody(
-        { ...draft, packages: { apt: ['git'], pip: [], npm: [] } },
-        { ...context, kind: imaged },
-      ).environment,
+      agentBody({ ...draft, packages: { apt: ['git'], pip: [], npm: [] } }, { kind: imaged })
+        .environment,
     ).toEqual({ image: 'ghcr.io/acme/base:1', packages: { apt: ['git'], pip: [], npm: [] } });
   });
 

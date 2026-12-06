@@ -3,11 +3,11 @@
  * refusal under the field it names, every control disabled while the form is. *Kind
  * settings* joins them only for a kind whose schema declares a setting.
  */
-import type { AgentDefaults, AgentKind } from '@tai42/api-client';
+import type { AgentKind } from '@tai42/api-client';
 import type { FormPageSection, JsonSchema } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import { type AgentDraft, allowsCustomImage, sameTools } from './agent-draft';
+import { type AgentDraft, allowsCustomImage, keepsDefaultTools } from './agent-draft';
 import type { AgentField, SaveRefusal } from './agent-save-refusal';
 import { AgentEnvironmentSection } from './AgentEnvironmentSection';
 import { AgentIdentitySection } from './AgentIdentitySection';
@@ -41,7 +41,6 @@ export interface AgentEditorSectionsProps {
   readonly draft: AgentDraft;
   readonly change: (patch: Partial<AgentDraft>) => void;
   readonly isNew: boolean;
-  readonly defaults: AgentDefaults;
   /** The chosen kind, where it is installed. */
   readonly kind: AgentKind | undefined;
   /** The chosen kind's settings schema, or `null` where it declares no setting. */
@@ -54,7 +53,6 @@ export function AgentEditorSections({
   draft,
   change,
   isNew,
-  defaults,
   kind,
   schema,
   refusal,
@@ -110,7 +108,7 @@ export function AgentEditorSections({
         onChange={(tools) => {
           change({ tools });
         }}
-        followsDefault={draft.followsDefaultTools && sameTools(draft.tools, defaults.tools)}
+        followsDefault={keepsDefaultTools(draft)}
         error={fieldError(refusal, 'tools')}
         disabled={disabled}
       />

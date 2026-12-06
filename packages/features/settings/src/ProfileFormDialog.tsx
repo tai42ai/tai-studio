@@ -3,8 +3,9 @@
  * name (create only — the identity is immutable), description, and its env map as
  * masked key/value rows (reveal-on-click for secret cells, a per-row secret toggle
  * for unowned keys). Submitting PUTs the whole document (a full replace). The edit form
- * follows the profile as it is read; a failed re-read of it is said above the fields, and
- * its save waits until a re-read lands.
+ * follows the profile as it is read while unchanged and holds a changed draft; a failed
+ * re-read of it is said above the fields, and its save waits while the profile is being
+ * read again or its last re-read failed.
  *
  * `useRegisterDirty` reports a diverging draft so a tab switch confirms before the
  * unsaved profile is dropped.
@@ -16,17 +17,18 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  FailedRefreshNotice,
+  FailedRefreshBoundary,
   FormDialog,
   Skeleton,
   TextInput,
   useApi,
+  useFollowCopy,
   useRegisterDirty,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
-import { EnvVarRows, type EnvVarRowsState, useEnvVarRows, useReseedOnMove } from './env-var-rows';
+import { EnvVarRows, type EnvVarRowsState, useEnvVarRows } from './env-var-rows';
 import { settingsProfileKey, settingsProfilesKey, settingsProfileVersionsKey } from './keys';
 import { isSecretKey, type ProfileBody } from './profile-secrets';
 import { SECRET_MARKS_ENV_VAR } from './settings-secrets';
@@ -176,10 +178,6 @@ function ProfileFormBody({
   const editor = useEnvVarRows({ env: initial.env, secretKeys: initial.secret_keys });
   const [draftName, setDraftName] = useState(name ?? '');
   const [description, setDescription] = useState(initial.description);
-  useReseedOnMove(initial, () => {
-    editor.reseed({ env: initial.env, secretKeys: initial.secret_keys });
-    setDescription(initial.description);
-  });
 
   // The served profile-name document rules a user profile's name (a reserved `@` name fails it).
   const nameValid = editing || schemas.settingsProfileName.safeParse(draftName.trim()).success;
@@ -191,16 +189,28 @@ function ProfileFormBody({
     rows: editor.rows.map((row) => [row.key, row.value]),
     secrets: [...editor.secretKeys].sort(),
   });
-  const initialSignature = JSON.stringify({
-    name: name ?? '',
-    description: initial.description,
-    rows: Object.entries(initial.env).filter(([key]) => key !== SECRET_MARKS_ENV_VAR),
-    secrets: [...initial.secret_keys].sort(),
-  });
-  useRegisterDirty(currentSignature !== initialSignature);
+  const signatureOf = (copy: ProfileBody): string =>
+    JSON.stringify({
+      name: name ?? '',
+      description: copy.description,
+      rows: Object.entries(copy.env).filter(([key]) => key !== SECRET_MARKS_ENV_VAR),
+      secrets: [...copy.secret_keys].sort(),
+    });
+  // While the form is unchanged, a newer copy of the profile becomes the form.
+  const taken = useFollowCopy(
+    initial,
+    (copy) => currentSignature !== signatureOf(copy),
+    (copy) => {
+      editor.reseed({ env: copy.env, secretKeys: copy.secret_keys });
+      setDescription(copy.description);
+    },
+  );
+  useRegisterDirty(currentSignature !== signatureOf(taken));
 
   const isOwned = (key: string): boolean => ownedSecret.has(key);
   const isSecret = (key: string): boolean => isSecretKey(key, editor.secretKeys, ownedSecret);
+  // The PUT replaces the whole document, so it waits for a copy that is settled and read.
+  const copyUnsettled = read !== null && (read.isFetching || read.isRefetchError);
 
   const submit = async (): Promise<void> => {
     const target = editing ? name : draftName.trim();
@@ -222,21 +232,22 @@ function ProfileFormBody({
       submitLabel={editing ? 'Save profile' : 'Create profile'}
       pendingLabel={editing ? 'Saving' : 'Creating'}
       errorScope={editing ? 'edit profile' : 'create profile'}
-      submitDisabled={!isValid || read?.isRefetchError === true}
+      submitDisabled={!isValid || copyUnsettled}
       onSubmit={submit}
       onClose={onClose}
     >
-      {read === null ? null : <FailedRefreshNotice reads={[read]} />}
-      <ProfileFormFields
-        editing={editing}
-        draftName={draftName}
-        onDraftNameChange={setDraftName}
-        description={description}
-        onDescriptionChange={setDescription}
-        editor={editor}
-        isSecret={isSecret}
-        isOwned={isOwned}
-      />
+      <FailedRefreshBoundary reads={read === null ? [] : [read]}>
+        <ProfileFormFields
+          editing={editing}
+          draftName={draftName}
+          onDraftNameChange={setDraftName}
+          description={description}
+          onDescriptionChange={setDescription}
+          editor={editor}
+          isSecret={isSecret}
+          isOwned={isOwned}
+        />
+      </FailedRefreshBoundary>
     </FormDialog>
   );
 }

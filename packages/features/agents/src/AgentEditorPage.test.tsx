@@ -11,7 +11,7 @@ import {
   ApiError,
 } from '@tai42/api-client';
 import { focusManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +25,7 @@ import {
   refocusWindow,
   renderWithProviders,
   sandbox,
+  settleReads,
   stubClient,
   template,
 } from './test-utils';
@@ -75,6 +76,9 @@ async function pickOption(label: string, option: string, scope: HTMLElement = do
 
 /** The session as the owner of the templates the stub serves. */
 const asOwner = { projection: fullProjection() };
+
+/** The block above the editor that says a failed re-read. */
+const REFRESH_NOTICE = /^Could not refresh; this screen shows its last read\./;
 
 describe('the new agent editor', () => {
   it('draws the sections in order behind the section nav, Kind settings absent for an empty schema', async () => {
@@ -887,7 +891,7 @@ describe('the editor through a re-read', () => {
     focusManager.setFocused(undefined);
   });
 
-  it('keeps the draft and every control through a failed background re-read of its reads', async () => {
+  it('keeps the draft and every control through a failed background re-read of its reads, said once above the editor', async () => {
     let down = false;
     const read = <T,>(value: () => T) => {
       return (): Promise<T> =>
@@ -930,13 +934,11 @@ describe('the editor through a re-read', () => {
         expect(reader.mock.calls.length).toBeGreaterThan(1);
       });
     }
-    await waitFor(() => {
-      expect(screen.queryByText(/bad gateway/)).toBeNull();
-    });
+    expect(await screen.findByText(REFRESH_NOTICE)).toHaveTextContent('bad gateway');
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
       'Write the notes. EDITED',
     );
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveTextContent(
       'claude-code — A coding agent.',
     );
@@ -975,7 +977,7 @@ describe('the editor through a re-read', () => {
     expect(screen.queryByText(/kinds down/)).toBeNull();
   });
 
-  it('walls a failed re-read after Reload with Retry, and Retry reopens on the server copy', async () => {
+  it('after Reload whose re-read failed, reopens the form on its last copy under the notice; Retry brings the server copy', async () => {
     let stored: 'old' | 'down' | 'new' = 'old';
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
@@ -998,36 +1000,165 @@ describe('the editor through a re-read', () => {
     const alert = await screen.findByRole('alert');
     stored = 'down';
     await user.click(within(alert).getByRole('button', { name: 'Reload' }));
-    expect(await screen.findByText('bad gateway')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'Agent file' })).toBeNull();
+    expect(await screen.findByText(REFRESH_NOTICE)).toHaveTextContent('bad gateway');
+    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes.',
+    );
     stored = 'new';
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
-      'Write the new notes.',
-    );
-    expect(screen.queryByText('bad gateway')).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+        'Write the new notes.',
+      );
+    });
+    expect(screen.queryByText(REFRESH_NOTICE)).toBeNull();
   });
 
-  it('walls a failed re-read after a save that landed, with Retry', async () => {
+  it('after a save whose re-read failed, "Saving…" ends under the notice, and Retry offers the version after the saved one', async () => {
+    let saved = false;
     let down = false;
+    const read = <T,>(value: () => T) => {
+      return (): Promise<T> =>
+        down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(value());
+    };
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({
-        getAgent: (name: string) =>
-          down
-            ? Promise.reject(new ApiError('bad gateway', 502))
-            : Promise.resolve(template({ name })),
+        getAgent: read(() => template({ version: saved ? 3 : 2 })),
+        listAgentVersions: read(() =>
+          saved
+            ? [version(1, false), version(2, false), version(3, true)]
+            : [version(1, false), version(2, true)],
+        ),
         saveAgentVersion: (name: string) => {
+          saved = true;
           down = true;
           return Promise.resolve(template({ name, version: 3 }));
         },
       }),
       asOwner,
     );
-    await userEvent.setup().click(await enabledSave('Save as v3'));
-    expect(await screen.findByText('bad gateway')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save as v3' })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(await enabledSave('Save as v3'));
+    expect(await screen.findByText(REFRESH_NOTICE)).toHaveTextContent('bad gateway');
+    expect(screen.queryByRole('button', { name: 'Saving…' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue('Write the notes.');
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('button', { name: 'Save as v4' })).toBeEnabled();
+    expect(screen.queryByText(REFRESH_NOTICE)).toBeNull();
+  });
+
+  it('a share whose re-read failed is said above the editor, the rail on its last read and the draft kept; Retry shows the share', async () => {
+    let shared = false;
+    let down = false;
+    const shareAgent = vi.fn(() => {
+      shared = true;
+      down = true;
+      return Promise.resolve({
+        name: 'writer',
+        visibility: 'shared' as const,
+        shared_with: '*' as const,
+      });
+    });
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          down
+            ? Promise.reject(new ApiError('bad gateway', 502))
+            : Promise.resolve(
+                template(shared ? { name, visibility: 'shared', shared_with: '*' } : { name }),
+              ),
+        shareAgent,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    await enabledSave('Save as v3');
+    await user.type(file, ' EDITED');
+    expect(screen.getByTestId('agent-sharing')).toHaveTextContent('Private');
+    await user.click(screen.getByRole('button', { name: 'Share…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Share writer' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    expect(await screen.findByText(REFRESH_NOTICE)).toHaveTextContent('bad gateway');
+    expect(screen.queryByRole('dialog', { name: 'Share writer' })).toBeNull();
+    expect(screen.getByTestId('agent-sharing')).toHaveTextContent('Private');
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('agent-sharing')).toHaveTextContent('Shared');
+    });
+    expect(screen.queryByText(REFRESH_NOTICE)).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+  });
+
+  it('a changed form holds the default it opened on through a defaults re-read that moves it, and saves no tools', async () => {
+    let moved = false;
+    const getAgentDefaults = vi.fn(() =>
+      Promise.resolve(moved ? defaults({ tools: ['docs_search', 'web_fetch'] }) : defaults()),
+    );
+    const saveAgentVersion = vi.fn((name: string) =>
+      Promise.resolve(template({ name, version: 3 })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ getAgentDefaults, saveAgentVersion }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    await enabledSave('Save as v3');
+    expect(screen.getByText(DEFAULT_TOOLS_LINE)).toBeInTheDocument();
+    await user.type(file, ' EDITED');
+    moved = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(getAgentDefaults.mock.calls.length).toBeGreaterThan(1);
+    });
+    await settleReads();
+    expect(screen.getByText(DEFAULT_TOOLS_LINE)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save as v3' }));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledWith(
+        'writer',
+        expect.objectContaining({ tools: null, instructions: 'Write the notes. EDITED' }),
+      );
+    });
+  });
+
+  it("a new agent's changed form holds the default it opened on through a defaults re-read that moves it", async () => {
+    let moved = false;
+    const getAgentDefaults = vi.fn(() =>
+      Promise.resolve(moved ? defaults({ tools: ['docs_search', 'web_fetch'] }) : defaults()),
+    );
+    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+      Promise.resolve(template({ name, version: 1 })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ create: true }} />,
+      stubClient({ getAgentDefaults, createAgent }),
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    moved = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(getAgentDefaults.mock.calls.length).toBeGreaterThan(1);
+    });
+    await settleReads();
+    expect(screen.getByText(DEFAULT_TOOLS_LINE)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    await waitFor(() => {
+      expect(createAgent).toHaveBeenCalledWith('planner', expect.objectContaining({ tools: null }));
+    });
   });
 
   it('an unchanged form follows the copy a re-read the page did not ask for brings', async () => {
@@ -1182,6 +1313,75 @@ describe('the editor through a re-read', () => {
     expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
       'Write the new notes.',
     );
+  });
+
+  it('Reload reopens the form with focus on Save', async () => {
+    let newer = false;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            newer ? template({ name, instructions: 'Write the new notes.' }) : template({ name }),
+          ),
+        saveAgentVersion: () =>
+          Promise.reject(new ApiConflictError('agent writer has a newer version 3')),
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await user.click(await enabledSave('Save as v3'));
+    const alert = await screen.findByRole('alert');
+    newer = true;
+    within(alert).getByRole('button', { name: 'Reload' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+        'Write the new notes.',
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Save as v3' })).toHaveFocus();
+  });
+
+  it('a rollback closes its confirm, waits for the copy, and reopens the form with focus on Save', async () => {
+    const rolledBack = template({ version: 1, instructions: 'Write the first notes.' });
+    const rollbackAgent = vi.fn(() => Promise.resolve(rolledBack));
+    let release: ((value: AgentTemplate) => void) | undefined;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          rollbackAgent.mock.calls.length > 0
+            ? new Promise<AgentTemplate>((resolve) => {
+                release = resolve;
+              })
+            : Promise.resolve(template({ name })),
+        listAgentVersions: () => Promise.resolve([version(1, false), version(2, true)]),
+        rollbackAgent,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await screen.findAllByTestId('agent-version');
+    await user.click(screen.getByRole('button', { name: 'Roll back to v1…' }));
+    const confirm = screen.getByRole('dialog', { name: 'Roll back writer to v1?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Roll back' }));
+    expect(await screen.findByTestId('agent-editor-loading')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await waitFor(() => {
+      expect(release).toBeDefined();
+    });
+    act(() => {
+      release?.(rolledBack);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+        'Write the first notes.',
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Save as v3' })).toHaveFocus();
   });
 });
 

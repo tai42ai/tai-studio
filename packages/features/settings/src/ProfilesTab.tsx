@@ -16,17 +16,17 @@
  * version-history READ views available.
  *
  * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
- * of a read on screen is said above the content, the draft kept. Every server-supplied
+ * of a read on screen is said above the screen's content, the draft kept. Every server-supplied
  * string renders as escaped React text.
  */
 import {
   errorMessage,
   ErrorState,
-  FailedRefreshNotice,
   isFullProjection,
   Spinner,
   useApi,
   useCapabilities,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -68,6 +68,8 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
     queryFn: ({ signal }) => api.getSettingsSchema(signal),
     enabled: canManage,
   });
+  useRegisterRefreshableRead(listQuery);
+  useRegisterRefreshableRead(schemaQuery);
 
   const [open, setOpen] = useState<OpenDialog | null>(null);
   const close = (): void => {
@@ -106,7 +108,6 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
 
   return (
     <div style={stackStyle}>
-      <FailedRefreshNotice reads={[listQuery, schemaQuery]} />
       <ProfilesTable
         profiles={profiles}
         canManage={canManage}

@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
-import { GuardedTabs } from '@tai42/studio-sdk';
+import { FailedRefreshBoundary, GuardedTabs } from '@tai42/studio-sdk';
 import {
   failureWithRoll,
   reportHeading,
@@ -7,7 +7,7 @@ import {
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
 import { focusManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -172,9 +172,12 @@ describe('EnvironmentTab reads', () => {
     const getSettingsSchema = vi.fn(() =>
       down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(schemaFixture()),
     );
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
-      client: stubClient({ getEnvConfig, getSettingsSchema }),
-    });
+    renderWithProviders(
+      <FailedRefreshBoundary>
+        <EnvironmentTab readOnly={false} />
+      </FailedRefreshBoundary>,
+      { client: stubClient({ getEnvConfig, getSettingsSchema }) },
+    );
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Value of variable FOO'), 'x');
     down = true;
@@ -199,13 +202,18 @@ describe('EnvironmentTab reads', () => {
       down = true;
       return saved();
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
-      client: stubClient({
-        getEnvConfig,
-        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
-        setEnvConfig,
-      }),
-    });
+    renderWithProviders(
+      <FailedRefreshBoundary>
+        <EnvironmentTab readOnly={false} />
+      </FailedRefreshBoundary>,
+      {
+        client: stubClient({
+          getEnvConfig,
+          getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+          setEnvConfig,
+        }),
+      },
+    );
     const user = userEvent.setup();
     await screen.findByLabelText('Value of variable FOO');
     await user.click(screen.getByRole('button', { name: 'Add variable' }));
@@ -221,6 +229,61 @@ describe('EnvironmentTab reads', () => {
       expect(screen.queryByText(/^Could not refresh/)).toBeNull();
     });
     expect(screen.getByLabelText('Value of variable NEWKEY')).toHaveValue('v');
+    await user.click(screen.getByRole('button', { name: 'Remove variable NEWKEY' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(setEnvConfig).toHaveBeenLastCalledWith({
+        env: { FOO: 'bar', NEWKEY: '' },
+        secret_keys: [],
+      });
+    });
+  });
+
+  it('holds Save while the re-read after a save is in flight, so a Remove made once it lands is posted', async () => {
+    let stored: Record<string, string> = { FOO: 'bar' };
+    let release: (() => void) | undefined;
+    let held = false;
+    const getEnvConfig = vi.fn(() => {
+      const copy = { env: { ...stored }, secret_keys: [], deployment_keys: [] };
+      if (!held) return Promise.resolve(copy);
+      return new Promise<typeof copy>((resolve) => {
+        release = () => {
+          held = false;
+          resolve(copy);
+        };
+      });
+    });
+    // The server merges `env`: a key posted as '' is deleted, an omitted key is kept.
+    const setEnvConfig = vi.fn((body: { env: Record<string, string> }) => {
+      const next = { ...stored, ...body.env };
+      stored = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== ''));
+      held = true;
+      return saved();
+    });
+    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig,
+        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+        setEnvConfig,
+      }),
+    });
+    const user = userEvent.setup();
+    await screen.findByLabelText('Value of variable FOO');
+    await user.click(screen.getByRole('button', { name: 'Add variable' }));
+    // Fill the value before the name — typing the key renames the value input's label.
+    await user.type(screen.getByLabelText('Value of new variable 2'), 'v');
+    await user.type(screen.getByLabelText('Name of new variable 2'), 'NEWKEY');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(release).toBeDefined();
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    act(() => {
+      release?.();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
     await user.click(screen.getByRole('button', { name: 'Remove variable NEWKEY' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {

@@ -1098,12 +1098,13 @@ export const EyeIcon: IconComponent;
 export const EyeOffIcon: IconComponent;
 
 // @public (undocumented)
-export function FailedRefreshNotice(input: FailedRefreshNoticeProps): ReactNode;
+export function FailedRefreshBoundary(input: FailedRefreshBoundaryProps): ReactNode;
 
 // @public (undocumented)
-export interface FailedRefreshNoticeProps {
+export interface FailedRefreshBoundaryProps {
     // (undocumented)
-    readonly reads: readonly RefreshableRead[];
+    readonly children: ReactNode;
+    readonly reads?: readonly RefreshableRead[];
 }
 
 // @public (undocumented)
@@ -3792,6 +3793,9 @@ export function useFieldControl(): FieldControlProps;
 export function useFillViewport(): void;
 
 // @public
+export function useFollowCopy<T>(copy: T, holds: (taken: T) => boolean, take: (copy: T) => void): T;
+
+// @public
 export function useHolderHref(): (holder: ReferenceHolder) => HolderHref | null;
 
 // @public (undocumented)
@@ -3829,6 +3833,9 @@ export function useProseScrollRegions(labels?: ProseScrollLabels): RefCallback<H
 
 // @public
 export function useRegisterDirty(dirty: boolean): void;
+
+// @public
+export function useRegisterRefreshableRead(read: RefreshableRead): void;
 
 // @public
 export function useReloadToolDisplayNames(): () => void;

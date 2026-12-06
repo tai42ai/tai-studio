@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
-import { GuardedTabs } from '@tai42/studio-sdk';
+import { FailedRefreshBoundary, GuardedTabs } from '@tai42/studio-sdk';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,6 +12,7 @@ import {
   refocusWindow,
   renderWithProviders,
   scopedProjection,
+  settleReads,
 } from './test-utils';
 
 // -- fixtures ----------------------------------------------------------------
@@ -127,14 +128,19 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
       down = true;
       return Promise.resolve({ ok: true as const, version: 2 });
     });
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
-      client: stubClient({
-        listSettingsProfiles: vi.fn(read(profilesFixture)),
-        getSettingsProfile: vi.fn(read(() => stored)),
-        putSettingsProfile,
-      }),
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <FailedRefreshBoundary>
+        <ProfilesTab readOnly={false} />
+      </FailedRefreshBoundary>,
+      {
+        client: stubClient({
+          listSettingsProfiles: vi.fn(read(profilesFixture)),
+          getSettingsProfile: vi.fn(read(() => stored)),
+          putSettingsProfile,
+        }),
+        projection: fullProjection(),
+      },
+    );
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Edit profile prod' }));
     await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
@@ -156,7 +162,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
     expect(within(dialog).getByRole('button', { name: 'Save profile' })).toBeEnabled();
   });
 
-  it('takes the saved body into an edit form reopened while the re-read after a save is in flight', async () => {
+  it('holds "Save profile" in an edit form reopened while the re-read after a save is in flight, then takes the saved body', async () => {
     let stored = prodBody();
     let release: () => void = () => undefined;
     let held = false;
@@ -189,12 +195,83 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Edit profile prod' }));
     expect(await screen.findByLabelText('Value of variable PLAIN')).toHaveValue('hello');
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
     act(() => {
       release();
     });
     await waitFor(() => {
       expect(screen.getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
     });
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
+  });
+
+  it('keeps what is typed in an edit form through a re-read that brings a newer profile', async () => {
+    let stored = prodBody();
+    const getSettingsProfile = vi.fn(() => Promise.resolve(stored));
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({ getSettingsProfile }),
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit profile prod' }));
+    await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
+    const dialog = screen.getByRole('dialog');
+    stored = { ...stored, description: 'Changed elsewhere' };
+    refocusWindow();
+    await waitFor(() => {
+      expect(getSettingsProfile.mock.calls.length).toBeGreaterThan(1);
+    });
+    await settleReads();
+    expect(within(dialog).getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
+    expect(within(dialog).getByLabelText('Profile description')).toHaveValue('Production settings');
+  });
+
+  it('keeps what is typed in an edit form reopened while the re-read after a save is in flight', async () => {
+    let stored: { description: string; env: Record<string, string>; secret_keys: string[] } = {
+      description: 'Production settings',
+      env: { PLAIN: 'hello', OTHER: 'one' },
+      secret_keys: [],
+    };
+    let release: () => void = () => undefined;
+    let held = false;
+    const getSettingsProfile = vi.fn(() => {
+      const body = stored;
+      if (!held) return Promise.resolve(body);
+      return new Promise<typeof body>((resolve) => {
+        release = () => {
+          resolve(body);
+        };
+      });
+    });
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        getSettingsProfile,
+        putSettingsProfile: vi.fn((_name: string, body: typeof stored) => {
+          stored = body;
+          held = true;
+          return Promise.resolve({ ok: true as const, version: 2 });
+        }),
+      }),
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit profile prod' }));
+    await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await user.click(screen.getByRole('button', { name: 'Edit profile prod' }));
+    await user.type(await screen.findByLabelText('Value of variable OTHER'), '-typed');
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    act(() => {
+      release();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
+    });
+    expect(screen.getByLabelText('Value of variable OTHER')).toHaveValue('one-typed');
+    expect(screen.getByLabelText('Value of variable PLAIN')).toHaveValue('hello');
   });
 
   it('walls a failed opening read of the profile with Retry', async () => {

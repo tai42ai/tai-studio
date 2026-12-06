@@ -93,6 +93,7 @@ export {
   useCapabilities,
   useExecutionKeyBinding,
 } from './hooks/useCapabilities';
+export { useFollowCopy } from './hooks/useFollowCopy';
 export type {
   InteractionsStreamOptions,
   InteractionsStreamState,

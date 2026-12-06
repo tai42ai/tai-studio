@@ -27,8 +27,9 @@
  * stopped roll says where and why).
  *
  * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
- * of a read on screen is said above the content, the draft kept, and Save waits until a
- * re-read lands. Read-only config mode disables every control.
+ * of a read on screen is said above the screen's content, the draft kept. Save waits while
+ * the copy is being read again or its last re-read failed. Read-only config mode disables
+ * every control.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -37,17 +38,18 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  FailedRefreshNotice,
   FleetOutcomeReport,
   Spinner,
   useApi,
+  useFollowCopy,
   useRegisterDirty,
+  useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { type EnvVarRow, EnvVarRows, useEnvVarRows, useReseedOnMove } from './env-var-rows';
+import { type EnvVarRow, EnvVarRows, useEnvVarRows } from './env-var-rows';
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { ownedSecretMap, SECRET_MARKS_ENV_VAR } from './settings-secrets';
 
@@ -159,7 +161,7 @@ function EnvSaveFooter({
 }
 
 interface EditorProps {
-  /** The reads the editor's copy comes from; a failed re-read of one holds Save. */
+  /** The reads the editor's copy comes from; Save waits while one is read again or its last re-read failed. */
   readonly reads: readonly UseQueryResult[];
   readonly initialEnv: Record<string, string>;
   readonly initialSecretKeys: readonly string[];
@@ -188,9 +190,13 @@ function EnvironmentEditor({
   // so a remount keyed on it tears the editor down the instant its own Save lands,
   // dropping the keyboard caret from the Save button onto `document.body`
   // (WCAG 2.4.3) and deleting the fleet report the save just produced.
-  useReseedOnMove({ env: initialEnv, secret_keys: initialSecretKeys }, () => {
-    editor.reseed({ env: initialEnv, secretKeys: initialSecretKeys });
-  });
+  useFollowCopy(
+    { env: initialEnv, secretKeys: initialSecretKeys },
+    () => false,
+    (copy) => {
+      editor.reseed(copy);
+    },
+  );
 
   const mutation = useMutation({
     mutationFn: (body: EnvSave) => api.setEnvConfig(body),
@@ -200,9 +206,9 @@ function EnvironmentEditor({
   });
 
   const isValid = !editor.hasBlankKey && !editor.hasDuplicateKey;
-  // The body diffs the rows against the copy read; over a copy whose re-read failed, a
-  // removed key may be missing from it and so never posted as ''.
-  const rereadFailed = reads.some((read) => read.isRefetchError);
+  // The body diffs the rows against the copy read; over a copy being read again or whose
+  // re-read failed, a removed key may be missing from it and so never posted as ''.
+  const copyUnsettled = reads.some((read) => read.isFetching || read.isRefetchError);
 
   // Report to the enclosing tab guard whenever the editable state has diverged from
   // the server baseline, so a tab switch / navigation / unload confirms before the
@@ -235,7 +241,6 @@ function EnvironmentEditor({
 
   return (
     <Card>
-      <FailedRefreshNotice reads={reads} />
       <div style={headerStyle}>
         <h3 style={headingStyle}>Environment variables</h3>
         {readOnly ? null : (
@@ -300,7 +305,7 @@ function EnvironmentEditor({
 
       <EnvSaveFooter
         readOnly={readOnly}
-        disabled={!isValid || mutation.isPending || rereadFailed}
+        disabled={!isValid || mutation.isPending || copyUnsettled}
         pending={mutation.isPending}
         onSave={onSave}
       />
@@ -323,6 +328,8 @@ export function EnvironmentTab({ readOnly }: EnvironmentTabProps): ReactNode {
     queryKey: settingsSchemaKey,
     queryFn: ({ signal }) => api.getSettingsSchema(signal),
   });
+  useRegisterRefreshableRead(envQuery);
+  useRegisterRefreshableRead(schemaQuery);
 
   for (const query of [envQuery, schemaQuery]) {
     if (query.isLoadingError) {

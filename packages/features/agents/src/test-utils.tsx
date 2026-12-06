@@ -250,6 +250,17 @@ export function refocusWindow(): void {
   });
 }
 
+/**
+ * Let a re-read whose stub already answered reach the screen: one macrotask for its promise
+ * chain to land in the cache, one for the cache's notification to render.
+ */
+export async function settleReads(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 /** Every agents-explorer entry name, in list order. */
 export async function findAgentNames(): Promise<string[]> {
   const names = await screen.findAllByTestId('agent-name');

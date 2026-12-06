@@ -104,6 +104,17 @@ export function refocusWindow(): void {
   });
 }
 
+/**
+ * Let a re-read whose stub already answered reach the screen: one macrotask for its promise
+ * chain to land in the cache, one for the cache's notification to render.
+ */
+export async function settleReads(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 /** A total (admin) projection: every surface reachable. */
 export function fullProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return { ...baseProjection, admin: true, ...overrides };

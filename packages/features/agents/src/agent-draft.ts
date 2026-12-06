@@ -32,8 +32,8 @@ export interface AgentDraft {
   readonly image: string;
   readonly skills: readonly AgentTemplateSkill[];
   readonly tools: AgentTemplateTools;
-  /** The copy stores no `tools` (or is new): `tools` is the deployment default it follows while unchanged. */
-  readonly followsDefaultTools: boolean;
+  /** The deployment default this copy follows while its tools are unchanged; `null` where the copy pins its tools. */
+  readonly defaultTools: AgentTemplateTools | null;
   readonly network: AgentNetworkTier | null;
   readonly keepRunning: boolean;
   readonly kindSettings: Readonly<Record<string, unknown>>;
@@ -51,7 +51,7 @@ export function newAgentDraft(defaults: AgentDefaults): AgentDraft {
     image: '',
     skills: [],
     tools: defaults.tools,
-    followsDefaultTools: true,
+    defaultTools: defaults.tools,
     network: null,
     keepRunning: false,
     kindSettings: {},
@@ -72,7 +72,7 @@ export function templateDraft(template: AgentTemplate, defaults: AgentDefaults):
     image: template.environment?.image ?? '',
     skills: template.skills,
     tools: template.tools ?? defaults.tools,
-    followsDefaultTools: template.tools === null,
+    defaultTools: template.tools === null ? defaults.tools : null,
     network: template.network,
     keepRunning: template.keep_running,
     kindSettings: template.kind_settings,
@@ -84,8 +84,12 @@ export function sameTools(a: AgentTemplateTools, b: AgentTemplateTools): boolean
   return a.length === b.length && a.every((entry, index) => entry === b[index]);
 }
 
+/** The draft's tools are the default it follows, so a save stores none. */
+export function keepsDefaultTools(draft: AgentDraft): boolean {
+  return draft.defaultTools !== null && sameTools(draft.tools, draft.defaultTools);
+}
+
 export interface BodyContext {
-  readonly defaults: AgentDefaults;
   /** The chosen kind, where it is installed. */
   readonly kind: AgentKind | undefined;
 }
@@ -104,7 +108,6 @@ export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplat
   const anyPackage = apt.length + pip.length + npm.length > 0;
   const image =
     allowsCustomImage(context.kind) && draft.image.trim() !== '' ? draft.image.trim() : null;
-  const keepDefault = draft.followsDefaultTools && sameTools(draft.tools, context.defaults.tools);
   return {
     kind: draft.kind,
     instructions: draft.instructions,
@@ -113,7 +116,11 @@ export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplat
       packages: anyPackage ? { apt: [...apt], pip: [...pip], npm: [...npm] } : null,
     },
     skills: draft.skills.map((skill) => ({ ...skill })),
-    tools: keepDefault ? null : typeof draft.tools === 'string' ? draft.tools : [...draft.tools],
+    tools: keepsDefaultTools(draft)
+      ? null
+      : typeof draft.tools === 'string'
+        ? draft.tools
+        : [...draft.tools],
     network: draft.network,
     keep_running: draft.keepRunning,
     kind_settings: { ...draft.kindSettings },

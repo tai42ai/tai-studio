@@ -4,14 +4,14 @@
  * rail with its *Versions* and *Sharing*. The owner's acts — Save, Roll back, Share… and the
  * header's Delete — are offered to the template's owner once it is read; any other session
  * reads the template only. The page waits for the reads the form opens on — the template,
- * its history and the deployment's defaults — and walls a failed one with Retry. A re-read
- * of the template or its history, asked for or not, that lands refreshes the rail, the
- * sharing and the next version number, and the form while its draft is unchanged; a changed
- * draft holds through it. A save re-reads the template and its history before it reads as
- * landed; a rollback or a reload drops the draft and reopens the form on the copy read,
- * waiting for it as for an opening read; a re-read the page asked for that failed walls
- * the editor with Retry. A new agent's save opens its own page, and a delete that lands
- * closes the form and returns to the explorer.
+ * its history and the deployment's defaults — and walls a failed opening read with Retry. A
+ * re-read of them, asked for or not, that lands refreshes the rail, the sharing, the next
+ * version number and an unchanged draft; a changed draft holds through it. One that fails is
+ * said above the editor with Retry, the form kept on its last copy. A save re-reads the
+ * template and its history before it reads as landed; a rollback or a reload drops the draft
+ * and reopens the form on the copy read, waiting for it as for an opening read, with focus
+ * on Save. A new agent's save opens its own page, and a delete that lands closes the form and
+ * returns to the explorer.
  */
 import type { AgentDefaults } from '@tai42/api-client';
 import {
@@ -20,12 +20,14 @@ import {
   DirtyGuardBoundary,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   ownsRecord,
   PageHeader,
   Skeleton,
   Stack,
   useAppNavigate,
   useCapabilities,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -64,7 +66,6 @@ function NewAgentEditor({ defaults }: { readonly defaults: AgentDefaults }): Rea
       isNew
       readOnly={false}
       newestVersion={0}
-      defaults={defaults}
       onSaved={(template) => {
         queryClient.setQueryData(agentTemplateKey(template.name), template);
         void queryClient.invalidateQueries({ queryKey: agentsListKey });
@@ -87,23 +88,19 @@ function ExistingAgentEditor({
   const queryClient = useQueryClient();
   const template = useAgentTemplate(name);
   const versions = useAgentVersions(name);
+  useRegisterRefreshableRead(template);
+  useRegisterRefreshableRead(versions);
   // Each reopening of the form after the person dropped the draft: a rollback, Reload.
   const [revision, setRevision] = useState(0);
   const [reopening, setReopening] = useState(false);
-  const [rereadFailure, setRereadFailure] = useState<unknown>(null);
-  // The re-read the page asks for after a write or a reload, settled before its caller goes on.
+  // The re-read the page asks for after a write or a reload, settled before its caller goes
+  // on; a failed one is the boundary's to say.
   const reread = async (): Promise<void> => {
     void queryClient.invalidateQueries({ queryKey: agentsListKey });
-    try {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: agentTemplateKey(name) }, { throwOnError: true }),
-        queryClient.invalidateQueries({ queryKey: agentVersionsKey(name) }, { throwOnError: true }),
-      ]);
-    } catch (error: unknown) {
-      setRereadFailure(error);
-      return;
-    }
-    setRereadFailure(null);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: agentTemplateKey(name) }),
+      queryClient.invalidateQueries({ queryKey: agentVersionsKey(name) }),
+    ]);
   };
   const reopen = async (): Promise<void> => {
     setReopening(true);
@@ -119,9 +116,6 @@ function ExistingAgentEditor({
   if (template.data === undefined || versions.data === undefined || reopening) {
     return <EditorLoading />;
   }
-  if (rereadFailure !== null) {
-    return <ErrorState message={errorMessage(rereadFailure)} onRetry={() => void reopen()} />;
-  }
   const newestVersion = Math.max(0, ...versions.data.map((version) => version.version));
   return (
     <AgentEditorForm
@@ -130,7 +124,7 @@ function ExistingAgentEditor({
       isNew={false}
       readOnly={!isOwner}
       newestVersion={newestVersion}
-      defaults={defaults}
+      reopened={revision > 0}
       onSaved={reread}
       onReload={() => void reopen()}
       rail={
@@ -195,7 +189,7 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
             ) : undefined
           }
         />
-        {body}
+        <FailedRefreshBoundary reads={[defaults]}>{body}</FailedRefreshBoundary>
       </Stack>
       {deleting && name !== null ? (
         <DeleteAgentDialog
