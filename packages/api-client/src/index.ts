@@ -5,8 +5,32 @@
  * validated and every failure throws. No caching of its own — server state
  * lives in TanStack Query in the feature packages.
  */
-export type { AgentListing, AgentSummary } from './agents';
-export { agentList, agentSummary } from './agents';
+export type {
+  AgentDefaults,
+  AgentKind,
+  AgentKindListing,
+  AgentListing,
+  AgentNetworkTier,
+  AgentSummary,
+  AgentTemplate,
+  AgentTemplateBody,
+  AgentTemplateDeleted,
+  AgentTemplateSkill,
+  AgentTemplateTools,
+  AgentTemplateVersion,
+} from './agents';
+export {
+  agentDefaults,
+  agentKind,
+  agentKindList,
+  agentList,
+  agentSummary,
+  agentTemplate,
+  agentTemplateBody,
+  agentTemplateDeleted,
+  agentTemplateVersion,
+  agentTemplateVersionList,
+} from './agents';
 export type {
   AddUrlToScopeBody,
   ApiClient,
@@ -152,6 +176,7 @@ export type {
   ConversationThreadsPage,
   ConversationTranscriptPage,
   CountdownWording,
+  CountedLimit,
   DashboardMetrics,
   DisconnectResult,
   DisplayBlock,
@@ -242,6 +267,7 @@ export type {
   MemberPrincipalState,
   MemberRow,
   MeProjection,
+  MyLimits,
   Notification,
   Notifications,
   OAuthCompleteResult,
@@ -296,6 +322,7 @@ export type {
   RunSpanOutline,
   RunTrace,
   RunTraceOutline,
+  SandboxInfo,
   ScheduleCreate,
   ScheduleListRow,
   ScheduleRecord,
@@ -304,7 +331,8 @@ export type {
   SettingsSchema,
   SetupBody,
   SetupResult,
-  SharedRecordView,
+  ShareAudience,
+  SharedRecord,
   SpanKind,
   StartConnectResult,
   StateAttach,

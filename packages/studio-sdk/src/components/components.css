@@ -141,6 +141,8 @@
   .tai-btn:focus-visible,
   .tai-icon-btn:focus-visible,
   .tai-link:focus-visible,
+  .tai-link-button:focus-visible,
+  .tai-form-page-nav-link:focus-visible,
   .tai-input:focus-visible,
   .tai-textarea:focus-visible,
   .tai-select-trigger:focus-visible,
@@ -331,6 +333,30 @@
 
   .tai-link:hover {
     color: var(--tai-color-accent-hover);
+  }
+
+  /* A button drawn as a link: the link's ink on no button chrome. */
+  .tai-link-button {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tai-link-button:hover:not(:disabled) {
+    text-decoration-thickness: 2px;
+  }
+
+  .tai-link-button:disabled {
+    color: var(--tai-color-text-disabled);
+    cursor: not-allowed;
+  }
+
+  /* A link whose act removes or withdraws something. */
+  .tai-link-danger,
+  .tai-link-danger:hover {
+    color: var(--tai-color-err-text);
   }
 
   /* -- Holder list ----------------------------------------------------------
@@ -1498,6 +1524,11 @@
     margin-top: var(--tai-space-5);
   }
 
+  /* An action held at the row's start, away from the confirm. */
+  .tai-dialog-actions-start {
+    margin-inline-end: auto;
+  }
+
   /* A side-anchored, full-height modal panel, published for a host to mount and
      drive itself. Radix Dialog supplies the trap, the scroll lock, Esc, the
      inert background, and focus return. */
@@ -2227,6 +2258,61 @@
     min-width: 0;
   }
 
+  /* -- Sectioned form page ---------------------------------------------------------
+     A full-page editor: a sticky section nav, the form, and an optional rail. */
+  .tai-form-page {
+    display: grid;
+    grid-template-columns: 184px minmax(0, 1fr) 280px;
+    gap: var(--tai-space-6);
+    align-items: start;
+  }
+
+  .tai-form-page[data-rail='none'] {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+
+  .tai-form-page-nav {
+    position: sticky;
+    top: var(--tai-space-4);
+  }
+
+  .tai-form-page-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--tai-space-1);
+  }
+
+  .tai-form-page-nav-link {
+    display: block;
+    padding: var(--tai-space-1) var(--tai-space-2);
+    border-radius: var(--tai-radius-sm);
+    color: var(--tai-color-text-muted);
+    text-decoration: none;
+  }
+
+  .tai-form-page-nav-link:hover {
+    color: var(--tai-color-text);
+    background: var(--tai-color-surface);
+  }
+
+  .tai-form-page-body,
+  .tai-form-page-rail {
+    min-width: 0;
+  }
+
+  .tai-form-page-body > section {
+    scroll-margin-top: var(--tai-space-4);
+  }
+
+  .tai-form-page-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tai-space-4);
+  }
+
   /* -- Explorer ---------------------------------------------------------------------
      The shared current-directory explorer: controls row, breadcrumb, tag chips,
      then the folder/item body. Vertical rhythm only — the body carries its own
@@ -2384,6 +2470,20 @@
 
     .tai-split {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tai-form-page,
+    .tai-form-page[data-rail='none'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tai-form-page-nav {
+      position: static;
+    }
+
+    .tai-form-page-nav ul {
+      flex-direction: row;
+      flex-wrap: wrap;
     }
 
     /* `data-pane='list'` hides the detail pane at every width above; here the

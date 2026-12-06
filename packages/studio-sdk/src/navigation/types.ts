@@ -23,8 +23,17 @@ import type { ConversationDeliveryStatus, ReferenceHolder, RunOutcome } from '@t
 export interface RouteSearchByToken {
   login: Record<string, never>;
   tools: { tool?: string; tags?: string[]; q?: string };
-  // `tags` and `q` filter the agents explorer, as on tools.
-  agents: { tags?: string[]; q?: string };
+  // `agent` opens one agent template's editor page and `create` the editor of a new one;
+  // `kind` and `visibility` filter the agents explorer, and `tags` and `q` filter it as on
+  // tools.
+  agents: {
+    agent?: string;
+    create?: boolean;
+    kind?: string;
+    visibility?: 'private' | 'shared';
+    tags?: string[];
+    q?: string;
+  };
   // `preset` opens one preset; `version` marks one row of its version history;
   // `tags` and `q` filter the presets explorer, as on tools.
   presets: { preset?: string; version?: number; tags?: string[]; q?: string };

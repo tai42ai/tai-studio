@@ -1,9 +1,10 @@
 /**
- * The agents explorer's filter: the search box over the template's name (committed to `?q=` on Enter), and the tag chips over the overlay tags (kept in
- * `?tags=`).
+ * The agents explorer's filter: the kind and visibility selects (kept in `?kind=` and
+ * `?visibility=`), the search box over the template's name (committed to `?q=` on Enter),
+ * and the tag chips over the overlay tags (kept in `?tags=`).
  */
 import type { AgentSummary, ToolMetaRecord } from '@tai42/api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -12,6 +13,7 @@ import {
   agent,
   findAgentNames,
   fullProjection,
+  kind,
   renderWithProviders,
   stubClient,
 } from './test-utils';
@@ -95,5 +97,62 @@ describe('AgentsPage filter', () => {
       expect(screen.queryByRole('group', { name: 'Filter agents by tag' })).toBeNull();
     });
     expect(screen.getByRole('textbox', { name: 'Filter agents' })).toBeInTheDocument();
+  });
+});
+
+describe('AgentsPage kind and visibility filters', () => {
+  function selectsClient() {
+    return stubClient({
+      listAgents: listOf(
+        agent({ name: 'writer', kind: 'claude-code' }),
+        agent({ name: 'relay', kind: 'echo', visibility: 'shared', shared_with: '*' }),
+      ),
+      listAgentKinds: () =>
+        Promise.resolve({ items: [kind(), kind({ name: 'echo', description: '' })], total: 2 }),
+    });
+  }
+
+  it('narrows the entries to the committed kind and visibility', async () => {
+    const { unmount } = renderWithProviders(
+      <AgentsPage search={{ kind: 'echo' }} />,
+      selectsClient(),
+    );
+    expect(await findAgentNames()).toEqual(['relay']);
+    unmount();
+    renderWithProviders(<AgentsPage search={{ visibility: 'private' }} />, selectsClient());
+    expect(await findAgentNames()).toEqual(['writer']);
+  });
+
+  it('offers the installed kinds, and a pick writes ?kind= keeping the other filters', async () => {
+    const user = userEvent.setup();
+    const { navigate } = renderWithProviders(<AgentsPage search={{ q: 'r' }} />, selectsClient());
+    const filters = await screen.findByRole('group', { name: 'Filter agents' });
+    await user.click(within(filters).getByRole('combobox', { name: 'Kind' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'All kinds',
+      'claude-code',
+      'echo',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'echo' }));
+    expect(navigate).toHaveBeenCalledWith('agents', { q: 'r', kind: 'echo' });
+  });
+
+  it('a filter with no match says so and clears every filter', async () => {
+    const user = userEvent.setup();
+    const { navigate } = renderWithProviders(
+      <AgentsPage search={{ kind: 'echo', visibility: 'private' }} />,
+      selectsClient(),
+    );
+    expect(await screen.findByText('No agents match these filters.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(navigate).toHaveBeenCalledWith('agents', {});
+  });
+
+  it('a search with no match offers the same clear', async () => {
+    const user = userEvent.setup();
+    const { navigate } = renderWithProviders(<AgentsPage search={{ q: 'zzz' }} />, selectsClient());
+    expect(await screen.findByText('No agents match these filters.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(navigate).toHaveBeenCalledWith('agents', {});
   });
 });

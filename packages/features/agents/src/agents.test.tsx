@@ -33,27 +33,82 @@ describe('AgentsPage header', () => {
 });
 
 describe('AgentsPage list', () => {
-  it('lists each template with its kind and version, and no action', async () => {
+  it('lists each template with its kind, newest version and visibility, its name a link to its editor', async () => {
     const client = stubClient({
-      listAgents: listOf(agent({ name: 'writer', kind: 'claude-code', version: 3 })),
+      listAgents: listOf(
+        agent({ name: 'writer', kind: 'claude-code', version: 3 }),
+        agent({ name: 'relay', visibility: 'shared', shared_with: '*' }),
+        agent({ name: 'triad', visibility: 'shared', shared_with: ['a', 'b', 'c'] }),
+      ),
     });
     renderWithProviders(<AgentsPage search={{}} />, client);
 
-    expect(await findAgentNames()).toEqual(['writer']);
-    const row = screen.getByTestId('agent-name').closest('tr');
-    if (row === null) throw new Error('no row for writer');
+    expect(await findAgentNames()).toEqual(['writer', 'relay', 'triad']);
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
-    expect(headers).toEqual(['Name', 'Kind', 'Version']);
-    const cells = within(row).getAllByRole('cell');
-    expect(cells[1]).toHaveTextContent('claude-code');
-    expect(cells[2]).toHaveTextContent('3');
-    expect(within(row).queryByRole('button')).toBeNull();
-    expect(within(row).queryByRole('link')).toBeNull();
+    expect(headers).toEqual(['Name', 'Kind', 'Version', 'Visibility']);
+    const cellsOf = (name: string) => {
+      const row = screen.getByRole('link', { name }).closest('tr');
+      if (row === null) throw new Error(`no row for ${name}`);
+      return within(row).getAllByRole('cell');
+    };
+    expect(cellsOf('writer')[1]).toHaveTextContent('claude-code');
+    expect(cellsOf('writer')[2]).toHaveTextContent('v3');
+    expect(cellsOf('writer')[3]).toHaveTextContent('Private');
+    expect(cellsOf('relay')[3]).toHaveTextContent('Shared');
+    expect(cellsOf('triad')[3]).toHaveTextContent('Shared with 3');
+    expect(screen.getByRole('link', { name: 'writer' })).toHaveAttribute(
+      'href',
+      '/agents?agent=writer',
+    );
   });
 
-  it('shows an empty state when the list holds no template', async () => {
-    renderWithProviders(<AgentsPage search={{}} />, stubClient({ listAgents: listOf() }));
-    expect(await screen.findByText('No agents registered')).toBeInTheDocument();
+  it('a click on a row opens that agent in its editor', async () => {
+    const { navigate } = renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({ listAgents: listOf(agent({ name: 'writer' })) }),
+    );
+    await findAgentNames();
+    const row = screen.getByRole('link', { name: 'writer' }).closest('tr');
+    if (row === null) throw new Error('no row for writer');
+    const kindCell = within(row).getAllByRole('cell')[1];
+    if (kindCell === undefined) throw new Error('no kind cell');
+    await userEvent.setup().click(kindCell);
+    expect(navigate).toHaveBeenCalledWith('agents', { agent: 'writer' });
+  });
+
+  it('shows the empty state with "New agent" when the list holds no template', async () => {
+    const { navigate } = renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({ listAgents: listOf() }),
+    );
+    expect(
+      await screen.findByText('No agents yet. Create one to open sessions from it.'),
+    ).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button', { name: 'New agent' });
+    // The header's action and the empty state's.
+    expect(buttons).toHaveLength(2);
+    const emptyStateAction = buttons[1];
+    if (emptyStateAction === undefined) throw new Error('no empty-state action');
+    await userEvent.setup().click(emptyStateAction);
+    expect(navigate).toHaveBeenCalledWith('agents', { create: true });
+  });
+
+  it("states the caller's templates against its limit under the title", async () => {
+    renderWithProviders(<AgentsPage search={{}} />, stubClient({ listAgents: listOf(agent()) }));
+    expect(await screen.findByText('12 of 20 agents')).toBeInTheDocument();
+  });
+
+  it('states a failed limits read in the limits line', async () => {
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listAgents: listOf(agent()),
+        getMyLimits: () => Promise.reject(new Error('limits store down')),
+      }),
+    );
+    expect(
+      await screen.findByText('Your agent limit could not be read: limits store down'),
+    ).toBeInTheDocument();
   });
 
   it('a scoped projection lists every template the server returns: the Studio filters nothing', async () => {
@@ -107,6 +162,17 @@ describe('AgentsPage folders', () => {
     expect(await findAgentNames()).toEqual(['planner']);
     await user.click(screen.getByRole('button', { name: 'Agents' }));
     expect(await findAgentNames()).toEqual(['writer']);
+  });
+
+  it('with no template draws the empty state above the folders, which keep their actions', async () => {
+    renderWithProviders(<AgentsPage search={{}} />, folderClient({ listAgents: listOf() }), {
+      projection: fullProjection(),
+    });
+
+    expect(
+      await screen.findByText('No agents yet. Create one to open sessions from it.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Delete folder Fresh' })).toBeInTheDocument();
   });
 
   it('offers the folder actions to a writer', async () => {

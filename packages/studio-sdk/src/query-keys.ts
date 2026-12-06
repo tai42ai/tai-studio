@@ -58,6 +58,12 @@ export const channelsListKey = ['channels'] as const;
 export const agentsListKey = ['agents', 'list'] as const;
 
 /**
+ * The deployment's principals (`GET /api/auth/principals`, an administrator's read): the
+ * settings feature's principals table and every share dialog's people picker.
+ */
+export const principalsKey = ['principals'] as const;
+
+/**
  * The state catalog (`GET /api/states`). The states feature owns it, and every door
  * screen that hosts the state-binding editor (a preset, a route, a hook, a schedule)
  * reads the same catalog to populate the binding's state picker — so both key the one

@@ -45,6 +45,8 @@ test('the agents screen with no agent keeps a stored folder and its actions', as
   await stubRead(page, '/api/agents', { data: { items: [], total: 0 } });
   await page.goto('/agents');
 
-  await expect(page.getByText('No agents registered', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('No agents yet. Create one to open sessions from it.', { exact: true }),
+  ).toBeVisible();
   await expectFolderWithActions(page);
 });

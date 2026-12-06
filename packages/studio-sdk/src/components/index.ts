@@ -123,6 +123,8 @@ export type {
 } from './primitives';
 export { Button, Card, EmptyState, ErrorState, Skeleton, Spinner } from './primitives';
 export { safeHttpUrl } from './primitives';
+export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from './principal-picker';
+export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
 export type { RadioGroupProps, RadioOption } from './radio-group';
 export { RadioGroup } from './radio-group';
 export type { RecycleRollSectionProps } from './recycle-roll';
@@ -146,6 +148,8 @@ export type {
 } from './searchable-select';
 export { SearchableSelect } from './searchable-select';
 export type { SearchableSelectGroup, SearchableSelectOption } from './searchable-select-model';
+export type { FormPageSection, SectionedFormPageProps } from './sectioned-form-page';
+export { SectionedFormPage } from './sectioned-form-page';
 export type {
   SelectArgs,
   SelectGroup,
@@ -169,6 +173,8 @@ export {
   MediaPlayer,
   resolveMediaSrc,
 } from './served-media';
+export type { ShareDialogProps } from './share-dialog';
+export { SHARE_NEVER_SHARED_NOTE, ShareDialog } from './share-dialog';
 export type { StepperProps, StepperStatus, StepperStep } from './stepper';
 export { Stepper } from './stepper';
 export type {

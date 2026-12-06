@@ -62,13 +62,13 @@ export function connectorsClient(t: Transport) {
     shareConnection: (id: string) =>
       req(
         buildPath(apiRoutes.post_api_connections_connection_id_share.path, { connection_id: id }),
-        s.sharedRecordView,
+        s.sharedRecord,
         { method: 'POST', body: { with: '*' } },
       ),
     unshareConnection: (id: string) =>
       req(
         buildPath(apiRoutes.post_api_connections_connection_id_unshare.path, { connection_id: id }),
-        s.sharedRecordView,
+        s.sharedRecord,
         { method: 'POST' },
       ),
     // `iss` is the redirect's issuer parameter, sent when the redirect carried one.

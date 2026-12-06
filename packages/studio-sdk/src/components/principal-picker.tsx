@@ -1,0 +1,144 @@
+/**
+ * `PrincipalPicker` — a multi-select over the deployment's principals: the chosen ones as
+ * removable chips, then an add control. It is PRESENTATIONAL: the host owns the principals
+ * read and hands it in as `query`. The add control is a searchable select over the listed
+ * principals not yet chosen, each labelled by its display name and its id. The principals
+ * list is an administrator's read; on a 403 the session may not list them, so the add
+ * control takes a typed principal id instead, with a note saying why — the server checks
+ * each id when the share is made. A failed read shows its error with Retry.
+ *
+ * SAFETY: names and ids are server-supplied, rendered as escaped text.
+ */
+import { type ReactNode, useMemo } from 'react';
+
+import { errorMessage, isForbiddenError } from '../errors';
+import { CloseIcon } from './icons';
+import type { ListReadFlags } from './named-list-picker';
+import { ErrorState } from './primitives';
+import { SearchableSelect } from './searchable-select';
+import { TagsInput } from './tags';
+
+/** One principal as the picker offers it. */
+export interface PrincipalOption {
+  readonly user_id: string;
+  readonly display_name: string;
+}
+
+/** The subset of the principals read this picker reads; a TanStack query result satisfies it. */
+export interface PrincipalListQuery extends ListReadFlags {
+  readonly data: readonly PrincipalOption[] | undefined;
+}
+
+export interface PrincipalPickerProps {
+  readonly query: PrincipalListQuery;
+  /** The chosen principal ids. */
+  readonly value: readonly string[];
+  readonly onChange: (next: string[]) => void;
+  readonly disabled?: boolean;
+}
+
+/** The sentence under the typed entry: why there is no list, and what the share checks. */
+export const PRINCIPALS_REFUSED_NOTE =
+  "This session cannot list people, so type each person's id. Sharing checks that the deployment knows it.";
+
+const MUTED_LINE = { margin: 0, color: 'var(--tai-color-text-muted)' } as const;
+
+function ChosenChips({
+  value,
+  nameById,
+  onChange,
+  disabled,
+}: {
+  readonly value: readonly string[];
+  readonly nameById: ReadonlyMap<string, string>;
+  readonly onChange: (next: string[]) => void;
+  readonly disabled: boolean;
+}): ReactNode {
+  if (value.length === 0) return null;
+  return (
+    <div className="tai-row" role="list" aria-label="People to share with">
+      {value.map((id) => {
+        const name = nameById.get(id);
+        return (
+          <span key={id} role="listitem" className="tai-chip tai-chip-static">
+            <span className={name === undefined ? 'tai-mono' : undefined}>{name ?? id}</span>
+            <button
+              type="button"
+              className="tai-icon-btn"
+              aria-label={`Remove ${name ?? id}`}
+              disabled={disabled}
+              onClick={() => {
+                onChange(value.filter((other) => other !== id));
+              }}
+            >
+              <CloseIcon />
+            </button>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PrincipalPicker({
+  query,
+  value,
+  onChange,
+  disabled = false,
+}: PrincipalPickerProps): ReactNode {
+  const listed = query.data;
+  const nameById = useMemo(
+    () => new Map((listed ?? []).map((principal) => [principal.user_id, principal.display_name])),
+    [listed],
+  );
+  const refused = query.isError && isForbiddenError(query.error);
+
+  if (refused) {
+    return (
+      <div className="tai-stack tai-stack-2">
+        <TagsInput
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          aria-label="Person id"
+          itemNoun="person"
+        />
+        <p role="status" style={MUTED_LINE}>
+          {PRINCIPALS_REFUSED_NOTE}
+        </p>
+      </div>
+    );
+  }
+  if (query.isError) {
+    return (
+      <ErrorState
+        message={errorMessage(query.error)}
+        onRetry={() => {
+          query.refetch();
+        }}
+      />
+    );
+  }
+  const options = (listed ?? [])
+    .filter((principal) => !value.includes(principal.user_id))
+    .map((principal) => ({
+      value: principal.user_id,
+      label: `${principal.display_name} (${principal.user_id})`,
+    }));
+  return (
+    <div className="tai-stack tai-stack-2">
+      <ChosenChips value={value} nameById={nameById} onChange={onChange} disabled={disabled} />
+      <SearchableSelect
+        options={options}
+        value=""
+        placeholder={query.isPending ? 'Loading people…' : 'Add a person…'}
+        disabled={disabled || query.isPending}
+        onValueChange={(id) => {
+          if (!value.includes(id)) onChange([...value, id]);
+        }}
+        aria-label="Add a person"
+        searchLabel="Search people"
+      />
+    </div>
+  );
+}

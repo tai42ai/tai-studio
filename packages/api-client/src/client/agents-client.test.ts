@@ -1,11 +1,12 @@
 /**
- * Transport-level tests for `listAgents`: URL, HTTP method, the `{ data }` envelope unwrap
- * onto the template entry, a LOUD error on a 4xx `{error}` and an `ApiSchemaError` on a
- * drifting response. A fake `fetch` records each request and returns a canned body.
+ * Transport-level tests for the agents family's sub-client: each method's URL, HTTP method
+ * and body, the `{ data }` envelope unwrap onto its wire type, a LOUD error on a 4xx `{error}`
+ * and an `ApiSchemaError` on a drifting response. A fake `fetch` records each request and
+ * returns a canned body.
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { type ApiConfig, ApiError, ApiSchemaError } from '../index';
+import { type AgentTemplateBody, type ApiConfig, ApiError, ApiSchemaError } from '../index';
 import { createApiClient } from './index';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -18,6 +19,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 interface Captured {
   url: string;
   method: string;
+  body: unknown;
 }
 
 function urlString(url: RequestInfo | URL): string {
@@ -29,7 +31,12 @@ function urlString(url: RequestInfo | URL): string {
 function harness(responder: () => Response) {
   const captured: Captured[] = [];
   const fetchImpl = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
-    captured.push({ url: urlString(url), method: init?.method ?? 'GET' });
+    const raw = init?.body;
+    captured.push({
+      url: urlString(url),
+      method: init?.method ?? 'GET',
+      body: typeof raw === 'string' ? JSON.parse(raw) : undefined,
+    });
     return Promise.resolve(responder());
   });
   const config: ApiConfig = { getToken: () => 'k', fetch: fetchImpl };
@@ -85,5 +92,144 @@ describe('agents list client transport', () => {
   it('throws ApiSchemaError LOUDLY on a drifting list (total missing)', async () => {
     const { client } = harness(() => jsonResponse({ data: { items: [] } }));
     await expect(client.listAgents()).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});
+
+/** A template's active version as `GET /api/agents/{name}` answers it. */
+const TEMPLATE = {
+  name: 'planner',
+  kind: 'claude-code',
+  version: 2,
+  instructions: 'Plan the work.',
+  environment: { image: null, packages: { apt: [], pip: ['httpx'], npm: [] } },
+  skills: [{ name: 'notes.md', source: 'skills/notes.md' }],
+  tools: ['docs_*'],
+  network: null,
+  keep_running: false,
+  kind_settings: {},
+  owner: 'alice',
+  visibility: 'private',
+  shared_with: null,
+  enabled: true,
+  transferred_at: null,
+  transferred_by: null,
+};
+
+const BODY: AgentTemplateBody = {
+  kind: 'claude-code',
+  instructions: 'Plan the work.',
+  tools: ['docs_*'],
+};
+
+describe('agent template client transport', () => {
+  it('getAgent GETs the template by its encoded name', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: TEMPLATE }));
+    const out = await client.getAgent('planner');
+    expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/agents/planner' });
+    expect(out.version).toBe(2);
+    expect(out.tools).toEqual(['docs_*']);
+  });
+
+  it('createAgent POSTs the name beside the body', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: { ...TEMPLATE, version: 1 } }));
+    await client.createAgent('planner', BODY);
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/agents',
+      body: { name: 'planner', ...BODY },
+    });
+  });
+
+  it('saveAgentVersion POSTs the whole body to the versions route', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: TEMPLATE }));
+    await client.saveAgentVersion('planner', BODY);
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/agents/planner/versions',
+      body: BODY,
+    });
+  });
+
+  it('listAgentVersions GETs the history', async () => {
+    const version = {
+      version: 1,
+      body: BODY,
+      is_current: true,
+      created_at: '2026-01-01T00:00:00Z',
+      tags: ['stable'],
+    };
+    const { client, captured } = harness(() => jsonResponse({ data: [version] }));
+    const out = await client.listAgentVersions('planner');
+    expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/agents/planner/versions' });
+    expect(out[0]?.tags).toEqual(['stable']);
+  });
+
+  it('rollbackAgent POSTs the version', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: TEMPLATE }));
+    await client.rollbackAgent('planner', 1);
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/agents/planner/rollback',
+      body: { version: 1 },
+    });
+  });
+
+  it('deleteAgent DELETEs the template', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: { name: 'planner' } }));
+    expect(await client.deleteAgent('planner')).toEqual({ name: 'planner' });
+    expect(captured[0]).toMatchObject({ method: 'DELETE', url: '/api/agents/planner' });
+  });
+
+  it('surfaces the delete refusal with open sessions as a LOUD ApiError with its text', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ error: 'agent planner has 2 open sessions' }, 409),
+    );
+    await expect(client.deleteAgent('planner')).rejects.toThrow(
+      'agent planner has 2 open sessions',
+    );
+  });
+
+  it('shareAgent POSTs the audience under `with`; unshareAgent POSTs no body', async () => {
+    const shared = { name: 'planner', visibility: 'shared', shared_with: ['bob'] };
+    const { client, captured } = harness(() => jsonResponse({ data: shared }));
+    expect(await client.shareAgent('planner', ['bob'])).toEqual(shared);
+    await client.unshareAgent('planner');
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/agents/planner/share',
+      body: { with: ['bob'] },
+    });
+    expect(captured[1]).toEqual({
+      method: 'POST',
+      url: '/api/agents/planner/unshare',
+      body: undefined,
+    });
+  });
+
+  it('listAgentKinds GETs the installed kinds', async () => {
+    const kind = {
+      name: 'claude-code',
+      description: 'A coding agent.',
+      capabilities: { custom_image: true, images: false, structured_output: false },
+      kind_settings_schema: { type: 'object', properties: {} },
+      skills_path: '.claude/skills',
+      signin_connector: null,
+    };
+    const { client, captured } = harness(() => jsonResponse({ data: { items: [kind], total: 1 } }));
+    const out = await client.listAgentKinds();
+    expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/agent-kinds' });
+    expect(out.items[0]?.capabilities.custom_image).toBe(true);
+  });
+
+  it('getAgentDefaults GETs the default tools and the default agent file', async () => {
+    const defaults = { tools: 'all-readable', instructions: 'line one\nline two' };
+    const { client, captured } = harness(() => jsonResponse({ data: defaults }));
+    expect(await client.getAgentDefaults()).toEqual(defaults);
+    expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/agent-defaults' });
+  });
+
+  it('throws ApiSchemaError LOUDLY on defaults missing the instructions', async () => {
+    const { client } = harness(() => jsonResponse({ data: { tools: 'all-readable' } }));
+    await expect(client.getAgentDefaults()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });

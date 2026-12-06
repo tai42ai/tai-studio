@@ -1,4 +1,8 @@
-/** The agents list's wire types: `GET /api/agents`, the caller's agent templates. */
+/**
+ * The agents family's wire types: the caller's agent templates (`/api/agents*`), the
+ * installed agent kinds (`GET /api/agent-kinds`) and the deployment's template defaults
+ * (`GET /api/agent-defaults`).
+ */
 import type { z } from 'zod';
 
 import * as openapi from './generated/openapi-schemas';
@@ -10,3 +14,45 @@ export const agentList = openapi.agentTemplateListing;
 
 export type AgentSummary = z.infer<typeof agentSummary>;
 export type AgentListing = z.infer<typeof agentList>;
+
+/** One template's active version with its ownership fields (`GET /api/agents/{name}`). */
+export const agentTemplate = openapi.agentTemplateView;
+export type AgentTemplate = z.infer<typeof agentTemplate>;
+
+/**
+ * The fields every version of a template stores — the body a new version posts and the
+ * create posts beside its `name`. `tools` absent follows the deployment default;
+ * `network` absent is the opener's reach.
+ */
+export const agentTemplateBody = openapi.agentTemplateBody;
+export type AgentTemplateBody = z.input<typeof agentTemplateBody>;
+
+/** A template's `tools`: tool names and trailing-`*` patterns, or every tool its owner reads. */
+export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
+
+/** A network tier a template may ask for. */
+export type AgentNetworkTier = NonNullable<AgentTemplate['network']>;
+
+/** One skill a template carries: its name under the kind's skills directory and its stored file. */
+export type AgentTemplateSkill = AgentTemplate['skills'][number];
+
+/** One version of a template (`GET /api/agents/{name}/versions`). */
+export const agentTemplateVersion = openapi.agentTemplateVersionView;
+export type AgentTemplateVersion = z.infer<typeof agentTemplateVersion>;
+
+export const agentTemplateVersionList = openapi.agentTemplateVersionList;
+
+/** The delete's result (`DELETE /api/agents/{name}`). */
+export const agentTemplateDeleted = openapi.agentTemplateDeleted;
+export type AgentTemplateDeleted = z.infer<typeof agentTemplateDeleted>;
+
+/** One installed agent kind (`GET /api/agent-kinds`). */
+export const agentKind = openapi.agentKindEntry;
+export type AgentKind = z.infer<typeof agentKind>;
+
+export const agentKindList = openapi.agentKindListing;
+export type AgentKindListing = z.infer<typeof agentKindList>;
+
+/** The deployment's default tools and the default agent file's text (`GET /api/agent-defaults`). */
+export const agentDefaults = openapi.agentTemplateDefaults;
+export type AgentDefaults = z.infer<typeof agentDefaults>;

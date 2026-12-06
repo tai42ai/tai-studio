@@ -17,6 +17,7 @@ import { conversationsClient } from './conversations-client';
 import { doorsClient } from './doors-client';
 import { hooksClient } from './hooks-client';
 import { interactionsClient, interactionsStreamClient } from './interactions-client';
+import { limitsClient } from './limits-client';
 import { loginClient, logoutClient } from './login-client';
 import { manifestClient, manifestSecretEnvClient, mcpServersClient } from './manifest-client';
 import { marketplaceClient } from './marketplace-client';
@@ -27,6 +28,7 @@ import { pluginsClient } from './plugins-client';
 import { policyClient } from './policy-client';
 import { presetsClient } from './presets-client';
 import { profilesClient } from './profiles-client';
+import { sandboxClient } from './sandbox-client';
 import { schedulesClient } from './schedules-client';
 import { settingsSchemaClient } from './settings-schema-client';
 import { statesClient } from './states-client';
@@ -125,6 +127,8 @@ export function createApiClient(config: ApiConfig) {
     ...conversationsClient(t),
     ...notificationsClient(t),
     ...agentsClient(t),
+    ...limitsClient(t),
+    ...sandboxClient(t),
     ...hooksClient(t),
     ...triggerLinksClient(t),
     ...mcpConfigSchemaClient(t),

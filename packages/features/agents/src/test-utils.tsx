@@ -3,7 +3,17 @@
  * `ApiClient`. `stubClient` defaults EVERY method the `AgentsPage` touches to a benign
  * empty response, so a test overrides only what it exercises.
  */
-import type { AgentSummary, ApiClient, KindStatus, MeProjection } from '@tai42/api-client';
+import type {
+  AgentDefaults,
+  AgentKind,
+  AgentSummary,
+  AgentTemplate,
+  ApiClient,
+  KindStatus,
+  MeProjection,
+  MyLimits,
+  SandboxInfo,
+} from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
@@ -130,14 +140,102 @@ export function agent(overrides: Partial<AgentSummary> = {}): AgentSummary {
   };
 }
 
+/** The default agent file's two lines, as `GET /api/agent-defaults` serves them in these tests. */
+export const DEFAULT_AGENT_FILE = 'First default line.\nSecond default line.';
+
+export function defaults(overrides: Partial<AgentDefaults> = {}): AgentDefaults {
+  return { tools: ['docs_search'], instructions: DEFAULT_AGENT_FILE, ...overrides };
+}
+
+/** One installed kind as `GET /api/agent-kinds` lists it: no settings, no custom image. */
+export function kind(overrides: Partial<AgentKind> = {}): AgentKind {
+  return {
+    name: 'claude-code',
+    description: 'A coding agent.',
+    capabilities: { custom_image: false, images: false, structured_output: false },
+    kind_settings_schema: {},
+    skills_path: '.claude/skills',
+    signin_connector: null,
+    ...overrides,
+  };
+}
+
+/** One template's active version as `GET /api/agents/{name}` returns it. */
+export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate {
+  return {
+    name: 'writer',
+    kind: 'claude-code',
+    version: 2,
+    instructions: 'Write the notes.',
+    environment: { image: null, packages: null },
+    skills: [],
+    tools: null,
+    network: null,
+    keep_running: false,
+    kind_settings: {},
+    owner: 'u-test',
+    visibility: 'private',
+    shared_with: null,
+    enabled: true,
+    transferred_at: null,
+    transferred_by: null,
+    ...overrides,
+  };
+}
+
+export function limits(used = 12, limit = 20): MyLimits {
+  return {
+    max_open_sessions: { limit: 5, used: 0 },
+    max_agents: { limit, used },
+    max_lifetime_seconds: 86400,
+    idle_shutdown_seconds: 600,
+    network_reach: 'open',
+  };
+}
+
+export function sandbox(ceiling: 'none' | 'internal' | 'egress' = 'internal'): SandboxInfo {
+  return {
+    present: true,
+    provider: 'local',
+    module: null,
+    sessions: 0,
+    policy: { egress: ceiling, isolation: 'container', scrub_transcript: true, durable: false },
+    network_tiers: ['none', 'internal', 'egress'],
+    egress_allow_list: false,
+    prepared_environments: [],
+  };
+}
+
 /**
- * A stub client defaulting every method `AgentsPage` reads. Overrides are spread
+ * A stub client defaulting every method the agents surface reads. Overrides are spread
  * last, so a test supplies only the methods it exercises.
  */
 export function stubClient(parts: Partial<ApiClient> = {}): ApiClient {
   return {
+    // What a write's failure reads of the client: no listing refusal, no roll.
+    isMcpStartingError: () => false,
+    isMcpNotLoadedError: () => false,
+    failedReplyRoll: () => null,
     listAgents: () => Promise.resolve({ items: [], total: 0 }),
     listToolMeta: () => Promise.resolve({ folders: [], meta: [] }),
+    getMyLimits: () => Promise.resolve(limits()),
+    listAgentKinds: () => Promise.resolve({ items: [kind()], total: 1 }),
+    getAgentDefaults: () => Promise.resolve(defaults()),
+    getSandbox: () => Promise.resolve(sandbox()),
+    listStorageResources: () => Promise.resolve({ resources: [] }),
+    listTools: () => Promise.resolve(['docs_search', 'notes_write']),
+    listPrincipals: () => Promise.resolve([]),
+    getAgent: (name: string) => Promise.resolve(template({ name })),
+    listAgentVersions: () =>
+      Promise.resolve([
+        {
+          version: 2,
+          body: { kind: 'claude-code', instructions: 'Write the notes.' },
+          is_current: true,
+          created_at: '2026-01-02T00:00:00Z',
+          tags: [],
+        },
+      ]),
     ...parts,
   } as unknown as ApiClient;
 }

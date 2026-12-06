@@ -51,6 +51,7 @@ import { RunAnswer } from '@tai42/api-client';
 import type { RunOutcome } from '@tai42/api-client';
 import { ServedConstants } from '@tai42/api-client';
 import { SetStateAction } from 'react';
+import type { ShareAudience } from '@tai42/api-client';
 import { StateAttach } from '@tai42/api-client';
 import { StateBinding } from '@tai42/api-client';
 import { StateInjection } from '@tai42/api-client';
@@ -1360,6 +1361,13 @@ export interface FormPageFields {
 }
 
 // @public
+export interface FormPageSection {
+    readonly id: string;
+    // (undocumented)
+    readonly title: string;
+}
+
+// @public
 export interface FormValueUpdate {
     // (undocumented)
     readonly options: FormChoiceLists;
@@ -2259,6 +2267,40 @@ export const PresetsIcon: IconComponent;
 export function previewHolders(state: HolderPreviewState): readonly ReferenceHolder[];
 
 // @public
+export interface PrincipalListQuery extends ListReadFlags {
+    // (undocumented)
+    readonly data: readonly PrincipalOption[] | undefined;
+}
+
+// @public
+export interface PrincipalOption {
+    // (undocumented)
+    readonly display_name: string;
+    // (undocumented)
+    readonly user_id: string;
+}
+
+// @public (undocumented)
+export function PrincipalPicker(input: PrincipalPickerProps): ReactNode;
+
+// @public (undocumented)
+export interface PrincipalPickerProps {
+    // (undocumented)
+    readonly disabled?: boolean;
+    // (undocumented)
+    readonly onChange: (next: string[]) => void;
+    // (undocumented)
+    readonly query: PrincipalListQuery;
+    readonly value: readonly string[];
+}
+
+// @public
+export const PRINCIPALS_REFUSED_NOTE = "This session cannot list people, so type each person's id. Sharing checks that the deployment knows it.";
+
+// @public
+export const principalsKey: readonly ["principals"];
+
+// @public
 export function ProgressBar(input: ProgressBarProps): ReactNode;
 
 // @public (undocumented)
@@ -2491,6 +2533,10 @@ export type RouteSearch<T extends RouteToken> = RouteSearchByToken[T];
 export interface RouteSearchByToken {
     // (undocumented)
     agents: {
+        agent?: string;
+        create?: boolean;
+        kind?: string;
+        visibility?: 'private' | 'shared';
         tags?: string[];
         q?: string;
     };
@@ -2790,6 +2836,19 @@ export interface SecretRefFieldProps {
 }
 
 // @public (undocumented)
+export function SectionedFormPage(input: SectionedFormPageProps): ReactNode;
+
+// @public (undocumented)
+export interface SectionedFormPageProps {
+    readonly children: ReactNode;
+    readonly navLabel: string;
+    // (undocumented)
+    readonly rail?: ReactNode;
+    // (undocumented)
+    readonly sections: readonly FormPageSection[];
+}
+
+// @public (undocumented)
 export function Select(props: SelectArgs): JSX.Element;
 
 // @public
@@ -2875,6 +2934,29 @@ export interface SettingsTabContribution {
 export interface SettingsTabProps {
     // (undocumented)
     readonly pluginId: string;
+}
+
+// @public
+export const SHARE_NEVER_SHARED_NOTE = "Your sessions, files and connections are never shared.";
+
+// @public (undocumented)
+export function ShareDialog(input: ShareDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface ShareDialogProps {
+    readonly failure: unknown;
+    readonly isPending: boolean;
+    readonly lead?: string;
+    readonly name: string;
+    // (undocumented)
+    readonly onClose: () => void;
+    // (undocumented)
+    readonly onShare: (audience: ShareAudience) => void;
+    // (undocumented)
+    readonly onUnshare: () => void;
+    // (undocumented)
+    readonly principals: PrincipalListQuery;
+    readonly sharedWith: readonly string[] | '*' | null;
 }
 
 // @public

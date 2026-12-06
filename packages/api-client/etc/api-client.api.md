@@ -24,6 +24,52 @@ const addUrlToScopeResult: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type AgentDefaults = z.infer<typeof agentDefaults>;
+
+// @public
+export const agentDefaults: z.ZodObject<{
+    instructions: z.ZodString;
+    tools: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">]>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type AgentKind = z.infer<typeof agentKind>;
+
+// @public
+export const agentKind: z.ZodObject<{
+    capabilities: z.ZodObject<{
+        custom_image: z.ZodDefault<z.ZodBoolean>;
+        images: z.ZodDefault<z.ZodBoolean>;
+        structured_output: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>;
+    description: z.ZodString;
+    kind_settings_schema: z.ZodUnknown;
+    name: z.ZodString;
+    signin_connector: z.ZodNullable<z.ZodString>;
+    skills_path: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export const agentKindList: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        capabilities: z.ZodObject<{
+            custom_image: z.ZodDefault<z.ZodBoolean>;
+            images: z.ZodDefault<z.ZodBoolean>;
+            structured_output: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strict>;
+        description: z.ZodString;
+        kind_settings_schema: z.ZodUnknown;
+        name: z.ZodString;
+        signin_connector: z.ZodNullable<z.ZodString>;
+        skills_path: z.ZodString;
+    }, z.core.$strip>>;
+    total: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type AgentKindListing = z.infer<typeof agentKindList>;
+
+// @public (undocumented)
 export const agentList: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         enabled: z.ZodBoolean;
@@ -43,6 +89,9 @@ export const agentList: z.ZodObject<{
 // @public (undocumented)
 export type AgentListing = z.infer<typeof agentList>;
 
+// @public
+export type AgentNetworkTier = NonNullable<AgentTemplate['network']>;
+
 // @public (undocumented)
 export type AgentSummary = z.infer<typeof agentSummary>;
 
@@ -59,6 +108,156 @@ export const agentSummary: z.ZodObject<{
         shared: "shared";
     }>;
 }, z.core.$strip>;
+
+// @public (undocumented)
+export type AgentTemplate = z.infer<typeof agentTemplate>;
+
+// @public
+export const agentTemplate: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    environment: z.ZodOptional<z.ZodObject<{
+        image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>>>;
+    }, z.core.$strict>>;
+    instructions: z.ZodString;
+    keep_running: z.ZodDefault<z.ZodBoolean>;
+    kind: z.ZodString;
+    kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    name: z.ZodString;
+    network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        none: "none";
+        internal: "internal";
+        egress: "egress";
+    }>>>;
+    owner: z.ZodString;
+    shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
+    skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        source: z.ZodString;
+    }, z.core.$strict>>>;
+    tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
+    transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    transferred_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    version: z.ZodNumber;
+    visibility: z.ZodEnum<{
+        private: "private";
+        shared: "shared";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AgentTemplateBody = z.input<typeof agentTemplateBody>;
+
+// @public
+export const agentTemplateBody: z.ZodObject<{
+    environment: z.ZodOptional<z.ZodObject<{
+        image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>>>;
+    }, z.core.$strict>>;
+    instructions: z.ZodString;
+    keep_running: z.ZodDefault<z.ZodBoolean>;
+    kind: z.ZodString;
+    kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        none: "none";
+        internal: "internal";
+        egress: "egress";
+    }>>>;
+    skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        source: z.ZodString;
+    }, z.core.$strict>>>;
+    tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AgentTemplateDeleted = z.infer<typeof agentTemplateDeleted>;
+
+// @public
+export const agentTemplateDeleted: z.ZodObject<{
+    name: z.ZodString;
+}, z.core.$strip>;
+
+// @public
+export type AgentTemplateSkill = AgentTemplate['skills'][number];
+
+// @public
+export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
+
+// @public (undocumented)
+export type AgentTemplateVersion = z.infer<typeof agentTemplateVersion>;
+
+// @public
+export const agentTemplateVersion: z.ZodObject<{
+    body: z.ZodObject<{
+        environment: z.ZodOptional<z.ZodObject<{
+            image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strict>>>;
+        }, z.core.$strict>>;
+        instructions: z.ZodString;
+        keep_running: z.ZodDefault<z.ZodBoolean>;
+        kind: z.ZodString;
+        kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            none: "none";
+            internal: "internal";
+            egress: "egress";
+        }>>>;
+        skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            source: z.ZodString;
+        }, z.core.$strict>>>;
+        tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
+    }, z.core.$strict>;
+    created_at: z.ZodString;
+    is_current: z.ZodBoolean;
+    tags: z.ZodArray<z.ZodString>;
+    version: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
+    body: z.ZodObject<{
+        environment: z.ZodOptional<z.ZodObject<{
+            image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strict>>>;
+        }, z.core.$strict>>;
+        instructions: z.ZodString;
+        keep_running: z.ZodDefault<z.ZodBoolean>;
+        kind: z.ZodString;
+        kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            none: "none";
+            internal: "internal";
+            egress: "egress";
+        }>>>;
+        skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            source: z.ZodString;
+        }, z.core.$strict>>>;
+        tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
+    }, z.core.$strict>;
+    created_at: z.ZodString;
+    is_current: z.ZodBoolean;
+    tags: z.ZodArray<z.ZodString>;
+    version: z.ZodNumber;
+}, z.core.$strip>>;
 
 // @public (undocumented)
 const allToolSchemas: z.ZodRecord<z.ZodString, z.ZodObject<{
@@ -4779,6 +4978,9 @@ const countdownWording: z.ZodObject<{
     under_ten_seconds: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, z.core.$strip>;
 
+// @public
+export type CountedLimit = MyLimits['max_agents'];
+
 // @public (undocumented)
 export function createApiClient(config: ApiConfig): {
     readonly streamInteractions: (signal?: AbortSignal, lastEventId?: string) => Promise<AsyncGenerator<SseFrame, any, any>>;
@@ -5984,6 +6186,37 @@ export function createApiClient(config: ApiConfig): {
         removed: boolean;
         topic: string;
     }>;
+    readonly getSandbox: (signal?: AbortSignal) => Promise<{
+        egress_allow_list: boolean;
+        module: string | null;
+        network_tiers: ("none" | "internal" | "egress")[];
+        policy: {
+            durable: boolean;
+            egress: string;
+            isolation: string;
+            scrub_transcript: boolean;
+        };
+        prepared_environments: {
+            cache_key: string;
+            ref: string;
+        }[];
+        present: boolean;
+        provider: string | null;
+        sessions: number;
+    }>;
+    readonly getMyLimits: (signal?: AbortSignal) => Promise<{
+        idle_shutdown_seconds: number;
+        max_agents: {
+            limit: number;
+            used: number;
+        };
+        max_lifetime_seconds: number;
+        max_open_sessions: {
+            limit: number;
+            used: number;
+        };
+        network_reach: "open" | "tools-only";
+    }>;
     readonly listAgents: (signal?: AbortSignal) => Promise<{
         items: {
             enabled: boolean;
@@ -5995,6 +6228,176 @@ export function createApiClient(config: ApiConfig): {
             visibility: "private" | "shared";
         }[];
         total: number;
+    }>;
+    readonly getAgent: (name: string, signal?: AbortSignal) => Promise<{
+        enabled: boolean;
+        instructions: string;
+        keep_running: boolean;
+        kind: string;
+        kind_settings: Record<string, unknown>;
+        name: string;
+        network: "none" | "internal" | "egress" | null;
+        owner: string;
+        shared_with: string[] | "*" | null;
+        skills: {
+            name: string;
+            source: string;
+        }[];
+        tools: string[] | "all-readable" | null;
+        transferred_at: string | null;
+        transferred_by: string | null;
+        version: number;
+        visibility: "private" | "shared";
+        environment?: {
+            image: string | null;
+            packages: {
+                apt: string[];
+                npm: string[];
+                pip: string[];
+            } | null;
+        } | undefined;
+    }>;
+    readonly createAgent: (name: string, body: AgentTemplateBody) => Promise<{
+        enabled: boolean;
+        instructions: string;
+        keep_running: boolean;
+        kind: string;
+        kind_settings: Record<string, unknown>;
+        name: string;
+        network: "none" | "internal" | "egress" | null;
+        owner: string;
+        shared_with: string[] | "*" | null;
+        skills: {
+            name: string;
+            source: string;
+        }[];
+        tools: string[] | "all-readable" | null;
+        transferred_at: string | null;
+        transferred_by: string | null;
+        version: number;
+        visibility: "private" | "shared";
+        environment?: {
+            image: string | null;
+            packages: {
+                apt: string[];
+                npm: string[];
+                pip: string[];
+            } | null;
+        } | undefined;
+    }>;
+    readonly saveAgentVersion: (name: string, body: AgentTemplateBody) => Promise<{
+        enabled: boolean;
+        instructions: string;
+        keep_running: boolean;
+        kind: string;
+        kind_settings: Record<string, unknown>;
+        name: string;
+        network: "none" | "internal" | "egress" | null;
+        owner: string;
+        shared_with: string[] | "*" | null;
+        skills: {
+            name: string;
+            source: string;
+        }[];
+        tools: string[] | "all-readable" | null;
+        transferred_at: string | null;
+        transferred_by: string | null;
+        version: number;
+        visibility: "private" | "shared";
+        environment?: {
+            image: string | null;
+            packages: {
+                apt: string[];
+                npm: string[];
+                pip: string[];
+            } | null;
+        } | undefined;
+    }>;
+    readonly listAgentVersions: (name: string, signal?: AbortSignal) => Promise<{
+        body: {
+            instructions: string;
+            keep_running: boolean;
+            kind: string;
+            kind_settings: Record<string, unknown>;
+            network: "none" | "internal" | "egress" | null;
+            skills: {
+                name: string;
+                source: string;
+            }[];
+            tools: string[] | "all-readable" | null;
+            environment?: {
+                image: string | null;
+                packages: {
+                    apt: string[];
+                    npm: string[];
+                    pip: string[];
+                } | null;
+            } | undefined;
+        };
+        created_at: string;
+        is_current: boolean;
+        tags: string[];
+        version: number;
+    }[]>;
+    readonly rollbackAgent: (name: string, version: number) => Promise<{
+        enabled: boolean;
+        instructions: string;
+        keep_running: boolean;
+        kind: string;
+        kind_settings: Record<string, unknown>;
+        name: string;
+        network: "none" | "internal" | "egress" | null;
+        owner: string;
+        shared_with: string[] | "*" | null;
+        skills: {
+            name: string;
+            source: string;
+        }[];
+        tools: string[] | "all-readable" | null;
+        transferred_at: string | null;
+        transferred_by: string | null;
+        version: number;
+        visibility: "private" | "shared";
+        environment?: {
+            image: string | null;
+            packages: {
+                apt: string[];
+                npm: string[];
+                pip: string[];
+            } | null;
+        } | undefined;
+    }>;
+    readonly deleteAgent: (name: string) => Promise<{
+        name: string;
+    }>;
+    readonly shareAgent: (name: string, audience: ShareAudience) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareAgent: (name: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly listAgentKinds: (signal?: AbortSignal) => Promise<{
+        items: {
+            capabilities: {
+                custom_image: boolean;
+                images: boolean;
+                structured_output: boolean;
+            };
+            description: string;
+            kind_settings_schema: unknown;
+            name: string;
+            signin_connector: string | null;
+            skills_path: string;
+        }[];
+        total: number;
+    }>;
+    readonly getAgentDefaults: (signal?: AbortSignal) => Promise<{
+        instructions: string;
+        tools: string[] | "all-readable";
     }>;
     readonly listNotifications: (signal?: AbortSignal) => Promise<{
         notifications: {
@@ -12762,6 +13165,27 @@ export interface MetricsQuery {
 }
 
 // @public (undocumented)
+export type MyLimits = z.infer<typeof myLimits>;
+
+// @public (undocumented)
+const myLimits: z.ZodObject<{
+    idle_shutdown_seconds: z.ZodNumber;
+    max_agents: z.ZodObject<{
+        limit: z.ZodNumber;
+        used: z.ZodNumber;
+    }, z.core.$strict>;
+    max_lifetime_seconds: z.ZodNumber;
+    max_open_sessions: z.ZodObject<{
+        limit: z.ZodNumber;
+        used: z.ZodNumber;
+    }, z.core.$strict>;
+    network_reach: z.ZodEnum<{
+        open: "open";
+        "tools-only": "tools-only";
+    }>;
+}, z.core.$strict>;
+
+// @public (undocumented)
 const notification: z.ZodObject<{
     about: z.ZodDefault<z.ZodUnion<readonly [z.ZodObject<{
         kind: z.ZodString;
@@ -14983,6 +15407,33 @@ const runTraceOutline: z.ZodObject<{
     traceId: z.ZodString;
 }, z.core.$strip>;
 
+// @public (undocumented)
+export type SandboxInfo = z.infer<typeof sandboxInfo>;
+
+// @public
+const sandboxInfo: z.ZodObject<{
+    egress_allow_list: z.ZodBoolean;
+    module: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    network_tiers: z.ZodArray<z.ZodEnum<{
+        none: "none";
+        internal: "internal";
+        egress: "egress";
+    }>>;
+    policy: z.ZodObject<{
+        durable: z.ZodBoolean;
+        egress: z.ZodString;
+        isolation: z.ZodString;
+        scrub_transcript: z.ZodBoolean;
+    }, z.core.$strip>;
+    prepared_environments: z.ZodArray<z.ZodObject<{
+        cache_key: z.ZodString;
+        ref: z.ZodString;
+    }, z.core.$strip>>;
+    present: z.ZodBoolean;
+    provider: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    sessions: z.ZodNumber;
+}, z.core.$strip>;
+
 // @public
 export interface SavePresetVersionBody {
     // (undocumented)
@@ -15279,8 +15730,6 @@ declare namespace schemas {
         StartConnectResult,
         disconnectResult,
         DisconnectResult,
-        sharedRecordView,
-        SharedRecordView,
         patchSubServicesResult,
         oauthCompleteResult,
         OAuthCompleteResult,
@@ -15449,6 +15898,9 @@ declare namespace schemas {
         InteractionCancelled,
         interactionsPage,
         InteractionsPage,
+        myLimits,
+        MyLimits,
+        CountedLimit,
         loginFormField,
         loginMethod,
         loginMethods,
@@ -15645,6 +16097,8 @@ declare namespace schemas {
         RoleAuditEvent,
         roleVersions,
         RoleVersions,
+        sandboxInfo,
+        SandboxInfo,
         scheduleList,
         serverDateTime,
         TemplatedText,
@@ -15717,6 +16171,10 @@ declare namespace schemas {
         setupResult,
         SetupResult,
         SetupBody,
+        shareRequest,
+        ShareAudience,
+        sharedRecord,
+        SharedRecord,
         stateSubject,
         StateSubject,
         stateRegime,
@@ -22815,10 +23273,13 @@ const setupResult: z.ZodObject<{
 }, z.core.$strict>;
 
 // @public (undocumented)
-export type SharedRecordView = z.infer<typeof sharedRecordView>;
+export type ShareAudience = z.infer<typeof shareRequest>['with'];
+
+// @public (undocumented)
+export type SharedRecord = z.infer<typeof sharedRecord>;
 
 // @public
-const sharedRecordView: z.ZodObject<{
+const sharedRecord: z.ZodObject<{
     name: z.ZodString;
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
     visibility: z.ZodEnum<{
@@ -22826,6 +23287,11 @@ const sharedRecordView: z.ZodObject<{
         shared: "shared";
     }>;
 }, z.core.$strip>;
+
+// @public
+const shareRequest: z.ZodObject<{
+    with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">]>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 export type SpanKind = z.infer<typeof spanKind>;

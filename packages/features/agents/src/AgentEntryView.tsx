@@ -1,20 +1,22 @@
 /**
  * One agents-explorer entry as the list shows it — its table cells and its card: the
- * template's name, its kind and its version.
+ * template's name (a link to its editor), its kind, its newest version and its sharing.
  *
  * SAFETY: names are server-supplied strings, rendered as ESCAPED text through the DS
  * components, never an HTML sink.
  */
-import { Badge, Card, type ExplorerColumn, TD } from '@tai42/studio-sdk';
+import { AppLink, Badge, Card, type ExplorerColumn, TD } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import type { AgentEntry } from './agent-entries';
+import { visibilityLabel } from './agent-visibility';
 
 /** The explorer's columns, in cell order. */
 export const AGENT_COLUMNS: readonly ExplorerColumn[] = [
   { key: 'name', header: 'Name' },
   { key: 'kind', header: 'Kind' },
   { key: 'version', header: 'Version' },
+  { key: 'visibility', header: 'Visibility' },
 ];
 
 export interface AgentEntryViewProps {
@@ -23,14 +25,19 @@ export interface AgentEntryViewProps {
 
 function EntryName({ entry }: AgentEntryViewProps): ReactNode {
   return (
-    <span
-      className="tai-mono"
-      data-testid="agent-name"
-      data-agent={entry.name}
-      data-kind={entry.agent.kind}
-    >
-      {entry.name}
+    <span data-testid="agent-name" data-agent={entry.name} data-kind={entry.agent.kind}>
+      <AppLink to="agents" search={{ agent: entry.name }} className="tai-link tai-mono">
+        {entry.name}
+      </AppLink>
     </span>
+  );
+}
+
+function VisibilityBadge({ entry }: AgentEntryViewProps): ReactNode {
+  return (
+    <Badge variant={entry.agent.shared_with === null ? 'neutral' : 'primary'}>
+      {visibilityLabel(entry.agent)}
+    </Badge>
   );
 }
 
@@ -44,7 +51,10 @@ export function AgentEntryCells({ entry }: AgentEntryViewProps): ReactNode {
       <TD>
         <Badge>{entry.agent.kind}</Badge>
       </TD>
-      <TD>{entry.agent.version}</TD>
+      <TD>{`v${String(entry.agent.version)}`}</TD>
+      <TD>
+        <VisibilityBadge entry={entry} />
+      </TD>
     </>
   );
 }
@@ -54,11 +64,12 @@ export function AgentEntryCard({ entry }: AgentEntryViewProps): ReactNode {
   return (
     <Card>
       <div className="tai-stack tai-stack-2">
+        <EntryName entry={entry} />
         <div className="tai-row">
-          <EntryName entry={entry} />
           <Badge>{entry.agent.kind}</Badge>
+          <span className="tai-muted">{`v${String(entry.agent.version)}`}</span>
+          <VisibilityBadge entry={entry} />
         </div>
-        <span className="tai-muted">Version {entry.agent.version}</span>
       </div>
     </Card>
   );

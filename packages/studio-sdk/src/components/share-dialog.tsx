@@ -1,0 +1,125 @@
+/**
+ * `ShareDialog` — the one share dialog of every owned record: "Share <name>", a radio
+ * between everyone in the deployment and named people (with a {@link PrincipalPicker}),
+ * Share / Cancel, and an Unshare danger link while the record is shared. The copy under
+ * the title is the kind's own lead sentence, where it has one, then the sentence every
+ * kind shares. A share or an unshare the route refuses shows the route's text in the
+ * dialog.
+ *
+ * It is PRESENTATIONAL: the host owns the principals read and the two writes, and closes
+ * the dialog when a write succeeds. Mount it only while the dialog is open.
+ */
+import type { ShareAudience } from '@tai42/api-client';
+import { type ReactNode, useState } from 'react';
+
+import { Dialog } from './dialog';
+import { Field } from './field';
+import { Button, Spinner } from './primitives';
+import { type PrincipalListQuery, PrincipalPicker } from './principal-picker';
+import { RadioGroup } from './radio-group';
+import { WriteFailure } from './write-failure';
+
+/** The sentence every kind's share dialog carries. */
+export const SHARE_NEVER_SHARED_NOTE = 'Your sessions, files and connections are never shared.';
+
+const EVERYONE = 'everyone';
+const NAMED = 'named';
+
+export interface ShareDialogProps {
+  /** The record's name, as the title reads it. */
+  readonly name: string;
+  /** Whom the record is shared with now: everyone (`*`), the principals listed, or nobody (`null`). */
+  readonly sharedWith: readonly string[] | '*' | null;
+  /** The kind's own first sentence of the copy, where it has one. */
+  readonly lead?: string;
+  readonly principals: PrincipalListQuery;
+  readonly onShare: (audience: ShareAudience) => void;
+  readonly onUnshare: () => void;
+  /** A share or an unshare is in flight. */
+  readonly isPending: boolean;
+  /** The failed write's rejection, or `null` while there is none. */
+  readonly failure: unknown;
+  readonly onClose: () => void;
+}
+
+/** The people the record is shared with by name, or none where it is everyone's or nobody's. */
+function namedPeople(sharedWith: ShareDialogProps['sharedWith']): string[] {
+  return sharedWith === null || sharedWith === '*' ? [] : [...sharedWith];
+}
+
+export function ShareDialog({
+  name,
+  sharedWith,
+  lead,
+  principals,
+  onShare,
+  onUnshare,
+  isPending,
+  failure,
+  onClose,
+}: ShareDialogProps): ReactNode {
+  const [people, setPeople] = useState<string[]>(() => namedPeople(sharedWith));
+  const [mode, setMode] = useState(() => (namedPeople(sharedWith).length > 0 ? NAMED : EVERYONE));
+  const shareBlocked = mode === NAMED && people.length === 0;
+
+  return (
+    <Dialog
+      title={`Share ${name}`}
+      description={
+        lead === undefined ? SHARE_NEVER_SHARED_NOTE : `${lead} ${SHARE_NEVER_SHARED_NOTE}`
+      }
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <RadioGroup
+        aria-label="Share with"
+        value={mode}
+        onValueChange={setMode}
+        disabled={isPending}
+        options={[
+          { value: EVERYONE, label: 'Everyone in this deployment' },
+          { value: NAMED, label: 'Named people' },
+        ]}
+      />
+      {mode === NAMED ? (
+        <Field label="People" group>
+          <PrincipalPicker
+            query={principals}
+            value={people}
+            onChange={setPeople}
+            disabled={isPending}
+          />
+        </Field>
+      ) : null}
+      {failure != null ? <WriteFailure error={failure} scope={`Share ${name}`} /> : null}
+      <div className="tai-dialog-actions">
+        {sharedWith !== null ? (
+          <button
+            type="button"
+            className="tai-link tai-link-button tai-link-danger tai-dialog-actions-start"
+            disabled={isPending}
+            onClick={onUnshare}
+          >
+            Unshare
+          </button>
+        ) : null}
+        <Button type="button" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={isPending || shareBlocked}
+          onClick={() => {
+            onShare(mode === EVERYONE ? '*' : people);
+          }}
+        >
+          {isPending ? <Spinner label="Sharing" /> : null}
+          Share
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

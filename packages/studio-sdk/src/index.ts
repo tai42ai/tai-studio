@@ -145,6 +145,7 @@ export {
   mcpFailedKey,
   mcpStatusKey,
   preservedManifestKey,
+  principalsKey,
   statesListKey,
   stateTemplateRefereesKey,
   stateTemplatesKey,
