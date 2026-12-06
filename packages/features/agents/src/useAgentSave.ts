@@ -2,7 +2,8 @@
  * The agent editor's save: the body a draft posts — a new agent's create, or a template's
  * next version — and, once refused, where the refusal shows. A save waits for the installed
  * kinds, since the body reads the chosen kind's capabilities; a refusal whose field has no
- * control on screen shows under the footer.
+ * control on screen shows under the footer. A save reads as in flight until what its
+ * `onLanded` returns has settled.
  */
 import type { AgentDefaults, AgentKind, AgentTemplate } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
@@ -24,12 +25,10 @@ import { showsNetworkControl, useNetworkCeiling } from './AgentNetworkSection';
 export interface AgentSaveOptions {
   readonly isNew: boolean;
   readonly defaults: AgentDefaults;
-  /** The template stores no `tools` (or is new). */
-  readonly followsDefaultTools: boolean;
   /** The chosen kind, where it is installed. */
   readonly kind: AgentKind | undefined;
   /** Called with the draft that was saved and the template it became. */
-  readonly onLanded: (saved: AgentDraft, template: AgentTemplate) => void;
+  readonly onLanded: (saved: AgentDraft, template: AgentTemplate) => void | Promise<void>;
 }
 
 export interface AgentSave {
@@ -44,24 +43,16 @@ export interface AgentSave {
   readonly reset: () => void;
 }
 
-export function useAgentSave({
-  isNew,
-  defaults,
-  followsDefaultTools,
-  kind,
-  onLanded,
-}: AgentSaveOptions): AgentSave {
+export function useAgentSave({ isNew, defaults, kind, onLanded }: AgentSaveOptions): AgentSave {
   const api = useApi();
   const kinds = useAgentKinds();
   const ceiling = useNetworkCeiling();
   const mutation = useMutation({
     mutationFn: (draft: AgentDraft) => {
-      const body = agentBody(draft, { defaults, followsDefaultTools, kind });
+      const body = agentBody(draft, { defaults, kind });
       return isNew ? api.createAgent(draft.name, body) : api.saveAgentVersion(draft.name, body);
     },
-    onSuccess: (template, saved) => {
-      onLanded(saved, template);
-    },
+    onSuccess: (template, saved) => onLanded(saved, template),
   });
   const { isError, error } = mutation;
   const refused = useMemo(() => (isError ? saveRefusalOf(error) : null), [isError, error]);

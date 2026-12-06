@@ -1098,6 +1098,15 @@ export const EyeIcon: IconComponent;
 export const EyeOffIcon: IconComponent;
 
 // @public (undocumented)
+export function FailedRefreshNotice(input: FailedRefreshNoticeProps): ReactNode;
+
+// @public (undocumented)
+export interface FailedRefreshNoticeProps {
+    // (undocumented)
+    readonly reads: readonly RefreshableRead[];
+}
+
+// @public (undocumented)
 export function FailedReplyOutcome(input: FailedReplyOutcomeProps): ReactNode;
 
 // @public (undocumented)
@@ -2430,6 +2439,15 @@ export interface RecycleRollSectionProps {
 }
 
 export { ReferenceHolder }
+
+// @public
+export interface RefreshableRead {
+    // (undocumented)
+    readonly error: unknown;
+    readonly isRefetchError: boolean;
+    // (undocumented)
+    readonly refetch: () => Promise<unknown>;
+}
 
 // @public
 export interface RegisteredHolderLink extends HolderLinkContribution {

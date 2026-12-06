@@ -2,7 +2,9 @@
  * The profile create/edit dialog: a real form (Enter-to-submit) over the profile's
  * name (create only — the identity is immutable), description, and its env map as
  * masked key/value rows (reveal-on-click for secret cells, a per-row secret toggle
- * for unowned keys). Submitting PUTs the whole document (a full replace).
+ * for unowned keys). Submitting PUTs the whole document (a full replace). The edit form
+ * follows the profile as it is read; a failed re-read of it is said above the fields, and
+ * its save waits until a re-read lands.
  *
  * `useRegisterDirty` reports a diverging draft so a tab switch confirms before the
  * unsaved profile is dropped.
@@ -14,16 +16,17 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshNotice,
   FormDialog,
   Skeleton,
   TextInput,
   useApi,
   useRegisterDirty,
 } from '@tai42/studio-sdk';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
-import { EnvVarRows, type EnvVarRowsState, useEnvVarRows } from './env-var-rows';
+import { EnvVarRows, type EnvVarRowsState, useEnvVarRows, useReseedOnMove } from './env-var-rows';
 import { settingsProfileKey, settingsProfilesKey, settingsProfileVersionsKey } from './keys';
 import { isSecretKey, type ProfileBody } from './profile-secrets';
 import { SECRET_MARKS_ENV_VAR } from './settings-secrets';
@@ -153,12 +156,15 @@ function ProfileFormFields({
 
 function ProfileFormBody({
   name,
+  read,
   initial,
   ownedSecret,
   onSubmitted,
   onClose,
 }: {
   readonly name: string | null;
+  /** The read of the profile being edited; `null` for a create. */
+  readonly read: UseQueryResult<ProfileBody> | null;
   readonly initial: ProfileBody;
   readonly ownedSecret: ReadonlyMap<string, boolean>;
   readonly onSubmitted: (name: string) => void;
@@ -170,6 +176,10 @@ function ProfileFormBody({
   const editor = useEnvVarRows({ env: initial.env, secretKeys: initial.secret_keys });
   const [draftName, setDraftName] = useState(name ?? '');
   const [description, setDescription] = useState(initial.description);
+  useReseedOnMove(initial, () => {
+    editor.reseed({ env: initial.env, secretKeys: initial.secret_keys });
+    setDescription(initial.description);
+  });
 
   // The served profile-name document rules a user profile's name (a reserved `@` name fails it).
   const nameValid = editing || schemas.settingsProfileName.safeParse(draftName.trim()).success;
@@ -212,10 +222,11 @@ function ProfileFormBody({
       submitLabel={editing ? 'Save profile' : 'Create profile'}
       pendingLabel={editing ? 'Saving' : 'Creating'}
       errorScope={editing ? 'edit profile' : 'create profile'}
-      submitDisabled={!isValid}
+      submitDisabled={!isValid || read?.isRefetchError === true}
       onSubmit={submit}
       onClose={onClose}
     >
+      {read === null ? null : <FailedRefreshNotice reads={[read]} />}
       <ProfileFormFields
         editing={editing}
         draftName={draftName}
@@ -293,6 +304,7 @@ export function ProfileFormDialog({
   return (
     <ProfileFormBody
       name={name}
+      read={editing ? bodyQuery : null}
       initial={initial}
       ownedSecret={ownedSecret}
       onSubmitted={(savedName) => {

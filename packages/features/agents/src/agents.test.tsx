@@ -317,30 +317,6 @@ describe('AgentsPage through a re-read', () => {
     expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
     expect(await findAgentNames()).toEqual(['writer', 'planner']);
   });
-
-  it('says one text once when two reads fail with it', async () => {
-    let down = false;
-    renderWithProviders(
-      <AgentsPage search={{}} />,
-      stubClient({
-        listAgents: failing(() => down, twoAgents),
-        getMyLimits: failing(
-          () => down,
-          () => limits(),
-        ),
-      }),
-    );
-    expect(await screen.findByText('12 of 20 agents')).toBeInTheDocument();
-    await findAgentNames();
-    down = true;
-    refocusWindow();
-    const notice = await findRefreshNotice();
-    await waitFor(() => {
-      expect(notice.textContent).toBe(
-        'Could not refresh; this screen shows its last read.\nbad gateway',
-      );
-    });
-  });
 });
 
 describe('limitsLine', () => {

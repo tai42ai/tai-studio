@@ -66,6 +66,8 @@ export type { ExtensionPickerProps } from './extension-picker';
 export { ExtensionPicker } from './extension-picker';
 export type { ExternalLinkButtonProps } from './external-link';
 export { ExternalLinkButton, isSafeHttpUrl } from './external-link';
+export type { FailedRefreshNoticeProps, RefreshableRead } from './failed-refresh-notice';
+export { FailedRefreshNotice } from './failed-refresh-notice';
 export type { FailedReplyOutcomeProps } from './failed-reply-outcome';
 export { FailedReplyOutcome } from './failed-reply-outcome';
 export type { FieldControlProps, FieldProps } from './field';

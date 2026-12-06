@@ -1,7 +1,7 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import { GuardedTabs } from '@tai42/studio-sdk';
 import { focusManager } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -81,12 +81,17 @@ function stubClient(methods: Stub): ApiClient {
 
 // -- re-reads ----------------------------------------------------------------
 
+/** The refresh notice's message, once it shows. */
+function findRefreshNotice(container: HTMLElement = document.body): Promise<HTMLElement> {
+  return within(container).findByText(/^Could not refresh; this screen shows its last read\./);
+}
+
 describe('ProfilesTab — the edit dialog through a re-read', () => {
   afterEach(() => {
     focusManager.setFocused(undefined);
   });
 
-  it('keeps unsaved edits through a failed background re-read', async () => {
+  it('keeps unsaved edits through a failed background re-read, says it in the dialog and holds "Save profile"', async () => {
     let down = false;
     const read =
       <T,>(value: () => T) =>
@@ -104,16 +109,92 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
     await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
     down = true;
     refocusWindow();
+    const dialog = screen.getByRole('dialog');
+    expect(await findRefreshNotice(dialog)).toHaveTextContent('bad gateway');
+    expect(within(dialog).getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
+    expect(within(dialog).getByRole('button', { name: 'Save profile' })).toBeDisabled();
+  });
+
+  it('holds "Save profile" on a reopened form whose re-read after a save failed, until Retry reads the saved body', async () => {
+    let down = false;
+    let stored = prodBody();
+    const read =
+      <T,>(value: () => T) =>
+      (): Promise<T> =>
+        down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(value());
+    const putSettingsProfile = vi.fn((_name: string, body: ReturnType<typeof prodBody>) => {
+      stored = body;
+      down = true;
+      return Promise.resolve({ ok: true as const, version: 2 });
+    });
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        listSettingsProfiles: vi.fn(read(profilesFixture)),
+        getSettingsProfile: vi.fn(read(() => stored)),
+        putSettingsProfile,
+      }),
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit profile prod' }));
+    await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
     await waitFor(() => {
-      expect(listSettingsProfiles.mock.calls.length).toBeGreaterThan(1);
-      expect(getSettingsSchema.mock.calls.length).toBeGreaterThan(1);
-      expect(getSettingsProfile.mock.calls.length).toBeGreaterThan(1);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    await user.click(screen.getByRole('button', { name: 'Edit profile prod' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await findRefreshNotice(dialog)).toHaveTextContent('bad gateway');
+    expect(within(dialog).getByRole('button', { name: 'Save profile' })).toBeDisabled();
+    down = false;
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
+    });
+    expect(within(dialog).queryByText(/^Could not refresh/)).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Save profile' })).toBeEnabled();
+  });
+
+  it('takes the saved body into an edit form reopened while the re-read after a save is in flight', async () => {
+    let stored = prodBody();
+    let release: () => void = () => undefined;
+    let held = false;
+    const getSettingsProfile = vi.fn(() => {
+      const body = stored;
+      if (!held) return Promise.resolve(body);
+      return new Promise<typeof body>((resolve) => {
+        release = () => {
+          resolve(body);
+        };
+      });
+    });
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        getSettingsProfile,
+        putSettingsProfile: vi.fn((_name: string, body: ReturnType<typeof prodBody>) => {
+          stored = body;
+          held = true;
+          return Promise.resolve({ ok: true as const, version: 2 });
+        }),
+      }),
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit profile prod' }));
+    await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await user.click(screen.getByRole('button', { name: 'Edit profile prod' }));
+    expect(await screen.findByLabelText('Value of variable PLAIN')).toHaveValue('hello');
+    act(() => {
+      release();
     });
     await waitFor(() => {
-      expect(screen.queryByText('bad gateway')).toBeNull();
+      expect(screen.getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
     });
-    expect(screen.getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
   it('walls a failed opening read of the profile with Retry', async () => {

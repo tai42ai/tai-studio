@@ -30,7 +30,6 @@ import {
   Skeleton,
   useAppNavigate,
 } from '@tai42/studio-sdk';
-import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 
 import type { AgentEntry } from './agent-entries';
@@ -90,25 +89,6 @@ export function NewAgentButton(): ReactNode {
     >
       New agent
     </Button>
-  );
-}
-
-const REFRESH_FAILED = 'Could not refresh; this screen shows its last read.';
-
-/** The failed re-reads of reads with data on screen, said once with Retry. */
-export function FailedRefreshNotice({
-  reads,
-}: {
-  readonly reads: readonly UseQueryResult[];
-}): ReactNode {
-  const failed = reads.filter((read) => read.isRefetchError);
-  if (failed.length === 0) return null;
-  const texts = new Set(failed.map((read) => errorMessage(read.error)));
-  return (
-    <ErrorState
-      message={[REFRESH_FAILED, ...texts].join('\n')}
-      onRetry={() => void Promise.all(failed.map((read) => read.refetch()))}
-    />
   );
 }
 

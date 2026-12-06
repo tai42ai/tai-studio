@@ -17,7 +17,8 @@
  * the capability boundary: the Settings, Environment, Backup, Profiles and Roles tabs
  * render only when the caller's projection reaches their backing read route; the API
  * keys tab is an own-key surface the server self-limits, so it is always shown. Each
- * tab owns its own server reads; this container reads only the mode.
+ * tab owns its own server reads; this container reads only the mode. A failed opening
+ * read of the mode walls the page; a failed re-read of it is said above the content.
  *
  * The route carries no search parameters, so the props are unused; the typed
  * signature keeps this page interchangeable with every other feature the shell mounts.
@@ -28,6 +29,7 @@ import {
   Card,
   errorMessage,
   ErrorState,
+  FailedRefreshNotice,
   GuardedTabs,
   PageHeader,
   Skeleton,
@@ -118,6 +120,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
     });
     body = (
       <>
+        <FailedRefreshNotice reads={[modeQuery]} />
         {mode !== null ? (
           <Card>
             <Stack gap={3}>

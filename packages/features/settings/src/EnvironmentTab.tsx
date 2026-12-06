@@ -26,8 +26,9 @@
  * recycle-class setting shows the worker recycle it rolled (the shared recycle rows; a
  * stopped roll says where and why).
  *
- * State follows the shared convention: <Spinner> while loading, <ErrorState>
- * (loud) on any failure. Read-only config mode disables every control.
+ * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
+ * of a read on screen is said above the content, the draft kept, and Save waits until a
+ * re-read lands. Read-only config mode disables every control.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -36,16 +37,17 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshNotice,
   FleetOutcomeReport,
   Spinner,
   useApi,
   useRegisterDirty,
   WriteFailure,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import type { CSSProperties, ReactNode } from 'react';
 
-import { type EnvVarRow, EnvVarRows, useEnvVarRows } from './env-var-rows';
+import { type EnvVarRow, EnvVarRows, useEnvVarRows, useReseedOnMove } from './env-var-rows';
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { ownedSecretMap, SECRET_MARKS_ENV_VAR } from './settings-secrets';
 
@@ -157,6 +159,8 @@ function EnvSaveFooter({
 }
 
 interface EditorProps {
+  /** The reads the editor's copy comes from; a failed re-read of one holds Save. */
+  readonly reads: readonly UseQueryResult[];
   readonly initialEnv: Record<string, string>;
   readonly initialSecretKeys: readonly string[];
   readonly ownedSecret: Map<string, boolean>;
@@ -165,6 +169,7 @@ interface EditorProps {
 }
 
 function EnvironmentEditor({
+  reads,
   initialEnv,
   initialSecretKeys,
   ownedSecret,
@@ -183,12 +188,9 @@ function EnvironmentEditor({
   // so a remount keyed on it tears the editor down the instant its own Save lands,
   // dropping the keyboard caret from the Save button onto `document.body`
   // (WCAG 2.4.3) and deleting the fleet report the save just produced.
-  const baseline = JSON.stringify({ env: initialEnv, secret_keys: initialSecretKeys });
-  const [seededFrom, setSeededFrom] = useState(baseline);
-  if (seededFrom !== baseline) {
-    setSeededFrom(baseline);
+  useReseedOnMove({ env: initialEnv, secret_keys: initialSecretKeys }, () => {
     editor.reseed({ env: initialEnv, secretKeys: initialSecretKeys });
-  }
+  });
 
   const mutation = useMutation({
     mutationFn: (body: EnvSave) => api.setEnvConfig(body),
@@ -198,6 +200,9 @@ function EnvironmentEditor({
   });
 
   const isValid = !editor.hasBlankKey && !editor.hasDuplicateKey;
+  // The body diffs the rows against the copy read; over a copy whose re-read failed, a
+  // removed key may be missing from it and so never posted as ''.
+  const rereadFailed = reads.some((read) => read.isRefetchError);
 
   // Report to the enclosing tab guard whenever the editable state has diverged from
   // the server baseline, so a tab switch / navigation / unload confirms before the
@@ -230,6 +235,7 @@ function EnvironmentEditor({
 
   return (
     <Card>
+      <FailedRefreshNotice reads={reads} />
       <div style={headerStyle}>
         <h3 style={headingStyle}>Environment variables</h3>
         {readOnly ? null : (
@@ -294,7 +300,7 @@ function EnvironmentEditor({
 
       <EnvSaveFooter
         readOnly={readOnly}
-        disabled={!isValid || mutation.isPending}
+        disabled={!isValid || mutation.isPending || rereadFailed}
         pending={mutation.isPending}
         onSave={onSave}
       />
@@ -335,6 +341,7 @@ export function EnvironmentTab({ readOnly }: EnvironmentTabProps): ReactNode {
 
   return (
     <EnvironmentEditor
+      reads={[envQuery, schemaQuery]}
       initialEnv={env}
       initialSecretKeys={secret_keys}
       ownedSecret={ownedSecret}

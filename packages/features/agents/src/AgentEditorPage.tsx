@@ -4,11 +4,14 @@
  * rail with its *Versions* and *Sharing*. The owner's acts — Save, Roll back, Share… and the
  * header's Delete — are offered to the template's owner once it is read; any other session
  * reads the template only. The page waits for the reads the form opens on — the template,
- * its history and the deployment's defaults — and walls a failed one with Retry. A save, a
- * rollback or a reload re-reads the template and reopens the form on it as it now stands,
- * walling a failed re-read with Retry; a re-read the page did not ask for changes nothing on
- * screen. A new agent's save opens its own page, and a delete that lands closes the form
- * and returns to the explorer.
+ * its history and the deployment's defaults — and walls a failed one with Retry. A re-read
+ * of the template or its history, asked for or not, that lands refreshes the rail, the
+ * sharing and the next version number, and the form while its draft is unchanged; a changed
+ * draft holds through it. A save re-reads the template and its history before it reads as
+ * landed; a rollback or a reload drops the draft and reopens the form on the copy read,
+ * waiting for it as for an opening read; a re-read the page asked for that failed walls
+ * the editor with Retry. A new agent's save opens its own page, and a delete that lands
+ * closes the form and returns to the explorer.
  */
 import type { AgentDefaults } from '@tai42/api-client';
 import {
@@ -62,7 +65,6 @@ function NewAgentEditor({ defaults }: { readonly defaults: AgentDefaults }): Rea
       readOnly={false}
       newestVersion={0}
       defaults={defaults}
-      followsDefaultTools
       onSaved={(template) => {
         queryClient.setQueryData(agentTemplateKey(template.name), template);
         void queryClient.invalidateQueries({ queryKey: agentsListKey });
@@ -85,10 +87,12 @@ function ExistingAgentEditor({
   const queryClient = useQueryClient();
   const template = useAgentTemplate(name);
   const versions = useAgentVersions(name);
-  // Each reopening of the form on the template as it now stands; never a background refetch.
+  // Each reopening of the form after the person dropped the draft: a rollback, Reload.
   const [revision, setRevision] = useState(0);
-  const [reopenFailure, setReopenFailure] = useState<unknown>(null);
-  const reopen = async (): Promise<void> => {
+  const [reopening, setReopening] = useState(false);
+  const [rereadFailure, setRereadFailure] = useState<unknown>(null);
+  // The re-read the page asks for after a write or a reload, settled before its caller goes on.
+  const reread = async (): Promise<void> => {
     void queryClient.invalidateQueries({ queryKey: agentsListKey });
     try {
       await Promise.all([
@@ -96,10 +100,15 @@ function ExistingAgentEditor({
         queryClient.invalidateQueries({ queryKey: agentVersionsKey(name) }, { throwOnError: true }),
       ]);
     } catch (error: unknown) {
-      setReopenFailure(error);
+      setRereadFailure(error);
       return;
     }
-    setReopenFailure(null);
+    setRereadFailure(null);
+  };
+  const reopen = async (): Promise<void> => {
+    setReopening(true);
+    await reread();
+    setReopening(false);
     setRevision((current) => current + 1);
   };
   for (const read of [template, versions]) {
@@ -107,9 +116,11 @@ function ExistingAgentEditor({
       return <ErrorState message={errorMessage(read.error)} onRetry={() => void read.refetch()} />;
     }
   }
-  if (template.data === undefined || versions.data === undefined) return <EditorLoading />;
-  if (reopenFailure !== null) {
-    return <ErrorState message={errorMessage(reopenFailure)} onRetry={() => void reopen()} />;
+  if (template.data === undefined || versions.data === undefined || reopening) {
+    return <EditorLoading />;
+  }
+  if (rereadFailure !== null) {
+    return <ErrorState message={errorMessage(rereadFailure)} onRetry={() => void reopen()} />;
   }
   const newestVersion = Math.max(0, ...versions.data.map((version) => version.version));
   return (
@@ -120,8 +131,7 @@ function ExistingAgentEditor({
       readOnly={!isOwner}
       newestVersion={newestVersion}
       defaults={defaults}
-      followsDefaultTools={template.data.tools === null}
-      onSaved={() => void reopen()}
+      onSaved={reread}
       onReload={() => void reopen()}
       rail={
         <>

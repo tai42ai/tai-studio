@@ -5,13 +5,19 @@
  * limit line and the notice of a failed re-read.
  */
 import type { MyLimits } from '@tai42/api-client';
-import { errorMessage, PageHeader, type PageProps, Stack } from '@tai42/studio-sdk';
+import {
+  errorMessage,
+  FailedRefreshNotice,
+  PageHeader,
+  type PageProps,
+  Stack,
+} from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { useMyLimits } from './agent-reads';
 import { AgentEditorPage } from './AgentEditorPage';
-import { AgentExplorer, FailedRefreshNotice, NewAgentButton } from './AgentExplorer';
+import { AgentExplorer, NewAgentButton } from './AgentExplorer';
 import { useAgentCatalog } from './useAgentCatalog';
 
 /** The page header's limits line: the caller's templates against its limit. */

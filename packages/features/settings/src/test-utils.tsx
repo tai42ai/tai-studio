@@ -94,7 +94,6 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
   return render(ui as ReactElement, { wrapper: Wrapper, ...renderOptions });
 }
 
-/** A total (admin) projection: every surface reachable. */
 /** The window loses and regains focus, so every stale read re-reads. */
 export function refocusWindow(): void {
   act(() => {
@@ -105,6 +104,7 @@ export function refocusWindow(): void {
   });
 }
 
+/** A total (admin) projection: every surface reachable. */
 export function fullProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return { ...baseProjection, admin: true, ...overrides };
 }

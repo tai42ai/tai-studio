@@ -139,12 +139,21 @@ describe('SettingsPage', () => {
   });
 });
 
+/** The refresh notices' messages in document order, once `count` of them show. */
+async function findRefreshNotices(count: number): Promise<HTMLElement[]> {
+  const pattern = /^Could not refresh; this screen shows its last read\./;
+  await waitFor(() => {
+    expect(screen.getAllByText(pattern)).toHaveLength(count);
+  });
+  return screen.getAllByText(pattern);
+}
+
 describe('SettingsPage — a re-read', () => {
   afterEach(() => {
     focusManager.setFocused(undefined);
   });
 
-  it('keeps the open tab and its unsaved edits through a failed background re-read', async () => {
+  it('keeps the open tab and its unsaved edits through a failed background re-read, and says it', async () => {
     let down = false;
     const read =
       <T,>(value: () => T) =>
@@ -166,13 +175,67 @@ describe('SettingsPage — a re-read', () => {
     await user.type(await screen.findByLabelText('Value of variable KEY'), 'x');
     down = true;
     refocusWindow();
-    await waitFor(() => {
-      expect(getConfigMode.mock.calls.length).toBeGreaterThan(1);
-    });
-    await waitFor(() => {
-      expect(screen.queryByText('bad gateway')).toBeNull();
-    });
+    const [pageNotice] = await findRefreshNotices(2);
+    expect(pageNotice).toHaveTextContent('bad gateway');
     expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('valuex');
+  });
+
+  it('says above the Configuration card that the re-reads after "Reload configuration" failed, and Retry reads again', async () => {
+    let down = false;
+    const read =
+      <T,>(value: () => T) =>
+      (): Promise<T> =>
+        down ? Promise.reject(new Error('bad gateway')) : Promise.resolve(value());
+    const client = {
+      getConfigMode: vi.fn(read(() => ({ config_mode: 'env-file' as const, read_only: false }))),
+      getSettingsSchema: vi.fn(read(() => ({ groups: [] }))),
+      getEnvConfig: vi.fn(
+        read(() => ({ env: { KEY: 'value' }, secret_keys: [], deployment_keys: [] })),
+      ),
+      reloadConfig: vi.fn(() => {
+        down = true;
+        return Promise.resolve({
+          ok: true,
+          op: 'reload_config',
+          reachable: true,
+          local_only: false,
+          results: [],
+          error: null,
+          awaiting_respawn: [],
+          recycle: null,
+          roll_deferred: false,
+          roll_deferred_to: null,
+        });
+      }),
+    } as unknown as ApiClient;
+    renderWithProviders(<SettingsPage search={{}} />, { client, projection: fullProjection() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Environment' }));
+    await screen.findByLabelText('Value of variable KEY');
+    const reload = await screen.findByRole('button', { name: 'Reload configuration' });
+    await waitFor(() => {
+      expect(reload).toBeEnabled();
+    });
+    await user.click(reload);
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(
+      user,
+      within(dialog).getByRole('button', { name: 'Reload config' }),
+    );
+    const [pageNotice] = await findRefreshNotices(2);
+    expect(pageNotice).toHaveTextContent('bad gateway');
+    expect(
+      pageNotice?.compareDocumentPosition(screen.getByRole('heading', { name: 'Configuration' })),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText('env-file')).toBeInTheDocument();
+    expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('value');
+    down = false;
+    for (const retry of screen.getAllByRole('button', { name: 'Retry' })) {
+      await user.click(retry);
+    }
+    await waitFor(() => {
+      expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    });
   });
 });
 

@@ -4,10 +4,13 @@
  * the installed kinds are read. A refused save shows the server's text under the field it
  * names, or under the footer; a conflict adds "Reload". A refusal under a field scrolls its
  * control into view and focuses it. A form that is read only — a template the session does
- * not own — opens on a line saying so, has every control disabled and no footer. The
- * form registers its unsaved edits with the page's dirty guard, and a save that lands
- * clears them before the page moves on. The form sits in the editor's sectioned page, its
- * section nav naming *Kind settings* only for a kind that has settings.
+ * not own — opens on a line saying so, has every control disabled and no footer. The form
+ * holds a draft over the copy it opened on: while the draft is unchanged the form follows
+ * that copy as it is read again, and once changed it holds the draft until a save lands or
+ * the page reopens it. The form registers its unsaved edits with the page's dirty guard,
+ * and a save that lands clears them before the page moves on. The form sits in the
+ * editor's sectioned page, its section nav naming *Kind settings* only for a kind that has
+ * settings.
  */
 import type { AgentDefaults, AgentTemplate } from '@tai42/api-client';
 import { Button, SectionedFormPage, useAppNavigate, useRegisterDirty } from '@tai42/studio-sdk';
@@ -22,7 +25,7 @@ import { kindSettingsSchema } from './AgentKindSettingsSection';
 import { useAgentSave } from './useAgentSave';
 
 export interface AgentEditorFormProps {
-  /** The draft the form opens on. */
+  /** The copy the form opens on, as the page reads it now. */
   readonly initial: AgentDraft;
   readonly isNew: boolean;
   /** The session may only read the template: every control disabled, no footer. */
@@ -30,9 +33,8 @@ export interface AgentEditorFormProps {
   /** The newest version the template has; `0` for a new agent. */
   readonly newestVersion: number;
   readonly defaults: AgentDefaults;
-  /** The template stores no `tools` (or is new). */
-  readonly followsDefaultTools: boolean;
-  readonly onSaved: (template: AgentTemplate) => void;
+  /** Called once a save landed; the save reads as in flight until what it returns settles. */
+  readonly onSaved: (template: AgentTemplate) => void | Promise<void>;
   /** Reopen the form on the saved template as it now stands, after a conflict; a new agent has none. */
   readonly onReload?: () => void;
   /** The editor page's right rail. */
@@ -91,7 +93,6 @@ export function AgentEditorForm({
   readOnly,
   newestVersion,
   defaults,
-  followsDefaultTools,
   onSaved,
   onReload,
   rail,
@@ -100,6 +101,13 @@ export function AgentEditorForm({
   const [draft, setDraft] = useState(initial);
   // The draft the form compares against: what it opened on, then what it last saved.
   const [baseline, setBaseline] = useState(initial);
+  // The copy the form last took; while the draft is unchanged, a newer copy becomes the draft.
+  const [opened, setOpened] = useState(initial);
+  if (draftChanged(initial, opened) && !draftChanged(draft, baseline)) {
+    setOpened(initial);
+    setDraft(initial);
+    setBaseline(initial);
+  }
   useRegisterDirty(draftChanged(draft, baseline));
 
   const kind = kinds.data?.items.find((item) => item.name === draft.kind);
@@ -107,14 +115,13 @@ export function AgentEditorForm({
   const save = useAgentSave({
     isNew,
     defaults,
-    followsDefaultTools,
     kind,
     onLanded: (saved, template) => {
       // Commit the clean state, its dirty registration included, before the page moves on.
       flushSync(() => {
         setBaseline(saved);
       });
-      onSaved(template);
+      return onSaved(template);
     },
   });
   const { refusal } = save;
@@ -157,7 +164,6 @@ export function AgentEditorForm({
           change={change}
           isNew={isNew}
           defaults={defaults}
-          followsDefaultTools={followsDefaultTools}
           kind={kind}
           schema={schema}
           refusal={refusal}

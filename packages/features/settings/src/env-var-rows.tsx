@@ -1,7 +1,8 @@
 /**
  * The shared env key/value row editor for the Environment tab and the profile
  * form: a headless {@link useEnvVarRows} hook owning the row + secret-mark state,
- * and a presentational {@link EnvVarRows} list. The caller divergences — read-only,
+ * {@link useReseedOnMove} re-seeding an editor whose server copy moved, and a
+ * presentational {@link EnvVarRows} list. The caller divergences — read-only,
  * merge-vs-replace save, dirty signature, the secret predicate, and the
  * deployment-lock predicate — are injected
  * as props/callbacks; none is branched inside this module.
@@ -99,6 +100,20 @@ export function useEnvVarRows(seed: EnvVarSeed): EnvVarRowsState {
       setSecretKeys(new Set(next.secretKeys));
     },
   };
+}
+
+/**
+ * Call `reseed` during render when `seed`, compared by value, moved since the last render
+ * (React's adjust-state-on-prop-change pattern): an editor seeded from server state takes
+ * a fresh copy without remounting.
+ */
+export function useReseedOnMove(seed: unknown, reseed: () => void): void {
+  const serialized = JSON.stringify(seed);
+  const [seededFrom, setSeededFrom] = useState(serialized);
+  if (seededFrom !== serialized) {
+    setSeededFrom(serialized);
+    reseed();
+  }
 }
 
 const listStyle: CSSProperties = {

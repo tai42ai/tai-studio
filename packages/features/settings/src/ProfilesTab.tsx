@@ -15,12 +15,14 @@
  * Config read-only mode further hides the WRITE controls while leaving the diff and
  * version-history READ views available.
  *
- * State follows the shared convention: <Spinner> while loading, a loud <ErrorState>
- * on any failure; every server-supplied string renders as escaped React text.
+ * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
+ * of a read on screen is said above the content, the draft kept. Every server-supplied
+ * string renders as escaped React text.
  */
 import {
   errorMessage,
   ErrorState,
+  FailedRefreshNotice,
   isFullProjection,
   Spinner,
   useApi,
@@ -104,6 +106,7 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
 
   return (
     <div style={stackStyle}>
+      <FailedRefreshNotice reads={[listQuery, schemaQuery]} />
       <ProfilesTable
         profiles={profiles}
         canManage={canManage}

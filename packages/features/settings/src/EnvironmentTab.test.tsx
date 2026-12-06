@@ -154,12 +154,17 @@ describe('EnvironmentTab unsaved-changes guard', () => {
   });
 });
 
+/** The refresh notice's message, once it shows. */
+function findRefreshNotice(): Promise<HTMLElement> {
+  return screen.findByText(/^Could not refresh; this screen shows its last read\./);
+}
+
 describe('EnvironmentTab reads', () => {
   afterEach(() => {
     focusManager.setFocused(undefined);
   });
 
-  it('keeps unsaved edits through a failed background re-read', async () => {
+  it('keeps unsaved edits through a failed background re-read, says it above the editor and holds Save', async () => {
     let down = false;
     const getEnvConfig = vi.fn(() =>
       down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(envFixture()),
@@ -174,15 +179,56 @@ describe('EnvironmentTab reads', () => {
     await user.type(await screen.findByLabelText('Value of variable FOO'), 'x');
     down = true;
     refocusWindow();
-    await waitFor(() => {
-      expect(getEnvConfig.mock.calls.length).toBeGreaterThan(1);
-      expect(getSettingsSchema.mock.calls.length).toBeGreaterThan(1);
-    });
-    await waitFor(() => {
-      expect(screen.queryByText('bad gateway')).toBeNull();
-    });
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
     expect(screen.getByLabelText('Value of variable FOO')).toHaveValue('barx');
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('holds Save after a save whose re-read failed, until Retry reads the saved copy; Remove then deletes the key', async () => {
+    let down = false;
+    let stored: Record<string, string> = { FOO: 'bar' };
+    const getEnvConfig = vi.fn(() =>
+      down
+        ? Promise.reject(new ApiError('bad gateway', 502))
+        : Promise.resolve({ env: { ...stored }, secret_keys: [], deployment_keys: [] }),
+    );
+    // The server merges `env`: a key posted as '' is deleted, an omitted key is kept.
+    const setEnvConfig = vi.fn((body: { env: Record<string, string> }) => {
+      const next = { ...stored, ...body.env };
+      stored = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== ''));
+      down = true;
+      return saved();
+    });
+    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig,
+        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+        setEnvConfig,
+      }),
+    });
+    const user = userEvent.setup();
+    await screen.findByLabelText('Value of variable FOO');
+    await user.click(screen.getByRole('button', { name: 'Add variable' }));
+    // Fill the value before the name — typing the key renames the value input's label.
+    await user.type(screen.getByLabelText('Value of new variable 2'), 'v');
+    await user.type(screen.getByLabelText('Name of new variable 2'), 'NEWKEY');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    });
+    expect(screen.getByLabelText('Value of variable NEWKEY')).toHaveValue('v');
+    await user.click(screen.getByRole('button', { name: 'Remove variable NEWKEY' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(setEnvConfig).toHaveBeenLastCalledWith({
+        env: { FOO: 'bar', NEWKEY: '' },
+        secret_keys: [],
+      });
+    });
   });
 
   it('walls a failed opening read with its own text and Retry', async () => {

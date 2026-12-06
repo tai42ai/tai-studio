@@ -42,8 +42,6 @@ export interface AgentEditorSectionsProps {
   readonly change: (patch: Partial<AgentDraft>) => void;
   readonly isNew: boolean;
   readonly defaults: AgentDefaults;
-  /** The template stores no `tools` (or is new). */
-  readonly followsDefaultTools: boolean;
   /** The chosen kind, where it is installed. */
   readonly kind: AgentKind | undefined;
   /** The chosen kind's settings schema, or `null` where it declares no setting. */
@@ -57,7 +55,6 @@ export function AgentEditorSections({
   change,
   isNew,
   defaults,
-  followsDefaultTools,
   kind,
   schema,
   refusal,
@@ -113,7 +110,7 @@ export function AgentEditorSections({
         onChange={(tools) => {
           change({ tools });
         }}
-        followsDefault={followsDefaultTools && sameTools(draft.tools, defaults.tools)}
+        followsDefault={draft.followsDefaultTools && sameTools(draft.tools, defaults.tools)}
         error={fieldError(refusal, 'tools')}
         disabled={disabled}
       />

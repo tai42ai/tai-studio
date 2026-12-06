@@ -4,6 +4,7 @@
  * the conflict's Reload, and the dirty guard on leave.
  */
 import {
+  type AgentTemplate,
   type AgentTemplateBody,
   type AgentTemplateVersion,
   ApiConflictError,
@@ -1027,6 +1028,160 @@ describe('the editor through a re-read', () => {
     expect(await screen.findByText('bad gateway')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save as v3' })).toBeNull();
+  });
+
+  it('an unchanged form follows the copy a re-read the page did not ask for brings', async () => {
+    let newer = false;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            newer
+              ? template({
+                  name,
+                  version: 3,
+                  instructions: 'Write the newer notes.',
+                  tools: ['docs_search'],
+                })
+              : template({ name }),
+          ),
+        listAgentVersions: () =>
+          Promise.resolve(
+            newer
+              ? [version(1, false), version(2, false), version(3, true)]
+              : [version(1, false), version(2, true)],
+          ),
+      }),
+      asOwner,
+    );
+    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes.',
+    );
+    await enabledSave('Save as v3');
+    expect(screen.getByText(DEFAULT_TOOLS_LINE)).toBeInTheDocument();
+    newer = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+        'Write the newer notes.',
+      );
+    });
+    expect(screen.queryByText(DEFAULT_TOOLS_LINE)).toBeNull();
+    expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Save as v4' })).toBeInTheDocument();
+  });
+
+  it('a changed form holds through a re-read that pins the tools, and saves no tools for the default it followed', async () => {
+    let newer = false;
+    const saveAgentVersion = vi.fn((name: string) =>
+      Promise.resolve(template({ name, version: 4 })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            newer ? template({ name, version: 3, tools: ['docs_search'] }) : template({ name }),
+          ),
+        listAgentVersions: () =>
+          Promise.resolve(
+            newer
+              ? [version(1, false), version(2, false), version(3, true)]
+              : [version(1, false), version(2, true)],
+          ),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    await enabledSave('Save as v3');
+    await user.type(file, ' EDITED');
+    newer = true;
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
+    });
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. EDITED',
+    );
+    expect(screen.getByText(DEFAULT_TOOLS_LINE)).toBeInTheDocument();
+    await user.click(await enabledSave('Save as v4'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledWith(
+        'writer',
+        expect.objectContaining({ tools: null, instructions: 'Write the notes. EDITED' }),
+      );
+    });
+  });
+
+  it('a save reads as in flight until the template and its history are read again, then offers the next version', async () => {
+    let release: ((value: AgentTemplateVersion[]) => void) | undefined;
+    let saved = false;
+    const saveAgentVersion = vi.fn((name: string) => {
+      saved = true;
+      return Promise.resolve(template({ name, version: 3 }));
+    });
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(saved ? template({ name, version: 3 }) : template({ name })),
+        listAgentVersions: () =>
+          saved
+            ? new Promise<AgentTemplateVersion[]>((resolve) => {
+                release = resolve;
+              })
+            : Promise.resolve([version(1, false), version(2, true)]),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    await userEvent.setup().click(await enabledSave('Save as v3'));
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await waitFor(() => {
+      expect(release).toBeDefined();
+    });
+    expect(saveAgentVersion).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    release?.([version(1, false), version(2, false), version(3, true)]);
+    expect(await screen.findByRole('button', { name: 'Save as v4' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save as v4' })).toHaveFocus();
+    expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
+  });
+
+  it('Reload waits for the copy as for an opening read, then opens the form on it', async () => {
+    let release: ((value: AgentTemplate) => void) | undefined;
+    let held = false;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          held
+            ? new Promise<AgentTemplate>((resolve) => {
+                release = resolve;
+              })
+            : Promise.resolve(template({ name })),
+        saveAgentVersion: () =>
+          Promise.reject(new ApiConflictError('agent writer has a newer version 3')),
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await user.click(await enabledSave('Save as v3'));
+    const alert = await screen.findByRole('alert');
+    held = true;
+    await user.click(within(alert).getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByTestId('agent-editor-loading')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Agent file' })).toBeNull();
+    await waitFor(() => {
+      expect(release).toBeDefined();
+    });
+    release?.(template({ name: 'writer', instructions: 'Write the new notes.' }));
+    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the new notes.',
+    );
   });
 });
 
