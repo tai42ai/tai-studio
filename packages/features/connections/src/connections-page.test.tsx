@@ -7,6 +7,7 @@
  */
 import type { ConnectionView } from '@tai42/api-client';
 import { ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,7 +18,7 @@ import {
   YOURS_EMPTY,
 } from './connection-rows';
 import { VENDOR_GRANT_LIVE } from './connection-text';
-import { OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
@@ -454,6 +455,83 @@ describe('the line a finished act leaves', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Back' }));
     expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
     expect(screen.queryByText(VENDOR_GRANT_LIVE)).not.toBeInTheDocument();
+  });
+
+  it('of a sign-in owing a share lands on the list it returned to, never on a detail opened before the share finished', async () => {
+    window.sessionStorage.setItem(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
+    );
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    const failing = connection({ connection_id: 'conn-2', state: 'error', state_text: 'boom' });
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    const listConnections = vi.fn().mockResolvedValue(connectionsAnswer([failing]));
+    renderRoutedPage({
+      completeOAuth: signedIn('c-new'),
+      shareConnection,
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections,
+      getConnection: byId(failing),
+    });
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+    );
+    expect(await screen.findByText('boom')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('c-new');
+    });
+    const listed = listConnections.mock.calls.length;
+    share.resolve({ name: 'c-new', shared_with: '*', visibility: 'shared' });
+    await waitFor(() => {
+      expect(listConnections.mock.calls.length).toBeGreaterThan(listed);
+    });
+    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+  });
+
+  it("of a connect page's sign-in finishing after a detail was opened leaves the person on that detail", async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?connect=acme_files&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    const other = connection({ connection_id: 'conn-2' });
+    const completion = deferred<unknown>();
+    const listConnections = vi.fn().mockResolvedValue(connectionsAnswer([other]));
+    renderRoutedPage(
+      {
+        completeOAuth: vi.fn().mockReturnValue(completion.promise),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections,
+        getConnection: byId(other),
+      },
+      { connect: 'acme_files' },
+    );
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
+    const listed = listConnections.mock.calls.length;
+    completion.resolve({
+      kind: 'success',
+      connection_id: 'c-new',
+      return_url: '/',
+      ask_held: null,
+      ask_closed: null,
+    });
+    await waitFor(() => {
+      expect(listConnections.mock.calls.length).toBeGreaterThan(listed);
+    });
+    expect(screen.getByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
+    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
   });
 
   it.each([

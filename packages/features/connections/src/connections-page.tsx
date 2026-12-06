@@ -8,7 +8,8 @@
  * says. A sign-in returning here with its result on the URL — a popup-blocked flow,
  * or one no page of the Studio awaits, which the callback page forwards here — is
  * completed on arrival, makes the act its redirect stash says the flow still owes
- * (install and connect's share), and shows the same line.
+ * (install and connect's share), and leaves the same line on the view it returned to;
+ * it ends the connect page only where the person is still on it.
  *
  * The last finished act's line stands on the view it lands on until the person
  * leaves that view, dismisses it, or finishes another act; every disconnect returns
@@ -18,7 +19,7 @@ import type { DisconnectResult } from '@tai42/api-client';
 import type { PageProps } from '@tai42/studio-sdk';
 import { ErrorState, Stack, useAppNavigate, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useActLine } from './act-line';
 import { outcomeLine } from './connect-outcome';
@@ -46,8 +47,8 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const selected = search.connection;
   const detailId = selected !== undefined && selected !== '' ? selected : null;
   const actLine = useActLine(detailId);
-  const connected = (text: string): void => {
-    actLine.leave({ at: detailId, kind: 'connected', text });
+  const connected = (at: string | null, text: string): void => {
+    actLine.leave({ at, kind: 'connected', text });
   };
   const disconnected = (result: DisconnectResult): void => {
     actLine.leave(
@@ -55,12 +56,21 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     );
   };
 
-  const leaveConnectPage = (): void => {
-    if (pageConnector !== null) navigate('connections', {}, { replace: true });
+  const connectorNow = useRef(pageConnector);
+  useEffect(() => {
+    connectorNow.current = pageConnector;
+  }, [pageConnector]);
+  /** End the connect page for `connector` where the person is still on it. */
+  const leaveConnectPage = (connector: string | null): void => {
+    if (connector !== null && connectorNow.current === connector) {
+      navigate('connections', {}, { replace: true });
+    }
   };
+  // The view the sign-in returned to, read once as the redirect resume reads its result.
+  const [returnedTo] = useState(() => ({ detailId, connector: pageConnector, ask: pageAsk }));
   const resumed = useFinishFlow((answer) => {
-    connected(outcomeLine(answer, pageAsk !== null));
-    leaveConnectPage();
+    connected(returnedTo.detailId, outcomeLine(answer, returnedTo.ask !== null));
+    leaveConnectPage(returnedTo.connector);
   });
   const resume = useOAuthRedirectResume({ onSuccess: resumed.finish });
 
@@ -107,7 +117,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
             onDismiss: actLine.dismiss,
             onLine: (text) => {
               if (text === null) actLine.leave(null);
-              else connected(text);
+              else connected(detailId, text);
             },
             onDisconnected: disconnected,
           }}
@@ -118,12 +128,12 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
           dialog={dialog}
           setDialog={(next) => {
             setDialog(next);
-            if (next === null) leaveConnectPage();
+            if (next === null) leaveConnectPage(pageConnector);
           }}
           onConnected={(answer, ask) => {
             setDialog(null);
-            connected(outcomeLine(answer, ask !== null));
-            leaveConnectPage();
+            connected(detailId, outcomeLine(answer, ask !== null));
+            leaveConnectPage(pageConnector);
           }}
           line={actLine.line}
           onDismissLine={actLine.dismiss}

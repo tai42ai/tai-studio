@@ -3,11 +3,11 @@
  * three steps — Install (the marketplace's install form), Who uses it ("Only me" or
  * "Everyone in this deployment (shared fallback)"), Connect (the connect dialog's
  * body, Reconnect over the caller's own record where a service's Connect opens one,
- * with that record's state badge and its text, its line following that choice). The server sees two acts, the install and the
- * connect (or reconnect), then the share act where "Everyone" was chosen, owed across
- * a redirected sign-in; for a `one` connector that share replaces the shared
- * connection the deployment holds, so where the screen lists one the "Everyone"
- * choice carries the share confirmation's line.
+ * with that record's state badge and its text, its line following that choice). The
+ * server sees two acts, the install and the connect (or reconnect), then the share act
+ * where "Everyone" was chosen, owed across a redirected sign-in; for a `one` connector
+ * that share replaces the shared connection the deployment holds, so where the screen
+ * lists one the "Everyone" choice carries the share confirmation's line.
  */
 import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 import {
