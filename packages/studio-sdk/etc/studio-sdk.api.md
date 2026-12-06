@@ -2469,6 +2469,8 @@ export interface RouteSearchByToken {
     // (undocumented)
     connections: {
         connection?: string;
+        connect?: string;
+        ask?: string;
     };
     // (undocumented)
     conversations: {

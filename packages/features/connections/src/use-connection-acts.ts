@@ -1,6 +1,7 @@
 /**
  * The owner's acts on a listed connection — share with everyone, unshare, disconnect —
- * and who acts. Each act refreshes the connections the screen lists.
+ * and who acts. Each act refreshes the connections the screen lists; a disconnect
+ * drops its purged record's read, which the server no longer answers.
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
@@ -45,7 +46,8 @@ export function useConnectionActs() {
   const disconnect = useMutation<DisconnectResult, Error, string>({
     mutationFn: (id: string) => api.disconnect(id),
     onSuccess: (_result, id) => {
-      refresh(id);
+      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
+      queryClient.removeQueries({ queryKey: connectionKey(id) });
     },
   });
   return { share, unshare, disconnect };

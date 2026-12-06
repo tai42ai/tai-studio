@@ -6,6 +6,8 @@
  */
 import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 
+import type { ConnectSubject } from './use-connect-flow';
+
 /** The connections of each part: the caller's private ones, and the deployment's shared ones. */
 export interface ConnectionParts {
   readonly yours: readonly ConnectionView[];
@@ -33,6 +35,20 @@ export function reconnectTargetOf(
   if (connector.cardinality !== 'one') return null;
   const own = yours.filter((connection) => connection.connector_id === connector.id);
   return own.find((connection) => connection.holds_slot === true) ?? own[0] ?? null;
+}
+
+/**
+ * The subject a Connect of `connector` opens: Reconnect over {@link reconnectTargetOf}'s
+ * record where there is one, so the person is never sent to a connect the server refuses.
+ */
+export function connectSubjectOf(
+  connector: ConnectorView,
+  yours: readonly ConnectionView[],
+): ConnectSubject {
+  const record = reconnectTargetOf(connector, yours);
+  return record === null
+    ? { mode: 'connect', connector }
+    : { mode: 'reconnect', connector, connection: record };
 }
 
 /**

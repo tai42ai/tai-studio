@@ -1,9 +1,6 @@
 /**
  * The one dialog the Connections screen holds open: connect or reconnect, install
  * and connect, the share that replaces a listed shared connection, or the disconnect.
- * A service's Connect opens Reconnect over the caller's own record where its `one`
- * connector has one listed, so the person is never sent to a connect the server
- * refuses.
  */
 import type {
   ConnectionView,
@@ -17,7 +14,7 @@ import { ConnectDialog } from './connect-dialog';
 import type { FlowAnswer } from './connect-outcome';
 import { DisconnectDialog, ReplaceSharedDialog } from './connection-dialogs';
 import { InstallAndConnectDialog } from './install-and-connect-dialog';
-import { reconnectTargetOf, serviceNameOf } from './services';
+import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
 import type { useConnectionActs } from './use-connection-acts';
 
@@ -31,20 +28,10 @@ export type ScreenDialog =
     }
   | { readonly kind: 'disconnect'; readonly connection: ConnectionView };
 
-/** The subject a service's Connect opens. */
-export function connectSubjectOf(
-  connector: ConnectorView,
-  yours: readonly ConnectionView[],
-): ConnectSubject {
-  const record = reconnectTargetOf(connector, yours);
-  return record === null
-    ? { mode: 'connect', connector }
-    : { mode: 'reconnect', connector, connection: record };
-}
-
 export function ScreenDialogView({
   dialog,
   connectors,
+  yours,
   shared,
   acts,
   onConnected,
@@ -53,6 +40,7 @@ export function ScreenDialogView({
 }: {
   readonly dialog: ScreenDialog;
   readonly connectors: ReadonlyMap<string, ConnectorView>;
+  readonly yours: readonly ConnectionView[];
   readonly shared: readonly ConnectionView[];
   readonly acts: ReturnType<typeof useConnectionActs>;
   /** A finished connect's answer, and the ask its dialog named. */
@@ -76,6 +64,7 @@ export function ScreenDialogView({
       return (
         <InstallAndConnectDialog
           listing={dialog.listing}
+          yours={yours}
           shared={shared}
           onConnected={(answer) => {
             onConnected(answer, null);

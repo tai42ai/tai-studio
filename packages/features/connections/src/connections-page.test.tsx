@@ -332,4 +332,29 @@ describe('a sign-in no page awaits', () => {
     ).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledWith('st', 'cd', undefined, undefined);
   });
+
+  it('shows its line on the connection detail it returns to', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?connection=conn-1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    const completeOAuth = vi.fn().mockResolvedValue({
+      kind: 'success',
+      connection_id: 'conn-1',
+      return_url: '/',
+      ask_held: null,
+      ask_closed: null,
+    });
+    renderPage(
+      {
+        completeOAuth,
+        getConnection: vi.fn().mockResolvedValue(connection()),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      },
+      { search: { connection: 'conn-1' } },
+    );
+    expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+  });
 });

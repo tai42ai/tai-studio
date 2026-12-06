@@ -1,5 +1,5 @@
 /**
- * The OAuth flow hooks — the load-bearing security surface of the connectors feature.
+ * The OAuth flow hooks — the load-bearing security surface of the connections feature.
  *
  * A `startConnect` / `reconnect` / consent-requiring `patchSubServices` call may
  * return an `authorize_url`. The PRIMARY path opens it in a popup, then waits for the

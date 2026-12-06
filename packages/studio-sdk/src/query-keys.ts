@@ -83,7 +83,7 @@ export function stateTemplateRefereesKey(
   return ['states', 'referees', state, template];
 }
 
-// -- MCP servers (read by the Manifest screen's MCP block and the Connectors directory)
+// -- MCP servers (read by the Manifest screen's MCP block)
 
 /**
  * The PRESERVED manifest (`GET /api/manifest/preserved`): `!ENV ${KEY}` markers intact,

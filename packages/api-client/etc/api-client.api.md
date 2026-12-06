@@ -4818,6 +4818,10 @@ export function createApiClient(config: ApiConfig): {
                 name: string;
                 count: number;
             }[];
+            connectors: {
+                item: string;
+                connector: string;
+            }[];
         }[];
         total: number;
         page: number;
@@ -4852,6 +4856,7 @@ export function createApiClient(config: ApiConfig): {
                 description: string;
                 tags: string[];
                 group: string | null;
+                connector: string | null;
                 routes?: {
                     base: string;
                     paths: {
@@ -7547,6 +7552,16 @@ export function createApiClient(config: ApiConfig): {
         enabled_sub_services: string[];
         flow_id: string | null;
     }>;
+    readonly shareConnection: (id: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareConnection: (id: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
     readonly completeOAuth: (state: string, code: string, error?: string, iss?: string) => Promise<{
         kind: "cancelled";
         message: string;
@@ -10098,6 +10113,9 @@ const dashboardMetrics: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type DisconnectResult = z.infer<typeof disconnectResult>;
+
+// @public (undocumented)
 const disconnectResult: z.ZodObject<{
     connection_id: z.ZodString;
     upstream_revoke_outcome: z.ZodEnum<{
@@ -11913,6 +11931,7 @@ const marketplaceItem: z.ZodObject<{
         name: z.ZodString;
         secret: z.ZodBoolean;
     }, z.core.$strip>>>;
+    connector: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 
 // @public
@@ -11951,6 +11970,7 @@ const marketplaceLatestVersion: z.ZodObject<{
             name: z.ZodString;
             secret: z.ZodBoolean;
         }, z.core.$strip>>>;
+        connector: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 
@@ -12027,6 +12047,7 @@ const marketplacePluginDetail: z.ZodObject<{
                 name: z.ZodString;
                 secret: z.ZodBoolean;
             }, z.core.$strip>>>;
+            connector: z.ZodNullable<z.ZodString>;
         }, z.core.$strip>>;
     }, z.core.$strip>>;
     versions: z.ZodArray<z.ZodObject<{
@@ -12156,6 +12177,15 @@ const marketplaceRoutesDecl: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type MarketplaceSearchConnector = z.infer<typeof marketplaceSearchConnector>;
+
+// @public
+const marketplaceSearchConnector: z.ZodObject<{
+    item: z.ZodString;
+    connector: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
 export type MarketplaceSearchGroup = z.infer<typeof marketplaceSearchGroup>;
 
 // @public
@@ -12203,6 +12233,10 @@ const marketplaceSearchPage: z.ZodObject<{
         groups: z.ZodArray<z.ZodObject<{
             name: z.ZodString;
             count: z.ZodNumber;
+        }, z.core.$strip>>;
+        connectors: z.ZodArray<z.ZodObject<{
+            item: z.ZodString;
+            connector: z.ZodString;
         }, z.core.$strip>>;
     }, z.core.$strip>>;
     total: z.ZodNumber;
@@ -12262,6 +12296,10 @@ const marketplaceSearchRow: z.ZodObject<{
     groups: z.ZodArray<z.ZodObject<{
         name: z.ZodString;
         count: z.ZodNumber;
+    }, z.core.$strip>>;
+    connectors: z.ZodArray<z.ZodObject<{
+        item: z.ZodString;
+        connector: z.ZodString;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 
@@ -15238,6 +15276,9 @@ declare namespace schemas {
         startConnectResult,
         StartConnectResult,
         disconnectResult,
+        DisconnectResult,
+        sharedRecordView,
+        SharedRecordView,
         patchSubServicesResult,
         oauthCompleteResult,
         OAuthCompleteResult,
@@ -15449,6 +15490,8 @@ declare namespace schemas {
         MarketplaceSearchKind,
         marketplaceSearchGroup,
         MarketplaceSearchGroup,
+        marketplaceSearchConnector,
+        MarketplaceSearchConnector,
         marketplaceSearchRow,
         MarketplaceSearchRow,
         marketplaceSearchPage,
@@ -22766,6 +22809,19 @@ const setupResult: z.ZodObject<{
     login_path: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     owner_user_id: z.ZodString;
 }, z.core.$strict>;
+
+// @public (undocumented)
+export type SharedRecordView = z.infer<typeof sharedRecordView>;
+
+// @public
+const sharedRecordView: z.ZodObject<{
+    name: z.ZodString;
+    shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
+    visibility: z.ZodEnum<{
+        private: "private";
+        shared: "shared";
+    }>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type SpanKind = z.infer<typeof spanKind>;

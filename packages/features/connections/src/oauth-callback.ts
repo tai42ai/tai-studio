@@ -16,10 +16,9 @@ export const OAUTH_MESSAGE_TYPE = 'tai:oauth:callback';
 
 /**
  * The `sessionStorage` key the popup-blocked fallback stashes its {@link RedirectStash}
- * under, so the callback page (which cannot decode the HMAC-signed `state`, and so
- * cannot recover the server-side `return_url`) knows where to forward the provider's
- * result. The callback page reads this exact key and the record's `path` — keep the two
- * in sync.
+ * under. The callback page cannot decode the HMAC-signed `state`, and so cannot recover
+ * the server-side `return_url`: it forwards the provider's result to the stash's `path`,
+ * read under this exact key.
  */
 export const OAUTH_REDIRECT_STORAGE_KEY = 'tai:oauth:redirect-return';
 

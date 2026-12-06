@@ -9,7 +9,12 @@
  * or one no page of the Studio awaits, which the callback page forwards here — is
  * completed on arrival, makes the act its redirect stash says the flow still owes
  * (install and connect's share), and shows the same line.
+ *
+ * The line a finished act leaves stands on the list and the detail alike; the vendor
+ * line of a disconnect whose grant the vendor did not revoke stands on the list every
+ * disconnect returns to.
  */
+import type { DisconnectResult } from '@tai42/api-client';
 import type { PageProps } from '@tai42/studio-sdk';
 import { ErrorState, Stack, useAppNavigate, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -21,8 +26,8 @@ import { ConnectionsScreen } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { Notice } from './notice';
 import { OAUTH_WRITE, useOAuthRedirectResume } from './oauth';
-import { connectSubjectOf, type ScreenDialog } from './screen-dialog';
-import { partitionConnections } from './services';
+import type { ScreenDialog } from './screen-dialog';
+import { connectSubjectOf, partitionConnections } from './services';
 import { useConnectionsReads } from './use-connections-reads';
 
 /** The line of a connect page naming a connector no installed service carries. */
@@ -35,6 +40,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const reads = useConnectionsReads();
   const [dialog, setDialog] = useState<ScreenDialog | null>(null);
   const [line, setLine] = useState<string | null>(null);
+  const [vendorGrantLive, setVendorGrantLive] = useState(false);
   const [connectPageOpened, setConnectPageOpened] = useState(false);
   const pageConnector = search.connect ?? null;
   const pageAsk = search.ask ?? null;
@@ -72,6 +78,12 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
 
   const selected = search.connection;
   const detailId = selected !== undefined && selected !== '' ? selected : null;
+  const dismissLine = (): void => {
+    setLine(null);
+  };
+  const disconnected = (result: DisconnectResult): void => {
+    setVendorGrantLive(result.upstream_revoke_outcome === 'failed');
+  };
   const notInstalled =
     pageConnector !== null && connectors !== null && connector === undefined && !resume.resuming;
 
@@ -85,7 +97,11 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       ) : null}
       {notInstalled ? <ErrorState message={notInstalledLine(pageConnector)} /> : null}
       {detailId !== null ? (
-        <ConnectionDetail connectionId={detailId} reads={reads} />
+        <ConnectionDetail
+          connectionId={detailId}
+          reads={reads}
+          lines={{ line, onLine: setLine, onDisconnected: disconnected }}
+        />
       ) : (
         <ConnectionsScreen
           reads={reads}
@@ -100,9 +116,9 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
             leaveConnectPage();
           }}
           line={line}
-          onDismissLine={() => {
-            setLine(null);
-          }}
+          onDismissLine={dismissLine}
+          vendorGrantLive={vendorGrantLive}
+          onDisconnected={disconnected}
         />
       )}
     </Stack>

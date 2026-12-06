@@ -2,12 +2,12 @@
  * Install and connect, an administrator's, for an uninstalled listing: one dialog of
  * three steps — Install (the marketplace's install form), Who uses it ("Only me" or
  * "Everyone in this deployment (shared fallback)"), Connect (the connect dialog's
- * body, its line following that choice). The server sees two acts, the install and
- * the connect, then the share act where "Everyone" was chosen — made here when the
- * sign-in completes in its popup, and by the Connections page when a blocked popup's
- * redirect returns with it stashed; for a `one`
- * connector that share replaces the shared connection the deployment holds, so where
- * the screen lists one the "Everyone" choice carries the share confirmation's line.
+ * body, Reconnect over the caller's own record where a service's Connect opens one,
+ * its line following that choice). The server sees two acts, the install and the
+ * connect (or reconnect), then the share act where "Everyone" was chosen, owed across
+ * a redirected sign-in; for a `one` connector that share replaces the shared
+ * connection the deployment holds, so where the screen lists one the "Everyone"
+ * choice carries the share confirmation's line.
  */
 import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 import {
@@ -25,7 +25,7 @@ import type { FlowAnswer } from './connect-outcome';
 import { BECOMES_SHARED_LINE, PRIVATE_LINE, replaceSharedLine } from './connection-text';
 import { type PendingAct, useFinishFlow } from './finish-flow';
 import { InstallStep } from './install-step';
-import { replacedSharedOf } from './services';
+import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
 
 export const WHO_LABEL = 'Who uses it';
@@ -98,11 +98,14 @@ function WhoStep({
 
 export function InstallAndConnectDialog({
   listing,
+  yours,
   shared,
   onConnected,
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
+  /** The Your connections part's rows. */
+  readonly yours: readonly ConnectionView[];
   /** The Shared connections part's rows. */
   readonly shared: readonly ConnectionView[];
   /** The flow's answer, once the connection is made (and shared, where "Everyone" was chosen). */
@@ -143,7 +146,7 @@ export function InstallAndConnectDialog({
           </p>
           {shareError !== null ? <WriteFailure error={shareError} scope="share" /> : null}
           <ConnectBody
-            subject={{ mode: 'connect', connector: step.connector }}
+            subject={connectSubjectOf(step.connector, yours)}
             ask={null}
             pendingAct={pendingAct}
             onConnected={(answer) => {

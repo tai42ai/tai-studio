@@ -2,7 +2,7 @@
  * The connection detail view: the record (no secret is present) and, for its owner,
  * the sub-services and the acts on it.
  */
-import type { ConnectionView, ConnectorView } from '@tai42/api-client';
+import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
 import {
   AlertTriangleIcon,
   AppLink,
@@ -14,7 +14,6 @@ import {
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 
 import { ConnectionDetailActs } from './connection-detail-acts';
 import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detail-cards';
@@ -48,15 +47,25 @@ function Unreachable({ labels }: { readonly labels: readonly string[] }): ReactN
   );
 }
 
+/** The lines the page keeps across its list and its detail, and the disconnect it is told of. */
+export interface DetailLines {
+  /** The line a finished act leaves, while it stands. */
+  readonly line: string | null;
+  /** Sets the line; `null` clears it. */
+  readonly onLine: (line: string | null) => void;
+  readonly onDisconnected: (result: DisconnectResult) => void;
+}
+
 function DetailBody({
   connection,
   reads,
+  lines,
 }: {
   readonly connection: ConnectionView;
   readonly reads: ConnectionsReads;
+  readonly lines: DetailLines;
 }): ReactNode {
   const acting = useActing();
-  const [line, setLine] = useState<string | null>(null);
   const connectors = connectorsById(
     reads.connectors.status === 'ready' ? reads.connectors.data : [],
   );
@@ -82,24 +91,25 @@ function DetailBody({
         way={wayLabelOf(connection, connectors)}
         owned={owned}
       />
-      {line !== null ? (
+      {lines.line !== null ? (
         <Notice
-          notice={{ kind: 'success', message: line }}
+          notice={{ kind: 'success', message: lines.line }}
           onDismiss={() => {
-            setLine(null);
+            lines.onLine(null);
           }}
         />
       ) : null}
       <Unreachable labels={unreachable} />
       {owned && choices.length > 0 ? (
-        <ConnectionSubServices connection={connection} choices={choices} onLine={setLine} />
+        <ConnectionSubServices connection={connection} choices={choices} onLine={lines.onLine} />
       ) : null}
       {owned ? (
         <ConnectionDetailActs
           connection={connection}
           connector={connector}
           service={service}
-          onLine={setLine}
+          onLine={lines.onLine}
+          onDisconnected={lines.onDisconnected}
         />
       ) : null}
     </Stack>
@@ -109,9 +119,11 @@ function DetailBody({
 export function ConnectionDetail({
   connectionId,
   reads,
+  lines,
 }: {
   readonly connectionId: string;
   readonly reads: ConnectionsReads;
+  readonly lines: DetailLines;
 }): ReactNode {
   const api = useApi();
   const query = useQuery({
@@ -136,5 +148,5 @@ export function ConnectionDetail({
       />
     );
   }
-  return <DetailBody connection={query.data} reads={reads} />;
+  return <DetailBody connection={query.data} reads={reads} lines={lines} />;
 }

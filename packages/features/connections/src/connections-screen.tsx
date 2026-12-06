@@ -6,7 +6,6 @@ import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
 import { PageHeader, Stack, useCanWrite, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
 import {
@@ -18,8 +17,8 @@ import {
 } from './connection-rows';
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { Notice } from './notice';
-import { connectSubjectOf, type ScreenDialog, ScreenDialogView } from './screen-dialog';
-import { connectorsById, partitionConnections } from './services';
+import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
+import { connectorsById, connectSubjectOf, partitionConnections } from './services';
 import { ServicesPanel } from './services-panel';
 import { useConnectionActs, useIsConnectionsAdmin } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
@@ -38,6 +37,8 @@ export function ConnectionsScreen({
   onConnected,
   line,
   onDismissLine,
+  vendorGrantLive,
+  onDisconnected,
 }: {
   readonly reads: ConnectionsReads;
   readonly dialog: ScreenDialog | null;
@@ -47,11 +48,13 @@ export function ConnectionsScreen({
   /** The line a finished connect leaves, while it stands. */
   readonly line: string | null;
   readonly onDismissLine: () => void;
+  /** Whether the last disconnect left its grant live at the vendor. */
+  readonly vendorGrantLive: boolean;
+  readonly onDisconnected: (result: DisconnectResult) => void;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
   const canConnect = useCanWrite(apiRoutes.post_api_connections_start.path);
   const acts = useConnectionActs();
-  const [vendorWarning, setVendorWarning] = useState(false);
 
   const connectors = connectorsById(
     reads.connectors.status === 'ready' ? reads.connectors.data : [],
@@ -69,7 +72,7 @@ export function ConnectionsScreen({
       {line !== null ? (
         <Notice notice={{ kind: 'success', message: line }} onDismiss={onDismissLine} />
       ) : null}
-      {vendorWarning ? (
+      {vendorGrantLive ? (
         <p role="status" className="tai-status tai-status-warn" style={{ margin: 0 }}>
           {VENDOR_GRANT_LIVE}
         </p>
@@ -111,12 +114,11 @@ export function ConnectionsScreen({
         <ScreenDialogView
           dialog={dialog}
           connectors={connectors}
+          yours={yours}
           shared={shared}
           acts={acts}
           onConnected={onConnected}
-          onDisconnected={(result: DisconnectResult) => {
-            setVendorWarning(result.upstream_revoke_outcome === 'failed');
-          }}
+          onDisconnected={onDisconnected}
           onClose={() => {
             setDialog(null);
           }}

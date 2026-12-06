@@ -246,6 +246,9 @@ test.describe("the owner's shared connection", () => {
     const sent = await capture(page, `${CONNECTIONS_PATH}/conn-1/reconnect`, {
       data: { ...record({ visibility: 'shared' }), ask_held: null, ask_closed: null },
     });
+    const unshared = await capture(page, `${CONNECTIONS_PATH}/conn-1/unshare`, {
+      data: { name: 'conn-1', shared_with: null, visibility: 'private' },
+    });
     await page.goto('/connections');
     await page
       .getByRole('region', { name: 'Shared connections' })
@@ -262,6 +265,8 @@ test.describe("the owner's shared connection", () => {
     await dialog.getByLabel('Token *').fill('fresh');
     await dialog.getByRole('button', { name: 'Reconnect', exact: true }).click();
     await expect.poll(() => sent.length).toBe(1);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(unshared).toHaveLength(0);
     await expect(
       page.getByRole('region', { name: 'Shared connections' }).getByText('alice@acme.example'),
     ).toBeVisible();
@@ -452,6 +457,25 @@ test.describe('install and connect', () => {
     versions: [],
   };
 
+  /** The installed service's connector: a `one` connector of one `form` way. */
+  const FORM_MAIL = {
+    ...ONE_WAY_CONNECTOR,
+    ways: [
+      {
+        id: 'token',
+        label: 'Access token',
+        kind: 'form',
+        fields: [{ key: 'token', label: 'Token', required: true, secret: true, target: 'header' }],
+      },
+    ],
+  };
+  const MADE = record({
+    connection_id: 'mail-1',
+    connector_id: 'acme_mail',
+    way: 'token',
+    kind: 'form',
+  });
+
   test("installs, asks who uses it with the replacement's line, connects and shares", async ({
     page,
   }) => {
@@ -462,7 +486,7 @@ test.describe('install and connect', () => {
       async (route) => {
         await route.fulfill({
           json: {
-            data: { connectors: installed ? [ONE_WAY_CONNECTOR] : [], categories: [] },
+            data: { connectors: installed ? [FORM_MAIL] : [], categories: [] },
           },
         });
       },
@@ -529,6 +553,12 @@ test.describe('install and connect', () => {
         },
       });
     });
+    const started = await capture(page, `${CONNECTIONS_PATH}/start`, {
+      data: { ...MADE, ask_held: null, ask_closed: null },
+    });
+    const shared = await capture(page, `${CONNECTIONS_PATH}/mail-1/share`, {
+      data: { name: 'mail-1', shared_with: '*', visibility: 'shared' },
+    });
     await page.goto('/connections');
     await page.getByRole('button', { name: 'Install and connect Acme mail' }).click();
     const dialog = page.getByRole('dialog', { name: 'Install and connect Acme mail' });
@@ -547,5 +577,12 @@ test.describe('install and connect', () => {
         "This connection becomes the deployment's shared fallback: runs of people who have no connection of their own use it.",
       ),
     ).toBeVisible();
+    await dialog.getByLabel('Token *').fill('secret');
+    await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect.poll(() => started.length).toBe(1);
+    expect(started[0]).toEqual({ connector_id: 'acme_mail', fields: { token: 'secret' } });
+    await expect.poll(() => shared.length).toBe(1);
+    expect(shared[0]).toEqual({ with: '*' });
+    await expect(page.getByText('Connected successfully.')).toBeVisible();
   });
 });

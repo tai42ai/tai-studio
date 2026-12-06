@@ -128,9 +128,9 @@
  *                  public-route acceptance checkbox, all from the minimal seeded
  *                  registry the runner boots (MARKETPLACE_URL).
  *   - connections — the Connections screen: the services (a connector of two ways, one
- *                  of one way, the registry's uninstalled listings that ship one), a
- *                  private connection, a replaced one with its reason, and a connection
- *                  shared with the deployment.
+ *                  of one way, and an uninstalled listing that ships one, with Install
+ *                  and connect), a private connection, a replaced one with its reason,
+ *                  and a connection shared with the deployment.
  *   - conversations — the conversation monitor at its deepest level: a seeded route's
  *                  thread list beside one thread's transcript, both populated by the
  *                  real turns the runner drives through the authed api door.
@@ -1084,9 +1084,9 @@ async function selectAllThreads(page) {
 }
 
 // The scene the `connections` frame stubs: two installed services — one connector of
-// two ways, one of one way — a private connection, a replaced record beside it with its
-// reason, and another administrator's connection shared with the deployment; the
-// uninstalled listings come from the registry the runner boots.
+// two ways, one of one way —, one uninstalled marketplace listing that ships a connector,
+// a private connection, a replaced record beside it with its reason, and another
+// administrator's connection shared with the deployment.
 const CONNECTIONS_SCENE_CONNECTORS = [
   {
     id: 'acme_files',
@@ -1119,6 +1119,28 @@ const CONNECTIONS_SCENE_CONNECTORS = [
     sub_services: [{ id: 'default', display_name: 'Calendar', description: '', scopes: [] }],
   },
 ];
+
+/** The scene's uninstalled marketplace listing: a descriptor-only server shipping a connector. */
+const CONNECTIONS_SCENE_LISTING = {
+  ref: 'acme/notes',
+  namespace: 'acme',
+  name: 'notes',
+  display_name: 'Acme notes',
+  icon_url: null,
+  package: null,
+  description: 'Read and write notes in an Acme notebook.',
+  categories: ['tools'],
+  tags: ['notes'],
+  trust_tier: 'community',
+  pricing: 'free',
+  premium: false,
+  latest_version: '1.0.0',
+  downloads: 64,
+  updated_at: '2026-08-01T00:00:00.000Z',
+  kinds: [{ kind: 'mcp-server', count: 1, names: ['acme-notes'] }],
+  groups: [],
+  connectors: [{ item: 'acme-notes', connector: 'acme_notes' }],
+};
 
 /** A connection record of the scene. */
 function sceneConnection(id, overrides) {
@@ -1159,11 +1181,17 @@ const CONNECTIONS_SCENE_CONNECTIONS = [
   }),
 ];
 
-/** Stub the Connections scene's services and connections. */
+/** Stub the Connections scene's services, its uninstalled listing and its connections. */
 async function stubConnectionsScene(page) {
   await stubGet(page, '/api/connections/connectors', {
     connectors: CONNECTIONS_SCENE_CONNECTORS,
     categories: [{ id: 'tools', display_name: 'Tools', sort_order: 1 }],
+  });
+  await stubGet(page, '/api/marketplace/search', {
+    listings: [CONNECTIONS_SCENE_LISTING],
+    total: 1,
+    page: 1,
+    page_size: 100,
   });
   await stubGet(page, '/api/connections', {
     items: CONNECTIONS_SCENE_CONNECTIONS,
@@ -2370,9 +2398,10 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The Connections screen: the services with their ways' badges, a private connection,
-    // a replaced record with its reason, and a connection shared with the deployment. The
-    // shared row is the settled signal.
+    // The Connections screen: the services with their ways' badges and an uninstalled
+    // listing's Install and connect, a private connection, a replaced record with its
+    // reason, and a connection shared with the deployment. The shared row and the
+    // listing's button are the settled signals.
     name: 'connections',
     path: '/connections',
     wait: 'text=Shared connections',
@@ -2381,6 +2410,9 @@ const AUTHED_PAGES = [
       await page
         .getByRole('region', { name: 'Shared connections' })
         .getByText('bob@example.com')
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page
+        .getByRole('button', { name: 'Install and connect Acme notes' })
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
   },

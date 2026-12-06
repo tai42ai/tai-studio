@@ -1,8 +1,7 @@
 /**
  * What a flow still has to do once its connection is made — the share where Install
- * and connect's "Everyone" was chosen — and the one act that does it. The dialog calls
- * it when its sign-in completes in the popup; the Connections page calls it when a
- * blocked popup's redirect returns with the act the redirect stash carried.
+ * and connect's "Everyone" was chosen — and the one act that does it, whether the
+ * sign-in completed in its popup or on a redirect's return.
  */
 import { useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
