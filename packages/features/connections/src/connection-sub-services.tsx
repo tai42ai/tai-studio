@@ -2,7 +2,7 @@
  * A connection's sub-services, for its owner: the toggles saved through the
  * sub-services act. A change that needs the vendor's consent returns an authorize URL
  * and re-enters the sign-in popup; one that needs consent and returns none cannot take
- * effect without a reconnect, and says so.
+ * effect without a reconnect, and says so. A sign-in starts only while this view is open.
  */
 import type { ConnectionView } from '@tai42/api-client';
 import { AlertTriangleIcon, useApi, WriteFailure } from '@tai42/studio-sdk';
@@ -40,12 +40,9 @@ export function ConnectionSubServices({
   const [consentBlocked, setConsentBlocked] = useState(false);
   const save = useMutation({
     mutationFn: (subServices: string[]) => api.setSubServices(id, subServices),
-    onSuccess: (result) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: connectionKey(id) });
       void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
-      setEnabled(new Set(result.enabled_sub_services));
-      if (result.authorize_url !== null) oauth.start(result.authorize_url);
-      else if (result.consent_required) setConsentBlocked(true);
     },
   });
   const refusal = readConnectorRefusal(save.error);
@@ -67,7 +64,13 @@ export function ConnectionSubServices({
           setConsentBlocked(false);
           onLine(null);
           oauth.clearNotice();
-          save.mutate([...effective]);
+          save.mutate([...effective], {
+            onSuccess: (result) => {
+              setEnabled(new Set(result.enabled_sub_services));
+              if (result.authorize_url !== null) oauth.start(result.authorize_url);
+              else if (result.consent_required) setConsentBlocked(true);
+            },
+          });
         }}
       />
       {consentBlocked ? (

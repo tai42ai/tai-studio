@@ -32,6 +32,51 @@ function renderDetail(overrides: Parameters<typeof makeClient>[0]) {
   });
 }
 
+const keyWay = [
+  {
+    id: 'key',
+    label: 'API key',
+    kind: 'form' as const,
+    fields: [{ key: 'key', label: 'Key', required: true, secret: true, target: 'header' as const }],
+  },
+];
+const other = connection({ connection_id: 'conn-2', connector_id: 'other' });
+
+/**
+ * The routed detail of conn-1, conn-2's detail read before it; `visitOther` moves to conn-2's
+ * detail, `visitList` to the list.
+ */
+async function onFirstAfterOther(overrides: Parameters<typeof makeClient>[0]) {
+  const routed = renderRoutedPage(
+    {
+      listConnectors: vi
+        .fn()
+        .mockResolvedValue(
+          connectorsAnswer([
+            connector({ ways: keyWay }),
+            connector({ id: 'other', display_name: 'Other', ways: keyWay }),
+          ]),
+        ),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), other])),
+      getConnection: vi.fn((id: string) => Promise.resolve(id === 'conn-2' ? other : connection())),
+      ...overrides,
+    },
+    { connection: 'conn-2' },
+  );
+  await screen.findByRole('heading', { name: 'Other', hidden: true });
+  routed.visit({});
+  routed.visit({ connection: 'conn-1' });
+  await screen.findByRole('heading', { name: 'Acme Files', hidden: true });
+  const visitOther = async (): Promise<void> => {
+    routed.visit({ connection: 'conn-2' });
+    await screen.findByRole('heading', { name: 'Other', hidden: true });
+  };
+  const visitList = (): void => {
+    routed.visit({});
+  };
+  return { search: routed.search, visitOther, visitList };
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -281,49 +326,6 @@ describe('the connection detail', () => {
   });
 
   describe("a move from one record's detail straight to another's", () => {
-    const keyWay = [
-      {
-        id: 'key',
-        label: 'API key',
-        kind: 'form' as const,
-        fields: [
-          { key: 'key', label: 'Key', required: true, secret: true, target: 'header' as const },
-        ],
-      },
-    ];
-    const other = connection({ connection_id: 'conn-2', connector_id: 'other' });
-
-    /** The routed detail of conn-1, conn-2's detail read before it; `visitOther` moves to conn-2's detail. */
-    async function onFirstAfterOther(overrides: Parameters<typeof makeClient>[0]) {
-      const routed = renderRoutedPage(
-        {
-          listConnectors: vi
-            .fn()
-            .mockResolvedValue(
-              connectorsAnswer([
-                connector({ ways: keyWay }),
-                connector({ id: 'other', display_name: 'Other', ways: keyWay }),
-              ]),
-            ),
-          listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), other])),
-          getConnection: vi.fn((id: string) =>
-            Promise.resolve(id === 'conn-2' ? other : connection()),
-          ),
-          ...overrides,
-        },
-        { connection: 'conn-2' },
-      );
-      await screen.findByRole('heading', { name: 'Other', hidden: true });
-      routed.visit({});
-      routed.visit({ connection: 'conn-1' });
-      await screen.findByRole('heading', { name: 'Acme Files', hidden: true });
-      const visitOther = async (): Promise<void> => {
-        routed.visit({ connection: 'conn-2' });
-        await screen.findByRole('heading', { name: 'Other', hidden: true });
-      };
-      return { search: routed.search, visitOther };
-    }
-
     it("leaves the person on the other detail where the first one's pending Disconnect goes through", async () => {
       const done = deferred<unknown>();
       const { search, visitOther } = await onFirstAfterOther({
@@ -368,6 +370,51 @@ describe('the connection detail', () => {
       const second = await screen.findByRole('dialog', { name: 'Reconnect Other' });
       expect(within(second).getByLabelText('Key *')).toHaveValue('');
       expect(reconnect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a sub-services save that answers with a sign-in link after its detail was left', () => {
+    /** Saves conn-1's sub-services, `leave` moves away, then the save answers with a consent URL. */
+    async function saveThenLeave(
+      leave: (moves: {
+        visitOther: () => Promise<void>;
+        visitList: () => void;
+      }) => Promise<void> | void,
+    ) {
+      const opened = vi.spyOn(window, 'open').mockReturnValue(makeFakePopup() as unknown as Window);
+      const done = deferred<unknown>();
+      const { search, visitOther, visitList } = await onFirstAfterOther({
+        setSubServices: vi.fn().mockReturnValue(done.promise),
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Write' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save sub-services' }));
+      await leave({ visitOther, visitList });
+      await act(async () => {
+        done.resolve({
+          connection_id: 'conn-1',
+          enabled_sub_services: ['read', 'write'],
+          consent_required: true,
+          flow_id: 'f1',
+          authorize_url: 'https://login.acme.example/consent',
+        });
+        await done.promise;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      return { opened, search };
+    }
+
+    it("opens no sign-in over another record's detail", async () => {
+      const { opened, search } = await saveThenLeave(({ visitOther }) => visitOther());
+      expect(search()).toEqual({ connection: 'conn-2' });
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('opens no sign-in over the list', async () => {
+      const { opened, search } = await saveThenLeave(({ visitList }) => {
+        visitList();
+      });
+      expect(search()).toEqual({});
+      expect(opened).not.toHaveBeenCalled();
     });
   });
 
