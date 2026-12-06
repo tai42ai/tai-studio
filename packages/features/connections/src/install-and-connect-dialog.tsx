@@ -3,7 +3,9 @@
  * three steps — Install (the marketplace's install form), Who uses it ("Only me" or
  * "Everyone in this deployment (shared fallback)"), Connect (the connect dialog's
  * body, its line following that choice). The server sees two acts, the install and
- * the connect, then the share act where "Everyone" was chosen; for a `one`
+ * the connect, then the share act where "Everyone" was chosen — made here when the
+ * sign-in completes in its popup, and by the Connections page when a blocked popup's
+ * redirect returns with it stashed; for a `one`
  * connector that share replaces the shared connection the deployment holds, so where
  * the screen lists one the "Everyone" choice carries the share confirmation's line.
  */
@@ -14,17 +16,15 @@ import {
   RadioGroup,
   Stepper,
   type StepperStep,
-  useApi,
   WriteFailure,
 } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useState } from 'react';
 
 import { ConnectBody } from './connect-body';
 import type { FlowAnswer } from './connect-outcome';
 import { BECOMES_SHARED_LINE, PRIVATE_LINE, replaceSharedLine } from './connection-text';
+import { type PendingAct, useFinishFlow } from './finish-flow';
 import { InstallStep } from './install-step';
-import { CONNECTIONS_KEY } from './keys';
 import { replacedSharedOf } from './services';
 import { listingName } from './services-panel';
 
@@ -109,24 +109,14 @@ export function InstallAndConnectDialog({
   readonly onConnected: (answer: FlowAnswer) => void;
   readonly onClose: () => void;
 }): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>({ kind: 'install' });
-  const share = useMutation({
-    mutationFn: (answer: FlowAnswer) => api.shareConnection(answer.connectionId),
-    onSuccess: (_record, answer) => {
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
-      onConnected(answer);
-    },
-  });
+  const { finish, shareError } = useFinishFlow(onConnected);
   const onReady = useCallback((connector: ConnectorView) => {
     setStep({ kind: 'who', connector });
   }, []);
 
-  const connected = (answer: FlowAnswer): void => {
-    if (step.kind === 'connect' && step.who === 'everyone') share.mutate(answer);
-    else onConnected(answer);
-  };
+  const pendingAct: PendingAct | null =
+    step.kind === 'connect' && step.who === 'everyone' ? { kind: 'share' } : null;
 
   let body: ReactNode;
   switch (step.kind) {
@@ -151,11 +141,14 @@ export function InstallAndConnectDialog({
           <p style={{ margin: 0 }}>
             {step.who === 'everyone' ? BECOMES_SHARED_LINE : PRIVATE_LINE}
           </p>
-          {share.isError ? <WriteFailure error={share.error} scope="share" /> : null}
+          {shareError !== null ? <WriteFailure error={shareError} scope="share" /> : null}
           <ConnectBody
             subject={{ mode: 'connect', connector: step.connector }}
             ask={null}
-            onConnected={connected}
+            pendingAct={pendingAct}
+            onConnected={(answer) => {
+              finish(answer, pendingAct);
+            }}
             onCancel={onClose}
           />
         </>

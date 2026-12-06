@@ -14,9 +14,9 @@
 //
 //   2. REDIRECT (popup-blocked fallback): this page runs as a full-page navigation
 //      in the same tab, so there is NO opener. The app stashed its in-app return
-//      path in `sessionStorage` before redirecting (it cannot be recovered from the
-//      HMAC-signed `state` here). We forward the result to that SAME-ORIGIN path on
-//      the URL, and the app completes the exchange on arrival.
+//      path, with what the flow still owes, in `sessionStorage` before redirecting (it
+//      cannot be recovered from the HMAC-signed `state` here). We forward the result to
+//      that SAME-ORIGIN path on the URL, and the app completes the exchange on arrival.
 //
 //   3. NO PAGE AWAITS (a sign-in started outside the Studio, e.g. from the CLI):
 //      no opener and no stash. We forward the result to the Connections screen,
@@ -77,24 +77,41 @@
   }
 
   // -- Redirect channel (no opener) -------------------------------------------
-  // Recover the in-app return path stashed before the full-page redirect. The stash is
-  // trusted only as a SAME-ORIGIN relative path (leading single "/", never a
-  // protocol-relative "//" or an absolute URL): an unvalidated target would be an open
-  // redirect carrying a live OAuth code. With no stash, no page of the Studio awaits
-  // this sign-in, and the Connections screen completes it.
-  var returnPath = null;
+  // Read the record stashed before the full-page redirect: `{path, pendingAct}`, the
+  // in-app return path and what the flow still owes. The record stays for the app, which
+  // reads the owed act and clears it on arrival. Its path is trusted only as a SAME-ORIGIN
+  // relative path (leading single "/", never a protocol-relative "//" or an absolute
+  // URL): an unvalidated target would be an open redirect carrying a live OAuth code.
+  // With no stash, no page of the Studio awaits this sign-in, and the Connections screen
+  // completes it.
+  var returnPath = CONNECTIONS_PATH;
+  var stashed = null;
   try {
-    returnPath = window.sessionStorage.getItem(REDIRECT_STORAGE_KEY);
-    window.sessionStorage.removeItem(REDIRECT_STORAGE_KEY);
+    stashed = window.sessionStorage.getItem(REDIRECT_STORAGE_KEY);
   } catch {
-    returnPath = null;
+    stashed = null;
   }
-  if (returnPath === null) returnPath = CONNECTIONS_PATH;
+  if (stashed !== null) {
+    returnPath = null;
+    try {
+      var record = JSON.parse(stashed);
+      if (record !== null && typeof record === 'object' && typeof record.path === 'string') {
+        returnPath = record.path;
+      }
+    } catch {
+      returnPath = null;
+    }
+  }
 
   // A completable callback carries `state` (the signed, single-use flow token). Without
   // it the app has nothing to exchange, so a stateless callback falls through to the
   // honest instruction below rather than a resume that cannot complete.
-  if (message.state !== null && returnPath.charAt(0) === '/' && returnPath.charAt(1) !== '/') {
+  if (
+    message.state !== null &&
+    returnPath !== null &&
+    returnPath.charAt(0) === '/' &&
+    returnPath.charAt(1) !== '/'
+  ) {
     var target = new URL(returnPath, window.location.origin);
     // Belt and braces: the resolved origin must still be ours.
     if (target.origin === window.location.origin) {
@@ -107,7 +124,13 @@
     }
   }
 
-  // No state to complete, or a stashed path that is not ours. The exchange never ran, so
-  // this is NOT a completed sign-in — say so honestly rather than claiming success.
+  // No state to complete, or a stash that is no record of ours. The exchange never ran,
+  // so this is NOT a completed sign-in — the stash is cleared, and the page says so
+  // honestly rather than claiming success.
+  try {
+    window.sessionStorage.removeItem(REDIRECT_STORAGE_KEY);
+  } catch {
+    // Storage unavailable — nothing stashed to clear.
+  }
   fail('Sign-in could not be completed here. Return to the app and start the connection again.');
 })();

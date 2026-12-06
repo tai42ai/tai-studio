@@ -14,11 +14,13 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FlowAnswer } from './connect-outcome';
+import type { PendingAct } from './finish-flow';
 import { Notice } from './notice';
 import {
   OAUTH_MESSAGE_TYPE,
   OAUTH_REDIRECT_STORAGE_KEY,
   OAUTH_RESUME_PARAMS,
+  POPUP_BLOCKED_NO_STATE,
   useOAuthPopup,
   useOAuthRedirectResume,
 } from './oauth';
@@ -33,16 +35,18 @@ import {
 function Harness({
   url,
   onSuccess = () => undefined,
+  pendingAct = null,
 }: {
   url: string;
   onSuccess?: (answer: FlowAnswer) => void;
+  pendingAct?: PendingAct | null;
 }): React.ReactNode {
   const oauth = useOAuthPopup({ onSuccess });
   return (
     <div>
       <button
         onClick={() => {
-          oauth.start(url);
+          oauth.start(url, pendingAct);
         }}
       >
         start
@@ -58,7 +62,7 @@ function Harness({
 function ResumeHarness({
   onSuccess = () => undefined,
 }: {
-  onSuccess?: (answer: FlowAnswer) => void;
+  onSuccess?: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
 }): React.ReactNode {
   const resume = useOAuthRedirectResume({ onSuccess });
   return (
@@ -83,6 +87,7 @@ function stubOpen(popup: FakePopup | null): void {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+  window.sessionStorage.clear();
 });
 
 describe('useOAuthPopup — trusted message', () => {
@@ -289,9 +294,69 @@ describe('useOAuthPopup — popup lifecycle', () => {
 
     fireEvent.click(screen.getByText('start'));
 
-    expect(setItemSpy).toHaveBeenCalledWith(OAUTH_REDIRECT_STORAGE_KEY, expect.any(String));
+    expect(setItemSpy).toHaveBeenCalledWith(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({ path: '/', pendingAct: null }),
+    );
     expect(screen.getByTestId('notice').textContent).toBe('');
     expect(completeOAuth).not.toHaveBeenCalled();
+  });
+
+  it('stashes the pending share beside the return path when the popup is blocked', () => {
+    stubOpen(null);
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    renderWithProviders(<Harness url="https://provider/auth" pendingAct={{ kind: 'share' }} />, {
+      client: makeClient({ completeOAuth: vi.fn() }),
+    });
+
+    fireEvent.click(screen.getByText('start'));
+
+    expect(setItemSpy).toHaveBeenCalledWith(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({ path: '/', pendingAct: { kind: 'share' } }),
+    );
+  });
+
+  it('with a pending act, refuses to redirect where the browser keeps no page state', () => {
+    stubOpen(null);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage disabled');
+    });
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({
+      assign,
+      pathname: '/',
+      search: '',
+    } as unknown as Location);
+    renderWithProviders(<Harness url="https://provider/auth" pendingAct={{ kind: 'share' }} />, {
+      client: makeClient({ completeOAuth: vi.fn() }),
+    });
+
+    fireEvent.click(screen.getByText('start'));
+
+    expect(screen.getByTestId('notice').textContent).toBe(`error:${POPUP_BLOCKED_NO_STATE}`);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('with no pending act, still redirects where the browser keeps no page state', () => {
+    stubOpen(null);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage disabled');
+    });
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({
+      assign,
+      pathname: '/',
+      search: '',
+    } as unknown as Location);
+    renderWithProviders(<Harness url="https://provider/auth" />, {
+      client: makeClient({ completeOAuth: vi.fn() }),
+    });
+
+    fireEvent.click(screen.getByText('start'));
+
+    expect(assign).toHaveBeenCalledWith('https://provider/auth');
+    expect(screen.getByTestId('notice').textContent).toBe('');
   });
 
   it('refuses a non-http(s) URL before the redirect fallback when the popup is blocked', () => {
@@ -385,16 +450,46 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
       expect(completeOAuth).toHaveBeenCalledWith('st', 'cd', undefined, undefined);
     });
     await waitFor(() => {
-      expect(onSuccess).toHaveBeenCalledWith({
-        connectionId: 'c1',
-        askHeld: 'pick a number first',
-        askClosed: null,
-      });
+      expect(onSuccess).toHaveBeenCalledWith(
+        { connectionId: 'c1', askHeld: 'pick a number first', askClosed: null },
+        null,
+      );
     });
     // The single-use params are stripped so a reload cannot re-fire the state; the
     // unrelated `connection` param is preserved.
     expect(window.location.search).not.toContain(OAUTH_RESUME_PARAMS.state);
     expect(window.location.search).toContain('connection=c1');
+  });
+
+  it('hands back the stashed pending act with the answer and clears the stash', async () => {
+    window.sessionStorage.setItem(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
+    );
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    const completeOAuth = vi.fn().mockResolvedValue({
+      kind: 'success',
+      connection_id: 'c1',
+      return_url: '/connections',
+      ask_held: null,
+      ask_closed: null,
+    });
+    const onSuccess = vi.fn();
+    renderWithProviders(<ResumeHarness onSuccess={onSuccess} />, {
+      client: makeClient({ completeOAuth }),
+    });
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledWith(
+        { connectionId: 'c1', askHeld: null, askClosed: null },
+        { kind: 'share' },
+      );
+    });
+    expect(window.sessionStorage.getItem(OAUTH_REDIRECT_STORAGE_KEY)).toBeNull();
   });
 
   it('hands a forwarded iss to the completion call and strips it from the URL', async () => {

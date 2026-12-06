@@ -8,18 +8,59 @@ import type { OAuthCompleteResult } from '@tai42/api-client';
 import type { QueryClient } from '@tanstack/react-query';
 
 import type { FlowAnswer } from './connect-outcome';
+import { isPendingAct, type PendingAct } from './finish-flow';
 import { CONNECTIONS_KEY } from './keys';
 
 /** The FIXED postMessage discriminator the callback page sends. */
 export const OAUTH_MESSAGE_TYPE = 'tai:oauth:callback';
 
 /**
- * The `sessionStorage` key the popup-blocked fallback stashes the in-app return path
+ * The `sessionStorage` key the popup-blocked fallback stashes its {@link RedirectStash}
  * under, so the callback page (which cannot decode the HMAC-signed `state`, and so
  * cannot recover the server-side `return_url`) knows where to forward the provider's
- * result. The callback page reads this exact key — keep the two in sync.
+ * result. The callback page reads this exact key and the record's `path` — keep the two
+ * in sync.
  */
 export const OAUTH_REDIRECT_STORAGE_KEY = 'tai:oauth:redirect-return';
+
+/**
+ * What a redirected flow keeps across the full-page redirect: the in-app path it
+ * returns to, and the act it still owes once the connection is made.
+ */
+export interface RedirectStash {
+  readonly path: string;
+  readonly pendingAct: PendingAct | null;
+}
+
+/** The stash of a flow redirecting from the current page. */
+export function redirectStash(pendingAct: PendingAct | null): string {
+  const stash: RedirectStash = { path: currentReturnPath(), pendingAct };
+  return JSON.stringify(stash);
+}
+
+/** Thrown where the stash holds a value this Studio did not write as a {@link RedirectStash}. */
+export const UNREADABLE_STASH = "The sign-in's stashed page state could not be read.";
+
+/**
+ * The pending act the stash carries: `null` where nothing is stashed (a sign-in no page
+ * awaits) or the record owes none. A stashed value that is no record throws.
+ */
+export function stashedPendingAct(raw: string | null): PendingAct | null {
+  if (raw === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(UNREADABLE_STASH);
+  }
+  if (typeof parsed !== 'object' || parsed === null || !('pendingAct' in parsed)) {
+    throw new Error(UNREADABLE_STASH);
+  }
+  const { pendingAct } = parsed;
+  if (pendingAct === null) return null;
+  if (!isPendingAct(pendingAct)) throw new Error(UNREADABLE_STASH);
+  return pendingAct;
+}
 
 /**
  * The query-parameter names the callback page appends to the return path when it

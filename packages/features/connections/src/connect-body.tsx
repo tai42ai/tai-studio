@@ -18,6 +18,7 @@ import {
 import type { ReactNode } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
+import type { PendingAct } from './finish-flow';
 import { ConnectorRefusalNotice, Notice } from './notice';
 import { OAUTH_WRITE } from './oauth';
 import { type ConnectSubject, useConnectFlow } from './use-connect-flow';
@@ -76,16 +77,19 @@ function FormFields({
 export function ConnectBody({
   subject,
   ask,
+  pendingAct = null,
   onConnected,
   onCancel,
 }: {
   readonly subject: ConnectSubject;
   /** The session's connect ask the flow completes, from the connect page's `?ask=`. */
   readonly ask: string | null;
+  /** What the flow still owes once the connection is made; a blocked popup's redirect carries it. */
+  readonly pendingAct?: PendingAct | null;
   readonly onConnected: (answer: FlowAnswer) => void;
   readonly onCancel: () => void;
 }): ReactNode {
-  const flow = useConnectFlow(subject, ask, onConnected);
+  const flow = useConnectFlow(subject, ask, onConnected, pendingAct);
   const { connector } = subject;
   const reconnecting = subject.mode === 'reconnect';
   const { way } = flow;

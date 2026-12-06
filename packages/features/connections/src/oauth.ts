@@ -18,13 +18,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
+import type { PendingAct } from './finish-flow';
 import type { OAuthCallbackMessage, OAuthNotice } from './oauth-callback';
 import {
   applyCompletion,
-  currentReturnPath,
   OAUTH_REDIRECT_STORAGE_KEY,
   OAUTH_RESUME_PARAMS,
   openOAuthWindow,
+  redirectStash,
+  stashedPendingAct,
   watchOAuthPopup,
 } from './oauth-callback';
 
@@ -43,9 +45,20 @@ export interface UseOAuthPopupOptions {
   readonly onSuccess: (answer: FlowAnswer) => void;
 }
 
+/**
+ * The notice of a flow owing an act after its connection where the popup is blocked and
+ * the browser keeps no page state: the redirect would lose the act, so it is not made.
+ */
+export const POPUP_BLOCKED_NO_STATE =
+  'The sign-in could not start: the browser blocked its popup, and it keeps no page state here, so your choice of who uses this connection would be lost on the way back. Allow popups for this site, then try again.';
+
 export interface UseOAuthPopupResult {
-  /** Open the popup for `authorizeUrl` and begin watching for the callback. */
-  readonly start: (authorizeUrl: string) => void;
+  /**
+   * Open the popup for `authorizeUrl` and begin watching for the callback. `pendingAct`
+   * is what the flow still owes once the connection is made; a blocked popup's redirect
+   * carries it in its stash.
+   */
+  readonly start: (authorizeUrl: string, pendingAct?: PendingAct | null) => void;
   /** The settled outcome of the last flow, or `null` while none has settled. */
   readonly notice: OAuthNotice | null;
   /** Dismiss the current notice. */
@@ -83,7 +96,7 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
   }, []);
 
   const start = useCallback(
-    (authorizeUrl: string) => {
+    (authorizeUrl: string, pendingAct: PendingAct | null = null) => {
       // A previous flow (if any) is abandoned cleanly before a new one begins.
       teardown();
       setNotice(null);
@@ -103,16 +116,21 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
 
       const popup = openOAuthWindow(authorizeUrl);
       if (popup === null) {
-        // Popup blocked — fall back to a full-page redirect. Stash where to resume so
-        // the callback page can forward the provider's result back into the app; the
-        // same signed-state single-use guarantees hold, only the channel differs.
+        // Popup blocked — fall back to a full-page redirect. Stash where to resume, and
+        // what the flow still owes, so the callback page can forward the provider's
+        // result back into the app; the same signed-state single-use guarantees hold,
+        // only the channel differs.
         try {
-          window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, currentReturnPath());
+          window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, redirectStash(pendingAct));
         } catch {
-          // Storage is disabled (private mode / policy): the redirect still runs, and
-          // the callback page falls back to an honest "return to the app" instruction
-          // rather than a silent forward. No secret is lost — the code never left the
-          // provider yet.
+          // Storage is disabled (private mode / policy). A flow that owes an act would
+          // lose it on the way back, so it does not redirect. One that owes none still
+          // redirects: the callback page forwards the result to the Connections screen,
+          // which completes it. No secret is lost — the code never left the provider yet.
+          if (pendingAct !== null) {
+            setNotice({ kind: 'error', message: POPUP_BLOCKED_NO_STATE });
+            return;
+          }
         }
         window.location.assign(authorizeUrl);
         return;
@@ -167,6 +185,21 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
   return { start, notice, clearNotice, pending };
 }
 
+/**
+ * Take the redirect stash: its value, cleared so it serves one return. `null` where
+ * nothing is stashed — a sign-in no page of the Studio awaits — or where the browser
+ * keeps no page state, in which case no flow owing an act redirected (it refuses to).
+ */
+function readStash(): string | null {
+  try {
+    const raw = window.sessionStorage.getItem(OAUTH_REDIRECT_STORAGE_KEY);
+    window.sessionStorage.removeItem(OAUTH_REDIRECT_STORAGE_KEY);
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 /** The callback page's forwarded result, read from the return path's query string. */
 interface ResumeParams {
   readonly state: string | null;
@@ -195,8 +228,16 @@ export interface UseOAuthRedirectResumeResult {
  * single-use state. Runs at most once per mount; a page without the parameters is a
  * no-op, so every Connections mount can call it unconditionally.
  */
+export interface UseOAuthRedirectResumeOptions {
+  /**
+   * Runs after a `success` outcome, after the connections are refreshed, with the flow's
+   * answer and the act its redirect stash says it still owes (`null` for none).
+   */
+  readonly onSuccess: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
+}
+
 export function useOAuthRedirectResume(
-  options: UseOAuthPopupOptions,
+  options: UseOAuthRedirectResumeOptions,
 ): UseOAuthRedirectResumeResult {
   const { onSuccess } = options;
   const api = useApi();
@@ -232,10 +273,12 @@ export function useOAuthRedirectResume(
     url.searchParams.delete(OAUTH_RESUME_PARAMS.error);
     url.searchParams.delete(OAUTH_RESUME_PARAMS.iss);
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    let pendingAct: PendingAct | null;
     try {
-      window.sessionStorage.removeItem(OAUTH_REDIRECT_STORAGE_KEY);
-    } catch {
-      // Storage unavailable — nothing to clear.
+      pendingAct = stashedPendingAct(readStash());
+    } catch (err: unknown) {
+      setNotice(completionFailure(err));
+      return;
     }
 
     setPending(true);
@@ -248,7 +291,11 @@ export function useOAuthRedirectResume(
       )
       .then((result) => {
         setPending(false);
-        setNotice(applyCompletion(result, queryClient, onSuccess));
+        setNotice(
+          applyCompletion(result, queryClient, (answer) => {
+            onSuccess(answer, pendingAct);
+          }),
+        );
       })
       .catch((err: unknown) => {
         setPending(false);

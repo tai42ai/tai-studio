@@ -7,16 +7,18 @@
  * where the caller's connections decide so — ending in the line the flow's answer
  * says. A sign-in returning here with its result on the URL — a popup-blocked flow,
  * or one no page of the Studio awaits, which the callback page forwards here — is
- * completed on arrival and shows the same line.
+ * completed on arrival, makes the act its redirect stash says the flow still owes
+ * (install and connect's share), and shows the same line.
  */
 import type { PageProps } from '@tai42/studio-sdk';
-import { ErrorState, Stack, useAppNavigate } from '@tai42/studio-sdk';
+import { ErrorState, Stack, useAppNavigate, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 
 import { outcomeLine } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
 import { ConnectionsScreen } from './connections-screen';
+import { useFinishFlow } from './finish-flow';
 import { Notice } from './notice';
 import { OAUTH_WRITE, useOAuthRedirectResume } from './oauth';
 import { connectSubjectOf, type ScreenDialog } from './screen-dialog';
@@ -40,12 +42,11 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const leaveConnectPage = (): void => {
     if (pageConnector !== null) navigate('connections', {}, { replace: true });
   };
-  const resume = useOAuthRedirectResume({
-    onSuccess: (answer) => {
-      setLine(outcomeLine(answer, pageAsk !== null));
-      leaveConnectPage();
-    },
+  const resumed = useFinishFlow((answer) => {
+    setLine(outcomeLine(answer, pageAsk !== null));
+    leaveConnectPage();
   });
+  const resume = useOAuthRedirectResume({ onSuccess: resumed.finish });
 
   const connectors = reads.connectors.status === 'ready' ? reads.connectors.data : null;
   const connectionsSettled = reads.connections.status !== 'loading';
@@ -78,6 +79,9 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     <Stack gap={4}>
       {resume.notice !== null ? (
         <Notice notice={resume.notice} onDismiss={resume.clearNotice} scope={OAUTH_WRITE} />
+      ) : null}
+      {resumed.shareError !== null ? (
+        <WriteFailure error={resumed.shareError} scope="share" />
       ) : null}
       {notInstalled ? <ErrorState message={notInstalledLine(pageConnector)} /> : null}
       {detailId !== null ? (

@@ -364,7 +364,7 @@ test.describe('the sign-in redirect', () => {
     const stashed = await page.evaluate(() =>
       window.sessionStorage.getItem('tai:oauth:redirect-return'),
     );
-    expect(stashed).toBe('/connections');
+    expect(JSON.parse(stashed ?? 'null')).toEqual({ path: '/connections', pendingAct: null });
   });
 
   test('a sign-in no page awaits is completed by the Connections screen, with its line', async ({

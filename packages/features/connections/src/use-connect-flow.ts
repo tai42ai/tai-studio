@@ -17,6 +17,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
+import type { PendingAct } from './finish-flow';
 import { connectionKey, CONNECTIONS_KEY } from './keys';
 import { readConnectorRefusal } from './notice';
 import { useOAuthPopup } from './oauth';
@@ -75,6 +76,7 @@ export function useConnectFlow(
   subject: ConnectSubject,
   ask: string | null,
   onConnected: (answer: FlowAnswer) => void,
+  pendingAct: PendingAct | null,
 ) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -92,7 +94,7 @@ export function useConnectFlow(
         : api.reconnect(subject.connection.connection_id, args),
     onSuccess: (result) => {
       if (isAuthorize(result)) {
-        oauth.start(result.authorize_url);
+        oauth.start(result.authorize_url, pendingAct);
         return;
       }
       void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
