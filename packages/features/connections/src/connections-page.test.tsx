@@ -312,6 +312,79 @@ describe('the connect page', () => {
       await screen.findByText('No installed service carries the connector nowhere.'),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ['fails', { kind: 'failed', reason: 'denied' }],
+    ['is cancelled', { kind: 'cancelled', message: 'Sign-in cancelled.' }],
+  ] as const)(
+    'holds its dialog while a sign-in returning to it completes, and opens it naming the ask where the sign-in %s',
+    async (_name, outcome) => {
+      window.history.replaceState(
+        null,
+        '',
+        `/connections?connect=acme_files&ask=ask-9&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+      );
+      const form = connector({
+        ways: [
+          {
+            id: 'key',
+            label: 'API key',
+            kind: 'form',
+            fields: [{ key: 'key', label: 'Key', required: true, secret: true, target: 'header' }],
+          },
+        ],
+      });
+      const completion = deferred<unknown>();
+      const startConnect = vi.fn().mockResolvedValue({
+        ...connection({ way: 'key', kind: 'form' }),
+        ask_held: null,
+        ask_closed: null,
+      });
+      const listConnectors = vi.fn().mockResolvedValue(connectorsAnswer([form]));
+      renderPage(
+        {
+          completeOAuth: vi.fn().mockReturnValue(completion.promise),
+          listConnectors,
+          startConnect,
+        },
+        { search: { connect: 'acme_files', ask: 'ask-9' } },
+      );
+      expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(listConnectors).toHaveBeenCalled();
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      completion.resolve(outcome);
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+      fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+      await waitFor(() => {
+        expect(startConnect).toHaveBeenCalledWith({
+          connector_id: 'acme_files',
+          fields: { key: 'k' },
+          ask: 'ask-9',
+        });
+      });
+      expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    },
+  );
+
+  it('says so where a sign-in returning to it fails and no installed service carries its connector', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?connect=nowhere&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    renderPage(
+      {
+        completeOAuth: vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' }),
+      },
+      { search: { connect: 'nowhere' } },
+    );
+    expect(
+      await screen.findByText('No installed service carries the connector nowhere.'),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('a sign-in no page awaits', () => {

@@ -215,8 +215,20 @@ export interface UseOAuthRedirectResumeResult {
   readonly clearNotice: () => void;
   /** True while the resumed completion is in flight. */
   readonly pending: boolean;
-  /** Whether the page loaded with a forwarded result to complete. */
+  /**
+   * Whether a forwarded result is being resumed: from the page's load until its completion
+   * ends without a connection. A completion that connects leaves the rest of the flow to
+   * `onSuccess`, so it stays true.
+   */
   readonly resuming: boolean;
+}
+
+export interface UseOAuthRedirectResumeOptions {
+  /**
+   * Runs after a `success` outcome, after the connections are refreshed, with the flow's
+   * answer and the act its redirect stash says it still owes (`null` for none).
+   */
+  readonly onSuccess: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
 }
 
 /**
@@ -228,14 +240,6 @@ export interface UseOAuthRedirectResumeResult {
  * single-use state. Runs at most once per mount; a page without the parameters is a
  * no-op, so every Connections mount can call it unconditionally.
  */
-export interface UseOAuthRedirectResumeOptions {
-  /**
-   * Runs after a `success` outcome, after the connections are refreshed, with the flow's
-   * answer and the act its redirect stash says it still owes (`null` for none).
-   */
-  readonly onSuccess: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
-}
-
 export function useOAuthRedirectResume(
   options: UseOAuthRedirectResumeOptions,
 ): UseOAuthRedirectResumeResult {
@@ -257,9 +261,14 @@ export function useOAuthRedirectResume(
       iss: search.get(OAUTH_RESUME_PARAMS.iss),
     };
   }
+  const [resuming, setResuming] = useState(() => paramsRef.current?.state != null);
   const startedRef = useRef(false);
 
   useEffect(() => {
+    const endWithout = (failure: OAuthNotice): void => {
+      setNotice(failure);
+      setResuming(false);
+    };
     if (startedRef.current) return;
     const params = paramsRef.current;
     if (params?.state == null) return;
@@ -277,7 +286,7 @@ export function useOAuthRedirectResume(
     try {
       pendingAct = stashedPendingAct(readStash());
     } catch (err: unknown) {
-      setNotice(completionFailure(err));
+      endWithout(completionFailure(err));
       return;
     }
 
@@ -291,15 +300,14 @@ export function useOAuthRedirectResume(
       )
       .then((result) => {
         setPending(false);
-        setNotice(
-          applyCompletion(result, queryClient, (answer) => {
-            onSuccess(answer, pendingAct);
-          }),
-        );
+        const failure = applyCompletion(result, queryClient, (answer) => {
+          onSuccess(answer, pendingAct);
+        });
+        if (failure !== null) endWithout(failure);
       })
       .catch((err: unknown) => {
         setPending(false);
-        setNotice(completionFailure(err));
+        endWithout(completionFailure(err));
       });
   }, [api, queryClient, onSuccess]);
 
@@ -307,5 +315,5 @@ export function useOAuthRedirectResume(
     setNotice(null);
   }, []);
 
-  return { notice, clearNotice, pending, resuming: paramsRef.current.state !== null };
+  return { notice, clearNotice, pending, resuming };
 }
