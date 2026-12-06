@@ -1318,3 +1318,104 @@ describe('the line a finished act leaves', () => {
     expect(screen.queryByText(VENDOR_GRANT_LIVE) !== null).toBe(shown);
   });
 });
+
+describe("a dialog's act that ends after its Cancel", () => {
+  /** Opens the row menu of `service` in Your connections and picks `item`. */
+  async function pickYours(service: string, item: string): Promise<void> {
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('button', {
+        name: `Actions for ${service}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: item }));
+  }
+
+  /** Clicks the dialog's Cancel and waits for it to close. */
+  async function cancel(dialog: HTMLElement): Promise<void> {
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  }
+
+  it('a Replace that goes through leaves the dialog opened after it open', async () => {
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    renderPage({
+      shareConnection,
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
+    });
+    await pickYours('Acme Files', 'Share with everyone');
+    const replace = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
+    fireEvent.click(within(replace).getByRole('button', { name: 'Replace' }));
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('conn-1');
+    });
+    await cancel(replace);
+    await pickYours('Acme Files', 'Disconnect');
+    const opened = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
+    await act(async () => {
+      share.resolve({ name: 'conn-1', shared_with: '*', visibility: 'shared' });
+      await share.promise;
+    });
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole('dialog', { name: 'Disconnect Acme Files?' })).toBe(opened);
+  });
+
+  it('a Disconnect that goes through leaves the dialog opened after it open, and its line', async () => {
+    const disconnect = deferred<unknown>();
+    renderPage({
+      disconnect: vi.fn().mockReturnValue(disconnect.promise),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
+    });
+    await pickYours('Acme Files', 'Disconnect');
+    const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
+    await cancel(confirm);
+    await pickYours('Acme Files', 'Share with everyone');
+    const opened = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
+    await act(async () => {
+      disconnect.resolve({
+        connection_id: 'conn-1',
+        upstream_revoke_outcome: 'failed',
+        upstream_revoke_status: 500,
+      });
+      await disconnect.promise;
+    });
+    expect(await screen.findByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Replace the shared connection?' })).toBe(opened);
+  });
+
+  it('a Connect that goes through leaves the dialog opened after it open, and its line', async () => {
+    const started = deferred<unknown>();
+    const other = connector({ id: 'other', display_name: 'Other' });
+    renderPage({
+      startConnect: vi.fn().mockReturnValue(started.promise),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector(), other])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(connectionsAnswer([connection({ connector_id: 'other' })])),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    const connect = screen.getByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.change(within(connect).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(connect).getByRole('button', { name: 'Connect' }));
+    await cancel(connect);
+    await pickYours('Other', 'Disconnect');
+    const opened = await screen.findByRole('dialog', { name: 'Disconnect Other?' });
+    await act(async () => {
+      started.resolve({
+        ...connection({ way: 'key', kind: 'form', connection_id: 'conn-2' }),
+        ask_held: null,
+        ask_closed: null,
+      });
+      await started.promise;
+    });
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Disconnect Other?' })).toBe(opened);
+  });
+});

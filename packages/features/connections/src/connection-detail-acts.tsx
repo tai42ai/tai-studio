@@ -6,12 +6,12 @@
 import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
 import { Button, useAppNavigate } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 
 import { ConnectDialog } from './connect-dialog';
 import { outcomeLine } from './connect-outcome';
 import { DisconnectDialog } from './connection-dialogs';
 import { useDisconnectAct } from './use-connection-acts';
+import { useOpenDialog } from './use-open-dialog';
 
 export function ConnectionDetailActs({
   connection,
@@ -29,10 +29,8 @@ export function ConnectionDetailActs({
 }): ReactNode {
   const navigate = useAppNavigate();
   const disconnect = useDisconnectAct();
-  const [open, setOpen] = useState<'reconnect' | 'disconnect' | null>(null);
-  const close = (): void => {
-    setOpen(null);
-  };
+  const dialogs = useOpenDialog<{ readonly kind: 'reconnect' | 'disconnect' }>();
+  const { dialog } = dialogs;
 
   return (
     <>
@@ -40,7 +38,7 @@ export function ConnectionDetailActs({
         {connector !== undefined ? (
           <Button
             onClick={() => {
-              setOpen('reconnect');
+              dialogs.open({ kind: 'reconnect' });
             }}
           >
             Reconnect
@@ -50,25 +48,27 @@ export function ConnectionDetailActs({
           variant="danger"
           onClick={() => {
             disconnect.reset();
-            setOpen('disconnect');
+            dialogs.open({ kind: 'disconnect' });
           }}
         >
           Disconnect
         </Button>
       </div>
-      {open === 'reconnect' && connector !== undefined ? (
+      {dialog?.kind === 'reconnect' && connector !== undefined ? (
         <ConnectDialog
           subject={{ mode: 'reconnect', connector, connection }}
           ask={null}
           settled={null}
           onConnected={(answer) => {
-            close();
+            dialogs.close(dialog);
             onLine(outcomeLine(answer, false));
           }}
-          onClose={close}
+          onClose={() => {
+            dialogs.close(dialog);
+          }}
         />
       ) : null}
-      {open === 'disconnect' ? (
+      {dialog?.kind === 'disconnect' ? (
         <DisconnectDialog
           service={service}
           isPending={disconnect.isPending}
@@ -76,13 +76,15 @@ export function ConnectionDetailActs({
           onConfirm={() => {
             disconnect.mutate(connection.connection_id, {
               onSuccess: (result) => {
-                close();
+                dialogs.close(dialog);
                 onDisconnected(result);
                 navigate('connections', {});
               },
             });
           }}
-          onClose={close}
+          onClose={() => {
+            dialogs.close(dialog);
+          }}
         />
       ) : null}
     </>

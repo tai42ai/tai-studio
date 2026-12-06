@@ -32,7 +32,8 @@ function sharedLineOf(isAdmin: boolean, reads: ConnectionsReads, sharedCount: nu
 export function ConnectionsScreen({
   reads,
   dialog,
-  setDialog,
+  openDialog,
+  closeDialog,
   onConnected,
   line,
   onDismissLine,
@@ -42,7 +43,9 @@ export function ConnectionsScreen({
 }: {
   readonly reads: ConnectionsReads;
   readonly dialog: ScreenDialog | null;
-  readonly setDialog: (dialog: ScreenDialog | null) => void;
+  readonly openDialog: (dialog: ScreenDialog) => void;
+  /** Close `dialog` where it is still the one open. */
+  readonly closeDialog: (dialog: ScreenDialog) => void;
   /** A finished connect's answer, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
   /** The line a finished act left on the list, while it stands. */
@@ -59,7 +62,7 @@ export function ConnectionsScreen({
   const acts = useConnectionActs({
     onDone: onShareAct.onDone,
     onFailed: (act, error) => {
-      // The share's refusal while the replace dialog is open is the dialog's, retried or cancelled there.
+      // The refusal of the Replace dialog's own share is held back: the dialog shows it.
       if (act !== 'share' || dialog?.kind !== 'replace') onShareAct.onFailed(act, error);
     },
   });
@@ -70,7 +73,7 @@ export function ConnectionsScreen({
   const { yours, shared } = partitionConnections(
     reads.connections.status === 'ready' ? reads.connections.data : [],
   );
-  const offers = useRowOffers({ connectors, shared, acts, openDialog: setDialog });
+  const offers = useRowOffers({ connectors, shared, acts, openDialog });
 
   return (
     <Stack gap={6}>
@@ -81,7 +84,7 @@ export function ConnectionsScreen({
         reads={reads}
         canConnect={canConnect}
         onConnect={(connector) => {
-          setDialog({
+          openDialog({
             kind: 'connect',
             subject: connectSubjectOf(connector, yours),
             ask: null,
@@ -89,7 +92,7 @@ export function ConnectionsScreen({
           });
         }}
         onInstall={(listing) => {
-          setDialog({ kind: 'install', listing });
+          openDialog({ kind: 'install', listing });
         }}
       />
       <ConnectionsPart
@@ -119,7 +122,7 @@ export function ConnectionsScreen({
           onConnected={onConnected}
           onDisconnected={onDisconnected}
           onClose={() => {
-            setDialog(null);
+            closeDialog(dialog);
           }}
         />
       ) : null}

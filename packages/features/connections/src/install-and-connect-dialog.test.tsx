@@ -6,7 +6,7 @@
  * may not install.
  */
 import { deferred } from '@tai42/studio-sdk/testing';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
@@ -219,6 +219,39 @@ describe('install and connect', () => {
       expect(shareConnection).toHaveBeenCalledTimes(2);
     });
     expect(within(dialog).queryByText(/share refused/)).not.toBeInTheDocument();
+  });
+
+  it('whose share goes through after its Cancel leaves the dialog opened after it open, and its line', async () => {
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    renderInstallScene({
+      startConnect: vi.fn().mockResolvedValue({
+        ...connection({ connection_id: 'mail-1', connector_id: 'acme_mail', way: 'key' }),
+        ask_held: null,
+        ask_closed: null,
+      }),
+      shareConnection,
+    });
+    const dialog = await installMail();
+    fireEvent.click(within(dialog).getByRole('radio', { name: EVERYONE }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    fireEvent.change(await within(dialog).findByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('mail-1');
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
+    const opened = screen.getByRole('dialog', { name: 'Connect Acme Mail' });
+    await act(async () => {
+      share.resolve(shared);
+      await share.promise;
+    });
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Connect Acme Mail' })).toBe(opened);
   });
 
   it("shows the kept record's state badge and its text over its Reconnect step", async () => {

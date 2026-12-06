@@ -36,6 +36,7 @@ import type { ScreenDialog } from './screen-dialog';
 import { type ConnectDialog, useConnectPage } from './use-connect-page';
 import type { ShareActEnd } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
+import { useOpenDialog } from './use-open-dialog';
 
 /** The line of a connect page naming a connector no installed service carries. */
 export function notInstalledLine(connectorId: string): string {
@@ -44,7 +45,8 @@ export function notInstalledLine(connectorId: string): string {
 
 export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode {
   const reads = useConnectionsReads();
-  const [dialog, setDialog] = useState<ScreenDialog | null>(null);
+  const dialogs = useOpenDialog<ScreenDialog>();
+  const { open: openDialog } = dialogs;
   const pageConnector = search.connect ?? null;
   const pageAsk = search.ask ?? null;
   const selected = search.connection;
@@ -90,10 +92,10 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     pageConnector === returnedTo.connector && line?.kind === 'not-connected' ? line.notice : null;
   const openConnectDialog = useCallback(
     (next: ConnectDialog): void => {
-      setDialog(next);
+      openDialog(next);
       if (next.settled !== null) dismissLine();
     },
-    [dismissLine],
+    [openDialog, dismissLine],
   );
   const connectPage = useConnectPage({
     connector: pageConnector,
@@ -121,15 +123,13 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   ) : (
     <ConnectionsScreen
       reads={reads}
-      dialog={dialog}
-      setDialog={(next) => {
-        setDialog(next);
-        if (next === null) connectPage.leave(pageConnector);
+      dialog={dialogs.dialog}
+      openDialog={openDialog}
+      closeDialog={(which) => {
+        if (dialogs.close(which)) connectPage.leave(pageConnector);
       }}
       onConnected={(answer, ask) => {
-        setDialog(null);
         connected(detailId, outcomeLine(answer, ask !== null));
-        connectPage.leave(pageConnector);
       }}
       line={connectPage.dialogAwaited ? null : line}
       onDismissLine={dismissLine}

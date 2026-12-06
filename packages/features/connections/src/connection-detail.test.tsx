@@ -4,7 +4,8 @@
  * and Disconnect behind a confirmation.
  */
 import { ApiError } from '@tai42/api-client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
@@ -86,6 +87,47 @@ describe('the connection detail', () => {
     await screen.findByRole('heading', { name: 'Acme Files' });
     fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
     expect(screen.getByRole('dialog', { name: 'Reconnect Acme Files' })).toBeInTheDocument();
+  });
+
+  it('leaves the dialog opened after a cancelled reconnect open when that reconnect goes through', async () => {
+    const reconnected = deferred<unknown>();
+    const record = connection({ way: 'key', kind: 'form' });
+    renderDetail({
+      listConnectors: vi.fn().mockResolvedValue(
+        connectorsAnswer([
+          connector({
+            ways: [
+              {
+                id: 'key',
+                label: 'API key',
+                kind: 'form',
+                fields: [
+                  { key: 'key', label: 'Key', required: true, secret: true, target: 'header' },
+                ],
+              },
+            ],
+          }),
+        ]),
+      ),
+      getConnection: vi.fn().mockResolvedValue(record),
+      reconnect: vi.fn().mockReturnValue(reconnected.promise),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
+    fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reconnect' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    const opened = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
+    await act(async () => {
+      reconnected.resolve({ ...record, ask_held: null, ask_closed: null });
+      await reconnected.promise;
+    });
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Disconnect Acme Files?' })).toBe(opened);
   });
 
   it('disconnects after the confirmation and leaves for the list', async () => {

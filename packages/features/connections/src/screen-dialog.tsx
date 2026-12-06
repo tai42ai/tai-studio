@@ -53,6 +53,7 @@ export function ScreenDialogView({
   /** A finished connect's answer, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
   readonly onDisconnected: (result: DisconnectResult) => void;
+  /** Closes this dialog where it is still the one open. */
   readonly onClose: () => void;
 }): ReactNode {
   switch (dialog.kind) {
@@ -63,6 +64,7 @@ export function ScreenDialogView({
           ask={dialog.ask}
           settled={dialog.settled}
           onConnected={(answer) => {
+            onClose();
             onConnected(answer, dialog.ask);
           }}
           onClose={onClose}
@@ -75,6 +77,7 @@ export function ScreenDialogView({
           yours={yours}
           shared={shared}
           onConnected={(answer) => {
+            onClose();
             onConnected(answer, null);
           }}
           onClose={onClose}
