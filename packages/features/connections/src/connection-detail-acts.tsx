@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { ConnectDialog } from './connect-dialog';
 import { outcomeLine } from './connect-outcome';
 import { DisconnectDialog } from './connection-dialogs';
-import { useConnectionActs } from './use-connection-acts';
+import { useDisconnectAct } from './use-connection-acts';
 
 export function ConnectionDetailActs({
   connection,
@@ -28,7 +28,7 @@ export function ConnectionDetailActs({
   readonly onDisconnected: (result: DisconnectResult) => void;
 }): ReactNode {
   const navigate = useAppNavigate();
-  const { disconnect } = useConnectionActs();
+  const disconnect = useDisconnectAct();
   const [open, setOpen] = useState<'reconnect' | 'disconnect' | null>(null);
   const close = (): void => {
     setOpen(null);

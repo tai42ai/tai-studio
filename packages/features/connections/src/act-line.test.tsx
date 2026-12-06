@@ -1,9 +1,10 @@
 /**
  * The line a finished act leaves: shown on the view it landed on alone, dropped when
  * the person leaves that view, replaced by the next act's, and ended by a dismiss; a
- * sign-in that ended without a connection shown as its notice, and an owed share that
- * was refused as the share's failure.
+ * sign-in that ended without a connection shown as its notice, and a share act the
+ * server refused as that write's failure.
  */
+import type { FailedReplyRoll } from '@tai42/api-client';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -17,10 +18,22 @@ const failedOnList: ActLine = {
   kind: 'not-connected',
   notice: { kind: 'failed', message: 'denied' },
 };
-const shareFailedOnList: ActLine = {
+const REFUSED = new Error('share refused');
+const writeFailedOnList: ActLine = {
   at: null,
-  kind: 'share-failed',
-  error: new Error('share refused'),
+  kind: 'write-failed',
+  scope: 'share',
+  error: REFUSED,
+};
+/** A refused write's reply carrying a recycle roll, whose heading names the write. */
+const stoppedRoll: FailedReplyRoll = {
+  summary: null,
+  recycle: {
+    recycle: [],
+    skipped: [],
+    fresh: [],
+    recycle_stopped: { kind: 'serve', name: 'serve-a', detail: 'timed out' },
+  },
 };
 
 function renderLine(view: string | null) {
@@ -91,12 +104,12 @@ describe('the line a finished act leaves', () => {
     expect(result.current.line).toEqual(onList);
   });
 
-  it("of a connection whose owed share was refused is replaced by the next act's line", () => {
+  it("of a share act the server refused is replaced by the next act's line", () => {
     const { result } = renderLine(null);
     act(() => {
-      result.current.leave(shareFailedOnList);
+      result.current.leave(writeFailedOnList);
     });
-    expect(result.current.line).toEqual(shareFailedOnList);
+    expect(result.current.line).toEqual(writeFailedOnList);
     act(() => {
       result.current.leave(onList);
     });
@@ -116,12 +129,21 @@ describe('the line of a sign-in that ended without a connection', () => {
   });
 });
 
-describe('the line of a connection whose owed share was refused', () => {
-  it("shows the share's failure, with no Dismiss", () => {
-    renderWithProviders(<ActLineNotice line={shareFailedOnList} onDismiss={vi.fn()} />, {
-      client: makeClient({}),
-    });
-    expect(screen.getByText(/share refused/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Dismiss notice' })).not.toBeInTheDocument();
-  });
+describe('the line of a share act the server refused', () => {
+  it.each(['share', 'unshare'] as const)(
+    "shows the %s's failure named by that write, with no Dismiss",
+    (scope) => {
+      renderWithProviders(
+        <ActLineNotice line={{ ...writeFailedOnList, scope }} onDismiss={vi.fn()} />,
+        {
+          client: makeClient({
+            failedReplyRoll: (error: unknown) => (error === REFUSED ? stoppedRoll : null),
+          }),
+        },
+      );
+      expect(screen.getByText(/share refused/)).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: `Worker recycle — ${scope}` })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Dismiss notice' })).not.toBeInTheDocument();
+    },
+  );
 });

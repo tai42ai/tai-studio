@@ -58,6 +58,22 @@ function returnSignIn(query = ''): void {
 }
 
 const signInFailed = () => vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' });
+const signedIn = (connectionId: string) =>
+  vi.fn().mockResolvedValue({
+    kind: 'success',
+    connection_id: connectionId,
+    return_url: '/',
+    ask_held: null,
+    ask_closed: null,
+  });
+
+/** The redirect stash of a sign-in returning to `path`, owing a share. */
+function stashOwedShare(path: string): void {
+  window.sessionStorage.setItem(
+    OAUTH_REDIRECT_STORAGE_KEY,
+    JSON.stringify({ path, pendingAct: { kind: 'share' } }),
+  );
+}
 
 /** The notice headed `title` the accessibility tree exposes; throws where it exposes none. */
 function exposedNotice(title: string): HTMLElement {
@@ -650,6 +666,97 @@ describe('the connect page', () => {
     expect(more).toEqual([]);
     expect(dialog).not.toContainElement(standing ?? null);
   });
+
+  describe('a second connect page on the same mount', () => {
+    const other = connector({ id: 'other', display_name: 'Other' });
+    const bothServices = () => vi.fn().mockResolvedValue(connectorsAnswer([keyConnector(), other]));
+
+    /** The routed connect page for Acme Files, its dialog cancelled, which leaves for the list. */
+    async function cancelFirstConnectPage() {
+      const page = renderRoutedPage({ listConnectors: bothServices() }, { connect: 'acme_files' });
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      return page;
+    }
+
+    it("opens another connector's dialog after the first's was cancelled", async () => {
+      const { visit } = await cancelFirstConnectPage();
+      visit({ connect: 'other' });
+      expect(await screen.findByRole('dialog', { name: 'Connect Other' })).toBeInTheDocument();
+    });
+
+    it("opens the same connector's dialog again after it was cancelled", async () => {
+      const { visit } = await cancelFirstConnectPage();
+      visit({ connect: 'acme_files' });
+      expect(await screen.findByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
+    });
+
+    it('opens its dialog after a sign-in returning to the first connected and left it', async () => {
+      returnSignIn('connect=acme_files');
+      const { visit } = renderRoutedPage(
+        { completeOAuth: signedIn('c1'), listConnectors: bothServices() },
+        { connect: 'acme_files' },
+      );
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      visit({ connect: 'other' });
+      expect(await screen.findByRole('dialog', { name: 'Connect Other' })).toBeInTheDocument();
+    });
+  });
+
+  it("is left for the list where the share a sign-in returning to it owes fails, the share's failure under the header", async () => {
+    stashOwedShare('/connections?connect=acme_files');
+    returnSignIn('connect=acme_files');
+    const { visit } = renderRoutedPage(
+      {
+        completeOAuth: signedIn('c-new'),
+        shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+        listConnectors: vi
+          .fn()
+          .mockResolvedValue(
+            connectorsAnswer([keyConnector(), connector({ id: 'other', display_name: 'Other' })]),
+          ),
+      },
+      { connect: 'acme_files' },
+    );
+    const failure = await screen.findByText(/share refused/);
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    visit({ connect: 'other' });
+    expect(await screen.findByRole('dialog', { name: 'Connect Other' })).toBeInTheDocument();
+  });
+
+  it('holds its dialog while the share a sign-in returning to it owes runs, and opens none once it went through', async () => {
+    stashOwedShare('/connections?connect=acme_files');
+    returnSignIn('connect=acme_files');
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    renderRoutedPage(
+      {
+        completeOAuth: signedIn('c-new'),
+        shareConnection,
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
+      },
+      { connect: 'acme_files' },
+    );
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('c-new');
+    });
+    expect(await within(part('Your connections')).findByText(YOURS_EMPTY)).toBeInTheDocument();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await act(async () => {
+      share.resolve({ name: 'c-new', shared_with: '*', visibility: 'shared' });
+      await share.promise;
+    });
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });
 
 describe('a sign-in no page awaits', () => {
@@ -681,13 +788,7 @@ describe('a sign-in no page awaits', () => {
       '',
       `/connections?connection=conn-1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
     );
-    const completeOAuth = vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: 'conn-1',
-      return_url: '/',
-      ask_held: null,
-      ask_closed: null,
-    });
+    const completeOAuth = signedIn('conn-1');
     renderPage(
       {
         completeOAuth,
@@ -701,19 +802,10 @@ describe('a sign-in no page awaits', () => {
   });
 
   it('says under the header that the share it owes failed', async () => {
-    window.sessionStorage.setItem(
-      OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
-    );
+    stashOwedShare('/connections');
     returnSignIn();
     renderPage({
-      completeOAuth: vi.fn().mockResolvedValue({
-        kind: 'success',
-        connection_id: 'c-new',
-        return_url: '/',
-        ask_held: null,
-        ask_closed: null,
-      }),
+      completeOAuth: signedIn('c-new'),
       shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
@@ -723,14 +815,6 @@ describe('a sign-in no page awaits', () => {
 });
 
 describe('the line a finished act leaves', () => {
-  const signedIn = (connectionId: string) =>
-    vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: connectionId,
-      return_url: '/',
-      ask_held: null,
-      ask_closed: null,
-    });
   const disconnected = (outcome: 'success' | 'failed') =>
     vi.fn().mockResolvedValue({
       connection_id: 'conn-1',
@@ -817,10 +901,7 @@ describe('the line a finished act leaves', () => {
   });
 
   it('of a sign-in owing a share lands on the list it returned to, never on a detail opened before the share finished', async () => {
-    window.sessionStorage.setItem(
-      OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
-    );
+    stashOwedShare('/connections');
     window.history.replaceState(
       null,
       '',
@@ -953,10 +1034,7 @@ describe('the line a finished act leaves', () => {
   describe('of a sign-in whose owed share failed', () => {
     /** The URL and the redirect stash of a sign-in returning to the list, owing a share. */
     function returnOwingShare(): void {
-      window.sessionStorage.setItem(
-        OAUTH_REDIRECT_STORAGE_KEY,
-        JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
-      );
+      stashOwedShare('/connections');
       returnSignIn();
     }
 
@@ -1002,6 +1080,180 @@ describe('the line a finished act leaves', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
       expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
       expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("of a row's share or unshare", () => {
+    const shared = { name: 'conn-1', shared_with: '*', visibility: 'shared' };
+    const unshared = { name: 'conn-1', shared_with: null, visibility: 'private' };
+    const REFUSED = new Error('share refused');
+    /** A refused write's reply carrying a recycle roll, whose heading names the write. */
+    const stoppedRoll = (error: unknown) =>
+      error === REFUSED
+        ? {
+            summary: null,
+            recycle: {
+              recycle: [],
+              skipped: [],
+              fresh: [],
+              recycle_stopped: { kind: 'serve' as const, name: 'serve-a', detail: 'timed out' },
+            },
+          }
+        : null;
+
+    /** Opens the row menu of the caller's connection in `partName` and picks `item`. */
+    async function pickRowAct(partName: string, item: string): Promise<void> {
+      fireEvent.click(
+        await within(part(partName)).findByRole('button', { name: 'Actions for Acme Files' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: item }));
+    }
+
+    it.each([
+      ['share', 'Your connections', 'Share with everyone', connection()],
+      ['unshare', 'Shared connections', 'Unshare', connection({ visibility: 'shared' })],
+    ] as const)(
+      'that goes through, the %s, ends the line standing before it',
+      async (scope, partName, item, record) => {
+        returnSignIn();
+        const write = vi.fn().mockResolvedValue(scope === 'share' ? shared : unshared);
+        const listConnections = vi.fn().mockResolvedValue(connectionsAnswer([record]));
+        renderPage({
+          completeOAuth: signedIn('c-new'),
+          [scope === 'share' ? 'shareConnection' : 'unshareConnection']: write,
+          listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+          listConnections,
+        });
+        expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+        await pickRowAct(partName, item);
+        await waitFor(() => {
+          expect(write).toHaveBeenCalledWith('conn-1');
+        });
+        await waitFor(() => {
+          expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+        });
+      },
+    );
+
+    it.each([
+      ['share', 'Your connections', 'Share with everyone', connection()],
+      ['unshare', 'Shared connections', 'Unshare', connection({ visibility: 'shared' })],
+    ] as const)(
+      "that the server refused, the %s, stands under the list's header named by that write in place of the line before it, and is gone on a detail opened after it and on the list after that",
+      async (scope, partName, item, record) => {
+        returnSignIn();
+        renderRoutedPage({
+          completeOAuth: signedIn('c-new'),
+          [scope === 'share' ? 'shareConnection' : 'unshareConnection']: vi
+            .fn()
+            .mockRejectedValue(REFUSED),
+          failedReplyRoll: stoppedRoll,
+          listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+          listConnections: vi.fn().mockResolvedValue(connectionsAnswer([record])),
+          getConnection: byId(record),
+        });
+        expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+        await pickRowAct(partName, item);
+        const failure = await screen.findByText(/share refused/);
+        expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
+        expect(follows(failure, part('Services'))).toBe(true);
+        expect(
+          screen.getByRole('region', { name: `Worker recycle — ${scope}` }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+        fireEvent.click(await within(part(partName)).findByRole('link', { name: 'Acme Files' }));
+        expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
+        expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+        expect(
+          await within(part(partName)).findByRole('link', { name: 'Acme Files' }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+      },
+    );
+
+    it('that the server refused while a detail was open lands on the list, never on that detail', async () => {
+      const share = deferred<unknown>();
+      renderRoutedPage({
+        shareConnection: vi.fn().mockReturnValue(share.promise),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+        getConnection: byId(connection()),
+      });
+      await pickRowAct('Your connections', 'Share with everyone');
+      fireEvent.click(
+        await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+      );
+      expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
+      await act(async () => {
+        share.reject(REFUSED);
+        await share.promise.catch(() => undefined);
+      });
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+      expect(await screen.findByText(/share refused/)).toBeInTheDocument();
+    });
+
+    it('that the server refused is replaced by the line of a connect finished on the list after it', async () => {
+      const other = connector({ id: 'other', display_name: 'Other' });
+      renderPage({
+        shareConnection: vi.fn().mockRejectedValue(REFUSED),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector(), other])),
+        listConnections: vi
+          .fn()
+          .mockResolvedValue(connectionsAnswer([connection({ connector_id: 'other' })])),
+        startConnect: vi.fn().mockResolvedValue({
+          ...connection({ way: 'key', kind: 'form', connection_id: 'conn-2' }),
+          ask_held: null,
+          ask_closed: null,
+        }),
+      });
+      fireEvent.click(
+        await within(part('Your connections')).findByRole('button', { name: 'Actions for Other' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Share with everyone' }));
+      expect(await screen.findByText(/share refused/)).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+      const dialog = screen.getByRole('dialog', { name: 'Connect Acme Files' });
+      fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+    });
+
+    it('through the replace dialog: its refusal stands in the dialog alone, Cancel leaves the line before it standing, and a Replace that goes through ends that line', async () => {
+      returnSignIn();
+      const shareConnection = vi.fn().mockRejectedValueOnce(REFUSED).mockResolvedValue(shared);
+      renderPage({
+        completeOAuth: signedIn('c-new'),
+        shareConnection,
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
+      });
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      await pickRowAct('Your connections', 'Share with everyone');
+      const dialog = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
+      expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
+      expect(screen.getAllByText(/share refused/)).toHaveLength(1);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+      expect(screen.getByText('Connected successfully.')).toBeInTheDocument();
+      await pickRowAct('Your connections', 'Share with everyone');
+      const again = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
+      fireEvent.click(within(again).getByRole('button', { name: 'Replace' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(shareConnection).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
     });
   });
 

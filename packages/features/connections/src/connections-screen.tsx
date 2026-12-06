@@ -4,7 +4,7 @@
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
-import { PageHeader, Stack, useCanWrite, WriteFailure } from '@tai42/studio-sdk';
+import { PageHeader, Stack, useCanWrite } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { type ActLine, ActLineNotice } from './act-line';
@@ -19,7 +19,7 @@ import {
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
 import { connectorsById, connectSubjectOf, partitionConnections } from './services';
 import { ServicesPanel } from './services-panel';
-import { useConnectionActs, useIsConnectionsAdmin } from './use-connection-acts';
+import { type ShareActEnd, useConnectionActs, useIsConnectionsAdmin } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
 
@@ -38,6 +38,7 @@ export function ConnectionsScreen({
   onDismissLine,
   messages,
   onDisconnected,
+  onShareAct,
 }: {
   readonly reads: ConnectionsReads;
   readonly dialog: ScreenDialog | null;
@@ -50,10 +51,18 @@ export function ConnectionsScreen({
   /** What the page itself says, shown with the lines under the header. */
   readonly messages: ReactNode;
   readonly onDisconnected: (result: DisconnectResult) => void;
+  /** How a row's share or unshare ended. */
+  readonly onShareAct: ShareActEnd;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
   const canConnect = useCanWrite(apiRoutes.post_api_connections_start.path);
-  const acts = useConnectionActs();
+  const acts = useConnectionActs({
+    onDone: onShareAct.onDone,
+    onFailed: (act, error) => {
+      // A refusal the replace dialog shows is the dialog's, retried or cancelled there.
+      if (dialog?.kind !== 'replace') onShareAct.onFailed(act, error);
+    },
+  });
 
   const connectors = connectorsById(
     reads.connectors.status === 'ready' ? reads.connectors.data : [],
@@ -62,20 +71,12 @@ export function ConnectionsScreen({
     reads.connections.status === 'ready' ? reads.connections.data : [],
   );
   const offers = useRowOffers({ connectors, shared, acts, openDialog: setDialog });
-  const failedAct =
-    dialog === null ? [acts.share, acts.unshare].find((act) => act.isError) : undefined;
 
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Connections" title="Connections" />
       <ActLineNotice line={line} onDismiss={onDismissLine} />
       {messages}
-      {failedAct !== undefined ? (
-        <WriteFailure
-          error={failedAct.error}
-          scope={failedAct === acts.share ? 'share' : 'unshare'}
-        />
-      ) : null}
       <ServicesPanel
         reads={reads}
         canConnect={canConnect}

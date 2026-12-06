@@ -9,18 +9,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { Notice } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
+import type { ShareAct } from './use-connection-acts';
 
 /**
  * A finished act's line. `at` is the view it lands on: a connection's id for its
  * detail, `null` for the list. `not-connected` is a sign-in that ended without a
- * connection, its `notice` saying how; `share-failed` a connection made whose owed
- * share was refused, `error` the share's rejected value.
+ * connection, its `notice` saying how; `write-failed` a share act the server refused,
+ * `error` its rejected value.
  */
 export type ActLine =
   | { readonly at: string | null; readonly kind: 'connected'; readonly text: string }
   | { readonly at: string | null; readonly kind: 'vendor-grant-live' }
   | { readonly at: string | null; readonly kind: 'not-connected'; readonly notice: OAuthNotice }
-  | { readonly at: string | null; readonly kind: 'share-failed'; readonly error: unknown };
+  | {
+      readonly at: string | null;
+      readonly kind: 'write-failed';
+      readonly scope: ShareAct;
+      readonly error: unknown;
+    };
 
 /**
  * The last finished act's line, shown while `view` is the view it landed on. Leaving
@@ -54,8 +60,8 @@ export function ActLineNotice({
   if (line.kind === 'not-connected') {
     return <Notice notice={line.notice} onDismiss={onDismiss} scope={OAUTH_WRITE} />;
   }
-  if (line.kind === 'share-failed') {
-    return <WriteFailure error={line.error} scope="share" />;
+  if (line.kind === 'write-failed') {
+    return <WriteFailure error={line.error} scope={line.scope} />;
   }
   return (
     <p role="status" className="tai-status tai-status-warn" style={{ margin: 0 }}>

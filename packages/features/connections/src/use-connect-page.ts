@@ -29,7 +29,10 @@ export function useConnectPage({
   /** The session ask the link named. */
   readonly ask: string | null;
   readonly reads: ConnectionsReads;
-  /** Whether a redirect sign-in's result is still being resumed; the dialog waits for it. */
+  /**
+   * Whether the sign-in that returned here is still running — its completion, or the
+   * act it owes; the dialog waits for it.
+   */
   readonly resuming: boolean;
   /** The notice of the sign-in that returned to this connect page, while its line stands. */
   readonly carried: OAuthNotice | null;
@@ -48,7 +51,10 @@ export function useConnectPage({
   readonly leave: (connector: string | null) => void;
 } {
   const navigate = useAppNavigate();
-  const [opened, setOpened] = useState(false);
+  // Whether the dialog has opened on the connect page the route names now; another
+  // connect page on the same mount starts with none.
+  const [page, setPage] = useState({ connector: pageConnector, opened: false });
+  if (page.connector !== pageConnector) setPage({ connector: pageConnector, opened: false });
   const connectorNow = useRef(pageConnector);
   useEffect(() => {
     connectorNow.current = pageConnector;
@@ -65,14 +71,14 @@ export function useConnectPage({
   const connector =
     pageConnector === null ? undefined : connectors?.find((c) => c.id === pageConnector);
   const dialogAwaited =
-    pageConnector !== null && !opened && !(connectorsSettled && connector === undefined);
+    pageConnector !== null && !page.opened && !(connectorsSettled && connector === undefined);
   useEffect(() => {
     if (!dialogAwaited || resuming) return;
     if (connector === undefined || !connectionsSettled) return;
     const yours = partitionConnections(
       reads.connections.status === 'ready' ? reads.connections.data : [],
     ).yours;
-    setOpened(true);
+    setPage({ connector: pageConnector, opened: true });
     openDialog({
       kind: 'connect',
       subject: connectSubjectOf(connector, yours),
@@ -82,6 +88,7 @@ export function useConnectPage({
   }, [
     dialogAwaited,
     resuming,
+    pageConnector,
     connector,
     connectionsSettled,
     reads.connections,

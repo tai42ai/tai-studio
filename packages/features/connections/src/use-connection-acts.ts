@@ -24,7 +24,29 @@ export function useIsConnectionsAdmin(): boolean {
   return useCanWrite(apiRoutes.post_api_connections_connection_id_share.path);
 }
 
-export function useConnectionActs() {
+/** A share with everyone, or its undoing. */
+export type ShareAct = 'share' | 'unshare';
+
+/** Told how a share act ended: it went through, or it was refused with `error`. */
+export interface ShareActEnd {
+  readonly onDone: (act: ShareAct) => void;
+  readonly onFailed: (act: ShareAct, error: unknown) => void;
+}
+
+/** The disconnect, made from the list or from the record's detail. */
+export function useDisconnectAct() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation<DisconnectResult, Error, string>({
+    mutationFn: (id: string) => api.disconnect(id),
+    onSuccess: (_result, id) => {
+      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
+      queryClient.removeQueries({ queryKey: connectionKey(id) });
+    },
+  });
+}
+
+export function useConnectionActs(end: ShareActEnd) {
   const api = useApi();
   const queryClient = useQueryClient();
   const refresh = (id: string): void => {
@@ -35,20 +57,21 @@ export function useConnectionActs() {
     mutationFn: (id: string) => api.shareConnection(id),
     onSuccess: (_record, id) => {
       refresh(id);
+      end.onDone('share');
+    },
+    onError: (error) => {
+      end.onFailed('share', error);
     },
   });
   const unshare = useMutation({
     mutationFn: (id: string) => api.unshareConnection(id),
     onSuccess: (_record, id) => {
       refresh(id);
+      end.onDone('unshare');
+    },
+    onError: (error) => {
+      end.onFailed('unshare', error);
     },
   });
-  const disconnect = useMutation<DisconnectResult, Error, string>({
-    mutationFn: (id: string) => api.disconnect(id),
-    onSuccess: (_result, id) => {
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
-      queryClient.removeQueries({ queryKey: connectionKey(id) });
-    },
-  });
-  return { share, unshare, disconnect };
+  return { share, unshare, disconnect: useDisconnectAct() };
 }

@@ -459,7 +459,7 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('completes the exchange from the forwarded params and strips them from the URL', async () => {
+  it('completes the exchange from the forwarded params, strips them from the URL, and ends resuming', async () => {
     window.history.replaceState(
       null,
       '',
@@ -486,7 +486,9 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
         null,
       );
     });
-    expect(screen.getByTestId('resuming').textContent).toBe('true');
+    await waitFor(() => {
+      expect(screen.getByTestId('resuming').textContent).toBe('false');
+    });
     // The single-use params are stripped so a reload cannot re-fire the state; the
     // unrelated `connection` param is preserved.
     expect(window.location.search).not.toContain(OAUTH_RESUME_PARAMS.state);

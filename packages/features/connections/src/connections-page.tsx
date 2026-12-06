@@ -9,14 +9,16 @@
  * or one no page of the Studio awaits, which the callback page forwards here — is
  * completed on arrival, makes the act its redirect stash says the flow still owes
  * (install and connect's share), and leaves the same line on the view it returned to;
- * it ends the connect page only where the person is still on it. A sign-in that ends
- * without a connection leaves its notice there instead, and an owed share that fails
- * leaves its failure. On the connect page the dialog it opens carries the notice, and
- * the page shows nothing of it until that dialog opens or is ruled out.
+ * an owed share that fails leaves its failure instead. Either way the connection is
+ * made, and the connect page ends where the person is still on it. A sign-in that ends
+ * without a connection leaves its notice there instead. On the connect page the dialog
+ * it opens carries the notice, and the page shows nothing of it until that dialog opens
+ * or is ruled out.
  *
  * The last finished act's line stands on the view it lands on until the person
- * leaves that view, dismisses it, or finishes another act; every disconnect returns
- * to the list.
+ * leaves that view, dismisses it, or finishes another act; a share or unshare that
+ * goes through leaves none, one the server refused leaves its failure; every
+ * disconnect returns to the list.
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import type { PageProps } from '@tai42/studio-sdk';
@@ -32,6 +34,7 @@ import { useFinishFlow } from './finish-flow';
 import { useOAuthRedirectResume } from './oauth';
 import type { ScreenDialog } from './screen-dialog';
 import { type ConnectDialog, useConnectPage } from './use-connect-page';
+import type { ShareActEnd } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
 
 /** The line of a connect page naming a connector no installed service carries. */
@@ -55,6 +58,14 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       result.upstream_revoke_outcome === 'failed' ? { at: null, kind: 'vendor-grant-live' } : null,
     );
   };
+  const shareAct: ShareActEnd = {
+    onDone: () => {
+      leaveLine(null);
+    },
+    onFailed: (act, error) => {
+      leaveLine({ at: null, kind: 'write-failed', scope: act, error });
+    },
+  };
 
   // The view the sign-in returned to, read once as the redirect resume reads its result.
   const [returnedTo] = useState(() => ({ detailId, connector: pageConnector, ask: pageAsk }));
@@ -64,7 +75,8 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       connectPage.leave(returnedTo.connector);
     },
     (error) => {
-      leaveLine({ at: returnedTo.detailId, kind: 'share-failed', error });
+      leaveLine({ at: returnedTo.detailId, kind: 'write-failed', scope: 'share', error });
+      connectPage.leave(returnedTo.connector);
     },
   );
   const resume = useOAuthRedirectResume({
@@ -87,7 +99,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     connector: pageConnector,
     ask: pageAsk,
     reads,
-    resuming: resume.resuming,
+    resuming: resume.resuming || resumed.pending,
     carried,
     openDialog: openConnectDialog,
   });
@@ -127,6 +139,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
         ) : null
       }
       onDisconnected={disconnected}
+      onShareAct={shareAct}
     />
   );
 }

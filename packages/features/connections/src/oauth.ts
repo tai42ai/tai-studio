@@ -216,8 +216,8 @@ interface ResumeParams {
 export interface UseOAuthRedirectResumeResult {
   /**
    * Whether a forwarded result is being resumed: from the page's load until its completion
-   * ends without a connection. A completion that connects leaves the rest of the flow to
-   * `onSuccess`, so it stays true.
+   * ends, with or without a connection. What a connected flow still owes is its
+   * `onSuccess` caller's.
    */
   readonly resuming: boolean;
 }
@@ -269,8 +269,8 @@ export function useOAuthRedirectResume(
   const startedRef = useRef(false);
 
   useEffect(() => {
-    const endWithout = (failure: OAuthNotice): void => {
-      onFailure(failure);
+    const end = (failure: OAuthNotice | null): void => {
+      if (failure !== null) onFailure(failure);
       setResuming(false);
     };
     if (startedRef.current) return;
@@ -290,7 +290,7 @@ export function useOAuthRedirectResume(
     try {
       pendingAct = stashedPendingAct(readStash());
     } catch (err: unknown) {
-      endWithout(completionFailure(err));
+      end(completionFailure(err));
       return;
     }
 
@@ -302,13 +302,14 @@ export function useOAuthRedirectResume(
         params.iss ?? undefined,
       )
       .then((result) => {
-        const failure = applyCompletion(result, queryClient, (answer) => {
-          onSuccess(answer, pendingAct);
-        });
-        if (failure !== null) endWithout(failure);
+        end(
+          applyCompletion(result, queryClient, (answer) => {
+            onSuccess(answer, pendingAct);
+          }),
+        );
       })
       .catch((err: unknown) => {
-        endWithout(completionFailure(err));
+        end(completionFailure(err));
       });
   }, [api, queryClient, onSuccess, onFailure]);
 
