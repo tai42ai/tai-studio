@@ -102,6 +102,7 @@ export function InstallAndConnectDialog({
   yours,
   shared,
   onConnected,
+  onShareFailed,
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
@@ -111,13 +112,12 @@ export function InstallAndConnectDialog({
   readonly shared: readonly ConnectionView[];
   /** The flow's answer, once the connection is made (and shared, where "Everyone" was chosen). */
   readonly onConnected: (answer: FlowAnswer) => void;
+  /** The share's refusal; this dialog shows it itself while it is open. */
+  readonly onShareFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const [step, setStep] = useState<Step>({ kind: 'install' });
-  const [shareError, setShareError] = useState<unknown>(null);
-  const { finish } = useFinishFlow(onConnected, (error) => {
-    setShareError(error);
-  });
+  const finishing = useFinishFlow(onConnected, onShareFailed);
   const onReady = useCallback((connector: ConnectorView) => {
     setStep({ kind: 'who', connector });
   }, []);
@@ -150,14 +150,14 @@ export function InstallAndConnectDialog({
           <p style={{ margin: 0 }}>
             {step.who === 'everyone' ? BECOMES_SHARED_LINE : PRIVATE_LINE}
           </p>
-          {shareError !== null ? <WriteFailure error={shareError} scope="share" /> : null}
+          {finishing.error !== null ? <WriteFailure error={finishing.error} scope="share" /> : null}
           <ConnectBody
             subject={subject}
             ask={null}
             pendingAct={pendingAct}
+            finishing={finishing.pending}
             onConnected={(answer) => {
-              setShareError(null);
-              finish(answer, pendingAct);
+              finishing.finish(answer, pendingAct);
             }}
             onCancel={onClose}
           />

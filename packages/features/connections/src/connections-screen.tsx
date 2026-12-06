@@ -2,7 +2,6 @@
  * The Connections screen's list: Services, Your connections and Shared connections,
  * the dialog their actions open, and the lines a finished act leaves.
  */
-import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
 import { PageHeader, Stack, useCanWrite } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -19,7 +18,12 @@ import {
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
 import { connectorsById, connectSubjectOf, partitionConnections } from './services';
 import { ServicesPanel } from './services-panel';
-import { type ShareActEnd, useConnectionActs, useIsConnectionsAdmin } from './use-connection-acts';
+import {
+  type ActEnd,
+  type ConnectionActEnds,
+  useIsConnectionsAdmin,
+  useRowActs,
+} from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
 
@@ -34,18 +38,20 @@ export function ConnectionsScreen({
   dialog,
   openDialog,
   closeDialog,
+  endOfDialogAct,
   onConnected,
   line,
   onDismissLine,
   messages,
-  onDisconnected,
-  onShareAct,
+  ends,
 }: {
   readonly reads: ConnectionsReads;
   readonly dialog: ScreenDialog | null;
   readonly openDialog: (dialog: ScreenDialog) => void;
   /** Close `dialog` where it is still the one open. */
   readonly closeDialog: (dialog: ScreenDialog) => void;
+  /** The view's `end` of an act `dialog` started, its failure held back while `dialog` is the one open. */
+  readonly endOfDialogAct: <R>(dialog: ScreenDialog, end: ActEnd<R>) => ActEnd<R>;
   /** A finished connect's answer, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
   /** The line a finished act left on the list, while it stands. */
@@ -53,19 +59,12 @@ export function ConnectionsScreen({
   readonly onDismissLine: () => void;
   /** What the page itself says, shown with the lines under the header. */
   readonly messages: ReactNode;
-  readonly onDisconnected: (result: DisconnectResult) => void;
-  /** How a row's share or unshare ended. */
-  readonly onShareAct: ShareActEnd;
+  /** How each act on a listed connection ended. */
+  readonly ends: ConnectionActEnds;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
   const canConnect = useCanWrite(apiRoutes.post_api_connections_start.path);
-  const acts = useConnectionActs({
-    onDone: onShareAct.onDone,
-    onFailed: (act, error) => {
-      // The refusal of the Replace dialog's own share is held back: the dialog shows it.
-      if (act !== 'share' || dialog?.kind !== 'replace') onShareAct.onFailed(act, error);
-    },
-  });
+  const acts = useRowActs(ends);
 
   const connectors = connectorsById(
     reads.connectors.status === 'ready' ? reads.connectors.data : [],
@@ -118,9 +117,11 @@ export function ConnectionsScreen({
           connectors={connectors}
           yours={yours}
           shared={shared}
-          acts={acts}
+          ends={{
+            share: endOfDialogAct(dialog, ends.share),
+            disconnect: endOfDialogAct(dialog, ends.disconnect),
+          }}
           onConnected={onConnected}
-          onDisconnected={onDisconnected}
           onClose={() => {
             closeDialog(dialog);
           }}

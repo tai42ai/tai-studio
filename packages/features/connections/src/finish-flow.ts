@@ -25,7 +25,8 @@ export function isPendingAct(value: unknown): value is PendingAct {
 /**
  * Finish a flow: make its pending act, then hand the answer to `onFinished`; with
  * none, hand it on at once. A share that fails is handed to `onShareFailed` with its
- * rejected value; the caller shows it. `pending` is whether the act is still running.
+ * rejected value, whatever became of the caller. `pending` is whether the act is still
+ * running and `error` its last refusal, while the caller is mounted.
  */
 export function useFinishFlow(
   onFinished: (answer: FlowAnswer) => void,
@@ -51,5 +52,5 @@ export function useFinishFlow(
     },
     [mutate, onFinished],
   );
-  return { finish, pending: share.isPending };
+  return { finish, pending: share.isPending, error: share.error };
 }

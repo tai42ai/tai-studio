@@ -74,10 +74,42 @@ function FormFields({
   );
 }
 
+/** The chosen way's submit: an `oauth` way's "Continue to <service>", a `form` way's Connect or Reconnect. */
+function SubmitButton({
+  way,
+  service,
+  reconnecting,
+  pending,
+  onSubmit,
+}: {
+  readonly way: ConnectorWayView;
+  readonly service: string;
+  readonly reconnecting: boolean;
+  readonly pending: boolean;
+  readonly onSubmit: () => void;
+}): ReactNode {
+  if (way.kind === 'oauth') {
+    return (
+      <Button variant="primary" onClick={onSubmit} disabled={pending}>
+        {pending ? <Spinner label="Signing in" /> : null}
+        {`Continue to ${service}`}
+      </Button>
+    );
+  }
+  const idle = reconnecting ? 'Reconnect' : 'Connect';
+  const busy = reconnecting ? 'Reconnecting…' : 'Connecting…';
+  return (
+    <Button variant="primary" onClick={onSubmit} disabled={pending}>
+      {pending ? busy : idle}
+    </Button>
+  );
+}
+
 export function ConnectBody({
   subject,
   ask,
   pendingAct = null,
+  finishing = false,
   settled = null,
   onConnected,
   onCancel,
@@ -87,6 +119,8 @@ export function ConnectBody({
   readonly ask: string | null;
   /** What the flow still owes once the connection is made; a blocked popup's redirect carries it. */
   readonly pendingAct?: PendingAct | null;
+  /** Whether the act the flow owes is running: the submit holds meanwhile. */
+  readonly finishing?: boolean;
   /**
    * The outcome of this subject's sign-in where it settled before the body mounted (a
    * blocked popup's redirect, back on its return), read once.
@@ -98,26 +132,9 @@ export function ConnectBody({
   const flow = useConnectFlow(subject, ask, onConnected, pendingAct, settled);
   const { connector } = subject;
   const reconnecting = subject.mode === 'reconnect';
+  const pending = flow.pending || finishing;
   const { way } = flow;
   if (way === undefined) return null;
-
-  let submit: ReactNode;
-  if (way.kind === 'oauth') {
-    submit = (
-      <Button variant="primary" onClick={flow.submit} disabled={flow.pending}>
-        {flow.pending ? <Spinner label="Signing in" /> : null}
-        {`Continue to ${connector.display_name}`}
-      </Button>
-    );
-  } else {
-    const idle = reconnecting ? 'Reconnect' : 'Connect';
-    const busy = reconnecting ? 'Reconnecting…' : 'Connecting…';
-    submit = (
-      <Button variant="primary" onClick={flow.submit} disabled={flow.pending}>
-        {flow.pending ? busy : idle}
-      </Button>
-    );
-  }
 
   return (
     <div className="tai-stack">
@@ -130,7 +147,7 @@ export function ConnectBody({
           }))}
           value={flow.wayId}
           onValueChange={flow.chooseWay}
-          disabled={flow.pending}
+          disabled={pending}
         />
       ) : null}
       {way.kind === 'form' ? (
@@ -151,7 +168,13 @@ export function ConnectBody({
       ) : null}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
         <Button onClick={onCancel}>Cancel</Button>
-        {submit}
+        <SubmitButton
+          way={way}
+          service={connector.display_name}
+          reconnecting={reconnecting}
+          pending={pending}
+          onSubmit={flow.submit}
+        />
       </div>
     </div>
   );

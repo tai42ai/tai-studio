@@ -1,37 +1,41 @@
 /**
  * The confirmations of a listed connection's acts: the share that replaces the shared
- * connection the screen lists for a `one` connector, and the disconnect.
+ * connection the screen lists for a `one` connector, and the disconnect. Each runs its
+ * act itself and shows that act's pending state and failure; it closes once the act
+ * went through, and the act's `end` runs whatever became of the dialog.
  */
-import type { ConnectionView } from '@tai42/api-client';
+import type { ConnectionView, DisconnectResult } from '@tai42/api-client';
 import { ConfirmDialog } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { replaceSharedLine } from './connection-text';
+import { type ActEnd, useDisconnectAct, useShareAct } from './use-connection-acts';
 
 export function ReplaceSharedDialog({
+  connection,
   service,
   replaced,
-  onConfirm,
+  end,
   onClose,
-  isPending,
-  error,
 }: {
+  readonly connection: ConnectionView;
   readonly service: string;
   readonly replaced: ConnectionView;
-  readonly onConfirm: () => void;
+  readonly end: ActEnd<void>;
   readonly onClose: () => void;
-  readonly isPending: boolean;
-  readonly error: unknown;
 }): ReactNode {
+  const share = useShareAct(end);
   return (
     <ConfirmDialog
       title="Replace the shared connection?"
       confirmLabel="Replace"
       pendingLabel="Replacing"
-      onConfirm={onConfirm}
+      onConfirm={() => {
+        share.mutate(connection.connection_id, { onSuccess: onClose });
+      }}
       onClose={onClose}
-      isPending={isPending}
-      failure={{ error, scope: 'share' }}
+      isPending={share.isPending}
+      failure={{ error: share.error, scope: 'share' }}
     >
       <p style={{ margin: 0 }}>{replaceSharedLine(service, replaced)}</p>
     </ConfirmDialog>
@@ -39,27 +43,28 @@ export function ReplaceSharedDialog({
 }
 
 export function DisconnectDialog({
+  connection,
   service,
-  onConfirm,
+  end,
   onClose,
-  isPending,
-  error,
 }: {
+  readonly connection: ConnectionView;
   readonly service: string;
-  readonly onConfirm: () => void;
+  readonly end: ActEnd<DisconnectResult>;
   readonly onClose: () => void;
-  readonly isPending: boolean;
-  readonly error: unknown;
 }): ReactNode {
+  const disconnect = useDisconnectAct(end);
   return (
     <ConfirmDialog
       title={`Disconnect ${service}?`}
       confirmLabel="Disconnect"
       pendingLabel="Disconnecting"
-      onConfirm={onConfirm}
+      onConfirm={() => {
+        disconnect.mutate(connection.connection_id, { onSuccess: onClose });
+      }}
       onClose={onClose}
-      isPending={isPending}
-      failure={{ error, scope: 'disconnect' }}
+      isPending={disconnect.isPending}
+      failure={{ error: disconnect.error, scope: 'disconnect' }}
       confirmVariant="danger"
     >
       <p style={{ margin: 0 }}>

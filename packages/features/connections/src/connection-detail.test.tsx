@@ -6,12 +6,13 @@
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
 import {
   connection,
+  connectionsAnswer,
   connector,
   connectorsAnswer,
   fullProjection,
@@ -173,6 +174,81 @@ describe('the connection detail', () => {
     expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
     expect(screen.queryByText('connection not found')).not.toBeInTheDocument();
     expect(getConnection).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a Disconnect that ends after its Cancel', () => {
+    /** The routed detail of conn-1, its Disconnect confirmed then cancelled; `disconnect` answers it. */
+    async function cancelConfirmedDisconnect(disconnect: Mock) {
+      const getConnection = vi
+        .fn()
+        .mockResolvedValueOnce(connection())
+        .mockRejectedValue(new ApiError('connection not found', 404));
+      renderRoutedPage(
+        {
+          listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+          listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+          getConnection,
+          disconnect,
+        },
+        { connection: 'conn-1' },
+      );
+      await screen.findByRole('heading', { name: 'Acme Files' });
+      fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+      const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+    }
+
+    it('and goes through after a Disconnect opened again returns to the list, which says the grant is still live', async () => {
+      const first = deferred<unknown>();
+      await cancelConfirmedDisconnect(
+        vi
+          .fn()
+          .mockReturnValueOnce(first.promise)
+          .mockReturnValue(new Promise(() => undefined)),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+      expect(screen.getByRole('dialog', { name: 'Disconnect Acme Files?' })).toBeInTheDocument();
+      await act(async () => {
+        first.resolve({
+          connection_id: 'conn-1',
+          upstream_revoke_outcome: 'failed',
+          upstream_revoke_status: 500,
+        });
+        await first.promise;
+      });
+      expect(await screen.findByRole('region', { name: 'Your connections' })).toBeInTheDocument();
+      expect(screen.getByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();
+      expect(screen.queryByText('connection not found')).not.toBeInTheDocument();
+    });
+
+    it('and is refused shows the refusal on the detail', async () => {
+      const refused = deferred<unknown>();
+      await cancelConfirmedDisconnect(vi.fn().mockReturnValue(refused.promise));
+      await act(async () => {
+        refused.reject(new Error('disconnect refused'));
+        await refused.promise.catch(() => undefined);
+      });
+      const failure = await screen.findByText(/disconnect refused/);
+      expect(screen.getByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
+      expect(failure.closest('[role="dialog"]')).toBeNull();
+    });
+  });
+
+  it('shows a Disconnect refused while its dialog is open in the dialog alone', async () => {
+    renderDetail({
+      getConnection: vi.fn().mockResolvedValue(connection()),
+      disconnect: vi.fn().mockRejectedValue(new Error('disconnect refused')),
+    });
+    await screen.findByRole('heading', { name: 'Acme Files' });
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    expect(await within(dialog).findByText(/disconnect refused/)).toBeInTheDocument();
+    expect(screen.getAllByText(/disconnect refused/)).toHaveLength(1);
   });
 
   it("offers no act on another's shared connection", async () => {

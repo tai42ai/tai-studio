@@ -21,7 +21,7 @@ import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detai
 import { ConnectionSubServices } from './connection-sub-services';
 import { connectionKey } from './keys';
 import { connectorsById, ownsConnection, serviceNameOf, wayLabelOf } from './services';
-import { useActing } from './use-connection-acts';
+import { type ActEnd, useActing } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 
 /** The sub-services a connection's owner may choose from: its connector's, else the record's own ids. */
@@ -54,7 +54,8 @@ export interface DetailLines {
   readonly onDismiss: () => void;
   /** A finished act's line text; `null` where an act starts and ends the standing line. */
   readonly onLine: (line: string | null) => void;
-  readonly onDisconnected: (result: DisconnectResult) => void;
+  /** How this record's disconnect ended. */
+  readonly disconnect: ActEnd<DisconnectResult>;
 }
 
 function DetailBody({
@@ -103,7 +104,7 @@ function DetailBody({
           connector={connector}
           service={service}
           onLine={lines.onLine}
-          onDisconnected={lines.onDisconnected}
+          disconnected={lines.disconnect}
         />
       ) : null}
     </Stack>

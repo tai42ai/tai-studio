@@ -92,12 +92,15 @@ function RoutedPage({ route }: { readonly route: Route }): ReactNode {
 
 /**
  * The routed page for an administrator, opened at `initial`; `visit` moves it to the
- * screen at `search`, as a link of the shell's does.
+ * screen at `search`, as a link of the shell's does; `search` reads where it stands.
  */
 export function renderRoutedPage(
   overrides: Parameters<typeof makeClient>[0],
   initial: RouteSearch<'connections'> = {},
-): RenderWithProvidersResult & { readonly visit: (search: RouteSearch<'connections'>) => void } {
+): RenderWithProvidersResult & {
+  readonly visit: (search: RouteSearch<'connections'>) => void;
+  readonly search: () => RouteSearch<'connections'>;
+} {
   const route = routeOf(initial);
   const rendered = renderWithProviders(<RoutedPage route={route} />, {
     client: makeClient(overrides),
@@ -108,7 +111,7 @@ export function renderRoutedPage(
       route.move(search);
     });
   };
-  return { ...rendered, visit };
+  return { ...rendered, visit, search: route.read };
 }
 
 /** One of the page's parts, by its heading. */

@@ -141,6 +141,23 @@ async function installMail(): Promise<HTMLElement> {
 
 const shared = { name: 'mail-1', shared_with: '*', visibility: 'shared' };
 
+/** The connect answer of Acme Mail's new connection. */
+const made = {
+  ...connection({ connection_id: 'mail-1', connector_id: 'acme_mail', way: 'key' }),
+  ask_held: null,
+  ask_closed: null,
+};
+
+/** Install Acme Mail, choose Everyone, and press Connect with a key; the dialog. */
+async function connectEveryone(): Promise<HTMLElement> {
+  const dialog = await installMail();
+  fireEvent.click(within(dialog).getByRole('radio', { name: EVERYONE }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+  fireEvent.change(await within(dialog).findByLabelText('Key *'), { target: { value: 'k' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+  return dialog;
+}
+
 describe('install and connect', () => {
   it('installs, asks who uses it, connects, then shares where Everyone was chosen', async () => {
     const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt());
@@ -252,6 +269,72 @@ describe('install and connect', () => {
     });
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Connect Acme Mail' })).toBe(opened);
+  });
+
+  it('closes once its share went through, leaving its line', async () => {
+    renderInstallScene({
+      startConnect: vi.fn().mockResolvedValue(made),
+      shareConnection: vi.fn().mockResolvedValue(shared),
+    });
+    const dialog = await connectEveryone();
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(dialog).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('holds its Connect, showing it busy, while the share it owes runs', async () => {
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    renderInstallScene({ startConnect: vi.fn().mockResolvedValue(made), shareConnection });
+    const dialog = await connectEveryone();
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('mail-1');
+    });
+    const submit = within(dialog).getByRole('button', { name: 'Connecting…' });
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    await act(async () => {
+      share.resolve(shared);
+      await share.promise;
+    });
+    expect(shareConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it('whose share the server refused while it is open shows the failure in the dialog alone, and leaves nothing on Cancel', async () => {
+    renderInstallScene({
+      startConnect: vi.fn().mockResolvedValue(made),
+      shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+    });
+    const dialog = await connectEveryone();
+    expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
+    expect(screen.getAllByText(/share refused/)).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+  });
+
+  it("whose share the server refused after its Cancel stands under the list's header", async () => {
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    renderInstallScene({ startConnect: vi.fn().mockResolvedValue(made), shareConnection });
+    const dialog = await connectEveryone();
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('mail-1');
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await act(async () => {
+      share.reject(new Error('share refused'));
+      await share.promise.catch(() => undefined);
+    });
+    const failure = await screen.findByText(/share refused/);
+    const heading = screen.getByRole('heading', { name: 'Connections' });
+    expect(heading.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
   });
 
   it("shows the kept record's state badge and its text over its Reconnect step", async () => {

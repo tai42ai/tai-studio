@@ -17,8 +17,9 @@
  *
  * The last finished act's line stands on the view it lands on until the person
  * leaves that view, dismisses it, or finishes another act; a share or unshare that
- * goes through leaves none, one the server refused leaves its failure; every
- * disconnect returns to the list.
+ * goes through leaves none; an act the server refused leaves its failure, unless the
+ * dialog that started it is still open and shows it; every disconnect returns to the
+ * list.
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import type { PageProps } from '@tai42/studio-sdk';
@@ -34,7 +35,7 @@ import { useFinishFlow } from './finish-flow';
 import { useOAuthRedirectResume } from './oauth';
 import type { ScreenDialog } from './screen-dialog';
 import { type ConnectDialog, useConnectPage } from './use-connect-page';
-import type { ShareActEnd } from './use-connection-acts';
+import type { ActEnd, ConnectionAct, ConnectionActEnds } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
 import { useOpenDialog } from './use-open-dialog';
 
@@ -60,13 +61,22 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       result.upstream_revoke_outcome === 'failed' ? { at: null, kind: 'vendor-grant-live' } : null,
     );
   };
-  const shareAct: ShareActEnd = {
-    onDone: () => {
-      leaveLine(null);
-    },
-    onFailed: (act, error) => {
-      leaveLine({ at: null, kind: 'write-failed', scope: act, error });
-    },
+  const failedAt =
+    (at: string | null, act: ConnectionAct) =>
+    (error: unknown): void => {
+      leaveLine({ at, kind: 'write-failed', scope: act, error });
+    };
+  const lineEnded = (): void => {
+    leaveLine(null);
+  };
+  const disconnectOn = (at: string | null): ActEnd<DisconnectResult> => ({
+    onDone: disconnected,
+    onFailed: failedAt(at, 'disconnect'),
+  });
+  const listEnds: ConnectionActEnds = {
+    share: { onDone: lineEnded, onFailed: failedAt(null, 'share') },
+    unshare: { onDone: lineEnded, onFailed: failedAt(null, 'unshare') },
+    disconnect: disconnectOn(null),
   };
 
   // The view the sign-in returned to, read once as the redirect resume reads its result.
@@ -77,7 +87,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       connectPage.leave(returnedTo.connector);
     },
     (error) => {
-      leaveLine({ at: returnedTo.detailId, kind: 'write-failed', scope: 'share', error });
+      failedAt(returnedTo.detailId, 'share')(error);
       connectPage.leave(returnedTo.connector);
     },
   );
@@ -117,7 +127,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
           if (text === null) leaveLine(null);
           else connected(detailId, text);
         },
-        onDisconnected: disconnected,
+        disconnect: disconnectOn(detailId),
       }}
     />
   ) : (
@@ -128,6 +138,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       closeDialog={(which) => {
         if (dialogs.close(which)) connectPage.leave(pageConnector);
       }}
+      endOfDialogAct={dialogs.endOfDialogAct}
       onConnected={(answer, ask) => {
         connected(detailId, outcomeLine(answer, ask !== null));
       }}
@@ -138,8 +149,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
           <ErrorState message={notInstalledLine(connectPage.notInstalled)} />
         ) : null
       }
-      onDisconnected={disconnected}
-      onShareAct={shareAct}
+      ends={listEnds}
     />
   );
 }

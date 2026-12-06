@@ -84,6 +84,23 @@ function exposedNotice(title: string): HTMLElement {
   return found;
 }
 
+const REFUSED = new Error('share refused');
+const DISCONNECT_REFUSED = new Error('disconnect refused');
+
+/** A refused write's reply carrying a recycle roll, whose heading names the write. */
+const stoppedRoll = (error: unknown) =>
+  error === REFUSED || error === DISCONNECT_REFUSED
+    ? {
+        summary: null,
+        recycle: {
+          recycle: [],
+          skipped: [],
+          fresh: [],
+          recycle_stopped: { kind: 'serve' as const, name: 'serve-a', detail: 'timed out' },
+        },
+      }
+    : null;
+
 /** Whether `later` comes after `earlier` in the document. */
 function follows(earlier: HTMLElement, later: HTMLElement): boolean {
   return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
@@ -1086,20 +1103,6 @@ describe('the line a finished act leaves', () => {
   describe("of a row's share or unshare", () => {
     const shared = { name: 'conn-1', shared_with: '*', visibility: 'shared' };
     const unshared = { name: 'conn-1', shared_with: null, visibility: 'private' };
-    const REFUSED = new Error('share refused');
-    /** A refused write's reply carrying a recycle roll, whose heading names the write. */
-    const stoppedRoll = (error: unknown) =>
-      error === REFUSED
-        ? {
-            summary: null,
-            recycle: {
-              recycle: [],
-              skipped: [],
-              fresh: [],
-              recycle_stopped: { kind: 'serve' as const, name: 'serve-a', detail: 'timed out' },
-            },
-          }
-        : null;
 
     /** Opens the row menu of the caller's connection in `partName` and picks `item`. */
     async function pickRowAct(partName: string, item: string): Promise<void> {
@@ -1417,5 +1420,152 @@ describe("a dialog's act that ends after its Cancel", () => {
     });
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Disconnect Other?' })).toBe(opened);
+  });
+
+  it('a Disconnect that goes through after another Disconnect opened leaves that dialog open, and its line', async () => {
+    const first = deferred<unknown>();
+    const other = connector({ id: 'other', display_name: 'Other' });
+    renderPage({
+      disconnect: vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValue(new Promise(() => undefined)),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector(), other])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(
+          connectionsAnswer([
+            connection(),
+            connection({ connection_id: 'conn-2', connector_id: 'other' }),
+          ]),
+        ),
+    });
+    await pickYours('Acme Files', 'Disconnect');
+    const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
+    await cancel(confirm);
+    await pickYours('Other', 'Disconnect');
+    const opened = await screen.findByRole('dialog', { name: 'Disconnect Other?' });
+    await act(async () => {
+      first.resolve({
+        connection_id: 'conn-1',
+        upstream_revoke_outcome: 'failed',
+        upstream_revoke_status: 500,
+      });
+      await first.promise;
+    });
+    const line = await screen.findByText(VENDOR_GRANT_LIVE);
+    expect(opened.contains(line)).toBe(false);
+    expect(follows(screen.getByRole('heading', { name: 'Connections', hidden: true }), line)).toBe(
+      true,
+    );
+    expect(screen.getByRole('dialog', { name: 'Disconnect Other?' })).toBe(opened);
+  });
+
+  it("a Disconnect the server refused stands under the list's header, named by the disconnect", async () => {
+    const refused = deferred<unknown>();
+    renderPage({
+      disconnect: vi.fn().mockReturnValue(refused.promise),
+      failedReplyRoll: stoppedRoll,
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+    });
+    await pickYours('Acme Files', 'Disconnect');
+    const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
+    await cancel(confirm);
+    await act(async () => {
+      refused.reject(DISCONNECT_REFUSED);
+      await refused.promise.catch(() => undefined);
+    });
+    const failure = await screen.findByText(/disconnect refused/);
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
+    expect(follows(failure, part('Services'))).toBe(true);
+    expect(screen.getByRole('region', { name: 'Worker recycle — disconnect' })).toBeInTheDocument();
+  });
+
+  it('a Disconnect the server refused while its dialog is open stands in the dialog alone, and leaves nothing on Cancel', async () => {
+    const refused = deferred<unknown>();
+    renderPage({
+      disconnect: vi.fn().mockReturnValue(refused.promise),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+    });
+    await pickYours('Acme Files', 'Disconnect');
+    const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
+    await act(async () => {
+      refused.reject(DISCONNECT_REFUSED);
+      await refused.promise.catch(() => undefined);
+    });
+    expect(await within(confirm).findByText(/disconnect refused/)).toBeInTheDocument();
+    expect(screen.getAllByText(/disconnect refused/)).toHaveLength(1);
+    await cancel(confirm);
+    expect(screen.queryByText(/disconnect refused/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['opens', { closed: false, close: () => undefined }],
+    ['is blocked', null],
+  ] as const)(
+    'a sign-in whose start answers after its Cancel never starts: its popup %s nowhere, nothing is stashed, no notice shows',
+    async (_shape, popup) => {
+      const started = deferred<unknown>();
+      const open = vi.spyOn(window, 'open').mockReturnValue(popup as Window | null);
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+      renderPage({
+        startConnect: vi.fn().mockReturnValue(started.promise),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+      const dialog = screen.getByRole('dialog', { name: 'Connect Acme Files' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+      await cancel(dialog);
+      const notices = screen.queryAllByRole('status').length;
+      await act(async () => {
+        started.resolve({ authorize_url: 'https://login.acme.example/a', flow_id: 'f' });
+        await started.promise;
+      });
+      expect(open).not.toHaveBeenCalled();
+      expect(setItem.mock.calls.some(([key]) => key === OAUTH_REDIRECT_STORAGE_KEY)).toBe(false);
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+      expect(screen.queryAllByRole('status')).toHaveLength(notices);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    },
+  );
+
+  it("a connect page's Connect that goes through after the same connect page opened again leaves that dialog open and the person on that page", async () => {
+    const first = deferred<unknown>();
+    const startConnect = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValue(new Promise(() => undefined));
+    const { visit, search } = renderRoutedPage(
+      {
+        startConnect,
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
+      },
+      { connect: 'acme_files' },
+    );
+    const cancelled = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.change(within(cancelled).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(cancelled).getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledTimes(1);
+    });
+    await cancel(cancelled);
+    visit({ connect: 'acme_files' });
+    const opened = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    await act(async () => {
+      first.resolve({
+        ...connection({ way: 'key', kind: 'form', connection_id: 'conn-9' }),
+        ask_held: null,
+        ask_closed: null,
+      });
+      await first.promise;
+    });
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Connect Acme Files' })).toBe(opened);
+    expect(search()).toEqual({ connect: 'acme_files' });
   });
 });

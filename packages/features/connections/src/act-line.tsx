@@ -9,13 +9,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { Notice } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
-import type { ShareAct } from './use-connection-acts';
+import type { ConnectionAct } from './use-connection-acts';
 
 /**
  * A finished act's line. `at` is the view it lands on: a connection's id for its
  * detail, `null` for the list. `not-connected` is a sign-in that ended without a
- * connection, its `notice` saying how; `write-failed` a share act the server refused,
- * `error` its rejected value.
+ * connection, its `notice` saying how; `write-failed` an act the server refused, `error`
+ * its rejected value.
  */
 export type ActLine =
   | { readonly at: string | null; readonly kind: 'connected'; readonly text: string }
@@ -24,7 +24,7 @@ export type ActLine =
   | {
       readonly at: string | null;
       readonly kind: 'write-failed';
-      readonly scope: ShareAct;
+      readonly scope: ConnectionAct;
       readonly error: unknown;
     };
 

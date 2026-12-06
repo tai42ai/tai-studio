@@ -3,7 +3,8 @@
  * (kept while the dialog is open, whichever way is shown), and the flow — the start or
  * the reconnect call, then, for an `oauth` way, the sign-in popup. The way is sent as
  * the body's `way` only for a connector that declares several. A finished flow hands
- * its answer to `onConnected`.
+ * its answer to `onConnected`, whatever became of the dialog; a sign-in starts only
+ * while the dialog that asked for it is open.
  */
 import type {
   ConnectionView,
@@ -94,10 +95,7 @@ export function useConnectFlow(
         ? api.startConnect({ connector_id: connector.id, ...args })
         : api.reconnect(subject.connection.connection_id, args),
     onSuccess: (result) => {
-      if (isAuthorize(result)) {
-        oauth.start(result.authorize_url, pendingAct);
-        return;
-      }
+      if (isAuthorize(result)) return;
       void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
       void queryClient.invalidateQueries({ queryKey: connectionKey(result.connection_id) });
       onConnected({
@@ -128,8 +126,12 @@ export function useConnectFlow(
     setSubmitted(true);
     if (missingFieldsOf(way, wayValues).length > 0) return;
     oauth.clearNotice();
-    flow.mutate(connectArgsOf(connector, way, wayValues, ask));
-  }, [way, wayValues, oauth, flow, connector, ask]);
+    flow.mutate(connectArgsOf(connector, way, wayValues, ask), {
+      onSuccess: (result) => {
+        if (isAuthorize(result)) oauth.start(result.authorize_url, pendingAct);
+      },
+    });
+  }, [way, wayValues, oauth, flow, connector, ask, pendingAct]);
 
   const refusal = readConnectorRefusal(flow.error);
   return {

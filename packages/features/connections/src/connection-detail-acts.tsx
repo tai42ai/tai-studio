@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { ConnectDialog } from './connect-dialog';
 import { outcomeLine } from './connect-outcome';
 import { DisconnectDialog } from './connection-dialogs';
-import { useDisconnectAct } from './use-connection-acts';
+import type { ActEnd } from './use-connection-acts';
 import { useOpenDialog } from './use-open-dialog';
 
 export function ConnectionDetailActs({
@@ -18,17 +18,17 @@ export function ConnectionDetailActs({
   connector,
   service,
   onLine,
-  onDisconnected,
+  disconnected,
 }: {
   readonly connection: ConnectionView;
   readonly connector: ConnectorView | undefined;
   readonly service: string;
   /** The line a finished reconnect leaves. */
   readonly onLine: (line: string) => void;
-  readonly onDisconnected: (result: DisconnectResult) => void;
+  /** How this record's disconnect ended. */
+  readonly disconnected: ActEnd<DisconnectResult>;
 }): ReactNode {
   const navigate = useAppNavigate();
-  const disconnect = useDisconnectAct();
   const dialogs = useOpenDialog<{ readonly kind: 'reconnect' | 'disconnect' }>();
   const { dialog } = dialogs;
 
@@ -47,7 +47,6 @@ export function ConnectionDetailActs({
         <Button
           variant="danger"
           onClick={() => {
-            disconnect.reset();
             dialogs.open({ kind: 'disconnect' });
           }}
         >
@@ -70,18 +69,15 @@ export function ConnectionDetailActs({
       ) : null}
       {dialog?.kind === 'disconnect' ? (
         <DisconnectDialog
+          connection={connection}
           service={service}
-          isPending={disconnect.isPending}
-          error={disconnect.error}
-          onConfirm={() => {
-            disconnect.mutate(connection.connection_id, {
-              onSuccess: (result) => {
-                dialogs.close(dialog);
-                onDisconnected(result);
-                navigate('connections', {});
-              },
-            });
-          }}
+          end={dialogs.endOfDialogAct(dialog, {
+            onDone: (result) => {
+              disconnected.onDone(result);
+              navigate('connections', {});
+            },
+            onFailed: disconnected.onFailed,
+          })}
           onClose={() => {
             dialogs.close(dialog);
           }}

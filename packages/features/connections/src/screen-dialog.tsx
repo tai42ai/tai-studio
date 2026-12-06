@@ -17,7 +17,7 @@ import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
 import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
-import type { useConnectionActs } from './use-connection-acts';
+import type { ActEnd } from './use-connection-acts';
 
 export type ScreenDialog =
   | {
@@ -40,19 +40,21 @@ export function ScreenDialogView({
   connectors,
   yours,
   shared,
-  acts,
+  ends,
   onConnected,
-  onDisconnected,
   onClose,
 }: {
   readonly dialog: ScreenDialog;
   readonly connectors: ReadonlyMap<string, ConnectorView>;
   readonly yours: readonly ConnectionView[];
   readonly shared: readonly ConnectionView[];
-  readonly acts: ReturnType<typeof useConnectionActs>;
+  /** The ends of this dialog's acts, a failure held back while this dialog is the one open. */
+  readonly ends: {
+    readonly share: ActEnd<void>;
+    readonly disconnect: ActEnd<DisconnectResult>;
+  };
   /** A finished connect's answer, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
-  readonly onDisconnected: (result: DisconnectResult) => void;
   /** Closes this dialog where it is still the one open. */
   readonly onClose: () => void;
 }): ReactNode {
@@ -80,36 +82,26 @@ export function ScreenDialogView({
             onClose();
             onConnected(answer, null);
           }}
+          onShareFailed={ends.share.onFailed}
           onClose={onClose}
         />
       );
     case 'replace':
       return (
         <ReplaceSharedDialog
+          connection={dialog.connection}
           service={serviceNameOf(dialog.connection, connectors)}
           replaced={dialog.replaced}
-          isPending={acts.share.isPending}
-          error={acts.share.error}
-          onConfirm={() => {
-            acts.share.mutate(dialog.connection.connection_id, { onSuccess: onClose });
-          }}
+          end={ends.share}
           onClose={onClose}
         />
       );
     case 'disconnect':
       return (
         <DisconnectDialog
+          connection={dialog.connection}
           service={serviceNameOf(dialog.connection, connectors)}
-          isPending={acts.disconnect.isPending}
-          error={acts.disconnect.error}
-          onConfirm={() => {
-            acts.disconnect.mutate(dialog.connection.connection_id, {
-              onSuccess: (result) => {
-                onDisconnected(result);
-                onClose();
-              },
-            });
-          }}
+          end={ends.disconnect}
           onClose={onClose}
         />
       );

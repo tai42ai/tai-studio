@@ -12,12 +12,12 @@ import type { ActionMenuItem } from '@tai42/studio-sdk';
 import type { RowOffer } from './connection-rows';
 import type { ScreenDialog } from './screen-dialog';
 import { ownsConnection, replacedSharedOf } from './services';
-import { useActing, type useConnectionActs, useIsConnectionsAdmin } from './use-connection-acts';
+import { useActing, useIsConnectionsAdmin, type useRowActs } from './use-connection-acts';
 
 interface OfferInputs {
   readonly connectors: ReadonlyMap<string, ConnectorView>;
   readonly shared: readonly ConnectionView[];
-  readonly acts: ReturnType<typeof useConnectionActs>;
+  readonly acts: ReturnType<typeof useRowActs>;
   readonly openDialog: (dialog: ScreenDialog) => void;
 }
 
@@ -32,7 +32,6 @@ function shareWithEveryone({
   openDialog,
 }: OfferInputs): (connection: ConnectionView) => void {
   return (connection) => {
-    acts.share.reset();
     const replaced = replacedSharedOf(
       connectors.get(connection.connector_id),
       connection.connector_id,
@@ -73,7 +72,6 @@ export function useRowOffers({ connectors, shared, acts, openDialog }: OfferInpu
       label: 'Disconnect',
       danger: true,
       onSelect: () => {
-        acts.disconnect.reset();
         openDialog({ kind: 'disconnect', connection });
       },
     });
