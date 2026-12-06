@@ -534,20 +534,19 @@ spawn_group bash -c "curl -s -m 3600 -H 'x-api-key: ${OWNED_KEY}' -H 'content-ty
   -X POST '${BASE_URL}/api/run-tool' -d '${ask_body}'" >/dev/null 2>&1
 
 # Confirm both inbox rows are readable AS the owned key before capture: page the authed
-# pending door (GET /api/interactions, following next_page) for the pending question, and
+# pending door (GET /api/interactions, following next_cursor) for the pending question, and
 # a direct read of the notifications feed.
 sleep 2
 found_question=""
-page=1
-while (( page <= 100 )); do
-  page_body="$(owned_api "${BASE_URL}/api/interactions?page=${page}&pageSize=50")"
+cursor=""
+for (( pages = 0; pages < 100; pages++ )); do
+  page_body="$(owned_api "${BASE_URL}/api/interactions?pageSize=50${cursor:+&cursor=${cursor}}")"
   if grep -qF "${DEMO_QUESTION}" <<<"${page_body}"; then
     found_question=1
     break
   fi
-  next_page="$(printf '%s' "${page_body}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("data", {}).get("next_page") or "")' || true)"
-  [[ -z "${next_page}" ]] && break
-  page="${next_page}"
+  cursor="$(printf '%s' "${page_body}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("data", {}).get("next_cursor") or "")' || true)"
+  [[ -z "${cursor}" ]] && break
 done
 [[ -n "${found_question}" ]] \
   || die "the owned key's question is not in its pending list — the scoped-interactions screen would be empty"

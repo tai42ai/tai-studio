@@ -80,8 +80,8 @@ export function ThreadList({
     queryKey,
     queryFn: ({ pageParam, signal }) =>
       api.listConversationThreads(route, pageParam, THREADS_PAGE_SIZE, { status, address }, signal),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next_page ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     ...boundedRefresh(THREADS_MAX_PAGES, THREADS_REFRESH_MS),
   });
 

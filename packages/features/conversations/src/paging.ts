@@ -3,10 +3,11 @@
  * transcript share both.
  *
  * DE-DUPLICATION on flatten. A refresh of an infinite query re-reads its retained
- * pages one after another, not in one shot, so a record restamped between two of
- * those reads comes back in BOTH of them. Flattening that straight into keyed
- * React children would render one id twice; {@link dedupeBy} keeps the copy from
- * the page read first, which is the newest page and so the freshest reading.
+ * pages one after another, not in one shot, so an item whose place in the order
+ * moves back past a page's cursor between two of those reads (a thread restamped
+ * to an older activity) comes back in BOTH of them. Flattening that straight into
+ * keyed React children would render one id twice; {@link dedupeBy} keeps the copy
+ * from the page read first, which is the newest page and so the freshest reading.
  *
  * A REFRESH BOUND that never costs the newest page. TanStack's `maxPages` evicts
  * from the end away from the paging direction, and both panes page away from page

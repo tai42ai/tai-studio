@@ -16,6 +16,7 @@ import {
   makeRoute,
   makeThread,
   page,
+  pageNumberAfter,
   renderWithLiveUrl,
   renderWithProviders,
   transcriptPage,
@@ -84,7 +85,6 @@ describe('drill levels', () => {
       {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
-        page: 1,
         pageSize: 100,
         order: 'desc',
       },
@@ -229,20 +229,20 @@ describe('drill navigation', () => {
 describe('a route change under the open pane', () => {
   /** One thread per page, per route, so any route can be paged arbitrarily deep. */
   function pagedThreads() {
-    return vi.fn((route: string, pageNumber: number) =>
-      Promise.resolve(
+    return vi.fn((route: string, cursor: string | undefined) => {
+      const number = pageNumberAfter(cursor);
+      return Promise.resolve(
         page(
           [
             makeThread({
-              thread_id: `${route}-t${String(pageNumber)}`,
-              client_address: `+${String(pageNumber)}`,
+              thread_id: `${route}-t${String(number)}`,
+              client_address: `+${String(number)}`,
             }),
           ],
-          pageNumber + 1,
-          pageNumber,
+          String(number),
         ),
-      ),
-    );
+      );
+    });
   }
 
   it('does not announce the previous route as being back at its newest threads', async () => {
@@ -274,7 +274,7 @@ describe('a route change under the open pane', () => {
     const user = userEvent.setup();
     const listConversationThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
       // The second page of `chat` never lands: the route changes under it.
       .mockReturnValueOnce(new Promise(() => undefined))
       .mockResolvedValue(page([makeThread({ thread_id: 'b1', client_address: '+15550001' })]));

@@ -342,45 +342,45 @@ export function makeMessage(
 }
 
 /** One page of results, shaped as the paged read doors return it. */
-export function page<T>(
-  items: T[],
-  nextPage: number | null = null,
-  pageNumber = 1,
-  truncated = false,
-) {
+export function page<T>(items: T[], nextCursor: string | null = null, truncated = false) {
   return {
     items,
     total: items.length,
-    page: pageNumber,
     page_size: 50,
-    next_page: nextPage,
+    next_cursor: nextCursor,
     truncated,
     unreadable: 0,
   };
 }
 
 /**
+ * The number of the page read after `cursor`, for a stub that hands out the number
+ * of each page it returns as that page's `next_cursor`.
+ */
+export function pageNumberAfter(cursor: string | undefined): number {
+  return cursor === undefined ? 1 : Number(cursor) + 1;
+}
+
+/**
  * One transcript page. The door echoes the direction it was read in, and the
- * monitor always reads `desc` — page 1 is the newest page — so that is the
+ * monitor always reads `desc` — the first page is the newest — so that is the
  * default here too.
  */
 export function transcriptPage<T>(
   items: T[],
   {
-    nextPage = null,
-    pageNumber = 1,
+    nextCursor = null,
     order = 'desc',
     truncated = false,
     personId = null,
   }: {
-    nextPage?: number | null;
-    pageNumber?: number;
+    nextCursor?: string | null;
     order?: 'asc' | 'desc';
     truncated?: boolean;
     personId?: string | null;
   } = {},
 ) {
-  return { ...page(items, nextPage, pageNumber, truncated), order, person_id: personId };
+  return { ...page(items, nextCursor, truncated), order, person_id: personId };
 }
 
 // -- execution-key sessions and picker reads ---------------------------------

@@ -561,37 +561,35 @@ describe('interactionsPage schema — the paged pending inbox', () => {
     format_payload: null,
   };
 
-  it('parses a page window: items plus total/page/page_size/next_page/truncated', () => {
+  it('parses a page window: items plus total/page_size/next_cursor/truncated', () => {
     const parsed = schemas.interactionsPage.parse({
       items: [item],
       total: 3,
-      page: 1,
       page_size: 50,
-      next_page: 2,
+      next_cursor: 'c1',
       truncated: false,
     });
     expect(parsed.items).toHaveLength(1);
     expect(parsed.items[0]?.interaction_id).toBe('q1');
     expect(parsed.total).toBe(3);
-    expect(parsed.next_page).toBe(2);
+    expect(parsed.next_cursor).toBe('c1');
     expect(parsed.truncated).toBe(false);
   });
 
-  it('accepts a null next_page on the last page', () => {
+  it('accepts a null next_cursor on the last page', () => {
     const parsed = schemas.interactionsPage.parse({
       items: [],
       total: 0,
-      page: 1,
       page_size: 50,
-      next_page: null,
+      next_cursor: null,
       truncated: false,
     });
-    expect(parsed.next_page).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 
   it('rejects a page missing a window field', () => {
     expect(() =>
-      schemas.interactionsPage.parse({ items: [], total: 0, page: 1, page_size: 50 }),
+      schemas.interactionsPage.parse({ items: [], total: 0, page_size: 50, truncated: false }),
     ).toThrow();
   });
 });

@@ -21,6 +21,7 @@ import {
   settle,
   stubClient,
 } from './test-utils';
+import { INBOX_PAGE_SIZE } from './use-inbox';
 
 describe('InteractionsPage — inbox lifecycle', () => {
   it('shows the loading placeholder before the first page loads', async () => {
@@ -316,21 +317,17 @@ describe('InteractionsPage — paged pending base + Load more', () => {
     expect(screen.queryByTestId('interactions-load-more')).not.toBeInTheDocument();
   });
 
-  it('pages the rest in when the base door has a next page', async () => {
+  it('pages the rest in after the cursor the base door returned', async () => {
     const user = userEvent.setup();
     const channel = makeChannel();
-    const listInteractions = vi.fn((page: number) =>
+    const listInteractions = vi.fn((cursor: string | undefined) =>
       Promise.resolve(
-        page === 1
+        cursor === undefined
           ? interactionsPage([pendingItem('a', { question: 'First question?' })], {
               total: 2,
-              next_page: 2,
+              next_cursor: 'c1',
             })
-          : interactionsPage([pendingItem('b', { question: 'Second question?' })], {
-              total: 2,
-              page: 2,
-              next_page: null,
-            }),
+          : interactionsPage([pendingItem('b', { question: 'Second question?' })], { total: 2 }),
       ),
     );
     const client = stubClient({ channel, listInteractions });
@@ -341,18 +338,19 @@ describe('InteractionsPage — paged pending base + Load more', () => {
 
     await user.click(screen.getByTestId('interactions-load-more'));
     expect(await screen.findByText('Second question?')).toBeInTheDocument();
+    expect(listInteractions).toHaveBeenLastCalledWith('c1', INBOX_PAGE_SIZE, expect.anything());
   });
 
   it('surfaces a next-page failure inline and stays retryable', async () => {
     const user = userEvent.setup();
     const channel = makeChannel();
     let page2Calls = 0;
-    const listInteractions = vi.fn((page: number) => {
-      if (page === 1) {
+    const listInteractions = vi.fn((cursor: string | undefined) => {
+      if (cursor === undefined) {
         return Promise.resolve(
           interactionsPage([pendingItem('a', { question: 'First question?' })], {
             total: 2,
-            next_page: 2,
+            next_cursor: 'c1',
           }),
         );
       }
@@ -362,11 +360,7 @@ describe('InteractionsPage — paged pending base + Load more', () => {
         return Promise.reject(Object.assign(new Error('page 2 down'), { status: 500 }));
       }
       return Promise.resolve(
-        interactionsPage([pendingItem('b', { question: 'Second question?' })], {
-          total: 2,
-          page: 2,
-          next_page: null,
-        }),
+        interactionsPage([pendingItem('b', { question: 'Second question?' })], { total: 2 }),
       );
     });
     const client = stubClient({ channel, listInteractions });

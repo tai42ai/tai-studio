@@ -164,7 +164,7 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
-      listRuns: vi.fn().mockResolvedValue({ items: [], page: 1, nextPage: null }),
+      listRuns: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
     const { navigate } = renderWithProviders(
       <ObservabilityPage search={{ from: 'F', outcome: 'error' }} />,
@@ -205,7 +205,7 @@ describe('ObservabilityPage — tracing tab from the URL', () => {
 
   it('renders the runs tab and queries runs with the URL filter set', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T12:00:00.000Z') });
-    const listRuns = vi.fn().mockResolvedValue({ items: [], page: 1, nextPage: null });
+    const listRuns = vi.fn().mockResolvedValue({ items: [], next_cursor: null });
     const client: StubApiClient = { listRuns };
     renderWithProviders(
       <ObservabilityPage
@@ -220,9 +220,7 @@ describe('ObservabilityPage — tracing tab from the URL', () => {
     const params = listRuns.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(params).toEqual({
       from: '2026-01-01T00:00:00Z',
-      to: '2026-03-10T12:00:00.000Z',
       outcome: 'success',
-      page: 1,
     });
   });
 });

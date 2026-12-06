@@ -12,7 +12,7 @@ import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RELATIVE_TICK_MS } from './clock';
-import { makeThread, page, renderWithProviders } from './test-utils';
+import { makeThread, page, pageNumberAfter, renderWithProviders } from './test-utils';
 import { ThreadList, THREADS_MAX_PAGES, THREADS_PAGE_SIZE, THREADS_REFRESH_MS } from './ThreadList';
 
 function renderList(
@@ -40,20 +40,20 @@ afterEach(() => {
 
 /** One page of threads per page number, so a listing can be paged arbitrarily deep. */
 function pagedThreads() {
-  return vi.fn((_route: string, pageNumber: number) =>
-    Promise.resolve(
+  return vi.fn((_route: string, cursor: string | undefined) => {
+    const number = pageNumberAfter(cursor);
+    return Promise.resolve(
       page(
         [
           makeThread({
-            thread_id: `t${String(pageNumber)}`,
-            client_address: `+${String(pageNumber)}`,
+            thread_id: `t${String(number)}`,
+            client_address: `+${String(number)}`,
           }),
         ],
-        pageNumber + 1,
-        pageNumber,
+        String(number),
       ),
-    ),
-  );
+    );
+  });
 }
 
 describe('ThreadList', () => {
@@ -141,13 +141,13 @@ describe('ThreadList', () => {
     });
   });
 
-  it('pages forward through a long route', async () => {
+  it('pages forward through a long route, after the cursor the last page returned', async () => {
     const user = userEvent.setup();
     const older = makeThread({ thread_id: 'svc-chat/+15559999999', client_address: '+15559' });
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
-      .mockResolvedValueOnce(page([older], null, 2));
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
+      .mockResolvedValueOnce(page([older]));
     renderList(listThreads);
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
@@ -155,7 +155,7 @@ describe('ThreadList', () => {
     expect(await screen.findByText('+15559')).toBeInTheDocument();
     expect(listThreads).toHaveBeenLastCalledWith(
       'chat',
-      2,
+      'c1',
       THREADS_PAGE_SIZE,
       { status: undefined, address: undefined },
       expect.anything(),
@@ -168,11 +168,11 @@ describe('ThreadList', () => {
     let releaseSecondPage: (() => void) | undefined;
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
       .mockReturnValueOnce(
         new Promise((resolve) => {
           releaseSecondPage = () => {
-            resolve(page([makeThread({ thread_id: 't2', client_address: '+15557' })], null, 2));
+            resolve(page([makeThread({ thread_id: 't2', client_address: '+15557' })]));
           };
         }),
       );
@@ -200,7 +200,8 @@ describe('ThreadList', () => {
   });
 
   // A refresh re-reads the retained pages one after another, not in one shot, so
-  // a thread restamped between two of those reads is returned by both.
+  // a thread whose activity moves back past the first page's cursor between two of
+  // those reads is returned by both.
   it('lists a thread once when a refresh catches it on two pages', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const user = userEvent.setup();
@@ -210,12 +211,12 @@ describe('ThreadList', () => {
     const d = makeThread({ thread_id: 't-d', client_address: '+4000' });
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([a, b], 2))
-      .mockResolvedValueOnce(page([c, d], null, 2))
-      // The refresh: page 1 read first, then C is restamped to the top before the
-      // page-2 read, which pushes B down into that page's window.
-      .mockResolvedValueOnce(page([a, b], 2))
-      .mockResolvedValueOnce(page([b, d], null, 2));
+      .mockResolvedValueOnce(page([a, b], 'c1'))
+      .mockResolvedValueOnce(page([c, d]))
+      // The refresh: page 1 read first, then B is restamped to an activity older
+      // than C's before the page-2 read, which puts B after page 1's cursor.
+      .mockResolvedValueOnce(page([a, b], 'c1'))
+      .mockResolvedValueOnce(page([c, b]));
     const { queryClient } = renderList(listThreads);
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
@@ -226,10 +227,10 @@ describe('ThreadList', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText('+3000')).toBeNull();
+      expect(screen.queryByText('+4000')).toBeNull();
     });
     expect(screen.getAllByText('+2000')).toHaveLength(1);
-    // Header row plus A, B and D — no row lost to a repeated key.
+    // Header row plus A, B and C — no row lost to a repeated key.
     expect(screen.getAllByRole('row')).toHaveLength(4);
     expect(consoleError).not.toHaveBeenCalled();
   });
@@ -365,22 +366,22 @@ describe('ThreadList', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     let failing = false;
-    const listThreads = vi.fn((_route: string, pageNumber: number) =>
-      failing
+    const listThreads = vi.fn((_route: string, cursor: string | undefined) => {
+      const number = pageNumberAfter(cursor);
+      return failing
         ? Promise.reject(new ApiError('thread index unreachable', 500))
         : Promise.resolve(
             page(
               [
                 makeThread({
-                  thread_id: `t${String(pageNumber)}`,
-                  client_address: `+${String(pageNumber)}`,
+                  thread_id: `t${String(number)}`,
+                  client_address: `+${String(number)}`,
                 }),
               ],
-              pageNumber + 1,
-              pageNumber,
+              String(number),
             ),
-          ),
-    );
+          );
+    });
     renderList(listThreads);
 
     // Fill the refresh window exactly, then let the refresh of it fail.
@@ -423,8 +424,8 @@ describe('ThreadList', () => {
     const older = makeThread({ thread_id: 'svc-chat/+15559999999', client_address: '+15559' });
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
-      .mockResolvedValueOnce(page([older], null, 2));
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
+      .mockResolvedValueOnce(page([older]));
     renderList(listThreads);
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
@@ -497,7 +498,7 @@ describe('ThreadList', () => {
     const user = userEvent.setup();
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
       .mockRejectedValueOnce(new ApiError('page gone', 500))
       .mockResolvedValueOnce(page([makeThread({ thread_id: 't2', client_address: '+15558' })]));
     renderList(listThreads);
@@ -521,7 +522,7 @@ describe('ThreadList — filters', () => {
     await screen.findByTestId('conversation-threads-table');
     expect(listThreads).toHaveBeenCalledWith(
       'chat',
-      1,
+      undefined,
       THREADS_PAGE_SIZE,
       { status: 'failed', address: 'ana' },
       expect.anything(),
@@ -559,7 +560,7 @@ describe('ThreadList — whole-row open', () => {
   });
 
   it('surfaces a LOUD partial-set notice when the listing is truncated', async () => {
-    renderList(vi.fn().mockResolvedValue(page([makeThread()], null, 1, true)));
+    renderList(vi.fn().mockResolvedValue(page([makeThread()], null, true)));
     expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
       'Showing a partial set',
     );

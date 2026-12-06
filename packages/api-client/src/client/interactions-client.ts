@@ -14,11 +14,12 @@ export function interactionsClient(t: Transport) {
     // One page of the pending interactions (the tail-only stream's paged base). The
     // door filters by audience before paging — the SAME filter the stream applies —
     // so `total` is the caller's own count, and every terminal frame it later receives
-    // refers to a question within that `total`.
-    listInteractions: (page: number, pageSize: number, signal?: AbortSignal) =>
+    // refers to a question within that `total`. `cursor` is the prior page's
+    // `next_cursor`, absent for the first page.
+    listInteractions: (cursor: string | undefined, pageSize: number, signal?: AbortSignal) =>
       req(apiRoutes.get_api_interactions.path, s.interactionsPage, {
         signal,
-        query: { page, pageSize },
+        query: { cursor, pageSize },
       }),
     answerInteraction: (interactionId: string, answer: unknown) =>
       req(

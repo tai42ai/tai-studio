@@ -1,6 +1,6 @@
 /**
  * Transport-level tests for the interactions client methods:
- * `listInteractions` — URL + page-window query params (`page`/`pageSize`) and the
+ * `listInteractions` — URL + page-window query params (`cursor`/`pageSize`) and the
  * `{ data }` envelope unwrap; `answerInteraction` — URL (+ id encoding), HTTP
  * method, request-body shaping, the envelope unwrap, and the two loud failure
  * mappings the answer door emits: a 409 (already answered elsewhere →
@@ -48,22 +48,29 @@ function harness(responder: () => Response) {
 }
 
 describe('interactions client transport', () => {
-  it('listInteractions GETs the page window and unwraps the envelope', async () => {
+  it('listInteractions GETs the page after a cursor and unwraps the envelope', async () => {
     const window = {
       items: [],
       total: 0,
-      page: 2,
       page_size: 50,
-      next_page: null,
+      next_cursor: null,
       truncated: false,
     };
     const { client, captured } = harness(() => jsonResponse({ data: window }));
-    const out = await client.listInteractions(2, 50);
+    const out = await client.listInteractions('c1', 50);
     expect(captured[0]?.method).toBe('GET');
-    expect(captured[0]?.url).toContain('/api/interactions?');
-    expect(captured[0]?.url).toContain('page=2');
-    expect(captured[0]?.url).toContain('pageSize=50');
+    expect(captured[0]?.url).toBe('/api/interactions?cursor=c1&pageSize=50');
     expect(out).toEqual(window);
+  });
+
+  it('listInteractions sends no cursor for the first page', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({
+        data: { items: [], total: 0, page_size: 50, next_cursor: null, truncated: false },
+      }),
+    );
+    await client.listInteractions(undefined, 50);
+    expect(captured[0]?.url).toBe('/api/interactions?pageSize=50');
   });
 
   it('answerInteraction POSTs { answer } to the id-encoded answer route', async () => {

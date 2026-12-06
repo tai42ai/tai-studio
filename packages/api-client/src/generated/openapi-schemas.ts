@@ -613,7 +613,7 @@ export type InteractionReactionAck = z.infer<typeof interactionReactionAck>;
 export const interactionReactionResult = z.object({ "interaction_id": z.string(), "update": z.record(z.string(), z.unknown()) });
 export type InteractionReactionResult = z.infer<typeof interactionReactionResult>;
 
-export const interactionWindow = z.object({ "items": z.array(interactionFrame), "next_page": z.number().int().nullable().default(null), "page": z.number().int(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean() });
+export const interactionWindow = z.object({ "items": z.array(interactionFrame), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean() });
 export type InteractionWindow = z.infer<typeof interactionWindow>;
 
 export const intervalCadence = z.object({ "every": z.number().gt(0), "kind": z.literal("interval").default("interval"), "relative": z.boolean().default(false) }).strict();
@@ -736,7 +736,7 @@ export type MemberRow = z.infer<typeof memberRow>;
 export const memberDirectory = z.object({ "invites": z.array(inviteRow), "members": z.array(memberRow) }).strict();
 export type MemberDirectory = z.infer<typeof memberDirectory>;
 
-export const messageSearchEnvelope = z.object({ "items": z.array(conversationRecordView), "next_page": z.number().int().nullable(), "page": z.number().int(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
+export const messageSearchEnvelope = z.object({ "items": z.array(conversationRecordView), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
 export type MessageSearchEnvelope = z.infer<typeof messageSearchEnvelope>;
 
 export const metricsSummary = z.object({ "averageLatencyMs": z.number().int(), "avgCostPerRun": z.number(), "avgTokensPerRun": z.number().int(), "timeToFirstTokenMs": z.number().int().nullable().default(null), "totalCost": z.number(), "totalRuns": z.number().int(), "totalTokens": z.number().int() });
@@ -1099,7 +1099,7 @@ export type RunTraceView = z.infer<typeof runTraceView>;
 export const runView = z.object({ "attempts": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "calls": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "connections": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "costUsd": z.number().nullable().default(null), "door": z.string(), "endedAt": z.string().nullable().default(null), "inputTokens": z.number().int().nullable().default(null), "interactionId": z.string().nullable().default(null), "key": z.string().nullable().default(null), "kind": z.enum(["tool","model-call","turn"]), "outcome": z.enum(["running","success","error","parked","aborted"]), "outputTokens": z.number().int().nullable().default(null), "preset": z.string().nullable().default(null), "principal": z.string().nullable().default(null), "resumedInteractions": z.array(z.string()).nullable().default(null), "runId": z.string().nullable().default(null), "session": z.string().nullable().default(null), "startedAt": z.string(), "tool": z.string().nullable().default(null), "traceId": z.string().nullable().default(null), "turn": z.number().int().nullable().default(null), "version": z.number().int().nullable().default(null) });
 export type RunView = z.infer<typeof runView>;
 
-export const runsPage = z.object({ "items": z.array(runView), "nextPage": z.number().int().nullable().default(null), "page": z.number().int() });
+export const runsPage = z.object({ "items": z.array(runView), "next_cursor": z.string().nullable() });
 export type RunsPage = z.infer<typeof runsPage>;
 
 export const runsPruneResult = z.object({ "cutoff": z.string().nullable().default(null), "pruned_count": z.number().int(), "retention_days": z.number().int().nullable().default(null), "skipped": z.string().nullable().default(null) });
@@ -1408,7 +1408,7 @@ export type ThreadModeView = z.infer<typeof threadModeView>;
 export const threadSummaryRow = z.object({ "client_address": z.string(), "last_activity_at": z.number(), "last_delivery_status": deliveryStatus, "message_count": z.number().int(), "thread_id": z.string() });
 export type ThreadSummaryRow = z.infer<typeof threadSummaryRow>;
 
-export const threadSummaryEnvelope = z.object({ "items": z.array(threadSummaryRow), "next_page": z.number().int().nullable(), "page": z.number().int(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
+export const threadSummaryEnvelope = z.object({ "items": z.array(threadSummaryRow), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
 export type ThreadSummaryEnvelope = z.infer<typeof threadSummaryEnvelope>;
 
 export const tokenPayloadRow = z.object({ "condition": templatedText.nullable().default(null), "description": z.string(), "orphaned": z.boolean().default(false), "policy_data": z.record(z.string(), z.unknown()).nullable().default(null), "principal": principalRef.nullable().default(null), "scopes": z.array(z.string()).nullable().default(null), "user_id": z.string() });
@@ -1480,7 +1480,7 @@ export type TopicVerifierBinding = z.infer<typeof topicVerifierBinding>;
 export const topicVerifierView = z.object({ "topic": z.string(), "verifier": z.string() });
 export type TopicVerifierView = z.infer<typeof topicVerifierView>;
 
-export const transcriptEnvelope = z.object({ "items": z.array(conversationRecordView), "next_page": z.number().int().nullable(), "order": z.enum(["asc","desc"]), "page": z.number().int(), "page_size": z.number().int(), "person_id": z.string().nullable(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
+export const transcriptEnvelope = z.object({ "items": z.array(conversationRecordView), "next_cursor": z.string().nullable(), "order": z.enum(["asc","desc"]), "page_size": z.number().int(), "person_id": z.string().nullable(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
 export type TranscriptEnvelope = z.infer<typeof transcriptEnvelope>;
 
 export const transferBody = z.object({ "to": z.string().nullable().default(null) }).strict();

@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { makeMessage, renderWithProviders, transcriptPage } from './test-utils';
+import { makeMessage, pageNumberAfter, renderWithProviders, transcriptPage } from './test-utils';
 import {
   TAIL_INTERVAL_MS,
   Transcript,
@@ -42,14 +42,15 @@ afterEach(() => {
 
 /** One exchange per page, so a thread can be paged arbitrarily far back. */
 function pagedTranscript() {
-  return vi.fn(({ page }: { page: number }) =>
-    Promise.resolve(
+  return vi.fn(({ cursor }: { cursor?: string }) => {
+    const number = pageNumberAfter(cursor);
+    return Promise.resolve(
       transcriptPage(
-        [makeMessage({ message_id: `m${String(page)}`, inbound_text: `page ${String(page)}` })],
-        { nextPage: page + 1, pageNumber: page },
+        [makeMessage({ message_id: `m${String(number)}`, inbound_text: `page ${String(number)}` })],
+        { nextCursor: String(number) },
       ),
-    ),
-  );
+    );
+  });
 }
 
 describe('Transcript', () => {
@@ -62,7 +63,7 @@ describe('Transcript', () => {
     expect(document.querySelector('.tai-skeleton')).not.toBeNull();
   });
 
-  it('reads the door newest-first and asks for page 1', async () => {
+  it('reads the door newest-first and asks for the first page', async () => {
     const read = vi.fn().mockResolvedValue(transcriptPage([makeMessage()]));
     renderTranscript(read);
 
@@ -71,7 +72,6 @@ describe('Transcript', () => {
       {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
-        page: 1,
         pageSize: TRANSCRIPT_PAGE_SIZE,
         order: 'desc',
       },
@@ -89,7 +89,7 @@ describe('Transcript', () => {
             makeMessage({ message_id: 'm9', inbound_text: 'newest' }),
             makeMessage({ message_id: 'm8', inbound_text: 'before that' }),
           ],
-          { nextPage: 2 },
+          { nextCursor: 'c1' },
         ),
       );
     renderTranscript(read);
@@ -109,7 +109,9 @@ describe('Transcript', () => {
     const read = vi
       .fn()
       .mockResolvedValueOnce(
-        transcriptPage([makeMessage({ message_id: 'm1', inbound_text: 'first' })], { nextPage: 2 }),
+        transcriptPage([makeMessage({ message_id: 'm1', inbound_text: 'first' })], {
+          nextCursor: 'c1',
+        }),
       )
       .mockResolvedValue(
         transcriptPage(
@@ -117,7 +119,7 @@ describe('Transcript', () => {
             makeMessage({ message_id: 'm2', inbound_text: 'and then this' }),
             makeMessage({ message_id: 'm1', inbound_text: 'first' }),
           ],
-          { nextPage: 2 },
+          { nextCursor: 'c1' },
         ),
       );
     renderTranscript(read);
@@ -140,13 +142,11 @@ describe('Transcript', () => {
       .fn()
       .mockResolvedValueOnce(
         transcriptPage([makeMessage({ message_id: 'm9', inbound_text: 'newest' })], {
-          nextPage: 2,
+          nextCursor: 'c1',
         }),
       )
       .mockResolvedValueOnce(
-        transcriptPage([makeMessage({ message_id: 'm1', inbound_text: 'the opening line' })], {
-          pageNumber: 2,
-        }),
+        transcriptPage([makeMessage({ message_id: 'm1', inbound_text: 'the opening line' })]),
       );
     renderTranscript(read);
 
@@ -157,7 +157,7 @@ describe('Transcript', () => {
       {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
-        page: 2,
+        cursor: 'c1',
         pageSize: TRANSCRIPT_PAGE_SIZE,
         order: 'desc',
       },
@@ -250,24 +250,20 @@ describe('Transcript', () => {
     expect(read.mock.calls.length - before).toBe(1);
   });
 
-  // A tick re-reads the retained pages one after another, so an exchange landing
-  // between two of those reads shifts the page boundary under them and is
-  // returned by both.
+  // The transcript flattens its pages through the shared pager, which keeps the
+  // first copy of an id that a tick's re-read returns on two pages.
   it('shows an exchange once when a tail tick catches it on two pages', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const newest = makeMessage({ message_id: 'm9', inbound_text: 'newest' });
     const read = vi
       .fn()
-      .mockResolvedValueOnce(transcriptPage([newest], { nextPage: 2 }))
+      .mockResolvedValueOnce(transcriptPage([newest], { nextCursor: 'c1' }))
       .mockResolvedValueOnce(
-        transcriptPage([makeMessage({ message_id: 'm8', inbound_text: 'older' })], {
-          pageNumber: 2,
-        }),
+        transcriptPage([makeMessage({ message_id: 'm8', inbound_text: 'older' })]),
       )
-      // The tick: page 1 read first, then a new exchange lands and pushes m9 into
-      // the page-2 window before that page is read.
-      .mockResolvedValueOnce(transcriptPage([newest], { nextPage: 2 }))
-      .mockResolvedValueOnce(transcriptPage([newest], { pageNumber: 2 }));
+      // The tick: both re-read pages return m9.
+      .mockResolvedValueOnce(transcriptPage([newest], { nextCursor: 'c1' }))
+      .mockResolvedValueOnce(transcriptPage([newest]));
     const { queryClient } = renderTranscript(read);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Load older messages' }));
@@ -375,16 +371,12 @@ describe('Transcript', () => {
     const read = vi
       .fn()
       .mockResolvedValueOnce(
-        transcriptPage([makeMessage({ inbound_text: 'newest' })], { nextPage: 2 }),
+        transcriptPage([makeMessage({ inbound_text: 'newest' })], { nextCursor: 'c1' }),
       )
       .mockReturnValueOnce(
         new Promise((resolve) => {
           releaseOlderPage = () => {
-            resolve(
-              transcriptPage([makeMessage({ message_id: 'm2', inbound_text: 'older' })], {
-                pageNumber: 2,
-              }),
-            );
+            resolve(transcriptPage([makeMessage({ message_id: 'm2', inbound_text: 'older' })]));
           };
         }),
       );
@@ -415,13 +407,11 @@ describe('Transcript', () => {
     const read = vi
       .fn()
       .mockResolvedValueOnce(
-        transcriptPage([makeMessage({ inbound_text: 'newest' })], { nextPage: 2 }),
+        transcriptPage([makeMessage({ inbound_text: 'newest' })], { nextCursor: 'c1' }),
       )
       .mockRejectedValueOnce(new ApiError('page gone', 500))
       .mockResolvedValueOnce(
-        transcriptPage([makeMessage({ message_id: 'm9', inbound_text: 'recovered' })], {
-          pageNumber: 2,
-        }),
+        transcriptPage([makeMessage({ message_id: 'm9', inbound_text: 'recovered' })]),
       );
     renderTranscript(read);
 
@@ -492,13 +482,11 @@ describe('Transcript', () => {
       .fn()
       .mockResolvedValueOnce(
         transcriptPage([makeMessage({ message_id: 'm9', inbound_text: 'newest' })], {
-          nextPage: 2,
+          nextCursor: 'c1',
         }),
       )
       .mockResolvedValueOnce(
-        transcriptPage([makeMessage({ message_id: 'm1', inbound_text: 'the opening line' })], {
-          pageNumber: 2,
-        }),
+        transcriptPage([makeMessage({ message_id: 'm1', inbound_text: 'the opening line' })]),
       );
     renderTranscript(read);
 

@@ -80,8 +80,7 @@ const runsPage = {
       outputTokens: 100,
     },
   ],
-  page: 1,
-  nextPage: null,
+  next_cursor: null,
 };
 
 const trace = {
@@ -123,10 +122,10 @@ describe('observability metrics + runs transport', () => {
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/runs');
     expect(out.items[0]?.runId).toBe('run_1');
-    expect(out.nextPage).toBeNull();
+    expect(out.next_cursor).toBeNull();
   });
 
-  it('listRuns encodes every filter and the pagination', async () => {
+  it('listRuns encodes every filter and the cursor of the page it reads after', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: runsPage }));
     const params: RunsPageQuery = {
       preset: 'nightly',
@@ -137,7 +136,7 @@ describe('observability metrics + runs transport', () => {
       outcome: 'error',
       from: '2026-07-01',
       to: '2026-07-11',
-      page: 2,
+      cursor: 'c1',
       pageSize: 50,
     };
     await client.listRuns(params);
@@ -151,7 +150,7 @@ describe('observability metrics + runs transport', () => {
       outcome: 'error',
       from: '2026-07-01',
       to: '2026-07-11',
-      page: '2',
+      cursor: 'c1',
       pageSize: '50',
     });
   });

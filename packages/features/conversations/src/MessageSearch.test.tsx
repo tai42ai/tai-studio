@@ -28,7 +28,7 @@ describe('MessageSearch', () => {
 
     await screen.findByTestId('conversation-message-search');
     expect(search).toHaveBeenCalledWith(
-      expect.objectContaining({ routeName: 'chat', q: 'widget', page: 1 }),
+      expect.objectContaining({ routeName: 'chat', q: 'widget' }),
       expect.anything(),
     );
   });
@@ -45,7 +45,7 @@ describe('MessageSearch', () => {
   });
 
   it('surfaces a LOUD partial-set notice when the result set is capped', async () => {
-    renderSearch(vi.fn().mockResolvedValue(page([makeMessage()], null, 1, true)));
+    renderSearch(vi.fn().mockResolvedValue(page([makeMessage()], null, true)));
     expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
       'Showing a partial set',
     );
@@ -74,8 +74,8 @@ describe('MessageSearch', () => {
     });
     const search = vi
       .fn()
-      .mockResolvedValueOnce(page([first], 2))
-      .mockResolvedValueOnce(page([second], null, 2));
+      .mockResolvedValueOnce(page([first], 'c1'))
+      .mockResolvedValueOnce(page([second]));
     renderSearch(search);
 
     await user.click(await screen.findByRole('button', { name: 'Load more matches' }));
@@ -84,7 +84,7 @@ describe('MessageSearch', () => {
       await screen.findByRole('link', { name: `Open thread ${second.thread_id}` }),
     ).toBeInTheDocument();
     expect(search).toHaveBeenLastCalledWith(
-      expect.objectContaining({ routeName: 'chat', q: 'widget', page: 2 }),
+      expect.objectContaining({ routeName: 'chat', q: 'widget', cursor: 'c1' }),
       expect.anything(),
     );
     expect(screen.queryByRole('button', { name: 'Load more matches' })).toBeNull();
@@ -100,9 +100,9 @@ describe('MessageSearch', () => {
     });
     const search = vi
       .fn()
-      .mockResolvedValueOnce(page([first], 2))
+      .mockResolvedValueOnce(page([first], 'c1'))
       .mockRejectedValueOnce(new ApiError('page gone', 500))
-      .mockResolvedValueOnce(page([second], null, 2));
+      .mockResolvedValueOnce(page([second]));
     renderSearch(search);
 
     await user.click(await screen.findByRole('button', { name: 'Load more matches' }));

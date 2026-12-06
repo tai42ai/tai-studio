@@ -3,7 +3,7 @@
  * with the newest at the foot, LIVE-TAILING on a fixed poll.
  *
  * The door is read NEWEST FIRST (`order=desc`), which is what makes the poll a
- * genuine tail: page 1 is always the latest page, whatever the thread's length,
+ * genuine tail: the first page is always the latest, whatever the thread's length,
  * so a new exchange lands on the next refresh with no interaction at all. Paging
  * therefore walks BACKWARDS through history — "Load older" prepends the page
  * before the one on screen — and the view reverses the accumulated pages so the
@@ -11,8 +11,8 @@
  *
  * {@link TRANSCRIPT_MAX_PAGES} bounds what one tick may cost — a tick re-reads
  * every retained page — by PAUSING the tail past that depth, never by dropping
- * page 1. Dropping page 1 would end the tail for good: the poll would re-read
- * only history, and no page param leads back to the newest page. A reader that
+ * the first page. Dropping it would end the tail for good: the poll would re-read
+ * only history, and no page cursor leads back to the newest page. A reader that
  * far back is reading history, not tailing, so the pane says the tail is paused
  * and offers the one move that resumes it — back to the latest page.
  *
@@ -65,15 +65,15 @@ export function transcriptQueryOptions(
         {
           routeName: route,
           threadId,
-          page: pageParam,
+          cursor: pageParam,
           pageSize: TRANSCRIPT_PAGE_SIZE,
           order: 'desc',
           q,
         },
         signal,
       ),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next_page ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     ...boundedRefresh(TRANSCRIPT_MAX_PAGES, TAIL_INTERVAL_MS),
   });
 }

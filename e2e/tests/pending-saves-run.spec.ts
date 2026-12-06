@@ -70,7 +70,7 @@ async function serve(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/runs',
     async (route) => {
-      await route.fulfill({ json: { data: { items: [RUN], page: 1, nextPage: null } } });
+      await route.fulfill({ json: { data: { items: [RUN], next_cursor: null } } });
     },
   );
 }

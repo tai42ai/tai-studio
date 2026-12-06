@@ -42,11 +42,11 @@ export function MessageSearch({
     queryKey,
     queryFn: ({ pageParam, signal }) =>
       api.searchConversationMessages(
-        { routeName: route, q, page: pageParam, pageSize: MESSAGE_SEARCH_PAGE_SIZE },
+        { routeName: route, q, cursor: pageParam, pageSize: MESSAGE_SEARCH_PAGE_SIZE },
         signal,
       ),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next_page ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 
   const items = dedupeBy(

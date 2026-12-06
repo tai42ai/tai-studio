@@ -71,7 +71,7 @@ const FACTS_RUN = {
   endedAt: '2026-08-01T00:01:00.050Z',
 };
 
-const RUNS_PAGE = { items: [OWN_RUN, FACTS_RUN], page: 1, nextPage: null };
+const RUNS_PAGE = { items: [OWN_RUN, FACTS_RUN], next_cursor: null };
 
 /** A three-span trace whose ERROR span is NOT the first root — proves first-error select. */
 const TRACE = {
@@ -274,7 +274,7 @@ for (const { name, query, text } of [
     await page.route(
       (url) => url.pathname === RUNS_PATH,
       async (route) => {
-        await route.fulfill({ json: { data: { items: [], page: 1, nextPage: null } } });
+        await route.fulfill({ json: { data: { items: [], next_cursor: null } } });
       },
     );
     await page.goto(`/observability?tab=tracing${query}`);

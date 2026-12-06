@@ -69,13 +69,12 @@ export function narrowsRuns(filter: RunsFilter): boolean {
 /**
  * The runs-index query of a filter at `now`. The index reads instants only, so a
  * relative token resolves against `now`; an instant (or a malformed hand-edited
- * value, which the server refuses loudly) passes through. An open upper end is
- * `now`, so a read that reuses the query reads no run started after it.
+ * value, which the server refuses loudly) passes through. An open upper end stays open.
  */
 export function runsQuery(filter: RunsFilter, now: Date): RunsQuery {
   return {
     from: windowInstant(filter.from, now),
-    to: filter.to === undefined ? now.toISOString() : windowInstant(filter.to, now),
+    to: filter.to === undefined ? undefined : windowInstant(filter.to, now),
     outcome: filter.outcome,
   };
 }
@@ -147,7 +146,7 @@ export function searchToRange(
 
 /**
  * Project a picker value back onto a search patch. A relative window carries its
- * token in `from` and drops `to` (the backend defaults `to` to now); an absolute
+ * token in `from` and drops `to` (an absent `to` is an open upper end); an absolute
  * window sets both instants.
  */
 export function rangeToPatch(value: DateRangeValue): Partial<ObservabilitySearch> {

@@ -41,9 +41,8 @@ const PENDING_PAGE = {
       },
     ],
     total: 2,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -75,9 +74,8 @@ const WORDING_PAGE = {
       },
     ],
     total: 2,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };

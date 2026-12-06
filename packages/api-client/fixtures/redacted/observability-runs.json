@@ -33,6 +33,5 @@
       "startedAt": "2026-07-05T12:00:00Z"
     }
   ],
-  "page": 1,
-  "nextPage": 2
+  "next_cursor": "MjAyNi0wNy0wNVQxMjowMDowMCswMDowMAAzZjJjOGExZS01YjdkLTRlOWEtOWM0MS03ZDJlNmIwZjhhNTM"
 }

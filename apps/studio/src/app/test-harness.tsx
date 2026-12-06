@@ -96,7 +96,7 @@ const defaultHandlers = [
   // the strict `onUnhandledFrame` guard would fail without an answer here.
   http.get('*/api/interactions', () =>
     HttpResponse.json({
-      data: { items: [], total: 0, page: 1, page_size: 50, next_page: null, truncated: false },
+      data: { items: [], total: 0, page_size: 50, next_cursor: null, truncated: false },
     }),
   ),
 ];

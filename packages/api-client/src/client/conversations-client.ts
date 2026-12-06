@@ -13,7 +13,7 @@ import type { Transport } from './transport';
 
 /**
  * The thread-list filter set (GET `/api/conversations/{route}/threads` query
- * params, alongside `page`/`pageSize`). `status` narrows to threads whose newest
+ * params, alongside `cursor`/`pageSize`). `status` narrows to threads whose newest
  * record sits in one delivery state; `address` is a SUBSTRING match over the
  * client address. Both omitted when undefined — an unfiltered listing.
  */
@@ -27,12 +27,13 @@ export interface ConversationThreadFilters {
  * `order` is not a default the caller may skip: `asc` reads the thread from its
  * beginning and `desc` from its newest end, and which one a screen wants is a
  * decision that screen must make. `q` narrows the page to records whose text
- * matches it (a SUBSTRING), omitted for an unfiltered read.
+ * matches it (a SUBSTRING), omitted for an unfiltered read. `cursor` is the prior
+ * page's `next_cursor`, absent for the first page.
  */
 export interface ConversationTranscriptQuery {
   readonly routeName: string;
   readonly threadId: string;
-  readonly page: number;
+  readonly cursor?: string;
   readonly pageSize: number;
   readonly order: TranscriptOrder;
   readonly q?: string;
@@ -41,13 +42,13 @@ export interface ConversationTranscriptQuery {
 /**
  * A route-scoped message search (GET
  * `/api/conversations/{route}/messages/search` query params). `q` is the required
- * needle — a substring over record text, across every thread on the route; `page`
- * is supplied per-request by the infinite query.
+ * needle — a substring over record text, across every thread on the route;
+ * `cursor` is the prior page's `next_cursor`, absent for the first page.
  */
 export interface ConversationMessageSearchQuery {
   readonly routeName: string;
   readonly q: string;
-  readonly page: number;
+  readonly cursor?: string;
   readonly pageSize: number;
 }
 
@@ -106,9 +107,10 @@ function conversationThreadMethods(t: Transport) {
   return {
     // One route's threads, newest activity first. Admin-only server-side: a
     // listing spans every caller on the route, so a scoped session gets a 403.
+    // `cursor` is the prior page's `next_cursor`, absent for the first page.
     listConversationThreads: (
       routeName: string,
-      page: number,
+      cursor: string | undefined,
       pageSize: number,
       filters: ConversationThreadFilters = {},
       signal?: AbortSignal,
@@ -120,7 +122,7 @@ function conversationThreadMethods(t: Transport) {
         s.conversationThreadsPage,
         {
           signal,
-          query: { page, pageSize, status: filters.status, address: filters.address },
+          query: { cursor, pageSize, status: filters.status, address: filters.address },
         },
       ),
     // One thread's transcript, caller-scoped, read in the asked-for direction.
@@ -139,7 +141,7 @@ function conversationThreadMethods(t: Transport) {
           signal,
           query: {
             thread_id: query.threadId,
-            page: query.page,
+            cursor: query.cursor,
             pageSize: query.pageSize,
             order: query.order,
             q: query.q,
@@ -147,15 +149,15 @@ function conversationThreadMethods(t: Transport) {
         },
       ),
     // Search every record on a route by text, across threads, newest first. The
-    // needle rides the QUERY (`q`); paging is the infinite query's own window. The
-    // page's `truncated` flag says the match set outran the door's scan cap.
+    // needle rides the QUERY (`q`). The page's `truncated` flag says the match set
+    // outran the door's scan cap.
     searchConversationMessages: (query: ConversationMessageSearchQuery, signal?: AbortSignal) =>
       req(
         buildPath(apiRoutes.get_api_conversations_route_name_messages_search.path, {
           route_name: query.routeName,
         }),
         s.conversationMessageSearchPage,
-        { signal, query: { q: query.q, page: query.page, pageSize: query.pageSize } },
+        { signal, query: { q: query.q, cursor: query.cursor, pageSize: query.pageSize } },
       ),
     // Send a human message into a thread. The `thread_id` rides the BODY (a POST,
     // never a path segment) — same encode-once reasoning as the transcript read.

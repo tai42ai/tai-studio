@@ -193,14 +193,13 @@ export function makeChannel(): StreamChannel {
 /** Build a page of the pending inbox (`GET /api/interactions`). */
 export function interactionsPage(
   items: readonly Interaction[] = [],
-  extra: { total?: number; page?: number; next_page?: number | null } = {},
+  extra: { total?: number; next_cursor?: string | null } = {},
 ): InteractionsPage {
   return {
     items: [...items],
     total: extra.total ?? items.length,
-    page: extra.page ?? 1,
     page_size: 50,
-    next_page: extra.next_page ?? null,
+    next_cursor: extra.next_cursor ?? null,
     truncated: false,
   };
 }

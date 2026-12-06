@@ -3414,8 +3414,7 @@ const conversationMessageSearchPage: z.ZodObject<{
         turn_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         updated_at: z.ZodNumber;
     }, z.core.$strip>>;
-    next_page: z.ZodNullable<z.ZodNumber>;
-    page: z.ZodNumber;
+    next_cursor: z.ZodNullable<z.ZodString>;
     page_size: z.ZodNumber;
     total: z.ZodNumber;
     truncated: z.ZodBoolean;
@@ -3425,7 +3424,7 @@ const conversationMessageSearchPage: z.ZodObject<{
 // @public
 export interface ConversationMessageSearchQuery {
     // (undocumented)
-    readonly page: number;
+    readonly cursor?: string;
     // (undocumented)
     readonly pageSize: number;
     // (undocumented)
@@ -4425,8 +4424,7 @@ const conversationThreadsPage: z.ZodObject<{
         message_count: z.ZodNumber;
         thread_id: z.ZodString;
     }, z.core.$strip>>;
-    next_page: z.ZodNullable<z.ZodNumber>;
-    page: z.ZodNumber;
+    next_cursor: z.ZodNullable<z.ZodString>;
     page_size: z.ZodNumber;
     total: z.ZodNumber;
     truncated: z.ZodBoolean;
@@ -4741,12 +4739,11 @@ const conversationTranscriptPage: z.ZodObject<{
         turn_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         updated_at: z.ZodNumber;
     }, z.core.$strip>>;
-    next_page: z.ZodNullable<z.ZodNumber>;
+    next_cursor: z.ZodNullable<z.ZodString>;
     order: z.ZodEnum<{
         asc: "asc";
         desc: "desc";
     }>;
-    page: z.ZodNumber;
     page_size: z.ZodNumber;
     person_id: z.ZodNullable<z.ZodString>;
     total: z.ZodNumber;
@@ -4757,9 +4754,9 @@ const conversationTranscriptPage: z.ZodObject<{
 // @public
 export interface ConversationTranscriptQuery {
     // (undocumented)
-    readonly order: TranscriptOrder;
+    readonly cursor?: string;
     // (undocumented)
-    readonly page: number;
+    readonly order: TranscriptOrder;
     // (undocumented)
     readonly pageSize: number;
     // (undocumented)
@@ -5278,8 +5275,7 @@ export function createApiClient(config: ApiConfig): {
             turn: number | null;
             version: number | null;
         }[];
-        nextPage: number | null;
-        page: number;
+        next_cursor: string | null;
     }>;
     readonly getObservabilityCapabilities: (signal?: AbortSignal) => Promise<{
         metrics: {
@@ -6441,7 +6437,7 @@ export function createApiClient(config: ApiConfig): {
         removed: boolean;
         route_name: string;
     }>;
-    readonly listConversationThreads: (routeName: string, page: number, pageSize: number, filters?: ConversationThreadFilters, signal?: AbortSignal) => Promise<{
+    readonly listConversationThreads: (routeName: string, cursor: string | undefined, pageSize: number, filters?: ConversationThreadFilters, signal?: AbortSignal) => Promise<{
         items: {
             client_address: string;
             last_activity_at: number;
@@ -6449,8 +6445,7 @@ export function createApiClient(config: ApiConfig): {
             message_count: number;
             thread_id: string;
         }[];
-        next_page: number | null;
-        page: number;
+        next_cursor: string | null;
         page_size: number;
         total: number;
         truncated: boolean;
@@ -6683,9 +6678,8 @@ export function createApiClient(config: ApiConfig): {
             turn_message_id: string | null;
             updated_at: number;
         }[];
-        next_page: number | null;
+        next_cursor: string | null;
         order: "asc" | "desc";
-        page: number;
         page_size: number;
         person_id: string | null;
         total: number;
@@ -6919,8 +6913,7 @@ export function createApiClient(config: ApiConfig): {
             turn_message_id: string | null;
             updated_at: number;
         }[];
-        next_page: number | null;
-        page: number;
+        next_cursor: string | null;
         page_size: number;
         total: number;
         truncated: boolean;
@@ -7348,9 +7341,8 @@ export function createApiClient(config: ApiConfig): {
             name: string;
         }[];
     }>;
-    readonly listInteractions: (page: number, pageSize: number, signal?: AbortSignal) => Promise<{
-        next_page: number | null;
-        page: number;
+    readonly listInteractions: (cursor: string | undefined, pageSize: number, signal?: AbortSignal) => Promise<{
+        next_cursor: string | null;
         page_size: number;
         total: number;
         truncated: boolean;
@@ -11267,8 +11259,7 @@ export type InteractionsPage = z.infer<typeof interactionsPage>;
 
 // @public
 const interactionsPage: z.ZodObject<{
-    next_page: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
-    page: z.ZodNumber;
+    next_cursor: z.ZodNullable<z.ZodString>;
     page_size: z.ZodNumber;
     total: z.ZodNumber;
     truncated: z.ZodBoolean;
@@ -14774,14 +14765,13 @@ const runsPage: z.ZodObject<{
         turn: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         version: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     }, z.core.$strip>>;
-    nextPage: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
-    page: z.ZodNumber;
+    next_cursor: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 
 // @public
 export interface RunsPageQuery extends RunsQuery {
     // (undocumented)
-    readonly page?: number;
+    readonly cursor?: string;
     // (undocumented)
     readonly pageSize?: number;
 }

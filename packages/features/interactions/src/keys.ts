@@ -4,7 +4,7 @@
  * the installed channel-plugin catalog.
  */
 
-/** Key for one page window of the pending inbox. The page number is NOT part of
+/** Key for one page window of the pending inbox. The page cursor is NOT part of
  * the key: it is an infinite query, so its accumulated pages live under one key
  * and only a page-size change is a new cache entry. */
 export function inboxKey(pageSize: number): readonly ['interactions', 'inbox', number] {

@@ -24,9 +24,12 @@ export interface RunsQuery {
   readonly to?: string;
 }
 
-/** One page of the runs index. */
+/**
+ * One page of the runs index; `cursor` is the prior page's `next_cursor`, absent for the
+ * first page.
+ */
 export interface RunsPageQuery extends RunsQuery {
-  readonly page?: number;
+  readonly cursor?: string;
   readonly pageSize?: number;
 }
 

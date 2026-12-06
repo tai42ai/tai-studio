@@ -385,9 +385,8 @@ function pageOf(items: readonly unknown[], extra: Record<string, unknown> = {}):
   return {
     items,
     total: items.length,
-    page: 1,
     page_size: 100,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
     ...extra,
   };

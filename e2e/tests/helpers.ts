@@ -162,13 +162,16 @@ export async function findInteractionId(
     async ({ apiKey, target }) => {
       const deadline = Date.now() + 10_000;
       while (Date.now() < deadline) {
-        for (let pageNum = 1; pageNum <= 100; pageNum += 1) {
-          const res = await fetch(`/api/interactions?page=${String(pageNum)}&pageSize=50`, {
+        let cursor: string | null = null;
+        for (let pages = 0; pages < 100; pages += 1) {
+          const query = new URLSearchParams({ pageSize: '50' });
+          if (cursor !== null) query.set('cursor', cursor);
+          const res = await fetch(`/api/interactions?${query.toString()}`, {
             headers: { 'x-api-key': apiKey, accept: 'application/json' },
           });
           if (!res.ok) return null;
           const body = (await res.json()) as {
-            data?: { items?: unknown; next_page?: unknown };
+            data?: { items?: unknown; next_cursor?: unknown };
           };
           const items = Array.isArray(body.data?.items) ? body.data.items : [];
           for (const item of items) {
@@ -177,7 +180,8 @@ export async function findInteractionId(
               return obj.interaction_id;
             }
           }
-          if (body.data?.next_page == null) break;
+          if (typeof body.data?.next_cursor !== 'string') break;
+          cursor = body.data.next_cursor;
         }
         await new Promise((resolve) => setTimeout(resolve, 250));
       }

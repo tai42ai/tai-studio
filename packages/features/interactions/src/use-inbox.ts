@@ -51,8 +51,8 @@ export function useInbox(): Inbox {
   const query = useInfiniteQuery({
     queryKey: inboxKey(INBOX_PAGE_SIZE),
     queryFn: ({ pageParam, signal }) => api.listInteractions(pageParam, INBOX_PAGE_SIZE, signal),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next_page ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   // A stable seed reference between refetches: the stream hook re-merges on a new
   // reference but does not reopen the stream, so it must not churn every render.

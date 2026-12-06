@@ -166,9 +166,8 @@ const PENDING_PAGE = {
   data: {
     items: [FORM_INTERACTION],
     total: 1,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -200,9 +199,8 @@ const SECOND_LINE_PAGE = {
       },
     ],
     total: 1,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -294,9 +292,8 @@ const LABELS_PAGE = {
       },
     ],
     total: 5,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -330,9 +327,8 @@ const INVALID_WORDING_PAGE = {
   data: {
     items: [INVALID_WORDING_ITEM],
     total: 1,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -358,9 +354,8 @@ const REQUIRED_WORDING_PAGE = {
       },
     ],
     total: 1,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -713,9 +708,8 @@ const TIMED_RANGE_PAGE = {
       },
     ],
     total: 1,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -832,9 +826,8 @@ const SLOT_IMAGE_PAGE = {
       },
     ],
     total: 1,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };
@@ -944,9 +937,8 @@ const CLEARING_REACTION_PAGE = {
       },
     ],
     total: 1,
-    page: 1,
     page_size: 50,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
   },
 };

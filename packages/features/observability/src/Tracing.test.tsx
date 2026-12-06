@@ -90,7 +90,7 @@ function factsRun(): Run {
 }
 
 function onePage(items: Run[]) {
-  return vi.fn().mockResolvedValue({ items, page: 1, nextPage: null });
+  return vi.fn().mockResolvedValue({ items, next_cursor: null });
 }
 
 function traceFixture(): RunTrace {
@@ -227,14 +227,14 @@ describe('TracingTab — runs table', () => {
     );
   });
 
-  it('loads the next page under the window the first page resolved', async () => {
+  it('loads the next page after the cursor the first page returned, under its window', async () => {
     const user = userEvent.setup();
     const listRuns = vi
       .fn()
-      .mockImplementation((params: { page?: number }) =>
-        params.page === 2
-          ? Promise.resolve({ items: [ownRun('r2', 't2')], page: 2, nextPage: null })
-          : Promise.resolve({ items: [ownRun('r1', 't1')], page: 1, nextPage: 2 }),
+      .mockImplementation((params: { cursor?: string }) =>
+        params.cursor === 'c1'
+          ? Promise.resolve({ items: [ownRun('r2', 't2')], next_cursor: null })
+          : Promise.resolve({ items: [ownRun('r1', 't1')], next_cursor: 'c1' }),
       );
     renderWithProviders(<ObservabilityPage search={{ tab: 'tracing', from: '24h' }} />, {
       client: { listRuns },
@@ -245,32 +245,11 @@ describe('TracingTab — runs table', () => {
     await user.click(screen.getByRole('button', { name: 'Load more' }));
 
     expect(await screen.findByTestId('run-row-r2')).toBeInTheDocument();
-    const [first, second] = listRuns.mock.calls.map(([params]) => params as { from?: string });
-    expect(second).toEqual({ ...first, page: 2 });
-  });
-
-  it('pins the upper end at the first page, so a run started before Load more is not read again', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T12:00:00.000Z') });
-    const user = userEvent.setup();
-    const listRuns = vi
-      .fn()
-      .mockImplementation((params: { page?: number }) =>
-        params.page === 2
-          ? Promise.resolve({ items: [ownRun('r2', 't2')], page: 2, nextPage: null })
-          : Promise.resolve({ items: [ownRun('r1', 't1')], page: 1, nextPage: 2 }),
-      );
-    renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, {
-      client: { listRuns },
-    });
-
-    expect(await screen.findByTestId('run-row-r1')).toBeInTheDocument();
-    vi.setSystemTime(new Date('2026-03-10T12:05:00.000Z'));
-    await user.click(screen.getByRole('button', { name: 'Load more' }));
-
-    expect(await screen.findByTestId('run-row-r2')).toBeInTheDocument();
-    const [first, second] = listRuns.mock.calls.map(([params]) => params as { to?: string });
-    expect(first?.to).toBe('2026-03-10T12:00:00.000Z');
-    expect(second?.to).toBe('2026-03-10T12:00:00.000Z');
+    const [first, second] = listRuns.mock.calls.map(
+      ([params]) => params as { from?: string; cursor?: string },
+    );
+    expect(first?.cursor).toBeUndefined();
+    expect(second).toEqual({ ...first, cursor: 'c1' });
   });
 
   it('keeps the loaded table when a LOAD-MORE fails, and offers its own retry', async () => {
@@ -280,10 +259,10 @@ describe('TracingTab — runs table', () => {
     const user = userEvent.setup();
     const listRuns = vi
       .fn()
-      .mockImplementation((params: { page?: number }) =>
-        params.page === 2
+      .mockImplementation((params: { cursor?: string }) =>
+        params.cursor === 'c1'
           ? Promise.reject(new ApiError('page two exploded', 500))
-          : Promise.resolve({ items: [ownRun('r1', 't1')], page: 1, nextPage: 2 }),
+          : Promise.resolve({ items: [ownRun('r1', 't1')], next_cursor: 'c1' }),
       );
     renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, {
       client: { listRuns },
@@ -304,7 +283,7 @@ describe('TracingTab — runs table', () => {
     const listRuns = vi.fn().mockImplementation(() => {
       call += 1;
       return call === 1
-        ? Promise.resolve({ items: [ownRun('r1', 't1')], page: 1, nextPage: null })
+        ? Promise.resolve({ items: [ownRun('r1', 't1')], next_cursor: null })
         : Promise.reject(new ApiError('refresh exploded', 503));
     });
     const { queryClient } = renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, {
@@ -470,9 +449,7 @@ describe('TracingTab — runs table', () => {
     expect(client.listRuns).toHaveBeenCalledWith(
       {
         from: '2026-02-08T12:00:00.000Z',
-        to: '2026-03-10T12:00:00.000Z',
         outcome: 'error',
-        page: 1,
       },
       expect.anything(),
     );
@@ -497,7 +474,6 @@ describe('TracingTab — runs table', () => {
     await waitFor(() => {
       expect(exportRuns).toHaveBeenCalledWith({
         from: '2026-01-01T00:00:00Z',
-        to: '2026-03-10T12:00:00.000Z',
         outcome: 'error',
         format: 'csv',
       });
@@ -624,7 +600,7 @@ describe('TracingTab — trace view', () => {
 describe('TracingTab — the runs pane is reachable without a pointer', () => {
   it('names the pane holding the runs table, and only while it actually scrolls', async () => {
     const client: StubApiClient = {
-      listRuns: vi.fn().mockResolvedValue({ items: [ownRun('r1', 't1')], page: 1, nextPage: null }),
+      listRuns: vi.fn().mockResolvedValue({ items: [ownRun('r1', 't1')], next_cursor: null }),
     };
     renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, {
       client,
@@ -655,9 +631,7 @@ describe('TracingTab — the runs pane is reachable without a pointer', () => {
 describe('TracingTab — manual refresh', () => {
   it('refetches the runs list when Refresh is clicked', async () => {
     const user = userEvent.setup();
-    const listRuns = vi
-      .fn()
-      .mockResolvedValue({ items: [ownRun('r1', 't1')], page: 1, nextPage: null });
+    const listRuns = vi.fn().mockResolvedValue({ items: [ownRun('r1', 't1')], next_cursor: null });
     renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, {
       client: { listRuns },
     });
@@ -676,7 +650,7 @@ describe('TracingTab — date-range picker', () => {
   it('commits a relative preset to the URL window, clearing any explicit `to`', async () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
-      listRuns: vi.fn().mockResolvedValue({ items: [ownRun('r1', 't1')], page: 1, nextPage: null }),
+      listRuns: vi.fn().mockResolvedValue({ items: [ownRun('r1', 't1')], next_cursor: null }),
     };
     const { navigate } = renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, {
       client,

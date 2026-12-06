@@ -1,6 +1,6 @@
 /**
  * TanStack Query keys for the conversation monitor. Each key embeds the window it
- * queries with EXCEPT the page number: both paged reads are infinite queries, so
+ * queries with EXCEPT the page cursor: both paged reads are infinite queries, so
  * their accumulated pages live under one key and only a route/thread/page-size
  * change is a new cache entry.
  */
