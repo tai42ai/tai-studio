@@ -1255,6 +1255,43 @@ describe('the line a finished act leaves', () => {
       expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
       expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
     });
+
+    it('that the server refused, an unshare, while the replace dialog is open stands on the page, and still stands after Cancel', async () => {
+      const unshare = deferred<unknown>();
+      const unshareConnection = vi.fn().mockReturnValue(unshare.promise);
+      const shareConnection = vi.fn().mockResolvedValue(shared);
+      renderPage({
+        unshareConnection,
+        shareConnection,
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi
+          .fn()
+          .mockResolvedValue(
+            connectionsAnswer([
+              connection({ connection_id: 'conn-x', visibility: 'shared' }),
+              connection({ connection_id: 'conn-y' }),
+            ]),
+          ),
+      });
+      await pickRowAct('Shared connections', 'Unshare');
+      await waitFor(() => {
+        expect(unshareConnection).toHaveBeenCalledWith('conn-x');
+      });
+      await pickRowAct('Your connections', 'Share with everyone');
+      const dialog = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
+      await act(async () => {
+        unshare.reject(new Error('unshare refused'));
+        await unshare.promise.catch(() => undefined);
+      });
+      const failure = await screen.findByText(/unshare refused/);
+      expect(dialog.contains(failure)).toBe(false);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText(/unshare refused/)).toBeInTheDocument();
+      expect(shareConnection).not.toHaveBeenCalled();
+    });
   });
 
   it.each([

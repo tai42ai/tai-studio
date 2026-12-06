@@ -59,8 +59,8 @@ export function ConnectionsScreen({
   const acts = useConnectionActs({
     onDone: onShareAct.onDone,
     onFailed: (act, error) => {
-      // A refusal the replace dialog shows is the dialog's, retried or cancelled there.
-      if (dialog?.kind !== 'replace') onShareAct.onFailed(act, error);
+      // The share's refusal while the replace dialog is open is the dialog's, retried or cancelled there.
+      if (act !== 'share' || dialog?.kind !== 'replace') onShareAct.onFailed(act, error);
     },
   });
 
