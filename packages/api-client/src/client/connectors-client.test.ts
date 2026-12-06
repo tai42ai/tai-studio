@@ -1,7 +1,7 @@
 /**
  * Transport-level tests for the connections client methods: `listConnectors`,
  * `listConnections`, `getConnection`, `startConnect`, `disconnect`, `reconnect`,
- * `setSubServices` and `completeOAuth` — URL (+ id encoding), HTTP method, request-body
+ * `setSubServices`, `shareConnection`, `unshareConnection` and `completeOAuth` — URL (+ id encoding), HTTP method, request-body
  * shaping, the `{ data }` envelope unwrap (including the connect-start and oauth-complete
  * unions), and a LOUD error on a 4xx `{error}` plus an `ApiSchemaError` on a drifting
  * response. A fake `fetch` records each request and returns a canned body.
@@ -175,6 +175,28 @@ describe('connections client transport', () => {
     expect(captured[0]?.method).toBe('DELETE');
     expect(captured[0]?.url).toBe('/api/connections/conn_1');
     expect(out.upstream_revoke_outcome).toBe('success');
+  });
+
+  it('shareConnection POSTs the whole deployment to the share route', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { name: 'conn_1', shared_with: '*', visibility: 'shared' } }),
+    );
+    const out = await client.shareConnection('conn_1');
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.url).toBe('/api/connections/conn_1/share');
+    expect(captured[0]?.body).toEqual({ with: '*' });
+    expect(out.visibility).toBe('shared');
+  });
+
+  it('unshareConnection POSTs no body to the unshare route', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { name: 'conn_1', shared_with: null, visibility: 'private' } }),
+    );
+    const out = await client.unshareConnection('conn_1');
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.url).toBe('/api/connections/conn_1/unshare');
+    expect(captured[0]?.body).toBeUndefined();
+    expect(out.visibility).toBe('private');
   });
 
   it('reconnect POSTs the way args to the reconnect route', async () => {

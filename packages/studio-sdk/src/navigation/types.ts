@@ -59,7 +59,9 @@ export interface RouteSearchByToken {
     // per-target configs tab and marks that config's row.
     config?: string;
   };
-  connections: { connection?: string };
+  // `connection` opens one connection's detail. `connect` opens the connect dialog for
+  // that connector id (the connect page), `ask` the session's connect ask it completes.
+  connections: { connection?: string; connect?: string; ask?: string };
   // The door registry, read-only. No search parameters.
   doors: Record<string, never>;
   // The Served Endpoints surface (the promoted sub-MCP servers): a curated subset

@@ -27,6 +27,7 @@ function row(overrides: Partial<MarketplaceSearchRow> = {}): MarketplaceSearchRo
     updated_at: '2026-07-01T00:00:00Z',
     kinds: [],
     groups: [],
+    connectors: [],
     ...overrides,
   };
 }
@@ -48,6 +49,7 @@ describe('listingBadges', () => {
     const badges = listingBadges(
       row({
         groups: [{ name: 'onboarding', count: 3 }],
+        connectors: [],
         kinds: [{ kind: 'agent', count: 1, names: ['echo'] }],
       }),
     );

@@ -1,0 +1,50 @@
+/**
+ * The connect and reconnect dialog: "Connect <service>" for a new connection, or
+ * "Reconnect <service>" over one record, with the record's state badge and its text
+ * under the title. The line under the title says whose the connection is: the
+ * caller's own, or, over a record of Shared connections, the deployment's shared
+ * fallback.
+ */
+import { Dialog } from '@tai42/studio-sdk';
+import type { ReactNode } from 'react';
+
+import { ConnectBody } from './connect-body';
+import type { FlowAnswer } from './connect-outcome';
+import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
+import { StateBadge } from './state-badge';
+import type { ConnectSubject } from './use-connect-flow';
+
+/** The line under a subject's title. */
+export function subjectLine(subject: ConnectSubject): string {
+  return subject.mode === 'reconnect' && subject.connection.visibility === 'shared'
+    ? SHARED_LINE
+    : PRIVATE_LINE;
+}
+
+export function ConnectDialog({
+  subject,
+  ask,
+  onConnected,
+  onClose,
+}: {
+  readonly subject: ConnectSubject;
+  readonly ask: string | null;
+  readonly onConnected: (answer: FlowAnswer) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const service = subject.connector.display_name;
+  const title = subject.mode === 'reconnect' ? `Reconnect ${service}` : `Connect ${service}`;
+  return (
+    <Dialog
+      title={title}
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      {subject.mode === 'reconnect' ? <StateBadge connection={subject.connection} /> : null}
+      <p style={{ margin: 0 }}>{subjectLine(subject)}</p>
+      <ConnectBody subject={subject} ask={ask} onConnected={onConnected} onCancel={onClose} />
+    </Dialog>
+  );
+}

@@ -76,7 +76,16 @@ function detail(overrides: Partial<MarketplacePluginDetail> = {}): MarketplacePl
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
-      items: [{ kind: 'mcp-server', name: 'relay', description: '', tags: [], group: null }],
+      items: [
+        {
+          kind: 'mcp-server',
+          name: 'relay',
+          description: '',
+          tags: [],
+          group: null,
+          connector: null,
+        },
+      ],
     },
     versions: [],
     ...overrides,
@@ -98,6 +107,7 @@ function routedDetail(): MarketplacePluginDetail {
           description: '',
           tags: [],
           group: null,
+          connector: null,
           routes: {
             base: 'channels/web',
             paths: [{ path: '/status', methods: ['GET'], public: false }],

@@ -127,9 +127,10 @@
  *                  resolved routes, the per-item base-prefix remap input, and the
  *                  public-route acceptance checkbox, all from the minimal seeded
  *                  registry the runner boots (MARKETPLACE_URL).
- *   - connectors — the Connectors page: the directory (a provider with two stubbed
- *                  connections, a never-connected provider, the MCP entries, the
- *                  marketplace listings) above "Your connections".
+ *   - connections — the Connections screen: the services (a connector of two ways, one
+ *                  of one way, the registry's uninstalled listings that ship one), a
+ *                  private connection, a replaced one with its reason, and a connection
+ *                  shared with the deployment.
  *   - conversations — the conversation monitor at its deepest level: a seeded route's
  *                  thread list beside one thread's transcript, both populated by the
  *                  real turns the runner drives through the authed api door.
@@ -1082,95 +1083,92 @@ async function selectAllThreads(page) {
     .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
 }
 
-// The scene the `connectors` frame stubs: a provider with two connections (aliases
-// `work` and `personal`), one never-connected provider, and a hand-added server beside
-// the connections' entries; the marketplace listings come from the registry the runner
-// boots.
-const CONNECTORS_SCENE_PROVIDERS = [
+// The scene the `connections` frame stubs: two installed services — one connector of
+// two ways, one of one way — a private connection, a replaced record beside it with its
+// reason, and another administrator's connection shared with the deployment; the
+// uninstalled listings come from the registry the runner boots.
+const CONNECTIONS_SCENE_CONNECTORS = [
   {
     id: 'acme_files',
+    item: 'acme-files',
     display_name: 'Acme files',
     description: 'Read and write files in an Acme workspace.',
     icon_url: null,
-    kind: 'oauth',
-    origin: 'system',
     category: 'tools',
+    cardinality: 'one',
+    ways: [
+      { id: 'oauth', label: 'Sign in with Acme', kind: 'oauth', fields: [] },
+      {
+        id: 'token',
+        label: 'Access token',
+        kind: 'form',
+        fields: [{ key: 'token', label: 'Token', required: true, secret: true, target: 'header' }],
+      },
+    ],
     sub_services: [{ id: 'default', display_name: 'Files', description: '', scopes: [] }],
-    config_fields: [],
   },
   {
     id: 'acme_calendar',
+    item: 'acme-calendar',
     display_name: 'Acme calendar',
     description: 'Read and create events in an Acme calendar.',
     icon_url: null,
-    kind: 'oauth',
-    origin: 'system',
     category: 'tools',
+    cardinality: 'one',
+    ways: [{ id: 'oauth', label: 'Sign in with Acme', kind: 'oauth', fields: [] }],
     sub_services: [{ id: 'default', display_name: 'Calendar', description: '', scopes: [] }],
-    config_fields: [],
   },
 ];
-const CONNECTORS_SCENE_CONNECTIONS = ['work', 'personal'].map((alias) => ({
-  connection_id: `conn-${alias}`,
-  provider_id: 'acme_files',
-  alias,
-  kind: 'oauth',
-  account_identity: `${alias}@example.com`,
-  enabled_sub_services: ['default'],
-  granted_scopes: [],
-  unreachable_sub_services: [],
-  auth_health_state: 'healthy',
-  created_at: '2026-08-01T00:00:00.000Z',
-}));
-const CONNECTORS_SCENE_SERVER = 'docs-search';
-const CONNECTORS_SCENE_TOOLS = ['search', 'fetch_page', 'list_sources'];
 
-/** A preserved-manifest MCP entry, managed by `connectionId` when one is given. */
-function sceneMcpEntry(title, connectionId) {
+/** A connection record of the scene. */
+function sceneConnection(id, overrides) {
   return {
-    title,
-    config: { type: 'http', url: `https://mcp.example.com/${title}` },
-    include: [],
-    exclude: [],
-    managed:
-      connectionId === null
-        ? null
-        : { connection_id: connectionId, provider_id: 'acme_files', sub_service: 'default' },
+    connection_id: id,
+    connector_id: 'acme_files',
+    owner: 'alice',
+    way: 'oauth',
+    kind: 'oauth',
+    visibility: 'private',
+    state: 'connected',
+    state_text: null,
+    holds_slot: true,
+    vendor_revocation: null,
+    account_identity: 'alice@example.com',
+    enabled_sub_services: ['default'],
+    granted_scopes: [],
+    scopes_wanted: [],
+    unreachable_sub_services: [],
+    created_at: '2026-08-01T00:00:00.000Z',
+    ...overrides,
   };
 }
 
-/** Stub the Connectors scene's providers, connections, manifest entries and live status. */
-async function stubConnectorsScene(page) {
-  const entries = [
-    ...CONNECTORS_SCENE_CONNECTIONS.map((c) =>
-      sceneMcpEntry(`acme-files-${c.alias}`, c.connection_id),
-    ),
-    sceneMcpEntry(CONNECTORS_SCENE_SERVER, null),
-  ];
+const CONNECTIONS_SCENE_CONNECTIONS = [
+  sceneConnection('conn-files', { way: 'token', kind: 'form' }),
+  sceneConnection('conn-calendar-replaced', {
+    connector_id: 'acme_calendar',
+    state: 'revoked',
+    state_text: "replaced by Bob's shared connection on 2026-08-02",
+    holds_slot: false,
+  }),
+  sceneConnection('conn-calendar-shared', {
+    connector_id: 'acme_calendar',
+    owner: 'bob',
+    visibility: 'shared',
+    account_identity: 'bob@example.com',
+  }),
+];
+
+/** Stub the Connections scene's services and connections. */
+async function stubConnectionsScene(page) {
   await stubGet(page, '/api/connections/connectors', {
-    providers: CONNECTORS_SCENE_PROVIDERS,
+    connectors: CONNECTIONS_SCENE_CONNECTORS,
     categories: [{ id: 'tools', display_name: 'Tools', sort_order: 1 }],
   });
   await stubGet(page, '/api/connections', {
-    items: CONNECTORS_SCENE_CONNECTIONS,
-    total: CONNECTORS_SCENE_CONNECTIONS.length,
-    unhealthy: 0,
-  });
-  await stubGet(page, '/api/manifest/preserved', {
-    mcp: entries,
-    user_tools: [],
-    extension_settings: {
-      extensions_modules: [],
-      backend_module: null,
-      tools: [],
-      mcp: [],
-      api_tools: {},
-    },
-  });
-  await stubGet(page, '/api/mcp-status', {
-    bound: Object.fromEntries(entries.map((entry) => [entry.title, CONNECTORS_SCENE_TOOLS])),
-    failed: [],
-    health: {},
+    items: CONNECTIONS_SCENE_CONNECTIONS,
+    total: CONNECTIONS_SCENE_CONNECTIONS.length,
+    unhealthy: 1,
   });
 }
 
@@ -2372,21 +2370,17 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The Connectors page: the directory (a provider with its two connections and "Add
-    // another account", a never-connected provider, the connections' and a hand-added
-    // server's entries, and the registry's marketplace listings) above "Your
-    // connections". The stubbed connections' rows are the settled signal.
-    name: 'connectors',
+    // The Connections screen: the services with their ways' badges, a private connection,
+    // a replaced record with its reason, and a connection shared with the deployment. The
+    // shared row is the settled signal.
+    name: 'connections',
     path: '/connections',
-    wait: 'text=Your connections',
-    setup: stubConnectorsScene,
+    wait: 'text=Shared connections',
+    setup: stubConnectionsScene,
     action: async (page) => {
       await page
-        .getByRole('button', { name: 'Add another account' })
-        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
-      await page
-        .getByRole('list', { name: 'Connections to Acme files' })
-        .getByRole('button', { name: 'Pick tools for personal' })
+        .getByRole('region', { name: 'Shared connections' })
+        .getByText('bob@example.com')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
   },

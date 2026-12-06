@@ -27,8 +27,7 @@ import { expect, type Page } from '@playwright/test';
 import { needs, test } from '../needs';
 import {
   FEATURE_ROUTES,
-  openAddServerReview,
-  openConnectFlow,
+  openConnectDialog,
   openHeldPresetDelete,
   openRouteDialog,
   seedCredential,
@@ -121,13 +120,9 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
         await audit(route);
         if (route === '/connections') {
-          // The Connections header action "Add a custom server" opens the "Add MCP server"
-          // dialog, framed at its review step (the fullest of its two steps).
-          await openAddServerReview(page);
-          await audit(`${route} (add MCP server, review step)`);
-          // The connect flow dialog at its Connect step: the stepper above the form.
-          await openConnectFlow(page);
-          await audit(`${route} (connect flow, connect step)`);
+          // The connect dialog: the ways' chooser above the chosen way's body.
+          await openConnectDialog(page);
+          await audit(`${route} (connect dialog)`);
         }
         if (route === '/presets') {
           // The delete confirm with the holder list that keeps Delete disabled.

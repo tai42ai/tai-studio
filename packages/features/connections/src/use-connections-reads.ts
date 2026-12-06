@@ -1,0 +1,161 @@
+/**
+ * The Connections screen's reads. Each runs as its own query and reports its own
+ * state: `loading`, `ready`, `refused` (the session's projection does not reach the
+ * route, or the route answered 403) or `failed`. A read is not sent until the
+ * capabilities are ready, and a refused route is never sent.
+ *
+ * The marketplace reads (the installed plugins and the listings) run for a session
+ * that may install alone: the uninstalled listings are an administrator's. The
+ * listings are read page by page to the last, since which listing ships a connector
+ * is a field of its row, not a filter of the search.
+ */
+import type { ConnectionView, ConnectorView, MarketplaceSearchPage } from '@tai42/api-client';
+import { apiRoutes } from '@tai42/api-client';
+import {
+  coversAnyRoute,
+  installedMarketplacePluginsKey,
+  isForbiddenError,
+  isFullProjection,
+  useApi,
+  useCanWrite,
+  useCapabilities,
+} from '@tai42/studio-sdk';
+import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { connectableListings } from './services';
+
+export type ReadState<T> =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly data: T }
+  | { readonly status: 'refused' }
+  | { readonly status: 'failed'; readonly error: unknown; readonly retry: () => void };
+
+/** The largest page the marketplace search serves. */
+export const LISTINGS_PAGE_SIZE = 100;
+
+type Reach = 'pending' | 'reached' | 'refused';
+
+function useRouteReach(path: string): Reach {
+  const { state } = useCapabilities();
+  if (state.status !== 'ready') return 'pending';
+  return isFullProjection(state.projection) || coversAnyRoute(state.projection, [path])
+    ? 'reached'
+    : 'refused';
+}
+
+interface QueryLike<T> {
+  readonly isPending: boolean;
+  readonly isError: boolean;
+  readonly error: unknown;
+  readonly data: T | undefined;
+  readonly refetch: () => unknown;
+}
+
+function stateOf<T>(reach: Reach, query: QueryLike<T>): ReadState<T> {
+  if (reach === 'refused') return { status: 'refused' };
+  if (reach === 'pending' || query.isPending) return { status: 'loading' };
+  if (query.isError) {
+    if (isForbiddenError(query.error)) return { status: 'refused' };
+    return {
+      status: 'failed',
+      error: query.error,
+      retry: () => {
+        void query.refetch();
+      },
+    };
+  }
+  return { status: 'ready', data: query.data as T };
+}
+
+function mapped<S, T>(state: ReadState<S>, map: (data: S) => T): ReadState<T> {
+  return state.status === 'ready' ? { status: 'ready', data: map(state.data) } : state;
+}
+
+/** Every page of the marketplace search, each fetched as soon as the one before it answers. */
+function useAllListings(enabled: boolean) {
+  const api = useApi();
+  const query = useInfiniteQuery<
+    MarketplaceSearchPage,
+    Error,
+    InfiniteData<MarketplaceSearchPage>,
+    readonly unknown[],
+    number
+  >({
+    queryKey: ['connections', 'listings'],
+    queryFn: ({ pageParam, signal }) =>
+      api.searchMarketplace({ page: pageParam, page_size: LISTINGS_PAGE_SIZE }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.page * last.page_size < last.total ? last.page + 1 : undefined,
+    enabled,
+  });
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  return query;
+}
+
+export interface ConnectionsReads {
+  readonly connectors: ReadState<readonly ConnectorView[]>;
+  readonly connections: ReadState<readonly ConnectionView[]>;
+  /** The uninstalled listings that ship a connector; `refused` for a session that may not install. */
+  readonly listings: ReadState<ReturnType<typeof connectableListings>>;
+}
+
+/** Runs the screen's reads, each gated on the route it calls. */
+export function useConnectionsReads(): ConnectionsReads {
+  const api = useApi();
+  const connectorsReach = useRouteReach(apiRoutes.get_api_connections_connectors.path);
+  const connectionsReach = useRouteReach(apiRoutes.get_api_connections.path);
+  const canInstall = useCanWrite(apiRoutes.post_api_marketplace_install.path);
+  const searchReach = useRouteReach(apiRoutes.get_api_marketplace_search.path);
+  const installedReach = useRouteReach(apiRoutes.get_api_marketplace_installed.path);
+  const listingsReach: Reach =
+    searchReach === 'pending' || installedReach === 'pending'
+      ? 'pending'
+      : canInstall && searchReach === 'reached' && installedReach === 'reached'
+        ? 'reached'
+        : 'refused';
+
+  const connectors = useQuery({
+    queryKey: CONNECTORS_KEY,
+    queryFn: ({ signal }) => api.listConnectors(signal),
+    enabled: connectorsReach === 'reached',
+  });
+  const connections = useQuery({
+    queryKey: CONNECTIONS_KEY,
+    queryFn: ({ signal }) => api.listConnections(signal),
+    enabled: connectionsReach === 'reached',
+  });
+  const installed = useQuery({
+    queryKey: installedMarketplacePluginsKey,
+    queryFn: ({ signal }) => api.listInstalledMarketplacePlugins(signal),
+    enabled: listingsReach === 'reached',
+  });
+  const listings = useAllListings(listingsReach === 'reached');
+
+  const installedState = stateOf(listingsReach, installed);
+  const listingsLoading = listings.hasNextPage || listings.isFetchingNextPage;
+  const pagesState = stateOf(listingsReach, {
+    ...listings,
+    isPending: listings.isPending || (listingsLoading && !listings.isError),
+  });
+  let listingsState: ConnectionsReads['listings'];
+  if (installedState.status !== 'ready') listingsState = installedState;
+  else
+    listingsState = mapped(pagesState, (data) =>
+      connectableListings(
+        data.pages.flatMap((page) => page.listings),
+        new Set(installedState.data.installed.map((row) => row.ref)),
+      ),
+    );
+
+  return {
+    connectors: mapped(stateOf(connectorsReach, connectors), (data) => data.connectors),
+    connections: mapped(stateOf(connectionsReach, connections), (data) => data.items),
+    listings: listingsState,
+  };
+}

@@ -220,6 +220,7 @@ export function detailFixture(
           description: 'Generate a UUID.',
           tags: ['uuid'],
           group: 'utilities',
+          connector: null,
         },
       ],
     },
@@ -339,6 +340,7 @@ export function mcpServerDetail(): MarketplacePluginDetail {
           description: 'PG.',
           tags: [],
           group: null,
+          connector: null,
           required_env: [{ name: 'DATABASE_URL', secret: false }],
         },
       ],
@@ -346,8 +348,8 @@ export function mcpServerDetail(): MarketplacePluginDetail {
   });
 }
 
-/** A descriptor connector whose item declares an OAuth client id (not secret) and
- *  client secret (secret, so its toggle is locked on). */
+/** A descriptor `mcp-server` item shipping a connector, whose own markers declare an id
+ *  (not secret) and a secret (so its toggle is locked on). */
 export function connectorDetail(): MarketplacePluginDetail {
   return detailFixture({
     namespace: 'iota',
@@ -360,11 +362,12 @@ export function connectorDetail(): MarketplacePluginDetail {
       published_at: '2026-07-01T00:00:00Z',
       items: [
         {
-          kind: 'connector',
+          kind: 'mcp-server',
           name: 'relay',
-          description: 'A hosted connector.',
+          description: 'A hosted server.',
           tags: [],
           group: null,
+          connector: 'relay',
           required_env: [
             { name: 'IOTA_CLIENT_ID', secret: false },
             { name: 'IOTA_CLIENT_SECRET', secret: true },
@@ -457,6 +460,7 @@ export function searchRow(overrides: Partial<MarketplaceSearchRow> = {}): Market
     updated_at: '2026-07-01T00:00:00Z',
     kinds: [{ kind: 'tool', count: 1, names: ['generate_uuid'] }],
     groups: [],
+    connectors: [],
     ...overrides,
   };
 }

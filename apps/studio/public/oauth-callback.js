@@ -3,7 +3,7 @@
 // redirect's issuer `iss`) back to the application so the app can perform the authed
 // exchange itself; the platform checks the issuer.
 //
-// TWO delivery channels, mirroring the two sign-in paths:
+// THREE delivery channels:
 //
 //   1. POPUP (primary): this page runs in the popup with `window.opener` set. It
 //      posts the result to the opener with `targetOrigin` set to this page's OWN
@@ -18,17 +18,23 @@
 //      HMAC-signed `state` here). We forward the result to that SAME-ORIGIN path on
 //      the URL, and the app completes the exchange on arrival.
 //
+//   3. NO PAGE AWAITS (a sign-in started outside the Studio, e.g. from the CLI):
+//      no opener and no stash. We forward the result to the Connections screen,
+//      which completes it under the person's sign-in like any redirect result.
+//
 // This page makes NO API call itself: the finalizing request to
-// /api/connectors/oauth/complete is authed and runs in the application window, which
+// /api/connections/oauth/complete is authed and runs in the application window, which
 // holds the session token. The receiver re-checks the message origin/source and
 // performs the exchange.
 (function () {
   'use strict';
 
-  // Kept in sync with `@tai42/feature-connectors` src/oauth.ts (OAUTH_MESSAGE_TYPE,
+  // Kept in sync with `@tai42/feature-connections` src/oauth-callback.ts (OAUTH_MESSAGE_TYPE,
   // OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS).
   var MESSAGE_TYPE = 'tai:oauth:callback';
   var REDIRECT_STORAGE_KEY = 'tai:oauth:redirect-return';
+  // The Connections screen, which completes a sign-in no page of the Studio awaits.
+  var CONNECTIONS_PATH = '/connections';
   var RESUME_PARAMS = {
     state: 'tai_oauth_state',
     code: 'tai_oauth_code',
@@ -71,10 +77,11 @@
   }
 
   // -- Redirect channel (no opener) -------------------------------------------
-  // Recover the in-app return path stashed before the full-page redirect and forward
-  // the provider's result to it. The stash is trusted only as a SAME-ORIGIN relative
-  // path (leading single "/", never a protocol-relative "//" or an absolute URL): an
-  // unvalidated target would be an open redirect carrying a live OAuth code.
+  // Recover the in-app return path stashed before the full-page redirect. The stash is
+  // trusted only as a SAME-ORIGIN relative path (leading single "/", never a
+  // protocol-relative "//" or an absolute URL): an unvalidated target would be an open
+  // redirect carrying a live OAuth code. With no stash, no page of the Studio awaits
+  // this sign-in, and the Connections screen completes it.
   var returnPath = null;
   try {
     returnPath = window.sessionStorage.getItem(REDIRECT_STORAGE_KEY);
@@ -82,16 +89,12 @@
   } catch {
     returnPath = null;
   }
+  if (returnPath === null) returnPath = CONNECTIONS_PATH;
 
   // A completable callback carries `state` (the signed, single-use flow token). Without
   // it the app has nothing to exchange, so a stateless callback falls through to the
   // honest instruction below rather than a resume that cannot complete.
-  if (
-    message.state !== null &&
-    returnPath &&
-    returnPath.charAt(0) === '/' &&
-    returnPath.charAt(1) !== '/'
-  ) {
+  if (message.state !== null && returnPath.charAt(0) === '/' && returnPath.charAt(1) !== '/') {
     var target = new URL(returnPath, window.location.origin);
     // Belt and braces: the resolved origin must still be ours.
     if (target.origin === window.location.origin) {
@@ -104,8 +107,7 @@
     }
   }
 
-  // No opener AND no trusted return path (opened directly, or the stash is gone). The
-  // exchange never ran, so this is NOT a completed sign-in — say so honestly and point
-  // the operator back to the app rather than claiming success.
+  // No state to complete, or a stashed path that is not ours. The exchange never ran, so
+  // this is NOT a completed sign-in — say so honestly rather than claiming success.
   fail('Sign-in could not be completed here. Return to the app and start the connection again.');
 })();

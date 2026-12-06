@@ -1,0 +1,335 @@
+/**
+ * The Connections screen: its three parts, each connection listed once in the part
+ * its visibility names, the owner's menu, the share and its replacement dialog, the
+ * Connect that opens Reconnect over the caller's record, the connect page with its
+ * ask, the completion of a sign-in no page awaits, and install and connect.
+ */
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  SHARED_ADMIN_LINE_EMPTY,
+  SHARED_ADMIN_LINE_ROWS,
+  SHARED_EMPTY,
+  YOURS_EMPTY,
+} from './connection-rows';
+import { VENDOR_GRANT_LIVE } from './connection-text';
+import { OAUTH_RESUME_PARAMS } from './oauth';
+import { SERVICES_EMPTY } from './services-panel';
+import {
+  connection,
+  connectionsAnswer,
+  connector,
+  connectorsAnswer,
+  twoWayConnector,
+} from './test-utils';
+import { part, renderPage, theirs } from './test-utils-page';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
+});
+
+describe('the three parts', () => {
+  it('lists a service with one badge per way and each connection once, in its part', async () => {
+    const own = connection({ way: 'token', kind: 'form' });
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([twoWayConnector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([own, theirs])),
+    });
+    const services = part('Services');
+    expect(await within(services).findByText('Acme Files')).toBeInTheDocument();
+    expect(within(services).getByText('Sign in with Acme')).toBeInTheDocument();
+    expect(within(services).getByText('Access token')).toBeInTheDocument();
+
+    const yours = part('Your connections');
+    expect(await within(yours).findByText('alice@acme.example')).toBeInTheDocument();
+    expect(within(yours).getByText('· Access token')).toBeInTheDocument();
+    expect(within(yours).queryByText('bob@acme.example')).not.toBeInTheDocument();
+    expect(within(part('Shared connections')).getByText('bob@acme.example')).toBeInTheDocument();
+  });
+
+  it('says what each part holds when it is empty', async () => {
+    renderPage({});
+    expect(await screen.findByText(SERVICES_EMPTY)).toBeInTheDocument();
+    expect(await screen.findByText(YOURS_EMPTY)).toBeInTheDocument();
+    expect(screen.getByText(SHARED_EMPTY)).toBeInTheDocument();
+  });
+
+  it('shows an administrator the line under Shared connections in both states', async () => {
+    const { unmount } = renderPage({});
+    expect(await screen.findByText(SHARED_ADMIN_LINE_EMPTY)).toBeInTheDocument();
+    unmount();
+    renderPage({ listConnections: vi.fn().mockResolvedValue(connectionsAnswer([theirs])) });
+    expect(await screen.findByText(SHARED_ADMIN_LINE_ROWS)).toBeInTheDocument();
+  });
+
+  it('shows no administrator line to anyone else', async () => {
+    renderPage({}, { admin: false });
+    expect(await screen.findByText(SHARED_EMPTY)).toBeInTheDocument();
+    expect(screen.queryByText(SHARED_ADMIN_LINE_EMPTY)).not.toBeInTheDocument();
+  });
+
+  it("shows a replaced row's reason and the vendor line on the owner's rows alone", async () => {
+    const replaced = connection({
+      state: 'revoked',
+      state_text: "replaced by Bob's shared connection on 2026-12-01",
+      vendor_revocation: 'failed',
+      holds_slot: false,
+    });
+    const othersFailed = { ...theirs, vendor_revocation: 'failed' as const };
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([replaced, othersFailed])),
+    });
+    const yours = part('Your connections');
+    expect(await within(yours).findByText('Revoked')).toBeInTheDocument();
+    expect(
+      within(yours).getByText("replaced by Bob's shared connection on 2026-12-01"),
+    ).toBeInTheDocument();
+    expect(within(yours).getByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();
+    expect(
+      within(part('Shared connections')).queryByText(VENDOR_GRANT_LIVE),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the owner's shared connection", () => {
+  it('is listed once, under Shared connections, with Reconnect / Disconnect / Unshare', async () => {
+    const mine = connection({ visibility: 'shared' });
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([mine])),
+    });
+    const shared = part('Shared connections');
+    fireEvent.click(await within(shared).findByRole('button', { name: 'Actions for Acme Files' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Reconnect', 'Disconnect', 'Unshare']);
+    expect(within(part('Your connections')).getByText(YOURS_EMPTY)).toBeInTheDocument();
+  });
+
+  it('is read-only for everyone but its owner', async () => {
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([theirs])),
+    });
+    const shared = part('Shared connections');
+    expect(await within(shared).findByText('bob@acme.example')).toBeInTheDocument();
+    expect(within(shared).queryByRole('button', { name: /Actions for/ })).not.toBeInTheDocument();
+  });
+
+  it('unshares through the unshare act', async () => {
+    const unshareConnection = vi
+      .fn()
+      .mockResolvedValue({ name: 'conn-1', shared_with: null, visibility: 'private' });
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(connectionsAnswer([connection({ visibility: 'shared' })])),
+      unshareConnection,
+    });
+    fireEvent.click(
+      await within(part('Shared connections')).findByRole('button', {
+        name: 'Actions for Acme Files',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unshare' }));
+    await waitFor(() => {
+      expect(unshareConnection).toHaveBeenCalledWith('conn-1');
+    });
+  });
+});
+
+describe('Share with everyone', () => {
+  async function openShare(): Promise<void> {
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('button', {
+        name: 'Actions for Acme Files',
+      }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Share with everyone' }));
+  }
+
+  it('shares at once where no shared connection of the service is listed', async () => {
+    const shareConnection = vi
+      .fn()
+      .mockResolvedValue({ name: 'conn-1', shared_with: '*', visibility: 'shared' });
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+      shareConnection,
+    });
+    await openShare();
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('conn-1');
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("confirms first where it replaces a one connector's listed shared connection", async () => {
+    const shareConnection = vi
+      .fn()
+      .mockResolvedValue({ name: 'conn-1', shared_with: '*', visibility: 'shared' });
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
+      shareConnection,
+    });
+    await openShare();
+    const dialog = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
+    expect(
+      within(dialog).getByText(
+        'Acme Files is already shared with everyone, as bob@acme.example. Sharing yours replaces that connection: it is revoked, and its owner reads why on their Connections screen.',
+      ),
+    ).toBeInTheDocument();
+    expect(shareConnection).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('conn-1');
+    });
+  });
+
+  it("shares a many connector's connection with no dialog", async () => {
+    const shareConnection = vi
+      .fn()
+      .mockResolvedValue({ name: 'conn-1', shared_with: '*', visibility: 'shared' });
+    renderPage({
+      listConnectors: vi
+        .fn()
+        .mockResolvedValue(connectorsAnswer([connector({ cardinality: 'many' })])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(
+          connectionsAnswer([connection({ holds_slot: null }), { ...theirs, holds_slot: null }]),
+        ),
+      shareConnection,
+    });
+    await openShare();
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledWith('conn-1');
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is offered to an administrator alone', async () => {
+    renderPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+      },
+      { admin: false },
+    );
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('button', {
+        name: 'Actions for Acme Files',
+      }),
+    );
+    expect(screen.queryByRole('menuitem', { name: 'Share with everyone' })).not.toBeInTheDocument();
+  });
+});
+
+describe("a service's Connect", () => {
+  it('opens Reconnect over the record that holds the slot, never a record beside it', async () => {
+    const beside = connection({ connection_id: 'beside', holds_slot: false, state: 'revoked' });
+    const holder = connection({ connection_id: 'holder', holds_slot: true });
+    const reconnect = vi
+      .fn()
+      .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f' });
+    vi.spyOn(window, 'open').mockReturnValue({ closed: false, close: vi.fn() } as never);
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([beside, holder])),
+      reconnect,
+    });
+    await within(part('Your connections')).findAllByText('alice@acme.example');
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Acme Files' }));
+    expect(screen.getByRole('dialog', { name: 'Reconnect Acme Files' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Acme Files' }));
+    await waitFor(() => {
+      expect(reconnect).toHaveBeenCalledWith('holder', {});
+    });
+  });
+
+  it('opens Connect where the caller has no record of the service', async () => {
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    expect(screen.getByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
+  });
+});
+
+describe('the connect page', () => {
+  it('opens the dialog for its connector and ends in the line the answer says', async () => {
+    const form = connector({
+      ways: [
+        {
+          id: 'key',
+          label: 'API key',
+          kind: 'form',
+          fields: [{ key: 'key', label: 'Key', required: true, secret: true, target: 'header' }],
+        },
+      ],
+    });
+    const startConnect = vi.fn().mockResolvedValue({
+      ...connection({ way: 'key', kind: 'form' }),
+      ask_held: null,
+      ask_closed: 'Interaction already answered',
+    });
+    const { nav } = renderPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([form])),
+        startConnect,
+      },
+      { search: { connect: 'acme_files', ask: 'ask-9' } },
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledWith({
+        connector_id: 'acme_files',
+        fields: { key: 'k' },
+        ask: 'ask-9',
+      });
+    });
+    expect(
+      await screen.findByText(
+        'Connected. The question this answered is no longer open: Interaction already answered.',
+      ),
+    ).toBeInTheDocument();
+    expect(nav.navigate).toHaveBeenCalledWith('connections', {}, { replace: true });
+  });
+
+  it('says so where no installed service carries its connector', async () => {
+    renderPage({}, { search: { connect: 'nowhere' } });
+    expect(
+      await screen.findByText('No installed service carries the connector nowhere.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('a sign-in no page awaits', () => {
+  it('is completed on arrival and shows its line', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    const completeOAuth = vi.fn().mockResolvedValue({
+      kind: 'success',
+      connection_id: 'c1',
+      return_url: '/',
+      ask_held: 'Pick the number to bind',
+      ask_closed: null,
+    });
+    renderPage({ completeOAuth });
+    expect(
+      await screen.findByText(
+        "Connected. Your session's question is still open: Pick the number to bind.",
+      ),
+    ).toBeInTheDocument();
+    expect(completeOAuth).toHaveBeenCalledWith('st', 'cd', undefined, undefined);
+  });
+});

@@ -1,0 +1,169 @@
+/**
+ * The Services part: one card per installed service that carries a connector — its
+ * name, one badge per way its connector declares, "Connect" — and, for an
+ * administrator, one card per uninstalled marketplace listing that ships one, with
+ * "Install and connect".
+ */
+import type { ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  EntityCardGrid,
+  errorMessage,
+  ErrorState,
+  Skeleton,
+} from '@tai42/studio-sdk';
+import type { ReactNode } from 'react';
+import { useId } from 'react';
+
+import type { ConnectionsReads, ReadState } from './use-connections-reads';
+
+export const SERVICES_EMPTY =
+  'No services carry a connector yet. Install one from the Marketplace.';
+
+/** A read's failure with its fixed lead and its own Retry; nothing otherwise. */
+export function ReadFailure({
+  lead,
+  state,
+}: {
+  readonly lead: string;
+  readonly state: ReadState<unknown>;
+}): ReactNode {
+  return state.status === 'failed' ? (
+    <ErrorState message={`${lead}: ${errorMessage(state.error)}`} onRetry={state.retry} />
+  ) : null;
+}
+
+function ServiceCard({
+  connector,
+  canConnect,
+  onConnect,
+}: {
+  readonly connector: ConnectorView;
+  readonly canConnect: boolean;
+  readonly onConnect: (connector: ConnectorView) => void;
+}): ReactNode {
+  return (
+    <div role="listitem">
+      <Card>
+        <div className="tai-stack">
+          <strong>{connector.display_name}</strong>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--tai-space-1)' }}>
+            {connector.ways.map((way) => (
+              <Badge key={way.id}>{way.label}</Badge>
+            ))}
+          </div>
+          {canConnect ? (
+            <div>
+              <Button
+                aria-label={`Connect ${connector.display_name}`}
+                onClick={() => {
+                  onConnect(connector);
+                }}
+              >
+                Connect
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/** The name an uninstalled listing's card shows. */
+export function listingName(listing: MarketplaceSearchRow): string {
+  return listing.display_name ?? listing.name;
+}
+
+function ListingCard({
+  listing,
+  onInstall,
+}: {
+  readonly listing: MarketplaceSearchRow;
+  readonly onInstall: (listing: MarketplaceSearchRow) => void;
+}): ReactNode {
+  const name = listingName(listing);
+  return (
+    <div role="listitem">
+      <Card>
+        <div className="tai-stack">
+          <strong>{name}</strong>
+          <div>
+            <Button
+              aria-label={`Install and connect ${name}`}
+              onClick={() => {
+                onInstall(listing);
+              }}
+            >
+              Install and connect
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+export function ServicesPanel({
+  reads,
+  canConnect,
+  onConnect,
+  onInstall,
+}: {
+  readonly reads: ConnectionsReads;
+  readonly canConnect: boolean;
+  readonly onConnect: (connector: ConnectorView) => void;
+  readonly onInstall: (listing: MarketplaceSearchRow) => void;
+}): ReactNode {
+  const headingId = useId();
+  const { connectors, listings } = reads;
+  const listingRows = listings.status === 'ready' ? listings.data : [];
+  let body: ReactNode;
+  if (connectors.status === 'loading') {
+    body = <Skeleton height={120} />;
+  } else if (connectors.status === 'refused') {
+    body = (
+      <EmptyState
+        title="Services are not available"
+        description="Seeing the services needs read access to GET /api/connections/connectors; ask an administrator to grant it."
+      />
+    );
+  } else if (connectors.status === 'failed') {
+    body = <ReadFailure lead="Could not load the services" state={connectors} />;
+  } else if (connectors.data.length === 0 && listingRows.length === 0) {
+    body =
+      listings.status === 'loading' ? (
+        <Skeleton height={120} />
+      ) : (
+        <EmptyState title={SERVICES_EMPTY} />
+      );
+  } else {
+    body = (
+      <EntityCardGrid aria-label="Services">
+        {connectors.data.map((connector) => (
+          <ServiceCard
+            key={connector.id}
+            connector={connector}
+            canConnect={canConnect}
+            onConnect={onConnect}
+          />
+        ))}
+        {listingRows.map((listing) => (
+          <ListingCard key={listing.ref} listing={listing} onInstall={onInstall} />
+        ))}
+      </EntityCardGrid>
+    );
+  }
+  return (
+    <section aria-labelledby={headingId} className="tai-stack">
+      <h2 id={headingId} className="tai-section-title" style={{ margin: 0 }}>
+        Services
+      </h2>
+      {body}
+      <ReadFailure lead="Could not load marketplace listings" state={listings} />
+    </section>
+  );
+}

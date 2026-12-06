@@ -137,6 +137,7 @@ function routeDetail(): MarketplacePluginDetail {
           description: 'A relay channel.',
           tags: [],
           group: null,
+          connector: null,
           routes: {
             base: 'channels/web',
             paths: [

@@ -1,0 +1,196 @@
+/**
+ * The connect and reconnect dialog: the ways' chooser (one radio per way in the
+ * connector's order, the first preselected, a reconnect's own way preselected, each
+ * way's typed values kept across a switch), no chooser for a connector of one way,
+ * the way sent as the body's `way` only where the connector declares several, the
+ * lines under the title, and the flow's answer handed on.
+ */
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ConnectDialog } from './connect-dialog';
+import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
+import {
+  connection,
+  connector,
+  fullProjection,
+  makeClient,
+  makeFakePopup,
+  renderWithProviders,
+  twoWayConnector,
+} from './test-utils';
+import type { ConnectSubject } from './use-connect-flow';
+
+const formAnswer = {
+  ...connection({ way: 'token', kind: 'form' }),
+  ask_held: null,
+  ask_closed: null,
+};
+
+function open(subject: ConnectSubject, client = makeClient({}), ask: string | null = null) {
+  const onConnected = vi.fn();
+  const onClose = vi.fn();
+  const utils = renderWithProviders(
+    <ConnectDialog subject={subject} ask={ask} onConnected={onConnected} onClose={onClose} />,
+    { client, projection: fullProjection() },
+  );
+  return { ...utils, onConnected, onClose };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('the chooser', () => {
+  it('offers one radio per way in the order the connector declares, the first preselected', () => {
+    open({ mode: 'connect', connector: twoWayConnector() });
+    const group = screen.getByRole('radiogroup', { name: 'How do you want to connect?' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toEqual([
+      within(group).getByRole('radio', { name: 'Sign in with Acme' }),
+      within(group).getByRole('radio', { name: 'Access token' }),
+    ]);
+    expect(within(group).getByRole('radio', { name: 'Sign in with Acme' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Continue to Acme Files' })).toBeInTheDocument();
+  });
+
+  it("preselects a reconnect's own way", () => {
+    open({
+      mode: 'reconnect',
+      connector: twoWayConnector(),
+      connection: connection({ way: 'token', kind: 'form' }),
+    });
+    expect(screen.getByRole('radio', { name: 'Access token' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
+  });
+
+  it("swaps the body as the choice changes and keeps each way's typed values", () => {
+    open({ mode: 'connect', connector: twoWayConnector() });
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fireEvent.change(screen.getByLabelText('Workspace'), { target: { value: 'team-a' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Sign in with Acme' }));
+    expect(screen.queryByLabelText('Workspace')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    expect(screen.getByLabelText('Workspace')).toHaveValue('team-a');
+  });
+
+  it('shows no chooser for a connector of one way', () => {
+    open({ mode: 'connect', connector: connector() });
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue to Acme Files' })).toBeInTheDocument();
+  });
+});
+
+describe('the body sent', () => {
+  it('sends the chosen way, its fields and the ask for a connector of several ways', async () => {
+    const startConnect = vi.fn().mockResolvedValue(formAnswer);
+    const { onConnected } = open(
+      { mode: 'connect', connector: twoWayConnector() },
+      makeClient({ startConnect }),
+      'ask-7',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fireEvent.change(screen.getByLabelText('Token *'), { target: { value: 's3cret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledWith({
+        connector_id: 'acme_files',
+        way: 'token',
+        fields: { token: 's3cret' },
+        ask: 'ask-7',
+      });
+    });
+    await waitFor(() => {
+      expect(onConnected).toHaveBeenCalledWith({
+        connectionId: 'conn-1',
+        askHeld: null,
+        askClosed: null,
+      });
+    });
+  });
+
+  it('sends no way for a connector of one way', async () => {
+    const popup = makeFakePopup();
+    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const startConnect = vi
+      .fn()
+      .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f1' });
+    open({ mode: 'connect', connector: connector() }, makeClient({ startConnect }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Acme Files' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledWith({ connector_id: 'acme_files' });
+    });
+    expect(opened).toHaveBeenCalledWith(
+      'https://login.acme.example/a',
+      expect.any(String),
+      expect.any(String),
+    );
+  });
+
+  it('reconnects the record over its reconnect route', async () => {
+    const reconnect = vi.fn().mockResolvedValue(formAnswer);
+    open(
+      {
+        mode: 'reconnect',
+        connector: twoWayConnector(),
+        connection: connection({ way: 'token', kind: 'form' }),
+      },
+      makeClient({ reconnect }),
+    );
+    fireEvent.change(screen.getByLabelText('Token *'), { target: { value: 'fresh' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    await waitFor(() => {
+      expect(reconnect).toHaveBeenCalledWith('conn-1', {
+        way: 'token',
+        fields: { token: 'fresh' },
+      });
+    });
+  });
+
+  it('refuses a missing required field before any request', () => {
+    const startConnect = vi.fn();
+    open({ mode: 'connect', connector: twoWayConnector() }, makeClient({ startConnect }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(screen.getByText('Token is required.')).toBeInTheDocument();
+    expect(startConnect).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal inline", async () => {
+    const startConnect = vi.fn().mockRejectedValue(new Error('400 token is required'));
+    open({ mode: 'connect', connector: twoWayConnector() }, makeClient({ startConnect }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fireEvent.change(screen.getByLabelText('Token *'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText(/400 token is required/)).toBeInTheDocument();
+  });
+});
+
+describe('the lines under the title', () => {
+  it("says a connection is the caller's own", () => {
+    open({ mode: 'connect', connector: connector() });
+    expect(screen.getByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
+    expect(screen.getByText(PRIVATE_LINE)).toBeInTheDocument();
+  });
+
+  it("shows a reconnect's state and its text", () => {
+    open({
+      mode: 'reconnect',
+      connector: connector(),
+      connection: connection({ state: 'error', state_text: 'the vendor refused the refresh' }),
+    });
+    expect(screen.getByRole('dialog', { name: 'Reconnect Acme Files' })).toBeInTheDocument();
+    expect(screen.getByText('Error')).toBeInTheDocument();
+    expect(screen.getByText('the vendor refused the refresh')).toBeInTheDocument();
+  });
+
+  it("says a shared record is the deployment's shared fallback", () => {
+    open({
+      mode: 'reconnect',
+      connector: connector(),
+      connection: connection({ visibility: 'shared' }),
+    });
+    expect(screen.getByText(SHARED_LINE)).toBeInTheDocument();
+    expect(screen.queryByText(PRIVATE_LINE)).not.toBeInTheDocument();
+  });
+});

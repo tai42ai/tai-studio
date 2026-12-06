@@ -45,6 +45,11 @@ export const startConnectResult = openapi.startConnectOutcome;
 export type StartConnectResult = z.infer<typeof startConnectResult>;
 
 export const disconnectResult = openapi.disconnectResponse;
+export type DisconnectResult = z.infer<typeof disconnectResult>;
+
+/** The share or the unshare act's answer: the record's name, its `visibility` and who it is shared with. */
+export const sharedRecordView = openapi.sharedRecordView;
+export type SharedRecordView = z.infer<typeof sharedRecordView>;
 
 export const patchSubServicesResult = openapi.patchSubServicesResponse;
 

@@ -44,7 +44,7 @@ const PAGE_SOURCES: Record<FeatureToken, string> = {
   agents: 'agents/src/agents.tsx',
   presets: 'presets/src/PresetsPage.tsx',
   states: 'states/src/StatesPage.tsx',
-  connections: 'connectors/src/connectors-page.tsx',
+  connections: 'connections/src/connections-screen.tsx',
   doors: 'doors/src/DoorsPage.tsx',
   servedEndpoints: 'manifest/src/ServedEndpointsPage.tsx',
   hooks: 'hooks/src/HooksPage.tsx',

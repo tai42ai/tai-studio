@@ -36,7 +36,7 @@
       "@tai42/feature-agents": ["./packages/features/agents/src/index.ts"],
       "@tai42/feature-presets": ["./packages/features/presets/src/index.ts"],
       "@tai42/feature-interactions": ["./packages/features/interactions/src/index.ts"],
-      "@tai42/feature-connectors": ["./packages/features/connectors/src/index.ts"],
+      "@tai42/feature-connections": ["./packages/features/connections/src/index.ts"],
       "@tai42/feature-conversations": ["./packages/features/conversations/src/index.ts"],
       "@tai42/feature-doors": ["./packages/features/doors/src/index.ts"],
       "@tai42/feature-hooks": ["./packages/features/hooks/src/index.ts"],

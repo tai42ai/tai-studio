@@ -81,7 +81,7 @@ describe('PluginDetail — install env dialog', () => {
     });
   });
 
-  it('a connector: the client secret is locked ON, the client id is not force-masked', async () => {
+  it('a secret marker: its secret toggle is locked ON, the id is not force-masked', async () => {
     const user = userEvent.setup();
     const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt('iota/relay'));
     const client: StubApiClient = {
@@ -180,6 +180,7 @@ function mcpNoDetailEnv(): MarketplacePluginDetail {
           description: 'An LLM bridge.',
           tags: [],
           group: null,
+          connector: null,
           // No required_env: the registry detail never carries it.
         },
       ],

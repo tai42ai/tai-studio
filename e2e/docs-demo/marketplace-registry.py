@@ -78,6 +78,7 @@ _ITEM = {
     "tags": ["relay"],
     "group": None,
     "routes": _SPEC["provides"][0]["routes"],
+    "connector": None,
 }
 
 # The listing detail (``GET /api/v1/plugins/{ns}/{name}``); the skeleton composes
@@ -121,7 +122,7 @@ _VERSIONS = [
 ]
 
 # The listing's search row (``GET /api/v1/search``): its one ungrouped item summarised
-# by kind, no logical groups.
+# by kind, no logical groups, no item shipping a connector.
 _SEARCH_ROW = {
     "ref": _REF,
     "namespace": _SPEC["namespace"],
@@ -140,6 +141,7 @@ _SEARCH_ROW = {
     "updated_at": _PUBLISHED_AT,
     "kinds": [{"kind": "router", "count": 1, "names": ["relay"]}],
     "groups": [],
+    "connectors": [],
 }
 
 # The controlled vocabularies the list's facets offer (``GET /api/v1/categories`` and
@@ -149,8 +151,8 @@ _CATEGORIES = ["channels"]
 _KINDS = [
     "tool",
     "agent",
+    "agent-kind",
     "extension",
-    "connector",
     "channel",
     "backend",
     "storage",

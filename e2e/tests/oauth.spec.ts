@@ -8,6 +8,8 @@
  *  - the callback posts to the opener with targetOrigin = the app-origin LITERAL
  *    (never "*"), hands on the redirect's `iss` with the code, and refuses an opener
  *    that is not same-origin;
+ *  - with no opener and no stashed return path, the callback forwards the result to
+ *    the Connections screen;
  *  - the standalone bridge's anchored allow-list REFUSES `eviltai42.ai` and
  *    `tai42.ai.evil.com` style targets;
  *  - the standalone bridge artifact is directory-self-contained (CI check).
@@ -117,12 +119,29 @@ test('a same-origin opener receives the callback message; a direct open (no open
   // The redirect's issuer travels with the code for the platform to check.
   expect(message.iss).toBe('https://login.example.com');
 
-  // Direct open (no opener): the page must NOT throw and must surface a plain
-  // status — it never posts a credential into the void.
+  // Direct open with no state (no opener, nothing to complete): the page must NOT throw
+  // and must surface a plain status — it never posts a credential into the void.
   const direct = await page.context().newPage();
-  await direct.goto('/oauth-callback.html?code=abc&state=xyz');
-  await expect(direct.locator('#status')).toContainText(/close this window|complete/i);
+  await direct.goto('/oauth-callback.html?code=abc');
+  await expect(direct.locator('#status')).toContainText(/could not be completed/i);
   await direct.close();
+});
+
+test('a sign-in no page of the Studio awaits is forwarded to the Connections screen', async ({
+  page,
+}) => {
+  // No opener and no stashed return path: a sign-in started outside the Studio. The
+  // callback forwards its result to the Connections screen, which completes it (behind
+  // the sign-in where this browser holds none).
+  await page.goto('/oauth-callback.html?code=abc&state=xyz');
+  await page.waitForURL((url) => url.pathname === '/connections' || url.pathname === '/login');
+  const landed = new URL(page.url());
+  const carried =
+    landed.pathname === '/connections'
+      ? landed.search
+      : decodeURIComponent(landed.searchParams.get('redirect') ?? '');
+  expect(carried).toContain('tai_oauth_state=xyz');
+  expect(carried).toContain('tai_oauth_code=abc');
 });
 
 test('the SPA-shipped bridge refuses a target that is not its exact own origin', async ({

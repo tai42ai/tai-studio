@@ -321,11 +321,12 @@ describe('PluginDetail — update and uninstall flows', () => {
           // No routes and no required_env → the plain update confirm path.
           items: [
             {
-              kind: 'connector',
+              kind: 'mcp-server',
               name: 'relay',
-              description: 'A hosted connector.',
+              description: 'A hosted server.',
               tags: [],
               group: null,
+              connector: 'relay',
               required_env: [],
             },
           ],

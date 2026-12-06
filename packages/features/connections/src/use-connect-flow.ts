@@ -1,0 +1,145 @@
+/**
+ * The connect or reconnect of one connector: the way chosen, each way's typed values
+ * (kept while the dialog is open, whichever way is shown), and the flow — the start or
+ * the reconnect call, then, for an `oauth` way, the sign-in popup. The way is sent as
+ * the body's `way` only for a connector that declares several. A finished flow hands
+ * its answer to `onConnected`.
+ */
+import type {
+  ConnectionView,
+  ConnectorView,
+  ConnectorWayView,
+  ConnectWayArgs,
+  StartConnectResult,
+} from '@tai42/api-client';
+import { useApi } from '@tai42/studio-sdk';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useState } from 'react';
+
+import type { FlowAnswer } from './connect-outcome';
+import { connectionKey, CONNECTIONS_KEY } from './keys';
+import { readConnectorRefusal } from './notice';
+import { useOAuthPopup } from './oauth';
+
+/** What the flow connects: a new connection of a connector, or a reconnect of one of its records. */
+export type ConnectSubject =
+  | { readonly mode: 'connect'; readonly connector: ConnectorView }
+  | {
+      readonly mode: 'reconnect';
+      readonly connector: ConnectorView;
+      readonly connection: ConnectionView;
+    };
+
+/** The way a subject's dialog opens on: a reconnect's own way, else the connector's first. */
+export function initialWayOf(subject: ConnectSubject): string {
+  if (subject.mode === 'reconnect') return subject.connection.way;
+  return subject.connector.ways[0]?.id ?? '';
+}
+
+/** The required fields of `way` left blank in `values`. */
+export function missingFieldsOf(
+  way: ConnectorWayView,
+  values: Readonly<Record<string, string>>,
+): string[] {
+  return way.fields
+    .filter((field) => field.required && (values[field.key] ?? '').trim() === '')
+    .map((field) => field.key);
+}
+
+/** The body the flow sends for `way`: its filled fields, the way where the connector declares several, the ask. */
+export function connectArgsOf(
+  connector: ConnectorView,
+  way: ConnectorWayView,
+  values: Readonly<Record<string, string>>,
+  ask: string | null,
+): ConnectWayArgs {
+  const fields: Record<string, string> = {};
+  for (const field of way.fields) {
+    const value = values[field.key] ?? '';
+    if (value !== '') fields[field.key] = value;
+  }
+  return {
+    ...(connector.ways.length > 1 ? { way: way.id } : {}),
+    ...(Object.keys(fields).length > 0 ? { fields } : {}),
+    ...(ask !== null ? { ask } : {}),
+  };
+}
+
+function isAuthorize(
+  result: StartConnectResult,
+): result is Extract<StartConnectResult, { authorize_url: string }> {
+  return 'authorize_url' in result;
+}
+
+export function useConnectFlow(
+  subject: ConnectSubject,
+  ask: string | null,
+  onConnected: (answer: FlowAnswer) => void,
+) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { connector } = subject;
+  const [wayId, setWayId] = useState(() => initialWayOf(subject));
+  const [values, setValues] = useState<Readonly<Record<string, Record<string, string>>>>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const oauth = useOAuthPopup({ onSuccess: onConnected });
+
+  const flow = useMutation({
+    mutationFn: (args: ConnectWayArgs) =>
+      subject.mode === 'connect'
+        ? api.startConnect({ connector_id: connector.id, ...args })
+        : api.reconnect(subject.connection.connection_id, args),
+    onSuccess: (result) => {
+      if (isAuthorize(result)) {
+        oauth.start(result.authorize_url);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
+      void queryClient.invalidateQueries({ queryKey: connectionKey(result.connection_id) });
+      onConnected({
+        connectionId: result.connection_id,
+        askHeld: result.ask_held,
+        askClosed: result.ask_closed,
+      });
+    },
+  });
+
+  const way = connector.ways.find((candidate) => candidate.id === wayId) ?? connector.ways[0];
+  const wayValues = useMemo(() => values[wayId] ?? {}, [values, wayId]);
+
+  const setValue = useCallback(
+    (key: string, value: string) => {
+      setValues((prev) => ({ ...prev, [wayId]: { ...(prev[wayId] ?? {}), [key]: value } }));
+    },
+    [wayId],
+  );
+
+  const chooseWay = useCallback((id: string) => {
+    setWayId(id);
+    setSubmitted(false);
+  }, []);
+
+  const submit = useCallback(() => {
+    if (way === undefined) return;
+    setSubmitted(true);
+    if (missingFieldsOf(way, wayValues).length > 0) return;
+    flow.mutate(connectArgsOf(connector, way, wayValues, ask));
+  }, [way, wayValues, flow, connector, ask]);
+
+  const refusal = readConnectorRefusal(flow.error);
+  return {
+    way,
+    wayId,
+    chooseWay,
+    values: wayValues,
+    setValue,
+    submitted,
+    submit,
+    refusal,
+    failure: refusal === null ? flow.error : null,
+    oauthNotice: oauth.notice,
+    clearOAuthNotice: oauth.clearNotice,
+    pending: flow.isPending || oauth.pending,
+  };
+}

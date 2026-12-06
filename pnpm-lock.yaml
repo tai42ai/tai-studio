@@ -134,9 +134,9 @@ importers:
       '@tai42/feature-agents':
         specifier: workspace:*
         version: link:../../packages/features/agents
-      '@tai42/feature-connectors':
+      '@tai42/feature-connections':
         specifier: workspace:*
-        version: link:../../packages/features/connectors
+        version: link:../../packages/features/connections
       '@tai42/feature-conversations':
         specifier: workspace:*
         version: link:../../packages/features/conversations
@@ -366,7 +366,7 @@ importers:
         specifier: 'catalog:'
         version: 5.0.5(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.3(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.3.6(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.6(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
 
-  packages/features/connectors:
+  packages/features/connections:
     dependencies:
       '@tai42/api-client':
         specifier: workspace:*

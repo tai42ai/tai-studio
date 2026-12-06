@@ -85,6 +85,8 @@ export const marketplaceItem = z.object({
   group: z.string().nullable(),
   routes: marketplaceRoutesDecl.nullish(),
   required_env: z.array(marketplaceRequiredEnvVar).optional(),
+  // The `id` of the connector the item ships; null where it ships none.
+  connector: z.string().nullable(),
 });
 export type MarketplaceItem = z.infer<typeof marketplaceItem>;
 
@@ -113,12 +115,23 @@ export const marketplaceSearchGroup = z.object({
 export type MarketplaceSearchGroup = z.infer<typeof marketplaceSearchGroup>;
 
 /**
+ * One item of a search row's latest version that ships a connector: the item's `name`
+ * and the `id` of the connector it ships.
+ */
+export const marketplaceSearchConnector = z.object({
+  item: z.string(),
+  connector: z.string(),
+});
+export type MarketplaceSearchConnector = z.infer<typeof marketplaceSearchConnector>;
+
+/**
  * One listing-level search row (`GET /api/marketplace/search`). `ref` is the
  * "namespace/name" install target, so every row carries enough to link to its
  * plugin. `latest_version` is nullable defensively; the search relation only
  * emits listings with a published version. `kinds` summarizes that latest
  * version's UNGROUPED items; `groups` summarizes its logical groups (`[]` when
- * none). Both keys are always present.
+ * none). `connectors` names, per item of that version, grouped or not, the connector
+ * it ships (`[]` when none ships one). All three keys are always present.
  */
 export const marketplaceSearchRow = z.object({
   ref: z.string(),
@@ -140,6 +153,7 @@ export const marketplaceSearchRow = z.object({
   updated_at: z.string(),
   kinds: z.array(marketplaceSearchKind),
   groups: z.array(marketplaceSearchGroup),
+  connectors: z.array(marketplaceSearchConnector),
 });
 export type MarketplaceSearchRow = z.infer<typeof marketplaceSearchRow>;
 

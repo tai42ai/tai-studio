@@ -7,7 +7,7 @@
  */
 import { schemas } from '@tai42/api-client';
 import { AgentsPage } from '@tai42/feature-agents';
-import { ConnectorsPage } from '@tai42/feature-connectors';
+import { ConnectionsPage } from '@tai42/feature-connections';
 import { ConversationsPage } from '@tai42/feature-conversations';
 import { DoorsPage } from '@tai42/feature-doors';
 import { HooksPage } from '@tai42/feature-hooks';
@@ -25,7 +25,7 @@ import { StoragePage } from '@tai42/feature-storage';
 import { SystemPage } from '@tai42/feature-system';
 import { ToolsPage } from '@tai42/feature-tools';
 import type { RouteSearch } from '@tai42/studio-sdk';
-import { createRoute, useParams, useSearch } from '@tanstack/react-router';
+import { createRoute, redirect, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import type { PluginLoader } from './plugin-loader';
@@ -145,14 +145,36 @@ function buildActivityRoutes(authedLayout: AuthedLayoutRoute) {
 
 /** The integration surfaces: connections, doors, served endpoints, hooks, storage, manifest. */
 function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
+  const optionalString = (value: unknown): string | undefined =>
+    typeof value === 'string' && value !== '' ? value : undefined;
   const connectionsRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/connections',
     validateSearch: (search: Record<string, unknown>): RouteSearch<'connections'> => ({
-      connection: typeof search.connection === 'string' ? search.connection : undefined,
+      connection: optionalString(search.connection),
+      connect: optionalString(search.connect),
+      ask: optionalString(search.ask),
     }),
     component: function ConnectionsRoute(): ReactNode {
-      return <ConnectorsPage search={useSearch({ from: '/authed/connections' })} />;
+      return <ConnectionsPage search={useSearch({ from: '/authed/connections' })} />;
+    },
+  });
+  // The connect page a session's connect ask links to: the connect dialog opened on the
+  // Connections screen for that connector, the ask carried along.
+  const connectPageRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/connections/connect/$connectorId',
+    validateSearch: (search: Record<string, unknown>): { ask?: string } => ({
+      ask: optionalString(search.ask),
+    }),
+    beforeLoad: ({ params, search }) => {
+      // TanStack's redirect() is a control-flow signal designed to be thrown.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw redirect({
+        to: '/connections',
+        search: { connect: params.connectorId, ask: search.ask },
+        replace: true,
+      });
     },
   });
 
@@ -199,6 +221,7 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
 
   return [
     connectionsRoute,
+    connectPageRoute,
     doorsRoute,
     servedEndpointsRoute,
     hooksRoute,

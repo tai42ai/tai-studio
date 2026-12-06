@@ -94,11 +94,12 @@ describe('PluginDetail — content', () => {
           published_at: '2026-07-01T00:00:00Z',
           items: [
             {
-              kind: 'connector',
+              kind: 'mcp-server',
               name: 'relay',
-              description: 'A hosted connector.',
+              description: 'A hosted server.',
               tags: [],
               group: null,
+              connector: 'relay',
               required_env: [],
             },
           ],
@@ -134,6 +135,7 @@ describe('PluginDetail — content', () => {
               description: 'Generate a UUID.',
               tags: [],
               group: 'core',
+              connector: null,
               required_env: [],
             },
             {
@@ -142,6 +144,7 @@ describe('PluginDetail — content', () => {
               description: 'Echo.',
               tags: [],
               group: null,
+              connector: null,
               required_env: [],
             },
           ],
@@ -354,11 +357,12 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
           // No routes and no required_env → the plain one-click confirm path.
           items: [
             {
-              kind: 'connector',
+              kind: 'mcp-server',
               name: 'relay',
-              description: 'A hosted connector.',
+              description: 'A hosted server.',
               tags: [],
               group: null,
+              connector: 'relay',
               required_env: [],
             },
           ],

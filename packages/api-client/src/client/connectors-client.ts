@@ -58,6 +58,19 @@ export function connectorsClient(t: Transport) {
         s.patchSubServicesResult,
         { method: 'PUT', body: { enabled_sub_services, return_url } },
       ),
+    // A connection is shared with the whole deployment or not at all.
+    shareConnection: (id: string) =>
+      req(
+        buildPath(apiRoutes.post_api_connections_connection_id_share.path, { connection_id: id }),
+        s.sharedRecordView,
+        { method: 'POST', body: { with: '*' } },
+      ),
+    unshareConnection: (id: string) =>
+      req(
+        buildPath(apiRoutes.post_api_connections_connection_id_unshare.path, { connection_id: id }),
+        s.sharedRecordView,
+        { method: 'POST' },
+      ),
     // `iss` is the redirect's issuer parameter, sent when the redirect carried one.
     completeOAuth: (state: string, code: string, error?: string, iss?: string) =>
       req(apiRoutes.post_api_connections_oauth_complete.path, s.oauthCompleteResult, {

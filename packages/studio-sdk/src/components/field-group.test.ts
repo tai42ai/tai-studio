@@ -292,8 +292,8 @@ function fieldOpens(source: string): FieldOpen[] {
 const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
   'packages/studio-sdk/src/components/execution-key-picker.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
-  'packages/features/connectors/src/pick-tools-step.tsx':
-    'One section per server: Skeleton while it reads, ErrorState on a failed read, else the SectionBody checkbox list, then the save outcome — the Field is marked group, so it claims no control id.',
+  'packages/features/connections/src/connect-body.tsx':
+    'RevealInput for a secret field, TextInput otherwise — both are the SDK TextInput, which claims the control id; no marker needed.',
   'packages/features/hooks/src/VerifierSelectField.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
   'packages/features/interactions/src/renderers/select-answer.tsx':

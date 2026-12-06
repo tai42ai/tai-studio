@@ -14,7 +14,7 @@
     { "path": "packages/features/notifications/tsconfig.build.json" },
     { "path": "packages/features/conversations/tsconfig.build.json" },
     { "path": "packages/features/doors/tsconfig.build.json" },
-    { "path": "packages/features/connectors/tsconfig.build.json" },
+    { "path": "packages/features/connections/tsconfig.build.json" },
     { "path": "packages/features/hooks/tsconfig.build.json" },
     { "path": "packages/features/storage/tsconfig.build.json" },
     { "path": "packages/features/manifest/tsconfig.build.json" },

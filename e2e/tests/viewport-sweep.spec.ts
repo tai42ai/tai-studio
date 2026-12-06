@@ -25,8 +25,7 @@ import { expect, type Page } from '@playwright/test';
 import { needs, test } from '../needs';
 import {
   FEATURE_ROUTES,
-  openAddServerReview,
-  openConnectFlow,
+  openConnectDialog,
   openHeldPresetDelete,
   openRouteDialog,
   seedCredential,
@@ -73,18 +72,11 @@ for (const scheme of ['light', 'dark'] as const) {
           `${route} overflows horizontally at 1280 px (${scheme})`,
         ).toBeLessThanOrEqual(0);
         if (route === '/connections') {
-          // The "Add MCP server" dialog at its review step: its long address, issuer
-          // and scope list wrap inside the panel, never pushing the page sideways.
-          await openAddServerReview(page);
+          // The connect dialog: its ways' chooser and the chosen way's body fit the panel.
+          await openConnectDialog(page);
           expect(
             await horizontalOverflow(page),
-            `${route} with the add-server review step overflows at 1280 px (${scheme})`,
-          ).toBeLessThanOrEqual(0);
-          // The connect flow dialog: its stepper and form fit the panel.
-          await openConnectFlow(page);
-          expect(
-            await horizontalOverflow(page),
-            `${route} with the connect flow open overflows at 1280 px (${scheme})`,
+            `${route} with the connect dialog open overflows at 1280 px (${scheme})`,
           ).toBeLessThanOrEqual(0);
         }
         if (route === '/presets') {
@@ -109,18 +101,17 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 
-  test.describe(`the connect flow at 320 px (${scheme})`, () => {
+  test.describe(`the connect dialog at 320 px (${scheme})`, () => {
     test.use({ viewport: { width: 320, height: 900 }, colorScheme: scheme });
 
-    test('the open connect flow dialog fits a phone width without sideways scroll', async ({
-      page,
-    }) => {
+    test('the open connect dialog fits a phone width without sideways scroll', async ({ page }) => {
       await seedCredential(page);
-      const dialog = await openConnectFlow(page);
-      await expect(dialog.getByRole('navigation', { name: 'Connection steps' })).toBeVisible();
+      const dialog = await openConnectDialog(page);
+      await dialog.getByRole('radio', { name: 'Access token' }).click();
+      await expect(dialog.getByLabel('Token *')).toBeVisible();
       expect(
         await horizontalOverflow(page),
-        `the connect flow overflows horizontally at 320 px (${scheme})`,
+        `the connect dialog overflows horizontally at 320 px (${scheme})`,
       ).toBeLessThanOrEqual(0);
     });
   });

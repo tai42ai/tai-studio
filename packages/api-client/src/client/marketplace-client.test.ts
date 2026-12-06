@@ -69,6 +69,7 @@ const SEARCH_ROW = {
     { kind: 'agent', count: 1, names: ['echo'] },
   ],
   groups: [{ name: 'utilities', count: 2 }],
+  connectors: [{ item: 'echo', connector: 'echo_service' }],
 };
 
 const INSTALLED_ROW = {
@@ -139,6 +140,7 @@ const PLUGIN_DETAIL = {
         group: null,
         module: 'tai42_toolbox.tools',
         routes: null,
+        connector: null,
       },
     ],
     spec: {
@@ -185,7 +187,16 @@ describe('marketplace client transport', () => {
       { kind: 'agent', count: 1, names: ['echo'] },
     ]);
     expect(out.listings[0]?.groups).toEqual([{ name: 'utilities', count: 2 }]);
+    expect(out.listings[0]?.connectors).toEqual([{ item: 'echo', connector: 'echo_service' }]);
     expect(out.total).toBe(1);
+  });
+
+  it('refuses a search row that does not say which items ship a connector', async () => {
+    const { connectors: _dropped, ...row } = SEARCH_ROW;
+    const { client } = harness(() =>
+      jsonResponse({ data: { listings: [row], total: 1, page: 1, page_size: 20 } }),
+    );
+    await expect(client.searchMarketplace()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
   it('searchMarketplace() with no filters sends no query params', async () => {
@@ -204,6 +215,7 @@ describe('marketplace client transport', () => {
     expect(out.namespace).toBe('tai42');
     expect(out.latest?.items[0]?.name).toBe('generate_uuid');
     expect(out.latest?.items[0]?.group).toBeNull();
+    expect(out.latest?.items[0]?.connector).toBeNull();
     // The registry detail carries NO per-version `delivery`: it is not in the schema
     // and the extra registry keys (delivery is not even sent; artifact_ref/sha256/
     // tag/spec/module ARE) ride through and are stripped by the non-strict schema.
@@ -683,6 +695,7 @@ describe('marketplace client — real skeleton response shapes', () => {
           tags: ['probe'],
           group: 'probe-suite',
           routes: null,
+          connector: null,
         },
         {
           kind: 'extension',
@@ -692,6 +705,7 @@ describe('marketplace client — real skeleton response shapes', () => {
           tags: ['beta'],
           group: 'probe-suite',
           routes: null,
+          connector: null,
         },
       ],
     },

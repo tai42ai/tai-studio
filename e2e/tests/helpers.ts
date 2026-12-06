@@ -203,47 +203,6 @@ export async function answerInteraction(
   expect(res.status()).toBe(200);
 }
 
-/** The look-up answer the add-server frames stub for `https://mcp.example.com/mcp`. */
-export const ADD_SERVER_LOOKUP = {
-  url: 'https://mcp.example.com/mcp',
-  resource: 'https://mcp.example.com/mcp',
-  resource_name: 'Remote files',
-  issuer: 'https://login.example.com',
-  authorization_servers: ['https://login.example.com'],
-  client_issuer: null,
-  registration_supported: true,
-  automatic_client: true,
-  scopes_supported: ['files.read', 'files.write'],
-  suggested_id: 'remote_files',
-  suggested_display_name: 'Remote files',
-  redirect_uri: null,
-};
-
-/**
- * On the Connections page, click the header's "Add a custom server" and drive the "Add
- * MCP server" dialog to its review step. The single look-up call is answered by a route stub: the stack under test has no
- * OAuth-protected server to look up, and the frame is of the screen, not the server.
- */
-export async function openAddServerReview(page: Page): Promise<Locator> {
-  await page.route(
-    (url) => url.pathname === '/api/connectors/providers/discover',
-    async (route) => {
-      await route.fulfill({ json: { data: ADD_SERVER_LOOKUP } });
-    },
-  );
-  // The header's action, by name inside the page header: an empty directory draws a
-  // second "Add a custom server" in its empty state.
-  await page
-    .locator('.tai-page-header')
-    .getByRole('button', { name: 'Add a custom server' })
-    .click();
-  const dialog = page.getByRole('dialog', { name: 'Add MCP server' });
-  await dialog.getByLabel('Server address').fill(ADD_SERVER_LOOKUP.url);
-  await dialog.getByRole('button', { name: 'Look up' }).click();
-  await expect(dialog.getByRole('button', { name: 'Add server' })).toBeVisible();
-  return dialog;
-}
-
 /** The preset the held-delete frame shows, and the route that holds it. */
 const HELD_PRESET = 'relay-echo';
 const HELD_ROUTE = 'chat-line';
@@ -306,31 +265,37 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
   return dialog;
 }
 
+/** A `one` connector of two ways — an OAuth sign-in and a form of one secret token. */
+export const TWO_WAY_CONNECTOR = {
+  id: 'acme_files',
+  item: 'acme-files',
+  display_name: 'Acme files',
+  description: 'Read and write files in an Acme workspace.',
+  icon_url: null,
+  category: 'tools',
+  cardinality: 'one',
+  ways: [
+    { id: 'oauth', label: 'Sign in with Acme', kind: 'oauth', fields: [] },
+    {
+      id: 'token',
+      label: 'Access token',
+      kind: 'form',
+      fields: [{ key: 'token', label: 'Token', required: true, secret: true, target: 'header' }],
+    },
+  ],
+  sub_services: [{ id: 'default', display_name: 'Files', description: '', scopes: [] }],
+};
+
 /**
- * Open the Connections connect flow at its Connect step for a stubbed provider with one
- * sub-service and no connection yet: the stepper above the connect form. The providers
- * and connections reads are served here, so the frame needs no seeded provider and
+ * Open the Connections screen's connect dialog for a stubbed connector of two ways with
+ * no connection yet: the ways' chooser above the chosen way's body. The connectors and
+ * connections reads are served here, so the frame needs no installed connector and
  * writes nothing; every other read falls through to the live skeleton.
  */
-export async function openConnectFlow(page: Page): Promise<Locator> {
+export async function openConnectDialog(page: Page): Promise<Locator> {
   const served: Record<string, unknown> = {
-    '/api/connectors/providers': {
-      providers: [
-        {
-          id: 'acme_files',
-          display_name: 'Acme files',
-          description: 'Read and write files in an Acme workspace.',
-          icon_url: null,
-          kind: 'oauth',
-          origin: 'system',
-          category: 'tools',
-          sub_services: [{ id: 'default', display_name: 'Files', description: '', scopes: [] }],
-          config_fields: [],
-        },
-      ],
-      categories: [{ id: 'tools', display_name: 'Tools', sort_order: 1 }],
-    },
-    '/api/connectors/connections': { items: [], total: 0, unhealthy: 0 },
+    '/api/connections/connectors': { connectors: [TWO_WAY_CONNECTOR], categories: [] },
+    '/api/connections': { items: [], total: 0, unhealthy: 0 },
   };
   await page.route(
     (url) => Object.hasOwn(served, url.pathname),
@@ -344,13 +309,11 @@ export async function openConnectFlow(page: Page): Promise<Locator> {
     },
   );
   await page.goto('/connections');
-  await page
-    .getByRole('row')
-    .filter({ has: page.locator('[data-directory-row="provider:acme_files"]') })
-    .getByRole('button', { name: 'Connect', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Connect Acme files' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect Acme files' });
-  await expect(dialog.getByLabel('Alias')).toBeVisible();
+  await expect(
+    dialog.getByRole('radiogroup', { name: 'How do you want to connect?' }),
+  ).toBeVisible();
   return dialog;
 }
 
