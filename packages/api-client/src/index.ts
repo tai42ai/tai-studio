@@ -307,6 +307,7 @@ export type {
   RecycleRoll,
   RecycleStop,
   ReferenceHolder,
+  RefusedField,
   ReloadConfigResult,
   ResolvedSpanValue,
   RoleAuditEvent,

@@ -1,10 +1,8 @@
 /**
  * Where the editor shows a refused save: the server's text under the control of the
- * request-body member the refusal body names (its `field`, else its first `fields`
- * entry's first location segment), or under the footer — a refusal that names
+ * request-body member the refusal names, or under the footer — a refusal that names
  * no member, or one the editor has no control for. A `409` is a conflict: under its member
- * where the body names one, else under the footer with Reload where the form has one. A
- * refusal whose field has no control on screen shows under the footer.
+ * where the body names one, else under the footer with Reload where the form has one.
  */
 import { ApiError, refusedFieldFromError, refusedFieldsFromError } from '@tai42/api-client';
 import { errorMessage } from '@tai42/studio-sdk';
@@ -27,7 +25,10 @@ const MEMBER_FIELDS: ReadonlyMap<string, AgentField> = new Map([
   ['kind_settings', 'kindSettings'],
 ]);
 
-/** The request-body member a refusal names: its `field`, else its first `fields` entry's. */
+/**
+ * The request-body member a refusal names: its `field`, else its first `fields` entry's
+ * first location segment.
+ */
 function refusedMemberOf(error: unknown): string | null {
   const field = refusedFieldFromError(error);
   if (field !== null) return field;

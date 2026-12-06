@@ -1,6 +1,7 @@
 /** The structured-error readers: the holders of a refused rename or delete, the stored
  *  preset a read could not walk, and the request-body member a refusal names. */
 import { describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
 
 import {
   ApiError,
@@ -114,6 +115,6 @@ describe('refusedFieldsFromError', () => {
       error: 'invalid request body',
       fields: [{ loc: 'tools' }],
     });
-    expect(() => refusedFieldsFromError(error)).toThrow();
+    expect(() => refusedFieldsFromError(error)).toThrow(ZodError);
   });
 });

@@ -9,6 +9,7 @@ export * from './config';
 export * from './connectors';
 export * from './conversations';
 export * from './doors';
+export * from './error-body';
 export * from './extensions';
 export * from './fleet';
 export * from './hooks';

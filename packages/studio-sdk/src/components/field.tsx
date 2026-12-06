@@ -4,8 +4,7 @@
  * the invalid flag) through a context; a nested control reads them via
  * `useFieldControl` and spreads them, so the label's `htmlFor`, the control's
  * `aria-describedby`, and its `aria-invalid` stay wired without the caller
- * threading ids by hand. The invalid flag alone is inherited: an errored Field's
- * invalid state reaches every control under it, through a nested Field too.
+ * threading ids by hand.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { createContext, useContext, useId } from 'react';
@@ -29,17 +28,7 @@ export interface FieldControlProps {
   readonly 'aria-invalid': true | undefined;
 }
 
-/**
- * Read the enclosing Field's wiring.
- *
- * `id` and `aria-describedby` are `undefined` both when there is no Field AND
- * inside a group `Field`: a group has no single element to carry them, and the
- * group container itself already carries the name and the description. Only
- * `aria-invalid` still crosses that boundary, because `role="group"` does not
- * support it (ARIA 1.2), so the control is the sole place an errored group can
- * expose its invalid state. It crosses a nested Field too: a control under a
- * Field nested inside an errored Field reads `aria-invalid` as well.
- */
+/** Read the enclosing Field's wiring; every member is `undefined` outside a Field. */
 export function useFieldControl(): FieldControlProps {
   const ctx = useContext(FieldContext);
   if (ctx === null) {
@@ -72,37 +61,9 @@ export interface FieldProps {
   /**
    * Set when the wrapped control is a GROUP rather than one labelable element —
    * a `RadioGroup`, a set of checkboxes, any `role="radiogroup"`/`role="group"`
-   * panel.
-   *
-   * `<label for>` can only name a labelable element: pointed at a group it
-   * either dangles at an id no element carries or names an element the browser
-   * refuses to label, and it is inert either way. So a group Field wraps
-   * `children` in the group CONTAINER itself — a `<div role="group">` carrying
-   * `aria-labelledby` at the label and `aria-describedby` at the description and
-   * error — and the label becomes a `<span>`, because a `<label>` associated
-   * with nothing is a semantics lie.
-   *
-   * IT ALSO CHANGES WHAT A CHILD READS FROM {@link useFieldControl}. The
-   * container is what carries the name and the description, so the group Field
-   * publishes NEITHER `id` NOR `aria-describedby` — both are `undefined`, and a
-   * control that spread them would take the group's own name and description for
-   * itself. `aria-invalid` still crosses: `role="group"` does not support it
-   * (ARIA 1.2), so the control is the only place an errored group can expose its
-   * invalid state. It crosses a nested Field as well, so a composite that opens
-   * its own Field inside an errored group Field still marks its controls invalid.
-   *
-   * Naming therefore happens BY CONSTRUCTION rather than by the call site
-   * remembering to read a hook. The cost is one extra container announcement
-   * where the child has a group role of its own; that is accepted deliberately,
-   * because the two failure directions are asymmetric — a redundant container is
-   * audible, an unnamed group is silent.
-   *
-   * A group child left UNMARKED is a build failure, not a runtime surprise:
-   * `components/field-group.test.ts` ("Field group contract" → "marks every
-   * Field whose child does not claim its control id") scans every Field call
-   * site in the repository, and a child outside its list of control-id-claiming
-   * components — `RadioGroup` among them — reddens until the site passes
-   * `group`.
+   * panel. `<label for>` names only a labelable element, so a group Field wraps
+   * `children` in a `<div role="group">` that carries the name and the description,
+   * and a child's {@link useFieldControl} reads neither `id` nor `aria-describedby`.
    */
   readonly group?: boolean;
   /**
@@ -121,20 +82,10 @@ export interface FieldProps {
 }
 
 /**
- * The wiring a Field publishes to the controls under it.
- *
- * `invalid` is the Field's own error or the enclosing Field's: a nested Field's
- * Provider replaces the enclosing value whole, so without the inheritance a
- * composite that opens its own Field inside an errored group Field would hide
- * the group's invalid state from every control under it. Nothing else is
- * inherited: a nested Field names and describes its own control.
- *
- * A group withholds the ID and the DESCRIPTION — there is no single element to
- * carry them, and a control that spread them inside a group would take the
- * group's own name and description for itself — but it still publishes
- * `invalid`. `aria-invalid` is not supported on `role="group"` (ARIA 1.2), so
- * if the group Field withheld it too, a group Field carrying an `error` would
- * expose its invalid state NOWHERE in the accessibility tree.
+ * The wiring a Field publishes to the controls under it. `invalid` is inherited: an
+ * errored Field marks every control under it invalid, through a nested Field too. A
+ * group publishes `invalid` alone; `role="group"` does not support `aria-invalid`
+ * (ARIA 1.2), so the group's controls carry it.
  */
 function usePublishedWiring({
   group,

@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 
-import { error as errorEnvelope } from './generated/openapi-schemas';
+import { type RefusedField, refusedField } from './schemas/error-body';
 import { type ReferenceHolder, referenceHolder } from './schemas/presets';
 
 /** The skeleton returned `{ "error": "<message>" }` (or a non-2xx status). */
@@ -131,20 +131,16 @@ export const refusedFieldFromError = (error: unknown): string | null => {
   return typeof body.field === 'string' ? body.field : null;
 };
 
-const refusedFields = errorEnvelope.shape.fields.unwrap();
-
 /**
- * The request members a validation refusal names, each its location and the failure's type:
- * an `ApiError` whose body carries `fields` answers the list, parsed (a malformed list
- * throws). Any other error, or a body without `fields`, answers `null`.
+ * The request members a validation refusal names: an `ApiError` whose body carries
+ * `fields` answers the list, parsed (a malformed list throws). Any other error, or a body
+ * without `fields`, answers `null`.
  */
-export const refusedFieldsFromError = (
-  error: unknown,
-): { loc: (string | number)[]; type: string }[] | null => {
+export const refusedFieldsFromError = (error: unknown): RefusedField[] | null => {
   if (!(error instanceof ApiError)) return null;
   const body = error.body;
   if (typeof body !== 'object' || body === null || !('fields' in body)) return null;
-  return refusedFields.parse(body.fields);
+  return z.array(refusedField).parse(body.fields);
 };
 
 const STORED_PRESET_UNREADABLE = 'stored-preset-unreadable';

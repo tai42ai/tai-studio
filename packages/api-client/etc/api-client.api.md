@@ -14698,14 +14698,20 @@ const referenceHolder: z.ZodObject<{
     tag: z.ZodString;
 }, z.core.$strict>;
 
+// @public (undocumented)
+export type RefusedField = z.infer<typeof refusedField>;
+
+// @public
+const refusedField: z.ZodObject<{
+    loc: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+    type: z.ZodString;
+}, z.core.$strip>;
+
 // @public
 export const refusedFieldFromError: (error: unknown) => string | null;
 
 // @public
-export const refusedFieldsFromError: (error: unknown) => {
-    loc: (string | number)[];
-    type: string;
-}[] | null;
+export const refusedFieldsFromError: (error: unknown) => RefusedField[] | null;
 
 // @public (undocumented)
 export type ReloadConfigResult = z.infer<typeof reloadConfigResult>;
@@ -15796,6 +15802,8 @@ declare namespace schemas {
         DoorDeclaration,
         doorListing,
         DoorListing,
+        refusedField,
+        RefusedField,
         extension,
         extensions,
         Extension,
