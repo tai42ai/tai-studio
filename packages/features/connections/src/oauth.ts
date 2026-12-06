@@ -10,11 +10,17 @@
  * popup by redirecting the whole tab to `authorize_url`; the callback page forwards the
  * result on the URL to the stashed return path, and {@link useOAuthRedirectResume}
  * finishes the same authed exchange on arrival. Once a trusted message (or a resume)
- * lands, the flow finishes exactly once and every listener/timer is torn down (also on
- * unmount).
+ * lands, the flow finishes exactly once and every listener/timer is torn down.
+ *
+ * A popup flow is the window's, as its popup is one named window: one lives at a time,
+ * whatever became of the component that started it. It ends on its completion, on its
+ * popup closing, or when the next flow starts, which ends it as cancelled. Its starter
+ * shows its pending state and notice while mounted; its outcome reaches the starter's
+ * `onSuccess` or `onFailure` either way.
  */
+import type { ApiClient } from '@tai42/api-client';
 import { isSafeHttpUrl, useApi } from '@tai42/studio-sdk';
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
@@ -43,6 +49,12 @@ export interface UseOAuthPopupOptions {
    * flow's answer; the caller shows what the person reads.
    */
   readonly onSuccess: (answer: FlowAnswer) => void;
+  /**
+   * Runs with every notice of a flow that ends without a connection — failed, cancelled
+   * (its popup closed, or the next flow started) or refused — whatever became of the
+   * starter.
+   */
+  readonly onFailure: (notice: OAuthNotice) => void;
   /**
    * The outcome of a flow that settled before the hook mounted (a blocked popup's
    * redirect, back on its return), the first `notice`.
@@ -81,37 +93,108 @@ function completionFailure(err: unknown): OAuthNotice {
   };
 }
 
+/** The notice of a flow whose popup closed, or that the next flow's start abandoned. */
+const CANCELLED: OAuthNotice = { kind: 'cancelled', message: 'Sign-in cancelled.' };
+
 /** The name an OAuth completion's report carries. */
 export const OAUTH_WRITE = 'OAuth consent';
 
+/** The window's live popup flow; the next flow's start abandons it. */
+let liveFlow: { readonly abandon: () => void } | null = null;
+
+/**
+ * Complete a trusted callback: `null` where it made a connection, handed to `onSuccess`;
+ * otherwise the notice of how it ended.
+ */
+function completeCallback(
+  api: ApiClient,
+  queryClient: QueryClient,
+  onSuccess: (answer: FlowAnswer) => void,
+  { code, state, error, iss }: OAuthCallbackMessage,
+): Promise<OAuthNotice | null> {
+  if (state === null) {
+    // A trusted callback with no state cannot be completed — surface loudly.
+    return Promise.resolve({
+      kind: 'error',
+      message: 'OAuth callback was missing its state token.',
+    });
+  }
+  return api
+    .completeOAuth(state, code ?? '', error ?? undefined, iss ?? undefined)
+    .then((result) => applyCompletion(result, queryClient, onSuccess))
+    .catch(completionFailure);
+}
+
+/**
+ * Make the flow over the opened `popup` the window's live flow: watch it for its
+ * callback, `complete` it and close the popup, then `settle` with its outcome. Its popup
+ * closing settles it as cancelled, and so does the next flow's start, unless its
+ * completion is already running, which settles it with its own result while the popup
+ * goes to the next flow.
+ */
+function runPopupFlow(
+  popup: Window,
+  complete: (message: OAuthCallbackMessage) => Promise<OAuthNotice | null>,
+  settle: (outcome: OAuthNotice | null) => void,
+): void {
+  let ownsPopup = true;
+  let completing = false;
+  const end = (outcome: OAuthNotice | null): void => {
+    stopWatch();
+    if (liveFlow === flow) liveFlow = null;
+    settle(outcome);
+  };
+  const stopWatch = watchOAuthPopup(popup, {
+    onMessage: (message) => {
+      completing = true;
+      void complete(message).then((outcome) => {
+        if (ownsPopup) popup.close();
+        end(outcome);
+      });
+    },
+    // Popup closed before any trusted message arrived => the user cancelled.
+    onClosed: () => {
+      end(CANCELLED);
+    },
+  });
+  const flow = {
+    abandon: (): void => {
+      ownsPopup = false;
+      if (!completing) {
+        end(CANCELLED);
+        return;
+      }
+      stopWatch();
+      liveFlow = null;
+    },
+  };
+  liveFlow = flow;
+}
+
 export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResult {
-  const { onSuccess, settled = null } = options;
+  const { onSuccess, onFailure, settled = null } = options;
   const api = useApi();
   const queryClient = useQueryClient();
 
   const [notice, setNotice] = useState<OAuthNotice | null>(settled);
   const [pending, setPending] = useState(false);
 
-  /** Tears down the current flow's listener + interval; replaced on each `start`. */
-  const teardownRef = useRef<(() => void) | null>(null);
-
-  const teardown = useCallback(() => {
-    teardownRef.current?.();
-    teardownRef.current = null;
-  }, []);
-
   const start = useCallback(
     (authorizeUrl: string, pendingAct: PendingAct | null = null) => {
-      // A previous flow (if any) is abandoned cleanly before a new one begins.
-      teardown();
+      liveFlow?.abandon();
       setNotice(null);
+
+      const fail = (failure: OAuthNotice): void => {
+        setNotice(failure);
+        onFailure(failure);
+      };
 
       // The authorize URL is provider-supplied and untrusted: a `javascript:` or
       // `data:` value handed to window.open (or a full-page redirect) would execute
       // in this app's origin, so only an http(s) URL is ever navigated to — anything
       // else is refused loudly.
       if (!isSafeHttpUrl(authorizeUrl)) {
-        setNotice({
+        fail({
           kind: 'error',
           message:
             'The provider returned an invalid authorization URL (must be an http or https link).',
@@ -133,7 +216,7 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
           // redirects: the callback page forwards the result to the Connections screen,
           // which completes it. No secret is lost — the code never left the provider yet.
           if (pendingAct !== null) {
-            setNotice({ kind: 'error', message: POPUP_BLOCKED_NO_STATE });
+            fail({ kind: 'error', message: POPUP_BLOCKED_NO_STATE });
             return;
           }
         }
@@ -142,50 +225,22 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
       }
 
       setPending(true);
-
-      const settle = (next: OAuthNotice | null): void => {
-        teardown();
-        setPending(false);
-        setNotice(next);
-      };
-
-      const finalize = (message: OAuthCallbackMessage): void => {
-        const { code, state, error, iss } = message;
-        if (state === null) {
-          // A trusted callback with no state cannot be completed — surface loudly.
-          popup.close();
-          settle({ kind: 'error', message: 'OAuth callback was missing its state token.' });
-          return;
-        }
-        api
-          .completeOAuth(state, code ?? '', error ?? undefined, iss ?? undefined)
-          .then((result) => {
-            popup.close();
-            settle(applyCompletion(result, queryClient, onSuccess));
-          })
-          .catch((err: unknown) => {
-            popup.close();
-            settle(completionFailure(err));
-          });
-      };
-
-      teardownRef.current = watchOAuthPopup(popup, {
-        onMessage: finalize,
-        onClosed: () => {
-          // Popup closed before any trusted message arrived => the user cancelled.
-          settle({ kind: 'cancelled', message: 'Sign-in cancelled.' });
+      runPopupFlow(
+        popup,
+        (message) => completeCallback(api, queryClient, onSuccess, message),
+        (outcome) => {
+          setPending(false);
+          if (outcome === null) setNotice(null);
+          else fail(outcome);
         },
-      });
+      );
     },
-    [api, queryClient, onSuccess, teardown],
+    [api, queryClient, onSuccess, onFailure],
   );
 
   const clearNotice = useCallback(() => {
     setNotice(null);
   }, []);
-
-  // Tear down any live flow when the consuming component unmounts (no leaks).
-  useEffect(() => teardown, [teardown]);
 
   return { start, notice, clearNotice, pending };
 }

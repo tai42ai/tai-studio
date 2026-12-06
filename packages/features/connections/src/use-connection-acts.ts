@@ -11,6 +11,7 @@ import { useApi, useCanWrite, useCapabilities } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { connectionKey, CONNECTIONS_KEY } from './keys';
+import type { OAuthNotice } from './oauth';
 import type { Acting } from './services';
 
 /** Who acts in this session (see {@link Acting}). */
@@ -32,10 +33,17 @@ export type ShareAct = 'share' | 'unshare';
 /** An act a view runs on a listed connection. */
 export type ConnectionAct = ShareAct | 'disconnect';
 
+/** An act a view runs whose refusal its line names. */
+export type ViewAct = ConnectionAct | 'sub-services' | 'install';
+
+/** Told how an act ended without going through, `failure` saying how. */
+export interface ActFailure<F> {
+  readonly onFailed: (failure: F) => void;
+}
+
 /** Told how an act ended: it went through with `result`, or it was refused with `error`. */
-export interface ActEnd<R> {
+export interface ActEnd<R> extends ActFailure<unknown> {
   readonly onDone: (result: R) => void;
-  readonly onFailed: (error: unknown) => void;
 }
 
 /** The ends of the acts a view runs on its listed connections. */
@@ -43,6 +51,10 @@ export interface ConnectionActEnds {
   readonly share: ActEnd<void>;
   readonly unshare: ActEnd<void>;
   readonly disconnect: ActEnd<DisconnectResult>;
+  /** A sign-in that ended without a connection. */
+  readonly signIn: ActFailure<OAuthNotice>;
+  /** An install the server refused; one that goes through carries on in its dialog. */
+  readonly install: ActFailure<unknown>;
 }
 
 function useVisibilityAct(act: ShareAct, end: ActEnd<void>) {

@@ -18,13 +18,16 @@ import {
   YOURS_EMPTY,
 } from './connection-rows';
 import { VENDOR_GRANT_LIVE } from './connection-text';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_MESSAGE_TYPE, OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
   connectionsAnswer,
   connector,
   connectorsAnswer,
+  type FakePopup,
+  makeFakePopup,
+  postMessageFrom,
   twoWayConnector,
 } from './test-utils';
 import { part, renderPage, renderRoutedPage, theirs } from './test-utils-page';
@@ -1598,5 +1601,148 @@ describe("a dialog's act that ends after its Cancel", () => {
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Connect Acme Files' })).toBe(opened);
     expect(search()).toEqual({ connect: 'acme_files' });
+  });
+});
+
+describe('a sign-in whose connect dialog is gone', () => {
+  const callback = {
+    type: OAUTH_MESSAGE_TYPE,
+    code: 'the-code',
+    state: 'the-state',
+    error: null,
+    iss: null,
+  };
+  const authorize = { authorize_url: 'https://login.acme.example/a', flow_id: 'f' };
+
+  /** The window's one popup, opened by every sign-in; `opens` counts its opens. */
+  let opens: () => number = () => 0;
+  function stubPopup(): FakePopup {
+    const popup = makeFakePopup();
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    opens = () => open.mock.calls.length;
+    return popup;
+  }
+
+  /** Opens the list's Connect dialog of Acme Files and presses Continue; the dialog, its popup open. */
+  async function continueOnList(): Promise<HTMLElement> {
+    const before = opens();
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    const dialog = screen.getByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+    await waitFor(() => {
+      expect(opens()).toBe(before + 1);
+    });
+    return dialog;
+  }
+
+  /** Clicks the dialog's Cancel and waits for it to close. */
+  async function cancel(dialog: HTMLElement): Promise<void> {
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  }
+
+  it("completes when its popup answers after the dialog's Cancel, its line on the list", async () => {
+    const popup = stubPopup();
+    const completeOAuth = signedIn('conn-9');
+    renderPage({
+      startConnect: vi.fn().mockResolvedValue(authorize),
+      completeOAuth,
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    await cancel(await continueOnList());
+    postMessageFrom(popup, callback);
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(popup.close).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opened by the connect page completes when its popup answers after its Cancel, its line on the list', async () => {
+    const popup = stubPopup();
+    const completeOAuth = signedIn('conn-9');
+    const { search } = renderRoutedPage(
+      {
+        startConnect: vi.fn().mockResolvedValue(authorize),
+        completeOAuth,
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      },
+      { connect: 'acme_files' },
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+    await waitFor(() => {
+      expect(opens()).toBe(1);
+    });
+    await cancel(dialog);
+    expect(search()).toEqual({});
+    postMessageFrom(popup, callback);
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("that fails after the dialog's Cancel leaves its notice under the list's header", async () => {
+    const popup = stubPopup();
+    const completed = deferred<unknown>();
+    renderPage({
+      startConnect: vi.fn().mockResolvedValue(authorize),
+      completeOAuth: vi.fn().mockReturnValue(completed.promise),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    const dialog = await continueOnList();
+    postMessageFrom(popup, callback);
+    await cancel(dialog);
+    await act(async () => {
+      completed.resolve({ kind: 'failed', reason: 'denied' });
+      await completed.promise;
+    });
+    const notice = exposedNotice('Sign-in failed');
+    expect(within(notice).getByText('denied')).toBeInTheDocument();
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
+  });
+
+  it("whose popup closes after the dialog's Cancel leaves its cancel under the list's header", async () => {
+    const popup = stubPopup();
+    renderPage({
+      startConnect: vi.fn().mockResolvedValue(authorize),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    await cancel(await continueOnList());
+    popup.closed = true;
+    const notice = await waitFor(() => exposedNotice('Sign-in cancelled'));
+    expect(within(notice).getByText('Sign-in cancelled.')).toBeInTheDocument();
+  });
+
+  it('that fails while its dialog is open shows its notice in the dialog alone', async () => {
+    const popup = stubPopup();
+    renderPage({
+      startConnect: vi.fn().mockResolvedValue(authorize),
+      completeOAuth: signInFailed(),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    const dialog = await continueOnList();
+    postMessageFrom(popup, callback);
+    expect(await within(dialog).findByText('denied')).toBeInTheDocument();
+    expect(screen.getAllByText('denied')).toHaveLength(1);
+  });
+
+  it('is ended as cancelled by the sign-in of the dialog opened after it, the popup answering once', async () => {
+    const popup = stubPopup();
+    const completeOAuth = signedIn('conn-9');
+    renderPage({
+      startConnect: vi.fn().mockResolvedValue(authorize),
+      completeOAuth,
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    await cancel(await continueOnList());
+    const reopened = await continueOnList();
+    const cancelled = await screen.findByText('Sign-in cancelled.');
+    expect(cancelled.closest('[role="dialog"]')).toBeNull();
+    expect(reopened).toBeInTheDocument();
+    postMessageFrom(popup, callback);
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
   });
 });

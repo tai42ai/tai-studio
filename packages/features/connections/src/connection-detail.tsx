@@ -18,7 +18,7 @@ import type { ReactNode } from 'react';
 import { type ActLine, ActLineNotice } from './act-line';
 import { ConnectionDetailActs } from './connection-detail-acts';
 import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detail-cards';
-import { ConnectionSubServices } from './connection-sub-services';
+import { ConnectionSubServices, type SubServicesEnds } from './connection-sub-services';
 import { connectionKey } from './keys';
 import { connectorsById, ownsConnection, serviceNameOf, wayLabelOf } from './services';
 import { type ActEnd, useActing } from './use-connection-acts';
@@ -47,13 +47,11 @@ function Unreachable({ labels }: { readonly labels: readonly string[] }): ReactN
   );
 }
 
-/** The page's line on this detail, and the acts' finishes the page is told of. */
-export interface DetailLines {
+/** The page's line on this detail, and the ends of the acts run on it. */
+export interface DetailLines extends SubServicesEnds {
   /** The line a finished act left on this detail, while it stands. */
   readonly line: ActLine | null;
   readonly onDismiss: () => void;
-  /** A finished act's line text; `null` where an act starts and ends the standing line. */
-  readonly onLine: (line: string | null) => void;
   /** How this record's disconnect ended. */
   readonly disconnect: ActEnd<DisconnectResult>;
 }
@@ -96,14 +94,15 @@ function DetailBody({
       <ActLineNotice line={lines.line} onDismiss={lines.onDismiss} />
       <Unreachable labels={unreachable} />
       {owned && choices.length > 0 ? (
-        <ConnectionSubServices connection={connection} choices={choices} onLine={lines.onLine} />
+        <ConnectionSubServices connection={connection} choices={choices} ends={lines} />
       ) : null}
       {owned ? (
         <ConnectionDetailActs
           connection={connection}
           connector={connector}
           service={service}
-          onLine={lines.onLine}
+          onLine={lines.connected}
+          onNotConnected={lines.notConnected}
           disconnected={lines.disconnect}
         />
       ) : null}

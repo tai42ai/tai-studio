@@ -3,8 +3,9 @@
  * (kept while the dialog is open, whichever way is shown), and the flow — the start or
  * the reconnect call, then, for an `oauth` way, the sign-in popup. The way is sent as
  * the body's `way` only for a connector that declares several. A finished flow hands
- * its answer to `onConnected`, whatever became of the dialog; a sign-in starts only
- * while the dialog that asked for it is open.
+ * its answer to `onConnected`, and a sign-in that ends without a connection its notice
+ * to `onNotConnected`, whatever became of the dialog; a sign-in starts only while the
+ * dialog that asked for it is open.
  */
 import type {
   ConnectionView,
@@ -77,6 +78,7 @@ export function useConnectFlow(
   subject: ConnectSubject,
   ask: string | null,
   onConnected: (answer: FlowAnswer) => void,
+  onNotConnected: (notice: OAuthNotice) => void,
   pendingAct: PendingAct | null,
   settled: OAuthNotice | null,
 ) {
@@ -87,7 +89,7 @@ export function useConnectFlow(
   const [values, setValues] = useState<Readonly<Record<string, Record<string, string>>>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const oauth = useOAuthPopup({ onSuccess: onConnected, settled });
+  const oauth = useOAuthPopup({ onSuccess: onConnected, onFailure: onNotConnected, settled });
 
   const flow = useMutation({
     mutationFn: (args: ConnectWayArgs) =>

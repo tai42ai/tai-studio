@@ -3,6 +3,7 @@
  * message is acted on ONLY when origin + source + type all match; any failure is
  * ignored and `completeOAuth` is never called.
  */
+import { deferred } from '@tai42/studio-sdk/testing';
 import {
   failureWithRoll,
   reportHeading,
@@ -11,7 +12,7 @@ import {
 } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { act, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import type { FlowAnswer } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
@@ -34,18 +35,23 @@ import {
   renderWithProviders,
 } from './test-utils';
 
+/** A starter of the popup flow; `name` tells two starters apart. */
 function Harness({
   url,
+  name = '',
   onSuccess = () => undefined,
+  onFailure = () => undefined,
   pendingAct = null,
   settled = null,
 }: {
   url: string;
+  name?: string;
   onSuccess?: (answer: FlowAnswer) => void;
+  onFailure?: (notice: OAuthNotice) => void;
   pendingAct?: PendingAct | null;
   settled?: OAuthNotice | null;
 }): React.ReactNode {
-  const oauth = useOAuthPopup({ onSuccess, settled });
+  const oauth = useOAuthPopup({ onSuccess, onFailure, settled });
   return (
     <div>
       <button
@@ -53,13 +59,13 @@ function Harness({
           oauth.start(url, pendingAct);
         }}
       >
-        start
+        {`start${name}`}
       </button>
       <button onClick={oauth.clearNotice}>dismiss</button>
-      <div data-testid="notice">
+      <div data-testid={`notice${name}`}>
         {oauth.notice ? `${oauth.notice.kind}:${oauth.notice.message}` : ''}
       </div>
-      <div data-testid="pending">{String(oauth.pending)}</div>
+      <div data-testid={`pending${name}`}>{String(oauth.pending)}</div>
     </div>
   );
 }
@@ -410,19 +416,153 @@ describe('useOAuthPopup — popup lifecycle', () => {
     expect(completeOAuth).not.toHaveBeenCalled();
     expect(screen.getByTestId('notice').textContent).toBe('cancelled:Sign-in cancelled.');
   });
+});
 
-  it('removes the message listener on unmount', () => {
+const success = {
+  kind: 'success',
+  connection_id: 'c1',
+  return_url: '/x',
+  ask_held: null,
+  ask_closed: null,
+};
+
+describe('useOAuthPopup — a flow outlives the component that started it', () => {
+  it('completes once and closes its popup where its starter unmounted before the callback', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const removeSpy = vi.spyOn(window, 'removeEventListener');
-    const { unmount } = renderWithProviders(<Harness url="https://provider/auth" />, {
+    const completeOAuth = vi.fn().mockResolvedValue(success);
+    const onSuccess = vi.fn();
+    const { unmount } = renderWithProviders(
+      <Harness url="https://provider/auth" onSuccess={onSuccess} />,
+      { client: makeClient({ completeOAuth }) },
+    );
+
+    fireEvent.click(screen.getByText('start'));
+    unmount();
+    postMessageFrom(popup, goodMessage);
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledWith({
+        connectionId: 'c1',
+        askHeld: null,
+        askClosed: null,
+      });
+    });
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(popup.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands a completion that fails after its starter unmounted to onFailure', async () => {
+    const popup = makeFakePopup();
+    stubOpen(popup);
+    const completed = deferred<unknown>();
+    const onFailure = vi.fn();
+    const { unmount } = renderWithProviders(
+      <Harness url="https://provider/auth" onFailure={onFailure} />,
+      { client: makeClient({ completeOAuth: vi.fn().mockReturnValue(completed.promise) }) },
+    );
+
+    fireEvent.click(screen.getByText('start'));
+    postMessageFrom(popup, goodMessage);
+    unmount();
+    await act(async () => {
+      completed.resolve({ kind: 'failed', reason: 'denied' });
+      await completed.promise;
+    });
+
+    expect(onFailure).toHaveBeenCalledWith({ kind: 'failed', message: 'denied' });
+  });
+
+  it('hands a popup closed after its starter unmounted to onFailure as cancelled', () => {
+    vi.useFakeTimers();
+    const popup = makeFakePopup();
+    stubOpen(popup);
+    const onFailure = vi.fn();
+    const { unmount } = renderWithProviders(
+      <Harness url="https://provider/auth" onFailure={onFailure} />,
+      { client: makeClient({ completeOAuth: vi.fn() }) },
+    );
+
+    fireEvent.click(screen.getByText('start'));
+    unmount();
+    popup.closed = true;
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(onFailure).toHaveBeenCalledWith({ kind: 'cancelled', message: 'Sign-in cancelled.' });
+  });
+
+  it('hands the notice of an authorize URL it refuses to onFailure', () => {
+    const onFailure = vi.fn();
+    renderWithProviders(<Harness url="javascript:alert(1)" onFailure={onFailure} />, {
       client: makeClient({ completeOAuth: vi.fn() }),
     });
 
     fireEvent.click(screen.getByText('start'));
-    unmount();
 
-    expect(removeSpy).toHaveBeenCalledWith('message', expect.any(Function));
+    expect(onFailure).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error' }));
+  });
+});
+
+describe('useOAuthPopup — one flow per window', () => {
+  /** Two starters, A and B, of the window's one named popup. */
+  function renderTwoStarters(
+    completeOAuth: Mock,
+    a: { onSuccess?: (answer: FlowAnswer) => void; onFailure?: (notice: OAuthNotice) => void },
+    b: { onSuccess?: (answer: FlowAnswer) => void },
+  ): FakePopup {
+    const popup = makeFakePopup();
+    stubOpen(popup);
+    renderWithProviders(
+      <>
+        <Harness url="https://provider/a" name="A" {...a} />
+        <Harness url="https://provider/b" name="B" {...b} />
+      </>,
+      { client: makeClient({ completeOAuth }) },
+    );
+    return popup;
+  }
+
+  it("ends the live flow as cancelled when another starts, and completes the popup's callback once, for the new flow", async () => {
+    const completeOAuth = vi.fn().mockResolvedValue(success);
+    const a = { onSuccess: vi.fn(), onFailure: vi.fn() };
+    const b = { onSuccess: vi.fn() };
+    const popup = renderTwoStarters(completeOAuth, a, b);
+
+    fireEvent.click(screen.getByText('startA'));
+    fireEvent.click(screen.getByText('startB'));
+
+    expect(screen.getByTestId('noticeA').textContent).toBe('cancelled:Sign-in cancelled.');
+    expect(screen.getByTestId('pendingA').textContent).toBe('false');
+    expect(screen.getByTestId('pendingB').textContent).toBe('true');
+    expect(a.onFailure).toHaveBeenCalledWith({ kind: 'cancelled', message: 'Sign-in cancelled.' });
+
+    postMessageFrom(popup, goodMessage);
+    await waitFor(() => {
+      expect(b.onSuccess).toHaveBeenCalledTimes(1);
+    });
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(a.onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('leaves a completion already running to settle its own flow, and the popup to the new one', async () => {
+    const completed = deferred<unknown>();
+    const a = { onSuccess: vi.fn(), onFailure: vi.fn() };
+    const popup = renderTwoStarters(vi.fn().mockReturnValueOnce(completed.promise), a, {});
+
+    fireEvent.click(screen.getByText('startA'));
+    postMessageFrom(popup, goodMessage);
+    fireEvent.click(screen.getByText('startB'));
+    await act(async () => {
+      completed.resolve(success);
+      await completed.promise;
+    });
+
+    expect(a.onSuccess).toHaveBeenCalledTimes(1);
+    expect(a.onFailure).not.toHaveBeenCalled();
+    expect(popup.close).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pendingB').textContent).toBe('true');
   });
 });
 

@@ -181,7 +181,7 @@ export interface OAuthPopupWatch {
  * (a message is trusted only when its origin is our own, its source is this popup, and
  * its type is the fixed discriminator — any failure is ignored), or `onClosed` when the
  * popup closes with no message. Fires at most once. Returns the teardown that removes
- * the listener and clears the poll (also safe to call on unmount).
+ * the listener and clears the poll.
  */
 export function watchOAuthPopup(
   popup: Window,

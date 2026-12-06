@@ -112,6 +112,7 @@ export function ConnectBody({
   finishing = false,
   settled = null,
   onConnected,
+  onNotConnected,
   onCancel,
 }: {
   readonly subject: ConnectSubject;
@@ -127,9 +128,11 @@ export function ConnectBody({
    */
   readonly settled?: OAuthNotice | null;
   readonly onConnected: (answer: FlowAnswer) => void;
+  /** A sign-in that ended without a connection, whatever became of this body. */
+  readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onCancel: () => void;
 }): ReactNode {
-  const flow = useConnectFlow(subject, ask, onConnected, pendingAct, settled);
+  const flow = useConnectFlow(subject, ask, onConnected, onNotConnected, pendingAct, settled);
   const { connector } = subject;
   const reconnecting = subject.mode === 'reconnect';
   const pending = flow.pending || finishing;

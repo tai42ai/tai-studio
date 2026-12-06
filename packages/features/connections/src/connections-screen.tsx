@@ -143,6 +143,8 @@ export function ConnectionsScreen({
           ends={{
             share: dialogs.endOfDialogAct(dialog, ends.share),
             disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
+            signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
+            install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
           }}
           onConnected={onConnected}
           onClose={() => {

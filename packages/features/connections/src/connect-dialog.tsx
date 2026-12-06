@@ -32,6 +32,7 @@ export function ConnectDialog({
   ask,
   settled,
   onConnected,
+  onNotConnected,
   onClose,
 }: {
   readonly subject: ConnectSubject;
@@ -39,6 +40,8 @@ export function ConnectDialog({
   /** The outcome of the subject's sign-in that settled before the dialog opened. */
   readonly settled: OAuthNotice | null;
   readonly onConnected: (answer: FlowAnswer) => void;
+  /** A sign-in that ended without a connection, whatever became of this dialog. */
+  readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const service = subject.connector.display_name;
@@ -58,6 +61,7 @@ export function ConnectDialog({
         ask={ask}
         settled={settled}
         onConnected={onConnected}
+        onNotConnected={onNotConnected}
         onCancel={onClose}
       />
     </Dialog>

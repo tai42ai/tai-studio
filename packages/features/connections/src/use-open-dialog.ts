@@ -3,8 +3,9 @@
  * with that view. Each open is its own dialog: `key` keys its render, so an open over an
  * open dialog mounts a new one; a close names the dialog it closes, so an act that ends
  * after its dialog left leaves the dialog opened since open. A failure of an act a
- * dialog started has one seat at a time: the dialog while it is still the one open, the
- * view's once it is not — closed, replaced, or left with its view.
+ * dialog started — a refused write, a sign-in that ended without a connection — has one
+ * seat at a time: the dialog while it is still the one open, the view's once it is not —
+ * closed, replaced, or left with its view.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -17,7 +18,12 @@ export function useOpenDialog<D extends object>(): {
   readonly open: (dialog: D) => void;
   /** Close `dialog` where it is still the one open; whether it was. */
   readonly close: (dialog: D) => boolean;
-  /** The view's `end` of an act `dialog` started: its failure reaches the view only once `dialog` is not the one open. */
+  /** The view's `onFailed` of an act `dialog` started, run only once `dialog` is not the one open. */
+  readonly failureOfDialogAct: <F>(
+    dialog: D,
+    onFailed: (failure: F) => void,
+  ) => (failure: F) => void;
+  /** The view's `end` of an act `dialog` started, its failure held back as {@link failureOfDialogAct} holds it. */
   readonly endOfDialogAct: <R>(dialog: D, end: ActEnd<R>) => ActEnd<R>;
 } {
   const [opened, setOpened] = useState<{ readonly key: number; readonly dialog: D } | null>(null);
@@ -40,20 +46,26 @@ export function useOpenDialog<D extends object>(): {
     setOpened(null);
     return true;
   }, []);
+  const failureOfDialogAct = useCallback(
+    <F>(which: D, onFailed: (failure: F) => void) =>
+      (failure: F): void => {
+        if (openNow.current !== which) onFailed(failure);
+      },
+    [],
+  );
   const endOfDialogAct = useCallback(
     <R>(which: D, end: ActEnd<R>): ActEnd<R> => ({
       onDone: end.onDone,
-      onFailed: (error) => {
-        if (openNow.current !== which) end.onFailed(error);
-      },
+      onFailed: failureOfDialogAct(which, end.onFailed),
     }),
-    [],
+    [failureOfDialogAct],
   );
   return {
     dialog: opened?.dialog ?? null,
     key: opened?.key ?? 0,
     open,
     close,
+    failureOfDialogAct,
     endOfDialogAct,
   };
 }

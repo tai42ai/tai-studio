@@ -2,29 +2,31 @@
  * The line a finished act leaves on the Connections page: the view it lands on and
  * what it says, how long it stands, and how it is shown.
  */
-import { WriteFailure } from '@tai42/studio-sdk';
+import { AlertTriangleIcon, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
-import { Notice } from './notice';
+import { ConnectorRefusalNotice, Notice, readConnectorRefusal } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
-import type { ConnectionAct } from './use-connection-acts';
+import type { ViewAct } from './use-connection-acts';
 
 /**
  * A finished act's line. `at` is the view it lands on: a connection's id for its
  * detail, `null` for the list. `not-connected` is a sign-in that ended without a
- * connection, its `notice` saying how; `write-failed` an act the server refused, `error`
- * its rejected value.
+ * connection, its `notice` saying how; `consent-required` a sub-services change that
+ * needs the vendor's consent and got no sign-in link; `write-failed` an act the server
+ * refused, `error` its rejected value.
  */
 export type ActLine =
   | { readonly at: string | null; readonly kind: 'connected'; readonly text: string }
   | { readonly at: string | null; readonly kind: 'vendor-grant-live' }
   | { readonly at: string | null; readonly kind: 'not-connected'; readonly notice: OAuthNotice }
+  | { readonly at: string | null; readonly kind: 'consent-required' }
   | {
       readonly at: string | null;
       readonly kind: 'write-failed';
-      readonly scope: ConnectionAct;
+      readonly scope: ViewAct;
       readonly error: unknown;
     };
 
@@ -54,18 +56,37 @@ export function ActLineNotice({
   readonly onDismiss: () => void;
 }): ReactNode {
   if (line === null) return null;
-  if (line.kind === 'connected') {
-    return <Notice notice={{ kind: 'success', message: line.text }} onDismiss={onDismiss} />;
+  switch (line.kind) {
+    case 'connected':
+      return <Notice notice={{ kind: 'success', message: line.text }} onDismiss={onDismiss} />;
+    case 'not-connected':
+      return <Notice notice={line.notice} onDismiss={onDismiss} scope={OAUTH_WRITE} />;
+    case 'write-failed': {
+      const refusal = readConnectorRefusal(line.error);
+      return refusal !== null ? (
+        <ConnectorRefusalNotice refusal={refusal} />
+      ) : (
+        <WriteFailure error={line.error} scope={line.scope} />
+      );
+    }
+    case 'consent-required':
+      return (
+        <div role="alert" className="tai-warn-state tai-stack tai-stack-2">
+          <strong className="tai-status tai-status-warn">
+            <AlertTriangleIcon />
+            Consent required
+          </strong>
+          <p>
+            This change needs the vendor&rsquo;s consent, but no sign-in link was returned.
+            Reconnect this connection to grant it.
+          </p>
+        </div>
+      );
+    case 'vendor-grant-live':
+      return (
+        <p role="status" className="tai-status tai-status-warn" style={{ margin: 0 }}>
+          {VENDOR_GRANT_LIVE}
+        </p>
+      );
   }
-  if (line.kind === 'not-connected') {
-    return <Notice notice={line.notice} onDismiss={onDismiss} scope={OAUTH_WRITE} />;
-  }
-  if (line.kind === 'write-failed') {
-    return <WriteFailure error={line.error} scope={line.scope} />;
-  }
-  return (
-    <p role="status" className="tai-status tai-status-warn" style={{ margin: 0 }}>
-      {VENDOR_GRANT_LIVE}
-    </p>
-  );
 }

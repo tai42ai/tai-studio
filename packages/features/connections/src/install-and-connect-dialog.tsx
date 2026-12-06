@@ -26,6 +26,7 @@ import type { FlowAnswer } from './connect-outcome';
 import { BECOMES_SHARED_LINE, PRIVATE_LINE, replaceSharedLine } from './connection-text';
 import { type PendingAct, useFinishFlow } from './finish-flow';
 import { InstallStep } from './install-step';
+import type { OAuthNotice } from './oauth';
 import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
 
@@ -103,6 +104,8 @@ export function InstallAndConnectDialog({
   shared,
   onConnected,
   onShareFailed,
+  onNotConnected,
+  onInstallFailed,
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
@@ -114,6 +117,10 @@ export function InstallAndConnectDialog({
   readonly onConnected: (answer: FlowAnswer) => void;
   /** The share's refusal; this dialog shows it itself while it is open. */
   readonly onShareFailed: (error: unknown) => void;
+  /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
+  readonly onNotConnected: (notice: OAuthNotice) => void;
+  /** The install's refusal; this dialog shows it itself while it is open. */
+  readonly onInstallFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const [step, setStep] = useState<Step>({ kind: 'install' });
@@ -128,7 +135,14 @@ export function InstallAndConnectDialog({
   let body: ReactNode;
   switch (step.kind) {
     case 'install':
-      body = <InstallStep listing={listing} onReady={onReady} onClose={onClose} />;
+      body = (
+        <InstallStep
+          listing={listing}
+          onReady={onReady}
+          onFailed={onInstallFailed}
+          onClose={onClose}
+        />
+      );
       break;
     case 'who':
       body = (
@@ -159,6 +173,7 @@ export function InstallAndConnectDialog({
             onConnected={(answer) => {
               finishing.finish(answer, pendingAct);
             }}
+            onNotConnected={onNotConnected}
             onCancel={onClose}
           />
         </>

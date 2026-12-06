@@ -10,7 +10,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_MESSAGE_TYPE, OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
@@ -20,6 +20,8 @@ import {
   installReceipt,
   listing,
   listingDetail,
+  makeFakePopup,
+  postMessageFrom,
   searchPage,
 } from './test-utils';
 import { renderPage, theirs } from './test-utils-page';
@@ -335,6 +337,74 @@ describe('install and connect', () => {
     const heading = screen.getByRole('heading', { name: 'Connections' });
     expect(heading.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+  });
+
+  it('whose Connect step sign-in completes after its Cancel leaves its line on the list, and no dialog', async () => {
+    const popup = makeFakePopup();
+    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn);
+    renderInstallScene({
+      listConnectors: vi
+        .fn()
+        .mockResolvedValueOnce(connectorsAnswer([]))
+        .mockResolvedValue(
+          connectorsAnswer([connector({ id: 'acme_mail', display_name: 'Acme Mail' })]),
+        ),
+      startConnect: vi
+        .fn()
+        .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f' }),
+      completeOAuth,
+    });
+    const dialog = await installMail();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Continue to Acme Mail' }));
+    await waitFor(() => {
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    postMessageFrom(popup, {
+      type: OAUTH_MESSAGE_TYPE,
+      code: 'cd',
+      state: 'st',
+      error: null,
+      iss: null,
+    });
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("whose install the server refused after its Cancel stands under the list's header", async () => {
+    const install = deferred<unknown>();
+    renderInstallScene({ installMarketplacePlugin: vi.fn().mockReturnValue(install.promise) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Install and connect Acme Mail' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await act(async () => {
+      install.reject(new Error('install refused'));
+      await install.promise.catch(() => undefined);
+    });
+    const failure = await screen.findByText(/install refused/);
+    const heading = screen.getByRole('heading', { name: 'Connections' });
+    expect(heading.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
+  it('whose install the server refused while it is open shows the failure in the dialog alone', async () => {
+    renderInstallScene({
+      installMarketplacePlugin: vi.fn().mockRejectedValue(new Error('install refused')),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Install and connect Acme Mail' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
+    expect(await within(dialog).findByText(/install refused/)).toBeInTheDocument();
+    expect(screen.getAllByText(/install refused/)).toHaveLength(1);
   });
 
   it("shows the kept record's state badge and its text over its Reconnect step", async () => {

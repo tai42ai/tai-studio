@@ -38,6 +38,7 @@ function open(subject: ConnectSubject, client = makeClient({}), ask: string | nu
       ask={ask}
       settled={null}
       onConnected={onConnected}
+      onNotConnected={vi.fn()}
       onClose={onClose}
     />,
     { client, projection: fullProjection() },

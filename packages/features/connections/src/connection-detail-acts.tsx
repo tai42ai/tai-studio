@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { ConnectDialog } from './connect-dialog';
 import { outcomeLine } from './connect-outcome';
 import { DisconnectDialog } from './connection-dialogs';
+import type { OAuthNotice } from './oauth';
 import type { ActEnd } from './use-connection-acts';
 import { useOpenDialog } from './use-open-dialog';
 
@@ -18,6 +19,7 @@ export function ConnectionDetailActs({
   connector,
   service,
   onLine,
+  onNotConnected,
   disconnected,
 }: {
   readonly connection: ConnectionView;
@@ -25,6 +27,8 @@ export function ConnectionDetailActs({
   readonly service: string;
   /** The line a finished reconnect leaves. */
   readonly onLine: (line: string) => void;
+  /** A reconnect's sign-in that ended without a connection. */
+  readonly onNotConnected: (notice: OAuthNotice) => void;
   /** How this record's disconnect ended. */
   readonly disconnected: ActEnd<DisconnectResult>;
 }): ReactNode {
@@ -62,6 +66,7 @@ export function ConnectionDetailActs({
             dialogs.close(dialog);
             onLine(outcomeLine(answer, false));
           }}
+          onNotConnected={dialogs.failureOfDialogAct(dialog, onNotConnected)}
           onClose={() => {
             dialogs.close(dialog);
           }}

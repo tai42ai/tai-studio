@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
+import { OAUTH_MESSAGE_TYPE } from './oauth';
 import {
   connection,
   connectionsAnswer,
@@ -18,6 +19,7 @@ import {
   fullProjection,
   makeClient,
   makeFakePopup,
+  postMessageFrom,
   renderWithProviders,
 } from './test-utils';
 import { renderRoutedPage } from './test-utils-page';
@@ -74,8 +76,55 @@ async function onFirstAfterOther(overrides: Parameters<typeof makeClient>[0]) {
   const visitList = (): void => {
     routed.visit({});
   };
-  return { search: routed.search, visitOther, visitList };
+  const visitFirst = async (): Promise<void> => {
+    routed.visit({ connection: 'conn-1' });
+    await screen.findByRole('heading', { name: 'Acme Files', hidden: true });
+  };
+  return { search: routed.search, visitOther, visitList, visitFirst };
 }
+
+/** Whether `later` comes after `earlier` in the document. */
+function follows(earlier: HTMLElement, later: HTMLElement): boolean {
+  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
+
+/** Whether `notice` stands in the detail's lines seat: above the sub-services card, in no dialog. */
+function inLinesSeat(notice: HTMLElement): boolean {
+  const card = screen.getByRole('group', { name: 'Sub-services', hidden: true });
+  return follows(notice, card) && notice.closest('[role="dialog"]') === null;
+}
+
+const consentLink = {
+  connection_id: 'conn-1',
+  enabled_sub_services: ['read', 'write'],
+  consent_required: true,
+  flow_id: 'f1',
+  authorize_url: 'https://login.acme.example/consent',
+};
+
+const noConsentLink = {
+  connection_id: 'conn-1',
+  enabled_sub_services: ['read'],
+  consent_required: true,
+  flow_id: null,
+  authorize_url: null,
+};
+
+const signedIn = {
+  kind: 'success',
+  connection_id: 'conn-1',
+  return_url: '/',
+  ask_held: null,
+  ask_closed: null,
+};
+
+const callback = {
+  type: OAUTH_MESSAGE_TYPE,
+  code: 'the-code',
+  state: 'the-state',
+  error: null,
+  iss: null,
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -125,7 +174,9 @@ describe('the connection detail', () => {
     });
     renderDetail({ getConnection: vi.fn().mockResolvedValue(connection()), setSubServices });
     fireEvent.click(await screen.findByRole('button', { name: 'Save sub-services' }));
-    expect(await screen.findByText('Consent required')).toBeInTheDocument();
+    const warning = await screen.findByRole('alert');
+    expect(within(warning).getByText('Consent required')).toBeInTheDocument();
+    expect(inLinesSeat(warning)).toBe(true);
   });
 
   it('opens the reconnect dialog over the record', async () => {
@@ -284,23 +335,9 @@ describe('the connection detail', () => {
 
     it("and goes through while another record's detail is open leaves the person on that detail", async () => {
       const done = deferred<unknown>();
-      const other = connection({ connection_id: 'conn-2', connector_id: 'other' });
-      const { visit, search } = renderRoutedPage(
-        {
-          listConnectors: vi
-            .fn()
-            .mockResolvedValue(
-              connectorsAnswer([connector(), connector({ id: 'other', display_name: 'Other' })]),
-            ),
-          listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), other])),
-          getConnection: vi.fn((id: string) =>
-            Promise.resolve(id === 'conn-2' ? other : connection()),
-          ),
-          disconnect: vi.fn().mockReturnValue(done.promise),
-        },
-        { connection: 'conn-1' },
-      );
-      await screen.findByRole('heading', { name: 'Acme Files' });
+      const { search, visitOther, visitList } = await onFirstAfterOther({
+        disconnect: vi.fn().mockReturnValue(done.promise),
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
       const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
@@ -308,9 +345,8 @@ describe('the connection detail', () => {
       await waitFor(() => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
-      visit({});
-      visit({ connection: 'conn-2' });
-      await screen.findByRole('heading', { name: 'Other' });
+      visitList();
+      await visitOther();
       await act(async () => {
         done.resolve({
           connection_id: 'conn-1',
@@ -456,6 +492,173 @@ describe('the connection detail', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
     expect(await within(dialog).findByText(/disconnect refused/)).toBeInTheDocument();
     expect(screen.getAllByText(/disconnect refused/)).toHaveLength(1);
+  });
+
+  describe("the sub-services card's endings", () => {
+    it('shows a save refused while the detail is open in the lines seat alone', async () => {
+      renderDetail({
+        getConnection: vi.fn().mockResolvedValue(connection()),
+        setSubServices: vi.fn().mockRejectedValue(new Error('save refused')),
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Save sub-services' }));
+      const failure = await screen.findByText(/save refused/);
+      expect(screen.getAllByText(/save refused/)).toHaveLength(1);
+      expect(inLinesSeat(failure)).toBe(true);
+    });
+
+    it('holds its Save while the save runs', async () => {
+      renderDetail({
+        getConnection: vi.fn().mockResolvedValue(connection()),
+        setSubServices: vi.fn().mockReturnValue(new Promise(() => undefined)),
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Save sub-services' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Save sub-services/ })).toBeDisabled();
+      });
+    });
+
+    it('shows a save refused after the detail was left in the lines seat on return, nothing under the card', async () => {
+      const done = deferred<unknown>();
+      const { visitList, visitFirst } = await onFirstAfterOther({
+        setSubServices: vi.fn().mockReturnValue(done.promise),
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save sub-services' }));
+      visitList();
+      await act(async () => {
+        done.reject(new Error('save refused'));
+        await done.promise.catch(() => undefined);
+      });
+      await visitFirst();
+      const failure = await screen.findByText(/save refused/);
+      expect(screen.getAllByText(/save refused/)).toHaveLength(1);
+      expect(inLinesSeat(failure)).toBe(true);
+    });
+
+    it('shows a consent needed with no sign-in link, answered after the detail was left, in the lines seat on return', async () => {
+      const done = deferred<unknown>();
+      const { visitList, visitFirst } = await onFirstAfterOther({
+        setSubServices: vi.fn().mockReturnValue(done.promise),
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save sub-services' }));
+      visitList();
+      await act(async () => {
+        done.resolve(noConsentLink);
+        await done.promise;
+      });
+      await visitFirst();
+      const warning = await screen.findByRole('alert');
+      expect(within(warning).getByText('Consent required')).toBeInTheDocument();
+      expect(screen.getAllByText('Consent required')).toHaveLength(1);
+      expect(inLinesSeat(warning)).toBe(true);
+    });
+
+    it('completes a consent sign-in whose detail was left when its popup answers, its line on the record on return', async () => {
+      const popup = makeFakePopup();
+      const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      const completeOAuth = vi.fn().mockResolvedValue(signedIn);
+      const { visitList, visitFirst } = await onFirstAfterOther({
+        setSubServices: vi.fn().mockResolvedValue(consentLink),
+        completeOAuth,
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Write' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save sub-services' }));
+      await waitFor(() => {
+        expect(opened).toHaveBeenCalledTimes(1);
+      });
+      visitList();
+      postMessageFrom(popup, callback);
+      await waitFor(() => {
+        expect(popup.close).toHaveBeenCalledTimes(1);
+      });
+      expect(completeOAuth).toHaveBeenCalledTimes(1);
+      await visitFirst();
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    });
+
+    it('leaves the notice of a consent sign-in that fails after its detail was left on the record', async () => {
+      const popup = makeFakePopup();
+      const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      const completed = deferred<unknown>();
+      const { visitList, visitFirst } = await onFirstAfterOther({
+        setSubServices: vi.fn().mockResolvedValue(consentLink),
+        completeOAuth: vi.fn().mockReturnValue(completed.promise),
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save sub-services' }));
+      await waitFor(() => {
+        expect(opened).toHaveBeenCalledTimes(1);
+      });
+      postMessageFrom(popup, callback);
+      visitList();
+      await act(async () => {
+        completed.resolve({ kind: 'failed', reason: 'denied' });
+        await completed.promise;
+      });
+      expect(screen.queryByText('denied')).not.toBeInTheDocument();
+      await visitFirst();
+      const notice = await screen.findByText('denied');
+      expect(inLinesSeat(notice)).toBe(true);
+    });
+
+    it("ends its sign-in as cancelled when a Reconnect's sign-in starts, the popup's callback completing once", async () => {
+      const popup = makeFakePopup();
+      const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      const completeOAuth = vi.fn().mockResolvedValue(signedIn);
+      renderDetail({
+        getConnection: vi.fn().mockResolvedValue(connection()),
+        setSubServices: vi.fn().mockResolvedValue(consentLink),
+        reconnect: vi
+          .fn()
+          .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
+        completeOAuth,
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Save sub-services' }));
+      await waitFor(() => {
+        expect(opened).toHaveBeenCalledTimes(1);
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+      const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+      await waitFor(() => {
+        expect(opened).toHaveBeenCalledTimes(2);
+      });
+      const cancelled = await screen.findByText('Sign-in cancelled.');
+      expect(inLinesSeat(cancelled)).toBe(true);
+      expect(
+        screen.getByRole('button', { name: 'Save sub-services', hidden: true }),
+      ).not.toBeDisabled();
+      postMessageFrom(popup, callback);
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(completeOAuth).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('completes a Reconnect sign-in cancelled with its popup open when its popup answers, its line on the detail', async () => {
+    const popup = makeFakePopup();
+    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn);
+    renderDetail({
+      getConnection: vi.fn().mockResolvedValue(connection()),
+      reconnect: vi
+        .fn()
+        .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
+      completeOAuth,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+    await waitFor(() => {
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    postMessageFrom(popup, callback);
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(popup.close).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it("offers no act on another's shared connection", async () => {

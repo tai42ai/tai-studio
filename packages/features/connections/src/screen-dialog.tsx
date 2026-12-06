@@ -17,7 +17,7 @@ import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
 import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
-import type { ActEnd } from './use-connection-acts';
+import type { ActEnd, ActFailure } from './use-connection-acts';
 
 export type ScreenDialog =
   | {
@@ -52,6 +52,8 @@ export function ScreenDialogView({
   readonly ends: {
     readonly share: ActEnd<void>;
     readonly disconnect: ActEnd<DisconnectResult>;
+    readonly signIn: ActFailure<OAuthNotice>;
+    readonly install: ActFailure<unknown>;
   };
   /** A finished connect's answer, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
@@ -69,6 +71,7 @@ export function ScreenDialogView({
             onClose();
             onConnected(answer, dialog.ask);
           }}
+          onNotConnected={ends.signIn.onFailed}
           onClose={onClose}
         />
       );
@@ -83,6 +86,8 @@ export function ScreenDialogView({
             onConnected(answer, null);
           }}
           onShareFailed={ends.share.onFailed}
+          onNotConnected={ends.signIn.onFailed}
+          onInstallFailed={ends.install.onFailed}
           onClose={onClose}
         />
       );

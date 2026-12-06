@@ -196,11 +196,14 @@ function ConnectorWait({
 export function InstallStep({
   listing,
   onReady,
+  onFailed,
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
   /** The installed listing's connector, once this Studio lists it. */
   readonly onReady: (connector: ConnectorView) => void;
+  /** The install's refusal, whatever became of this step; the step shows it itself while mounted. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -235,6 +238,7 @@ export function InstallStep({
           setInstalled(result);
           void queryClient.invalidateQueries();
         }}
+        onFailed={onFailed}
         onDismiss={onClose}
       />
     );
