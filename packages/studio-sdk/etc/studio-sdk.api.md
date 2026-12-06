@@ -2097,6 +2097,9 @@ export interface OwnIdentity {
 }
 
 // @public
+export function ownsRecord(state: CapabilityState, owner: string): boolean;
+
+// @public
 export function Page(input: PageLayoutProps): ReactElement;
 
 // @public (undocumented)
@@ -2299,6 +2302,21 @@ export const PRINCIPALS_REFUSED_NOTE = "This session cannot list people, so type
 
 // @public
 export const principalsKey: readonly ["principals"];
+
+// @public
+export function principalsQuery(api: ApiClient): {
+    queryKey: readonly ["principals"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        created_at: string;
+        created_by: string | null;
+        disabled: boolean;
+        display_name: string;
+        kind: "human" | "service" | "deployment";
+        user_id: string;
+    }[]>;
+};
 
 // @public
 export function ProgressBar(input: ProgressBarProps): ReactNode;
@@ -2944,8 +2962,6 @@ export function ShareDialog(input: ShareDialogProps): ReactNode;
 
 // @public (undocumented)
 export interface ShareDialogProps {
-    readonly failure: unknown;
-    readonly isPending: boolean;
     readonly lead?: string;
     readonly name: string;
     // (undocumented)
@@ -2957,6 +2973,14 @@ export interface ShareDialogProps {
     // (undocumented)
     readonly principals: PrincipalListQuery;
     readonly sharedWith: readonly string[] | '*' | null;
+    readonly shareWrite: ShareWriteState;
+    readonly unshareWrite: ShareWriteState;
+}
+
+// @public
+export interface ShareWriteState {
+    readonly failure: unknown;
+    readonly isPending: boolean;
 }
 
 // @public
@@ -3118,6 +3142,17 @@ export interface StoragePresenceQueryLike {
     // (undocumented)
     readonly refetch: () => unknown;
 }
+
+// @public
+export const storedFileIdsKey: readonly ["storage", "resources"];
+
+// @public
+export function storedFileIdsQuery(api: ApiClient): {
+    queryKey: readonly ["storage", "resources"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<string[]>;
+};
 
 // @public
 export type StreamInteraction = Interaction & {

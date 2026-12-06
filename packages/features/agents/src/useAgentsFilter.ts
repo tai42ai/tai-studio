@@ -32,8 +32,6 @@ export interface AgentsFilter {
   readonly containerRef: RefObject<HTMLDivElement | null>;
   /** Whether an entry passes the kind and visibility filters. */
   readonly matchesSelects: (entry: AgentEntry) => boolean;
-  /** Any filter is set: the kind, the visibility, the search or a tag. */
-  readonly active: boolean;
   readonly setKind: (kind: string | undefined) => void;
   readonly setVisibility: (visibility: RouteSearch<'agents'>['visibility']) => void;
   /** Clear every filter. */
@@ -74,16 +72,10 @@ export function useAgentsFilter(
       (visibility === undefined || entry.agent.visibility === visibility),
     [kind, visibility],
   );
-  const active =
-    kind !== undefined ||
-    visibility !== undefined ||
-    committedQuery !== '' ||
-    selectedTags.length > 0;
 
   return {
     containerRef,
     matchesSelects,
-    active,
     setKind: (next) => {
       navigate('agents', { ...search, kind: next });
     },

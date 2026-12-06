@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -59,5 +63,27 @@ describe('SectionedFormPage navigation', () => {
     expect(scroll).toHaveBeenCalledWith({ block: 'start' });
     expect(tools).toHaveFocus();
     expect(window.location.href).toBe(before);
+  });
+
+  it("offsets the scroll to each section of the page's form", () => {
+    const sheet = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), 'components.css'),
+      'utf8',
+    );
+    const selectors = [...sheet.matchAll(/([^{}]+)\{[^}]*scroll-margin-top:[^}]*\}/g)]
+      .map((match) => match[1]?.trim() ?? '')
+      .filter((selector) => selector.includes('.tai-form-page-body'));
+    expect(selectors).toHaveLength(1);
+    render(
+      <SectionedFormPage sections={SECTIONS} navLabel="Agent sections">
+        <form aria-label="Agent">
+          <section id="identity">one</section>
+          <section id="tools">two</section>
+        </form>
+      </SectionedFormPage>,
+    );
+    for (const id of ['identity', 'tools']) {
+      expect(document.getElementById(id)?.matches(selectors[0] ?? '')).toBe(true);
+    }
   });
 });

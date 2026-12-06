@@ -33,6 +33,11 @@ function kindOptions(kinds: readonly AgentKind[], stored: string) {
   return options;
 }
 
+/** Whether the section draws the kind's select: a failed kinds read is drawn in its place. */
+export function showsKindControl(kinds: { readonly isError: boolean }): boolean {
+  return !kinds.isError;
+}
+
 function KindField({
   kind,
   onKindChange,
@@ -40,7 +45,7 @@ function KindField({
   disabled,
 }: Pick<AgentIdentitySectionProps, 'kind' | 'onKindChange' | 'kindError' | 'disabled'>): ReactNode {
   const kinds = useAgentKinds();
-  if (kinds.isError) {
+  if (!showsKindControl(kinds)) {
     return (
       <ErrorState
         message={`Agent kinds could not be loaded: ${errorMessage(kinds.error)}`}
@@ -51,7 +56,7 @@ function KindField({
   return (
     <Field label="Kind" error={kindError}>
       <Select
-        value={kind === '' ? undefined : kind}
+        value={kinds.isPending || kind === '' ? undefined : kind}
         placeholder={kinds.isPending ? 'Loading kinds…' : 'Select a kind'}
         disabled={disabled || kinds.isPending}
         onValueChange={onKindChange}

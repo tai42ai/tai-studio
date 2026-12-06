@@ -1,20 +1,21 @@
 /**
  * The Agents screen against the LIVE boot skeleton: the explorer, the agent editor, the
  * share dialog and the delete. The lean boot installs no agent kind, so the kinds, the
- * served templates and the template writes are answered through `page.route`; the
- * deployment's defaults (`GET /api/agent-defaults`) and the sandbox's ceiling are the
- * live server's own, so the editor's prefill is read against the route's answer.
+ * served templates and the template writes are answered through `page.route`, and the
+ * session is the live one as a key of the templates' owner; the deployment's defaults
+ * (`GET /api/agent-defaults`) and the sandbox's ceiling are the live server's own, so the
+ * editor's prefill is read against the route's answer.
  *
- * Legs: the explorer's cards with their kind, version and sharing, and its kind filter
+ * Legs: the explorer's rows with their kind, version and sharing, and its kind filter
  * with "Clear filters"; the editor's sections in order, the *Instructions* prefill equal
- * to the route's `instructions`, the save of a new agent and its conflict with Reload;
+ * to the route's `instructions`, the save of a new agent and its taken name under Name;
  * the share dialog's share with everyone; the delete's refusal with open sessions.
  */
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { API_KEY, seedCredential } from './helpers';
-import { stubRead } from './session-stubs';
+import { stubRead, stubSession } from './session-stubs';
 
 needs();
 
@@ -100,8 +101,18 @@ async function stubWrite(
   );
 }
 
+/** The session as a key of `alice`, the owner of every served template. */
+function ownerKeySession() {
+  return {
+    access_control_enabled: true,
+    owner_user_id: 'alice',
+    principal: { user_id: 'alice', display_name: 'alice', kind: 'human' },
+  };
+}
+
 async function stubAgentsScreen(page: Page): Promise<void> {
   await seedCredential(page);
+  await stubSession(page, ownerKeySession);
   await stubRead(page, '/api/agents', { data: { items: TEMPLATES, total: TEMPLATES.length } });
   await stubRead(page, '/api/agent-kinds', { data: { items: KINDS, total: KINDS.length } });
   await stubRead(page, '/api/agents/status-digest', { data: TEMPLATE_VIEW });
@@ -136,9 +147,13 @@ test('the explorer lists each agent with its kind, version and sharing, and filt
   await page.goto('/agents');
   await expect(agentCell(page, 'status-digest')).toBeVisible();
   await expect(agentCell(page, 'alert-relay')).toBeVisible();
-  await expect(page.getByRole('row', { name: /status-digest/ })).toContainText('Private');
-  await expect(page.getByRole('row', { name: /alert-relay/ })).toContainText('Shared');
-  await expect(page.getByRole('row', { name: /status-digest/ })).toContainText('v3');
+  const digest = page.getByRole('row', { name: /status-digest/ });
+  const relay = page.getByRole('row', { name: /alert-relay/ });
+  await expect(digest).toContainText('echo');
+  await expect(digest).toContainText('v3');
+  await expect(digest).toContainText('Private');
+  await expect(relay).toContainText('relay');
+  await expect(relay).toContainText('Shared');
 
   const filters = page.getByRole('group', { name: 'Filter agents' });
   await filters.getByRole('combobox', { name: 'Kind' }).click();
@@ -173,7 +188,7 @@ test("the new agent's editor draws every section and prefills the route's defaul
   await expect(page.getByRole('textbox', { name: 'Image' })).toBeVisible();
 });
 
-test('a new agent saves as v1 and opens its page; a conflict shows the server text with Reload', async ({
+test('a new agent saves as v1 and opens its page; a taken name shows the server text under Name', async ({
   page,
 }) => {
   await stubAgentsScreen(page);
@@ -198,10 +213,10 @@ test('a new agent saves as v1 and opens its page; a conflict shows the server te
   await page.getByRole('option', { name: 'echo — Answers each turn with its input.' }).click();
   await page.getByRole('button', { name: 'Save as v1' }).click();
 
-  const alert = page.getByRole('alert').filter({ hasText: 'agent status-digest already exists' });
-  await expect(alert).toBeVisible();
-  await alert.getByRole('button', { name: 'Reload' }).click();
-  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(
+    'agent status-digest already exists',
+  );
+  await expect(page.getByRole('button', { name: 'Reload' })).toHaveCount(0);
 
   conflict = false;
   await page.getByRole('button', { name: 'Save as v1' }).click();

@@ -123,6 +123,20 @@ describe('AgentsPage kind and visibility filters', () => {
     expect(await findAgentNames()).toEqual(['writer']);
   });
 
+  it("shows the kind select's loading placeholder while the kinds load", async () => {
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listAgents: listOf(agent({ name: 'writer' })),
+        listAgentKinds: () => new Promise(() => undefined),
+      }),
+    );
+    const filters = await screen.findByRole('group', { name: 'Filter agents' });
+    expect(within(filters).getByRole('combobox', { name: 'Kind' })).toHaveTextContent(
+      'Loading kinds…',
+    );
+  });
+
   it('offers the installed kinds, and a pick writes ?kind= keeping the other filters', async () => {
     const user = userEvent.setup();
     const { navigate } = renderWithProviders(<AgentsPage search={{ q: 'r' }} />, selectsClient());

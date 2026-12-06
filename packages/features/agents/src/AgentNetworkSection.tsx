@@ -48,28 +48,51 @@ export function networkOptions(ceiling: AgentNetworkTier, stored: AgentNetworkTi
   return options;
 }
 
+/** The deployment ceiling as the section reads it. */
+export type NetworkCeiling =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly ceiling: AgentNetworkTier }
+  | { readonly status: 'failed'; readonly message: string; readonly retry?: () => void };
+
+/** The deployment ceiling from `GET /api/sandbox`; a ceiling that is no tier is a failed read. */
+export function useNetworkCeiling(): NetworkCeiling {
+  const sandbox = useSandbox();
+  if (sandbox.isError) {
+    return {
+      status: 'failed',
+      message: `The deployment ceiling could not be read: ${errorMessage(sandbox.error)}`,
+      retry: () => void sandbox.refetch(),
+    };
+  }
+  const ceiling = sandbox.data?.policy.egress;
+  if (ceiling === undefined) return { status: 'loading' };
+  if (!isTier(ceiling)) {
+    return {
+      status: 'failed',
+      message: `The deployment ceiling ${ceiling} is not a network tier.`,
+    };
+  }
+  return { status: 'ready', ceiling };
+}
+
+/** Whether the section draws the network select: a failed ceiling read is drawn in its place. */
+export function showsNetworkControl(
+  ceiling: NetworkCeiling,
+): ceiling is Exclude<NetworkCeiling, { readonly status: 'failed' }> {
+  return ceiling.status !== 'failed';
+}
+
 export function AgentNetworkSection({
   network,
   onChange,
   error,
   disabled,
 }: AgentNetworkSectionProps): ReactNode {
-  const sandbox = useSandbox();
-  if (sandbox.isError) {
+  const read = useNetworkCeiling();
+  if (!showsNetworkControl(read)) {
     return (
       <EditorSection id="agent-network" title="Network">
-        <ErrorState
-          message={`The deployment ceiling could not be read: ${errorMessage(sandbox.error)}`}
-          onRetry={() => void sandbox.refetch()}
-        />
-      </EditorSection>
-    );
-  }
-  const ceiling = sandbox.data?.policy.egress;
-  if (ceiling !== undefined && !isTier(ceiling)) {
-    return (
-      <EditorSection id="agent-network" title="Network">
-        <ErrorState message={`The deployment ceiling ${ceiling} is not a network tier.`} />
+        <ErrorState message={read.message} onRetry={read.retry} />
       </EditorSection>
     );
   }
@@ -77,17 +100,16 @@ export function AgentNetworkSection({
     <EditorSection id="agent-network" title="Network">
       <Field label="Network" description={NETWORK_NOT_SET_LINE} error={error}>
         <Select
-          value={network ?? NOT_SET}
-          disabled={disabled || ceiling === undefined}
+          // A fresh select once the ceiling is read: a value set under a mounted select before
+          // its options mount is reported back as an empty choice.
+          key={read.status}
+          value={read.status === 'ready' ? (network ?? NOT_SET) : undefined}
+          disabled={disabled || read.status === 'loading'}
           placeholder="Loading the deployment ceiling…"
           onValueChange={(next) => {
             onChange(isTier(next) ? next : null);
           }}
-          options={
-            ceiling === undefined
-              ? [{ value: NOT_SET, label: 'Not set' }]
-              : networkOptions(ceiling, network)
-          }
+          options={read.status === 'ready' ? networkOptions(read.ceiling, network) : []}
         />
       </Field>
     </EditorSection>

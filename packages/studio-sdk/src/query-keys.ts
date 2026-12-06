@@ -64,6 +64,12 @@ export const agentsListKey = ['agents', 'list'] as const;
 export const principalsKey = ['principals'] as const;
 
 /**
+ * The ids of the caller's stored files (`GET /api/storage/resources`): the storage feature's
+ * list and the agents feature's skills picker, so an upload shows in both.
+ */
+export const storedFileIdsKey = ['storage', 'resources'] as const;
+
+/**
  * The state catalog (`GET /api/states`). The states feature owns it, and every door
  * screen that hosts the state-binding editor (a preset, a route, a hook, a schedule)
  * reads the same catalog to populate the binding's state picker — so both key the one

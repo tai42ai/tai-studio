@@ -18,6 +18,7 @@ import { DEFAULT_TOOLS_LINE } from './AgentToolsSection';
 import {
   DEFAULT_AGENT_FILE,
   defaults,
+  fullProjection,
   kind,
   renderWithProviders,
   sandbox,
@@ -54,11 +55,23 @@ function version(number: number, isCurrent: boolean): AgentTemplateVersion {
   };
 }
 
+/** The Save button once it is enabled: it waits for the installed kinds. */
+async function enabledSave(name: string): Promise<HTMLElement> {
+  const save = await screen.findByRole('button', { name });
+  await waitFor(() => {
+    expect(save).toBeEnabled();
+  });
+  return save;
+}
+
 async function pickOption(label: string, option: string, scope: HTMLElement = document.body) {
   const user = userEvent.setup();
   await user.click(within(scope).getByRole('combobox', { name: label }));
   await user.click(await screen.findByRole('option', { name: option }));
 }
+
+/** The session as the owner of the templates the stub serves. */
+const asOwner = { projection: fullProjection() };
 
 describe('the new agent editor', () => {
   it('draws the sections in order behind the section nav, Kind settings absent for an empty schema', async () => {
@@ -73,6 +86,14 @@ describe('the new agent editor', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
       SECTION_ORDER,
     );
+    // The picked kind's schema declares no setting, so no Kind settings section joins them.
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(SECTION_ORDER);
+    expect(screen.queryByRole('heading', { level: 2, name: 'Kind settings' })).toBeNull();
   });
 
   it("prefills Instructions with the route's default agent file and Tools with the default", async () => {
@@ -197,10 +218,10 @@ describe('the new agent editor', () => {
       stubClient({ getSandbox: () => Promise.resolve(sandbox('internal')) }),
     );
     await screen.findByRole('textbox', { name: 'Agent file' });
-    const network = await screen.findByRole('combobox', { name: 'Network' });
     await waitFor(() => {
-      expect(network).toBeEnabled();
+      expect(screen.getByRole('combobox', { name: 'Network' })).toBeEnabled();
     });
+    const network = screen.getByRole('combobox', { name: 'Network' });
     expect(network).toHaveTextContent('Not set');
     expect(network).toHaveAccessibleDescription(
       "The opener's reach: the deployment ceiling, or platform tools only for a person so set",
@@ -275,7 +296,7 @@ describe('the new agent editor', () => {
     });
   });
 
-  it('a conflict shows the server text under the footer with Reload', async () => {
+  it('a name that exists shows the server text under Name, with no Reload', async () => {
     renderWithProviders(
       <AgentsPage search={{ create: true }} />,
       stubClient({
@@ -286,10 +307,12 @@ describe('the new agent editor', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
     await pickOption('Kind', 'claude-code — A coding agent.');
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('agent planner already exists');
-    await user.click(within(alert).getByRole('button', { name: 'Reload' }));
-    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(
+        'agent planner already exists',
+      );
+    });
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
   });
 
   it('reads "Saving…" while the save is in flight', async () => {
@@ -344,6 +367,7 @@ describe('the editor of an existing agent', () => {
           Promise.resolve([version(3, false), { ...version(2, true), tags: ['stable'] }]),
         saveAgentVersion,
       }),
+      asOwner,
     );
     expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
       'Write the notes.',
@@ -351,12 +375,58 @@ describe('the editor of an existing agent', () => {
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute('readonly');
     // A template that pins its tools shows them, without the default line.
     expect(screen.queryByText(DEFAULT_TOOLS_LINE)).toBeNull();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Save as v4' }));
+    await userEvent.setup().click(await enabledSave('Save as v4'));
     await waitFor(() => {
       expect(saveAgentVersion).toHaveBeenCalledWith(
         'writer',
         expect.objectContaining({ tools: ['notes_write'], network: 'none' }),
       );
+    });
+  });
+
+  it('saves what the Instructions, Environment, Sessions and Kind settings controls set', async () => {
+    const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
+      Promise.resolve(template({ name })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        listAgentKinds: () =>
+          Promise.resolve({
+            items: [
+              kind({
+                kind_settings_schema: {
+                  type: 'object',
+                  properties: { model: { type: 'string', title: 'Model' } },
+                },
+              }),
+            ],
+            total: 1,
+          }),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const instructions = await screen.findByRole('textbox', { name: 'Agent file' });
+    await user.clear(instructions);
+    await user.type(instructions, 'Draft the release notes.');
+    await user.type(screen.getByRole('textbox', { name: 'apt' }), 'git{Enter}');
+    await user.type(screen.getByRole('textbox', { name: 'pip' }), 'httpx{Enter}');
+    await user.type(screen.getByRole('textbox', { name: 'npm' }), 'prettier{Enter}');
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Keep running between turns by default' }),
+    );
+    await user.type(await screen.findByRole('textbox', { name: 'Model' }), 'large');
+    await user.click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledTimes(1);
+    });
+    expect(saveAgentVersion.mock.calls[0]?.[1]).toMatchObject({
+      instructions: 'Draft the release notes.',
+      environment: { image: null, packages: { apt: ['git'], pip: ['httpx'], npm: ['prettier'] } },
+      keep_running: true,
+      kind_settings: { model: 'large' },
     });
   });
 
@@ -369,6 +439,7 @@ describe('the editor of an existing agent', () => {
           Promise.resolve([{ ...version(1, false), tags: ['first'] }, version(2, true)]),
         rollbackAgent,
       }),
+      asOwner,
     );
     const user = userEvent.setup();
     const rows = await screen.findAllByTestId('agent-version');
@@ -389,7 +460,11 @@ describe('the editor of an existing agent', () => {
     const shareAgent = vi.fn(() =>
       Promise.resolve({ name: 'writer', visibility: 'shared' as const, shared_with: '*' as const }),
     );
-    renderWithProviders(<AgentsPage search={{ agent: 'writer' }} />, stubClient({ shareAgent }));
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ shareAgent }),
+      asOwner,
+    );
     const user = userEvent.setup();
     expect(await screen.findByTestId('agent-sharing')).toHaveTextContent('Private');
     await user.click(screen.getByRole('button', { name: 'Share…' }));
@@ -412,6 +487,7 @@ describe('the editor of an existing agent', () => {
       stubClient({
         deleteAgent: () => Promise.reject(new ApiConflictError('agent writer has 2 open sessions')),
       }),
+      asOwner,
     );
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -426,6 +502,7 @@ describe('the editor of an existing agent', () => {
     const { navigate } = renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({ deleteAgent: () => Promise.resolve({ name: 'writer' }) }),
+      asOwner,
     );
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -435,23 +512,196 @@ describe('the editor of an existing agent', () => {
     });
   });
 
-  it('walls the editor on a failed template read, with Retry', async () => {
+  it('walls the editor on a failed template read, with Retry and no Delete', async () => {
+    const getAgent = vi.fn(() => Promise.reject(new ApiError('agent ghost does not exist', 404)));
     renderWithProviders(
       <AgentsPage search={{ agent: 'ghost' }} />,
-      stubClient({
-        getAgent: () => Promise.reject(new ApiError('agent ghost does not exist', 404)),
-      }),
+      stubClient({ getAgent }),
+      asOwner,
     );
     expect(await screen.findByText('agent ghost does not exist')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    const reads = getAgent.mock.calls.length;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(getAgent.mock.calls.length).toBeGreaterThan(reads);
+    });
+  });
+
+  it('a conflict shows the server text under the footer, and Reload reopens the form', async () => {
+    const getAgent = vi.fn((name: string) => Promise.resolve(template({ name })));
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent,
+        saveAgentVersion: () =>
+          Promise.reject(new ApiConflictError('agent writer has a newer version 3')),
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Save as v3' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('agent writer has a newer version 3');
+    const reads = getAgent.mock.calls.length;
+    await user.click(within(alert).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+    expect(getAgent.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('a refusal whose field is not on screen shows under the footer', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getSandbox: () => Promise.reject(new Error('sandbox down')),
+        saveAgentVersion: () =>
+          Promise.reject(
+            new ApiError('network egress is above the deployment ceiling internal', 400),
+          ),
+      }),
+      asOwner,
+    );
+    expect(
+      await screen.findByText('The deployment ceiling could not be read: sandbox down'),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(await enabledSave('Save as v3'));
+    const refusal = await screen.findByText(
+      'network egress is above the deployment ceiling internal',
+    );
+    expect(refusal.closest('[role="alert"]')).toHaveTextContent(refusal.textContent);
+  });
+
+  it('holds Save while the kinds read is pending, so a stored image is never dropped', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            template({ name, environment: { image: 'registry.example/base:1', packages: null } }),
+          ),
+        listAgentKinds: () => new Promise(() => undefined),
+      }),
+      asOwner,
+    );
+    expect(await screen.findByRole('button', { name: 'Save as v3' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveTextContent('Loading kinds…');
+  });
+
+  it('holds Save after a failed kinds read, so a stored image is never dropped', async () => {
+    const saveAgentVersion = vi.fn((name: string) => Promise.resolve(template({ name })));
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            template({ name, environment: { image: 'registry.example/base:1', packages: null } }),
+          ),
+        listAgentKinds: () => Promise.reject(new Error('kinds down')),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    expect(
+      await screen.findByText('Agent kinds could not be loaded: kinds down'),
+    ).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save as v3' });
+    expect(save).toBeDisabled();
+    await userEvent.setup().click(save);
+    expect(saveAgentVersion).not.toHaveBeenCalled();
+  });
+
+  it("shows the network select's loading placeholder while the ceiling loads", async () => {
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ getSandbox: () => new Promise(() => undefined) }),
+      asOwner,
+    );
+    expect(await screen.findByRole('combobox', { name: 'Network' })).toHaveTextContent(
+      'Loading the deployment ceiling…',
+    );
+  });
+
+  it('a delete that lands with unsaved edits leaves without asking', async () => {
+    const { navigate } = renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ deleteAgent: () => Promise.resolve({ name: 'writer' }) }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Agent file' }), ' More.');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('agents', {}, { replace: true });
+    });
+    expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Delete writer?' })).toBeNull();
+  });
+
+  it('offers Delete only once the template is read', async () => {
+    let answer: (value: ReturnType<typeof template>) => void = () => undefined;
+    const getAgent = vi.fn(
+      () =>
+        new Promise<ReturnType<typeof template>>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ getAgent }),
+      asOwner,
+    );
+    await waitFor(() => {
+      expect(getAgent).toHaveBeenCalled();
+    });
+    expect(screen.getByTestId('agent-editor-loading')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    answer(template());
+    expect(await screen.findByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });
 
   it('prefills nothing from the defaults where the template stores its own instructions', async () => {
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({ getAgentDefaults: () => Promise.resolve(defaults({ instructions: 'unused' })) }),
+      asOwner,
     );
     expect(await screen.findByRole('textbox', { name: 'Agent file' })).toHaveValue(
       'Write the notes.',
     );
+  });
+});
+
+describe('the editor of an agent shared with the session', () => {
+  const sharee = fullProjection({ user_id: 'u-bob' });
+
+  it('offers no owner act: no Save, Roll back, Share… or Delete, and the form reads only', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(template({ name, visibility: 'shared', shared_with: '*' })),
+        listAgentVersions: () => Promise.resolve([version(1, false), version(2, true)]),
+      }),
+      { projection: sharee },
+    );
+    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toBeDisabled();
+    expect(await screen.findAllByTestId('agent-version')).toHaveLength(2);
+    expect(screen.getByTestId('agent-sharing')).toHaveTextContent('Shared');
+    expect(screen.queryByRole('button', { name: /^Save as/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Roll back to v1…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it("offers the owner's acts to a key of the template's owner", async () => {
+    renderWithProviders(<AgentsPage search={{ agent: 'writer' }} />, stubClient(), {
+      projection: fullProjection({ user_id: 'key-1', owner_user_id: 'u-test' }),
+    });
+    expect(await screen.findByRole('button', { name: 'Save as v3' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Share…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });
 });

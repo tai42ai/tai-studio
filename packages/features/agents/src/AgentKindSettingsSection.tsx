@@ -22,6 +22,7 @@ export interface AgentKindSettingsSectionProps {
   readonly value: Readonly<Record<string, unknown>>;
   readonly onChange: (value: Record<string, unknown>) => void;
   readonly error: string | undefined;
+  readonly disabled: boolean;
 }
 
 export function AgentKindSettingsSection({
@@ -29,22 +30,28 @@ export function AgentKindSettingsSection({
   value,
   onChange,
   error,
+  disabled,
 }: AgentKindSettingsSectionProps): ReactNode {
   return (
     <EditorSection id="agent-kind-settings" title="Kind settings">
       <Field label="Kind settings" hideLabel group error={error}>
-        <SchemaForm
-          schema={schema}
-          value={value}
-          idPrefix="agent-kind-settings"
-          onChange={(next) => {
-            // An object schema's form yields an object; anything else is a broken schema.
-            if (next === null || typeof next !== 'object' || Array.isArray(next)) {
-              throw new Error('The kind settings form produced a value that is not an object.');
-            }
-            onChange(next as Record<string, unknown>);
-          }}
-        />
+        <fieldset
+          disabled={disabled}
+          style={{ border: 'none', margin: 0, padding: 0, minWidth: 0 }}
+        >
+          <SchemaForm
+            schema={schema}
+            value={value}
+            idPrefix="agent-kind-settings"
+            onChange={(next) => {
+              // An object schema's form yields an object; anything else is a broken schema.
+              if (next === null || typeof next !== 'object' || Array.isArray(next)) {
+                throw new Error('The kind settings form produced a value that is not an object.');
+              }
+              onChange(next as Record<string, unknown>);
+            }}
+          />
+        </fieldset>
       </Field>
     </EditorSection>
   );

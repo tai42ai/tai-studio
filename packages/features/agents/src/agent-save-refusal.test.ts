@@ -1,7 +1,7 @@
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { describe, expect, it } from 'vitest';
 
-import { saveRefusalOf } from './agent-save-refusal';
+import { placeRefusal, saveRefusalOf } from './agent-save-refusal';
 
 describe('saveRefusalOf', () => {
   it.each([
@@ -11,27 +11,54 @@ describe('saveRefusalOf', () => {
     ['network egress is above the deployment ceiling internal', 'network'],
     ['kind_settings is not valid for kind claude-code: model: required', 'kindSettings'],
   ] as const)('a 400 %j sits under its field', (message, field) => {
-    expect(saveRefusalOf(new ApiError(message, 400))).toEqual({
+    expect(saveRefusalOf(new ApiError(message, 400), false)).toEqual({
       message,
       field,
       conflict: false,
     });
   });
 
-  it('a 409 is a conflict under the footer', () => {
-    expect(saveRefusalOf(new ApiConflictError('agent planner already exists'))).toEqual({
+  it('a 409 on a saved agent is a conflict under the footer', () => {
+    expect(saveRefusalOf(new ApiConflictError('agent planner has a newer version'), false)).toEqual(
+      { message: 'agent planner has a newer version', field: null, conflict: true },
+    );
+  });
+
+  it('a 409 on a new agent is its name taken, under the name, with no conflict', () => {
+    expect(saveRefusalOf(new ApiConflictError('agent planner already exists'), true)).toEqual({
       message: 'agent planner already exists',
-      field: null,
-      conflict: true,
+      field: 'name',
+      conflict: false,
     });
   });
 
   it('any other refusal sits under the footer with its text', () => {
-    expect(saveRefusalOf(new ApiError('you have 20 agents; the limit is 20.', 429))).toEqual({
+    expect(saveRefusalOf(new ApiError('you have 20 agents; the limit is 20.', 429), true)).toEqual({
       message: 'you have 20 agents; the limit is 20.',
       field: null,
       conflict: false,
     });
-    expect(saveRefusalOf(new ApiError('invalid agent: kind: too short', 422)).field).toBeNull();
+    expect(
+      saveRefusalOf(new ApiError('invalid agent: kind: too short', 422), false).field,
+    ).toBeNull();
+  });
+});
+
+describe('placeRefusal', () => {
+  const network = {
+    message: 'network egress is above',
+    field: 'network',
+    conflict: false,
+  } as const;
+
+  it('keeps a refusal under its field while that field is on screen', () => {
+    expect(placeRefusal(network, () => true)).toEqual(network);
+  });
+
+  it('moves a refusal under the footer when its field is not on screen', () => {
+    expect(placeRefusal(network, (field) => field !== 'network')).toEqual({
+      ...network,
+      field: null,
+    });
   });
 });

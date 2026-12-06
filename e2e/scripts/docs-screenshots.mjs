@@ -49,8 +49,6 @@
  *                  recycle rows, captured as the whole Environment variables card.
  *   - agents     — the agents explorer over three agent templates (`GET /api/agents`, forced:
  *                  the demo seeds none): their kinds, newest versions and sharing.
- *   - agent-editor — the agent editor page of one forced template: the section nav, the
- *                  form's sections, the versions and the sharing in the rail.
  *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
  *                  `studio_demo_echo` presets, the master pane rendered full-width (no
@@ -903,7 +901,7 @@ async function stubGet(page, pathname, data) {
   );
 }
 
-/** The agent templates the agents explorer and editor frames draw (forced: the demo seeds none). */
+/** The agent templates the agents explorer frame draws (forced: the demo seeds none). */
 const AGENT_TEMPLATES = [
   {
     name: 'status-digest',
@@ -934,35 +932,9 @@ const AGENT_TEMPLATES = [
   },
 ];
 
-/** The editor frame's template: its active version with its ownership fields. */
-const AGENT_TEMPLATE_VIEW = {
-  ...AGENT_TEMPLATES[0],
-  instructions: 'Summarise the open alerts into one status line per service.',
-  environment: { image: null, packages: { apt: [], pip: ['httpx'], npm: [] } },
-  skills: [{ name: 'format.md', source: 'skills/format.md' }],
-  tools: null,
-  network: null,
-  keep_running: false,
-  kind_settings: {},
-  transferred_at: null,
-  transferred_by: null,
-};
-
-/** Serve the agent templates, one template's view and history, the kinds and the caller's limits. */
+/** Serve the agent templates, the kinds and the caller's limits. */
 async function stubAgentTemplates(page) {
   await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
-  await stubGet(page, '/api/agents/status-digest', AGENT_TEMPLATE_VIEW);
-  await stubGet(
-    page,
-    '/api/agents/status-digest/versions',
-    [1, 2, 3].map((version) => ({
-      version,
-      body: AGENT_TEMPLATE_VIEW,
-      is_current: version === 3,
-      created_at: '2026-01-01T00:00:00Z',
-      tags: version === 2 ? ['stable'] : [],
-    })),
-  );
   await stubGet(page, '/api/agent-kinds', {
     items: [
       {
@@ -1840,7 +1812,7 @@ const AUTHED_PAGES = [
   },
   {
     // The agents explorer over the forced templates — one private, one shared with
-    // everyone, one shared with named people — each entry's name marked
+    // everyone, one shared with named people — each row's name marked
     // (`data-testid="agent-name"`); the action waits for the last so the frame holds all three.
     name: 'agents',
     path: '/agents',
@@ -1850,21 +1822,6 @@ const AUTHED_PAGES = [
       await page
         .locator('[data-testid="agent-name"][data-agent="alert-relay"]')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
-    },
-  },
-  {
-    // The agent editor of one forced template: the sticky section nav, the form's
-    // sections and the rail's versions (no timestamps drawn) and sharing.
-    name: 'agent-editor',
-    path: '/agents?agent=status-digest',
-    wait: 'nav[aria-label="Agent sections"]',
-    setup: stubAgentTemplates,
-    action: async (page) => {
-      await page
-        .locator('[data-testid="agent-version"]')
-        .first()
-        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
-      await page.mouse.move(0, 0);
     },
   },
   // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the

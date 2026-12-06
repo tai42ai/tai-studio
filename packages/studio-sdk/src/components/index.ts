@@ -173,7 +173,7 @@ export {
   MediaPlayer,
   resolveMediaSrc,
 } from './served-media';
-export type { ShareDialogProps } from './share-dialog';
+export type { ShareDialogProps, ShareWriteState } from './share-dialog';
 export { SHARE_NEVER_SHARED_NOTE, ShareDialog } from './share-dialog';
 export type { StepperProps, StepperStatus, StepperStep } from './stepper';
 export { Stepper } from './stepper';

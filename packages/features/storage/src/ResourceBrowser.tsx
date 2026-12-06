@@ -6,6 +6,7 @@ import {
   ErrorState,
   type RouteSearch,
   Skeleton,
+  storedFileIdsQuery,
   useApi,
   useAppNavigate,
   useSearchCommit,
@@ -14,7 +15,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
-import { listKey } from './keys';
+import { templateNamesKey } from './keys';
 import { ResourceExplorer } from './resource-views';
 import { DeleteDirDialog } from './storage-dialogs';
 import { SEARCH_LABEL } from './storage-view';
@@ -37,13 +38,14 @@ export function ResourceBrowser({
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
-  const resources = useQuery({
-    queryKey: listKey(door),
-    queryFn: async ({ signal }): Promise<string[]> =>
-      door === 'storage'
-        ? (await api.listStorageResources(signal)).resources.map((row) => row.id)
-        : api.listTemplates(signal),
-  });
+  const resources = useQuery<string[], Error, string[], readonly string[]>(
+    door === 'storage'
+      ? storedFileIdsQuery(api)
+      : {
+          queryKey: templateNamesKey,
+          queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listTemplates(signal),
+        },
+  );
   useEffect(() => {
     if (resources.data !== undefined) onIdsLoaded(resources.data);
   }, [resources.data, onIdsLoaded]);

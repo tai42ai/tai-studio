@@ -86,6 +86,22 @@ export function parseObservabilitySearch(
 }
 
 /**
+ * Parse the `/agents` URL search into its typed shape: the template opened, the new-agent
+ * flag, the kind and visibility filters, the tags and the name filter. A value of the wrong
+ * shape is dropped.
+ */
+export function parseAgentsSearch(search: Record<string, unknown>): RouteSearch<'agents'> {
+  return {
+    agent: typeof search.agent === 'string' ? search.agent : undefined,
+    create: search.create === true ? true : undefined,
+    kind: typeof search.kind === 'string' ? search.kind : undefined,
+    visibility: parseEnum(search.visibility, ['private', 'shared'] as const),
+    tags: parseTags(search.tags),
+    q: typeof search.q === 'string' ? search.q : undefined,
+  };
+}
+
+/**
  * Parse the `/marketplace` URL search into its typed shape. Every field is
  * optional (a bare `/marketplace` is valid); malformed user-typed values are
  * dropped rather than thrown so a hand-edited URL never breaks navigation.

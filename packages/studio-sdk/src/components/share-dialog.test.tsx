@@ -6,6 +6,8 @@ import { renderWithRefusalReaders } from '../test-listing-refusals';
 import type { PrincipalListQuery } from './principal-picker';
 import { SHARE_NEVER_SHARED_NOTE, ShareDialog, type ShareDialogProps } from './share-dialog';
 
+const IDLE = { isPending: false, failure: null };
+
 const PEOPLE = [
   { user_id: 'u-alice', display_name: 'Alice' },
   { user_id: 'u-bob', display_name: 'Bob' },
@@ -37,8 +39,8 @@ function renderShare(overrides: Partial<ShareDialogProps> = {}) {
       principals={listed()}
       onShare={onShare}
       onUnshare={onUnshare}
-      isPending={false}
-      failure={null}
+      shareWrite={IDLE}
+      unshareWrite={IDLE}
       onClose={onClose}
       {...overrides}
     />,
@@ -104,19 +106,83 @@ describe('ShareDialog', () => {
   it("shows the route's refusal text in the dialog", () => {
     const { dialog } = renderShare({
       sharedWith: '*',
-      failure: Object.assign(new Error('file a.md cannot be unshared — held by: the deployment'), {
-        status: 409,
-      }),
+      unshareWrite: {
+        isPending: false,
+        failure: Object.assign(
+          new Error('file a.md cannot be unshared — held by: the deployment'),
+          { status: 409 },
+        ),
+      },
     });
     expect(
       within(dialog).getByText('file a.md cannot be unshared — held by: the deployment'),
     ).toBeInTheDocument();
   });
 
-  it('holds both writes while one is in flight', () => {
-    const { dialog } = renderShare({ sharedWith: '*', isPending: true });
-    expect(within(dialog).getByRole('button', { name: /Share/ })).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: 'Unshare' })).toBeDisabled();
+  it('a share in flight holds both writes and reads "Sharing" on Share alone', () => {
+    const { dialog } = renderShare({
+      sharedWith: '*',
+      shareWrite: { isPending: true, failure: null },
+    });
+    const share = within(dialog).getByRole('button', { name: /Share$/ });
+    const unshare = within(dialog).getByRole('button', { name: /Unshare$/ });
+    expect(share).toBeDisabled();
+    expect(unshare).toBeDisabled();
+    expect(within(share).getByRole('status', { name: 'Sharing' })).toBeInTheDocument();
+    expect(within(unshare).queryByRole('status')).toBeNull();
+  });
+
+  it('an unshare in flight holds both writes and reads "Unsharing" on Unshare alone', () => {
+    const { dialog } = renderShare({
+      sharedWith: '*',
+      unshareWrite: { isPending: true, failure: null },
+    });
+    const share = within(dialog).getByRole('button', { name: /Share$/ });
+    const unshare = within(dialog).getByRole('button', { name: /Unshare$/ });
+    expect(share).toBeDisabled();
+    expect(unshare).toBeDisabled();
+    expect(within(unshare).getByRole('status', { name: 'Unsharing' })).toBeInTheDocument();
+    expect(within(share).queryByRole('status')).toBeNull();
+  });
+
+  it('names a failed unshare "Unshare <name>"', () => {
+    const failed = new Error('unshare refused');
+    renderWithRefusalReaders(
+      <ShareDialog
+        name="planner"
+        sharedWith="*"
+        principals={listed()}
+        onShare={vi.fn()}
+        onUnshare={vi.fn()}
+        shareWrite={IDLE}
+        unshareWrite={{ isPending: false, failure: failed }}
+        onClose={vi.fn()}
+      />,
+      {
+        failedReplyRoll: (error: unknown) =>
+          error === failed
+            ? {
+                summary: {
+                  status: 'converged',
+                  note: null,
+                  failures: [],
+                  error: null,
+                  awaiting: [],
+                  restartsPending: [],
+                  reloadsUnconfirmed: [],
+                  spanReleaseError: null,
+                },
+                recycle: {
+                  recycle: [],
+                  skipped: [],
+                  fresh: [],
+                  recycle_stopped: { kind: 'backend', name: 'w1', detail: 'stopped' },
+                },
+              }
+            : null,
+      },
+    );
+    expect(screen.getByRole('region', { name: 'Worker recycle — Unshare planner' })).toBeVisible();
   });
 
   it('Cancel closes without a write', async () => {

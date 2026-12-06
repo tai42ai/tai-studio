@@ -1,7 +1,7 @@
 /**
  * The editor rail's *Versions*: the template's versions, newest first, each with its tag
- * badges and the active one marked; every other row offers "Roll back to…" behind a
- * confirm. A rollback makes that version the active one.
+ * badges and the active one marked; for the template's owner every other row offers
+ * "Roll back to…" behind a confirm. A rollback makes that version the active one.
  */
 import type { AgentTemplateVersion } from '@tai42/api-client';
 import {
@@ -21,6 +21,8 @@ import { useAgentVersions } from './agent-reads';
 
 export interface AgentVersionsRailProps {
   readonly name: string;
+  /** The session owns the template, so the rows offer the rollback. */
+  readonly canRollBack: boolean;
   /** Called once a rollback has landed, so the editor reloads the active version. */
   readonly onRolledBack: () => void;
 }
@@ -30,7 +32,8 @@ function VersionRow({
   onRollback,
 }: {
   readonly version: AgentTemplateVersion;
-  readonly onRollback: (version: number) => void;
+  /** Absent where the session may not roll back. */
+  readonly onRollback: ((version: number) => void) | undefined;
 }): ReactNode {
   return (
     <li
@@ -45,7 +48,7 @@ function VersionRow({
           <Badge key={tag}>{tag}</Badge>
         ))}
       </div>
-      {version.is_current ? null : (
+      {version.is_current || onRollback === undefined ? null : (
         <div>
           <Button
             type="button"
@@ -61,7 +64,11 @@ function VersionRow({
   );
 }
 
-export function AgentVersionsRail({ name, onRolledBack }: AgentVersionsRailProps): ReactNode {
+export function AgentVersionsRail({
+  name,
+  canRollBack,
+  onRolledBack,
+}: AgentVersionsRailProps): ReactNode {
   const api = useApi();
   const versions = useAgentVersions(name);
   const [target, setTarget] = useState<number | null>(null);
@@ -90,7 +97,11 @@ export function AgentVersionsRail({ name, onRolledBack }: AgentVersionsRailProps
     body = (
       <ul className="tai-stack tai-stack-3" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {newestFirst.map((version) => (
-          <VersionRow key={version.version} version={version} onRollback={setTarget} />
+          <VersionRow
+            key={version.version}
+            version={version}
+            onRollback={canRollBack ? setTarget : undefined}
+          />
         ))}
       </ul>
     );

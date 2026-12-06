@@ -13,6 +13,7 @@ import {
   coversWrite,
   executionKeyBindingOf,
   isFullProjection,
+  ownsRecord,
   useCanWrite,
   useCapabilities,
 } from './useCapabilities';
@@ -544,5 +545,30 @@ describe('boundExecutionKey', () => {
     expect(boundExecutionKey('', { mode: 'pending' })).toBe('');
     expect(boundExecutionKey('', checked)).toBe('');
     expect(boundExecutionKey('svc', checked)).toBe('svc');
+  });
+});
+
+// -- ownsRecord ----------------------------------------------------------------
+
+describe('ownsRecord', () => {
+  const ready = (overrides: Partial<MeProjection>) =>
+    ({ status: 'ready', projection: projection(overrides) }) as const;
+
+  it('reads a session that is not ready as not the owner', () => {
+    expect(ownsRecord({ status: 'loading' }, 'alice')).toBe(false);
+    expect(ownsRecord({ status: 'failed', error: new Error('x') }, 'alice')).toBe(false);
+  });
+
+  it('owns every record with access control off', () => {
+    expect(
+      ownsRecord(ready({ access_control_enabled: false, user_id: 'deployment' }), 'alice'),
+    ).toBe(true);
+  });
+
+  it('a key acts as its owner, and an account as itself', () => {
+    expect(ownsRecord(ready({ user_id: 'key-1', owner_user_id: 'alice' }), 'alice')).toBe(true);
+    expect(ownsRecord(ready({ user_id: 'key-1', owner_user_id: 'alice' }), 'key-1')).toBe(false);
+    expect(ownsRecord(ready({ user_id: 'alice' }), 'alice')).toBe(true);
+    expect(ownsRecord(ready({ user_id: 'bob', admin: true }), 'alice')).toBe(false);
   });
 });

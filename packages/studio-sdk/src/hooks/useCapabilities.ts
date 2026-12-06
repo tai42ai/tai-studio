@@ -269,3 +269,15 @@ export function useExecutionKeyBinding(): ExecutionKeyBinding {
 export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string | undefined {
   return binding.mode === 'unchecked' ? undefined : value;
 }
+
+/**
+ * Whether the session acts as `owner`, the principal an owned record names: with access
+ * control off the one principal there is owns every record; with it on a key acts as its
+ * owner and any other session as itself. Not ready reads as not the owner.
+ */
+export function ownsRecord(state: CapabilityState, owner: string): boolean {
+  if (state.status !== 'ready') return false;
+  const { projection } = state;
+  if (!projection.access_control_enabled) return true;
+  return (projection.owner_user_id ?? projection.user_id) === owner;
+}

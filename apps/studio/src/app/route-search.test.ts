@@ -1,13 +1,14 @@
 /**
- * `safeInternalPath` — the login returnTo guard. Only an unambiguous same-origin
- * root-relative path may be redirected to after login; every backslash,
- * protocol-relative, control-character, or absolute-URL variant a browser could
- * normalize into a cross-origin open redirect must fall back to the root `/`,
- * where the capability-gated landing route picks the destination.
+ * The shell's URL-search parsers: `safeInternalPath`, the login returnTo guard — only an
+ * unambiguous same-origin root-relative path may be redirected to after login; every
+ * backslash, protocol-relative, control-character, or absolute-URL variant a browser could
+ * normalize into a cross-origin open redirect must fall back to the root `/`, where the
+ * capability-gated landing route picks the destination — the tags parser and the `/agents`
+ * search parser.
  */
 import { describe, expect, it } from 'vitest';
 
-import { parseTags, safeInternalPath } from './route-search';
+import { parseAgentsSearch, parseTags, safeInternalPath } from './route-search';
 
 describe('safeInternalPath', () => {
   it('passes unambiguous internal paths through unchanged', () => {
@@ -83,5 +84,35 @@ describe('parseTags', () => {
   it('is undefined when nothing remains', () => {
     expect(parseTags(' , ')).toBeUndefined();
     expect(parseTags(undefined)).toBeUndefined();
+  });
+});
+
+describe('parseAgentsSearch', () => {
+  it('parses the template opened, the create flag, the kind and the visibility', () => {
+    expect(
+      parseAgentsSearch({ agent: 'planner', kind: 'claude-code', visibility: 'shared' }),
+    ).toStrictEqual({
+      agent: 'planner',
+      create: undefined,
+      kind: 'claude-code',
+      visibility: 'shared',
+      tags: undefined,
+      q: undefined,
+    });
+    expect(parseAgentsSearch({ create: true }).create).toBe(true);
+  });
+
+  it('drops an agent, a create flag, a kind or a visibility that is not its shape', () => {
+    expect(
+      parseAgentsSearch({ agent: 5, create: 'yes', kind: 7, visibility: 'public' }),
+    ).toStrictEqual({
+      agent: undefined,
+      create: undefined,
+      kind: undefined,
+      visibility: undefined,
+      tags: undefined,
+      q: undefined,
+    });
+    expect(parseAgentsSearch({ create: false }).create).toBeUndefined();
   });
 });

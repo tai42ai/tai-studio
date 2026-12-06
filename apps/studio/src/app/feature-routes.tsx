@@ -31,6 +31,7 @@ import type { ReactNode } from 'react';
 import type { PluginLoader } from './plugin-loader';
 import { PluginPage } from './plugin-page';
 import {
+  parseAgentsSearch,
   parseEnum,
   parseMarketplaceSearch,
   parseNumber,
@@ -57,14 +58,7 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
   const agentsRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/agents',
-    validateSearch: (search: Record<string, unknown>): RouteSearch<'agents'> => ({
-      agent: typeof search.agent === 'string' ? search.agent : undefined,
-      create: search.create === true ? true : undefined,
-      kind: typeof search.kind === 'string' ? search.kind : undefined,
-      visibility: parseEnum(search.visibility, ['private', 'shared'] as const),
-      tags: parseTags(search.tags),
-      q: typeof search.q === 'string' ? search.q : undefined,
-    }),
+    validateSearch: parseAgentsSearch,
     component: function AgentsRoute(): ReactNode {
       return <AgentsPage search={useSearch({ from: '/authed/agents' })} />;
     },

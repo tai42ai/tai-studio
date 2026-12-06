@@ -1,23 +1,19 @@
 /**
- * The editor rail's *Sharing*: how the agent is shared now, and "Share…" opening the share
- * dialog. A share or an unshare that lands reloads the template and the list; one the route
- * refuses keeps the dialog open with the route's text.
+ * The editor rail's *Sharing*: how the agent is shared now and, for its owner, "Share…"
+ * opening the share dialog. A share or an unshare that lands reloads the template and the
+ * list; one the route refuses keeps the dialog open with the route's text.
  */
 import type { AgentTemplate, ShareAudience } from '@tai42/api-client';
-import { Button, Card, ShareDialog, useApi } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Card, principalsQuery, ShareDialog, useApi } from '@tai42/studio-sdk';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { usePrincipals } from './agent-reads';
 import { visibilityLabel } from './agent-visibility';
 import { agentsListKey, agentTemplateKey } from './keys';
 
 /** The agent kind's lead sentence of the share dialog's copy. */
 export const AGENT_SHARE_LEAD =
   'People you share with can open their own sessions from this agent.';
-
-type ShareWrite =
-  { readonly act: 'share'; readonly audience: ShareAudience } | { readonly act: 'unshare' };
 
 function AgentShareDialog({
   template,
@@ -28,19 +24,21 @@ function AgentShareDialog({
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const principals = usePrincipals();
-  const write = useMutation({
-    mutationFn: (request: ShareWrite) =>
-      request.act === 'share'
-        ? api.shareAgent(template.name, request.audience)
-        : api.unshareAgent(template.name),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: agentTemplateKey(template.name) }),
-        queryClient.invalidateQueries({ queryKey: agentsListKey }),
-      ]);
-      onClose();
-    },
+  const principals = useQuery(principalsQuery(api));
+  const landed = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: agentTemplateKey(template.name) }),
+      queryClient.invalidateQueries({ queryKey: agentsListKey }),
+    ]);
+    onClose();
+  };
+  const share = useMutation({
+    mutationFn: (audience: ShareAudience) => api.shareAgent(template.name, audience),
+    onSuccess: landed,
+  });
+  const unshare = useMutation({
+    mutationFn: () => api.unshareAgent(template.name),
+    onSuccess: landed,
   });
   return (
     <ShareDialog
@@ -48,20 +46,29 @@ function AgentShareDialog({
       sharedWith={template.shared_with}
       lead={AGENT_SHARE_LEAD}
       principals={principals}
-      isPending={write.isPending}
-      failure={write.error}
+      shareWrite={{ isPending: share.isPending, failure: share.error }}
+      unshareWrite={{ isPending: unshare.isPending, failure: unshare.error }}
       onShare={(audience) => {
-        write.mutate({ act: 'share', audience });
+        unshare.reset();
+        share.mutate(audience);
       }}
       onUnshare={() => {
-        write.mutate({ act: 'unshare' });
+        share.reset();
+        unshare.mutate();
       }}
       onClose={onClose}
     />
   );
 }
 
-export function AgentSharingRail({ template }: { readonly template: AgentTemplate }): ReactNode {
+export function AgentSharingRail({
+  template,
+  canShare,
+}: {
+  readonly template: AgentTemplate;
+  /** The session owns the template, so "Share…" is offered. */
+  readonly canShare: boolean;
+}): ReactNode {
   const [open, setOpen] = useState(false);
   return (
     <Card>
@@ -69,18 +76,22 @@ export function AgentSharingRail({ template }: { readonly template: AgentTemplat
         <h2 className="tai-card-title">Sharing</h2>
         <div className="tai-row">
           <span data-testid="agent-sharing">{visibilityLabel(template)}</span>
-          <span aria-hidden="true">·</span>
-          <Button
-            type="button"
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            Share…
-          </Button>
+          {canShare ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <Button
+                type="button"
+                onClick={() => {
+                  setOpen(true);
+                }}
+              >
+                Share…
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
-      {open ? (
+      {open && canShare ? (
         <AgentShareDialog
           template={template}
           onClose={() => {

@@ -2303,7 +2303,7 @@
     min-width: 0;
   }
 
-  .tai-form-page-body > section {
+  .tai-form-page-body section[id] {
     scroll-margin-top: var(--tai-space-4);
   }
 

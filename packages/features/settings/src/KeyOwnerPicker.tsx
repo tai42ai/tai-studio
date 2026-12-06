@@ -1,16 +1,23 @@
 /**
- * The admin's principal picker for minting a key: a `Select` of the caller's own
+ * The admin's picker of a minted key's owner: a `Select` of the caller's own
  * principal (first, marked "you") then every service principal, plus a "Create a
  * service principal…" entry that reveals the inline create sub-form. The chosen
  * principal is lifted to the caller as a {@link PrincipalRef} — the owner the mint
- * body names. The list is admin-only and fetched with {@link usePrincipalsQuery}.
+ * body names. The list is admin-only and fetched with {@link principalsQuery}.
  */
 import type { Principal, PrincipalRef } from '@tai42/api-client';
-import { errorMessage, ErrorState, Select, type SelectOption } from '@tai42/studio-sdk';
+import {
+  errorMessage,
+  ErrorState,
+  principalsQuery,
+  Select,
+  type SelectOption,
+  useApi,
+} from '@tai42/studio-sdk';
+import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { CreatePrincipalForm } from './CreatePrincipalForm';
-import { usePrincipalsQuery } from './use-principals';
 
 /** The sentinel option value that opens the inline create sub-form. */
 const CREATE_VALUE = '__create-service-principal__';
@@ -30,7 +37,7 @@ function toRef(principal: Principal | PrincipalRef): PrincipalRef {
   };
 }
 
-export function PrincipalPicker({
+export function KeyOwnerPicker({
   selfPrincipal,
   value,
   describedBy,
@@ -42,14 +49,15 @@ export function PrincipalPicker({
   readonly describedBy?: string;
   readonly onChange: (principal: PrincipalRef | null) => void;
 }): ReactNode {
-  const principalsQuery = usePrincipalsQuery();
+  const api = useApi();
+  const principals = useQuery(principalsQuery(api));
   const [showCreate, setShowCreate] = useState(false);
 
-  if (principalsQuery.isError) {
+  if (principals.isError) {
     return (
       <ErrorState
-        message={errorMessage(principalsQuery.error)}
-        onRetry={() => void principalsQuery.refetch()}
+        message={errorMessage(principals.error)}
+        onRetry={() => void principals.refetch()}
       />
     );
   }
@@ -64,7 +72,7 @@ export function PrincipalPicker({
       label: `${selfPrincipal.display_name} (you)`,
     });
   }
-  for (const principal of principalsQuery.data ?? []) {
+  for (const principal of principals.data ?? []) {
     if (principal.kind !== 'service' || known.has(principal.user_id)) continue;
     known.set(principal.user_id, { ref: toRef(principal), label: principal.display_name });
   }
@@ -84,8 +92,8 @@ export function PrincipalPicker({
         aria-describedby={describedBy}
         options={options}
         value={value?.user_id ?? ''}
-        disabled={principalsQuery.isPending}
-        placeholder={principalsQuery.isPending ? 'Loading principals…' : 'Select a principal'}
+        disabled={principals.isPending}
+        placeholder={principals.isPending ? 'Loading principals…' : 'Select a principal'}
         onValueChange={(next) => {
           if (next === CREATE_VALUE) {
             setShowCreate(true);

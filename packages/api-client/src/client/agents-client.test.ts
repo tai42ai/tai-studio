@@ -124,8 +124,8 @@ const BODY: AgentTemplateBody = {
 describe('agent template client transport', () => {
   it('getAgent GETs the template by its encoded name', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: TEMPLATE }));
-    const out = await client.getAgent('planner');
-    expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/agents/planner' });
+    const out = await client.getAgent('team notes/v2');
+    expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/agents/team%20notes%2Fv2' });
     expect(out.version).toBe(2);
     expect(out.tools).toEqual(['docs_*']);
   });

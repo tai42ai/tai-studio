@@ -4,10 +4,18 @@
  * name it is written under in the kind's skills directory.
  */
 import type { AgentTemplateSkill } from '@tai42/api-client';
-import { CloseIcon, errorMessage, ErrorState, Field, SearchableSelect } from '@tai42/studio-sdk';
+import {
+  CloseIcon,
+  errorMessage,
+  ErrorState,
+  Field,
+  SearchableSelect,
+  storedFileIdsQuery,
+  useApi,
+} from '@tai42/studio-sdk';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { useStoredFiles } from './agent-reads';
 import { EditorSection } from './EditorSection';
 
 export interface AgentSkillsSectionProps {
@@ -49,7 +57,8 @@ function SkillChips({ skills, onChange, disabled }: AgentSkillsSectionProps): Re
 }
 
 function AddSkill({ skills, onChange, disabled }: AgentSkillsSectionProps): ReactNode {
-  const files = useStoredFiles();
+  const api = useApi();
+  const files = useQuery(storedFileIdsQuery(api));
   if (files.isError) {
     return (
       <ErrorState

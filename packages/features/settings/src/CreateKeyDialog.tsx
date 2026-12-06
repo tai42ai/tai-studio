@@ -29,10 +29,10 @@ import {
 } from './api-keys-styles';
 import { keyFormError, keyScopes } from './key-form-rules';
 import { KEY_USER_ID_LABEL, KeyFormFields } from './KeyFormFields';
+import { KeyOwnerPicker } from './KeyOwnerPicker';
 import { tokensPayloadKey } from './keys';
 import type { PolicyFields } from './policy-data';
 import { PolicySection } from './PolicySection';
-import { PrincipalPicker } from './PrincipalPicker';
 
 export const PRINCIPAL_HINT =
   "Required. Who owns the key: yourself, or a service principal for automation. The key never reaches past its owner's access.";
@@ -62,7 +62,7 @@ function KeyOwnerField({
           <p id={PRINCIPAL_HINT_ID} className="tai-field-hint" style={fieldHintStyle}>
             {PRINCIPAL_HINT}
           </p>
-          <PrincipalPicker
+          <KeyOwnerPicker
             selfPrincipal={projection.principal ?? null}
             value={owner}
             describedBy={PRINCIPAL_HINT_ID}

@@ -3,8 +3,9 @@
  * between everyone in the deployment and named people (with a {@link PrincipalPicker}),
  * Share / Cancel, and an Unshare danger link while the record is shared. The copy under
  * the title is the kind's own lead sentence, where it has one, then the sentence every
- * kind shares. A share or an unshare the route refuses shows the route's text in the
- * dialog.
+ * kind shares. Each write shows its own in-flight state, and while one is in flight
+ * neither can start; a share or an unshare the route refuses shows the route's text in
+ * the dialog, named by the write that failed.
  *
  * It is PRESENTATIONAL: the host owns the principals read and the two writes, and closes
  * the dialog when a write succeeds. Mount it only while the dialog is open.
@@ -35,11 +36,19 @@ export interface ShareDialogProps {
   readonly principals: PrincipalListQuery;
   readonly onShare: (audience: ShareAudience) => void;
   readonly onUnshare: () => void;
-  /** A share or an unshare is in flight. */
-  readonly isPending: boolean;
-  /** The failed write's rejection, or `null` while there is none. */
-  readonly failure: unknown;
+  /** The share's write. */
+  readonly shareWrite: ShareWriteState;
+  /** The unshare's write. */
+  readonly unshareWrite: ShareWriteState;
   readonly onClose: () => void;
+}
+
+/** One write of the dialog as its host runs it. */
+export interface ShareWriteState {
+  /** The write is in flight. */
+  readonly isPending: boolean;
+  /** The write's rejection, or `null` while there is none. */
+  readonly failure: unknown;
 }
 
 /** The people the record is shared with by name, or none where it is everyone's or nobody's. */
@@ -54,10 +63,11 @@ export function ShareDialog({
   principals,
   onShare,
   onUnshare,
-  isPending,
-  failure,
+  shareWrite,
+  unshareWrite,
   onClose,
 }: ShareDialogProps): ReactNode {
+  const isPending = shareWrite.isPending || unshareWrite.isPending;
   const [people, setPeople] = useState<string[]>(() => namedPeople(sharedWith));
   const [mode, setMode] = useState(() => (namedPeople(sharedWith).length > 0 ? NAMED : EVERYONE));
   const shareBlocked = mode === NAMED && people.length === 0;
@@ -93,7 +103,12 @@ export function ShareDialog({
           />
         </Field>
       ) : null}
-      {failure != null ? <WriteFailure error={failure} scope={`Share ${name}`} /> : null}
+      {shareWrite.failure != null ? (
+        <WriteFailure error={shareWrite.failure} scope={`Share ${name}`} />
+      ) : null}
+      {unshareWrite.failure != null ? (
+        <WriteFailure error={unshareWrite.failure} scope={`Unshare ${name}`} />
+      ) : null}
       <div className="tai-dialog-actions">
         {sharedWith !== null ? (
           <button
@@ -102,6 +117,7 @@ export function ShareDialog({
             disabled={isPending}
             onClick={onUnshare}
           >
+            {unshareWrite.isPending ? <Spinner label="Unsharing" /> : null}
             Unshare
           </button>
         ) : null}
@@ -116,7 +132,7 @@ export function ShareDialog({
             onShare(mode === EVERYONE ? '*' : people);
           }}
         >
-          {isPending ? <Spinner label="Sharing" /> : null}
+          {shareWrite.isPending ? <Spinner label="Sharing" /> : null}
           Share
         </Button>
       </div>
