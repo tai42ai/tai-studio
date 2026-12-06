@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPageToken, ROUTE_LABELS } from './route-labels';
+import { isPageToken, noPageLabel, ROUTE_LABELS } from './route-labels';
 
 describe('the route labels', () => {
-  it('labels the renamed and the new page tokens', () => {
+  it('labels the Connections and Doors pages', () => {
     expect(ROUTE_LABELS.connections).toBe('Connections');
     expect(ROUTE_LABELS.doors).toBe('Doors');
   });
@@ -13,5 +13,9 @@ describe('the route labels', () => {
     expect(isPageToken('login')).toBe(false);
     expect(isPageToken('sessions')).toBe(false);
     expect(isPageToken('toString')).toBe(false);
+  });
+
+  it('names a token the Studio holds no page for as the token with " (no page)"', () => {
+    expect(noPageLabel('relayLines')).toBe('relayLines (no page)');
   });
 });

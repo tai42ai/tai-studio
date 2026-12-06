@@ -10,7 +10,7 @@ export {
   useResolvePath,
 } from './context';
 export type { PageToken } from './route-labels';
-export { isPageToken, ROUTE_LABELS } from './route-labels';
+export { isPageToken, noPageLabel, ROUTE_LABELS } from './route-labels';
 export type {
   NavigateOptions,
   NavigationContextValue,

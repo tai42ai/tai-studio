@@ -770,7 +770,7 @@ describe('RouteFormDialog — access control off', () => {
     expect(listTokensPayload).not.toHaveBeenCalled();
   });
 
-  it('sends the stored key on an edit', async () => {
+  it('posts no runs_as on an edit of a record that stored one', async () => {
     const user = userEvent.setup({ delay: null });
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
       created: false,
@@ -784,13 +784,16 @@ describe('RouteFormDialog — access control off', () => {
       client: { createOrReplaceConversationRoute },
     });
 
+    // The projection has loaded once the pending key field is gone.
+    await waitFor(() => {
+      expect(screen.queryByRole('combobox', { name: 'Execution key' })).not.toBeInTheDocument();
+    });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
-      expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ runs_as: 'svc-chat' }),
-      );
+      expect(createOrReplaceConversationRoute).toHaveBeenCalledTimes(1);
     });
+    expect(createOrReplaceConversationRoute.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
   });
 });
 

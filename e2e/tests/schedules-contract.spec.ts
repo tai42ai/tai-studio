@@ -22,7 +22,7 @@
  * The dialog's execution-key picker and its wiring onto the create body are proven by the
  * first leg here (the picker renders) and by the scheduling feature's unit tests; the live
  * create leg does NOT bind one, because the skeleton's create door stamps a bound key as the
- * reserved `backend_schedule_execution_key` arguments and dispatches the schedule vehicle
+ * reserved `backend_schedule_runs_as` arguments and dispatches the schedule vehicle
  * with them, which a vehicle whose base tool declares no `**kwargs` rejects — so a
  * key-bound create cannot persist for such a tool on the installed backend. The session
  * cases therefore serve the create write through `page.route` (with `GET /api/auth/me` and

@@ -534,10 +534,10 @@ describe('boundExecutionKey', () => {
   const unchecked = { mode: 'unchecked' } as const;
   const checked = { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false } } as const;
 
-  it('sends no key for a blank value under unchecked and keeps a non-blank one', () => {
+  it('sends no key under unchecked, whatever the form holds', () => {
     expect(boundExecutionKey('', unchecked)).toBeUndefined();
     expect(boundExecutionKey('  ', unchecked)).toBeUndefined();
-    expect(boundExecutionKey('svc', unchecked)).toBe('svc');
+    expect(boundExecutionKey('svc', unchecked)).toBeUndefined();
   });
 
   it('returns the value, blank included, under pending and checked', () => {

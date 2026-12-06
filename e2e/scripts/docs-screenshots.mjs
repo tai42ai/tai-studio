@@ -47,7 +47,8 @@
  *   - settings-env-recycle — the Environment tab after a save that rolled a worker
  *                  recycle (a forced save response: the docs-demo stack runs bare): the
  *                  recycle rows, captured as the whole Environment variables card.
- *   - agents     — the registered `tools_agent` from `GET /api/agents`.
+ *   - agents     — the agents explorer over three agent templates (`GET /api/agents`, forced:
+ *                  the demo seeds none): their names, kinds and versions.
  *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
  *                  `studio_demo_echo` presets, the master pane rendered full-width (no
@@ -166,8 +167,8 @@
  *   - web-words — the same panel's words section on `relay`, with the route's own words
  *                  for its entry-refused page and its busy sentence stored through the
  *                  real words door.
- *   - conversation-route-agent-contract — the route CREATE dialog for the `tools_agent`
- *                  target on the `web` channel door, framing the execution key (the first
+ *   - conversation-route-agent-contract — the route CREATE dialog for the `status-digest`
+ *                  agent template (forced) on the `web` channel door, framing the execution key (the first
  *                  listed one) and the five door-contract jq fields.
  *   - conversation-route-reply-texts — the same CREATE dialog framing its Reply texts
  *                  group, with the failed-turn and pairing-code words filled in.
@@ -939,6 +940,42 @@ async function stubGet(page, pathname, data) {
   );
 }
 
+/** The agent templates the agents list serves (forced: the demo seeds none). */
+const AGENT_TEMPLATES = [
+  {
+    name: 'status-digest',
+    kind: 'echo',
+    version: 3,
+    owner: 'alice',
+    visibility: 'private',
+    shared_with: null,
+    enabled: true,
+  },
+  {
+    name: 'release-notes',
+    kind: 'echo',
+    version: 1,
+    owner: 'alice',
+    visibility: 'shared',
+    shared_with: '*',
+    enabled: true,
+  },
+  {
+    name: 'alert-relay',
+    kind: 'echo',
+    version: 2,
+    owner: 'alice',
+    visibility: 'shared',
+    shared_with: ['bob', 'carol', 'dave'],
+    enabled: true,
+  },
+];
+
+/** Serve {@link AGENT_TEMPLATES} as the agents list (`GET /api/agents`). */
+async function stubAgentTemplates(page) {
+  await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
+}
+
 /** The forced channel route the stubbed conversation frames list. The live seeded routes'
  * threads are stamped when the runner drives their turns, so a frame that needs fixed threads
  * or records serves this route and its reads instead. */
@@ -1361,7 +1398,7 @@ const AUTHED_PAGES = [
     // The conversation-route CREATE dialog for an AGENT target, framing the door-contract
     // section: the execution key and the five inline jq fields (Start / Reply / Cancel /
     // Resume / Extras) an asking route carries. The action opens the dialog and drives the
-    // pickers: target `tools_agent`, the channel door on `web`, a typed identity and the
+    // pickers: target `status-digest` (a forced agent template), the channel door on `web`, a typed identity and the
     // first listed execution key, then scrolls the section into view. Nothing is
     // submitted, so no backend state is touched. The first listed key varies with the
     // keys' creation times, so the frame is nondeterministic.
@@ -1369,9 +1406,10 @@ const AUTHED_PAGES = [
     path: '/conversations',
     wait: 'button:has-text("Create route")',
     nondeterministic: true,
+    setup: stubAgentTemplates,
     action: async (page) => {
       const dialog = await openAgentRouteDialog(page);
-      await pickRouteOption(page, dialog, 'Agent', 'tools_agent');
+      await pickRouteOption(page, dialog, 'Agent', 'status-digest');
       await fillWebDoor(page, dialog);
       await pickFirstExecutionKey(page, dialog);
       // The door-contract jq fields are the shot's subject: wait on the Reply-expression
@@ -1395,9 +1433,10 @@ const AUTHED_PAGES = [
     name: 'conversation-route-reply-texts',
     path: '/conversations',
     wait: 'button:has-text("Create route")',
+    setup: stubAgentTemplates,
     action: async (page) => {
       const dialog = await openAgentRouteDialog(page);
-      await pickRouteOption(page, dialog, 'Agent', 'tools_agent');
+      await pickRouteOption(page, dialog, 'Agent', 'status-digest');
       await fillWebDoor(page, dialog);
       const replyTexts = dialog.getByRole('group', { name: 'Reply texts' });
       await replyTexts
@@ -1766,8 +1805,19 @@ const AUTHED_PAGES = [
         .locator('.tai-card')
         .filter({ has: page.getByRole('heading', { name: 'Export', level: 3 }) }),
   },
-  // The agents explorer marks every entry's name (`data-testid="agent-name"`).
-  { name: 'agents', path: '/agents', wait: '[data-testid="agent-name"]' },
+  {
+    // The agents explorer over the forced templates, each entry's name marked
+    // (`data-testid="agent-name"`); the action waits for the last so the frame holds all three.
+    name: 'agents',
+    path: '/agents',
+    wait: '[data-testid="agent-name"]',
+    setup: stubAgentTemplates,
+    action: async (page) => {
+      await page
+        .locator('[data-testid="agent-name"][data-agent="alert-relay"]')
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+  },
   // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the
   // core always registers its doors, so the first row is the settled signal.
   { name: 'doors', path: '/doors', wait: 'table tbody tr' },

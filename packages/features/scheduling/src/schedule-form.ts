@@ -149,13 +149,6 @@ export interface ScheduleBodyInput {
   readonly contract: ScheduleDoorContract;
 }
 
-/** Whether any of the four door-contract jqs is set. */
-export function hasDoorContract(contract: ScheduleDoorContract): boolean {
-  return [contract.startExpr, contract.cancelExpr, contract.resumeExpr, contract.extrasExpr].some(
-    (expr) => expr !== null,
-  );
-}
-
 /** The door-contract wire fields, each emitted only when its jq is set. */
 function doorContractBody(contract: ScheduleDoorContract): Partial<ScheduleBody> {
   return {

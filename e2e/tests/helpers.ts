@@ -14,6 +14,32 @@ export const API_KEY = STUDIO_API_KEY;
 /** The `user_id` behind {@link API_KEY}. */
 export const EXECUTION_KEY_ID = process.env.STUDIO_USER_ID ?? 'studio-e2e';
 
+/**
+ * Every authed feature route the shell mounts, in nav order: the Dashboard row, each
+ * section's pages, the Doors group's registry pages among them. Login has no shell.
+ */
+export const FEATURE_ROUTES = [
+  '/observability',
+  '/tools',
+  '/agents',
+  '/presets',
+  '/connections',
+  '/doors',
+  '/conversations',
+  '/scheduling',
+  '/served-endpoints',
+  '/hooks',
+  '/interactions',
+  '/notifications',
+  '/states',
+  '/members',
+  '/settings',
+  '/storage',
+  '/marketplace',
+  '/manifest',
+  '/system',
+] as const;
+
 /** The sessionStorage key `useAuth` reads/writes for the "remember" opt-in. */
 const SESSION_KEY = 'tai-studio.apiKey';
 
@@ -194,7 +220,7 @@ export const ADD_SERVER_LOOKUP = {
 };
 
 /**
- * On the Connectors page, click the header's "Add a custom server" and drive the "Add
+ * On the Connections page, click the header's "Add a custom server" and drive the "Add
  * MCP server" dialog to its review step. The single look-up call is answered by a route stub: the stack under test has no
  * OAuth-protected server to look up, and the frame is of the screen, not the server.
  */
@@ -281,7 +307,7 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
 }
 
 /**
- * Open the Connectors connect flow at its Connect step for a stubbed provider with one
+ * Open the Connections connect flow at its Connect step for a stubbed provider with one
  * sub-service and no connection yet: the stepper above the connect form. The providers
  * and connections reads are served here, so the frame needs no seeded provider and
  * writes nothing; every other read falls through to the live skeleton.
@@ -317,7 +343,7 @@ export async function openConnectFlow(page: Page): Promise<Locator> {
       await route.fulfill({ json: { data: served[pathname] } });
     },
   );
-  await page.goto('/connectors');
+  await page.goto('/connections');
   await page
     .getByRole('row')
     .filter({ has: page.locator('[data-directory-row="provider:acme_files"]') })

@@ -16,6 +16,7 @@ import {
   errorMessage,
   ErrorState,
   isPageToken,
+  noPageLabel,
   PageHeader,
   type PageProps,
   ROUTE_LABELS,
@@ -56,7 +57,7 @@ const THREAD_LABELS: Readonly<Record<DoorDeclaration['thread'], string>> = {
 /** The door's Studio page: a link to a page this Studio holds, else the token itself. */
 function StudioPageCell({ token }: { readonly token: string | null }): ReactNode {
   if (token === null) return NONE;
-  if (!isPageToken(token)) return `${token} (no page)`;
+  if (!isPageToken(token)) return noPageLabel(token);
   return <AppLink to={token}>{ROUTE_LABELS[token]}</AppLink>;
 }
 

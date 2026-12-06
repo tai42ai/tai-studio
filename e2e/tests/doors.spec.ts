@@ -43,8 +43,7 @@ test("the Doors group lists the Doors page, then the registry's pages no other g
   const group = doorsGroup(page);
 
   await expect(group.getByRole('link', { name: 'Doors', exact: true })).toBeVisible();
-  // The spine's doors place these pages, each once, in the registry's order.
-  const named = doors.map((door) => door.studio_page);
+  // The core's doors place these pages, each once, in the registry's order.
   for (const label of ['Conversations', 'Scheduling', 'Served endpoints', 'Hooks']) {
     await expect(group.getByRole('link', { name: label, exact: true })).toHaveCount(1);
   }
@@ -59,12 +58,13 @@ test("the Doors group lists the Doors page, then the registry's pages no other g
   // A page the Capabilities and Activity groups list is never repeated here.
   await expect(group.getByRole('link', { name: 'Tools', exact: true })).toHaveCount(0);
   await expect(group.getByRole('link', { name: 'States', exact: true })).toHaveCount(0);
-  // `sessions` names no page of this Studio: shown as itself, disabled, never a link.
-  if (named.includes('sessions')) {
-    const noPage = group.getByText('sessions (no page)', { exact: true });
-    await expect(noPage).toBeVisible();
-    await expect(noPage).toHaveAttribute('aria-disabled', 'true');
-  }
+  // The core's `api:sessions` door names `sessions`, a page this Studio does not hold: shown
+  // as itself, disabled, never a link.
+  expect(doors.map((door) => door.studio_page)).toContain('sessions');
+  const noPage = group.getByText('sessions (no page)', { exact: true });
+  await expect(noPage).toBeVisible();
+  await expect(noPage).toHaveAttribute('aria-disabled', 'true');
+  await expect(group.getByRole('link', { name: /sessions/ })).toHaveCount(0);
 });
 
 test('the Doors page lists every registered door with its Studio page linked', async ({ page }) => {

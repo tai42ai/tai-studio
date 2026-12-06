@@ -26,6 +26,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import {
+  FEATURE_ROUTES,
   openAddServerReview,
   openConnectFlow,
   openHeldPresetDelete,
@@ -37,29 +38,6 @@ needs();
 
 /** The A + AA rule tags across WCAG 2.0 and 2.1 — this repository's conformance target. */
 const WCAG_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] as const;
-
-/** Every authed feature route the shell mounts, in nav order (login is swept on its
- * own — it has no shell). Mirrors `viewport-sweep.spec.ts`. */
-const FEATURE_ROUTES = [
-  '/observability',
-  '/tools',
-  '/agents',
-  '/presets',
-  '/connectors',
-  '/conversations',
-  '/hooks',
-  '/scheduling',
-  '/served-endpoints',
-  '/states',
-  '/interactions',
-  '/notifications',
-  '/members',
-  '/settings',
-  '/storage',
-  '/marketplace',
-  '/manifest',
-  '/system',
-] as const;
 
 /** Wait until the routed page is not just mounted but SETTLED: its `<h1>` is
  * visible, its web fonts are ready, and no loading skeleton is still on screen.
@@ -142,8 +120,8 @@ for (const scheme of ['light', 'dark'] as const) {
         );
         expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
         await audit(route);
-        if (route === '/connectors') {
-          // The Connectors header action "Add a custom server" opens the "Add MCP server"
+        if (route === '/connections') {
+          // The Connections header action "Add a custom server" opens the "Add MCP server"
           // dialog, framed at its review step (the fullest of its two steps).
           await openAddServerReview(page);
           await audit(`${route} (add MCP server, review step)`);

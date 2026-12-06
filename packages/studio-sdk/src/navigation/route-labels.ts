@@ -34,3 +34,8 @@ export const ROUTE_LABELS: Readonly<Record<PageToken, string>> = {
 export function isPageToken(token: string): token is PageToken {
   return Object.hasOwn(ROUTE_LABELS, token);
 }
+
+/** What the Studio shows for a page token it holds no page for: the token itself, marked. */
+export function noPageLabel(token: string): string {
+  return `${token} (no page)`;
+}

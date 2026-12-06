@@ -3,7 +3,7 @@
  * names the API surface a session must be able to reach for that nav entry to be
  * shown. A nav entry renders only when the projection covers its backing route(s); a
  * page the projection does not cover, reached by its URL, renders "This area isn't
- * available for your session." (`route-capability-boundary.tsx`).
+ * available for your session."
  *
  * The map is exhaustively `satisfies Record<FeatureToken, TokenRequirement>`, so a
  * new feature token FAILS THE BUILD until it is classified here — there is no

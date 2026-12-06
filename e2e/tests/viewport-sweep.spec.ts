@@ -24,6 +24,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import {
+  FEATURE_ROUTES,
   openAddServerReview,
   openConnectFlow,
   openHeldPresetDelete,
@@ -50,29 +51,6 @@ async function waitForFeaturePage(page: Page): Promise<void> {
   await expect(page.locator('#main-content h1').first()).toBeVisible();
 }
 
-/** Every authed feature route the shell mounts (the nav's Dashboard row plus each
- * section), in nav order. Login is swept separately — it has no shell. */
-const FEATURE_ROUTES = [
-  '/observability',
-  '/tools',
-  '/agents',
-  '/presets',
-  '/connectors',
-  '/conversations',
-  '/hooks',
-  '/scheduling',
-  '/served-endpoints',
-  '/states',
-  '/interactions',
-  '/notifications',
-  '/members',
-  '/settings',
-  '/storage',
-  '/marketplace',
-  '/manifest',
-  '/system',
-] as const;
-
 // ---- Full screen set at 1280, in both themes -----------------------------------
 // The preference defaults to `system`, so emulating the OS colour scheme is what
 // pins the resolved theme; the assertion on `data-theme` proves the pin took, so
@@ -94,7 +72,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await horizontalOverflow(page),
           `${route} overflows horizontally at 1280 px (${scheme})`,
         ).toBeLessThanOrEqual(0);
-        if (route === '/connectors') {
+        if (route === '/connections') {
           // The "Add MCP server" dialog at its review step: its long address, issuer
           // and scope list wrap inside the panel, never pushing the page sideways.
           await openAddServerReview(page);

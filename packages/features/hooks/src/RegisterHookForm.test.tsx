@@ -662,7 +662,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ tool: 'notify' });
   });
 
-  it('access control off: an edit keeps the stored key; a taken name still warns', async () => {
+  it('access control off: an edit posts no runs_as; a taken name still warns', async () => {
     const user = userEvent.setup({ delay: null });
     const { client, registerHook } = keyClient(vi.fn().mockResolvedValue([]));
     renderWithProviders(
@@ -681,7 +681,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'svc' });
+    expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
   });
 
   it('with no projection the key field is pending, unread, and Register is off', async () => {

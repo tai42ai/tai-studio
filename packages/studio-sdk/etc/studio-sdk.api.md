@@ -852,7 +852,7 @@ export type ExecutionKeyBinding =
     {
     readonly mode: 'pending';
 }
-/** Access control is off: no identity is checked, no key field is shown, a blank key is sent as none. */
+/** Access control is off: no identity is checked, no key field is shown, no key is sent. */
 | {
     readonly mode: 'unchecked';
 }
@@ -1981,6 +1981,9 @@ export function NavigationProvider(input: {
 export class NoFiniteValueError extends Error {
     constructor();
 }
+
+// @public
+export function noPageLabel(token: string): string;
 
 // @public
 export function normalizeCustomRange(fromInput: string, toInput: string, now: Date): {

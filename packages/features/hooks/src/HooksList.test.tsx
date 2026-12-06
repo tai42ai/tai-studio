@@ -36,6 +36,20 @@ describe('HooksList — row doors', () => {
     expect(screen.getByRole('button', { name: 'Delete hook notify-event' })).toBeInTheDocument();
   });
 
+  it('shows the owner under Runs as for a hook stored with no runs_as', async () => {
+    const client: StubApiClient = {
+      listHooks: vi.fn().mockResolvedValue({
+        items: [hook({ name: 'notify-event', owner: 'deployment', runs_as: null })],
+        total: 1,
+        trigger_auth: {},
+      }),
+    };
+    renderWithProviders(<HooksList topic="" />, { client, projection: accountSessionProjection() });
+
+    const row = (await screen.findByText('notify-event')).closest('tr');
+    expect(within(row as HTMLElement).getAllByRole('cell')[3]).toHaveTextContent('deployment');
+  });
+
   it('opens the Edit dialog prefilled from the row and saves it through registerHook', async () => {
     const user = userEvent.setup({ delay: null });
     const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'notify-event' });

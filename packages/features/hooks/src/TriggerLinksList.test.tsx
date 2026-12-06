@@ -54,6 +54,19 @@ describe('TriggerLinksList — table', () => {
     expect(screen.getAllByText('abc123def456').length).toBeGreaterThan(0);
   });
 
+  it('shows the owner under Runs as for a link stored with no runs_as', async () => {
+    const client: StubApiClient = {
+      listTriggerLinks: vi.fn().mockResolvedValue({
+        items: [triggerLink({ name: 'plain-token', owner: 'deployment', runs_as: null })],
+        total: 1,
+      }),
+    };
+    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+
+    const row = (await screen.findByText('plain-token')).closest('tr');
+    expect(within(row as HTMLElement).getAllByRole('cell')[2]).toHaveTextContent('deployment');
+  });
+
   it("shows every row's execution key and trigger-auth door, never a blank", async () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockResolvedValue({

@@ -2,7 +2,7 @@
  * The Primary navigation body, shared by the sidebar and the mobile drawer. It
  * follows the capability projection's three states; when ready it renders the core
  * {@link NAV_SECTIONS} groups (each carrying the plugin entries that target it; the Doors
- * group also the pages the door registry names, `nav-doors-group.tsx`) followed by the
+ * group also the pages the door registry names, {@link DoorsGroupRows}) followed by the
  * single generic "Plugins" section. Core rows are capability-filtered; plugin entries
  * arrive already filtered. A section with no visible item renders nothing.
  */

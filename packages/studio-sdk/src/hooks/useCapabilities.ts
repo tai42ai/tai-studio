@@ -234,7 +234,7 @@ export interface OwnIdentity {
 export type ExecutionKeyBinding =
   /** The projection is not ready (loading, or failed: the shell shows its own error); the form cannot submit. */
   | { readonly mode: 'pending' }
-  /** Access control is off: no identity is checked, no key field is shown, a blank key is sent as none. */
+  /** Access control is off: no identity is checked, no key field is shown, no key is sent. */
   | { readonly mode: 'unchecked' }
   /** Access control is on: the key list, plus the session's own identity. */
   | { readonly mode: 'checked'; readonly own: OwnIdentity };
@@ -263,9 +263,9 @@ export function useExecutionKeyBinding(): ExecutionKeyBinding {
 }
 
 /**
- * The `runs_as` a write sends: the form's value; with access control off and a blank value,
- * none, so the record runs as its owner.
+ * The `runs_as` a write sends: the form's value; with access control off, none, whatever the
+ * form holds (a stored key included), since the server refuses a `runs_as` then.
  */
 export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string | undefined {
-  return binding.mode === 'unchecked' && value.trim() === '' ? undefined : value;
+  return binding.mode === 'unchecked' ? undefined : value;
 }

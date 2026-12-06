@@ -46,7 +46,7 @@ export const DASHBOARD_TOKEN = 'observability' as const satisfies RouteToken;
 /**
  * The primary nav's grouped structure and its ORDER: the pages each section lists, in
  * the sequence they render in. The Doors group lists the Doors page here; the pages after
- * it come from the door registry at load (`doors-group.ts`): every page a door names that
+ * it come from the door registry at load: every page a door names that
  * no section lists, so every page appears in the nav once.
  */
 export const NAV_SECTIONS = [

@@ -69,10 +69,6 @@ def _sorted_missing_last[T](
     return present + missing
 
 
-def _has_tokens(obs: MonitoringObservation) -> bool:
-    return obs.input_tokens is not None or obs.output_tokens is not None
-
-
 def _obs_tokens(obs: MonitoringObservation) -> int:
     return (obs.input_tokens or 0) + (obs.output_tokens or 0)
 

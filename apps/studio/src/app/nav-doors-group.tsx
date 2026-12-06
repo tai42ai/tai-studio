@@ -6,7 +6,7 @@
  * group's error line with Retry.
  */
 import type { MeProjection } from '@tai42/api-client';
-import { doorsListKey, ErrorState, useApi } from '@tai42/studio-sdk';
+import { doorsListKey, ErrorState, noPageLabel, useApi } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -34,7 +34,7 @@ export function DoorsGroupRows({ projection }: { projection: MeProjection }): Re
       return (
         <li key={page.token}>
           <span className="tai-nav-link" aria-disabled="true">
-            {`${page.token} (no page)`}
+            {noPageLabel(page.token)}
           </span>
         </li>
       );

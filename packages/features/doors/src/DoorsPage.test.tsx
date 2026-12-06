@@ -145,6 +145,7 @@ describe('DoorsPage', () => {
     renderPage(() => new Promise<never>(() => undefined));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Doors' })).toBeInTheDocument();
+    expect(document.querySelector('.tai-skeleton')).not.toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
