@@ -52,21 +52,21 @@ router plus the real plugins so no screen is empty:
 | members                                       | the generic Members directory + the accounts provider's declared member actions (seeded membership)      |
 | login                                         | the signed-out credential screen                                                                         |
 | hooks-trigger-link / -execution-key           | the hooks page's mint→QR flow and its execution-key + trigger-auth controls                              |
-| scoped-tools / -interactions / -notifications | the runner-minted **owned key** + its audience-addressed inbox rows                                      |
+| scoped-tools / -interactions / -notifications | the runner-minted **owned key** + the inbox rows it writes itself                                        |
 | mint-claim-link                               | the mint flow (a key granted the `studio` scope) driven to the minted-key dialog's claim-link QR step    |
 
 The runner builds the SPA, boots the docs-demo skeleton via a parametrized
 `e2e/boot/boot.sh` (`MANIFEST_PATH` + `EXTRA_PLUGINS`), warms up the Prometheus
 counters with real tool runs, seeds the demo accounts and the scoped surfaces (an
 owned key whose capability projection is jq-fenced to the tools / tool-runs /
-interactions / channels / notifications / auth routes — every door the scoped pages
-hit — plus an audience-addressed notification and a pending audience-addressed
-question), then
+run-tool / interactions / channels / notifications / auth routes — every door the
+scoped pages hit — plus a notification and a pending question the owned key writes
+itself), then
 runs `e2e/scripts/docs-screenshots.mjs`, which
 asserts populated content per screen and **fails rather than shipping an empty or
 broken shot**. The capability-scoped screens authenticate as that owned key, so
 they render the projection-filtered view (trimmed nav, sliced tools list, and
-audience-limited inboxes). No `/login#claim=` shot exists — the claim token burns
+inboxes limited to the key's own records). No `/login#claim=` shot exists — the claim token burns
 on first load, so that leg is covered by the Playwright e2e suite, not a screenshot.
 
 ### The observability data (`monitoring-plugin/`)

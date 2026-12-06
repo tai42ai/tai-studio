@@ -13,8 +13,8 @@
 #
 # The capability-scoped screens (the owned-key views of tools, interactions, and
 # notifications) authenticate as a SCOPED owned key the runner mints after boot;
-# their audience-addressed inbox rows and that key are seeded by
-# docs-screenshots.sh, not declared here (a raw minted key exists only at runtime).
+# that key and the inbox rows it writes itself are seeded by docs-screenshots.sh,
+# not declared here (a raw minted key exists only at runtime).
 
 # --- Lifecycle modules ------------------------------------------------------
 # The redis-backed api-key identity provider (see the e2e manifest for why the

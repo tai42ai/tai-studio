@@ -57,15 +57,25 @@ export function runsFilter(search: ObservabilitySearch): RunsFilter {
   };
 }
 
+/** Whether the filter narrows the caller's scope: an outcome, or a window other than the default. */
+export function narrowsRuns(filter: RunsFilter): boolean {
+  return (
+    filter.outcome !== undefined ||
+    filter.from !== DEFAULT_RELATIVE_TOKEN ||
+    filter.to !== undefined
+  );
+}
+
 /**
  * The runs-index query of a filter at `now`. The index reads instants only, so a
  * relative token resolves against `now`; an instant (or a malformed hand-edited
- * value, which the server refuses loudly) passes through.
+ * value, which the server refuses loudly) passes through. An open upper end is
+ * `now`, so a read that reuses the query reads no run started after it.
  */
 export function runsQuery(filter: RunsFilter, now: Date): RunsQuery {
   return {
     from: windowInstant(filter.from, now),
-    to: filter.to === undefined ? undefined : windowInstant(filter.to, now),
+    to: filter.to === undefined ? now.toISOString() : windowInstant(filter.to, now),
     outcome: filter.outcome,
   };
 }

@@ -10,6 +10,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from tai42_skeleton.operations.tools import API_TOOLS_DOOR
+
 from docs_demo_monitoring.seed import seed_store
 from docs_demo_monitoring.store import TraceStore
 
@@ -81,7 +83,7 @@ def test_writes_each_row_as_a_tool_dispatch_of_the_principal_through_the_key() -
     assert first == {
         "run_id": runs[0].run_id,
         "kind": "tool",
-        "door": "api:tools",
+        "door": API_TOOLS_DOOR.name,
         "principal": "owner-1",
         "key": "owner-1-key",
         "tool_name": "tools_agent",

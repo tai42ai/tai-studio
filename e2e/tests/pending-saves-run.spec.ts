@@ -1,8 +1,8 @@
 /**
  * The Pending saves card's run id, against the LIVE boot skeleton with the pending-saves door
  * (`GET /api/state-pending-saves`) and the runs index (`GET /api/runs`) fulfilled via
- * `page.route`: a save's Run cell names the runs-index row of the dispatch that staged it, so
- * the reader finds the same id, cut and titled the same way, on the Tracing tab's row.
+ * `page.route` with one run id: the card's Run cell and the Tracing tab's row show that id
+ * cut and titled the same way.
  */
 import { expect, type Page } from '@playwright/test';
 
@@ -75,7 +75,9 @@ async function serve(page: Page): Promise<void> {
   );
 }
 
-test("a pending save's run id is the runs-index row the Tracing tab lists", async ({ page }) => {
+test("a pending save's run id reads as the Tracing tab's row shows the same id", async ({
+  page,
+}) => {
   await seedCredential(page);
   await serve(page);
 

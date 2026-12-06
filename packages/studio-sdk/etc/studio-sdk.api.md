@@ -48,6 +48,7 @@ import type { RefCallback } from 'react';
 import { ReferenceHolder } from '@tai42/api-client';
 import { RefObject } from 'react';
 import { RunAnswer } from '@tai42/api-client';
+import type { RunOutcome } from '@tai42/api-client';
 import { ServedConstants } from '@tai42/api-client';
 import { SetStateAction } from 'react';
 import { StateAttach } from '@tai42/api-client';
@@ -2518,7 +2519,7 @@ export interface RouteSearchByToken {
         tab?: 'dashboard' | 'tracing';
         from?: string;
         to?: string;
-        outcome?: 'running' | 'success' | 'error' | 'parked' | 'aborted';
+        outcome?: RunOutcome;
         trace?: string;
     };
     // (undocumented)
@@ -2566,6 +2567,15 @@ export type RouteToken = keyof RouteSearchByToken;
 export function rowValueJq(source: MappingSource): AdapterCompileResult;
 
 export { RunAnswer }
+
+// @public (undocumented)
+export function RunIdCell(input: RunIdCellProps): JSX.Element;
+
+// @public (undocumented)
+export interface RunIdCellProps {
+    // (undocumented)
+    readonly runId: string | null;
+}
 
 // @public
 export function safeHttpUrl(href: string): string | undefined;

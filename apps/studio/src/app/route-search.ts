@@ -4,6 +4,7 @@
  * rather than thrown, so a bad URL never breaks navigation — the route renders with
  * that field absent.
  */
+import { schemas } from '@tai42/api-client';
 import type { RouteSearch } from '@tai42/studio-sdk';
 
 /**
@@ -79,13 +80,7 @@ export function parseObservabilitySearch(
     tab: parseEnum(search.tab, ['dashboard', 'tracing'] as const),
     from: typeof search.from === 'string' ? search.from : undefined,
     to: typeof search.to === 'string' ? search.to : undefined,
-    outcome: parseEnum(search.outcome, [
-      'running',
-      'success',
-      'error',
-      'parked',
-      'aborted',
-    ] as const),
+    outcome: parseEnum(search.outcome, schemas.runOutcome.options),
     trace: typeof search.trace === 'string' ? search.trace : undefined,
   };
 }

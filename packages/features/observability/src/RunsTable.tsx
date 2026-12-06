@@ -25,13 +25,16 @@ import {
 import { type ReactNode, useState } from 'react';
 
 import { FilterBar } from './FilterBar';
-import { mergeSearch, type ObservabilitySearch, runsQuery } from './filters';
+import { mergeSearch, narrowsRuns, type ObservabilitySearch, runsQuery } from './filters';
 import { RUN_COLUMNS, RunRow } from './RunRow';
 import { RunsPagination } from './RunsPagination';
-import { type RunsQuery, useRunsQuery } from './useRunsQuery';
+import { type RunsListing, useRunsListing } from './useRunsListing';
 
 /** What an empty page of the caller's scope reads. */
 export const NO_RUNS_TEXT = 'No runs you may read.';
+
+/** What a page the caller's own filter left empty reads. */
+export const NO_MATCHING_RUNS_TEXT = 'No runs match the current filters.';
 
 function LoadingRows(): ReactNode {
   return (
@@ -47,10 +50,10 @@ function LoadedRuns({
   runs,
   onOpen,
 }: {
-  readonly runs: RunsQuery;
+  readonly runs: RunsListing;
   readonly onOpen: (traceId: string) => void;
 }): ReactNode {
-  const { query, items } = runs;
+  const { query, items, filter } = runs;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
       {query.isError && !query.isFetchNextPageError ? (
@@ -67,7 +70,10 @@ function LoadedRuns({
         </div>
       ) : null}
       {items.length === 0 ? (
-        <EmptyState title="No runs" description={NO_RUNS_TEXT} />
+        <EmptyState
+          title="No runs"
+          description={narrowsRuns(filter) ? NO_MATCHING_RUNS_TEXT : NO_RUNS_TEXT}
+        />
       ) : (
         <Card>
           <ScrollRegion label="Runs">
@@ -105,7 +111,7 @@ function RunsResult({
   runs,
   onOpen,
 }: {
-  readonly runs: RunsQuery;
+  readonly runs: RunsListing;
   readonly onOpen: (traceId: string) => void;
 }): ReactNode {
   const { query } = runs;
@@ -121,7 +127,7 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
   const api = useApi();
   const navigate = useAppNavigate();
   const [exportError, setExportError] = useState<string | null>(null);
-  const runs = useRunsQuery(search);
+  const runs = useRunsListing(search);
   const { query, filter } = runs;
 
   const openTrace = (traceId: string): void => {

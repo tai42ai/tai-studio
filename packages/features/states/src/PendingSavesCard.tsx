@@ -13,6 +13,7 @@ import {
   ConfirmDialog,
   errorMessage,
   ErrorState,
+  RunIdCell,
   Skeleton,
   Spinner,
   Table,
@@ -36,7 +37,6 @@ export const PENDING_SAVES_CARD_ID = 'state-pending-saves';
 const PAGE_SIZE = 50;
 const REFRESH_MS = 10_000;
 const ERROR_PREVIEW = 80;
-const RUN_PREVIEW = 12;
 
 type Filter = 'failed' | 'outstanding';
 
@@ -246,9 +246,7 @@ function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
           ) : null}
         </TD>
         <TD>{calls === '' ? '—' : calls}</TD>
-        <TD style={MONO} title={row.run_id ?? undefined}>
-          {row.run_id === null ? '—' : preview(row.run_id, RUN_PREVIEW)}
-        </TD>
+        <RunIdCell runId={row.run_id} />
         <TD style={{ whiteSpace: 'nowrap' }} title={row.created_at}>
           {formatAge(row.created_at)}
         </TD>

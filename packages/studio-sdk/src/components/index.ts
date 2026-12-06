@@ -129,6 +129,8 @@ export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
 export type { RevealInputProps } from './reveal-input';
 export { RevealInput } from './reveal-input';
+export type { RunIdCellProps } from './run-id-cell';
+export { RunIdCell } from './run-id-cell';
 export type {
   OverflowAxis,
   OverflowRegionAttributes,

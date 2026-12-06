@@ -5,7 +5,7 @@
  * without one (a facts-only row, or a run that opened no trace) offers nothing to open.
  */
 import type { Run } from '@tai42/api-client';
-import { Badge, TD, TR } from '@tai42/studio-sdk';
+import { Badge, RunIdCell, TD, TR } from '@tai42/studio-sdk';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 
 import type { RunOutcome } from './filters';
@@ -16,9 +16,6 @@ import {
   formatTimestamp,
   formatTokenCount,
 } from './format';
-
-/** The run-id cell shows this many characters; the whole id is its tooltip. */
-const RUN_ID_PREVIEW = 12;
 
 const MONO: CSSProperties = { fontFamily: 'var(--tai-font-mono)', whiteSpace: 'nowrap' };
 
@@ -62,16 +59,6 @@ function text(value: string | null): string {
 
 function count(entries: readonly unknown[] | null): string {
   return entries === null ? EMPTY_PLACEHOLDER : String(entries.length);
-}
-
-function RunIdCell({ runId }: { readonly runId: string | null }): ReactNode {
-  if (runId === null) return <TD>{EMPTY_PLACEHOLDER}</TD>;
-  const shown = runId.length > RUN_ID_PREVIEW ? `${runId.slice(0, RUN_ID_PREVIEW)}…` : runId;
-  return (
-    <TD style={MONO} title={runId}>
-      {shown}
-    </TD>
-  );
 }
 
 export interface RunRowProps {

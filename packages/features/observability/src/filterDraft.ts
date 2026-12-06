@@ -3,19 +3,24 @@
  * and the codecs that seed it from a search and fold it back into a search patch. The
  * "any" choice drops out (becomes `undefined`) so an unset filter leaves the URL clean.
  */
+import { schemas } from '@tai42/api-client';
+
 import type { ObservabilitySearch, RunOutcome } from './filters';
 
 /** The Outcome select's "any" sentinel (no outcome filter). */
 export const OUTCOME_ANY = 'any';
 
+const RUN_OUTCOME_LABEL: Readonly<Record<RunOutcome, string>> = {
+  running: 'Running',
+  success: 'Success',
+  error: 'Error',
+  parked: 'Parked',
+  aborted: 'Aborted',
+};
+
 /** The outcomes the runs index records, in the order the Outcome select lists them. */
-export const RUN_OUTCOMES: readonly { readonly value: RunOutcome; readonly label: string }[] = [
-  { value: 'running', label: 'Running' },
-  { value: 'success', label: 'Success' },
-  { value: 'error', label: 'Error' },
-  { value: 'parked', label: 'Parked' },
-  { value: 'aborted', label: 'Aborted' },
-];
+export const RUN_OUTCOMES: readonly { readonly value: RunOutcome; readonly label: string }[] =
+  schemas.runOutcome.options.map((value) => ({ value, label: RUN_OUTCOME_LABEL[value] }));
 
 export interface FilterDraft {
   outcome: string;

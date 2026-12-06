@@ -1,12 +1,11 @@
 /**
  * Observability, against the LIVE boot skeleton, whose monitoring backend is the
- * seeded neutral demo backend (`e2e/docs-demo/monitoring-plugin`, loaded by
- * `boot/manifest.yml`).
+ * seeded neutral demo backend the boot loads.
  *
  * Three kinds of leg:
  * - live — the trace view's `404` for a trace the caller does not read, printed as the
  *   server words it.
- * - seeded — the seeded traces' runs-index rows (`boot.sh` writes them as the owner's runs)
+ * - seeded — the seeded traces' runs-index rows (the boot writes them as the owner's runs)
  *   list on the tab and open their traces through the real list and trace routes; a span's
  *   Resolved toggle goes through the real resolved route: the newest seeded trace's
  *   `summarise` step resolves to the seeded answer and its `follow_up` step references a
@@ -15,7 +14,7 @@
  * - forced — the runs index and the monitoring reads are fulfilled via `page.route` with
  *   fixed payloads, for what the boot does not hold: the tab's scope (the caller's own row
  *   whole, another principal's as its facts, no drill-in on a facts row), the empty page's
- *   text, the export's filters and the server's `413` text, a trace whose first ERROR span
+ *   two texts, the export's filters and the server's `413` text, a trace whose first ERROR span
  *   is auto-selected, the waterfall and its span filter, the summary bar, the by-model
  *   card's unavailable state, and by-model captions wider than a phone's screen.
  */
@@ -262,18 +261,27 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('an empty page reads "No runs you may read."', async ({ page }) => {
-  await stubObservability(page);
-  await page.route(
-    (url) => url.pathname === RUNS_PATH,
-    async (route) => {
-      await route.fulfill({ json: { data: { items: [], page: 1, nextPage: null } } });
-    },
-  );
-  await page.goto('/observability?tab=tracing&outcome=aborted');
+for (const { name, query, text } of [
+  { name: 'with no filter set', query: '', text: 'No runs you may read.' },
+  {
+    name: 'under an outcome filter',
+    query: '&outcome=aborted',
+    text: 'No runs match the current filters.',
+  },
+]) {
+  test(`an empty page ${name} reads "${text}"`, async ({ page }) => {
+    await stubObservability(page);
+    await page.route(
+      (url) => url.pathname === RUNS_PATH,
+      async (route) => {
+        await route.fulfill({ json: { data: { items: [], page: 1, nextPage: null } } });
+      },
+    );
+    await page.goto(`/observability?tab=tracing${query}`);
 
-  await expect(page.getByText('No runs you may read.')).toBeVisible();
-});
+    await expect(page.getByText(text)).toBeVisible();
+  });
+}
 
 test("Export downloads the same filters and a refused export shows the server's 413 text", async ({
   page,

@@ -1,11 +1,11 @@
 /**
  * The paginated runs-index read behind the tracing table: an infinite query over
  * `listRuns` keyed on the URL filter, plus the flattened item list. The first page
- * resolves the filter's window against the clock and every later page reuses that
- * window, so the pages of one listing never shift under each other; a refetch starts
- * again from the first page and resolves afresh.
+ * resolves the filter's window against the clock, its upper end included, and every
+ * later page reuses that window, so a run started after the first page joins no later
+ * page; a refetch starts again from the first page and resolves afresh.
  */
-import type { ApiClient, Run, RunsQuery as RunsIndexQuery } from '@tai42/api-client';
+import type { ApiClient, Run, RunsQuery } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
 import {
   type InfiniteData,
@@ -20,24 +20,24 @@ type RunsIndexPage = Awaited<ReturnType<ApiClient['listRuns']>>;
 
 /** One fetched page with the window it was read under. */
 interface RunPage extends RunsIndexPage {
-  readonly window: RunsIndexQuery;
+  readonly window: RunsQuery;
 }
 
 interface RunPageParam {
   readonly page: number;
   /** The window the first page resolved; `null` on the first page itself. */
-  readonly window: RunsIndexQuery | null;
+  readonly window: RunsQuery | null;
 }
 
 const FIRST_PAGE: RunPageParam = { page: 1, window: null };
 
-export interface RunsQuery {
+export interface RunsListing {
   readonly query: UseInfiniteQueryResult<InfiniteData<RunPage>>;
   readonly items: Run[];
   readonly filter: RunsFilter;
 }
 
-export function useRunsQuery(search: ObservabilitySearch): RunsQuery {
+export function useRunsListing(search: ObservabilitySearch): RunsListing {
   const api = useApi();
   const filter = runsFilter(search);
   const query = useInfiniteQuery({

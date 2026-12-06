@@ -1,6 +1,7 @@
 /** Run metrics, the runs index, trace and export sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import { apiDownload } from '../http';
+import type { RunOutcome } from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
@@ -18,7 +19,7 @@ export interface RunsQuery {
   readonly principal?: string;
   readonly session?: string;
   readonly interaction?: string;
-  readonly outcome?: 'running' | 'success' | 'error' | 'parked' | 'aborted';
+  readonly outcome?: RunOutcome;
   readonly from?: string;
   readonly to?: string;
 }

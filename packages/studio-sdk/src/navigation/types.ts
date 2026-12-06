@@ -12,7 +12,7 @@
  * supplies the runtime resolution via {@link NavigationContextValue}; features
  * consume it type-safely.
  */
-import type { ConversationDeliveryStatus, ReferenceHolder } from '@tai42/api-client';
+import type { ConversationDeliveryStatus, ReferenceHolder, RunOutcome } from '@tai42/api-client';
 
 /**
  * Every top-level route the shell owns, mapped to its typed search parameters.
@@ -83,7 +83,7 @@ export interface RouteSearchByToken {
     tab?: 'dashboard' | 'tracing';
     from?: string;
     to?: string;
-    outcome?: 'running' | 'success' | 'error' | 'parked' | 'aborted';
+    outcome?: RunOutcome;
     trace?: string;
   };
   marketplace: {

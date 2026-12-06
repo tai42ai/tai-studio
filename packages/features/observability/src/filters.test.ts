@@ -93,6 +93,10 @@ describe('runsQuery', () => {
     ).toEqual({ from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z', outcome: 'parked' });
   });
 
+  it('closes an open upper end at now', () => {
+    expect(runsQuery({ from: '6h' }, NOW).to).toBe('2026-03-10T12:00:00.000Z');
+  });
+
   it('passes a malformed hand-edited value through for the server to refuse', () => {
     expect(runsQuery({ from: 'yesterday' }, NOW).from).toBe('yesterday');
   });

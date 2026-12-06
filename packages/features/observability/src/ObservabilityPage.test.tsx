@@ -7,7 +7,7 @@
 import { ApiError, ApiSchemaError, type DashboardMetrics } from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ObservabilityPage } from './ObservabilityPage';
 import { renderWithProviders, type StubApiClient } from './test-utils';
@@ -199,7 +199,12 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
 });
 
 describe('ObservabilityPage — tracing tab from the URL', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('renders the runs tab and queries runs with the URL filter set', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T12:00:00.000Z') });
     const listRuns = vi.fn().mockResolvedValue({ items: [], page: 1, nextPage: null });
     const client: StubApiClient = { listRuns };
     renderWithProviders(
@@ -215,7 +220,7 @@ describe('ObservabilityPage — tracing tab from the URL', () => {
     const params = listRuns.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(params).toEqual({
       from: '2026-01-01T00:00:00Z',
-      to: undefined,
+      to: '2026-03-10T12:00:00.000Z',
       outcome: 'success',
       page: 1,
     });

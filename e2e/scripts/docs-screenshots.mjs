@@ -196,13 +196,13 @@
  *
  * SCOPED SET — authenticated as the seeded OWNED key (a capability-scoped session),
  * so the shell renders the projection-filtered view: a trimmed nav, list slices
- * limited to the projection, and inboxes limited to the identity's audience.
+ * limited to the projection, and inboxes limited to the key's own records.
  *   - scoped-tools         — `/tools` under the owned key: the trimmed nav plus the
  *                  catalog filtered to the projection's tools (one shot for both).
- *   - scoped-interactions  — `/interactions` under the owned key: only the seeded
- *                  audience-addressed question (the stream is audience-filtered).
- *   - scoped-notifications — `/notifications` under the owned key: only the seeded
- *                  notification addressed to it (the read answers its own principal's records).
+ *   - scoped-interactions  — `/interactions` under the owned key: only the pending
+ *                  question it raised itself (it reads only the asks it raised).
+ *   - scoped-notifications — `/notifications` under the owned key: only the
+ *                  notification it recorded itself (it reads only its own records).
  *   - mint-claim-link      — the minted-key dialog's claim-link QR step (full key),
  *                  driven from the API-keys tab through the mint flow.
  *
@@ -2111,8 +2111,8 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The runs-index rows the runner seeds for the docs-demo traces (docs-screenshots.sh):
-    // waits on the newest seeded trace's row.
+    // The runs-index rows seeded for the docs-demo traces: waits on the newest seeded
+    // trace's row.
     name: 'tracing-runs',
     path: '/observability?tab=tracing',
     wait: `[data-trace-id="${SEEDED_TRACE_ID}"]`,
@@ -2657,15 +2657,13 @@ const AUTHED_PAGES = [
     wait: 'text=/[1-9]\\d* tools\\b/',
   },
   {
-    // The interactions inbox under the full key. Waits on the pending question the runner
-    // seeds (docs-screenshots.sh).
+    // The interactions inbox under the full key. Waits on the seeded pending question.
     name: 'interactions',
     path: '/interactions',
     wait: 'text=Approve the staging deploy',
   },
   {
-    // The notifications inbox under the full key. Waits on the notification the runner
-    // seeds (docs-screenshots.sh).
+    // The notifications inbox under the full key. Waits on the seeded notification.
     //
     // Nondeterministic: the row renders its server-stamped `created_at`, so the shown
     // timestamp differs every run. Gated out of the automated pipeline
@@ -2676,18 +2674,16 @@ const AUTHED_PAGES = [
     wait: 'text=Your nightly export finished',
   },
   {
-    // The scoped interactions inbox: the server stream is audience-filtered to the
-    // owned identity, so only the seeded audience-addressed question renders. Waits
-    // on that question's text (seeded by docs-screenshots.sh).
+    // The scoped interactions inbox: the owned key reads only the asks it raised, so
+    // only the pending question it raised renders. Waits on that question's text.
     name: 'scoped-interactions',
     path: '/interactions',
     apiKey: OWNED_KEY,
     wait: 'text=Approve the staging deploy',
   },
   {
-    // The scoped notifications inbox: the read answers the owned key the records of its
-    // own principal, so only the seeded notification addressed to it renders. Waits on
-    // that notification's message (seeded by docs-screenshots.sh).
+    // The scoped notifications inbox: the owned key reads only the records it wrote, so
+    // only the notification it recorded renders. Waits on that notification's message.
     //
     // Nondeterministic: the row renders its `created_at`, which the sink stamps
     // server-side (`datetime.now()`) at seed time — so the shown timestamp differs every

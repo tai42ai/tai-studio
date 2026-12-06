@@ -291,6 +291,7 @@ export type {
   RouteRoleReach,
   Run,
   RunAnswer,
+  RunOutcome,
   RunSpan,
   RunSpanOutline,
   RunTrace,

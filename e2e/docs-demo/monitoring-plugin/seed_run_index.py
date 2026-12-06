@@ -20,14 +20,11 @@ from datetime import UTC, datetime
 from typing import Protocol
 
 from tai42_contract.monitoring import MonitoringObservation, SpanKind, TokenUsage
+from tai42_skeleton.operations.tools import API_TOOLS_DOOR
 from tai42_skeleton.runs.store import get_run_index_store
 
 from docs_demo_monitoring.seed import seed_store
 from docs_demo_monitoring.store import TraceStore
-
-#: The door a tool dispatch through the API records.
-TOOL_DOOR = "api:tools"
-
 
 @dataclass(frozen=True)
 class SeededRun:
@@ -92,7 +89,7 @@ async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal:
         await index.insert_start(
             run.run_id,
             kind="tool",
-            door=TOOL_DOOR,
+            door=API_TOOLS_DOOR.name,
             principal=principal,
             key=key,
             tool_name=run.tool,

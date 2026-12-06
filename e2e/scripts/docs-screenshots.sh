@@ -17,7 +17,7 @@
 #      installing the agents / storage-local / toolbox / channel-web /
 #      seeded-monitoring plugins into the skeleton venv;
 #   2. waits for /health, then seeds the demo accounts, the scoped surfaces (an
-#      owned key plus its audience-addressed notification + pending question), the
+#      owned key plus the notification + pending question it writes itself), the
 #      named settings profile the Profiles tab lists, the conversation route
 #      whose threads the Conversations screen reads, two web routes whose entry
 #      gates the entry-gate panel reads, and the platform state store
@@ -342,7 +342,7 @@ export STUDIO_API_KEY="${DEMO_KEY}"
 # the key setup minted: the Tracing tab lists them and their traces open, since a trace is
 # served only to the caller whose runs-index row names it and the backend seeds its traces
 # in memory, never through a dispatch. Written through the skeleton's own runs-index store
-# into the `default` database boot.sh configured; a target stack keeps its own index.
+# into the boot's `default` database; a target stack keeps its own index.
 if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
   read -r SETUP_OWNER_ID SETUP_KEY_ID < <(printf '%s' "${setup_resp}" \
     | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(d["owner_user_id"], d["key_user_id"])')
@@ -411,21 +411,19 @@ if ! api "${BASE_URL}/api/auth/members" | grep -q "${OWNER_EMAIL}"; then
   die "members list is missing the seeded owner — the Members screen would be empty"
 fi
 
-# --- 7c. Seed the capability-scoped surfaces (owned key + addressed inbox rows) ---
+# --- 7c. Seed the capability-scoped surfaces (owned key + its own inbox rows) ---
 # The scoped Studio shots authenticate as a NON-admin OWNED key. Minting one through
 # the REAL /api/auth/api-keys door (as the admin DEMO_KEY) stamps its owner_user_id
 # (the seeded editor) and fences it with a jq condition, so its capability projection
 # — and thus the scoped nav + tools slice — covers only the tools / interactions /
-# notifications / auth surfaces. An owned key is ISOLATED to its OWN identity (its
-# own key id), not its owner's, so an audience-addressed notification and a PENDING
-# audience-addressed question are seeded to that owned key's OWN id — the audience the
-# scoped inboxes (server-filtered to the caller's own identity) render honestly.
-log "seeding the scoped owned key + audience-addressed inbox rows"
+# notifications / auth surfaces. An owned key is restricted: it reads only the records
+# and asks its own acts wrote, so the notification and the PENDING question below are
+# written through calls made AS the owned key — the rows the scoped inboxes render.
+log "seeding the scoped owned key + its own inbox rows"
 
-# The owned key's identity: the id it is minted under and, being an isolated owned key,
-# the identity its audience-filtered inboxes are confined to. The two inbox rows below
-# address THIS id so the scoped shots render them; the key's owner_user_id (grace,
-# resolved below) marks it owned but is never the inbox audience.
+# The owned key's identity: the id it is minted under, and the `key` its own acts
+# stamp on the records it writes; the key's owner_user_id (grace, resolved below)
+# marks it owned.
 OWNED_KEY_ID="svc-demo-owned"
 
 # The owner identity: the seeded editor (grace). Read her platform principal user_id back
@@ -441,7 +439,8 @@ OWNER_USER_ID="$(api "${BASE_URL}/api/auth/members" \
 # scoped pages hit: /api/tools* (tools list + tags) AND /api/tool-meta* (the tools
 # page's organizational overlay — display names / folders / tags — read on mount; the
 # path does NOT start with /api/tools, so it needs its own clause, else the scoped
-# tools page meets a loud overlay-read error), /api/tool-runs* (the background-runs
+# tools page meets a loud overlay-read error), /api/run-tool (the door the owned key
+# raises its own pending question through, below), /api/tool-runs* (the background-runs
 # door — a NON-admin-fenced tool-run door, so reaching it makes the projection's
 # `tools` list the full registry rather than empty; without it a non-admin key
 # projects ZERO tools and the scoped tools page is empty), /api/interactions* (the
@@ -450,7 +449,7 @@ OWNER_USER_ID="$(api "${BASE_URL}/api/auth/members" \
 # projection + the settings self-service surfaces). The only non-public scope with a
 # route mapping in this boot is 'studio' (studio_authed → studio), so the key carries
 # THAT scope and the fence narrows it — '*' has no mapping and the mint door rejects it.
-OWNED_CONDITION='(.request.path | startswith("/api/tools")) or (.request.path | startswith("/api/tool-meta")) or (.request.path | startswith("/api/tool-runs")) or (.request.path | startswith("/api/interactions")) or (.request.path | startswith("/api/channels")) or (.request.path | startswith("/api/notifications")) or (.request.path | startswith("/api/auth"))'
+OWNED_CONDITION='(.request.path | startswith("/api/tools")) or (.request.path | startswith("/api/tool-meta")) or (.request.path == "/api/run-tool") or (.request.path | startswith("/api/tool-runs")) or (.request.path | startswith("/api/interactions")) or (.request.path | startswith("/api/channels")) or (.request.path | startswith("/api/notifications")) or (.request.path | startswith("/api/auth"))'
 
 # Mint is NOT idempotent (a duplicate user_id hits the door's duplicate guard) and a
 # raw key is returned ONLY at mint, so revoke any prior owned key first, then re-mint
@@ -476,6 +475,7 @@ mint_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/au
 OWNED_KEY="$(printf '%s' "${mint_resp}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["api_key"])' 2>/dev/null || true)"
 [[ "${OWNED_KEY}" == sk-* ]] || die "minting the scoped owned key failed: ${mint_resp}"
 export STUDIO_OWNED_KEY="${OWNED_KEY}"
+owned_api() { curl -s -m 8 -H "x-api-key: ${OWNED_KEY}" -H "accept: application/json" "$@"; }
 
 # Deterministic inboxes across reruns: the interactions store AND the internal
 # notifications sink share the dedicated interactions Redis (db 2, isolated from the
@@ -493,23 +493,25 @@ else
   log "TAI_E2E_TARGET is set — the target's interactions state (db 2) is not flushed"
 fi
 
-# An audience-addressed notification to the owned key's OWN identity (admin caller may
-# address any audience; the owned key's inbox is filtered to its own id). The
-# scoped-notifications shot waits on this exact message.
+# A notification the owned key records itself, so it lands on the owned key's own feed
+# (and, addressed to nobody, on the deployment-wide feed the full-key shot reads). The
+# notifications and scoped-notifications shots wait on this exact message.
 DEMO_NOTIFICATION="Your nightly export finished — 1,204 rows written."
-notify_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" \
-  -d "$(MESSAGE="${DEMO_NOTIFICATION}" AUDIENCE="${OWNED_KEY_ID}" python3 -c '
+notify_resp="$(owned_api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" \
+  -d "$(MESSAGE="${DEMO_NOTIFICATION}" python3 -c '
 import json, os
-print(json.dumps({"message": os.environ["MESSAGE"], "audience": os.environ["AUDIENCE"]}))')")"
+print(json.dumps({"message": os.environ["MESSAGE"]}))')")"
 case "${notify_resp}" in
   *'"data"'*) : ;;
-  *) die "seeding the audience-addressed notification failed: ${notify_resp}" ;;
+  *) die "seeding the owned key's notification failed: ${notify_resp}" ;;
 esac
 
-# A PENDING audience-addressed question. `ask` BLOCKS until answered/timeout, so
-# fire it in the background (its own process group) with a long timeout:
-# the question persists to the interactions store immediately, then the call parks
-# there and the EXIT teardown reaps it. The scoped-interactions shot waits on this text.
+# A PENDING question the owned key raises itself, so the ask carries the owned key as
+# its `key` (and, addressed to nobody, reaches the administrators the full-key shot reads
+# as). `ask` BLOCKS until answered/timeout, so fire it in the background (its own process
+# group) with a long timeout: the question persists to the interactions store
+# immediately, then the call parks there and the EXIT teardown reaps it. The interactions
+# and scoped-interactions shots wait on this text.
 #
 # The question carries display-only media so the inbox shot shows the media gallery
 # honestly: one HERMETIC inline `data:image/png` item (a tiny 1×1 PNG — renders under
@@ -518,28 +520,27 @@ esac
 DEMO_QUESTION="Approve the staging deploy to production?"
 DEMO_MEDIA_IMAGE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 DEMO_MEDIA_LINK="https://tai42.ai/concepts/interactions"
-ask_body="$(QUESTION="${DEMO_QUESTION}" AUDIENCE="${OWNED_KEY_ID}" \
+ask_body="$(QUESTION="${DEMO_QUESTION}" \
   MEDIA_IMAGE="${DEMO_MEDIA_IMAGE}" MEDIA_LINK="${DEMO_MEDIA_LINK}" python3 -c '
 import json, os
 print(json.dumps({"tool_name": "ask", "arguments": {
-    "question": os.environ["QUESTION"], "answer_format": "text",
-    "audience": os.environ["AUDIENCE"], "timeout": 3600,
+    "question": os.environ["QUESTION"], "answer_format": "text", "timeout": 3600,
     "media": [
         {"kind": "image", "url": os.environ["MEDIA_IMAGE"], "caption": "Staging build preview"},
         {"kind": "link", "url": os.environ["MEDIA_LINK"], "caption": "Release notes"},
     ],
 }}))')"
-spawn_group bash -c "curl -s -m 3600 -H 'x-api-key: ${DEMO_KEY}' -H 'content-type: application/json' \
+spawn_group bash -c "curl -s -m 3600 -H 'x-api-key: ${OWNED_KEY}' -H 'content-type: application/json' \
   -X POST '${BASE_URL}/api/run-tool' -d '${ask_body}'" >/dev/null 2>&1
 
-# Confirm both inbox rows are readable before capture: page the authed pending door
-# (GET /api/interactions, following next_page) for the pending question, and a direct
-# read for the notification sink.
+# Confirm both inbox rows are readable AS the owned key before capture: page the authed
+# pending door (GET /api/interactions, following next_page) for the pending question, and
+# a direct read of the notifications feed.
 sleep 2
 found_question=""
 page=1
 while (( page <= 100 )); do
-  page_body="$(api "${BASE_URL}/api/interactions?page=${page}&pageSize=50")"
+  page_body="$(owned_api "${BASE_URL}/api/interactions?page=${page}&pageSize=50")"
   if grep -qF "${DEMO_QUESTION}" <<<"${page_body}"; then
     found_question=1
     break
@@ -549,9 +550,9 @@ while (( page <= 100 )); do
   page="${next_page}"
 done
 [[ -n "${found_question}" ]] \
-  || die "the seeded audience-addressed question is not in the pending list — the scoped-interactions screen would be empty"
-if ! api "${BASE_URL}/api/notifications" | grep -q "nightly export finished"; then
-  die "the seeded audience-addressed notification is not in the sink — the scoped-notifications screen would be empty"
+  || die "the owned key's question is not in its pending list — the scoped-interactions screen would be empty"
+if ! owned_api "${BASE_URL}/api/notifications" | grep -q "nightly export finished"; then
+  die "the owned key's notification is not in its feed — the scoped-notifications screen would be empty"
 fi
 
 # --- 7d. Seed a settings profile (Profiles-tab screen) ----------------------

@@ -14727,6 +14727,18 @@ export const runAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>], "kind">;
 
 // @public (undocumented)
+export type RunOutcome = z.infer<typeof runOutcome>;
+
+// @public
+const runOutcome: z.ZodEnum<{
+    success: "success";
+    error: "error";
+    running: "running";
+    parked: "parked";
+    aborted: "aborted";
+}>;
+
+// @public (undocumented)
 const runsPage: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         attempts: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
@@ -14835,7 +14847,7 @@ export interface RunsQuery {
     // (undocumented)
     readonly interaction?: string;
     // (undocumented)
-    readonly outcome?: 'running' | 'success' | 'error' | 'parked' | 'aborted';
+    readonly outcome?: RunOutcome;
     // (undocumented)
     readonly preset?: string;
     // (undocumented)
@@ -15557,6 +15569,8 @@ declare namespace schemas {
         DashboardMetrics,
         run,
         Run,
+        runOutcome,
+        RunOutcome,
         runsPage,
         spanKind,
         SpanKind,

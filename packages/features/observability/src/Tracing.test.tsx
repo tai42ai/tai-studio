@@ -249,6 +249,30 @@ describe('TracingTab — runs table', () => {
     expect(second).toEqual({ ...first, page: 2 });
   });
 
+  it('pins the upper end at the first page, so a run started before Load more is not read again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T12:00:00.000Z') });
+    const user = userEvent.setup();
+    const listRuns = vi
+      .fn()
+      .mockImplementation((params: { page?: number }) =>
+        params.page === 2
+          ? Promise.resolve({ items: [ownRun('r2', 't2')], page: 2, nextPage: null })
+          : Promise.resolve({ items: [ownRun('r1', 't1')], page: 1, nextPage: 2 }),
+      );
+    renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, {
+      client: { listRuns },
+    });
+
+    expect(await screen.findByTestId('run-row-r1')).toBeInTheDocument();
+    vi.setSystemTime(new Date('2026-03-10T12:05:00.000Z'));
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+
+    expect(await screen.findByTestId('run-row-r2')).toBeInTheDocument();
+    const [first, second] = listRuns.mock.calls.map(([params]) => params as { to?: string });
+    expect(first?.to).toBe('2026-03-10T12:00:00.000Z');
+    expect(second?.to).toBe('2026-03-10T12:00:00.000Z');
+  });
+
   it('keeps the loaded table when a LOAD-MORE fails, and offers its own retry', async () => {
     // query-core 5 sets `status: "error"` on ANY fetch error, data present or not.
     // Reading `isError` for "the initial load failed" therefore threw away a fully
@@ -444,12 +468,18 @@ describe('TracingTab — runs table', () => {
 
     await screen.findByTestId('run-row-r1');
     expect(client.listRuns).toHaveBeenCalledWith(
-      { from: '2026-02-08T12:00:00.000Z', to: undefined, outcome: 'error', page: 1 },
+      {
+        from: '2026-02-08T12:00:00.000Z',
+        to: '2026-03-10T12:00:00.000Z',
+        outcome: 'error',
+        page: 1,
+      },
       expect.anything(),
     );
   });
 
   it('exports the runs as CSV with the same filters', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T12:00:00.000Z') });
     const user = userEvent.setup();
     stubAnchorDownload();
     const exportRuns = vi.fn().mockResolvedValue(new Blob(['csv']));
@@ -467,7 +497,7 @@ describe('TracingTab — runs table', () => {
     await waitFor(() => {
       expect(exportRuns).toHaveBeenCalledWith({
         from: '2026-01-01T00:00:00Z',
-        to: undefined,
+        to: '2026-03-10T12:00:00.000Z',
         outcome: 'error',
         format: 'csv',
       });
@@ -490,12 +520,30 @@ describe('TracingTab — runs table', () => {
     expect(screen.getByTestId('run-row-r1')).toBeInTheDocument();
   });
 
-  it('reads "No runs you may read." on an empty page', async () => {
+  it('reads "No runs you may read." on an empty page with no filter set', async () => {
     const client: StubApiClient = { listRuns: onePage([]) };
-    renderWithProviders(<ObservabilityPage search={{ tab: 'tracing' }} />, { client });
+    renderWithProviders(<ObservabilityPage search={{ tab: 'tracing', from: '30d' }} />, {
+      client,
+    });
 
     expect(await screen.findByText('No runs you may read.')).toBeInTheDocument();
+    expect(screen.queryByText('No runs match the current filters.')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['an outcome', { outcome: 'error' }],
+    ['a window', { from: '24h' }],
+    ['an upper end', { to: '2026-01-02T00:00:00Z' }],
+  ] as const)(
+    'reads "No runs match the current filters." on an empty page under %s filter',
+    async (_, filter) => {
+      const client: StubApiClient = { listRuns: onePage([]) };
+      renderWithProviders(<ObservabilityPage search={{ tab: 'tracing', ...filter }} />, { client });
+
+      expect(await screen.findByText('No runs match the current filters.')).toBeInTheDocument();
+      expect(screen.queryByText('No runs you may read.')).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe('TracingTab — trace view', () => {
