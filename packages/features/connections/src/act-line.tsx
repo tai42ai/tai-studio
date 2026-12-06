@@ -2,7 +2,7 @@
  * The line a finished act leaves on the Connections page: the view it lands on and
  * what it says, how long it stands, and how it is shown.
  */
-import { AlertTriangleIcon, WriteFailure } from '@tai42/studio-sdk';
+import { AlertTriangleIcon, InstallFailure, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -62,6 +62,7 @@ export function ActLineNotice({
     case 'not-connected':
       return <Notice notice={line.notice} onDismiss={onDismiss} scope={OAUTH_WRITE} />;
     case 'write-failed': {
+      if (line.scope === 'install') return <InstallFailure error={line.error} scope="install" />;
       const refusal = readConnectorRefusal(line.error);
       return refusal !== null ? (
         <ConnectorRefusalNotice refusal={refusal} />

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { OAUTH_RESUME_PARAMS } from './oauth';
-import { connection, connectionsAnswer, connector, connectorsAnswer } from './test-utils';
+import { connection, connectionsAnswer, connector, connectorsAnswer, follows } from './test-utils';
 import { part, renderPage, renderRoutedPage } from './test-utils-page';
 
 afterEach(() => {
@@ -50,11 +50,6 @@ async function confirmListDisconnect(): Promise<void> {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Disconnect' }));
   const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
   fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
-}
-
-/** Whether `later` comes after `earlier` in the document. */
-function follows(earlier: HTMLElement, later: HTMLElement): boolean {
-  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
 describe('a dialog left with its view', () => {

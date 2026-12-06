@@ -18,7 +18,6 @@ import type { FlowAnswer } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
 import { Notice } from './notice';
 import {
-  OAUTH_MESSAGE_TYPE,
   OAUTH_REDIRECT_STORAGE_KEY,
   OAUTH_RESUME_PARAMS,
   type OAuthNotice,
@@ -33,6 +32,8 @@ import {
   makeFakePopup,
   postMessageFrom,
   renderWithProviders,
+  signedIn,
+  trustedCallback,
 } from './test-utils';
 
 /** A starter of the popup flow; `name` tells two starters apart. */
@@ -81,14 +82,6 @@ function ResumeHarness({
   return <div data-testid="resuming">{String(resume.resuming)}</div>;
 }
 
-const goodMessage = {
-  type: OAUTH_MESSAGE_TYPE,
-  code: 'the-code',
-  state: 'the-state',
-  error: null,
-  iss: null,
-};
-
 function stubOpen(popup: FakePopup | null): void {
   vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
 }
@@ -103,20 +96,14 @@ describe('useOAuthPopup — trusted message', () => {
   it('completes and hands the answer on on a valid message (origin + source + type)', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const completeOAuth = vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: 'c1',
-      return_url: '/x',
-      ask_held: null,
-      ask_closed: null,
-    });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
     const onSuccess = vi.fn();
     renderWithProviders(<Harness url="https://provider/auth" onSuccess={onSuccess} />, {
       client: makeClient({ completeOAuth }),
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, goodMessage);
+    postMessageFrom(popup, trustedCallback);
 
     await waitFor(() => {
       expect(completeOAuth).toHaveBeenCalledWith('the-state', 'the-code', undefined, undefined);
@@ -143,7 +130,7 @@ describe('useOAuthPopup — trusted message', () => {
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, goodMessage);
+    postMessageFrom(popup, trustedCallback);
 
     await waitFor(() => {
       expect(screen.getByTestId('notice').textContent).toBe('failed:token exchange rejected');
@@ -159,7 +146,7 @@ describe('useOAuthPopup — trusted message', () => {
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, goodMessage);
+    postMessageFrom(popup, trustedCallback);
 
     await waitFor(() => {
       expect(screen.getByTestId('notice').textContent).toBe('error:exchange boom');
@@ -176,7 +163,7 @@ describe('useOAuthPopup — trusted message', () => {
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, { ...goodMessage, code: null, error: 'access_denied' });
+    postMessageFrom(popup, { ...trustedCallback, code: null, error: 'access_denied' });
 
     await waitFor(() => {
       expect(screen.getByTestId('notice').textContent).toBe('cancelled:user said no');
@@ -189,19 +176,13 @@ describe("useOAuthPopup — the redirect's iss", () => {
   it('hands the iss of a trusted message to the completion call', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const completeOAuth = vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: 'c1',
-      return_url: '/x',
-      ask_held: null,
-      ask_closed: null,
-    });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
     renderWithProviders(<Harness url="https://provider/auth" />, {
       client: makeClient({ completeOAuth }),
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, { ...goodMessage, iss: 'https://login.example.com' });
+    postMessageFrom(popup, { ...trustedCallback, iss: 'https://login.example.com' });
 
     await waitFor(() => {
       expect(completeOAuth).toHaveBeenCalledWith(
@@ -216,16 +197,14 @@ describe("useOAuthPopup — the redirect's iss", () => {
   it('refuses a message whose iss is not a string, as it refuses a malformed code', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const completeOAuth = vi
-      .fn()
-      .mockResolvedValue({ kind: 'success', connection_id: 'c', return_url: '/x' });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c'));
     renderWithProviders(<Harness url="https://provider/auth" />, {
       client: makeClient({ completeOAuth }),
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, { ...goodMessage, iss: 42 });
-    postMessageFrom(popup, { ...goodMessage, code: 42 });
+    postMessageFrom(popup, { ...trustedCallback, iss: 42 });
+    postMessageFrom(popup, { ...trustedCallback, code: 42 });
 
     await Promise.resolve();
     expect(completeOAuth).not.toHaveBeenCalled();
@@ -237,15 +216,13 @@ describe('useOAuthPopup — security pin: untrusted messages are ignored', () =>
   it('ignores a message from the WRONG ORIGIN', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const completeOAuth = vi
-      .fn()
-      .mockResolvedValue({ kind: 'success', connection_id: 'c', return_url: '/x' });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c'));
     renderWithProviders(<Harness url="https://provider/auth" />, {
       client: makeClient({ completeOAuth }),
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, goodMessage, 'https://evil.example');
+    postMessageFrom(popup, trustedCallback, 'https://evil.example');
 
     await Promise.resolve();
     expect(completeOAuth).not.toHaveBeenCalled();
@@ -255,15 +232,13 @@ describe('useOAuthPopup — security pin: untrusted messages are ignored', () =>
   it('ignores a message from the WRONG SOURCE (not our popup)', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const completeOAuth = vi
-      .fn()
-      .mockResolvedValue({ kind: 'success', connection_id: 'c', return_url: '/x' });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c'));
     renderWithProviders(<Harness url="https://provider/auth" />, {
       client: makeClient({ completeOAuth }),
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom({ notThePopup: true }, goodMessage);
+    postMessageFrom({ notThePopup: true }, trustedCallback);
 
     await Promise.resolve();
     expect(completeOAuth).not.toHaveBeenCalled();
@@ -273,15 +248,13 @@ describe('useOAuthPopup — security pin: untrusted messages are ignored', () =>
   it('ignores a message with the WRONG TYPE', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const completeOAuth = vi
-      .fn()
-      .mockResolvedValue({ kind: 'success', connection_id: 'c', return_url: '/x' });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c'));
     renderWithProviders(<Harness url="https://provider/auth" />, {
       client: makeClient({ completeOAuth }),
     });
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, { ...goodMessage, type: 'something:else' });
+    postMessageFrom(popup, { ...trustedCallback, type: 'something:else' });
 
     await Promise.resolve();
     expect(completeOAuth).not.toHaveBeenCalled();
@@ -418,19 +391,11 @@ describe('useOAuthPopup — popup lifecycle', () => {
   });
 });
 
-const success = {
-  kind: 'success',
-  connection_id: 'c1',
-  return_url: '/x',
-  ask_held: null,
-  ask_closed: null,
-};
-
 describe('useOAuthPopup — a flow outlives the component that started it', () => {
   it('completes once and closes its popup where its starter unmounted before the callback', async () => {
     const popup = makeFakePopup();
     stubOpen(popup);
-    const completeOAuth = vi.fn().mockResolvedValue(success);
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
     const onSuccess = vi.fn();
     const { unmount } = renderWithProviders(
       <Harness url="https://provider/auth" onSuccess={onSuccess} />,
@@ -439,7 +404,7 @@ describe('useOAuthPopup — a flow outlives the component that started it', () =
 
     fireEvent.click(screen.getByText('start'));
     unmount();
-    postMessageFrom(popup, goodMessage);
+    postMessageFrom(popup, trustedCallback);
 
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledWith({
@@ -463,7 +428,7 @@ describe('useOAuthPopup — a flow outlives the component that started it', () =
     );
 
     fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, goodMessage);
+    postMessageFrom(popup, trustedCallback);
     unmount();
     await act(async () => {
       completed.resolve({ kind: 'failed', reason: 'denied' });
@@ -510,7 +475,11 @@ describe('useOAuthPopup — one flow per window', () => {
   function renderTwoStarters(
     completeOAuth: Mock,
     a: { onSuccess?: (answer: FlowAnswer) => void; onFailure?: (notice: OAuthNotice) => void },
-    b: { onSuccess?: (answer: FlowAnswer) => void },
+    b: {
+      url?: string;
+      onSuccess?: (answer: FlowAnswer) => void;
+      pendingAct?: PendingAct | null;
+    },
   ): FakePopup {
     const popup = makeFakePopup();
     stubOpen(popup);
@@ -525,7 +494,7 @@ describe('useOAuthPopup — one flow per window', () => {
   }
 
   it("ends the live flow as cancelled when another starts, and completes the popup's callback once, for the new flow", async () => {
-    const completeOAuth = vi.fn().mockResolvedValue(success);
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
     const a = { onSuccess: vi.fn(), onFailure: vi.fn() };
     const b = { onSuccess: vi.fn() };
     const popup = renderTwoStarters(completeOAuth, a, b);
@@ -538,7 +507,7 @@ describe('useOAuthPopup — one flow per window', () => {
     expect(screen.getByTestId('pendingB').textContent).toBe('true');
     expect(a.onFailure).toHaveBeenCalledWith({ kind: 'cancelled', message: 'Sign-in cancelled.' });
 
-    postMessageFrom(popup, goodMessage);
+    postMessageFrom(popup, trustedCallback);
     await waitFor(() => {
       expect(b.onSuccess).toHaveBeenCalledTimes(1);
     });
@@ -552,10 +521,10 @@ describe('useOAuthPopup — one flow per window', () => {
     const popup = renderTwoStarters(vi.fn().mockReturnValueOnce(completed.promise), a, {});
 
     fireEvent.click(screen.getByText('startA'));
-    postMessageFrom(popup, goodMessage);
+    postMessageFrom(popup, trustedCallback);
     fireEvent.click(screen.getByText('startB'));
     await act(async () => {
-      completed.resolve(success);
+      completed.resolve(signedIn('c1'));
       await completed.promise;
     });
 
@@ -563,6 +532,50 @@ describe('useOAuthPopup — one flow per window', () => {
     expect(a.onFailure).not.toHaveBeenCalled();
     expect(popup.close).not.toHaveBeenCalled();
     expect(screen.getByTestId('pendingB').textContent).toBe('true');
+  });
+
+  /** B's start, which refuses, then A's popup posting its callback: A's flow completes it. */
+  async function refuseBThenAnswerA(
+    popup: FakePopup,
+    completeOAuth: Mock,
+    a: { onSuccess: Mock; onFailure: Mock },
+  ): Promise<void> {
+    fireEvent.click(screen.getByText('startB'));
+    expect(screen.getByTestId('noticeB').textContent).toMatch(/^error:/);
+    expect(screen.getByTestId('noticeA').textContent).toBe('');
+    expect(screen.getByTestId('pendingA').textContent).toBe('true');
+    expect(a.onFailure).not.toHaveBeenCalled();
+
+    postMessageFrom(popup, trustedCallback);
+    await waitFor(() => {
+      expect(a.onSuccess).toHaveBeenCalledTimes(1);
+    });
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(popup.close).toHaveBeenCalledTimes(1);
+  }
+
+  it('leaves the live flow as it is where the next start refuses its authorize URL', async () => {
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
+    const a = { onSuccess: vi.fn(), onFailure: vi.fn() };
+    const popup = renderTwoStarters(completeOAuth, a, { url: 'javascript:alert(1)' });
+
+    fireEvent.click(screen.getByText('startA'));
+    await refuseBThenAnswerA(popup, completeOAuth, a);
+  });
+
+  it("leaves the live flow as it is where the next start's popup is blocked and the browser keeps no page state", async () => {
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
+    const a = { onSuccess: vi.fn(), onFailure: vi.fn() };
+    const popup = renderTwoStarters(completeOAuth, a, { pendingAct: { kind: 'share' } });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage disabled');
+    });
+
+    fireEvent.click(screen.getByText('startA'));
+    stubOpen(null);
+    await refuseBThenAnswerA(popup, completeOAuth, a);
+
+    expect(screen.getByTestId('noticeB').textContent).toBe(`error:${POPUP_BLOCKED_NO_STATE}`);
   });
 });
 
@@ -605,13 +618,9 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
       '',
       `/connections?connection=c1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
     );
-    const completeOAuth = vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: 'c1',
-      return_url: '/connections',
-      ask_held: 'pick a number first',
-      ask_closed: null,
-    });
+    const completeOAuth = vi
+      .fn()
+      .mockResolvedValue({ ...signedIn('c1'), ask_held: 'pick a number first' });
     const onSuccess = vi.fn();
     renderWithProviders(<ResumeHarness onSuccess={onSuccess} />, {
       client: makeClient({ completeOAuth }),
@@ -645,13 +654,7 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
       '',
       `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
     );
-    const completeOAuth = vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: 'c1',
-      return_url: '/connections',
-      ask_held: null,
-      ask_closed: null,
-    });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
     const onSuccess = vi.fn();
     renderWithProviders(<ResumeHarness onSuccess={onSuccess} />, {
       client: makeClient({ completeOAuth }),
@@ -672,13 +675,7 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
       '',
       `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd&${OAUTH_RESUME_PARAMS.iss}=${encodeURIComponent('https://login.example.com')}`,
     );
-    const completeOAuth = vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: 'c1',
-      return_url: '/connections',
-      ask_held: null,
-      ask_closed: null,
-    });
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('c1'));
     renderWithProviders(<ResumeHarness />, { client: makeClient({ completeOAuth }) });
 
     await waitFor(() => {

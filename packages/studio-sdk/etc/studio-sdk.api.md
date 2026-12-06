@@ -1509,6 +1509,12 @@ export type InstallActionState = {
 // @public
 export const installedMarketplacePluginsKey: readonly ["marketplace", "installed"];
 
+// @public
+export function InstallFailure(input: {
+    readonly error: unknown;
+    readonly scope: string;
+}): ReactNode;
+
 export { Interaction }
 
 // @public

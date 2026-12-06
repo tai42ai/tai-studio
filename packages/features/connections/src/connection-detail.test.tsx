@@ -10,17 +10,20 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
-import { OAUTH_MESSAGE_TYPE } from './oauth';
 import {
   connection,
   connectionsAnswer,
   connector,
   connectorsAnswer,
+  type FakePopup,
+  follows,
   fullProjection,
   makeClient,
   makeFakePopup,
   postMessageFrom,
   renderWithProviders,
+  signedIn,
+  trustedCallback,
 } from './test-utils';
 import { renderRoutedPage } from './test-utils-page';
 
@@ -83,11 +86,6 @@ async function onFirstAfterOther(overrides: Parameters<typeof makeClient>[0]) {
   return { search: routed.search, visitOther, visitList, visitFirst };
 }
 
-/** Whether `later` comes after `earlier` in the document. */
-function follows(earlier: HTMLElement, later: HTMLElement): boolean {
-  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-}
-
 /** Whether `notice` stands in the detail's lines seat: above the sub-services card, in no dialog. */
 function inLinesSeat(notice: HTMLElement): boolean {
   const card = screen.getByRole('group', { name: 'Sub-services', hidden: true });
@@ -108,22 +106,6 @@ const noConsentLink = {
   consent_required: true,
   flow_id: null,
   authorize_url: null,
-};
-
-const signedIn = {
-  kind: 'success',
-  connection_id: 'conn-1',
-  return_url: '/',
-  ask_held: null,
-  ask_closed: null,
-};
-
-const callback = {
-  type: OAUTH_MESSAGE_TYPE,
-  code: 'the-code',
-  state: 'the-state',
-  error: null,
-  iss: null,
 };
 
 afterEach(() => {
@@ -555,7 +537,7 @@ describe('the connection detail', () => {
     it('completes a consent sign-in whose detail was left when its popup answers, its line on the record on return', async () => {
       const popup = makeFakePopup();
       const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-      const completeOAuth = vi.fn().mockResolvedValue(signedIn);
+      const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
       const { visitList, visitFirst } = await onFirstAfterOther({
         setSubServices: vi.fn().mockResolvedValue(consentLink),
         completeOAuth,
@@ -566,7 +548,7 @@ describe('the connection detail', () => {
         expect(opened).toHaveBeenCalledTimes(1);
       });
       visitList();
-      postMessageFrom(popup, callback);
+      postMessageFrom(popup, trustedCallback);
       await waitFor(() => {
         expect(popup.close).toHaveBeenCalledTimes(1);
       });
@@ -587,7 +569,7 @@ describe('the connection detail', () => {
       await waitFor(() => {
         expect(opened).toHaveBeenCalledTimes(1);
       });
-      postMessageFrom(popup, callback);
+      postMessageFrom(popup, trustedCallback);
       visitList();
       await act(async () => {
         completed.resolve({ kind: 'failed', reason: 'denied' });
@@ -602,7 +584,7 @@ describe('the connection detail', () => {
     it("ends its sign-in as cancelled when a Reconnect's sign-in starts, the popup's callback completing once", async () => {
       const popup = makeFakePopup();
       const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-      const completeOAuth = vi.fn().mockResolvedValue(signedIn);
+      const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
       renderDetail({
         getConnection: vi.fn().mockResolvedValue(connection()),
         setSubServices: vi.fn().mockResolvedValue(consentLink),
@@ -626,39 +608,74 @@ describe('the connection detail', () => {
       expect(
         screen.getByRole('button', { name: 'Save sub-services', hidden: true }),
       ).not.toBeDisabled();
-      postMessageFrom(popup, callback);
+      postMessageFrom(popup, trustedCallback);
       expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
       expect(completeOAuth).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
 
-  it('completes a Reconnect sign-in cancelled with its popup open when its popup answers, its line on the detail', async () => {
-    const popup = makeFakePopup();
-    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-    const completeOAuth = vi.fn().mockResolvedValue(signedIn);
-    renderDetail({
-      getConnection: vi.fn().mockResolvedValue(connection()),
-      reconnect: vi
-        .fn()
-        .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
-      completeOAuth,
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
-    const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
-    await waitFor(() => {
-      expect(opened).toHaveBeenCalledTimes(1);
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
+  describe("a Reconnect's sign-in", () => {
+    /** Open the detail's Reconnect and start its sign-in; its popup and its dialog. */
+    async function startReconnectSignIn(
+      completeOAuth: Mock,
+    ): Promise<{ popup: FakePopup; dialog: HTMLElement }> {
+      const popup = makeFakePopup();
+      const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      renderDetail({
+        getConnection: vi.fn().mockResolvedValue(connection()),
+        reconnect: vi
+          .fn()
+          .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
+        completeOAuth,
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
+      const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+      await waitFor(() => {
+        expect(opened).toHaveBeenCalledTimes(1);
+      });
+      return { popup, dialog };
+    }
+
+    async function cancel(dialog: HTMLElement): Promise<void> {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+    }
+
+    it('cancelled with its popup open completes when its popup answers, its line on the detail', async () => {
+      const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
+      const { popup, dialog } = await startReconnectSignIn(completeOAuth);
+      await cancel(dialog);
+      postMessageFrom(popup, trustedCallback);
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(completeOAuth).toHaveBeenCalledTimes(1);
+      expect(popup.close).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    postMessageFrom(popup, callback);
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
-    expect(completeOAuth).toHaveBeenCalledTimes(1);
-    expect(popup.close).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    it('that fails after its Cancel leaves its notice in the lines seat', async () => {
+      const { popup, dialog } = await startReconnectSignIn(
+        vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' }),
+      );
+      await cancel(dialog);
+      postMessageFrom(popup, trustedCallback);
+      const notice = await screen.findByText('denied');
+      expect(inLinesSeat(notice)).toBe(true);
+    });
+
+    it('that fails while its dialog is open shows the notice in the dialog alone, and leaves nothing on Cancel', async () => {
+      const { popup, dialog } = await startReconnectSignIn(
+        vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' }),
+      );
+      postMessageFrom(popup, trustedCallback);
+      expect(await within(dialog).findByText('denied')).toBeInTheDocument();
+      expect(screen.getAllByText('denied')).toHaveLength(1);
+      await cancel(dialog);
+      expect(screen.queryByText('denied')).not.toBeInTheDocument();
+    });
   });
 
   it("offers no act on another's shared connection", async () => {

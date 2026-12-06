@@ -5,24 +5,29 @@
  * path, where a blocked popup sent the tab to the sign-in; no listing for a session that
  * may not install.
  */
+import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_MESSAGE_TYPE, OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
   connectionsAnswer,
   connector,
   connectorsAnswer,
+  type FakePopup,
+  follows,
   installReceipt,
   listing,
   listingDetail,
   makeFakePopup,
   postMessageFrom,
   searchPage,
+  signedIn,
+  trustedCallback,
 } from './test-utils';
 import { renderPage, theirs } from './test-utils-page';
 
@@ -45,19 +50,11 @@ function arriveWithPendingShare(): void {
   );
 }
 
-const signedIn = {
-  kind: 'success',
-  connection_id: 'mail-1',
-  return_url: '/connections',
-  ask_held: null,
-  ask_closed: null,
-};
-
 describe('install and connect on the redirect path', () => {
   it('shares the connection the resumed sign-in made, then shows the line', async () => {
     arriveWithPendingShare();
     const shareConnection = vi.fn().mockResolvedValue(shared);
-    renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn), shareConnection });
+    renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')), shareConnection });
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('mail-1');
     });
@@ -67,7 +64,7 @@ describe('install and connect on the redirect path', () => {
   it("shows the share's failure as the dialog shows it", async () => {
     arriveWithPendingShare();
     const shareConnection = vi.fn().mockRejectedValue(new Error('share refused'));
-    renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn), shareConnection });
+    renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')), shareConnection });
     expect(await screen.findByText(/share refused/)).toBeInTheDocument();
     expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
   });
@@ -83,7 +80,7 @@ describe('install and connect on the redirect path', () => {
       `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
     );
     const shareConnection = vi.fn();
-    renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn), shareConnection });
+    renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')), shareConnection });
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(shareConnection).not.toHaveBeenCalled();
   });
@@ -334,15 +331,14 @@ describe('install and connect', () => {
       await share.promise.catch(() => undefined);
     });
     const failure = await screen.findByText(/share refused/);
-    const heading = screen.getByRole('heading', { name: 'Connections' });
-    expect(heading.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
     expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
   });
 
-  it('whose Connect step sign-in completes after its Cancel leaves its line on the list, and no dialog', async () => {
+  /** Install Acme Mail, start its Connect step's sign-in, then Cancel; the popup it opened. */
+  async function signInAtConnectStepThenCancel(completeOAuth: Mock): Promise<FakePopup> {
     const popup = makeFakePopup();
     const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
-    const completeOAuth = vi.fn().mockResolvedValue(signedIn);
     renderInstallScene({
       listConnectors: vi
         .fn()
@@ -365,19 +361,30 @@ describe('install and connect', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    postMessageFrom(popup, {
-      type: OAUTH_MESSAGE_TYPE,
-      code: 'cd',
-      state: 'st',
-      error: null,
-      iss: null,
-    });
+    return popup;
+  }
+
+  it('whose Connect step sign-in completes after its Cancel leaves its line on the list, and no dialog', async () => {
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('mail-1'));
+    const popup = await signInAtConnectStepThenCancel(completeOAuth);
+    postMessageFrom(popup, trustedCallback);
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it("whose install the server refused after its Cancel stands under the list's header", async () => {
+  it("whose Connect step sign-in fails after its Cancel leaves its notice under the list's header", async () => {
+    const completeOAuth = vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' });
+    const popup = await signInAtConnectStepThenCancel(completeOAuth);
+    postMessageFrom(popup, trustedCallback);
+    const notice = await screen.findByText('denied');
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
+    expect(completeOAuth).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  /** Open Install and connect on Acme Mail, press Install, Cancel, then the install is refused with `error`. */
+  async function refuseInstallAfterCancel(error: unknown): Promise<void> {
     const install = deferred<unknown>();
     renderInstallScene({ installMarketplacePlugin: vi.fn().mockReturnValue(install.promise) });
     fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
@@ -388,12 +395,28 @@ describe('install and connect', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     await act(async () => {
-      install.reject(new Error('install refused'));
+      install.reject(error);
       await install.promise.catch(() => undefined);
     });
+  }
+
+  it("whose install the server refused after its Cancel stands under the list's header", async () => {
+    await refuseInstallAfterCancel(new Error('install refused'));
     const failure = await screen.findByText(/install refused/);
-    const heading = screen.getByRole('heading', { name: 'Connections' });
-    expect(heading.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
+  });
+
+  it("whose install the marketplace refused as not configured after its Cancel shows the marketplace's note under the list's header", async () => {
+    await refuseInstallAfterCancel(
+      new ApiError(
+        'the marketplace install store is not configured',
+        501,
+        'marketplace-not-configured',
+      ),
+    );
+    const note = await screen.findByText('Marketplace installs is not configured');
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), note)).toBe(true);
+    expect(screen.queryByText('Connections is not configured')).not.toBeInTheDocument();
   });
 
   it('whose install the server refused while it is open shows the failure in the dialog alone', async () => {

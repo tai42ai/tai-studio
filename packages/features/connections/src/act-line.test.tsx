@@ -1,10 +1,11 @@
 /**
  * The line a finished act leaves: shown on the view it landed on alone, dropped when
  * the person leaves that view, replaced by the next act's, and ended by a dismiss; a
- * sign-in that ended without a connection shown as its notice, and a share act the
- * server refused as that write's failure.
+ * sign-in that ended without a connection shown as its notice, a share act the
+ * server refused as that write's failure, a connector refusal as the connectors' note,
+ * and an install the marketplace refused as the marketplace's note.
  */
-import type { FailedReplyRoll } from '@tai42/api-client';
+import { ApiError, type FailedReplyRoll } from '@tai42/api-client';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -146,4 +147,45 @@ describe('the line of a share act the server refused', () => {
       expect(screen.queryByRole('button', { name: 'Dismiss notice' })).not.toBeInTheDocument();
     },
   );
+});
+
+describe('the line of a connections act refused because the deployment lacks what it needs', () => {
+  it.each([
+    [
+      'the connectors store is off',
+      new ApiError('the connectors store is not configured', 501, 'connectors-not-configured'),
+      'Connections is not configured',
+    ],
+    [
+      'the connector has no client',
+      new ApiError('set the client id', 501, 'connector-client-credentials-required'),
+      'This connector has no client to sign in with',
+    ],
+  ])("shows the connectors' note where %s", (_case, error, title) => {
+    renderWithProviders(
+      <ActLineNotice line={{ ...writeFailedOnList, error }} onDismiss={vi.fn()} />,
+      { client: makeClient({}) },
+    );
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('the line of an install the marketplace refused as not configured', () => {
+  it("shows the marketplace's note, not the connectors'", () => {
+    const error = new ApiError(
+      'the marketplace install store is not configured',
+      501,
+      'marketplace-not-configured',
+    );
+    renderWithProviders(
+      <ActLineNotice
+        line={{ at: null, kind: 'write-failed', scope: 'install', error }}
+        onDismiss={vi.fn()}
+      />,
+      { client: makeClient({}) },
+    );
+    expect(screen.getByText('Marketplace installs is not configured')).toBeInTheDocument();
+    expect(screen.queryByText('Connections is not configured')).not.toBeInTheDocument();
+  });
 });

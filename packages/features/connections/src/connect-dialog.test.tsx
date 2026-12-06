@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectDialog } from './connect-dialog';
 import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
-import { OAUTH_MESSAGE_TYPE } from './oauth';
 import {
   connection,
   connector,
@@ -19,6 +18,7 @@ import {
   makeFakePopup,
   postMessageFrom,
   renderWithProviders,
+  trustedCallback,
   twoWayConnector,
 } from './test-utils';
 import type { ConnectSubject } from './use-connect-flow';
@@ -181,13 +181,7 @@ describe('the body sent', () => {
     await waitFor(() => {
       expect(opened).toHaveBeenCalled();
     });
-    postMessageFrom(popup, {
-      type: OAUTH_MESSAGE_TYPE,
-      code: null,
-      state: 'the-state',
-      error: 'access_denied',
-      iss: null,
-    });
+    postMessageFrom(popup, { ...trustedCallback, code: null, error: 'access_denied' });
     expect(await screen.findByText('Sign-in failed')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
     fireEvent.change(screen.getByLabelText('Token *'), { target: { value: 'x' } });

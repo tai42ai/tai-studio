@@ -18,6 +18,7 @@ import type {
   MarketplaceSearchPage,
   MarketplaceSearchRow,
   MeProjection,
+  OAuthCompleteResult,
 } from '@tai42/api-client';
 import type { NavigationContextValue } from '@tai42/studio-sdk';
 import {
@@ -33,6 +34,8 @@ import type { RenderResult } from '@testing-library/react';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
+
+import { OAUTH_MESSAGE_TYPE } from './oauth';
 
 export interface RenderOptions {
   readonly client: ApiClient;
@@ -144,6 +147,31 @@ export function postMessageFrom(
   origin: string = window.location.origin,
 ): void {
   window.dispatchEvent(new MessageEvent('message', { data, origin, source: source as Window }));
+}
+
+/** The callback message the deployment's callback page posts for a sign-in the provider granted. */
+export const trustedCallback = {
+  type: OAUTH_MESSAGE_TYPE,
+  code: 'the-code',
+  state: 'the-state',
+  error: null,
+  iss: null,
+};
+
+/** The completion of a sign-in that made the connection `connectionId`. */
+export function signedIn(connectionId: string): OAuthCompleteResult {
+  return {
+    kind: 'success',
+    connection_id: connectionId,
+    return_url: '/',
+    ask_held: null,
+    ask_closed: null,
+  };
+}
+
+/** Whether `later` comes after `earlier` in the document. */
+export function follows(earlier: HTMLElement, later: HTMLElement): boolean {
+  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
 /** A `one` connector of one `oauth` way, with two sub-services. */

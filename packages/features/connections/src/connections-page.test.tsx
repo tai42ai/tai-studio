@@ -18,7 +18,7 @@ import {
   YOURS_EMPTY,
 } from './connection-rows';
 import { VENDOR_GRANT_LIVE } from './connection-text';
-import { OAUTH_MESSAGE_TYPE, OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
@@ -26,8 +26,11 @@ import {
   connector,
   connectorsAnswer,
   type FakePopup,
+  follows,
   makeFakePopup,
   postMessageFrom,
+  signedIn,
+  trustedCallback,
   twoWayConnector,
 } from './test-utils';
 import { part, renderPage, renderRoutedPage, theirs } from './test-utils-page';
@@ -61,14 +64,6 @@ function returnSignIn(query = ''): void {
 }
 
 const signInFailed = () => vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' });
-const signedIn = (connectionId: string) =>
-  vi.fn().mockResolvedValue({
-    kind: 'success',
-    connection_id: connectionId,
-    return_url: '/',
-    ask_held: null,
-    ask_closed: null,
-  });
 
 /** The redirect stash of a sign-in returning to `path`, owing a share. */
 function stashOwedShare(path: string): void {
@@ -103,11 +98,6 @@ const stoppedRoll = (error: unknown) =>
         },
       }
     : null;
-
-/** Whether `later` comes after `earlier` in the document. */
-function follows(earlier: HTMLElement, later: HTMLElement): boolean {
-  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-}
 
 /**
  * Watch every insertion of a notice headed `title`; `stop` ends the watch and gives each
@@ -421,13 +411,7 @@ describe('the connect page', () => {
     await screen.findByRole('heading', { name: 'Connections' });
     if (left) unmount();
     await act(async () => {
-      completed.resolve({
-        kind: 'success',
-        connection_id: 'c1',
-        return_url: '/',
-        ask_held: null,
-        ask_closed: null,
-      });
+      completed.resolve(signedIn('c1'));
       await completed.promise;
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
@@ -748,7 +732,10 @@ describe('the connect page', () => {
     it('opens its dialog after a sign-in returning to the first connected and left it', async () => {
       returnSignIn('connect=acme_files');
       const { visit } = renderRoutedPage(
-        { completeOAuth: signedIn('c1'), listConnectors: bothServices() },
+        {
+          completeOAuth: vi.fn().mockResolvedValue(signedIn('c1')),
+          listConnectors: bothServices(),
+        },
         { connect: 'acme_files' },
       );
       expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
@@ -763,7 +750,7 @@ describe('the connect page', () => {
     returnSignIn('connect=acme_files');
     const { visit } = renderRoutedPage(
       {
-        completeOAuth: signedIn('c-new'),
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
         shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
         listConnectors: vi
           .fn()
@@ -787,7 +774,7 @@ describe('the connect page', () => {
     const shareConnection = vi.fn().mockReturnValue(share.promise);
     renderRoutedPage(
       {
-        completeOAuth: signedIn('c-new'),
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
         shareConnection,
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
       },
@@ -817,13 +804,9 @@ describe('a sign-in no page awaits', () => {
       '',
       `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
     );
-    const completeOAuth = vi.fn().mockResolvedValue({
-      kind: 'success',
-      connection_id: 'c1',
-      return_url: '/',
-      ask_held: 'Pick the number to bind',
-      ask_closed: null,
-    });
+    const completeOAuth = vi
+      .fn()
+      .mockResolvedValue({ ...signedIn('c1'), ask_held: 'Pick the number to bind' });
     renderPage({ completeOAuth });
     expect(
       await screen.findByText(
@@ -839,7 +822,7 @@ describe('a sign-in no page awaits', () => {
       '',
       `/connections?connection=conn-1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
     );
-    const completeOAuth = signedIn('conn-1');
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
     renderPage(
       {
         completeOAuth,
@@ -856,7 +839,7 @@ describe('a sign-in no page awaits', () => {
     stashOwedShare('/connections');
     returnSignIn();
     renderPage({
-      completeOAuth: signedIn('c-new'),
+      completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
       shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
@@ -894,7 +877,7 @@ describe('the line a finished act leaves', () => {
     );
     const failing = connection({ connection_id: 'conn-2', state: 'error', state_text: 'boom' });
     renderRoutedPage({
-      completeOAuth: signedIn('c-new'),
+      completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([failing])),
       getConnection: byId(failing),
@@ -915,7 +898,7 @@ describe('the line a finished act leaves', () => {
     );
     renderRoutedPage(
       {
-        completeOAuth: signedIn('conn-1'),
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('conn-1')),
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         getConnection: byId(connection()),
         disconnect: disconnected('success'),
@@ -963,7 +946,7 @@ describe('the line a finished act leaves', () => {
     const shareConnection = vi.fn().mockReturnValue(share.promise);
     const listConnections = vi.fn().mockResolvedValue(connectionsAnswer([failing]));
     renderRoutedPage({
-      completeOAuth: signedIn('c-new'),
+      completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
       shareConnection,
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
       listConnections,
@@ -1009,13 +992,7 @@ describe('the line a finished act leaves', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
     const listed = listConnections.mock.calls.length;
-    completion.resolve({
-      kind: 'success',
-      connection_id: 'c-new',
-      return_url: '/',
-      ask_held: null,
-      ask_closed: null,
-    });
+    completion.resolve(signedIn('c-new'));
     await waitFor(() => {
       expect(listConnections.mock.calls.length).toBeGreaterThan(listed);
     });
@@ -1092,7 +1069,7 @@ describe('the line a finished act leaves', () => {
     it("stands under the list's header, and is gone on a detail opened after it and on the list after that", async () => {
       returnOwingShare();
       renderRoutedPage({
-        completeOAuth: signedIn('c-new'),
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
         shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
@@ -1115,7 +1092,7 @@ describe('the line a finished act leaves', () => {
     it('is replaced by the line of a connect finished on the list after it', async () => {
       returnOwingShare();
       renderPage({
-        completeOAuth: signedIn('c-new'),
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
         shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
         startConnect: vi.fn().mockResolvedValue({
@@ -1156,7 +1133,7 @@ describe('the line a finished act leaves', () => {
         const write = vi.fn().mockResolvedValue(scope === 'share' ? shared : unshared);
         const listConnections = vi.fn().mockResolvedValue(connectionsAnswer([record]));
         renderPage({
-          completeOAuth: signedIn('c-new'),
+          completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
           [scope === 'share' ? 'shareConnection' : 'unshareConnection']: write,
           listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
           listConnections,
@@ -1180,7 +1157,7 @@ describe('the line a finished act leaves', () => {
       async (scope, partName, item, record) => {
         returnSignIn();
         renderRoutedPage({
-          completeOAuth: signedIn('c-new'),
+          completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
           [scope === 'share' ? 'shareConnection' : 'unshareConnection']: vi
             .fn()
             .mockRejectedValue(REFUSED),
@@ -1265,7 +1242,7 @@ describe('the line a finished act leaves', () => {
       returnSignIn();
       const shareConnection = vi.fn().mockRejectedValueOnce(REFUSED).mockResolvedValue(shared);
       renderPage({
-        completeOAuth: signedIn('c-new'),
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
         shareConnection,
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
@@ -1605,13 +1582,6 @@ describe("a dialog's act that ends after its Cancel", () => {
 });
 
 describe('a sign-in whose connect dialog is gone', () => {
-  const callback = {
-    type: OAUTH_MESSAGE_TYPE,
-    code: 'the-code',
-    state: 'the-state',
-    error: null,
-    iss: null,
-  };
   const authorize = { authorize_url: 'https://login.acme.example/a', flow_id: 'f' };
 
   /** The window's one popup, opened by every sign-in; `opens` counts its opens. */
@@ -1645,14 +1615,14 @@ describe('a sign-in whose connect dialog is gone', () => {
 
   it("completes when its popup answers after the dialog's Cancel, its line on the list", async () => {
     const popup = stubPopup();
-    const completeOAuth = signedIn('conn-9');
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-9'));
     renderPage({
       startConnect: vi.fn().mockResolvedValue(authorize),
       completeOAuth,
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
     await cancel(await continueOnList());
-    postMessageFrom(popup, callback);
+    postMessageFrom(popup, trustedCallback);
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
     expect(popup.close).toHaveBeenCalledTimes(1);
@@ -1661,7 +1631,7 @@ describe('a sign-in whose connect dialog is gone', () => {
 
   it('opened by the connect page completes when its popup answers after its Cancel, its line on the list', async () => {
     const popup = stubPopup();
-    const completeOAuth = signedIn('conn-9');
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-9'));
     const { search } = renderRoutedPage(
       {
         startConnect: vi.fn().mockResolvedValue(authorize),
@@ -1677,7 +1647,7 @@ describe('a sign-in whose connect dialog is gone', () => {
     });
     await cancel(dialog);
     expect(search()).toEqual({});
-    postMessageFrom(popup, callback);
+    postMessageFrom(popup, trustedCallback);
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1692,7 +1662,7 @@ describe('a sign-in whose connect dialog is gone', () => {
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
     const dialog = await continueOnList();
-    postMessageFrom(popup, callback);
+    postMessageFrom(popup, trustedCallback);
     await cancel(dialog);
     await act(async () => {
       completed.resolve({ kind: 'failed', reason: 'denied' });
@@ -1723,14 +1693,14 @@ describe('a sign-in whose connect dialog is gone', () => {
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
     const dialog = await continueOnList();
-    postMessageFrom(popup, callback);
+    postMessageFrom(popup, trustedCallback);
     expect(await within(dialog).findByText('denied')).toBeInTheDocument();
     expect(screen.getAllByText('denied')).toHaveLength(1);
   });
 
   it('is ended as cancelled by the sign-in of the dialog opened after it, the popup answering once', async () => {
     const popup = stubPopup();
-    const completeOAuth = signedIn('conn-9');
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-9'));
     renderPage({
       startConnect: vi.fn().mockResolvedValue(authorize),
       completeOAuth,
@@ -1741,7 +1711,7 @@ describe('a sign-in whose connect dialog is gone', () => {
     const cancelled = await screen.findByText('Sign-in cancelled.');
     expect(cancelled.closest('[role="dialog"]')).toBeNull();
     expect(reopened).toBeInTheDocument();
-    postMessageFrom(popup, callback);
+    postMessageFrom(popup, trustedCallback);
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
   });

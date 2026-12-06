@@ -3,6 +3,7 @@
  * and the helpers a screen composes them with. The Marketplace detail screen and the
  * Connectors flow render the same forms.
  */
+export { InstallFailure } from './install-shell';
 export type { MountInstallDialogProps } from './mount-install';
 export { MountInstallDialog, MountInstallForm } from './mount-install';
 export { deliveryOf } from './plugin-detail';

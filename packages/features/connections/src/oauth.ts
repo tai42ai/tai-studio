@@ -14,9 +14,9 @@
  *
  * A popup flow is the window's, as its popup is one named window: one lives at a time,
  * whatever became of the component that started it. It ends on its completion, on its
- * popup closing, or when the next flow starts, which ends it as cancelled. Its starter
- * shows its pending state and notice while mounted; its outcome reaches the starter's
- * `onSuccess` or `onFailure` either way.
+ * popup closing, or when the next flow opens the popup, which ends it as cancelled. Its
+ * starter shows its pending state and notice while mounted; its outcome reaches the
+ * starter's `onSuccess` or `onFailure` either way.
  */
 import type { ApiClient } from '@tai42/api-client';
 import { isSafeHttpUrl, useApi } from '@tai42/studio-sdk';
@@ -51,7 +51,7 @@ export interface UseOAuthPopupOptions {
   readonly onSuccess: (answer: FlowAnswer) => void;
   /**
    * Runs with every notice of a flow that ends without a connection — failed, cancelled
-   * (its popup closed, or the next flow started) or refused — whatever became of the
+   * (its popup closed, or the next flow opened it) or refused — whatever became of the
    * starter.
    */
   readonly onFailure: (notice: OAuthNotice) => void;
@@ -93,13 +93,13 @@ function completionFailure(err: unknown): OAuthNotice {
   };
 }
 
-/** The notice of a flow whose popup closed, or that the next flow's start abandoned. */
+/** The notice of a flow whose popup closed, or whose popup the next flow opened. */
 const CANCELLED: OAuthNotice = { kind: 'cancelled', message: 'Sign-in cancelled.' };
 
 /** The name an OAuth completion's report carries. */
 export const OAUTH_WRITE = 'OAuth consent';
 
-/** The window's live popup flow; the next flow's start abandons it. */
+/** The window's live popup flow; the next flow to open the popup abandons it. */
 let liveFlow: { readonly abandon: () => void } | null = null;
 
 /**
@@ -128,9 +128,9 @@ function completeCallback(
 /**
  * Make the flow over the opened `popup` the window's live flow: watch it for its
  * callback, `complete` it and close the popup, then `settle` with its outcome. Its popup
- * closing settles it as cancelled, and so does the next flow's start, unless its
- * completion is already running, which settles it with its own result while the popup
- * goes to the next flow.
+ * closing settles it as cancelled, and so does the next flow opening the popup, unless
+ * its completion is already running, which settles it with its own result while the
+ * popup goes to the next flow.
  */
 function runPopupFlow(
   popup: Window,
@@ -181,7 +181,6 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
 
   const start = useCallback(
     (authorizeUrl: string, pendingAct: PendingAct | null = null) => {
-      liveFlow?.abandon();
       setNotice(null);
 
       const fail = (failure: OAuthNotice): void => {
@@ -224,6 +223,7 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
         return;
       }
 
+      liveFlow?.abandon();
       setPending(true);
       runPopupFlow(
         popup,
