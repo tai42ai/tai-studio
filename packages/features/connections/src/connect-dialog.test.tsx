@@ -10,12 +10,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectDialog } from './connect-dialog';
 import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
+import { OAUTH_MESSAGE_TYPE } from './oauth';
 import {
   connection,
   connector,
   fullProjection,
   makeClient,
   makeFakePopup,
+  postMessageFrom,
   renderWithProviders,
   twoWayConnector,
 } from './test-utils';
@@ -160,6 +162,38 @@ describe('the body sent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(screen.getByText('Token is required.')).toBeInTheDocument();
     expect(startConnect).not.toHaveBeenCalled();
+  });
+
+  it("ends the last sign-in's notice at the next Connect, whichever way it takes, also where it fails", async () => {
+    const popup = makeFakePopup();
+    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const startConnect = vi
+      .fn()
+      .mockResolvedValueOnce({ authorize_url: 'https://login.acme.example/a', flow_id: 'f1' })
+      .mockRejectedValueOnce(new Error('token refused'));
+    const completeOAuth = vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' });
+    open(
+      { mode: 'connect', connector: twoWayConnector() },
+      makeClient({ startConnect, completeOAuth }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Acme Files' }));
+    await waitFor(() => {
+      expect(opened).toHaveBeenCalled();
+    });
+    postMessageFrom(popup, {
+      type: OAUTH_MESSAGE_TYPE,
+      code: null,
+      state: 'the-state',
+      error: 'access_denied',
+      iss: null,
+    });
+    expect(await screen.findByText('Sign-in failed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fireEvent.change(screen.getByLabelText('Token *'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(await screen.findByText(/token refused/)).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
   });
 
   it("shows the server's refusal inline", async () => {

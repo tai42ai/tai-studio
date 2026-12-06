@@ -127,8 +127,9 @@ export function useConnectFlow(
     if (way === undefined) return;
     setSubmitted(true);
     if (missingFieldsOf(way, wayValues).length > 0) return;
+    oauth.clearNotice();
     flow.mutate(connectArgsOf(connector, way, wayValues, ask));
-  }, [way, wayValues, flow, connector, ask]);
+  }, [way, wayValues, oauth, flow, connector, ask]);
 
   const refusal = readConnectorRefusal(flow.error);
   return {

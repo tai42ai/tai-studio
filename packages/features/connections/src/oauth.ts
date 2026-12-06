@@ -45,8 +45,7 @@ export interface UseOAuthPopupOptions {
   readonly onSuccess: (answer: FlowAnswer) => void;
   /**
    * The outcome of a flow that settled before the hook mounted (a blocked popup's
-   * redirect, back on its return), shown as `notice` until the next `start` or its
-   * dismiss.
+   * redirect, back on its return), the first `notice`.
    */
   readonly settled?: OAuthNotice | null;
 }
@@ -67,7 +66,7 @@ export interface UseOAuthPopupResult {
   readonly start: (authorizeUrl: string, pendingAct?: PendingAct | null) => void;
   /** The settled outcome of the last flow, or `null` while none has settled. */
   readonly notice: OAuthNotice | null;
-  /** Dismiss the current notice. */
+  /** End the current notice: dismissed, or the caller's next act begun. */
   readonly clearNotice: () => void;
   /** True from `start` until the flow settles (popup open / awaiting completion). */
   readonly pending: boolean;

@@ -11,7 +11,7 @@
  * (install and connect's share), and leaves the same line on the view it returned to;
  * it ends the connect page only where the person is still on it. A sign-in that ends
  * without a connection leaves its notice there instead; on the connect page, the dialog
- * it opens carries it.
+ * it opens carries it, and a connect page that opens none leaves it as its line.
  *
  * The last finished act's line stands on the view it lands on until the person
  * leaves that view, dismisses it, or finishes another act; every disconnect returns
@@ -19,16 +19,16 @@
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import type { PageProps } from '@tai42/studio-sdk';
-import { ErrorState, Stack, useAppNavigate, WriteFailure } from '@tai42/studio-sdk';
+import { ErrorState, useAppNavigate, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useActLine } from './act-line';
 import { outcomeLine } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
 import { ConnectionsScreen } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
-import { useOAuthRedirectResume } from './oauth';
+import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
 import type { ScreenDialog } from './screen-dialog';
 import { connectSubjectOf, partitionConnections } from './services';
 import { useConnectionsReads } from './use-connections-reads';
@@ -61,11 +61,12 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   useEffect(() => {
     connectorNow.current = pageConnector;
   }, [pageConnector]);
+  /** Whether the person is still on the connect page for `connector`. */
+  const onConnectPage = (connector: string | null): boolean =>
+    connector !== null && connectorNow.current === connector;
   /** End the connect page for `connector` where the person is still on it. */
   const leaveConnectPage = (connector: string | null): void => {
-    if (connector !== null && connectorNow.current === connector) {
-      navigate('connections', {}, { replace: true });
-    }
+    if (onConnectPage(connector)) navigate('connections', {}, { replace: true });
   };
   // The view the sign-in returned to, read once as the redirect resume reads its result.
   const [returnedTo] = useState(() => ({ detailId, connector: pageConnector, ask: pageAsk }));
@@ -73,85 +74,104 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     connected(returnedTo.detailId, outcomeLine(answer, returnedTo.ask !== null));
     leaveConnectPage(returnedTo.connector);
   });
+  // The failure of a sign-in that returned to the connect page, held until that page opens
+  // its dialog, which carries it, or opens none.
+  const [connectPageFailure, setConnectPageFailure] = useState<OAuthNotice | null>(null);
+  const failureLine = useCallback(
+    (notice: OAuthNotice): void => {
+      leaveLine({ at: returnedTo.detailId, kind: 'not-connected', notice });
+    },
+    [leaveLine, returnedTo.detailId],
+  );
   const resume = useOAuthRedirectResume({
     onSuccess: resumed.finish,
     onFailure: (notice) => {
-      leaveLine({ at: returnedTo.detailId, kind: 'not-connected', notice });
+      if (onConnectPage(returnedTo.connector)) setConnectPageFailure(notice);
+      else failureLine(notice);
     },
   });
 
   const connectors = reads.connectors.status === 'ready' ? reads.connectors.data : null;
+  const connectorsSettled = reads.connectors.status !== 'loading';
   const connectionsSettled = reads.connections.status !== 'loading';
   const connector =
     pageConnector === null ? undefined : connectors?.find((c) => c.id === pageConnector);
   useEffect(() => {
     if (pageConnector === null || connectPageOpened || resume.resuming) return;
-    if (connector === undefined || !connectionsSettled) return;
+    if (connector === undefined) {
+      // A connect page that opens no dialog leaves the failure as its line.
+      if (connectorsSettled && connectPageFailure !== null) {
+        failureLine(connectPageFailure);
+        setConnectPageFailure(null);
+      }
+      return;
+    }
+    if (!connectionsSettled) return;
     const yours = partitionConnections(
       reads.connections.status === 'ready' ? reads.connections.data : [],
     ).yours;
-    const settled = line?.kind === 'not-connected' ? line.notice : null;
-    if (settled !== null) dismissLine();
     setConnectPageOpened(true);
     setDialog({
       kind: 'connect',
       subject: connectSubjectOf(connector, yours),
       ask: pageAsk,
-      settled,
+      settled: connectPageFailure,
     });
+    setConnectPageFailure(null);
   }, [
     pageConnector,
     pageAsk,
     connectPageOpened,
     resume.resuming,
     connector,
+    connectorsSettled,
     connectionsSettled,
     reads.connections,
-    line,
-    dismissLine,
+    connectPageFailure,
+    failureLine,
   ]);
 
   const notInstalled =
     pageConnector !== null && connectors !== null && connector === undefined && !resume.resuming;
 
-  return (
-    <Stack gap={4}>
-      {resumed.shareError !== null ? (
-        <WriteFailure error={resumed.shareError} scope="share" />
-      ) : null}
-      {notInstalled ? <ErrorState message={notInstalledLine(pageConnector)} /> : null}
-      {detailId !== null ? (
-        <ConnectionDetail
-          connectionId={detailId}
-          reads={reads}
-          lines={{
-            line,
-            onDismiss: dismissLine,
-            onLine: (text) => {
-              if (text === null) leaveLine(null);
-              else connected(detailId, text);
-            },
-            onDisconnected: disconnected,
-          }}
-        />
-      ) : (
-        <ConnectionsScreen
-          reads={reads}
-          dialog={dialog}
-          setDialog={(next) => {
-            setDialog(next);
-            if (next === null) leaveConnectPage(pageConnector);
-          }}
-          onConnected={(answer, ask) => {
-            setDialog(null);
-            connected(detailId, outcomeLine(answer, ask !== null));
-            leaveConnectPage(pageConnector);
-          }}
-          line={line}
-          onDismissLine={dismissLine}
-          onDisconnected={disconnected}
-        />
-      )}
-    </Stack>
+  return detailId !== null ? (
+    <ConnectionDetail
+      connectionId={detailId}
+      reads={reads}
+      lines={{
+        line,
+        onDismiss: dismissLine,
+        onLine: (text) => {
+          if (text === null) leaveLine(null);
+          else connected(detailId, text);
+        },
+        onDisconnected: disconnected,
+      }}
+    />
+  ) : (
+    <ConnectionsScreen
+      reads={reads}
+      dialog={dialog}
+      setDialog={(next) => {
+        setDialog(next);
+        if (next === null) leaveConnectPage(pageConnector);
+      }}
+      onConnected={(answer, ask) => {
+        setDialog(null);
+        connected(detailId, outcomeLine(answer, ask !== null));
+        leaveConnectPage(pageConnector);
+      }}
+      line={line}
+      onDismissLine={dismissLine}
+      messages={
+        <>
+          {notInstalled ? <ErrorState message={notInstalledLine(pageConnector)} /> : null}
+          {resumed.shareError !== null ? (
+            <WriteFailure error={resumed.shareError} scope="share" />
+          ) : null}
+        </>
+      }
+      onDisconnected={disconnected}
+    />
   );
 }

@@ -8,7 +8,7 @@
 import type { ConnectionView } from '@tai42/api-client';
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -71,6 +71,39 @@ function exposedNotice(title: string): HTMLElement {
 /** Whether `later` comes after `earlier` in the document. */
 function follows(earlier: HTMLElement, later: HTMLElement): boolean {
   return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
+
+/**
+ * Watch every insertion of a notice headed `title`; `stop` ends the watch and gives each
+ * one's seat in order: `dialog` inside a dialog, `page` anywhere else.
+ */
+function watchNoticeSeats(title: string): { readonly stop: () => string[] } {
+  const seats: string[] = [];
+  const read = (records: MutationRecord[]): void => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        const element = node instanceof Element ? node : node.parentElement;
+        if (element === null) continue;
+        const notices = [
+          element.closest('[data-kind]'),
+          ...element.querySelectorAll('[data-kind]'),
+        ];
+        for (const notice of notices) {
+          if (notice?.textContent.includes(title) !== true) continue;
+          seats.push(notice.closest('[role="dialog"]') !== null ? 'dialog' : 'page');
+        }
+      }
+    }
+  };
+  const observer = new MutationObserver(read);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return {
+    stop: () => {
+      read(observer.takeRecords());
+      observer.disconnect();
+      return seats;
+    },
+  };
 }
 
 describe('the three parts', () => {
@@ -336,11 +369,10 @@ describe('the connect page', () => {
     expect(nav.navigate).toHaveBeenCalledWith('connections', {}, { replace: true });
   });
 
-  it('says so where no installed service carries its connector', async () => {
+  it('says so under the header where no installed service carries its connector', async () => {
     renderPage({}, { search: { connect: 'nowhere' } });
-    expect(
-      await screen.findByText('No installed service carries the connector nowhere.'),
-    ).toBeInTheDocument();
+    const line = await screen.findByText('No installed service carries the connector nowhere.');
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), line)).toBe(true);
   });
 
   it.each([
@@ -434,13 +466,119 @@ describe('the connect page', () => {
     expect(screen.getByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
   });
 
+  it("after a sign-in returning to it fails, ends the notice at the dialog's form Connect, while it runs and after it fails", async () => {
+    returnSignIn('connect=acme_files');
+    const start = deferred<unknown>();
+    renderPage(
+      {
+        completeOAuth: signInFailed(),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
+        startConnect: vi.fn().mockReturnValue(start.promise),
+      },
+      { search: { connect: 'acme_files' } },
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    expect(within(dialog).getByText('Sign-in failed')).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await within(dialog).findByRole('button', { name: 'Connecting…' })).toBeDisabled();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    start.reject(new Error('key refused'));
+    expect(await within(dialog).findByText(/key refused/)).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(screen.queryByText('denied')).not.toBeInTheDocument();
+  });
+
+  it("after a sign-in returning to it fails, ends the notice at the dialog's Continue whose start request fails", async () => {
+    returnSignIn('connect=acme_files');
+    renderPage(
+      {
+        completeOAuth: signInFailed(),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        startConnect: vi.fn().mockRejectedValue(new Error('start refused')),
+      },
+      { search: { connect: 'acme_files' } },
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    expect(within(dialog).getByText('Sign-in failed')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+    expect(await within(dialog).findByText(/start refused/)).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(screen.queryByText('denied')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the completion settles after the reads', 'completion-last'],
+    ['the completion settles before the reads', 'reads-last'],
+    ['the redirect stash cannot be read', 'stash-unreadable'],
+  ] as const)(
+    'shows the failure of a sign-in returning to it inside the dialog alone, never outside it, where %s',
+    async (_name, order) => {
+      returnSignIn('connect=acme_files');
+      const title = order === 'stash-unreadable' ? 'Something went wrong' : 'Sign-in failed';
+      if (order === 'stash-unreadable') {
+        window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, 'not json');
+      }
+      const completion = deferred<unknown>();
+      const reads = deferred<unknown>();
+      const listConnectors = vi
+        .fn()
+        .mockReturnValue(
+          order === 'reads-last' ? reads.promise : Promise.resolve(connectorsAnswer([connector()])),
+        );
+      const watch = watchNoticeSeats(title);
+      renderPage(
+        { completeOAuth: vi.fn().mockReturnValue(completion.promise), listConnectors },
+        { search: { connect: 'acme_files' } },
+      );
+      expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(listConnectors).toHaveBeenCalled();
+      });
+      if (order === 'completion-last') {
+        expect(
+          await screen.findByRole('button', { name: 'Connect Acme Files' }),
+        ).toBeInTheDocument();
+      }
+      await act(async () => {
+        completion.resolve({ kind: 'failed', reason: 'denied' });
+        await completion.promise;
+      });
+      if (order === 'reads-last') {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        reads.resolve(connectorsAnswer([connector()]));
+      }
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+      expect(dialog).toContainElement(exposedNotice(title));
+      const seats = watch.stop();
+      expect(seats.length).toBeGreaterThan(0);
+      expect(seats.filter((seat) => seat !== 'dialog')).toEqual([]);
+    },
+  );
+
   it('says so where a sign-in returning to it fails and no installed service carries its connector, its notice under the header', async () => {
     returnSignIn('connect=nowhere');
     renderPage({ completeOAuth: signInFailed() }, { search: { connect: 'nowhere' } });
     const line = await screen.findByText('No installed service carries the connector nowhere.');
     expect(screen.getAllByRole('alert')).toContain(line.closest('[role="alert"]'));
     const notice = await waitFor(() => exposedNotice('Sign-in failed'));
+    const heading = screen.getByRole('heading', { name: 'Connections' });
+    expect(follows(heading, line)).toBe(true);
+    expect(follows(heading, notice)).toBe(true);
+  });
+
+  it('leaves the failure of a sign-in returning to it under the header where its services cannot be read', async () => {
+    returnSignIn('connect=acme_files');
+    renderPage(
+      {
+        completeOAuth: signInFailed(),
+        listConnectors: vi.fn().mockRejectedValue(new Error('services unreadable')),
+      },
+      { search: { connect: 'acme_files' } },
+    );
+    const notice = await waitFor(() => exposedNotice('Sign-in failed'));
     expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 
@@ -490,6 +628,27 @@ describe('a sign-in no page awaits', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+  });
+
+  it('says under the header that the share it owes failed', async () => {
+    window.sessionStorage.setItem(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
+    );
+    returnSignIn();
+    renderPage({
+      completeOAuth: vi.fn().mockResolvedValue({
+        kind: 'success',
+        connection_id: 'c-new',
+        return_url: '/',
+        ask_held: null,
+        ask_closed: null,
+      }),
+      shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    });
+    const failure = await screen.findByText(/share refused/);
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
   });
 });
 

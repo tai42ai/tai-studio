@@ -36,6 +36,7 @@ export function ConnectionsScreen({
   onConnected,
   line,
   onDismissLine,
+  messages,
   onDisconnected,
 }: {
   readonly reads: ConnectionsReads;
@@ -46,6 +47,8 @@ export function ConnectionsScreen({
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
+  /** What the page itself says, shown with the lines under the header. */
+  readonly messages: ReactNode;
   readonly onDisconnected: (result: DisconnectResult) => void;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
@@ -66,6 +69,7 @@ export function ConnectionsScreen({
     <Stack gap={6}>
       <PageHeader eyebrow="Connections" title="Connections" />
       <ActLineNotice line={line} onDismiss={onDismissLine} />
+      {messages}
       {failedAct !== undefined ? (
         <WriteFailure
           error={failedAct.error}
