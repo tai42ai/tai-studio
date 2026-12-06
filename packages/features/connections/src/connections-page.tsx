@@ -95,8 +95,10 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const carried =
     pageConnector === returnedTo.connector && line?.kind === 'not-connected' ? line.notice : null;
 
+  // One record's detail is one view: nothing of it, its dialogs among them, carries to another's.
   return detailId !== null ? (
     <ConnectionDetail
+      key={detailId}
       connectionId={detailId}
       reads={reads}
       lines={{

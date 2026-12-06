@@ -280,6 +280,97 @@ describe('the connection detail', () => {
     });
   });
 
+  describe("a move from one record's detail straight to another's", () => {
+    const keyWay = [
+      {
+        id: 'key',
+        label: 'API key',
+        kind: 'form' as const,
+        fields: [
+          { key: 'key', label: 'Key', required: true, secret: true, target: 'header' as const },
+        ],
+      },
+    ];
+    const other = connection({ connection_id: 'conn-2', connector_id: 'other' });
+
+    /** The routed detail of conn-1, conn-2's detail read before it; `visitOther` moves to conn-2's detail. */
+    async function onFirstAfterOther(overrides: Parameters<typeof makeClient>[0]) {
+      const routed = renderRoutedPage(
+        {
+          listConnectors: vi
+            .fn()
+            .mockResolvedValue(
+              connectorsAnswer([
+                connector({ ways: keyWay }),
+                connector({ id: 'other', display_name: 'Other', ways: keyWay }),
+              ]),
+            ),
+          listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), other])),
+          getConnection: vi.fn((id: string) =>
+            Promise.resolve(id === 'conn-2' ? other : connection()),
+          ),
+          ...overrides,
+        },
+        { connection: 'conn-2' },
+      );
+      await screen.findByRole('heading', { name: 'Other', hidden: true });
+      routed.visit({});
+      routed.visit({ connection: 'conn-1' });
+      await screen.findByRole('heading', { name: 'Acme Files', hidden: true });
+      const visitOther = async (): Promise<void> => {
+        routed.visit({ connection: 'conn-2' });
+        await screen.findByRole('heading', { name: 'Other', hidden: true });
+      };
+      return { search: routed.search, visitOther };
+    }
+
+    it("leaves the person on the other detail where the first one's pending Disconnect goes through", async () => {
+      const done = deferred<unknown>();
+      const { search, visitOther } = await onFirstAfterOther({
+        disconnect: vi.fn().mockReturnValue(done.promise),
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+      const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+      await visitOther();
+      await act(async () => {
+        done.resolve({
+          connection_id: 'conn-1',
+          upstream_revoke_outcome: 'success',
+          upstream_revoke_status: 200,
+        });
+        await done.promise;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(search()).toEqual({ connection: 'conn-2' });
+      expect(screen.getByRole('heading', { name: 'Other' })).toBeInTheDocument();
+    });
+
+    it("does not hold the first one's open confirm open on the other", async () => {
+      const disconnect = vi.fn();
+      const { visitOther } = await onFirstAfterOther({ disconnect });
+      fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+      expect(screen.getByRole('dialog', { name: 'Disconnect Acme Files?' })).toBeInTheDocument();
+      await visitOther();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(disconnect).not.toHaveBeenCalled();
+    });
+
+    it("does not carry the key typed into the first one's Reconnect to the other", async () => {
+      const reconnect = vi.fn().mockReturnValue(new Promise(() => undefined));
+      const { visitOther } = await onFirstAfterOther({ reconnect });
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+      const first = await screen.findByRole('dialog', { name: 'Reconnect Acme Files' });
+      fireEvent.change(within(first).getByLabelText('Key *'), { target: { value: 'secret-of-A' } });
+      await visitOther();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+      const second = await screen.findByRole('dialog', { name: 'Reconnect Other' });
+      expect(within(second).getByLabelText('Key *')).toHaveValue('');
+      expect(reconnect).not.toHaveBeenCalled();
+    });
+  });
+
   it('moves no one where its Disconnect goes through after the page was left', async () => {
     const done = deferred<unknown>();
     const { nav, unmount } = renderDetail({
