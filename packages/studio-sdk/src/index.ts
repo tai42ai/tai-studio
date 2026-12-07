@@ -164,6 +164,10 @@ export { principalsQuery, storedFileIdsQuery } from './shared-reads';
 export type { QueryReads } from './read-again';
 export { readAgain } from './read-again';
 
+// -- The state of a read -----------------------------------------------------
+export type { ReadState } from './read-state';
+export { isFailedRead, isSettledRead } from './read-state';
+
 // -- Extension-combo editing helpers -----------------------------------------
 export { comboElementNames, extensionElementName } from './extension-combos';
 

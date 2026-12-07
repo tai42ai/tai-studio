@@ -283,6 +283,19 @@ describe('FormDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('fires onClose only once when Escape lands mid-submit and the action later resolves', async () => {
+    const user = userEvent.setup();
+    const gate = deferred();
+    const onSubmit = vi.fn(() => gate.promise);
+    const { onClose } = renderFormDialog({ onSubmit });
+    await user.click(screen.getByRole('button', { name: 'Create scope' }));
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    gate.resolve();
+    await settle();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('does not close again or set state after the caller unmounts on a mid-submit close', async () => {
     const user = userEvent.setup();
     const gate = deferred();
@@ -319,8 +332,8 @@ describe('FormDialog', () => {
     const onSubmit = vi.fn(() => gate.promise);
     const onClose = vi.fn();
     // A parent owns whether the dialog is rendered. Flipping `show` to false
-    // unmounts FormDialog with no Cancel/Escape/overlay gesture, so `closedRef`
-    // never latches and only `mountedRef` flips — isolating the mounted guard.
+    // unmounts FormDialog with no Cancel/Escape/overlay gesture, so the close latch
+    // never sets and only `mountedRef` flips — isolating the mounted guard.
     function Parent({ show }: { show: boolean }): ReactNode {
       return show ? (
         <FormDialog

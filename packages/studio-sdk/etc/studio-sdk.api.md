@@ -680,6 +680,23 @@ export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery
 // @public (undocumented)
 export function Dialog(input: DialogProps): JSX.Element;
 
+// @public
+export function DialogForm(input: DialogFormProps): ReactNode;
+
+// @public (undocumented)
+export interface DialogFormProps {
+    readonly cancelLabel?: string;
+    readonly children: ReactNode;
+    readonly errorScope: string;
+    readonly onClose: () => void;
+    readonly onSubmit: () => void | Promise<void>;
+    readonly pendingLabel: string;
+    readonly submitDisabled?: boolean;
+    readonly submitLabel: string;
+    // (undocumented)
+    readonly submitVariant?: 'primary' | 'danger';
+}
+
 // @public (undocumented)
 export interface DialogProps {
     // (undocumented)
@@ -1340,23 +1357,14 @@ export type FormChoiceLists = Readonly<Record<string, readonly FormChoice[]>>;
 // @public
 export type FormControl = 'chips' | 'textarea';
 
-// @public (undocumented)
+// @public
 export function FormDialog(input: FormDialogProps): ReactNode;
 
 // @public (undocumented)
-export interface FormDialogProps {
-    readonly cancelLabel?: string;
-    readonly children: ReactNode;
+export interface FormDialogProps extends DialogFormProps {
     // (undocumented)
     readonly description?: string;
-    readonly errorScope: string;
     readonly onClose: () => void;
-    readonly onSubmit: () => void | Promise<void>;
-    readonly pendingLabel: string;
-    readonly submitDisabled?: boolean;
-    readonly submitLabel: string;
-    // (undocumented)
-    readonly submitVariant?: 'primary' | 'danger';
     // (undocumented)
     readonly title: string;
 }
@@ -1571,6 +1579,9 @@ export function isEmptyResult(value: unknown): boolean;
 export function isExecutionKeyListEmpty(query: ExecutionKeyQuery): boolean;
 
 // @public
+export function isFailedRead(read: ReadState): boolean;
+
+// @public
 export function isFeatureDisabled(error: unknown): boolean;
 
 // @public
@@ -1593,6 +1604,9 @@ export function isSafeHttpUrl(url: string): boolean;
 
 // @public
 export function isServedMediaUrl(url: string, grammar: ServedMediaGrammar): boolean;
+
+// @public
+export function isSettledRead(read: ReadState): boolean;
 
 // @public
 export function jqKey(key: string): string;
@@ -2408,6 +2422,14 @@ export interface ReadbackWords {
     readonly falseLabel?: string | null;
     // (undocumented)
     readonly trueLabel?: string | null;
+}
+
+// @public
+export interface ReadState {
+    // (undocumented)
+    readonly fetchStatus: 'fetching' | 'paused' | 'idle';
+    // (undocumented)
+    readonly status: 'pending' | 'error' | 'success';
 }
 
 // @public
@@ -3770,6 +3792,9 @@ export function useCanWrite(path: string, method?: string): boolean;
 
 // @public (undocumented)
 export function useCapabilities(): CapabilityContextValue;
+
+// @public
+export function useCloseOnce(onClose: () => void): () => void;
 
 // @public
 export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder | undefined;

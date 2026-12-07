@@ -115,7 +115,12 @@ function ExistingAgentEditor({
   if (template.data === undefined || versions.data === undefined || reopening) {
     return <EditorLoading />;
   }
-  const newestVersion = Math.max(0, ...versions.data.map((version) => version.version));
+  // After a save the template is ahead of a history not read again yet; after a rollback the
+  // history holds versions newer than the active one.
+  const newestVersion = Math.max(
+    template.data.version,
+    ...versions.data.map((version) => version.version),
+  );
   return (
     <AgentEditorForm
       key={revision}

@@ -28,8 +28,8 @@
  *
  * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
  * of a read on screen is said above the screen's content, the draft kept. Save waits while
- * the copy is being read again or its last re-read failed. Read-only config mode disables
- * every control.
+ * the copy is being read again, its re-read is paused offline, or its last re-read failed.
+ * Read-only config mode disables every control.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -39,6 +39,7 @@ import {
   errorMessage,
   ErrorState,
   FleetOutcomeReport,
+  isSettledRead,
   Spinner,
   useApi,
   useFollowCopy,
@@ -206,9 +207,9 @@ function EnvironmentEditor({
   });
 
   const isValid = !editor.hasBlankKey && !editor.hasDuplicateKey;
-  // The body diffs the rows against the copy read; over a copy being read again or whose
-  // re-read failed, a removed key may be missing from it and so never posted as ''.
-  const copyUnsettled = reads.some((read) => read.isFetching || read.isRefetchError);
+  // The body diffs the rows against the copy read; over a copy whose re-read is in
+  // flight, paused or failed, a removed key may be missing from it and so never posted as ''.
+  const copyUnsettled = reads.some((read) => !isSettledRead(read));
 
   // Report to the enclosing tab guard whenever the editable state has diverged from
   // the server baseline, so a tab switch / navigation / unload confirms before the

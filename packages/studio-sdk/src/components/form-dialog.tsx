@@ -1,12 +1,12 @@
 /**
- * `FormDialog` — a modal whose body is a real `<form>`, so implicit submission
- * gives Enter-in-a-field → submit. Composes {@link Dialog} and owns the submit
- * lifecycle: a `type="submit"` default button, a busy state that disables it and
- * shows a Spinner while the action runs, and a close-on-success-ONLY async contract.
+ * A modal whose body is a real `<form>`, so implicit submission gives Enter-in-a-field →
+ * submit, along its two concerns: {@link DialogForm} is the form and its submit lifecycle,
+ * rendered inside any open {@link Dialog}; {@link FormDialog} is the modal and the form
+ * together. {@link useCloseOnce} is the latch every door to the close goes through.
  *
- * The contract: `onSubmit` may return a promise; the dialog closes (via `onClose`)
- * only when it RESOLVES. A rejection or synchronous throw keeps the dialog open and
- * renders the failure through `WriteFailure`, so the operator can retry the filled fields.
+ * The contract: `onSubmit` may return a promise; the form closes (via `onClose`) only when
+ * it RESOLVES. A rejection or synchronous throw keeps it open and renders the failure
+ * through `WriteFailure`, so the operator can retry the filled fields.
  *
  * The caller owns mount/unmount: mount only while active, and any close gesture
  * (Cancel, Escape, overlay) calls `onClose`. `submitDisabled` blocks submission by
@@ -18,24 +18,21 @@ import { Dialog } from './dialog';
 import { Button, Spinner } from './primitives';
 import { WriteFailure } from './write-failure';
 
-export interface FormDialogProps {
-  readonly title: string;
-  readonly description?: string;
+export interface DialogFormProps {
   /** The submit button's resting label (e.g. `Create scope`). */
   readonly submitLabel: string;
   /** The Spinner's accessible label while the action runs (e.g. `Creating`). */
   readonly pendingLabel: string;
   /**
-   * The action the form performs. A returned promise is awaited: the dialog
-   * closes only when it RESOLVES; a rejection (or a synchronous throw) keeps the
-   * dialog open and renders the failure loudly. A `void` return closes the
-   * dialog synchronously.
+   * The action the form performs. A returned promise is awaited: the form
+   * closes only when it RESOLVES; a rejection (or a synchronous throw) keeps it
+   * open and renders the failure loudly. A `void` return closes it at once.
    */
   readonly onSubmit: () => void | Promise<void>;
   /**
-   * Called on a close gesture (Cancel, Escape, overlay) and on a successful
-   * submit — at most once per dialog lifecycle. A close landing mid-submit wins:
-   * the later resolution does not fire a second `onClose`.
+   * Called on Cancel and on a successful submit. The form does not latch it: the
+   * dialog around it passes the close {@link useCloseOnce} returns, shared with its
+   * own dismiss.
    */
   readonly onClose: () => void;
   /** Blocks submission by click and by Enter while incomplete (a disabled default button is not an implicit-submission target). */
@@ -49,9 +46,32 @@ export interface FormDialogProps {
   readonly children: ReactNode;
 }
 
-export function FormDialog({
-  title,
-  description,
+export interface FormDialogProps extends DialogFormProps {
+  readonly title: string;
+  readonly description?: string;
+  /**
+   * Called on a close gesture (Cancel, Escape, overlay) and on a successful
+   * submit — at most once per dialog lifecycle. A close landing mid-submit wins:
+   * the later resolution does not fire a second `onClose`.
+   */
+  readonly onClose: () => void;
+}
+
+/**
+ * The close of one dialog lifecycle: the first call runs `onClose`, every later one does
+ * nothing, so a close mid-submit wins over the submit's own.
+ */
+export function useCloseOnce(onClose: () => void): () => void {
+  const closedRef = useRef(false);
+  return () => {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    onClose();
+  };
+}
+
+/** The form of an open dialog: its fields, its submit lifecycle and its actions row. */
+export function DialogForm({
   submitLabel,
   pendingLabel,
   onSubmit,
@@ -61,13 +81,10 @@ export function FormDialog({
   cancelLabel = 'Cancel',
   errorScope,
   children,
-}: FormDialogProps): ReactNode {
+}: DialogFormProps): ReactNode {
   const [isPending, setIsPending] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
-  // Latches on the first close gesture so `onClose` fires at most once per lifecycle;
-  // a close mid-submit wins, and the later resolution must not close again.
-  const closedRef = useRef(false);
-  // Guards post-await setters from touching state after a mid-submit close unmounts.
+  // Guards the post-await branches once a close or the caller has unmounted the form.
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -75,12 +92,6 @@ export function FormDialog({
       mountedRef.current = false;
     };
   }, []);
-
-  function close(): void {
-    if (closedRef.current) return;
-    closedRef.current = true;
-    onClose();
-  }
 
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>): void {
     // SPA: the form never navigates, so the default GET is prevented.
@@ -96,19 +107,38 @@ export function FormDialog({
       .then(() => onSubmit())
       .then(
         () => {
-          // A mid-submit close already settled the lifecycle; don't close or set state again.
-          if (closedRef.current || !mountedRef.current) return;
+          if (!mountedRef.current) return;
           setIsPending(false);
-          close();
+          onClose();
         },
         (reason: unknown) => {
-          if (closedRef.current || !mountedRef.current) return;
+          if (!mountedRef.current) return;
           setIsPending(false);
           setSubmitError(reason);
         },
       );
   }
 
+  return (
+    <form onSubmit={handleSubmit}>
+      {children}
+      {submitError != null ? <WriteFailure error={submitError} scope={errorScope} /> : null}
+      <div className="tai-dialog-actions">
+        <Button type="button" onClick={onClose}>
+          {cancelLabel}
+        </Button>
+        <Button type="submit" variant={submitVariant} disabled={isPending || submitDisabled}>
+          {isPending ? <Spinner label={pendingLabel} /> : null}
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** A modal that is one form: {@link Dialog} around {@link DialogForm}, closing at most once. */
+export function FormDialog({ title, description, onClose, ...form }: FormDialogProps): ReactNode {
+  const close = useCloseOnce(onClose);
   return (
     <Dialog
       title={title}
@@ -118,19 +148,7 @@ export function FormDialog({
         if (!next) close();
       }}
     >
-      <form onSubmit={handleSubmit}>
-        {children}
-        {submitError != null ? <WriteFailure error={submitError} scope={errorScope} /> : null}
-        <div className="tai-dialog-actions">
-          <Button type="button" onClick={close}>
-            {cancelLabel}
-          </Button>
-          <Button type="submit" variant={submitVariant} disabled={isPending || submitDisabled}>
-            {isPending ? <Spinner label={pendingLabel} /> : null}
-            {submitLabel}
-          </Button>
-        </div>
-      </form>
+      <DialogForm {...form} onClose={close} />
     </Dialog>
   );
 }

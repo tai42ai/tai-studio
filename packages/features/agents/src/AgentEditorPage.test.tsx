@@ -1281,7 +1281,7 @@ describe('the editor through a re-read', () => {
     expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
   });
 
-  it('a changed form that saves after a held re-read shows what it saved through the re-read, then the copy read', async () => {
+  it('a changed form that saves after a held re-read shows what it saved while the re-read is in flight, then takes the different copy it brings', async () => {
     let newer = false;
     let saved = false;
     let release: (() => void) | undefined;
@@ -1299,7 +1299,9 @@ describe('the editor through a re-read', () => {
       stubClient({
         getAgent: (name: string) =>
           saved
-            ? held.then(() => savedCopy)
+            ? held.then(() =>
+                template({ name, version: 4, instructions: 'Write the notes the server holds.' }),
+              )
             : Promise.resolve(
                 newer
                   ? template({ name, version: 3, instructions: 'Write the newer notes.' })
@@ -1348,11 +1350,11 @@ describe('the editor through a re-read', () => {
     release?.();
     expect(await screen.findByRole('button', { name: 'Save as v5' })).toHaveFocus();
     expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
-      'Write the notes. EDITED',
+      'Write the notes the server holds.',
     );
   });
 
-  it('a changed form that saves after a held re-read keeps what it saved under the notice when the re-read fails', async () => {
+  it('a changed form that saves after a held re-read keeps what it saved under the notice when the re-read fails, and takes the different copy Retry brings', async () => {
     let newer = false;
     let saved = false;
     let down = false;
@@ -1365,7 +1367,7 @@ describe('the editor through a re-read', () => {
       stubClient({
         getAgent: read(() =>
           saved
-            ? template({ version: 4, instructions: 'Write the notes. EDITED' })
+            ? template({ version: 4, instructions: 'Write the notes the server holds.' })
             : newer
               ? template({ version: 3, instructions: 'Write the newer notes.' })
               : template(),
@@ -1399,17 +1401,37 @@ describe('the editor through a re-read', () => {
     focusManager.setFocused(undefined);
     await user.click(await enabledSave('Save as v4'));
     expect(await screen.findByText(REFRESH_NOTICE)).toHaveTextContent('bad gateway');
-    expect(await enabledSave('Save as v4')).toBeInTheDocument();
+    expect(await enabledSave('Save as v5')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
       'Write the notes. EDITED',
     );
     down = false;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('button', { name: 'Save as v5' })).toBeEnabled();
-    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
-      'Write the notes. EDITED',
-    );
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+        'Write the notes the server holds.',
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Save as v5' })).toBeEnabled();
     expect(screen.queryByText(REFRESH_NOTICE)).toBeNull();
+  });
+
+  it('an agent whose active version is older than its newest offers the version after the newest', async () => {
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) => Promise.resolve(template({ name, version: 2 })),
+        listAgentVersions: () =>
+          Promise.resolve([
+            version(1, false),
+            version(2, true),
+            version(3, false),
+            version(4, false),
+          ]),
+      }),
+      asOwner,
+    );
+    expect(await enabledSave('Save as v5')).toBeInTheDocument();
   });
 
   it('Reload waits for the copy as for an opening read, then opens the form on it', async () => {

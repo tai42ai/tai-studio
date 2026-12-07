@@ -2,12 +2,14 @@
  * The profile create/edit dialog: a real form (Enter-to-submit) over the profile's
  * name (create only — the identity is immutable), description, and its env map as
  * masked key/value rows (reveal-on-click for secret cells, a per-row secret toggle
- * for unowned keys). Submitting PUTs the whole document (a full replace). The edit dialog
- * opens on a settled copy of the profile — the read of this opening where the cache's copy
- * is being read again — and walls a failed one with Retry; while open, the form follows the
- * profile as it is read while unchanged and holds a changed draft; a failed re-read of it is
- * said above the fields, and its save waits while the profile is being read again or its
- * last re-read failed.
+ * for unowned keys). Submitting PUTs the whole document (a full replace).
+ *
+ * One modal holds the whole opening. An edit opens its form on a settled copy of the
+ * profile: until the read of this opening comes to one, the modal shows a skeleton while
+ * that read is in flight or paused offline, and walls a failed one with Retry. Once open,
+ * the form stays up and follows the profile as it is read while unchanged, and holds a
+ * changed draft; a failed re-read is said above the fields, and the save waits while the
+ * re-read is in flight, paused offline or failed.
  *
  * `useRegisterDirty` reports a diverging draft so a tab switch confirms before the
  * unsaved profile is dropped.
@@ -16,19 +18,29 @@ import { schemas } from '@tai42/api-client';
 import {
   Button,
   Dialog,
+  DialogForm,
   EmptyState,
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
-  FormDialog,
+  isFailedRead,
+  isSettledRead,
   Skeleton,
   TextInput,
   useApi,
+  useCloseOnce,
   useFollowCopy,
   useRegisterDirty,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { EnvVarRows, type EnvVarRowsState, useEnvVarRows } from './env-var-rows';
 import { settingsProfileKey, settingsProfilesKey, settingsProfileVersionsKey } from './keys';
@@ -71,6 +83,7 @@ function ProfileFormFields({
   draftName,
   onDraftNameChange,
   description,
+  descriptionRef,
   onDescriptionChange,
   editor,
   isSecret,
@@ -80,6 +93,7 @@ function ProfileFormFields({
   readonly draftName: string;
   readonly onDraftNameChange: (value: string) => void;
   readonly description: string;
+  readonly descriptionRef: RefObject<HTMLInputElement | null>;
   readonly onDescriptionChange: (value: string) => void;
   readonly editor: EnvVarRowsState;
   readonly isSecret: (key: string) => boolean;
@@ -112,6 +126,7 @@ function ProfileFormFields({
       <div style={fieldStyle}>
         <span style={labelStyle}>Description</span>
         <TextInput
+          ref={descriptionRef}
           aria-label="Profile description"
           value={description}
           placeholder="What this profile configures"
@@ -163,6 +178,7 @@ function ProfileFormBody({
   read,
   initial,
   ownedSecret,
+  replacesPlaceholder,
   onSubmitted,
   onClose,
 }: {
@@ -171,6 +187,8 @@ function ProfileFormBody({
   readonly read: UseQueryResult<ProfileBody> | null;
   readonly initial: ProfileBody;
   readonly ownedSecret: ReadonlyMap<string, boolean>;
+  /** The form mounts in an already open modal, so it takes the focus the modal gave at open. */
+  readonly replacesPlaceholder: boolean;
   readonly onSubmitted: (name: string) => void;
   readonly onClose: () => void;
 }): ReactNode {
@@ -180,6 +198,12 @@ function ProfileFormBody({
   const editor = useEnvVarRows({ env: initial.env, secretKeys: initial.secret_keys });
   const [draftName, setDraftName] = useState(name ?? '');
   const [description, setDescription] = useState(initial.description);
+
+  // Only an edit waits on a placeholder, and the description is an edit's first field.
+  const descriptionRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (replacesPlaceholder) descriptionRef.current?.focus();
+  }, [replacesPlaceholder]);
 
   // The served profile-name document rules a user profile's name (a reserved `@` name fails it).
   const nameValid = editing || schemas.settingsProfileName.safeParse(draftName.trim()).success;
@@ -212,7 +236,7 @@ function ProfileFormBody({
   const isOwned = (key: string): boolean => ownedSecret.has(key);
   const isSecret = (key: string): boolean => isSecretKey(key, editor.secretKeys, ownedSecret);
   // The PUT replaces the whole document, so it waits for a copy that is settled and read.
-  const copyUnsettled = read !== null && (read.isFetching || read.isRefetchError);
+  const copyUnsettled = read !== null && !isSettledRead(read);
 
   const submit = async (): Promise<void> => {
     const target = editing ? name : draftName.trim();
@@ -229,8 +253,7 @@ function ProfileFormBody({
   };
 
   return (
-    <FormDialog
-      title={editing ? `Edit profile — ${name}` : 'Create profile'}
+    <DialogForm
       submitLabel={editing ? 'Save profile' : 'Create profile'}
       pendingLabel={editing ? 'Saving' : 'Creating'}
       errorScope={editing ? 'edit profile' : 'create profile'}
@@ -244,13 +267,14 @@ function ProfileFormBody({
           draftName={draftName}
           onDraftNameChange={setDraftName}
           description={description}
+          descriptionRef={descriptionRef}
           onDescriptionChange={setDescription}
           editor={editor}
           isSecret={isSecret}
           isOwned={isOwned}
         />
       </FailedRefreshBoundary>
-    </FormDialog>
+    </DialogForm>
   );
 }
 
@@ -273,58 +297,59 @@ export function ProfileFormDialog({
     queryFn: ({ signal }) => api.getSettingsProfile(name ?? '', signal),
     enabled: editing,
   });
+  const close = useCloseOnce(onClose);
   // A copy a closed dialog left in the cache may be behind the save that closed it: the
-  // form opens only on a copy that is settled and read.
-  const [opened, setOpened] = useState(false);
-  const settled = bodyQuery.isSuccess && !bodyQuery.isFetching;
-  if (editing && !opened && settled) setOpened(true);
+  // form opens only on a settled copy. Once open it stays, so a later re-read never takes
+  // away what is typed.
+  const settled = isSettledRead(bodyQuery);
+  const [opened, setOpened] = useState(!editing);
+  if (!opened && settled) setOpened(true);
+  const [waitedAtOpen] = useState(editing && !settled);
 
-  if (editing && !opened && !settled) {
-    return (
-      <Dialog
-        title={`Edit profile — ${name}`}
-        open
-        onOpenChange={(next) => {
-          if (!next) onClose();
+  let body: ReactNode;
+  if (opened) {
+    body = (
+      <ProfileFormBody
+        name={name}
+        read={editing ? bodyQuery : null}
+        initial={bodyQuery.data ?? { description: '', env: {}, secret_keys: [] }}
+        ownedSecret={ownedSecret}
+        replacesPlaceholder={waitedAtOpen}
+        onSubmitted={(savedName) => {
+          void queryClient.invalidateQueries({ queryKey: settingsProfilesKey });
+          void queryClient.invalidateQueries({ queryKey: settingsProfileKey(savedName) });
+          void queryClient.invalidateQueries({ queryKey: settingsProfileVersionsKey(savedName) });
         }}
-      >
-        {bodyQuery.isError ? (
-          <>
-            <ErrorState
-              message={errorMessage(bodyQuery.error)}
-              onRetry={() => void bodyQuery.refetch()}
-            />
-            <div className="tai-dialog-actions">
-              <Button type="button" onClick={onClose}>
-                Close
-              </Button>
-            </div>
-          </>
-        ) : (
-          <Skeleton height={120} />
-        )}
-      </Dialog>
+        onClose={close}
+      />
     );
+  } else if (isFailedRead(bodyQuery)) {
+    body = (
+      <>
+        <ErrorState
+          message={errorMessage(bodyQuery.error)}
+          onRetry={() => void bodyQuery.refetch()}
+        />
+        <div className="tai-dialog-actions">
+          <Button type="button" onClick={close}>
+            Close
+          </Button>
+        </div>
+      </>
+    );
+  } else {
+    body = <Skeleton height={120} />;
   }
 
-  const initial: ProfileBody =
-    editing && bodyQuery.data !== undefined
-      ? bodyQuery.data
-      : { description: '', env: {}, secret_keys: [] };
-
   return (
-    <ProfileFormBody
-      name={name}
-      read={editing ? bodyQuery : null}
-      initial={initial}
-      ownedSecret={ownedSecret}
-      onSubmitted={(savedName) => {
-        void queryClient.invalidateQueries({ queryKey: settingsProfilesKey });
-        void queryClient.invalidateQueries({ queryKey: settingsProfileKey(savedName) });
-        void queryClient.invalidateQueries({ queryKey: settingsProfileVersionsKey(savedName) });
-        onClose();
+    <Dialog
+      title={editing ? `Edit profile — ${name}` : 'Create profile'}
+      open
+      onOpenChange={(next) => {
+        if (!next) close();
       }}
-      onClose={onClose}
-    />
+    >
+      {body}
+    </Dialog>
   );
 }

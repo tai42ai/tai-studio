@@ -6,8 +6,9 @@ import {
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  settleReads,
 } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -163,6 +164,7 @@ function findRefreshNotice(): Promise<HTMLElement> {
 describe('EnvironmentTab reads', () => {
   afterEach(() => {
     focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
   });
 
   it('keeps unsaved edits through a failed background re-read, says it above the editor and holds Save', async () => {
@@ -293,6 +295,33 @@ describe('EnvironmentTab reads', () => {
         secret_keys: [],
       });
     });
+  });
+
+  it('holds Save while a re-read is paused offline, until it lands back online', async () => {
+    const getEnvConfig = vi.fn(() => Promise.resolve(envFixture()));
+    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig,
+        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+      }),
+    });
+    await screen.findByLabelText('Value of variable FOO');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    const reads = getEnvConfig.mock.calls.length;
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    refocusWindow();
+    await settleReads();
+    expect(getEnvConfig).toHaveBeenCalledTimes(reads);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+    expect(getEnvConfig.mock.calls.length).toBeGreaterThan(reads);
   });
 
   it('walls a failed opening read with its own text and Retry', async () => {
