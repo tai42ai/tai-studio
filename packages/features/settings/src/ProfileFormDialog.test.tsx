@@ -175,6 +175,30 @@ describe('ProfileFormDialog — what an edit opens on', () => {
 });
 
 describe('ProfileFormDialog — the open form through a re-read', () => {
+  it('takes the newer copy a re-read brings while unchanged, and saves the newer document', async () => {
+    const { server, client, putSettingsProfile } = profileServer();
+    renderTab(client);
+    const user = userEvent.setup();
+    await openDialog(user);
+    expect(await plainField()).toHaveValue('hello');
+    const newer: ProfileBody = {
+      description: 'Described elsewhere',
+      env: { PLAIN: 'changed elsewhere', ADDED: 'added elsewhere' },
+      secret_keys: ['ADDED'],
+    };
+    server.stored = newer;
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Value of variable PLAIN')).toHaveValue('changed elsewhere');
+    });
+    expect(screen.getByLabelText('Value of variable ADDED')).toHaveValue('added elsewhere');
+    expect(screen.getByLabelText('Profile description')).toHaveValue('Described elsewhere');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => {
+      expect(putSettingsProfile).toHaveBeenCalledExactlyOnceWith('prod', newer);
+    });
+  });
+
   it('stays up with what is typed and holds "Save profile" while the re-read is in flight', async () => {
     const { server, client, getSettingsProfile, release } = profileServer();
     renderTab(client);

@@ -162,7 +162,7 @@ function EnvSaveFooter({
 }
 
 interface EditorProps {
-  /** The reads the editor's copy comes from; Save waits while one is read again or its last re-read failed. */
+  /** The reads the editor's copy comes from; Save waits until each is settled. */
   readonly reads: readonly UseQueryResult[];
   readonly initialEnv: Record<string, string>;
   readonly initialSecretKeys: readonly string[];
