@@ -35,7 +35,7 @@ async function fillRegisterRequired(
     topic,
   );
   await pickTool(user, tool);
-  await openSelect(user, 'Execution key');
+  await openSelect(user, 'Runs as');
   await user.click(await screen.findByRole('option', { name: /svc-events/ }));
 }
 
@@ -121,6 +121,7 @@ describe('HooksPage — list', () => {
       'Runs as',
       'Trigger auth',
       'Gates',
+      'Visibility',
       '',
     ]);
   });
@@ -360,7 +361,7 @@ describe('HooksPage — register', () => {
     expect(await screen.findByText('A name is required.')).toBeInTheDocument();
     expect(screen.getByText('A topic is required.')).toBeInTheDocument();
     expect(screen.getByText('A tool is required.')).toBeInTheDocument();
-    expect(screen.getByText('An execution key is required.')).toBeInTheDocument();
+    expect(screen.getByText('a hook needs a key to run as: set runs_as')).toBeInTheDocument();
     expect(registerHook).toHaveBeenCalledTimes(0);
   });
 });
@@ -378,7 +379,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
       projection: accountSessionProjection(),
     });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(
       await screen.findByRole('option', { name: 'svc-events — Event service key · kf-9f2c1d' }),
     ).toBeInTheDocument();
@@ -454,9 +455,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     });
     // A privileged key must NOT carry into the next registration.
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Execution key' })).toHaveTextContent(
-        'Select an execution key',
-      );
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveTextContent('Select a key');
     });
   });
 
@@ -471,8 +470,8 @@ describe('HooksPage — register: execution key + trigger auth', () => {
       projection: accountSessionProjection(),
     });
 
-    await screen.findByRole('combobox', { name: 'Execution key' });
-    expect(screen.queryByText('An execution key is required.')).not.toBeInTheDocument();
+    await screen.findByRole('combobox', { name: 'Runs as' });
+    expect(screen.queryByText('a hook needs a key to run as: set runs_as')).not.toBeInTheDocument();
     expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
   });
 
@@ -500,7 +499,9 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     // The form blanks itself; it must not then paint the blank fields red.
     await waitFor(() => {
       expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
-      expect(screen.queryByText('An execution key is required.')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('a hook needs a key to run as: set runs_as'),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -557,7 +558,9 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     await pickTool(user, 'notify');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
-    expect(await screen.findByText('An execution key is required.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('a hook needs a key to run as: set runs_as'),
+    ).toBeInTheDocument();
     expect(registerHook).not.toHaveBeenCalled();
   });
 
@@ -656,16 +659,16 @@ describe('HooksPage — the dialog opened over the register form', () => {
       projection: fullProjection(),
     });
 
-    // Both forms mount an "Execution key" picker; the modal hides the background one.
-    expect(await screen.findByRole('combobox', { name: 'Execution key' })).toBeInTheDocument();
+    // Both forms mount an "Runs as" picker; the modal hides the background one.
+    expect(await screen.findByRole('combobox', { name: 'Runs as' })).toBeInTheDocument();
     // The button rides the capability projection (a separate async from the picker's
     // key list), so await it — the combobox resolving does not mean it is present yet.
     await user.click(await screen.findByRole('button', { name: 'Create trigger link' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('combobox', { name: 'Execution key' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Register hook' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('combobox', { name: 'Execution key' })).toHaveLength(1);
+    expect(screen.getAllByRole('combobox', { name: 'Runs as' })).toHaveLength(1);
 
     // Both pickers observe ONE api-key cache entry — the entry, not the call count.
     expect(queryClient.getQueryCache().findAll({ queryKey: ['auth-tokens-payload'] })).toHaveLength(

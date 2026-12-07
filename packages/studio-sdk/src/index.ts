@@ -151,14 +151,14 @@ export {
   statesListKey,
   stateTemplateRefereesKey,
   stateTemplatesKey,
-  storedFileIdsKey,
+  storedFilesKey,
   subMcpKey,
   tokensPayloadKey,
   toolMetaKey,
   toolsListKey,
   toolTagsKey,
 } from './query-keys';
-export { principalsQuery, storedFileIdsQuery } from './shared-reads';
+export { principalsQuery, storedFileIds, storedFilesQuery } from './shared-reads';
 
 // -- Reading a key again after an event --------------------------------------
 export type { QueryReads } from './read-again';

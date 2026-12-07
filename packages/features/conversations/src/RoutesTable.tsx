@@ -17,9 +17,10 @@ import { apiRoutes, type ConversationRouteView } from '@tai42/api-client';
 import {
   Button,
   Card,
-  ConfirmDialog,
   EmptyState,
-  errorMessage,
+  ownsRecord,
+  principalsQuery,
+  RecordShareDialog,
   ScrollRegion,
   Skeleton,
   Table,
@@ -29,14 +30,17 @@ import {
   TR,
   useApi,
   useCanWrite,
+  useCapabilities,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, type RefObject, useState } from 'react';
 
+import { DeleteRouteDialog } from './DeleteRouteDialog';
 import { conversationRoutesKey } from './keys';
 import { ReadFailure } from './read-states';
 import { RouteFormDialog } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
+import { useRouteSessionTargets } from './use-route-session-targets';
 
 export { routeRowLabel } from './RouteRow';
 
@@ -48,13 +52,35 @@ const headerStyle: CSSProperties = {
   marginBottom: 'var(--tai-space-4)',
 };
 
+function RouteShareDialog({
+  route,
+  onClose,
+}: {
+  readonly route: ConversationRouteView;
+  readonly onClose: () => void;
+}): ReactNode {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const principals = useQuery(principalsQuery(api));
+  return (
+    <RecordShareDialog
+      name={route.route_name}
+      sharedWith={route.shared_with}
+      principals={principals}
+      share={(audience) => api.shareRecord('route', route.route_name, audience)}
+      unshare={() => api.unshareRecord('route', route.route_name)}
+      onLanded={() => queryClient.invalidateQueries({ queryKey: conversationRoutesKey })}
+      onClose={onClose}
+    />
+  );
+}
+
 export function RoutesTable({
   listRef,
 }: {
   readonly listRef: RefObject<HTMLDivElement | null>;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
   const routes = useQuery({
     queryKey: conversationRoutesKey,
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
@@ -64,6 +90,10 @@ export function RoutesTable({
   // delete rides the `DELETE` on the same path. Both gate on the template path with
   // their method, which the projection lists when the caller's grant admits it
   // (projection ⊆ gate). The read table below is unaffected; only the write controls gate.
+  const { state } = useCapabilities();
+  const owned = (route: ConversationRouteView): boolean => ownsRecord(state, route.owner);
+  const sessionTarget = useRouteSessionTargets(routes.data?.items ?? [], owned);
+
   const canWrite = useCanWrite(apiRoutes.post_api_conversations_route_name.path, 'POST');
   const canDelete = useCanWrite(apiRoutes.delete_api_conversations_route_name.path, 'DELETE');
 
@@ -72,14 +102,7 @@ export function RoutesTable({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<ConversationRouteView | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-
-  const deleteMutation = useMutation({
-    mutationFn: (routeName: string) => api.deleteConversationRoute(routeName),
-    onSuccess: () => {
-      setPendingDelete(null);
-      void queryClient.invalidateQueries({ queryKey: conversationRoutesKey });
-    },
-  });
+  const [sharing, setSharing] = useState<ConversationRouteView | null>(null);
 
   let body: ReactNode;
   if (routes.isPending) {
@@ -111,6 +134,7 @@ export function RoutesTable({
               <TH>Identity</TH>
               <TH>Target</TH>
               <TH>Overlap</TH>
+              <TH>Visibility</TH>
               <TH aria-label="Actions" />
             </TR>
           </THead>
@@ -119,15 +143,17 @@ export function RoutesTable({
               <RouteRow
                 key={route.route_name}
                 route={route}
+                session={sessionTarget(route)}
+                owned={owned(route)}
                 canWrite={canWrite}
                 canDelete={canDelete}
                 onEdit={() => {
                   setEditing(route);
                 }}
+                onShare={() => {
+                  setSharing(route);
+                }}
                 onDelete={() => {
-                  // Clear any prior delete failure so this confirm opens clean, never
-                  // carrying a stale error from a different route's attempt.
-                  deleteMutation.reset();
                   setPendingDelete(route.route_name);
                 }}
               />
@@ -173,28 +199,21 @@ export function RoutesTable({
           }}
         />
       ) : null}
+      {sharing !== null ? (
+        <RouteShareDialog
+          route={sharing}
+          onClose={() => {
+            setSharing(null);
+          }}
+        />
+      ) : null}
       {pendingDelete !== null ? (
-        <ConfirmDialog
-          title="Delete route"
-          confirmLabel="Delete route"
-          pendingLabel="Deleting"
-          isPending={deleteMutation.isPending}
-          failure={{
-            error: deleteMutation.isError ? errorMessage(deleteMutation.error) : null,
-            scope: 'delete route',
-          }}
-          onConfirm={() => {
-            deleteMutation.mutate(pendingDelete);
-          }}
+        <DeleteRouteDialog
+          routeName={pendingDelete}
           onClose={() => {
             setPendingDelete(null);
           }}
-        >
-          <p style={{ margin: 0 }}>
-            Delete the route <strong>{pendingDelete}</strong>? This drops the routing row and
-            forgets the threads it owned. It cannot be undone.
-          </p>
-        </ConfirmDialog>
+        />
       ) : null}
     </div>
   );

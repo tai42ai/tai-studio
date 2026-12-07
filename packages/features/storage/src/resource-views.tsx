@@ -1,5 +1,7 @@
 /** The Storage list's ExplorerView wiring: each file row opens the object's detail
- * (`?id=`) and carries no actions; a folder row carries its delete-directory action. */
+ * (`?id=`), carries no actions and, for a stored file, its visibility; a folder row
+ * carries its delete-directory action. */
+import type { StoredFileRow } from '@tai42/api-client';
 import {
   AppLink,
   Button,
@@ -7,6 +9,7 @@ import {
   type ExplorerColumn,
   ExplorerView,
   type Folder,
+  OwnershipBadges,
   TD,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -14,8 +17,20 @@ import type { ReactNode } from 'react';
 import { deriveFolders, parentPrefix } from './folders';
 import { basename, EMPTY_STATES, SEARCH_LABEL, STORAGE_VIEW_SURFACE } from './storage-view';
 
-/** The resource table's one column; folder rows span it. */
-const COLUMNS: ExplorerColumn[] = [{ key: 'resource', header: 'Resource' }];
+/** The resource table's column; folder rows span the table. */
+const RESOURCE_COLUMN: ExplorerColumn = { key: 'resource', header: 'Resource' };
+
+/** A stored file's columns: its id and its visibility. */
+const FILE_COLUMNS: ExplorerColumn[] = [
+  RESOURCE_COLUMN,
+  { key: 'visibility', header: 'Visibility' },
+];
+
+function FileBadges({ row }: { readonly row: StoredFileRow | undefined }): ReactNode {
+  return row === undefined ? null : (
+    <OwnershipBadges sharedWith={row.shared_with} enabled={row.enabled} />
+  );
+}
 
 function ResourceLink({
   id,
@@ -46,6 +61,7 @@ function ResourceLink({
  * its own prefix when the caller reaches a delete door. */
 export function ResourceExplorer({
   ids,
+  fileRows,
   selected,
   preserveQuery,
   currentFolderId,
@@ -56,6 +72,8 @@ export function ResourceExplorer({
   onDeleteDir,
 }: {
   readonly ids: readonly string[];
+  /** The stored files' rows by id, on the storage door; the templates door has none. */
+  readonly fileRows: ReadonlyMap<string, StoredFileRow> | undefined;
   readonly selected: string | undefined;
   readonly preserveQuery: string | undefined;
   readonly currentFolderId: string | null;
@@ -66,11 +84,18 @@ export function ResourceExplorer({
   readonly onDeleteDir: ((dir: string) => void) | null;
 }): ReactNode {
   const renderRow = (id: string): ReactNode => (
-    <TD className="tai-table-id" style={{ overflowWrap: 'anywhere' }}>
-      <ResourceLink id={id} selected={id === selected} preserveQuery={preserveQuery}>
-        <span className="tai-mono">{id}</span>
-      </ResourceLink>
-    </TD>
+    <>
+      <TD className="tai-table-id" style={{ overflowWrap: 'anywhere' }}>
+        <ResourceLink id={id} selected={id === selected} preserveQuery={preserveQuery}>
+          <span className="tai-mono">{id}</span>
+        </ResourceLink>
+      </TD>
+      {fileRows === undefined ? null : (
+        <TD>
+          <FileBadges row={fileRows.get(id)} />
+        </TD>
+      )}
+    </>
   );
 
   const renderCard = (id: string): ReactNode => {
@@ -87,6 +112,11 @@ export function ResourceExplorer({
             ) : null}
           </span>
         </ResourceLink>
+        {fileRows === undefined ? null : (
+          <span className="tai-row">
+            <FileBadges row={fileRows.get(id)} />
+          </span>
+        )}
       </Card>
     );
   };
@@ -118,7 +148,7 @@ export function ResourceExplorer({
       rootLabel="All resources"
       viewSurface={STORAGE_VIEW_SURFACE}
       label="Resources"
-      columns={COLUMNS}
+      columns={fileRows === undefined ? [RESOURCE_COLUMN] : FILE_COLUMNS}
       renderRow={renderRow}
       renderCard={renderCard}
       onOpenItem={onOpen}

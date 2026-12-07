@@ -1,7 +1,7 @@
 /**
  * The preset detail's lifecycle dialogs (rename / edit overlay details / delete /
- * save version), mounted only while open. Grouped so the detail panel composes one
- * host rather than four inline conditional mounts.
+ * save version / share), mounted only while open. Grouped so the detail panel composes
+ * one host rather than five inline conditional mounts.
  */
 import type { PresetDetail } from '@tai42/api-client';
 import type { ReactNode } from 'react';
@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { DeletePresetDialog } from './DeletePresetDialog';
 import { EditOverlayDialog } from './EditOverlayDialog';
 import type { PresetOverlay } from './preset-overlay';
+import { PresetShareDialog } from './PresetShareDialog';
 import { RenamePresetDialog } from './RenamePresetDialog';
 import { SaveVersionDialog } from './SaveVersionDialog';
 
@@ -19,6 +20,8 @@ export function PresetDetailDialogs({
   renameOpen,
   editOpen,
   deleteOpen,
+  shareOpen,
+  onCloseShare,
   onCloseSave,
   onCloseRename,
   onCloseEdit,
@@ -33,6 +36,8 @@ export function PresetDetailDialogs({
   readonly renameOpen: boolean;
   readonly editOpen: boolean;
   readonly deleteOpen: boolean;
+  readonly shareOpen: boolean;
+  readonly onCloseShare: () => void;
   readonly onCloseSave: () => void;
   readonly onCloseRename: () => void;
   readonly onCloseEdit: () => void;
@@ -66,6 +71,8 @@ export function PresetDetailDialogs({
       ) : null}
 
       {saveOpen ? <SaveVersionDialog detail={preset} onClose={onCloseSave} /> : null}
+
+      {shareOpen ? <PresetShareDialog preset={preset} onClose={onCloseShare} /> : null}
     </>
   );
 }

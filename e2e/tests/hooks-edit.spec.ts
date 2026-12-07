@@ -101,7 +101,7 @@ test('with access control off the Edit door shows no key field and sends the sto
   await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit hook' });
   await expect(dialog.getByLabel('Name')).toHaveValue(HOOK.name);
-  await expect(dialog.getByText('Execution key', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('Runs as', { exact: true })).toHaveCount(0);
   const write = nextRequest(page, 'POST', isHooks);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
 
@@ -127,7 +127,7 @@ test("a stored key that is neither listed nor the session's identity is flagged,
   await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit hook' });
   const key = HOOK.runs_as;
-  await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveText(
+  await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveText(
     `${key} (not a listed key)`,
   );
   await expect(

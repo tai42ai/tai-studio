@@ -59,6 +59,7 @@ import { StateListItem } from '@tai42/api-client';
 import { StateSubject } from '@tai42/api-client';
 import { StateTemplateListItem } from '@tai42/api-client';
 import { StateUpdate } from '@tai42/api-client';
+import type { StoredFileRow } from '@tai42/api-client';
 import type { SVGProps } from 'react';
 import type { TdHTMLAttributes } from 'react';
 import { TemplatedText } from '@tai42/api-client';
@@ -887,11 +888,11 @@ export function ExecutionKeyPicker(input: ExecutionKeyPickerProps): ReactNode;
 // @public (undocumented)
 export interface ExecutionKeyPickerProps {
     readonly binding: ExecutionKeyBinding;
-    readonly description?: string;
     readonly error?: string | undefined;
     // (undocumented)
     readonly onValueChange: (value: string) => void;
     readonly query: ExecutionKeyQuery;
+    readonly recordKind: RunsAsRecordKind;
     // (undocumented)
     readonly value: string;
 }
@@ -2112,6 +2113,12 @@ export function overlayDetailsPatch(value: OverlayDetails): {
 };
 
 // @public
+export function OwnershipBadges(input: {
+    readonly sharedWith: SharedWith;
+    readonly enabled: boolean;
+}): ReactNode;
+
+// @public
 export interface OwnIdentity {
     // (undocumented)
     readonly admin: boolean;
@@ -2450,6 +2457,27 @@ export type RecordEntryRenderer = (entry: RecordEntryContext) => ReactNode;
 // @public (undocumented)
 export const RecordEntryRendererContext: Context<RecordEntryRenderer | undefined>;
 
+// @public (undocumented)
+export function RecordShareDialog(input: RecordShareDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface RecordShareDialogProps {
+    readonly lead?: string;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly onClose: () => void;
+    readonly onLanded: () => Promise<unknown>;
+    // (undocumented)
+    readonly principals: PrincipalListQuery;
+    // (undocumented)
+    readonly share: (audience: ShareAudience) => Promise<unknown>;
+    // (undocumented)
+    readonly sharedWith: SharedWith;
+    // (undocumented)
+    readonly unshare: () => Promise<unknown>;
+}
+
 export { RecycleRoll }
 
 // @public (undocumented)
@@ -2702,6 +2730,18 @@ export interface RunIdCellProps {
     // (undocumented)
     readonly runId: string | null;
 }
+
+// @public
+export const RUNS_AS_LABEL = "Runs as";
+
+// @public
+export function runsAsDescription(kind: RunsAsRecordKind): string;
+
+// @public
+export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
+
+// @public
+export function runsAsRequiredMessage(kind: RunsAsRecordKind): string;
 
 // @public
 export function safeHttpUrl(href: string): string | undefined;
@@ -3019,6 +3059,9 @@ export interface ShareDialogProps {
 }
 
 // @public
+export type SharedWith = readonly string[] | '*' | null;
+
+// @public
 export interface ShareWriteState {
     readonly failure: unknown;
     readonly isPending: boolean;
@@ -3185,14 +3228,17 @@ export interface StoragePresenceQueryLike {
 }
 
 // @public
-export const storedFileIdsKey: readonly ["storage", "resources"];
+export const storedFileIds: (rows: readonly StoredFileRow[]) => string[];
 
 // @public
-export function storedFileIdsQuery(api: ApiClient): {
+export const storedFilesKey: readonly ["storage", "resources"];
+
+// @public
+export function storedFilesQuery(api: ApiClient): {
     queryKey: readonly ["storage", "resources"];
     queryFn: (input: {
         readonly signal: AbortSignal;
-    }) => Promise<string[]>;
+    }) => Promise<StoredFileRow[]>;
 };
 
 // @public
@@ -3972,6 +4018,14 @@ export interface ViewToggleProps {
     // (undocumented)
     readonly value: ViewMode;
 }
+
+// @public (undocumented)
+export function VisibilityBadge(input: {
+    readonly sharedWith: SharedWith;
+}): ReactNode;
+
+// @public
+export function visibilityLabel(sharedWith: SharedWith): string;
 
 // @public
 export interface VisibleWhen {

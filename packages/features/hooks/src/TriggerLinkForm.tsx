@@ -13,6 +13,7 @@ import {
   ExecutionKeyPicker,
   Field,
   RadioGroup,
+  runsAsRequiredMessage,
   Spinner,
   Textarea,
   TextInput,
@@ -63,8 +64,11 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
         binding={form.binding}
         value={form.executionKey}
         onValueChange={form.setExecutionKey}
+        recordKind="trigger link"
         error={
-          form.submitted && form.executionKey === '' ? 'An execution key is required.' : undefined
+          form.submitted && form.executionKey === ''
+            ? runsAsRequiredMessage('trigger link')
+            : undefined
         }
       />
       <Checkbox

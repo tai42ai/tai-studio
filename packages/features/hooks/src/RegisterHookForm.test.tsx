@@ -26,7 +26,7 @@ import {
 
 /** Open the execution-key Select and pick the seeded svc-events key. */
 async function pickExecutionKey(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await openSelect(user, 'Execution key');
+  await openSelect(user, 'Runs as');
   await user.click(await screen.findByRole('option', { name: /svc-events/ }));
 }
 
@@ -406,7 +406,7 @@ describe('RegisterHookForm — jq condition and door-contract expression fields'
       await user.type(screen.getByLabelText('Name'), 'greet');
       await user.type(screen.getByLabelText('Topic'), 'events.created');
       await pickTool(user, 'notify');
-      await openSelect(user, 'Execution key');
+      await openSelect(user, 'Runs as');
       await user.click(await screen.findByRole('option', { name: /svc-events/ }));
       await user.type(screen.getByRole('textbox', { name: 'Condition' }), '.amount > 100');
       await user.type(screen.getByRole('textbox', { name: 'Start' }), '.message.text');
@@ -580,7 +580,7 @@ describe('RegisterHookForm — inherited advisory + binding serialization', () =
     // The fire gate is unsatisfiable — and submit a no-op — until the key list
     // resolves, which is exactly when the picker sheds its disabled state.
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Execution key' })).toBeEnabled();
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
     });
     await user.click(await screen.findByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
@@ -630,7 +630,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     renderWithProviders(<RegisterHookForm />, { client, projection: gateOffProjection() });
 
     await fillIdentity(user);
-    expect(screen.queryByText('Execution key')).not.toBeInTheDocument();
+    expect(screen.queryByText('Runs as')).not.toBeInTheDocument();
     await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() => {
@@ -690,7 +690,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     renderWithProviders(<RegisterHookForm />, { client });
 
     await fillIdentity(user);
-    const picker = screen.getByRole('combobox', { name: 'Execution key' });
+    const picker = screen.getByRole('combobox', { name: 'Runs as' });
     expect(picker).toBeDisabled();
     expect(picker).toHaveTextContent('Loading keys…');
     expect(screen.getByRole('button', { name: 'Register' })).toBeDisabled();
@@ -707,7 +707,7 @@ describe('RegisterHookForm — execution-key binding', () => {
       renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
 
       await fillIdentity(user);
-      await openSelect(user, 'Execution key');
+      await openSelect(user, 'Runs as');
       await user.click(
         await screen.findByRole('option', { name: "alice-key — this session's identity" }),
       );
@@ -727,7 +727,9 @@ describe('RegisterHookForm — execution-key binding', () => {
       await fillIdentity(user);
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
 
-      expect(await screen.findByText('An execution key is required.')).toBeInTheDocument();
+      expect(
+        await screen.findByText('a hook needs a key to run as: set runs_as'),
+      ).toBeInTheDocument();
       expect(registerHook).not.toHaveBeenCalled();
     });
   }
@@ -757,7 +759,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     );
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Execution key' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Runs as' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Register' })).toBeDisabled();
   });
 });

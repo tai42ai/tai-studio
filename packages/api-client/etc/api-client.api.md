@@ -6204,6 +6204,87 @@ export function createApiClient(config: ApiConfig): {
         provider: string | null;
         sessions: number;
     }>;
+    readonly shareRecord: (kind: ShareableKind, name: string, audience: ShareAudience) => Promise<unknown>;
+    readonly unshareRecord: (kind: ShareableKind, name: string) => Promise<unknown>;
+    readonly listSessions: (signal?: AbortSignal) => Promise<{
+        items: {
+            agent: string;
+            agent_version: number;
+            built_version: number | null;
+            closed_at: string | null;
+            compute: "running" | "none" | "creating" | "asleep";
+            compute_cause: "sleep" | "recovered" | null;
+            compute_detail: string | null;
+            enabled: boolean;
+            expires_at: string;
+            expiry_cause: "lifetime" | "kind_state" | "account_ended";
+            forked_from: {
+                session: string;
+                turn: number | null;
+            } | null;
+            holder: string | null;
+            id: string;
+            idle_shutdown_seconds: number;
+            keep_running: boolean;
+            key: string | null;
+            kind: string;
+            kind_state_until: string | null;
+            last_files_at: string | null;
+            last_turn_at: string | null;
+            last_work_at: string | null;
+            lease_until: string | null;
+            network: "none" | "internal" | "egress";
+            open_work: Record<string, number>;
+            opened_at: string;
+            origin: {
+                address: string;
+                route: string;
+            } | null;
+            owner: string;
+            removal_at: string | null;
+            runs_as: string | null;
+            runs_as_fingerprint: string | null;
+            sandbox_session_id: string | null;
+            shared_with: string[] | "*" | null;
+            state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+            transferred_at: string | null;
+            transferred_by: string | null;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+    readonly listTeamThings: (owners: readonly string[], after: TeamThingCursor | null, signal?: AbortSignal) => Promise<{
+        items: {
+            enabled: boolean;
+            kind: string;
+            name: string;
+            owner: string;
+        }[];
+        next: {
+            kind: string;
+            name: string;
+        } | null;
+    }>;
+    readonly transferTeamThing: (kind: string, name: string, to: string) => Promise<{
+        enabled: boolean;
+        kind: string;
+        name: string;
+        owner: string;
+        transferred_at: string;
+        transferred_by: string;
+    }>;
+    readonly disableTeamThing: (kind: string, name: string) => Promise<{
+        enabled: boolean;
+        kind: string;
+        name: string;
+        owner: string;
+    }>;
+    readonly enableTeamThing: (kind: string, name: string) => Promise<{
+        enabled: boolean;
+        kind: string;
+        name: string;
+        owner: string;
+    }>;
     readonly getMyLimits: (signal?: AbortSignal) => Promise<{
         idle_shutdown_seconds: number;
         max_agents: {
@@ -6216,6 +6297,40 @@ export function createApiClient(config: ApiConfig): {
             used: number;
         };
         network_reach: "open" | "tools-only";
+    }>;
+    readonly getPersonLimits: (person: string, signal?: AbortSignal) => Promise<{
+        effective: {
+            idle_shutdown_seconds: number;
+            max_agents: number;
+            max_lifetime_seconds: number;
+            max_open_sessions: number;
+            network_reach: "open" | "tools-only";
+        };
+        override: {
+            idle_shutdown_seconds: number | null;
+            max_agents: number | null;
+            max_lifetime_seconds: number | null;
+            max_open_sessions: number | null;
+            network_reach: "open" | "tools-only" | null;
+        };
+        person: string;
+    }>;
+    readonly setPersonLimits: (person: string, override: Partial<PersonLimitsOverride>) => Promise<{
+        effective: {
+            idle_shutdown_seconds: number;
+            max_agents: number;
+            max_lifetime_seconds: number;
+            max_open_sessions: number;
+            network_reach: "open" | "tools-only";
+        };
+        override: {
+            idle_shutdown_seconds: number | null;
+            max_agents: number | null;
+            max_lifetime_seconds: number | null;
+            max_open_sessions: number | null;
+            network_reach: "open" | "tools-only" | null;
+        };
+        person: string;
     }>;
     readonly listAgents: (signal?: AbortSignal) => Promise<{
         items: {
@@ -7725,7 +7840,7 @@ export function createApiClient(config: ApiConfig): {
         total: number;
         unreadable: number;
     }>;
-    readonly deleteConversationThread: (routeName: string, threadId: string) => Promise<{
+    readonly deleteConversationThread: (routeName: string, threadId: string, force?: boolean) => Promise<{
         removed: number;
         route_name: string;
         states_erased: number;
@@ -13185,6 +13300,9 @@ const myLimits: z.ZodObject<{
     }>;
 }, z.core.$strict>;
 
+// @public
+export type NetworkReach = PersonLimits['effective']['network_reach'];
+
 // @public (undocumented)
 const notification: z.ZodObject<{
     about: z.ZodDefault<z.ZodUnion<readonly [z.ZodObject<{
@@ -13789,6 +13907,49 @@ const pendingSaveStatus: z.ZodEnum<{
     pending: "pending";
     calls: "calls";
 }>;
+
+// @public (undocumented)
+export type PersonLimits = z.infer<typeof personLimits>;
+
+// @public
+const personLimits: z.ZodObject<{
+    effective: z.ZodObject<{
+        idle_shutdown_seconds: z.ZodNumber;
+        max_agents: z.ZodNumber;
+        max_lifetime_seconds: z.ZodNumber;
+        max_open_sessions: z.ZodNumber;
+        network_reach: z.ZodEnum<{
+            open: "open";
+            "tools-only": "tools-only";
+        }>;
+    }, z.core.$strict>;
+    override: z.ZodObject<{
+        idle_shutdown_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        max_open_sessions: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        network_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            open: "open";
+            "tools-only": "tools-only";
+        }>>>;
+    }, z.core.$strict>;
+    person: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PersonLimitsOverride = z.infer<typeof personLimitsOverride>;
+
+// @public
+const personLimitsOverride: z.ZodObject<{
+    idle_shutdown_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    max_open_sessions: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    network_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        open: "open";
+        "tools-only": "tools-only";
+    }>>>;
+}, z.core.$strict>;
 
 // @public
 const pinPublicResult: z.ZodObject<{
@@ -15922,6 +16083,11 @@ declare namespace schemas {
         myLimits,
         MyLimits,
         CountedLimit,
+        personLimitsOverride,
+        PersonLimitsOverride,
+        personLimits,
+        PersonLimits,
+        NetworkReach,
         loginFormField,
         loginMethod,
         loginMethods,
@@ -16049,6 +16215,14 @@ declare namespace schemas {
         ObservabilityCapabilities,
         resolvedSpanValue,
         ResolvedSpanValue,
+        teamThing,
+        TeamThing,
+        teamThingCursor,
+        TeamThingCursor,
+        teamThingPage,
+        TeamThingPage,
+        transferredThing,
+        TransferredThing,
         validateConditionResult,
         ValidateConditionResult,
         policyVersion,
@@ -16187,6 +16361,9 @@ declare namespace schemas {
         ServedConstants,
         servedVectors,
         servedDocumentsJson,
+        sessionListing,
+        SessionListing,
+        SessionSummary,
         settingsSchema,
         SettingsSchema,
         setupResult,
@@ -16277,6 +16454,7 @@ declare namespace schemas {
         storedEntry,
         StoredEntry,
         storageResourceList,
+        StoredFileRow,
         storageResourceStat,
         StorageResourceStat,
         storageResourceStored,
@@ -23103,6 +23281,89 @@ const serverDateTime: z.ZodObject<{
     system: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
 }, z.core.$loose>;
 
+// @public (undocumented)
+export type SessionListing = z.infer<typeof sessionListing>;
+
+// @public (undocumented)
+const sessionListing: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        agent: z.ZodString;
+        agent_version: z.ZodNumber;
+        built_version: z.ZodNullable<z.ZodNumber>;
+        closed_at: z.ZodNullable<z.ZodString>;
+        compute: z.ZodEnum<{
+            running: "running";
+            none: "none";
+            creating: "creating";
+            asleep: "asleep";
+        }>;
+        compute_cause: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            sleep: "sleep";
+            recovered: "recovered";
+        }>>>;
+        compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        enabled: z.ZodDefault<z.ZodBoolean>;
+        expires_at: z.ZodString;
+        expiry_cause: z.ZodEnum<{
+            lifetime: "lifetime";
+            kind_state: "kind_state";
+            account_ended: "account_ended";
+        }>;
+        forked_from: z.ZodNullable<z.ZodObject<{
+            session: z.ZodString;
+            turn: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strict>>;
+        holder: z.ZodNullable<z.ZodString>;
+        id: z.ZodString;
+        idle_shutdown_seconds: z.ZodNumber;
+        keep_running: z.ZodBoolean;
+        key: z.ZodNullable<z.ZodString>;
+        kind: z.ZodString;
+        kind_state_until: z.ZodNullable<z.ZodString>;
+        last_files_at: z.ZodNullable<z.ZodString>;
+        last_turn_at: z.ZodNullable<z.ZodString>;
+        last_work_at: z.ZodNullable<z.ZodString>;
+        lease_until: z.ZodNullable<z.ZodString>;
+        network: z.ZodEnum<{
+            none: "none";
+            internal: "internal";
+            egress: "egress";
+        }>;
+        open_work: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        opened_at: z.ZodString;
+        origin: z.ZodNullable<z.ZodObject<{
+            address: z.ZodString;
+            route: z.ZodString;
+        }, z.core.$strict>>;
+        owner: z.ZodString;
+        removal_at: z.ZodNullable<z.ZodString>;
+        runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        sandbox_session_id: z.ZodNullable<z.ZodString>;
+        shared_with: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>>;
+        state: z.ZodEnum<{
+            running: "running";
+            failed: "failed";
+            closed: "closed";
+            expired: "expired";
+            opening: "opening";
+            idle: "idle";
+            waiting: "waiting";
+            closing: "closing";
+        }>;
+        transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        transferred_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        visibility: z.ZodDefault<z.ZodEnum<{
+            private: "private";
+            shared: "shared";
+        }>>;
+    }, z.core.$strip>>;
+    total: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type SessionSummary = SessionListing['items'][number];
+
 // @public
 export interface SetMcpSecretEnvBody {
     // (undocumented)
@@ -23292,6 +23553,9 @@ const setupResult: z.ZodObject<{
     login_path: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     owner_user_id: z.ZodString;
 }, z.core.$strict>;
+
+// @public
+export type ShareableKind = 'preset' | 'file' | 'schedule' | 'hook' | 'trigger_link' | 'route';
 
 // @public (undocumented)
 export type ShareAudience = z.infer<typeof shareRequest>['with'];
@@ -24316,6 +24580,9 @@ const storedEntry: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>], "kind">;
 
 // @public (undocumented)
+export type StoredFileRow = z.infer<typeof storageResourceList>['resources'][number];
+
+// @public (undocumented)
 export type StudioPluginListingEntry = z.infer<typeof studioPluginListingEntry>;
 
 // @public
@@ -24531,6 +24798,43 @@ const targetConversationConfig: z.ZodObject<{
         session: "session";
     }>;
     target_name: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type TeamThing = z.infer<typeof teamThing>;
+
+// @public
+const teamThing: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    kind: z.ZodString;
+    name: z.ZodString;
+    owner: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type TeamThingCursor = z.infer<typeof teamThingCursor>;
+
+// @public
+const teamThingCursor: z.ZodObject<{
+    kind: z.ZodString;
+    name: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type TeamThingPage = z.infer<typeof teamThingPage>;
+
+// @public
+const teamThingPage: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        enabled: z.ZodBoolean;
+        kind: z.ZodString;
+        name: z.ZodString;
+        owner: z.ZodString;
+    }, z.core.$strip>>;
+    next: z.ZodNullable<z.ZodObject<{
+        kind: z.ZodString;
+        name: z.ZodString;
+    }, z.core.$strip>>;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -25221,6 +25525,19 @@ const transcriptOrder: z.ZodEnum<{
     asc: "asc";
     desc: "desc";
 }>;
+
+// @public (undocumented)
+export type TransferredThing = z.infer<typeof transferredThing>;
+
+// @public
+const transferredThing: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    kind: z.ZodString;
+    name: z.ZodString;
+    owner: z.ZodString;
+    transferred_at: z.ZodString;
+    transferred_by: z.ZodString;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type TriggerAuth = z.infer<typeof triggerAuth>;

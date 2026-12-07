@@ -15,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SchedulingPage } from './SchedulingPage';
 import {
+  accountSessionProjection,
   clickWhenInteractable,
   gateOffProjection,
   makeClient,
@@ -81,7 +82,7 @@ describe('SchedulingPage — table', () => {
     expect(screen.getByText('Cron: 0 2 * * *')).toBeInTheDocument();
     expect(screen.getByText('Every 3600s')).toBeInTheDocument();
     expect(screen.getByText('Every 60s (relative)')).toBeInTheDocument();
-    expect(screen.getAllByText('Enabled')).toHaveLength(2);
+    expect(screen.getAllByText('Active')).toHaveLength(3);
     expect(screen.getByText('Disabled')).toBeInTheDocument();
   });
 
@@ -309,7 +310,10 @@ describe('SchedulingPage — delete', () => {
       getServerDateTime: serverTime501(),
       deleteSchedule,
     });
-    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Delete schedule nightly-report' }));
 
@@ -328,7 +332,10 @@ describe('SchedulingPage — delete', () => {
       listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'nightly-report' })]),
       getServerDateTime: serverTime501(),
     });
-    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     // Deleting a schedule is a routine row action: low-emphasis in the table; the danger
     // emphasis lives on the confirm dialog's Delete button.

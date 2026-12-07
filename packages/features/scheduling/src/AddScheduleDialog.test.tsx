@@ -603,7 +603,7 @@ describe('AddScheduleDialog — close paths', () => {
 });
 
 describe('AddScheduleDialog — execution-key binding', () => {
-  const KEY_REQUIRED = 'An execution key is required.';
+  const KEY_REQUIRED = 'a schedule needs a key to run as: set runs_as';
   const forbiddenKeys = (): Promise<never> => Promise.reject(new ApiError('forbidden', 403));
 
   async function fillSchedule(
@@ -639,7 +639,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
 
       const dialog = await screen.findByRole('dialog');
       await fillSchedule(user, dialog);
-      expect(within(dialog).queryByText('Execution key')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('Runs as')).not.toBeInTheDocument();
       await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
       await waitFor(() => {
@@ -689,7 +689,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
 
         const dialog = await screen.findByRole('dialog');
         await fillSchedule(user, dialog);
-        const picker = within(dialog).getByRole('combobox', { name: 'Execution key' });
+        const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });
         await waitFor(() => {
           expect(picker).toBeEnabled();
         });
@@ -720,7 +720,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
         const dialog = await screen.findByRole('dialog');
         await fillSchedule(user, dialog);
         await waitFor(() => {
-          expect(within(dialog).getByRole('combobox', { name: 'Execution key' })).toBeEnabled();
+          expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
         });
         await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
@@ -744,7 +744,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
         'No api keys of yours are listed. You are signed in as an account, not an api key, so your own identity cannot be picked here. Mint a key on the settings API-keys tab first.',
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByRole('combobox', { name: 'Execution key' })).toBeNull();
+    expect(within(dialog).queryByRole('combobox', { name: 'Runs as' })).toBeNull();
   });
 
   it('a refused key list shows the no-grant note with no Retry; an account session gets no option', async () => {
@@ -761,7 +761,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
       ),
     ).toHaveAttribute('role', 'status');
     expect(within(dialog).queryByRole('button', { name: 'Retry' })).toBeNull();
-    expect(within(dialog).queryByRole('combobox', { name: 'Execution key' })).toBeNull();
+    expect(within(dialog).queryByRole('combobox', { name: 'Runs as' })).toBeNull();
   });
 
   it('with no projection the key field is pending and the key list is not read', async () => {
@@ -769,7 +769,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
     renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
-    const picker = within(dialog).getByRole('combobox', { name: 'Execution key' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });
     expect(picker).toBeDisabled();
     expect(picker).toHaveTextContent('Loading keys…');
     expect(client.listTokensPayload).not.toHaveBeenCalled();

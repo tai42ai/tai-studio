@@ -26,6 +26,7 @@ import {
   type MeProjection,
   schemas,
   servedConstants,
+  type SessionSummary,
   type TargetConversationConfig,
   type TokensPayload,
   type ToolTagEntry,
@@ -269,7 +270,10 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
   return {
     route_name: 'chat',
     door: 'channel:whatsapp',
-    owner: 'alice',
+    // The caller's own route (the projections' `user_id`), so its owner acts show.
+    owner: 'u-test',
+    shared_with: null,
+    enabled: true,
     target_kind: 'agent',
     target_name: 'assistant',
     start_expr: null,
@@ -288,6 +292,20 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
     ...overrides,
   } as ConversationRouteView;
+}
+
+/** One of the caller's sessions, open until 2999: only the fields the route surfaces read. */
+export function makeSession(overrides: Partial<SessionSummary> = {}): SessionSummary {
+  return {
+    id: 'ses-1',
+    agent: 'assistant',
+    agent_version: 3,
+    state: 'idle',
+    owner: 'u-test',
+    opened_at: '2026-12-01T09:00:00Z',
+    expires_at: '2999-01-01T00:00:00Z',
+    ...overrides,
+  } as SessionSummary;
 }
 
 export function makeConfig(

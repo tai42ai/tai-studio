@@ -59,6 +59,7 @@ export function PresetDetail({
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   if (query.isPending) {
     return (
@@ -93,8 +94,7 @@ export function PresetDetail({
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
           <PresetDetailHeader
-            presetName={preset.name}
-            conflicted={conflicted}
+            preset={preset}
             headingRef={headingRef}
             metaReady={metaQuery.isSuccess}
             onNewVersion={() => {
@@ -105,6 +105,9 @@ export function PresetDetail({
             }}
             onRename={() => {
               setRenameOpen(true);
+            }}
+            onShare={() => {
+              setShareOpen(true);
             }}
             onDelete={() => {
               setDeleteOpen(true);
@@ -152,6 +155,10 @@ export function PresetDetail({
         renameOpen={renameOpen}
         editOpen={editOpen}
         deleteOpen={deleteOpen}
+        shareOpen={shareOpen}
+        onCloseShare={() => {
+          setShareOpen(false);
+        }}
         onCloseSave={() => {
           setSaveOpen(false);
         }}

@@ -139,7 +139,7 @@ async function pickChannelDoor(user: User, channel: string, identity: string): P
 }
 
 async function pickKey(user: User, key = 'svc-events'): Promise<void> {
-  await pickOption(user, 'Execution key', key);
+  await pickOption(user, 'Runs as', key);
 }
 
 /** The five programs as a route without any sends them. */
@@ -164,7 +164,7 @@ describe('RouteFormDialog — create', () => {
     expect(screen.getByRole('combobox', { name: 'Target kind' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Door' })).toHaveAccessibleDescription(DOOR_HELP);
     expect(screen.getByRole('combobox', { name: 'Door' })).toBeInTheDocument();
-    expect(await screen.findByRole('combobox', { name: 'Execution key' })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Runs as' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create route' })).toBeInTheDocument();
   });
 
@@ -449,14 +449,14 @@ describe('RouteFormDialog — create', () => {
     const user = userEvent.setup({ delay: null });
     const createOrReplaceConversationRoute = vi.fn();
     renderDialog({ client: { createOrReplaceConversationRoute } });
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     expect(await screen.findByText('A route name is required.')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Execution key' })).toHaveAccessibleDescription(
-      expect.stringContaining('An execution key is required.') as string,
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+      expect.stringContaining('a route needs a key to run as: set runs_as') as string,
     );
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
   });
@@ -803,7 +803,7 @@ describe('RouteFormDialog — access control off', () => {
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
     await pickTarget(user, 'Agent', 'assistant');
     await pickChannelDoor(user, 'whatsapp', '+15550000000');
-    expect(screen.queryByRole('combobox', { name: 'Execution key' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Runs as' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     await waitFor(() => {
@@ -829,7 +829,7 @@ describe('RouteFormDialog — access control off', () => {
 
     // The projection has loaded once the pending key field is gone.
     await waitFor(() => {
-      expect(screen.queryByRole('combobox', { name: 'Execution key' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Runs as' })).not.toBeInTheDocument();
     });
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 

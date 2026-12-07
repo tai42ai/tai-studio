@@ -43,7 +43,7 @@ describe('CreateTriggerLinkDialog — execution key', () => {
       client: baseClient(vi.fn()),
     });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(
       await screen.findByRole('option', { name: 'svc-events — Event service key · kf-9f2c1d' }),
     ).toBeInTheDocument();
@@ -61,7 +61,9 @@ describe('CreateTriggerLinkDialog — execution key', () => {
     await user.click(screen.getByRole('radio', { name: 'Permanent' }));
     await user.click(screen.getByRole('button', { name: 'Create link' }));
 
-    expect(await screen.findByText('An execution key is required.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('a trigger link needs a key to run as: set runs_as'),
+    ).toBeInTheDocument();
     expect(createTriggerLink).not.toHaveBeenCalled();
   });
 
@@ -122,7 +124,7 @@ describe('CreateTriggerLinkDialog — key list still loading', () => {
       client: baseClient(vi.fn(), { listTokensPayload: neverResolves() }),
     });
 
-    const picker = await screen.findByRole('combobox', { name: 'Execution key' });
+    const picker = await screen.findByRole('combobox', { name: 'Runs as' });
     expect(picker).toHaveTextContent('Loading keys…');
     expect(picker).toBeDisabled();
   });
@@ -178,7 +180,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
       }),
     });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(await screen.findByRole('option', { name: 'svc-events' })).toBeInTheDocument();
   });
 
@@ -191,7 +193,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
       }),
     });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(
       await screen.findByRole('option', { name: 'svc-events — kf-9f2c1d' }),
     ).toBeInTheDocument();
@@ -209,7 +211,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
     });
 
     // Both rows name the same binding; two options would collide on the item value.
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(await screen.findAllByRole('option')).toHaveLength(1);
   });
 
@@ -224,7 +226,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
       }),
     });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(
       await screen.findByRole('option', { name: 'svc-events — Event service key' }),
     ).toBeInTheDocument();
@@ -239,7 +241,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
       }),
     });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(
       await screen.findByRole('option', { name: 'svc-events — Event service key' }),
     ).toBeInTheDocument();
@@ -271,7 +273,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
     });
 
     await fillLink(user);
-    expect(screen.queryByText('Execution key')).not.toBeInTheDocument();
+    expect(screen.queryByText('Runs as')).not.toBeInTheDocument();
     await clickWhenInteractable(user, screen.getByRole('button', { name: 'Create link' }));
 
     await waitFor(() => {
@@ -294,7 +296,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       });
 
       await fillLink(user);
-      await openSelect(user, 'Execution key');
+      await openSelect(user, 'Runs as');
       await user.click(
         await screen.findByRole('option', { name: "alice-key — this session's identity" }),
       );
@@ -317,7 +319,9 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       await fillLink(user);
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Create link' }));
 
-      expect(await screen.findByText('An execution key is required.')).toBeInTheDocument();
+      expect(
+        await screen.findByText('a trigger link needs a key to run as: set runs_as'),
+      ).toBeInTheDocument();
       expect(createTriggerLink).not.toHaveBeenCalled();
     });
   }
@@ -336,7 +340,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       ),
     ).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Execution key' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Runs as' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
   });
 });

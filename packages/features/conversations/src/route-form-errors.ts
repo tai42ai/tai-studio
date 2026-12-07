@@ -4,7 +4,12 @@
  * overlap policy's cross-field rule. The form shows them inline and submits only when
  * none remain, so a value the server refuses is refused in-form first.
  */
-import { type JsonSchema, type SchemaFormErrors, validateAgainstSchema } from '@tai42/studio-sdk';
+import {
+  type JsonSchema,
+  runsAsRequiredMessage,
+  type SchemaFormErrors,
+  validateAgainstSchema,
+} from '@tai42/studio-sdk';
 
 import { REPLY_TEXT_MEMBERS, replyTextPath } from './route-reply-texts';
 import { isBlank, type RouteFormValue } from './route-schema';
@@ -93,7 +98,7 @@ function targetNameError(target: NonNullable<RouteFormValue['target']>): Record<
 /** The execution-key blank check, where the form binds a key (access control on). */
 function executionKeyError(value: RouteFormValue): Record<string, string> {
   return value.runs_as !== undefined && isBlank(value.runs_as)
-    ? { runs_as: 'An execution key is required.' }
+    ? { runs_as: runsAsRequiredMessage('route') }
     : {};
 }
 

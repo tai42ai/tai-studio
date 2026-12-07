@@ -10,7 +10,8 @@ import {
   ErrorState,
   Field,
   SearchableSelect,
-  storedFileIdsQuery,
+  storedFileIds,
+  storedFilesQuery,
   useApi,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
@@ -60,7 +61,7 @@ function SkillChips({ skills, onChange, disabled }: AgentSkillsSectionProps): Re
 
 function AddSkill({ skills, onChange, disabled }: AgentSkillsSectionProps): ReactNode {
   const api = useApi();
-  const files = useQuery(storedFileIdsQuery(api));
+  const files = useQuery({ ...storedFilesQuery(api), select: storedFileIds });
   if (files.isLoadingError) {
     return (
       <ErrorState

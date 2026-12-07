@@ -1,10 +1,11 @@
 /**
- * One registered-hook table row: name / topic / tool, the execution key, the
+ * One registered-hook table row: name / topic / tool, the key it runs as, the
  * server-derived trigger-auth door, a condition badge and one badge per set
- * door-contract jq (start / cancel / resume / extras), and per-row Edit / Delete doors.
+ * door-contract jq (start / cancel / resume / extras), its visibility, and — for its
+ * owner — per-row Edit / Share… / Delete doors.
  */
 import type { HookParams, TriggerAuth } from '@tai42/api-client';
-import { Badge, Button, TD, TR } from '@tai42/studio-sdk';
+import { Badge, Button, OwnershipBadges, TD, TR } from '@tai42/studio-sdk';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { describeTriggerAuth } from './trigger-auth';
@@ -13,7 +14,10 @@ export interface HookRowProps {
   readonly hook: HookParams;
   /** The topic's server-derived door; `undefined` renders as "Unknown". */
   readonly door: TriggerAuth | undefined;
+  /** The caller owns the hook: its edit, share and delete are offered. */
+  readonly owned: boolean;
   readonly onEdit: (hook: HookParams) => void;
+  readonly onShare: (hook: HookParams) => void;
   readonly onDelete: (name: string) => void;
   /** The row a deep link points at: marked current on the accent tint, scrolled to. */
   readonly highlighted?: boolean;
@@ -22,7 +26,9 @@ export interface HookRowProps {
 export function HookRow({
   hook,
   door,
+  owned,
   onEdit,
+  onShare,
   onDelete,
   highlighted = false,
 }: HookRowProps): ReactNode {
@@ -56,28 +62,45 @@ export function HookRow({
           {hook.extras_expr !== null ? <Badge variant="neutral">extras</Badge> : null}
         </div>
       </TD>
+      <TD>
+        <OwnershipBadges sharedWith={hook.shared_with} enabled={hook.enabled} />
+      </TD>
       <TD style={{ textAlign: 'right' }}>
-        <div
-          style={{ display: 'inline-flex', gap: 'var(--tai-space-2)', justifyContent: 'flex-end' }}
-        >
-          <Button
-            aria-label={`Edit hook ${hook.name}`}
-            onClick={() => {
-              onEdit(hook);
+        {owned ? (
+          <div
+            style={{
+              display: 'inline-flex',
+              gap: 'var(--tai-space-2)',
+              justifyContent: 'flex-end',
             }}
           >
-            Edit
-          </Button>
-          <Button
-            variant="ghost"
-            aria-label={`Delete hook ${hook.name}`}
-            onClick={() => {
-              onDelete(hook.name);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
+            <Button
+              aria-label={`Edit hook ${hook.name}`}
+              onClick={() => {
+                onEdit(hook);
+              }}
+            >
+              Edit
+            </Button>
+            <Button
+              aria-label={`Share hook ${hook.name}`}
+              onClick={() => {
+                onShare(hook);
+              }}
+            >
+              Share…
+            </Button>
+            <Button
+              variant="ghost"
+              aria-label={`Delete hook ${hook.name}`}
+              onClick={() => {
+                onDelete(hook.name);
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        ) : null}
       </TD>
     </TR>
   );

@@ -115,6 +115,7 @@ describe('TriggerLinksList — table', () => {
       'Expiry',
       'Params',
       'Hash',
+      'Visibility',
       '',
     ]);
   });

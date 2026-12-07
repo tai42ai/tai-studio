@@ -30,6 +30,7 @@ import {
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
+import { DeleteThreadDialog } from './DeleteThreadDialog';
 import { transcriptQueryOptions } from './Transcript';
 
 export function ThreadActions({
@@ -71,18 +72,16 @@ export function ThreadActions({
     navigate('conversations', { route });
   };
 
-  const deleteThread = useMutation({
-    mutationFn: () => api.deleteConversationThread(route, threadId),
-    onSuccess: () => {
-      setConfirming(null);
-      leaveToList();
-      void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads', route] });
-      void queryClient.invalidateQueries({
-        queryKey: ['conversations', 'transcript', route, threadId],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
-    },
-  });
+  // On a landed thread delete the pane leaves the forgotten thread for its route's list.
+  const threadDeleted = (): void => {
+    setConfirming(null);
+    leaveToList();
+    void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads', route] });
+    void queryClient.invalidateQueries({
+      queryKey: ['conversations', 'transcript', route, threadId],
+    });
+    void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
+  };
 
   const erasePerson = useMutation({
     // Only reachable when `personId` is non-null (the button renders only then).
@@ -101,7 +100,6 @@ export function ThreadActions({
   const open = (which: 'thread' | 'person'): void => {
     // Clear any prior failure so the confirm opens clean, never carrying a stale
     // error from an earlier attempt (on this thread or another).
-    deleteThread.reset();
     erasePerson.reset();
     setConfirming(which);
   };
@@ -146,27 +144,14 @@ export function ThreadActions({
       </div>
 
       {confirming === 'thread' ? (
-        <ConfirmDialog
-          title="Delete thread"
-          confirmLabel="Delete thread"
-          pendingLabel="Deleting"
-          isPending={deleteThread.isPending}
-          failure={{
-            error: deleteThread.isError ? errorMessage(deleteThread.error) : null,
-            scope: 'delete thread',
-          }}
-          onConfirm={() => {
-            deleteThread.mutate();
-          }}
+        <DeleteThreadDialog
+          route={route}
+          threadId={threadId}
+          onDeleted={threadDeleted}
           onClose={() => {
             setConfirming(null);
           }}
-        >
-          <p style={{ margin: 0 }}>
-            Delete this thread? This forgets its transcript and the agent&rsquo;s memory of the
-            conversation, so a later message on the same address starts fresh. It cannot be undone.
-          </p>
-        </ConfirmDialog>
+        />
       ) : null}
 
       {confirming === 'person' && personId !== null ? (

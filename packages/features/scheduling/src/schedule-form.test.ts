@@ -230,7 +230,7 @@ describe('buildScheduleBody', () => {
     expect(buildScheduleBody({ ...base, executionKey: ' ' }, {})).toEqual({
       ok: false,
       field: 'executionKey',
-      message: 'An execution key is required.',
+      message: 'a schedule needs a key to run as: set runs_as',
     });
   });
 

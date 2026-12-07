@@ -1,43 +1,10 @@
 import type { ApiClient } from '@tai42/api-client';
-import { ApiProvider, AuthProvider, NavigationProvider, ThemeProvider } from '@tai42/studio-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MembersPage } from './MembersPage';
-
-/**
- * Wrap the page in the provider stack it expects at runtime: a retry-disabled
- * QueryClient (so an error state lands on the first rejection instead of after silent
- * retries), the auth context, the raw `ApiProvider` fed the stub client, the theme
- * context the design system reads, and a stub NavigationProvider. The page does no
- * capability filtering of its own, so no projection is needed.
- */
-function wrapper(client: ApiClient): (props: { children: ReactNode }) => ReactElement {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return ({ children }: { children: ReactNode }): ReactElement => (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ApiProvider value={client}>
-          <ThemeProvider>
-            <NavigationProvider
-              value={{
-                navigate: vi.fn(),
-                resolvePath: () => '/x',
-                navigatePlugin: vi.fn(),
-                resolvePluginPath: () => '/x',
-              }}
-            >
-              {children}
-            </NavigationProvider>
-          </ThemeProvider>
-        </ApiProvider>
-      </AuthProvider>
-    </QueryClientProvider>
-  );
-}
+import { wrapper } from './test-utils';
 
 function renderPage(client: ApiClient): ReturnType<typeof render> {
   return render(<MembersPage search={{}} />, { wrapper: wrapper(client) });
@@ -686,5 +653,43 @@ describe('MembersPage actions', () => {
     });
     expect(invokeMemberAction).not.toHaveBeenCalled();
     expect(screen.getByTestId('members-table')).toBeInTheDocument();
+  });
+});
+
+describe('MembersPage person actions', () => {
+  it('leads each people row with Limits… and Team things…, and a saved limits write reads Limits saved', async () => {
+    const limits = {
+      person: 'm-1',
+      override: {
+        max_open_sessions: null,
+        max_agents: null,
+        max_lifetime_seconds: null,
+        idle_shutdown_seconds: null,
+        network_reach: null,
+      },
+      effective: {
+        max_open_sessions: 5,
+        max_agents: 20,
+        max_lifetime_seconds: 86400,
+        idle_shutdown_seconds: 600,
+        network_reach: 'open',
+      },
+    };
+    const setPersonLimits = vi.fn().mockResolvedValue(limits);
+    const client = stubClient({
+      listMembers: vi.fn().mockResolvedValue({ members: [member], invites: [] }),
+      getPersonLimits: vi.fn().mockResolvedValue(limits),
+      setPersonLimits,
+    });
+    renderPage(client);
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', { name: 'Actions for alice@example.com' });
+    expect(within(group).getByRole('button', { name: 'Team things…' })).toBeInTheDocument();
+    await user.click(within(group).getByRole('button', { name: 'Limits…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Limits for alice@example.com' });
+    await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '25');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(group).findByRole('status')).toHaveTextContent('Limits saved');
+    expect(setPersonLimits).toHaveBeenCalledWith('m-1', { max_agents: 25 });
   });
 });

@@ -256,8 +256,10 @@ function conversationAdminMethods(t: Transport) {
     // thread indexes. The `thread_id` rides the QUERY value, encoded once — it embeds
     // the api door's percent-encoded `{principal}/{end user}` address, which a path
     // segment would encode a second time. `removed` counts the records this call
-    // cleared; a valid id on its own route always succeeds, never a 404.
-    deleteConversationThread: (routeName: string, threadId: string) =>
+    // cleared; a valid id on its own route always succeeds, never a 404. Where the thread's
+    // address goes to a session, the delete is that session's close: `force` closes it
+    // through a running or waiting turn and open work, which the plain delete refuses `409`.
+    deleteConversationThread: (routeName: string, threadId: string, force = false) =>
       req(
         buildPath(apiRoutes.delete_api_conversations_route_name_thread.path, {
           route_name: routeName,
@@ -265,7 +267,7 @@ function conversationAdminMethods(t: Transport) {
         s.conversationThreadDeleted,
         {
           method: 'DELETE',
-          query: { thread_id: threadId },
+          query: { thread_id: threadId, ...(force ? { force: 'true' } : {}) },
         },
       ),
     // Erase a LINKED person ENTIRELY (GDPR, wide blast radius): its aggregated thread

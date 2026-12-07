@@ -29,6 +29,7 @@ import {
   ROUTE_NAME_DESCRIPTION,
   type RouteFormValue,
 } from './route-schema';
+import { SessionTargetPicker } from './SessionTargetPicker';
 import type { RoutePickers } from './use-route-pickers';
 
 export interface RouteBindingFieldsProps {
@@ -43,14 +44,12 @@ export interface RouteBindingFieldsProps {
 const TARGET_DESCRIPTION = {
   agent: 'Each turn runs this agent as a threaded conversation.',
   tool: 'Each message dispatches this tool on its own, with no thread memory.',
+  session: 'Each message reaches one of your open sessions.',
   none: 'What an inbound turn on this route runs.',
 } as const;
 
 const DOOR_DESCRIPTION =
   'Where messages arrive and how the answer goes back: a channel answers on its own medium; the API door answers to a callback URL, or the caller polls.';
-
-const EXECUTION_KEY_DESCRIPTION =
-  "The api key each turn runs AS. Every tool call the turn makes is authorized against that key's live grants — prefer a least-privilege service key over a human's broad one.";
 
 const IDENTITY_FALLBACK = 'The address on this channel that clients message.';
 
@@ -125,11 +124,7 @@ function TargetFields({
     onChange({ ...value, target: { ...target, target_name: next } });
   };
   return (
-    <Field
-      group
-      label="Target"
-      description={TARGET_DESCRIPTION[kind === 'agent' || kind === 'tool' ? kind : 'none']}
-    >
+    <Field group label="Target" description={TARGET_DESCRIPTION[kind ?? 'none']}>
       <Field label="Target kind" error={errors?.target}>
         <Select
           value={kind ?? ''}
@@ -137,9 +132,10 @@ function TargetFields({
           options={[
             { value: 'agent', label: 'Agent' },
             { value: 'tool', label: 'Tool' },
+            { value: 'session', label: 'Session' },
           ]}
           onValueChange={(next) => {
-            if (next !== 'agent' && next !== 'tool') return;
+            if (next !== 'agent' && next !== 'tool' && next !== 'session') return;
             const { target_name: _cleared, ...rest } = target;
             onChange({ ...value, target: { ...rest, target_kind: next } });
           }}
@@ -171,6 +167,9 @@ function TargetFields({
             </AppLink>
           }
         />
+      ) : null}
+      {kind === 'session' ? (
+        <SessionTargetPicker value={name} onValueChange={setName} error={nameError} />
       ) : null}
     </Field>
   );
@@ -264,7 +263,7 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
           onChange({ ...value, runs_as: next });
         }}
         error={errors?.runs_as}
-        description={EXECUTION_KEY_DESCRIPTION}
+        recordKind="route"
       />
     </>
   );

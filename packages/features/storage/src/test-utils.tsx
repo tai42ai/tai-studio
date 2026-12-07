@@ -5,7 +5,12 @@
  * `ApiProvider` with a stub client, `ThemeProvider`, and a `NavigationProvider`
  * whose `navigate` is a spy unless a test passes its own.
  */
-import { type ApiClient, createApiClient, type MeProjection } from '@tai42/api-client';
+import {
+  type ApiClient,
+  createApiClient,
+  type MeProjection,
+  type StoredFileRow,
+} from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
@@ -29,6 +34,22 @@ export type StubApiClient = Partial<ApiClient>;
 
 /** The session key `AuthProvider` seeds from. */
 const SESSION_KEY = 'tai-studio.apiKey';
+
+/** One of the caller's stored files: theirs (the projections' `user_id`), private and enabled. */
+export function storedFile(id: string, overrides: Partial<StoredFileRow> = {}): StoredFileRow {
+  return {
+    id,
+    owner: 'u-test',
+    shared_with: null,
+    enabled: true,
+    visibility: 'private',
+    runs_as: null,
+    runs_as_fingerprint: null,
+    transferred_at: null,
+    transferred_by: null,
+    ...overrides,
+  };
+}
 
 /** A total (admin / gate-off) projection: every door reachable. */
 export function fullProjection(overrides: Partial<MeProjection> = {}): MeProjection {

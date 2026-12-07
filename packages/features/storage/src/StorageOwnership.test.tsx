@@ -1,0 +1,100 @@
+/**
+ * The stored files' ownership: each file row's visibility and Disabled badges, the
+ * detail's badges, the owner's Share… and Delete (another person's file offers
+ * neither), and the share it sends.
+ */
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { StoragePage } from './StoragePage';
+import { fullProjection, renderWithProviders, storedFile, type StubApiClient } from './test-utils';
+
+const INFO = {
+  present: true,
+  provider: 'LocalStorage',
+  module: 'plugin.storage',
+  surfaces: ['storage'],
+};
+
+const entry = (id: string) => ({
+  kind: 'text' as const,
+  id,
+  content_type: 'text/plain',
+  size: 1,
+  content: 'x',
+});
+
+function renderStorage(client: StubApiClient, id?: string) {
+  return renderWithProviders(<StoragePage search={id === undefined ? {} : { id }} />, {
+    client: { getStorageInfo: vi.fn().mockResolvedValue(INFO), ...client },
+    projection: fullProjection(),
+    navigate: vi.fn(),
+  });
+}
+
+const FILES = [
+  storedFile('mine.md'),
+  storedFile('theirs.md', { owner: 'u-other', shared_with: '*', enabled: false }),
+];
+
+describe('Storage — ownership', () => {
+  it("badges each stored file's visibility and a disabled file", async () => {
+    renderStorage({ listStorageResources: vi.fn().mockResolvedValue({ resources: FILES }) });
+
+    const table = await screen.findByRole('table');
+    const mine = within(table).getByText('mine.md').closest('tr');
+    const theirs = within(table).getByText('theirs.md').closest('tr');
+    expect(within(mine as HTMLElement).getByText('Private')).toBeInTheDocument();
+    expect(within(theirs as HTMLElement).getByText('Shared')).toBeInTheDocument();
+    expect(within(theirs as HTMLElement).getByText('Disabled')).toBeInTheDocument();
+  });
+
+  it("offers Share… and Delete on the caller's file and neither on another person's", async () => {
+    const listStorageResources = vi.fn().mockResolvedValue({ resources: FILES });
+    const readStorageResource = vi.fn((id: string) => Promise.resolve(entry(id)));
+    const { unmount } = renderStorage({ listStorageResources, readStorageResource }, 'mine.md');
+
+    const mine = await screen.findByRole('region', { name: 'mine.md' });
+    expect(await within(mine).findByRole('button', { name: 'Share mine.md' })).toBeInTheDocument();
+    expect(within(mine).getByRole('button', { name: 'Delete mine.md' })).toBeInTheDocument();
+    unmount();
+
+    renderStorage({ listStorageResources, readStorageResource }, 'theirs.md');
+    const theirs = await screen.findByRole('region', { name: 'theirs.md' });
+    expect(await within(theirs).findByText('Disabled')).toBeInTheDocument();
+    expect(within(theirs).getByRole('button', { name: 'Download theirs.md' })).toBeInTheDocument();
+    expect(
+      within(theirs).queryByRole('button', { name: 'Share theirs.md' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(theirs).queryByRole('button', { name: 'Delete theirs.md' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shares a stored file with everyone, then reloads the files', async () => {
+    const user = userEvent.setup();
+    const shareRecord = vi.fn().mockResolvedValue({});
+    const listStorageResources = vi.fn().mockResolvedValue({ resources: [storedFile('mine.md')] });
+    renderStorage(
+      {
+        listStorageResources,
+        readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
+        shareRecord,
+        listPrincipals: vi.fn().mockResolvedValue([]),
+      },
+      'mine.md',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Share mine.md' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine.md' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+
+    await waitFor(() => {
+      expect(shareRecord).toHaveBeenCalledWith('file', 'mine.md', '*');
+    });
+    await waitFor(() => {
+      expect(listStorageResources).toHaveBeenCalledTimes(2);
+    });
+  });
+});

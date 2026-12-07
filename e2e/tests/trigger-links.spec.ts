@@ -190,7 +190,7 @@ test.describe('the execution key a session can bind', () => {
 
     const dialog = await openLinkFields(page, `e2e-account-${Date.now().toString(36)}`);
     await expect(dialog.getByText(ACCOUNT_EMPTY_NOTE, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveCount(0);
+    await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Create link' })).toBeDisabled();
   });
 
@@ -204,7 +204,7 @@ test.describe('the execution key a session can bind', () => {
     await page.goto('/hooks');
 
     const dialog = await openLinkFields(page, name);
-    await expect(dialog.getByText('Execution key', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText('Runs as', { exact: true })).toHaveCount(0);
     const create = dialog.getByRole('button', { name: 'Create link' });
     await expect(create).toBeEnabled();
     const write = nextRequest(page, 'POST', isLinks);

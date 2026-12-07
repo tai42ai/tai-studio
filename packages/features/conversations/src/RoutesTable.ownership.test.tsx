@@ -1,0 +1,142 @@
+/**
+ * The route rows' ownership: each row's visibility and Disabled badges, the owner's
+ * Edit / Share… / Delete (another person's route offers none), the share it sends,
+ * and how a session target reads against the caller's sessions.
+ */
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { RoutesTable } from './RoutesTable';
+import {
+  fullProjection,
+  makeRoute,
+  makeSession,
+  renderWithProviders,
+  type StubApiClient,
+} from './test-utils';
+
+function renderRoutes(client: StubApiClient) {
+  return renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
+    client,
+    projection: fullProjection(),
+  });
+}
+
+const listing = (...items: ReturnType<typeof makeRoute>[]) =>
+  vi.fn().mockResolvedValue({ items, total: items.length });
+
+const rowOf = async (name: string): Promise<HTMLElement> => {
+  const link = await screen.findByRole('link', { name: `Open route ${name}` });
+  const row = link.closest('tr');
+  if (row === null) throw new Error(`no row for ${name}`);
+  return row;
+};
+
+describe('RoutesTable — ownership', () => {
+  it("badges each row's visibility and a disabled route", async () => {
+    renderRoutes({
+      listConversationRoutes: listing(
+        makeRoute({ route_name: 'mine', shared_with: null }),
+        makeRoute({ route_name: 'team', shared_with: '*', enabled: false }),
+      ),
+    });
+
+    expect(within(await rowOf('mine')).getByText('Private')).toBeInTheDocument();
+    const team = await rowOf('team');
+    expect(within(team).getByText('Shared')).toBeInTheDocument();
+    expect(within(team).getByText('Disabled')).toBeInTheDocument();
+  });
+
+  it("offers Edit, Share… and Delete on the caller's route and none on another person's", async () => {
+    renderRoutes({
+      listConversationRoutes: listing(
+        makeRoute({ route_name: 'mine' }),
+        makeRoute({ route_name: 'theirs', owner: 'u-other', shared_with: '*' }),
+      ),
+    });
+
+    const mine = await rowOf('mine');
+    for (const act of ['Edit', 'Share', 'Delete']) {
+      expect(within(mine).getByRole('button', { name: `${act} route mine` })).toBeInTheDocument();
+    }
+    expect(within(await rowOf('theirs')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shares a route with everyone through its share door, then reloads the routes', async () => {
+    const user = userEvent.setup();
+    const shareRecord = vi.fn().mockResolvedValue({});
+    const listConversationRoutes = listing(makeRoute({ route_name: 'mine' }));
+    renderRoutes({
+      listConversationRoutes,
+      shareRecord,
+      listPrincipals: vi.fn().mockResolvedValue([]),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share route mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+
+    await waitFor(() => {
+      expect(shareRecord).toHaveBeenCalledWith('route', 'mine', '*');
+    });
+    await waitFor(() => {
+      expect(listConversationRoutes).toHaveBeenCalledTimes(2);
+    });
+  });
+});
+
+describe('RoutesTable — session targets', () => {
+  it("reads the caller's session by its agent and version, and an ended one as Closed", async () => {
+    renderRoutes({
+      listConversationRoutes: listing(
+        makeRoute({ route_name: 'live', target_kind: 'session', target_name: 'ses-1' }),
+        makeRoute({ route_name: 'gone', target_kind: 'session', target_name: 'ses-2' }),
+      ),
+      listSessions: vi.fn().mockResolvedValue({
+        items: [makeSession(), makeSession({ id: 'ses-2', agent_version: 1, state: 'closed' })],
+        total: 2,
+      }),
+    });
+
+    expect(
+      await within(await rowOf('live')).findByText('Session · assistant v3'),
+    ).toBeInTheDocument();
+    const gone = await rowOf('gone');
+    expect(within(gone).getByText('Session · assistant v1')).toBeInTheDocument();
+    expect(within(gone).getByText('Closed')).toBeInTheDocument();
+  });
+
+  it("reads a session the caller does not hold as another person's that needs theirs", async () => {
+    renderRoutes({
+      listConversationRoutes: listing(
+        makeRoute({ route_name: 'handed', target_kind: 'session', target_name: 'ses-9' }),
+      ),
+      listSessions: vi.fn().mockResolvedValue({ items: [makeSession()], total: 1 }),
+    });
+
+    const row = await rowOf('handed');
+    expect(await within(row).findByText('Session · another person’s')).toBeInTheDocument();
+    expect(within(row).getByText('Needs your session')).toBeInTheDocument();
+  });
+
+  it("reads no one's sessions while no route of the caller's targets one", async () => {
+    const listSessions = vi.fn();
+    renderRoutes({
+      listConversationRoutes: listing(
+        makeRoute({ route_name: 'agent' }),
+        makeRoute({
+          route_name: 'theirs',
+          owner: 'u-other',
+          target_kind: 'session',
+          target_name: 'ses-5',
+        }),
+      ),
+      listSessions,
+    });
+
+    expect(within(await rowOf('theirs')).getByText('Session')).toBeInTheDocument();
+    expect(listSessions).not.toHaveBeenCalled();
+  });
+});

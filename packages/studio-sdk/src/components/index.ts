@@ -37,11 +37,18 @@ export type { EntityCardGridProps } from './entity-card-grid';
 export { EntityCardGrid } from './entity-card-grid';
 export type { ErrorBoundaryProps, ErrorBoundaryState } from './error-boundary';
 export { ErrorBoundary } from './error-boundary';
-export type { ExecutionKeyPickerProps, ExecutionKeyQuery } from './execution-key-picker';
+export type {
+  ExecutionKeyPickerProps,
+  ExecutionKeyQuery,
+  RunsAsRecordKind,
+} from './execution-key-picker';
 export {
   canHoldExecutionKey,
   ExecutionKeyPicker,
   isExecutionKeyListEmpty,
+  RUNS_AS_LABEL,
+  runsAsDescription,
+  runsAsRequiredMessage,
 } from './execution-key-picker';
 export type {
   ExplorerColumn,
@@ -102,6 +109,8 @@ export type { OpenTargetOptions, OpenTargetProps } from './open-target';
 export { openTargetProps } from './open-target';
 export type { OverlayDetails, OverlayDetailsFieldsProps } from './overlay-details-fields';
 export { OverlayDetailsFields, overlayDetailsPatch } from './overlay-details-fields';
+export type { SharedWith } from './ownership-badges';
+export { OwnershipBadges, VisibilityBadge, visibilityLabel } from './ownership-badges';
 export { PageFillProvider, useFillViewport, usePageFillActive } from './page-fill';
 export type {
   LayoutElementProps,
@@ -129,6 +138,8 @@ export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from '
 export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
 export type { RadioGroupProps, RadioOption } from './radio-group';
 export { RadioGroup } from './radio-group';
+export type { RecordShareDialogProps } from './record-share-dialog';
+export { RecordShareDialog } from './record-share-dialog';
 export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
 export type { RevealInputProps } from './reveal-input';

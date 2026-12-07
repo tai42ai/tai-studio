@@ -188,7 +188,7 @@ test.describe('the execution key a session can bind', () => {
     await fillHookFields(page, `e2e-account-${Date.now().toString(36)}`);
     const form = registerForm(page);
     await expect(form.getByText(ACCOUNT_EMPTY_NOTE, { exact: true })).toBeVisible();
-    await expect(form.getByRole('combobox', { name: 'Execution key' })).toHaveCount(0);
+    await expect(form.getByRole('combobox', { name: 'Runs as' })).toHaveCount(0);
     await expect(form.getByRole('button', { name: 'Register' })).toBeDisabled();
   });
 
@@ -203,7 +203,7 @@ test.describe('the execution key a session can bind', () => {
 
     await fillHookFields(page, name);
     const form = registerForm(page);
-    await expect(form.getByText('Execution key', { exact: true })).toHaveCount(0);
+    await expect(form.getByText('Runs as', { exact: true })).toHaveCount(0);
     const register = form.getByRole('button', { name: 'Register' });
     await expect(register).toBeEnabled();
     const write = nextRequest(page, 'POST', isHooks);

@@ -24,6 +24,12 @@ export const REPLY_TEXT_MEMBERS: readonly ReplyTextMember[] = [
       'Sent when a turn the participant sent fails and the target gave no reply of its own.',
   },
   {
+    name: 'unavailable',
+    title: 'Unavailable',
+    description:
+      "Sent when a message is refused for the state of its session, of its route or of its route's key, or when a session took it and later dropped it.",
+  },
+  {
     name: 'slow_down',
     title: 'Slow down',
     description: 'Sent when an address is over the turn rate.',

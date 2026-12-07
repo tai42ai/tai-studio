@@ -75,7 +75,7 @@ function renderDialog({
   );
 }
 
-const keyBox = (): Promise<HTMLElement> => screen.findByRole('combobox', { name: 'Execution key' });
+const keyBox = (): Promise<HTMLElement> => screen.findByRole('combobox', { name: 'Runs as' });
 
 async function expectTrigger(text: string): Promise<void> {
   const trigger = await keyBox();
@@ -171,7 +171,7 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
     });
 
     await expectTrigger('ops-human (not a listed key)');
-    await pickOption(user, 'Execution key', 'root-key');
+    await pickOption(user, 'Runs as', 'root-key');
     expect(screen.queryByText(/is not a listed key/)).not.toBeInTheDocument();
     expect(screen.queryByText(/is not this session's identity/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -219,7 +219,7 @@ describe("RouteFormDialog — the session's own identity", () => {
     });
 
     await fillAllButKey(user);
-    await pickOption(user, 'Execution key', "alice-key — this session's identity");
+    await pickOption(user, 'Runs as', "alice-key — this session's identity");
     expect(
       screen.getByText(
         "This runs as this session's own identity, alice-key, with its live grants.",
@@ -246,7 +246,7 @@ describe("RouteFormDialog — the session's own identity", () => {
     const user = userEvent.setup({ delay: null });
     renderDialog({ keys: ['root-key', 'svc-a'], projection: adminKeySessionProjection() });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(await screen.findAllByRole('option', { name: /root-key/ })).toHaveLength(1);
     expect(
       screen.queryByRole('option', { name: /this session's identity/ }),
@@ -271,7 +271,9 @@ describe("RouteFormDialog — the session's own identity", () => {
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     expect(screen.getByText(/You are signed in as an account, not an api key/)).toBeInTheDocument();
-    expect(screen.queryByText('An execution key is required.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('a route needs a key to run as: set runs_as'),
+    ).not.toBeInTheDocument();
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
   });
 
@@ -336,7 +338,7 @@ describe("RouteFormDialog — the session's own identity", () => {
       await user.click(screen.getByRole('button', { name: 'Create route' }));
 
       expect(await keyBox()).toHaveAccessibleDescription(
-        expect.stringContaining('An execution key is required.') as string,
+        expect.stringContaining('a route needs a key to run as: set runs_as') as string,
       );
       expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
     });

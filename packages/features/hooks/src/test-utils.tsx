@@ -154,7 +154,8 @@ export function triggerLink(overrides: Partial<TriggerLinkRecord> = {}): Trigger
   return {
     name: 'wall-poster',
     topic: 'events.created',
-    owner: 'alice',
+    // The base projection's own principal, so the owner's acts show.
+    owner: 'u-test',
     runs_as: 'svc-events',
     trigger_auth: 'token',
     tool_kwargs: null,

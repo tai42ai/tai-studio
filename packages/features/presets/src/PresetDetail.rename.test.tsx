@@ -52,6 +52,9 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPreset: vi.fn().mockResolvedValue({
         ...detail,
         conflicted: true,
+        owner: 'u-test',
+        shared_with: null,
+        enabled: true,
         conflicted_reason: 'name shadowed by manifest tool weather at boot',
       }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),

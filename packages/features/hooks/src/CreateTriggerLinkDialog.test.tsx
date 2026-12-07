@@ -44,7 +44,7 @@ function baseClient(
 
 /** Pick the seeded key in the execution-key `Select`. */
 async function pickExecutionKey(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await openSelect(user, 'Execution key');
+  await openSelect(user, 'Runs as');
   await user.click(await screen.findByRole('option', { name: /svc-events/ }));
 }
 
@@ -355,8 +355,10 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
       client: baseClient(vi.fn()),
     });
 
-    await screen.findByRole('combobox', { name: 'Execution key' });
-    expect(screen.queryByText('An execution key is required.')).not.toBeInTheDocument();
+    await screen.findByRole('combobox', { name: 'Runs as' });
+    expect(
+      screen.queryByText('a trigger link needs a key to run as: set runs_as'),
+    ).not.toBeInTheDocument();
   });
 
   it('blocks a non-object params value locally, never shipping it', async () => {

@@ -17,8 +17,9 @@ export type StorageInfo = z.infer<typeof storageInfo>;
 export const storedEntry = openapi.storedEntry;
 export type StoredEntry = z.infer<typeof storedEntry>;
 
-/** `GET /api/storage/resources` — the full sorted resource-id list. */
+/** `GET /api/storage/resources` — the caller's stored files, sorted by id, each with its owner and sharing. */
 export const storageResourceList = openapi.resourceList;
+export type StoredFileRow = z.infer<typeof storageResourceList>['resources'][number];
 
 /** `GET /api/storage/resources/{id}/stat` — an object's inferred content type. */
 export const storageResourceStat = openapi.resourceStat;

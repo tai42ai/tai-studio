@@ -85,7 +85,7 @@ export async function pickExecutionKey(
   scope: Locator,
   keyId: string = EXECUTION_KEY_ID,
 ): Promise<void> {
-  await scope.getByRole('combobox', { name: 'Execution key' }).click();
+  await scope.getByRole('combobox', { name: 'Runs as' }).click();
   await page.getByRole('option', { name: new RegExp(`^${escapeRegExp(keyId)}(?:\\s|$)`) }).click();
 }
 

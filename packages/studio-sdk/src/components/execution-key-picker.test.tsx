@@ -15,9 +15,11 @@ import {
   ExecutionKeyPicker,
   type ExecutionKeyQuery,
   isExecutionKeyListEmpty,
+  type RunsAsRecordKind,
+  runsAsRequiredMessage,
 } from './execution-key-picker';
 
-const KEY_ERROR = 'An execution key is required.';
+const KEY_ERROR = runsAsRequiredMessage('route');
 const FORBIDDEN_NOTE =
   'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.';
 const KEY_EMPTY_NOTE =
@@ -67,7 +69,7 @@ function renderPicker(
   q: ExecutionKeyQuery,
   binding: ExecutionKeyBinding,
   value = '',
-  extra: { readonly description?: string; readonly error?: string } = { error: KEY_ERROR },
+  extra: { readonly recordKind?: RunsAsRecordKind; readonly error?: string } = { error: KEY_ERROR },
 ) {
   const onValueChange = vi.fn();
   const view = render(
@@ -76,6 +78,7 @@ function renderPicker(
       binding={binding}
       value={value}
       onValueChange={onValueChange}
+      recordKind="schedule"
       {...extra}
     />,
   );
@@ -83,7 +86,7 @@ function renderPicker(
 }
 
 async function optionLabels(): Promise<(string | null)[]> {
-  await userEvent.setup().click(screen.getByRole('combobox', { name: /Execution key/ }));
+  await userEvent.setup().click(screen.getByRole('combobox', { name: /Runs as/ }));
   return screen.getAllByRole('option').map((option) => option.textContent);
 }
 
@@ -105,7 +108,7 @@ describe('ExecutionKeyPicker — binding', () => {
 
   it('pending renders the disabled "Loading keys…" Select over a loaded list', () => {
     renderPicker(loaded([apiKey()]), PENDING);
-    const combobox = screen.getByRole('combobox', { name: /Execution key/ });
+    const combobox = screen.getByRole('combobox', { name: /Runs as/ });
     expect(combobox).toBeDisabled();
     expect(combobox).toHaveTextContent('Loading keys…');
     expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
@@ -113,35 +116,40 @@ describe('ExecutionKeyPicker — binding', () => {
 
   it('keeps the same control when the binding resolves, enabling it in place', () => {
     const { rerender } = renderPicker(loaded([apiKey()]), PENDING);
-    const combobox = screen.getByRole('combobox', { name: /Execution key/ });
+    const combobox = screen.getByRole('combobox', { name: /Runs as/ });
     rerender(
       <ExecutionKeyPicker
         query={loaded([apiKey()])}
         binding={ACCOUNT}
         value=""
         onValueChange={vi.fn()}
+        recordKind="schedule"
       />,
     );
     expect(combobox).toBeInTheDocument();
     expect(combobox).toBeEnabled();
-    expect(combobox).toHaveTextContent('Select an execution key');
+    expect(combobox).toHaveTextContent('Select a key');
   });
 
-  it('takes a description; the default speaks of a fire', () => {
+  it('names the record it binds in the line under "Runs as"', () => {
     const { unmount } = renderPicker(loaded([apiKey()]), ACCOUNT, '', {
-      description: 'The api key each turn runs AS.',
+      recordKind: 'trigger link',
     });
-    expect(screen.getByText('The api key each turn runs AS.')).toBeInTheDocument();
+    expect(
+      screen.getByText('The key this trigger link fires as; one of your keys.'),
+    ).toBeInTheDocument();
     unmount();
     renderPicker(loaded([apiKey()]), ACCOUNT);
-    expect(screen.getByText(/The api key this fire runs AS\./)).toBeInTheDocument();
+    expect(
+      screen.getByText('The key this schedule fires as; one of your keys.'),
+    ).toBeInTheDocument();
   });
 });
 
 describe('ExecutionKeyPicker — read states (account session)', () => {
   it('lists the pickable keys and shows the required-field error while the list is healthy', () => {
     renderPicker(loaded([apiKey()]), ACCOUNT);
-    expect(screen.getByRole('combobox', { name: /Execution key/ })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Runs as/ })).toBeInTheDocument();
     expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 
@@ -190,7 +198,7 @@ describe('ExecutionKeyPicker — a key session’s own identity', () => {
     renderPicker(loaded([]), checked(), 'me');
     const line = "This runs as this session's own identity, me, with its live grants.";
     expect(screen.getByText(line)).toBeInTheDocument();
-    expect(describedTexts(screen.getByRole('combobox', { name: /Execution key/ }))).toContain(line);
+    expect(describedTexts(screen.getByRole('combobox', { name: /Runs as/ }))).toContain(line);
     expect(screen.queryByText(/not a listed key/)).toBeNull();
   });
 
@@ -209,7 +217,7 @@ describe('ExecutionKeyPicker — a key session’s own identity', () => {
 
   it('not while pending and not on a 500', async () => {
     const { unmount } = renderPicker(pending(), checked());
-    expect(screen.getByRole('combobox', { name: /Execution key/ })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /Runs as/ })).toBeDisabled();
     unmount();
     renderPicker(failed(), checked());
     expect(screen.queryByRole('combobox')).toBeNull();
@@ -223,10 +231,10 @@ describe('ExecutionKeyPicker — the Field error rule', () => {
     ['a 403', forbidden()],
   ])('a key session over %s shows the error under the Select, in its description', (_, q) => {
     renderPicker(q, checked());
-    const combobox = screen.getByRole('combobox', { name: 'Execution key' });
+    const combobox = screen.getByRole('combobox', { name: 'Runs as' });
     expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
     expect(describedTexts(combobox)).toContain(KEY_ERROR);
-    expect(screen.queryByRole('group', { name: /Execution key/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: /Runs as/ })).toBeNull();
   });
 
   it.each([
@@ -242,7 +250,7 @@ describe('ExecutionKeyPicker — the Field error rule', () => {
     ['a 403', forbidden()],
   ])('a stored value over %s shows the error under the Select', (_, q) => {
     renderPicker(q, ACCOUNT, 'svc-x');
-    expect(screen.getByRole('combobox', { name: 'Execution key' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).toBeInTheDocument();
     expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 
@@ -287,7 +295,7 @@ describe('ExecutionKeyPicker — an unlisted stored key', () => {
     '%s: the flagged first option, the unlisted line and the identity line',
     async (_, binding, hint, note) => {
       renderPicker(loaded(LIST), binding, 'svc-x');
-      const combobox = screen.getByRole('combobox', { name: 'Execution key' });
+      const combobox = screen.getByRole('combobox', { name: 'Runs as' });
       expect(combobox).toHaveTextContent('svc-x (not a listed key)');
       expect(combobox).toBeEnabled();
       const hintLine = screen.getByText(hint, { exact: false });
@@ -310,7 +318,7 @@ describe('ExecutionKeyPicker — an unlisted stored key', () => {
 
   it('a key session’s own identity is the offered choice, with neither line', () => {
     renderPicker(loaded(LIST), checked({ userId: 'alice' }), 'alice');
-    expect(screen.getByRole('combobox', { name: 'Execution key' })).toHaveTextContent(
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveTextContent(
       "alice — this session's identity",
     );
     expect(screen.queryByText(/not a listed key/)).toBeNull();

@@ -11,6 +11,7 @@ import {
   fullProjection,
   renderWithProviders,
   scopedProjection,
+  storedFile,
   type StubApiClient,
 } from './test-utils';
 
@@ -96,9 +97,7 @@ describe('Storage detail: entry kinds', () => {
   it('a text entry shows Content, Render preview, Download and Delete', async () => {
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi
-        .fn()
-        .mockResolvedValue({ resources: [{ id: text.id, owner: 'alice' }] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource: vi.fn().mockResolvedValue(text),
     });
 
@@ -115,9 +114,7 @@ describe('Storage detail: entry kinds', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi
-          .fn()
-          .mockResolvedValue({ resources: [{ id: binary.id, owner: 'alice' }] }),
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(binary.id)] }),
         readStorageResource: vi.fn().mockResolvedValue(binary),
       },
       { id: binary.id },
@@ -140,9 +137,7 @@ describe('Storage detail: entry kinds', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi
-          .fn()
-          .mockResolvedValue({ resources: [{ id: pdf.id, owner: 'alice' }] }),
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(pdf.id)] }),
         readStorageResource: vi.fn().mockResolvedValue(pdf),
       },
       { id: pdf.id },
@@ -270,9 +265,7 @@ describe('Storage detail: doors by projection and surfaces', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi
-          .fn()
-          .mockResolvedValue({ resources: [{ id: text.id, owner: 'alice' }] }),
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
         readStorageResource: vi.fn().mockResolvedValue(text),
       },
       { projection: scopedProjection(STORAGE_ONLY) },
@@ -307,9 +300,7 @@ describe('Storage detail: doors by projection and surfaces', () => {
     const readStorageResource = vi.fn().mockResolvedValue(text);
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
-      listStorageResources: vi
-        .fn()
-        .mockResolvedValue({ resources: [{ id: text.id, owner: 'alice' }] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource,
     });
 
@@ -332,12 +323,7 @@ describe('Storage detail: doors by projection and surfaces', () => {
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
         listStorageResources: vi.fn().mockResolvedValue({
-          resources: [
-            { id: 'a.txt', owner: 'alice' },
-            { id: 'alice', owner: 'alice' },
-            { id: 'jq/gate', owner: 'alice' },
-            { id: 'alice', owner: 'alice' },
-          ],
+          resources: [storedFile('a.txt'), storedFile('jq/gate')],
         }),
       },
       { id: null },
@@ -354,9 +340,7 @@ describe('Storage detail: navigation and header actions', () => {
   it('a ?id= deep link opens the detail', async () => {
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi
-        .fn()
-        .mockResolvedValue({ resources: [{ id: text.id, owner: 'alice' }] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource: vi.fn().mockResolvedValue(text),
     });
 
@@ -407,9 +391,7 @@ describe('Storage detail: entry read failures', () => {
   it('the actions row stands while the entry is pending', async () => {
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi
-        .fn()
-        .mockResolvedValue({ resources: [{ id: text.id, owner: 'alice' }] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource: vi.fn().mockReturnValue(new Promise(() => undefined)),
     });
 
@@ -439,10 +421,7 @@ describe('Storage detail: entry read failures', () => {
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
         listStorageResources: vi.fn().mockResolvedValue({
-          resources: [
-            { id: 'docs/locked.pdf', owner: 'alice' },
-            { id: 'alice', owner: 'alice' },
-          ],
+          resources: [storedFile('docs/locked.pdf')],
         }),
         readStorageResource: vi.fn().mockRejectedValue(new ApiError(message, 400)),
       },
@@ -463,9 +442,7 @@ describe('Storage detail: entry read failures', () => {
       .mockResolvedValue(text);
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi
-        .fn()
-        .mockResolvedValue({ resources: [{ id: text.id, owner: 'alice' }] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource,
     });
 
@@ -486,9 +463,7 @@ describe('Storage detail: entry read failures', () => {
         surface === 'storage'
           ? {
               getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
-              listStorageResources: vi
-                .fn()
-                .mockResolvedValue({ resources: [{ id: text.id, owner: 'alice' }] }),
+              listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
               downloadStorageResource: vi.fn(),
             }
           : {
@@ -576,10 +551,7 @@ describe('Storage detail: upload and held deletes', () => {
           ? {
               getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
               listStorageResources: vi.fn().mockResolvedValue({
-                resources: [
-                  { id: 'jq/gate', owner: 'alice' },
-                  { id: 'alice', owner: 'alice' },
-                ],
+                resources: [storedFile('jq/gate')],
               }),
               readStorageResource: vi.fn().mockResolvedValue({ ...text, id: 'jq/gate' }),
               [method]: remove,
@@ -620,10 +592,7 @@ describe('Storage detail: upload and held deletes', () => {
       {
         getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
         listStorageResources: vi.fn().mockResolvedValue({
-          resources: [
-            { id: 'jq/gate', owner: 'alice' },
-            { id: 'alice', owner: 'alice' },
-          ],
+          resources: [storedFile('jq/gate')],
         }),
         deleteStorageDir: vi.fn().mockRejectedValue(held('jq/gate', headline)),
       },
@@ -647,10 +616,7 @@ describe('Storage detail: upload and held deletes', () => {
       {
         getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
         listStorageResources: vi.fn().mockResolvedValue({
-          resources: [
-            { id: 'a.txt', owner: 'alice' },
-            { id: 'alice', owner: 'alice' },
-          ],
+          resources: [storedFile('a.txt')],
         }),
         readStorageResource: vi.fn().mockResolvedValue({ ...text, id: 'a.txt' }),
         deleteStorageResource: vi.fn().mockRejectedValue(refusal),

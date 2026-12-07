@@ -1,9 +1,10 @@
 /**
  * One stored object's detail, read through the entry door: its id, content type,
  * size and kind, its content (text and documents), the render preview (text on the
- * templates doors), and the actions row (Download, Delete). The actions row needs
- * only the id, so it renders whatever the entry read answers: an object the server
- * refuses to show keeps its Download and Delete.
+ * templates doors), and the actions row (Download, Share…, Delete). The actions row
+ * needs only the id, so it renders whatever the entry read answers: an object the
+ * server refuses to show keeps its Download and Delete. A stored file shows its
+ * visibility by its id; its Share… and Delete are its owner's alone.
  */
 import { ApiError, type StoredEntry, type TemplateEntry } from '@tai42/api-client';
 import {
@@ -18,6 +19,7 @@ import {
   FeatureDisabled,
   featureDisabledMessage,
   isFeatureDisabled,
+  OwnershipBadges,
   Skeleton,
   Spinner,
   useApi,
@@ -30,6 +32,7 @@ import { storageEntryKey } from './keys';
 import { RenderPreview } from './RenderPreview';
 import { DeleteResourceDialog } from './storage-dialogs';
 import { basename } from './storage-view';
+import { StoredFileShareAction, useStoredFileOwnership } from './stored-file-ownership';
 import type { StorageDoors } from './use-storage-doors';
 
 type Entry = StoredEntry | TemplateEntry;
@@ -160,13 +163,15 @@ export function StorageDetail({
   const navigate = useAppNavigate();
   const headingId = useId();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const ownership = useStoredFileOwnership(id, doors.list === 'storage');
   const download = useMutation({
     mutationFn: async () => {
       const blob = await api.downloadStorageResource(id);
       downloadBlob(blob, basename(id));
     },
   });
-  const deleteDoor = doors.deleteDoor;
+  // A stored file is deleted by its owner alone; a file the caller does not own offers no delete.
+  const deleteDoor = ownership === null || ownership.owned ? doors.deleteDoor : null;
 
   return (
     <Card>
@@ -180,6 +185,14 @@ export function StorageDetail({
         >
           {id}
         </h2>
+        {ownership === null ? null : (
+          <span className="tai-row">
+            <OwnershipBadges
+              sharedWith={ownership.row.shared_with}
+              enabled={ownership.row.enabled}
+            />
+          </span>
+        )}
         <EntryRead id={id} doors={doors} filter={filter} />
         {doors.download || deleteDoor !== null ? (
           <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
@@ -195,6 +208,7 @@ export function StorageDetail({
                 Download
               </Button>
             ) : null}
+            {ownership?.owned === true ? <StoredFileShareAction row={ownership.row} /> : null}
             {deleteDoor !== null ? (
               <Button
                 variant="ghost"

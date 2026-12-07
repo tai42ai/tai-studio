@@ -69,7 +69,7 @@ test('the add-schedule dialog carries the execution key + the four door-contract
   // The door-contract section: the execution-key picker plus the four jq fields. Each
   // field is a labelled Field wrapping its jq editor (whose own label repeats the name),
   // so the assertion targets the Field label to name exactly one element per field.
-  await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toBeVisible();
+  await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toBeVisible();
   for (const field of ['Start', 'Cancel', 'Resume', 'Extras']) {
     await expect(
       dialog.locator('.tai-field-label').filter({ hasText: new RegExp(`^${field}$`) }),
@@ -197,7 +197,7 @@ test.describe('the execution key a session can bind', () => {
     await page.getByRole('button', { name: 'Add schedule' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add schedule' });
     await expect(dialog.getByText(ACCOUNT_EMPTY_NOTE, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveCount(0);
+    await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveCount(0);
   });
 
   test('with access control off a door-contract jq is sent with no runs_as', async ({ page }) => {
@@ -208,7 +208,7 @@ test.describe('the execution key a session can bind', () => {
     await page.goto('/scheduling');
 
     const dialog = await openScheduleFields(page, name);
-    await expect(dialog.getByText('Execution key', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText('Runs as', { exact: true })).toHaveCount(0);
     await dialog.getByRole('textbox', { name: 'Start', exact: true }).fill('.id');
     const create = dialog.getByRole('button', { name: 'Create schedule' });
     await expect(create).toBeEnabled();

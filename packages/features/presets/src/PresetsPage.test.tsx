@@ -23,7 +23,7 @@ afterEach(() => {
 function record(name: string): PresetRecord {
   return {
     name,
-    owner: 'alice',
+    owner: 'u-test',
     enabled: true,
     visibility: 'private',
     shared_with: null,

@@ -170,7 +170,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
     });
 
     const dialog = await openEdit(user);
-    const picker = await within(dialog).findByRole('combobox', { name: 'Execution key' });
+    const picker = await within(dialog).findByRole('combobox', { name: 'Runs as' });
     await waitFor(() => {
       expect(picker).toHaveTextContent('svc-x (not a listed key)');
     });
@@ -207,7 +207,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
     });
 
     const dialog = await openEdit(user);
-    const picker = await within(dialog).findByRole('combobox', { name: 'Execution key' });
+    const picker = await within(dialog).findByRole('combobox', { name: 'Runs as' });
     await waitFor(() => {
       expect(picker).toHaveTextContent('svc-x (not a listed key)');
     });
@@ -238,7 +238,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
         'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.',
       ),
     ).toBeInTheDocument();
-    const picker = within(dialog).getByRole('combobox', { name: 'Execution key' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });
     expect(picker).toHaveTextContent('svc-x');
     expect(picker).not.toHaveTextContent('not a listed key');
     expect(within(dialog).queryByText(UNLISTED_KEY_SESSION)).not.toBeInTheDocument();

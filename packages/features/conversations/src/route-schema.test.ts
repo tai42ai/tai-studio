@@ -22,6 +22,7 @@ import { makeRoute } from './test-utils';
 /** A catalogue with every member the form authors unset. */
 const NO_REPLY_TEXTS = {
   error: null,
+  unavailable: null,
   slow_down: null,
   pairing_code: null,
   pairing_code_invalid: null,
@@ -142,7 +143,6 @@ describe('routeToFormValue', () => {
         turns_per_hour_override: 30,
         reply_texts: {
           ...NO_REPLY_TEXTS,
-          unavailable: null,
           error: 'sorry',
           slow_down: 'One moment.',
         },

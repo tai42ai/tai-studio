@@ -5,11 +5,10 @@
  * SAFETY: names are server-supplied strings, rendered as ESCAPED text through the DS
  * components, never an HTML sink.
  */
-import { AppLink, Badge, Card, type ExplorerColumn, TD } from '@tai42/studio-sdk';
+import { AppLink, Badge, Card, type ExplorerColumn, TD, VisibilityBadge } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import type { AgentEntry } from './agent-entries';
-import { visibilityLabel } from './agent-visibility';
 
 /** The explorer's columns, in cell order. */
 export const AGENT_COLUMNS: readonly ExplorerColumn[] = [
@@ -33,14 +32,6 @@ function EntryName({ entry }: AgentEntryViewProps): ReactNode {
   );
 }
 
-function VisibilityBadge({ entry }: AgentEntryViewProps): ReactNode {
-  return (
-    <Badge variant={entry.agent.shared_with === null ? 'neutral' : 'primary'}>
-      {visibilityLabel(entry.agent)}
-    </Badge>
-  );
-}
-
 /** The entry's table cells, one per {@link AGENT_COLUMNS} entry. */
 export function AgentEntryCells({ entry }: AgentEntryViewProps): ReactNode {
   return (
@@ -53,7 +44,7 @@ export function AgentEntryCells({ entry }: AgentEntryViewProps): ReactNode {
       </TD>
       <TD>{`v${String(entry.agent.version)}`}</TD>
       <TD>
-        <VisibilityBadge entry={entry} />
+        <VisibilityBadge sharedWith={entry.agent.shared_with} />
       </TD>
     </>
   );
@@ -68,7 +59,7 @@ export function AgentEntryCard({ entry }: AgentEntryViewProps): ReactNode {
         <div className="tai-row">
           <Badge>{entry.agent.kind}</Badge>
           <span className="tai-muted">{`v${String(entry.agent.version)}`}</span>
-          <VisibilityBadge entry={entry} />
+          <VisibilityBadge sharedWith={entry.agent.shared_with} />
         </div>
       </div>
     </Card>

@@ -34,6 +34,7 @@ export function ScheduleContractSection({
         binding={binding}
         value={contract.executionKey}
         onValueChange={contract.setExecutionKey}
+        recordKind="schedule"
         error={contract.executionKeyError ?? undefined}
       />
       <ScheduleDoorContractFields

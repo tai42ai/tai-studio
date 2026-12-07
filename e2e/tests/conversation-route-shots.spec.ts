@@ -889,7 +889,7 @@ test.describe('route dialog pickers', () => {
     await page.goto('/conversations');
 
     const dialog = await fillPickedRoute(page, 'picked-line');
-    await pick(page, dialog, 'Execution key', "alice — this session's identity");
+    await pick(page, dialog, 'Runs as', "alice — this session's identity");
     const write = nextRequest(page, 'POST', isRouteWrite);
     await dialog.getByRole('button', { name: 'Create route' }).click();
 
@@ -982,7 +982,7 @@ test.describe('route dialog pickers', () => {
     await expect(dialog.getByText(CHANNELS_UNLISTED_NOTE, { exact: true })).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Channel', exact: true }).fill(PICKED.channel);
     await dialog.getByLabel('Our identity').fill(PICKED.identity);
-    await pick(page, dialog, 'Execution key', "alice — this session's identity");
+    await pick(page, dialog, 'Runs as', "alice — this session's identity");
     const write = nextRequest(page, 'POST', isRouteWrite);
     await dialog.getByRole('button', { name: 'Create route' }).click();
 
@@ -1070,7 +1070,7 @@ test.describe('route dialog pickers', () => {
     await page.getByRole('button', { name: 'Create route' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(ACCOUNT_EMPTY_NOTE, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveCount(0);
+    await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveCount(0);
   });
 
   test('with access control off the dialog shows no key field and sends no runs_as', async ({
@@ -1081,7 +1081,7 @@ test.describe('route dialog pickers', () => {
     await page.goto('/conversations');
 
     const dialog = await fillPickedRoute(page, 'open-line');
-    await expect(dialog.getByText('Execution key', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText('Runs as', { exact: true })).toHaveCount(0);
     const create = dialog.getByRole('button', { name: 'Create route' });
     await expect(create).toBeEnabled();
     const write = nextRequest(page, 'POST', isRouteWrite);

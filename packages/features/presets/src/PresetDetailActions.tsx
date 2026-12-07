@@ -6,7 +6,8 @@
  * kind-status table, or from any overlay write's not-configured refusal.
  *
  * Each control is drawn only when the caller's access projection admits the route it
- * calls. Without the version-save grant a muted status line takes the place of "New
+ * calls. The preset's own record — its new version, rename, share and delete — is its
+ * owner's alone. Without the version save a muted status line takes the place of "New
  * version"; the secondary controls hide without a line.
  */
 import { apiRoutes } from '@tai42/api-client';
@@ -16,24 +17,29 @@ import type { ReactNode } from 'react';
 export function PresetDetailActions({
   presetName,
   conflicted,
+  owned,
   metaReady,
   onNewVersion,
   onEditDetails,
   onRename,
+  onShare,
   onDelete,
 }: {
   readonly presetName: string;
   readonly conflicted: boolean;
+  /** The caller owns the preset: its new version, rename, share and delete are offered. */
+  readonly owned: boolean;
   readonly metaReady: boolean;
   readonly onNewVersion: () => void;
   readonly onEditDetails: () => void;
   readonly onRename: () => void;
+  readonly onShare: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
-  const canSaveVersion = useCanWrite(apiRoutes.post_api_presets_name_versions.path);
+  const canSaveVersion = useCanWrite(apiRoutes.post_api_presets_name_versions.path) && owned;
   const { editTool: canEditDetails } = useToolMetaWriteAccess();
-  const canRename = useCanWrite(apiRoutes.post_api_presets_name_rename.path);
-  const canDelete = useCanWrite(apiRoutes.delete_api_presets_name.path, 'DELETE');
+  const canRename = useCanWrite(apiRoutes.post_api_presets_name_rename.path) && owned;
+  const canDelete = useCanWrite(apiRoutes.delete_api_presets_name.path, 'DELETE') && owned;
   return (
     <div
       style={{
@@ -75,6 +81,11 @@ export function PresetDetailActions({
       {conflicted || !canRename ? null : (
         <Button type="button" aria-label={`Rename preset ${presetName}`} onClick={onRename}>
           Rename
+        </Button>
+      )}
+      {conflicted || !owned ? null : (
+        <Button type="button" aria-label={`Share preset ${presetName}`} onClick={onShare}>
+          Share…
         </Button>
       )}
       {canDelete ? (

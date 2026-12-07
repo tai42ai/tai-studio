@@ -171,12 +171,18 @@
  *                  channel, with that channel's identity hint under "Our identity".
  *   - conversation-route-no-grant — the CREATE dialog's Target group when `GET /api/agents`
  *                  answers 403 (forced): the Agent picker's refused note.
- *   - conversation-route-key-not-own — the EDIT dialog's Execution key field for an admin
+ *   - conversation-route-key-not-own — the EDIT dialog's Runs as field for an admin
  *                  session on a stub route bound to `svc-other`: the unlisted-key line and
  *                  the not-your-identity line (the live session answer with a fixed `user_id`).
- *   - conversation-route-own-identity — the CREATE dialog's Execution key field with the
+ *   - conversation-route-own-identity — the CREATE dialog's Runs as field with the
  *                  session's own identity picked and an empty key list (forced): the own-
  *                  identity hint and the empty-list note.
+ *   - conversation-route-session-target — the CREATE dialog's Target group on a Session
+ *                  target, one open session picked from a stubbed session list (forced).
+ *   - members-limits — a member's "Limits…" dialog over a stubbed person read: each
+ *                  setting's default as its placeholder (forced).
+ *   - members-team-things — a member's "Team things…" dialog over a stubbed view: one
+ *                  private and one disabled thing with their states (forced).
  *   - schedule-contract — the add-schedule dialog framing its door-contract section (the
  *                  execution-key picker + the four jq fields), backed by the RQ scheduling
  *                  backend the docs-demo boot installs.
@@ -295,7 +301,7 @@ const ERROR_SELECTOR = '[role="alert"]:has-text("Something went wrong")';
 
 /** Take the FIRST listed execution key inside `scope`. */
 async function pickFirstExecutionKey(page, scope) {
-  await scope.getByRole('combobox', { name: 'Execution key' }).click();
+  await scope.getByRole('combobox', { name: 'Runs as' }).click();
   await page.getByRole('option').first().click();
 }
 
@@ -336,7 +342,7 @@ function routeDialogField(page, label, { group = false } = {}) {
     .locator(`.tai-field:has(> ${group ? 'span' : 'label'}:text-is("${label}"))`);
 }
 
-/** Open the route CREATE dialog and pick the target kind (`Agent` or `Tool`). */
+/** Open the route CREATE dialog and pick the target kind (`Agent`, `Tool` or `Session`). */
 async function openRouteDialog(page, targetKind) {
   await page.getByRole('button', { name: 'Create route' }).click();
   const dialog = page.getByRole('dialog');
@@ -901,6 +907,58 @@ async function stubGet(page, pathname, data) {
   );
 }
 
+/** One open session of the caller's, the Session target frame's only option (forced). */
+const DOCS_SESSION = {
+  id: 'ses-docs',
+  agent: 'assistant',
+  agent_version: 2,
+  state: 'idle',
+  owner: 'docs-owner',
+  opened_at: '2026-12-01T09:00:00Z',
+  expires_at: '2999-01-01T00:00:00Z',
+};
+
+/** The picker row `DOCS_SESSION` reads as, in the browser's own date format. */
+const DOCS_SESSION_OPTION = /^assistant v2 · idle · opened /;
+
+/** The member the Members frames open their dialogs on (forced). */
+const DOCS_MEMBER = {
+  id: 'm-docs',
+  email: 'member@example.com',
+  role: 'editor',
+  created_at: '2026-07-11T00:00:00Z',
+  principals: [{ user_id: 'p-docs', disabled: false, role: 'editor' }],
+  disabled: false,
+  handle: 'handle-m-docs',
+  provider_name: 'Local',
+  action_keys: [],
+};
+
+/** `DOCS_MEMBER`'s limits: no override, the deployment's defaults in effect. */
+const DOCS_MEMBER_LIMITS = {
+  person: 'm-docs',
+  override: {
+    max_open_sessions: null,
+    max_agents: null,
+    max_lifetime_seconds: null,
+    idle_shutdown_seconds: null,
+    network_reach: null,
+  },
+  effective: {
+    max_open_sessions: 5,
+    max_agents: 30,
+    max_lifetime_seconds: 604800,
+    idle_shutdown_seconds: 1800,
+    network_reach: 'open',
+  },
+};
+
+/** `DOCS_MEMBER`'s things the administrator's view lists: one private, one disabled. */
+const DOCS_TEAM_THINGS = [
+  { kind: 'schedules', name: 'nightly-digest', owner: 'p-docs', enabled: true },
+  { kind: 'presets', name: 'status-summary', owner: 'p-docs', enabled: false },
+];
+
 /** The agent templates the agents explorer frame draws (forced: the demo seeds none). */
 const AGENT_TEMPLATES = [
   {
@@ -1423,7 +1481,7 @@ const AUTHED_PAGES = [
         state: 'visible',
         timeout: 8000,
       });
-      await routeDialogField(page, 'Execution key').evaluate((el) => {
+      await routeDialogField(page, 'Runs as').evaluate((el) => {
         el.scrollIntoView({ block: 'start' });
       });
       // Move the pointer off the dialog so no field wears the hover border.
@@ -1505,7 +1563,7 @@ const AUTHED_PAGES = [
     frame: (page) => routeDialogField(page, 'Target', { group: true }),
   },
   {
-    // The route EDIT dialog framing its Execution key field for an admin session whose
+    // The route EDIT dialog framing its Runs as field for an admin session whose
     // stored route runs as another identity: the key is not a listed key of this session,
     // and the field says whose identity it is not. The routes list carries one stub route
     // bound to `svc-other`; the session answer is the live one with a fixed `user_id`.
@@ -1530,10 +1588,10 @@ const AUTHED_PAGES = [
         .waitFor({ state: 'visible', timeout: 8000 });
       await page.mouse.move(0, 0);
     },
-    frame: (page) => routeDialogField(page, 'Execution key'),
+    frame: (page) => routeDialogField(page, 'Runs as'),
   },
   {
-    // The route CREATE dialog framing its Execution key field with this session's own
+    // The route CREATE dialog framing its Runs as field with this session's own
     // identity picked, for an api-key session whose owner holds no listed keys: the field
     // says the route runs as that identity with its live grants, and how to mint a
     // narrower key. The key list is stubbed empty and the session answer is the live one
@@ -1554,7 +1612,7 @@ const AUTHED_PAGES = [
       await pickRouteOption(
         page,
         dialog,
-        'Execution key',
+        'Runs as',
         `${FRAMED_SESSION_USER} — this session's identity`,
       );
       await dialog
@@ -1565,7 +1623,59 @@ const AUTHED_PAGES = [
         .waitFor({ state: 'visible', timeout: 8000 });
       await page.mouse.move(0, 0);
     },
-    frame: (page) => routeDialogField(page, 'Execution key'),
+    frame: (page) => routeDialogField(page, 'Runs as'),
+  },
+  {
+    // The route CREATE dialog framing its Target group on a Session target: the line under
+    // the picker and one of the caller's open sessions picked. The session list is
+    // stubbed; nothing is submitted.
+    name: 'conversation-route-session-target',
+    path: '/conversations',
+    wait: 'button:has-text("Create route")',
+    setup: async (page) => {
+      await stubGet(page, '/api/sessions', { items: [DOCS_SESSION], total: 1 });
+    },
+    action: async (page) => {
+      const dialog = await openRouteDialog(page, 'Session');
+      await pickRouteOption(page, dialog, 'Session', DOCS_SESSION_OPTION);
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => routeDialogField(page, 'Target', { group: true }),
+  },
+  {
+    // A member's "Limits…" dialog: each setting with its deployment default as its
+    // placeholder, the network reach's line under it. The members list and the person's
+    // limits are stubbed; nothing is saved.
+    name: 'members-limits',
+    path: '/members',
+    wait: 'button:has-text("Limits…")',
+    setup: async (page) => {
+      await stubGet(page, '/api/auth/members', { members: [DOCS_MEMBER], invites: [] });
+      await stubGet(page, `/api/limits/${DOCS_MEMBER.id}`, DOCS_MEMBER_LIMITS);
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Limits…' }).click();
+      await page
+        .getByRole('spinbutton', { name: 'Open sessions' })
+        .waitFor({ state: 'visible', timeout: 8000 });
+    },
+    frame: (page) => page.getByRole('dialog'),
+  },
+  {
+    // A member's "Team things…" dialog: one private thing and one disabled thing, each
+    // with its kind, owner and state. The members list and the view are stubbed.
+    name: 'members-team-things',
+    path: '/members',
+    wait: 'button:has-text("Team things…")',
+    setup: async (page) => {
+      await stubGet(page, '/api/auth/members', { members: [DOCS_MEMBER], invites: [] });
+      await stubGet(page, '/api/ownership/team-things', { items: DOCS_TEAM_THINGS, next: null });
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Team things…' }).click();
+      await page.getByRole('dialog').getByText('nightly-digest').waitFor({ state: 'visible' });
+    },
+    frame: (page) => page.getByRole('dialog'),
   },
   {
     // The add-schedule dialog framing its door-contract section: the execution-key picker
@@ -1589,7 +1699,7 @@ const AUTHED_PAGES = [
       // section's stable, unique signal (the jq field labels appear twice — a Field label
       // and the visual jq editor's own label). Pick the first key so the shot shows a bound
       // execution identity beside the four jq fields.
-      const executionKey = dialog.getByRole('combobox', { name: 'Execution key' });
+      const executionKey = dialog.getByRole('combobox', { name: 'Runs as' });
       await executionKey.waitFor({ state: 'visible', timeout: 8000 });
       await executionKey.click();
       await page.getByRole('option').first().click();
@@ -2809,8 +2919,8 @@ const AUTHED_PAGES = [
       await pickFirstExecutionKey(page, form);
       // Wait on the picked value so the shot shows a bound key, not the placeholder.
       await form
-        .getByRole('combobox', { name: 'Execution key' })
-        .filter({ hasNotText: 'Select an execution key' })
+        .getByRole('combobox', { name: 'Runs as' })
+        .filter({ hasNotText: 'Select a key' })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
   },

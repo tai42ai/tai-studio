@@ -51,6 +51,7 @@ import { useState } from 'react';
 import { ActionDialog } from './ActionDialog';
 import { memberActionsKey, membersKey } from './keys';
 import { catalogByKey, pageActions, rowActions } from './member-actions';
+import { PersonAdminActions } from './PersonAdminActions';
 
 /** An action the operator picked to run, with the row it targets (`null` for a page action). */
 interface ActiveAction {
@@ -189,20 +190,23 @@ function StatusCell({ row }: { readonly row: MemberRow }): ReactNode {
   );
 }
 
-/** One row's applicable actions as a button group, each running on click. */
+/** One row's applicable actions as a button group, each running on click, after the row's own `leading` actions. */
 function RowActionButtons({
   label,
   actions,
   targetHandle,
   onInvoke,
+  leading,
 }: {
   readonly label: string;
   readonly actions: readonly MemberActionDescriptor[];
   readonly targetHandle: string;
   readonly onInvoke: OnInvoke;
+  readonly leading?: ReactNode;
 }): ReactNode {
   return (
     <div style={actionsCellStyle} role="group" aria-label={label}>
+      {leading}
       {actions.map((descriptor) => (
         <Button
           key={descriptor.key}
@@ -221,7 +225,8 @@ function RowActionButtons({
 
 /**
  * The people table: one row per account an accounts provider owns, with the owning
- * provider's declared name in the Provider column.
+ * provider's declared name in the Provider column. Each row leads its actions with the
+ * person's "Limits…" and "Team things…".
  */
 function PeopleTable({
   members,
@@ -239,7 +244,6 @@ function PeopleTable({
     member,
     actions: rowActions(byKey, member.action_keys, 'member_row'),
   }));
-  const showActions = rows.some((row) => row.actions.length > 0);
   return (
     <ScrollRegion label="People">
       <Table data-testid="members-table">
@@ -250,7 +254,7 @@ function PeopleTable({
             <TH>Role</TH>
             <TH>Status</TH>
             <TH>Created</TH>
-            {showActions ? <TH>Actions</TH> : null}
+            <TH>Actions</TH>
           </TR>
         </THead>
         <TBody>
@@ -265,16 +269,15 @@ function PeopleTable({
                 <StatusCell row={member} />
               </TD>
               <TD>{formatInstant(member.created_at)}</TD>
-              {showActions ? (
-                <TD>
-                  <RowActionButtons
-                    label={`Actions for ${member.email}`}
-                    actions={actions}
-                    targetHandle={member.handle}
-                    onInvoke={onInvoke}
-                  />
-                </TD>
-              ) : null}
+              <TD>
+                <RowActionButtons
+                  label={`Actions for ${member.email}`}
+                  actions={actions}
+                  targetHandle={member.handle}
+                  onInvoke={onInvoke}
+                  leading={<PersonAdminActions member={member} />}
+                />
+              </TD>
             </TR>
           ))}
         </TBody>

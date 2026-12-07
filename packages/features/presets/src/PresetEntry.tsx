@@ -1,6 +1,6 @@
 /**
  * One preset as the list shows it — its table cells (Name, Base tool, Description,
- * Active version, Tags, Extensions) and its card — shared by the active-preset
+ * Active version, Tags, Extensions, Visibility) and its card — shared by the active-preset
  * explorer and the conflicted table, so both read a preset the same way.
  *
  * The Name cell carries the tool's overlay DISPLAY NAME (from `listToolMeta`) as a
@@ -11,7 +11,15 @@
  * them as ESCAPED text through the DS components, never an HTML sink.
  */
 import type { PresetRecord } from '@tai42/api-client';
-import { AppLink, Badge, Card, type ExplorerColumn, type RouteSearch, TD } from '@tai42/studio-sdk';
+import {
+  AppLink,
+  Badge,
+  Card,
+  type ExplorerColumn,
+  OwnershipBadges,
+  type RouteSearch,
+  TD,
+} from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { TagChips } from './tags';
@@ -42,6 +50,7 @@ export const PRESET_COLUMNS: readonly ExplorerColumn[] = [
   { key: 'version', header: 'Active version' },
   { key: 'tags', header: 'Tags' },
   { key: 'extensions', header: 'Extensions' },
+  { key: 'visibility', header: 'Visibility' },
 ];
 
 const linkStyle: CSSProperties = {
@@ -120,6 +129,9 @@ export function PresetCells(props: PresetEntryProps): ReactNode {
       <TD>{preset.active_version}</TD>
       <TD>{tags.length > 0 ? <TagChips tags={tags} /> : '—'}</TD>
       <TD>{preset.extensions.length}</TD>
+      <TD>
+        <OwnershipBadges sharedWith={preset.shared_with} enabled={preset.enabled} />
+      </TD>
     </>
   );
 }
@@ -141,6 +153,9 @@ export function PresetCard(props: PresetEntryProps): ReactNode {
         <span style={mutedStyle}>Active version {preset.active_version}</span>
         <span style={mutedStyle}>Extensions {preset.extensions.length}</span>
         {tags.length > 0 ? <TagChips tags={tags} /> : null}
+        <span className="tai-row">
+          <OwnershipBadges sharedWith={preset.shared_with} enabled={preset.enabled} />
+        </span>
       </div>
     </Card>
   );

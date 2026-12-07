@@ -39,7 +39,7 @@ import {
   isChannelRoute,
   type TemplatedText,
 } from '@tai42/api-client';
-import type { JsonSchema } from '@tai42/studio-sdk';
+import { type JsonSchema, RUNS_AS_LABEL, runsAsDescription } from '@tai42/studio-sdk';
 
 import {
   API_VARIANT,
@@ -179,13 +179,26 @@ function targetToolVariant(): JsonSchema {
   };
 }
 
-/** The `target` field: a union discriminated on `target_kind` (agent vs tool). */
+/** The `session`-kind branch of the discriminated `target` union. */
+function targetSessionVariant(): JsonSchema {
+  return {
+    title: 'Session',
+    type: 'object',
+    required: ['target_kind', 'target_name'],
+    properties: {
+      target_kind: { const: 'session', title: 'Target kind' },
+      target_name: { type: 'string', title: 'Session', description: 'One of your open sessions.' },
+    },
+  };
+}
+
+/** The `target` field: a union discriminated on `target_kind` (agent, tool or session). */
 function targetSchema(): JsonSchema {
   return {
     title: 'Target',
     description: 'What an inbound turn on this route runs.',
     discriminator: { propertyName: 'target_kind' },
-    oneOf: [targetAgentVariant(), targetToolVariant()],
+    oneOf: [targetAgentVariant(), targetToolVariant(), targetSessionVariant()],
   };
 }
 
@@ -292,14 +305,9 @@ function overlapProperty(): JsonSchema {
   };
 }
 
-/** The `runs_as` property — the api-key user_id a turn runs as. */
+/** The `runs_as` property — the key a turn runs as. */
 function runsAsProperty(): JsonSchema {
-  return {
-    type: 'string',
-    title: 'Execution key',
-    description:
-      'The api-key user_id the turn runs AS; its live grants authorize the run and every tool call it makes.',
-  };
+  return { type: 'string', title: RUNS_AS_LABEL, description: runsAsDescription('route') };
 }
 
 /** The `initial_mode` property — the thread control mode when none is overridden. */
@@ -378,7 +386,7 @@ export function routeSettingsSchema(targetKind: RouteTargetKind | undefined): Js
   };
 }
 
-/** A stored route's target kind; the form authors `agent` and `tool`. */
+/** A route's target kind: an agent, a tool or a session. */
 export type RouteTargetKind = ConversationRouteView['target_kind'];
 
 /** The form's (nested) value shape — the mirror image of {@link routeFormSchema}. */

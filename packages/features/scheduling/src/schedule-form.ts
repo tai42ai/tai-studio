@@ -3,7 +3,7 @@
  * no React, so the branchy parts are unit-testable apart from the dialog.
  */
 import type { ScheduleCreate, StateBinding, TemplatedText } from '@tai42/api-client';
-import { buildSubject, errorMessage } from '@tai42/studio-sdk';
+import { buildSubject, errorMessage, runsAsRequiredMessage } from '@tai42/studio-sdk';
 
 export type ScheduleMode = 'interval' | 'crontab';
 
@@ -192,7 +192,7 @@ export function buildScheduleBody(
   }
   const executionKey = v.executionKey?.trim();
   if (executionKey === '') {
-    return { ok: false, field: 'executionKey', message: 'An execution key is required.' };
+    return { ok: false, field: 'executionKey', message: runsAsRequiredMessage('schedule') };
   }
   return {
     ok: true,

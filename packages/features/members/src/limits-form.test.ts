@@ -1,0 +1,85 @@
+import type { PersonLimits } from '@tai42/api-client';
+import { describe, expect, it } from 'vitest';
+
+import {
+  changedMembers,
+  DEFAULT_DRAFT,
+  defaultPlaceholders,
+  draftOf,
+  membersNamedBy,
+} from './limits-form';
+
+const NONE = {
+  max_open_sessions: null,
+  max_agents: null,
+  max_lifetime_seconds: null,
+  idle_shutdown_seconds: null,
+  network_reach: null,
+} as const;
+
+const EFFECTIVE = {
+  max_open_sessions: 5,
+  max_agents: 20,
+  max_lifetime_seconds: 86400 + 7200,
+  idle_shutdown_seconds: 600,
+  network_reach: 'open',
+} as const;
+
+describe('the limits form', () => {
+  it('reads an override as the dialog shows it: days and hours, minutes', () => {
+    const draft = draftOf({
+      ...NONE,
+      max_lifetime_seconds: 2 * 86400 + 3 * 3600,
+      idle_shutdown_seconds: 900,
+    });
+    expect(draft.max_lifetime_seconds).toEqual({ days: '2', hours: '3' });
+    expect(draft.idle_shutdown_seconds).toBe('15');
+    expect(draft.max_agents).toBe('');
+  });
+
+  it('sends only the members the administrator changed, a cleared one as null', () => {
+    const stored = { ...NONE, max_agents: 30, network_reach: 'tools-only' as const };
+    const draft = {
+      ...draftOf(stored),
+      max_open_sessions: '8',
+      network_reach: DEFAULT_DRAFT.network_reach,
+    };
+    expect(changedMembers(stored, draft)).toEqual({ max_open_sessions: 8, network_reach: null });
+  });
+
+  it('converts the lifetime and the idle shutdown to seconds', () => {
+    const draft = {
+      ...DEFAULT_DRAFT,
+      max_lifetime_seconds: { days: '1', hours: '6' },
+      idle_shutdown_seconds: '10',
+    };
+    expect(changedMembers(NONE, draft)).toEqual({
+      max_lifetime_seconds: 30 * 3600,
+      idle_shutdown_seconds: 600,
+    });
+  });
+
+  it('places a refusal under the rows its text names, and under every row when it names none', () => {
+    expect(membersNamedBy('idle_shutdown_seconds cannot exceed max_lifetime_seconds')).toEqual([
+      'max_lifetime_seconds',
+      'idle_shutdown_seconds',
+    ]);
+    expect(membersNamedBy('network_reach must be open or tools-only')).toEqual(['network_reach']);
+    expect(membersNamedBy('the store is down')).toHaveLength(5);
+  });
+
+  it('shows the deployment default where the person holds no override', () => {
+    const limits: PersonLimits = {
+      person: 'm-1',
+      override: { ...NONE, max_agents: 30 },
+      effective: { ...EFFECTIVE, max_agents: 30 },
+    };
+    expect(defaultPlaceholders(limits)).toEqual({
+      max_open_sessions: 'Default: 5',
+      max_agents: 'Default',
+      max_lifetime_seconds: 'Default: 1 day 2 hours',
+      idle_shutdown_seconds: 'Default: 10 min',
+      network_reach: 'Default: Internet',
+    });
+  });
+});

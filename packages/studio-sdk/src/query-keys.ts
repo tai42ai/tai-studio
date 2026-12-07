@@ -64,10 +64,10 @@ export const agentsListKey = ['agents', 'list'] as const;
 export const principalsKey = ['principals'] as const;
 
 /**
- * The ids of the caller's stored files (`GET /api/storage/resources`): the storage feature's
- * list and the agents feature's skills picker, so an upload shows in both.
+ * The caller's stored files (`GET /api/storage/resources`): the storage feature's list and
+ * detail and the agents feature's skills picker, so an upload shows in each.
  */
-export const storedFileIdsKey = ['storage', 'resources'] as const;
+export const storedFilesKey = ['storage', 'resources'] as const;
 
 /**
  * The state catalog (`GET /api/states`). The states feature owns it, and every door

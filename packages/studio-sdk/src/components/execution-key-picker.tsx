@@ -121,8 +121,21 @@ function unlistedKeyNote(
   };
 }
 
-const DEFAULT_DESCRIPTION =
-  "The api key this fire runs AS. Every tool call it makes is authorized against that key's live grants — prefer a least-privilege service key over a human's broad one.";
+/** The records a key picker binds: each fires as the key it names. */
+export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
+
+/** The field's label, as every form that binds a record's key reads it. */
+export const RUNS_AS_LABEL = 'Runs as';
+
+/** The refusal of a record with no key, as the server words it, shown under the field at submit. */
+export function runsAsRequiredMessage(kind: RunsAsRecordKind): string {
+  return `a ${kind} needs a key to run as: set runs_as`;
+}
+
+/** The line under the field: what the key is to the record. */
+export function runsAsDescription(kind: RunsAsRecordKind): string {
+  return `The key this ${kind} fires as; one of your keys.`;
+}
 const FORBIDDEN_NOTE =
   'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.';
 const KEY_EMPTY_NOTE =
@@ -148,8 +161,8 @@ export interface ExecutionKeyPickerProps {
   readonly onValueChange: (value: string) => void;
   /** The host form's required-field error, shown under the control while a `Select` renders. */
   readonly error?: string | undefined;
-  /** The field's description; the default speaks of a fire. */
-  readonly description?: string;
+  /** The record the key is bound to, named in the line under the field. */
+  readonly recordKind: RunsAsRecordKind;
 }
 
 /** What the checked picker draws, derived from the list read, the value and the session's identity. */
@@ -283,14 +296,15 @@ export function ExecutionKeyPicker({
   value,
   onValueChange,
   error,
-  description = DEFAULT_DESCRIPTION,
+  recordKind,
 }: ExecutionKeyPickerProps): ReactNode {
+  const description = runsAsDescription(recordKind);
   const hintId = useId();
   const noteId = useId();
   if (binding.mode === 'unchecked') return null;
   if (binding.mode === 'checked' && query.isError && !isForbiddenError(query.error)) {
     return (
-      <Field label="Execution key" description={description} group>
+      <Field label={RUNS_AS_LABEL} description={description} group>
         <ErrorState
           message={errorMessage(query.error)}
           onRetry={() => {
@@ -308,7 +322,7 @@ export function ExecutionKeyPicker({
 
   return (
     <Field
-      label="Execution key"
+      label={RUNS_AS_LABEL}
       description={description}
       error={view.selectRenders ? error : undefined}
       // Only the Select claims the field's control id; with nothing to hold no
@@ -319,7 +333,7 @@ export function ExecutionKeyPicker({
         <Select
           options={view.options}
           value={value}
-          placeholder={loading ? 'Loading keys…' : 'Select an execution key'}
+          placeholder={loading ? 'Loading keys…' : 'Select a key'}
           disabled={loading}
           onValueChange={onValueChange}
           aria-describedby={describedByIds(own, view, value, hintId, noteId)}

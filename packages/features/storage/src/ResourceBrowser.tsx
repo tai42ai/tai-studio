@@ -1,19 +1,20 @@
 /** The Storage list: the ids from the list door explored through
- * {@link ResourceExplorer}, the `?q=` filter commit, and the per-directory delete. */
+ * {@link ResourceExplorer} (each stored file with its visibility), the `?q=` filter
+ * commit, and the per-directory delete. */
 import {
   Card,
   errorMessage,
   ErrorState,
   type RouteSearch,
   Skeleton,
-  storedFileIdsQuery,
+  storedFilesQuery,
   useApi,
   useAppNavigate,
   useSearchCommit,
   useSearchDraft,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { templateNamesKey } from './keys';
 import { ResourceExplorer } from './resource-views';
@@ -38,17 +39,24 @@ export function ResourceBrowser({
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
-  const resources = useQuery<string[], Error, string[], readonly string[]>(
-    door === 'storage'
-      ? storedFileIdsQuery(api)
-      : {
-          queryKey: templateNamesKey,
-          queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listTemplates(signal),
-        },
+  const files = useQuery({ ...storedFilesQuery(api), enabled: door === 'storage' });
+  const templates = useQuery({
+    queryKey: templateNamesKey,
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listTemplates(signal),
+    enabled: door === 'templates',
+  });
+  const resources = door === 'storage' ? files : templates;
+  const fileRows = useMemo(
+    () => (files.data === undefined ? undefined : new Map(files.data.map((row) => [row.id, row]))),
+    [files.data],
+  );
+  const ids = useMemo(
+    () => (door === 'storage' ? fileRows && [...fileRows.keys()] : templates.data),
+    [door, fileRows, templates.data],
   );
   useEffect(() => {
-    if (resources.data !== undefined) onIdsLoaded(resources.data);
-  }, [resources.data, onIdsLoaded]);
+    if (ids !== undefined) onIdsLoaded(ids);
+  }, [ids, onIdsLoaded]);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [deleteDir, setDeleteDir] = useState<string | null>(null);
@@ -74,7 +82,7 @@ export function ResourceBrowser({
   const preserveQuery = query.trim() === '' ? undefined : query.trim();
 
   let body: ReactNode;
-  if (resources.isPending) {
+  if (resources.isPending || ids === undefined) {
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
         <Skeleton height={32} />
@@ -92,7 +100,8 @@ export function ResourceBrowser({
   } else {
     body = (
       <ResourceExplorer
-        ids={resources.data}
+        ids={ids}
+        fileRows={door === 'storage' ? fileRows : undefined}
         selected={selected}
         preserveQuery={preserveQuery}
         currentFolderId={currentFolderId}

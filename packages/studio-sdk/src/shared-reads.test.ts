@@ -1,8 +1,8 @@
 import type { ApiClient } from '@tai42/api-client';
 import { describe, expect, it, vi } from 'vitest';
 
-import { principalsKey, storedFileIdsKey } from './query-keys';
-import { principalsQuery, storedFileIdsQuery } from './shared-reads';
+import { principalsKey, storedFilesKey } from './query-keys';
+import { principalsQuery, storedFileIds, storedFilesQuery } from './shared-reads';
 
 const signal = new AbortController().signal;
 
@@ -16,14 +16,18 @@ describe('principalsQuery', () => {
   });
 });
 
-describe('storedFileIdsQuery', () => {
-  it("reads the stored files' ids under the shared key", async () => {
-    const listStorageResources = vi.fn(() =>
-      Promise.resolve({ resources: [{ id: 'skills/a.md' }, { id: 'notes/b.md' }] }),
-    );
-    const query = storedFileIdsQuery({ listStorageResources } as unknown as ApiClient);
-    expect(query.queryKey).toBe(storedFileIdsKey);
-    await expect(query.queryFn({ signal })).resolves.toEqual(['skills/a.md', 'notes/b.md']);
+describe('storedFilesQuery', () => {
+  it("reads the stored files' rows under the shared key, and their ids through the select", async () => {
+    const rows = [
+      { id: 'skills/a.md', owner: 'alice', shared_with: null, enabled: true },
+      { id: 'notes/b.md', owner: 'alice', shared_with: '*', enabled: true },
+    ];
+    const listStorageResources = vi.fn(() => Promise.resolve({ resources: rows }));
+    const query = storedFilesQuery({ listStorageResources } as unknown as ApiClient);
+    expect(query.queryKey).toBe(storedFilesKey);
+    const read = await query.queryFn({ signal });
+    expect(read).toEqual(rows);
+    expect(storedFileIds(read)).toEqual(['skills/a.md', 'notes/b.md']);
     expect(listStorageResources).toHaveBeenCalledWith(signal);
   });
 });

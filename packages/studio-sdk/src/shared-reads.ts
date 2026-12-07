@@ -3,9 +3,9 @@
  * options a TanStack query takes, so every feature fetches and caches it the same way. The
  * SDK holds no query client; a feature passes these to its own `useQuery`.
  */
-import type { ApiClient } from '@tai42/api-client';
+import type { ApiClient, StoredFileRow } from '@tai42/api-client';
 
-import { principalsKey, storedFileIdsKey } from './query-keys';
+import { principalsKey, storedFilesKey } from './query-keys';
 
 /** The deployment's principals (`GET /api/auth/principals`, an administrator's read). */
 export function principalsQuery(api: ApiClient) {
@@ -15,11 +15,15 @@ export function principalsQuery(api: ApiClient) {
   };
 }
 
-/** The ids of the caller's stored files (`GET /api/storage/resources`). */
-export function storedFileIdsQuery(api: ApiClient) {
+/** The caller's stored files (`GET /api/storage/resources`), each with its owner and sharing. */
+export function storedFilesQuery(api: ApiClient) {
   return {
-    queryKey: storedFileIdsKey,
-    queryFn: async ({ signal }: { readonly signal: AbortSignal }): Promise<string[]> =>
-      (await api.listStorageResources(signal)).resources.map((row) => row.id),
+    queryKey: storedFilesKey,
+    queryFn: async ({ signal }: { readonly signal: AbortSignal }): Promise<StoredFileRow[]> =>
+      (await api.listStorageResources(signal)).resources,
   };
 }
+
+/** The stored files' ids, a `select` over {@link storedFilesQuery}. */
+export const storedFileIds = (rows: readonly StoredFileRow[]): string[] =>
+  rows.map((row) => row.id);

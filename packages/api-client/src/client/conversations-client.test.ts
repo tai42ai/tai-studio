@@ -339,6 +339,14 @@ describe('conversation threads transport', () => {
     expect((await client.listConversationThreads('chat', undefined, 25)).truncated).toBe(true);
   });
 
+  it('adds force=true for the forced close of a busy session', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { removed: 1, route_name: 'chat', states_erased: 1, thread_id: 't' } }),
+    );
+    await client.deleteConversationThread('chat', 't', true);
+    expect(captured[0]?.url).toBe('/api/conversations/chat/thread?thread_id=t&force=true');
+  });
+
   it('encodes a route name that is not URL-safe', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({

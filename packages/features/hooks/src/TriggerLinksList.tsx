@@ -11,13 +11,14 @@
  * the collection `POST`, revoke on the templated `DELETE /api/hooks/trigger-links/{name}`.
  * A `read`-only grantee sees the list without controls that would 403 on submit.
  */
-import { apiRoutes } from '@tai42/api-client';
+import { apiRoutes, type TriggerLinkRecord } from '@tai42/api-client';
 import {
   Button,
   Card,
   EmptyState,
   errorMessage,
   ErrorState,
+  ownsRecord,
   ScrollRegion,
   Skeleton,
   Table,
@@ -27,11 +28,13 @@ import {
   TR,
   useApi,
   useCanWrite,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { CreateTriggerLinkDialog } from './CreateTriggerLinkDialog';
+import { HooksShareDialog } from './HooksShareDialog';
 import { triggerLinksListKey } from './keys';
 import { RevokeTriggerLinkDialog } from './RevokeTriggerLinkDialog';
 import { TriggerLinkRow } from './TriggerLinkRow';
@@ -55,6 +58,8 @@ export function TriggerLinksList(): ReactNode {
 
   const [creating, setCreating] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<TriggerLinkRecord | null>(null);
+  const { state } = useCapabilities();
 
   const query = useQuery({
     queryKey: triggerLinksListKey(),
@@ -92,6 +97,7 @@ export function TriggerLinksList(): ReactNode {
               <TH>Expiry</TH>
               <TH>Params</TH>
               <TH>Hash</TH>
+              <TH>Visibility</TH>
               <TH aria-label="Actions" />
             </TR>
           </THead>
@@ -101,6 +107,8 @@ export function TriggerLinksList(): ReactNode {
                 key={record.name}
                 record={record}
                 canRevoke={canRevoke}
+                owned={ownsRecord(state, record.owner)}
+                onShare={setSharing}
                 onRevoke={setPendingRevoke}
               />
             ))}
@@ -130,6 +138,16 @@ export function TriggerLinksList(): ReactNode {
         <CreateTriggerLinkDialog
           onClose={() => {
             setCreating(false);
+          }}
+        />
+      ) : null}
+      {sharing !== null ? (
+        <HooksShareDialog
+          kind="trigger_link"
+          name={sharing.name}
+          sharedWith={sharing.shared_with}
+          onClose={() => {
+            setSharing(null);
           }}
         />
       ) : null}

@@ -1,7 +1,10 @@
 /**
  * Scheduling page. Lists the backend's schedules (`listSchedules`, typed
  * `ScheduleListRow` rows) in a table — Name, Schedule, Status, Tool — with an add
- * dialog, a per-row delete-with-confirm flow, and a refresh action. A row carrying the
+ * dialog, a refresh action and, on a row the caller owns, "Share…" and a
+ * delete-with-confirm flow. The Status reads the schedule's `paused` as Active ·
+ * Paused beside its visibility and, while disabled, Disabled; pausing is the schedule
+ * tools' act, not this page's. A row carrying the
  * backend's last scheduling failure shows a warning `Error` badge whose tooltip names it. The server clock (`getServerDateTime`) is shown so
  * operators can reason about cron timing. A deep link's `schedule` marks that row, or
  * says above the table that no schedule has the name.
@@ -28,6 +31,8 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  OwnershipBadges,
+  ownsRecord,
   PageHeader,
   type PageProps,
   ScrollRegion,
@@ -41,12 +46,14 @@ import {
   Tooltip,
   TR,
   useApi,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
+import { ScheduleShareDialog } from './ScheduleShareDialog';
 
 /** Render an opaque JSON scalar as text; objects/arrays fall back to compact JSON. */
 function display(value: unknown): string {
@@ -170,10 +177,15 @@ function DeleteScheduleDialog({ name, onClose }: { name: string; onClose: () => 
 function ScheduleRow({
   item,
   highlighted,
+  owned,
+  onShare,
   onDelete,
 }: {
   readonly item: ScheduleListRow;
   readonly highlighted: boolean;
+  /** The caller owns the schedule: its share and delete are offered. */
+  readonly owned: boolean;
+  readonly onShare: (item: ScheduleListRow) => void;
   readonly onDelete: (name: string) => void;
 }): ReactNode {
   const rowRef = useRef<HTMLTableRowElement>(null);
@@ -189,22 +201,37 @@ function ScheduleRow({
       <TD className="tai-table-id">{item.name}</TD>
       <TD className="tai-mono">{scheduleSummary(item.cadence)}</TD>
       <TD>
-        <Badge variant={item.enabled ? 'success' : 'neutral'}>
-          {item.enabled ? 'Enabled' : 'Disabled'}
-        </Badge>
-        {item.error !== null ? <ScheduleErrorBadge error={item.error} /> : null}
+        <span className="tai-row">
+          <Badge variant={item.paused ? 'neutral' : 'success'}>
+            {item.paused ? 'Paused' : 'Active'}
+          </Badge>
+          <OwnershipBadges sharedWith={item.shared_with} enabled={item.enabled} />
+          {item.error !== null ? <ScheduleErrorBadge error={item.error} /> : null}
+        </span>
       </TD>
       <TD className="tai-mono">{item.tool}</TD>
       <TD>
-        <Button
-          variant="ghost"
-          aria-label={`Delete schedule ${item.name}`}
-          onClick={() => {
-            onDelete(item.name);
-          }}
-        >
-          Delete
-        </Button>
+        {owned ? (
+          <span className="tai-row">
+            <Button
+              aria-label={`Share schedule ${item.name}`}
+              onClick={() => {
+                onShare(item);
+              }}
+            >
+              Share…
+            </Button>
+            <Button
+              variant="ghost"
+              aria-label={`Delete schedule ${item.name}`}
+              onClick={() => {
+                onDelete(item.name);
+              }}
+            >
+              Delete
+            </Button>
+          </span>
+        ) : null}
       </TD>
     </TR>
   );
@@ -217,7 +244,9 @@ function ScheduleTable({
   readonly schedules: readonly ScheduleListRow[];
   readonly highlight: string | undefined;
 }): ReactNode {
+  const { state } = useCapabilities();
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<ScheduleListRow | null>(null);
 
   return (
     <Card>
@@ -238,12 +267,22 @@ function ScheduleTable({
                 key={item.name}
                 item={item}
                 highlighted={item.name === highlight}
+                owned={ownsRecord(state, item.owner)}
+                onShare={setSharing}
                 onDelete={setDeleting}
               />
             ))}
           </TBody>
         </Table>
       </ScrollRegion>
+      {sharing !== null ? (
+        <ScheduleShareDialog
+          schedule={sharing}
+          onClose={() => {
+            setSharing(null);
+          }}
+        />
+      ) : null}
       {deleting !== null ? (
         <DeleteScheduleDialog
           name={deleting}

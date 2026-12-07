@@ -2,7 +2,7 @@
  * TanStack Query keys for the Storage screen. Centralising the keys keeps each
  * query definition and its later invalidation referring to the same tuple.
  */
-import { storedFileIdsKey } from '@tai42/studio-sdk';
+import { storedFilesKey } from '@tai42/studio-sdk';
 
 import type { StorageDoor } from './use-storage-doors';
 
@@ -14,7 +14,7 @@ export const templateNamesKey = ['templates', 'names'] as const;
 
 /** The list key of a door. */
 export function listKey(door: StorageDoor): readonly string[] {
-  return door === 'storage' ? storedFileIdsKey : templateNamesKey;
+  return door === 'storage' ? storedFilesKey : templateNamesKey;
 }
 
 /** Key prefix of every object's detail. */

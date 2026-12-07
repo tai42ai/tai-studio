@@ -15,6 +15,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  ownsRecord,
   ScrollRegion,
   Skeleton,
   Table,
@@ -23,6 +24,7 @@ import {
   THead,
   TR,
   useApi,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -30,6 +32,7 @@ import { type ReactNode, useState } from 'react';
 import { DeleteHookDialog } from './DeleteHookDialog';
 import { EditHookDialog } from './EditHookDialog';
 import { HookRow } from './HookRow';
+import { HooksShareDialog } from './HooksShareDialog';
 import { hooksListKey } from './keys';
 import { TopicVerifiers } from './TopicVerifiers';
 
@@ -50,6 +53,8 @@ export function HooksList({
 
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingEdit, setPendingEdit] = useState<HookParams | null>(null);
+  const [sharing, setSharing] = useState<HookParams | null>(null);
+  const { state } = useCapabilities();
 
   const trimmedTopic = topic.trim();
   const query = useQuery({
@@ -90,6 +95,7 @@ export function HooksList({
               <TH>Runs as</TH>
               <TH>Trigger auth</TH>
               <TH>Gates</TH>
+              <TH>Visibility</TH>
               <TH aria-label="Actions" />
             </TR>
           </THead>
@@ -99,7 +105,9 @@ export function HooksList({
                 key={hook.name}
                 hook={hook}
                 door={topicDoor(doors, hook.topic)}
+                owned={ownsRecord(state, hook.owner)}
                 onEdit={setPendingEdit}
+                onShare={setSharing}
                 onDelete={setPendingDelete}
                 highlighted={hook.name === highlight}
               />
@@ -133,6 +141,16 @@ export function HooksList({
           name={pendingDelete}
           onClose={() => {
             setPendingDelete(null);
+          }}
+        />
+      ) : null}
+      {sharing !== null ? (
+        <HooksShareDialog
+          kind="hook"
+          name={sharing.name}
+          sharedWith={sharing.shared_with}
+          onClose={() => {
+            setSharing(null);
           }}
         />
       ) : null}

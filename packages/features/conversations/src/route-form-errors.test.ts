@@ -12,7 +12,7 @@ describe('requiredFieldErrors', () => {
   it('flags the blank required identity fields on a create', () => {
     const errors = requiredFieldErrors({ initial_mode: 'agent', runs_as: '' }, false);
     expect(errors.route_name).toBe('A route name is required.');
-    expect(errors.runs_as).toBe('An execution key is required.');
+    expect(errors.runs_as).toBe('a route needs a key to run as: set runs_as');
   });
 
   it('asks for no execution key where the form binds none (access control off)', () => {

@@ -51,6 +51,7 @@ import {
   routeToFormValue,
 } from './route-schema';
 import { RouteBindingFields } from './RouteBindingFields';
+import { sessionRefusalOf } from './session-target';
 import { useRoutePickers } from './use-route-pickers';
 
 export interface RouteFormDialogProps {
@@ -58,6 +59,23 @@ export interface RouteFormDialogProps {
   readonly initial?: ConversationRouteView;
   /** Called on Cancel, any close gesture, and after a successful save is acknowledged. */
   readonly onClose: () => void;
+}
+
+/**
+ * Where a save's refusal shows: the server's refusal of the picked session under the
+ * Session picker, any other under the form.
+ */
+function placeSaveRefusal(
+  error: unknown,
+  value: RouteFormValue,
+  errors: SchemaFormErrors | undefined,
+): { readonly errors: SchemaFormErrors | undefined; readonly general: string | null } {
+  if (error === null) return { errors, general: null };
+  const refusal = errorMessage(error);
+  const sessionRefusal = sessionRefusalOf(refusal, value.target);
+  return sessionRefusal === null
+    ? { errors, general: refusal }
+    : { errors: { ...errors, 'target.target_name': sessionRefusal }, general: null };
 }
 
 export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): ReactNode {
@@ -102,6 +120,8 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
     mutation.mutate(submitted);
   };
 
+  const placed = placeSaveRefusal(mutation.error, value, errors);
+
   const title =
     secret !== null ? 'Route saved' : editing ? `Edit route ${initial.route_name}` : 'Create route';
 
@@ -139,7 +159,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
           <RouteBindingFields
             value={value}
             onChange={setValue}
-            errors={errors}
+            errors={placed.errors}
             fixedRouteName={initial?.route_name}
             pickers={pickers}
           />
@@ -152,7 +172,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
             errors={errors}
             idPrefix="route-form"
           />
-          {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
+          {placed.general === null ? null : <ErrorState message={placed.general} />}
           <div className="tai-dialog-actions">
             <Button type="button" onClick={onClose} disabled={mutation.isPending}>
               Cancel
