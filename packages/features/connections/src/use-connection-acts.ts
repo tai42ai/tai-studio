@@ -1,9 +1,9 @@
 /**
  * The owner's acts on a listed connection — share with everyone, unshare, disconnect —
- * and who acts. Each act refreshes the connections the screen lists; a disconnect
- * drops its purged record's read, which the server no longer answers. Each act tells
- * its view's end how it ended from the act itself, so the end runs whatever became of
- * the dialog that started it.
+ * and who acts. A share and an unshare refresh the connection they changed; a disconnect
+ * refreshes the list and drops its purged record's read, which the server no longer
+ * answers. Each act tells its view's end how it ended from the act itself, so the end
+ * runs whatever became of the dialog that started it.
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
@@ -12,6 +12,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { connectionKey, CONNECTIONS_KEY } from './keys';
 import type { OAuthNotice } from './oauth';
+import { refreshConnection } from './refresh-connection';
 import type { Acting } from './services';
 
 /** Who acts in this session (see {@link Acting}). */
@@ -64,8 +65,7 @@ function useVisibilityAct(act: ShareAct, end: ActEnd<void>) {
     mutationFn: (id: string) =>
       act === 'share' ? api.shareConnection(id) : api.unshareConnection(id),
     onSuccess: (_record, id) => {
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
-      void queryClient.invalidateQueries({ queryKey: connectionKey(id) });
+      refreshConnection(queryClient, id);
       end.onDone();
     },
     onError: (error) => {

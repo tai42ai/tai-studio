@@ -45,7 +45,7 @@ export {
 
 export interface UseOAuthPopupOptions {
   /**
-   * Runs after a `success` outcome, after the connections are refreshed, with the
+   * Runs after a `success` outcome, after the connection is refreshed, with the
    * flow's answer; the caller shows what the person reads.
    */
   readonly onSuccess: (answer: FlowAnswer) => void;
@@ -279,7 +279,7 @@ export interface UseOAuthRedirectResumeResult {
 
 export interface UseOAuthRedirectResumeOptions {
   /**
-   * Runs after a `success` outcome, after the connections are refreshed, with the flow's
+   * Runs after a `success` outcome, after the connection is refreshed, with the flow's
    * answer and the act its redirect stash says it still owes (`null` for none).
    */
   readonly onSuccess: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
@@ -296,7 +296,7 @@ export interface UseOAuthRedirectResumeOptions {
  * Complete a redirect flow when the page loads with the callback page's forwarded
  * `code` + `state` on the URL: a popup-blocked flow returning to its stashed path, or a
  * sign-in no page of the Studio awaits, forwarded to the Connections screen. The authed exchange runs
- * here (this window holds the session token), the connections query is invalidated,
+ * here (this window holds the session token), the connection is refreshed,
  * and the forwarded parameters are stripped from the URL so a reload never re-fires a
  * single-use state. Runs at most once per mount; a page without the parameters is a
  * no-op, so every Connections mount can call it unconditionally.

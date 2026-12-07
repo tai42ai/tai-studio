@@ -12,8 +12,8 @@ import { useState } from 'react';
 
 import { outcomeLine } from './connect-outcome';
 import { type SubServiceChoice, SubServicesCard } from './connection-detail-cards';
-import { connectionKey, CONNECTIONS_KEY } from './keys';
 import { type OAuthNotice, useOAuthPopup } from './oauth';
+import { refreshConnection } from './refresh-connection';
 import type { ActEnd } from './use-connection-acts';
 
 /** The sub-services act's answer. */
@@ -44,7 +44,6 @@ export function ConnectionSubServices({
   const id = connection.connection_id;
   const oauth = useOAuthPopup({
     onSuccess: (answer) => {
-      void queryClient.invalidateQueries({ queryKey: connectionKey(id) });
       ends.connected(outcomeLine(answer, false));
     },
     onFailure: ends.notConnected,
@@ -54,8 +53,7 @@ export function ConnectionSubServices({
   const save = useMutation({
     mutationFn: (subServices: string[]) => api.setSubServices(id, subServices),
     onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: connectionKey(id) });
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
+      refreshConnection(queryClient, id);
       ends.subServices.onDone(result);
     },
     onError: (error) => {

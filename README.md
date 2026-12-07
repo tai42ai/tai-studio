@@ -89,8 +89,8 @@ lower ever imports something higher).
   HTTP API. One schema per endpoint; every response is validated and every
   drift or failure throws. It holds no server state of its own.
 - **`packages/features/*`** — one package per page surface (tools, agents,
-  presets, hooks, interactions, connectors, conversations,
-  notifications, settings, system, observability, scheduling, manifest,
+  presets, hooks, interactions, connections, conversations, members,
+  notifications, settings, states, system, observability, scheduling, manifest,
   marketplace, storage).
   Each exports its page component and imports only `@tai42/studio-sdk`,
   `@tai42/api-client`, and TanStack Query.

@@ -9,7 +9,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import type { FlowAnswer } from './connect-outcome';
 import { isPendingAct, type PendingAct } from './finish-flow';
-import { CONNECTIONS_KEY } from './keys';
+import { refreshConnection } from './refresh-connection';
 
 /** The FIXED postMessage discriminator the callback page sends. */
 export const OAUTH_MESSAGE_TYPE = 'tai:oauth:callback';
@@ -129,9 +129,9 @@ export function readCallback(data: unknown): OAuthCallbackMessage | null {
 }
 
 /**
- * Apply a settled `completeOAuth` result: a success refreshes the connections and
- * hands the flow's answer to `onSuccess`, whose caller says what the person reads, so
- * no notice is returned for it; every other result is the notice to surface. Shared by
+ * Apply a settled `completeOAuth` result: a success refreshes its connection and hands
+ * the flow's answer to `onSuccess`, whose caller says what the person reads, so no
+ * notice is returned for it; every other result is the notice to surface. Shared by
  * the popup and the redirect-resume paths so both settle a completion identically.
  */
 export function applyCompletion(
@@ -141,7 +141,7 @@ export function applyCompletion(
 ): OAuthNotice | null {
   switch (result.kind) {
     case 'success':
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
+      refreshConnection(queryClient, result.connection_id);
       onSuccess({
         connectionId: result.connection_id,
         askHeld: result.ask_held,

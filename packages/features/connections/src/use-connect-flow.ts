@@ -20,9 +20,9 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
-import { connectionKey, CONNECTIONS_KEY } from './keys';
 import { readConnectorRefusal } from './notice';
 import { type OAuthNotice, useOAuthPopup } from './oauth';
+import { refreshConnection } from './refresh-connection';
 
 /** What the flow connects: a new connection of a connector, or a reconnect of one of its records. */
 export type ConnectSubject =
@@ -98,8 +98,7 @@ export function useConnectFlow(
         : api.reconnect(subject.connection.connection_id, args),
     onSuccess: (result) => {
       if (isAuthorize(result)) return;
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
-      void queryClient.invalidateQueries({ queryKey: connectionKey(result.connection_id) });
+      refreshConnection(queryClient, result.connection_id);
       onConnected({
         connectionId: result.connection_id,
         askHeld: result.ask_held,

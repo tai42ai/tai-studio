@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
-import { CONNECTIONS_KEY } from './keys';
+import { refreshConnection } from './refresh-connection';
 
 /** The act a flow owes after its connection is made. */
 export interface PendingAct {
@@ -37,7 +37,7 @@ export function useFinishFlow(
   const share = useMutation({
     mutationFn: (answer: FlowAnswer) => api.shareConnection(answer.connectionId),
     onSuccess: (_record, answer) => {
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
+      refreshConnection(queryClient, answer.connectionId);
       onFinished(answer);
     },
     onError: (error) => {

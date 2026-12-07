@@ -470,21 +470,21 @@ takes a pattern per tab.
   selection held in the URL search. Tools and Presets, whose list panes are
   `ExplorerView`s; States; Storage; a Conversations route, its threads beside the
   open transcript.
-- **Catalog.** A directory of cards with search and filters. Connectors and the
-  Tools card view, through `ExplorerView`; the Marketplace Browse tab, a card grid
-  with facet filters and Load more.
+- **Catalog.** A directory of cards with search and filters. The Tools card view,
+  through `ExplorerView`; the Marketplace Browse tab, a card grid with facet
+  filters and Load more.
 - **Registry.** Tables or lists of records in cards. Create and the row actions
   open a dialog built on `Dialog` (`FormDialog` or the screen's own); edit opens
   one too or happens in place; a destructive action is confirmed before it runs.
-  Scheduling, Members, the Conversations routes and per-target configs, the
-  Marketplace Installed tab, and the Profiles, API keys and Roles tabs of
-  Settings.
+  Scheduling, Members, Connections (its services in a card grid above the records),
+  the Conversations routes and per-target configs, the Marketplace Installed tab,
+  and the Profiles, API keys and Roles tabs of Settings.
 - **Registry with inline create.** The records list first, then the create forms
   in cards on the page below them; edit, where a record has one, in a `Dialog`; a
   destructive action confirmed before it runs. Hooks, Served endpoints.
 - **Replaced detail.** A search param swaps the page or the tab for one item. The
-  Marketplace plugin page, a trace in the Dashboard Tracing tab, a state template
-  or a state's records.
+  Marketplace plugin page, a connection, a trace in the Dashboard Tracing tab, a
+  state template or a state's records.
 - **Run surface.** A list, then the run view in its place. Agents, whose list is
   an `ExplorerView`.
 - **Inbox.** Newest-first cards, the rest paged in by a button at the foot: Load

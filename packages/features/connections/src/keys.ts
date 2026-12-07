@@ -5,6 +5,13 @@
 export const CONNECTORS_KEY = ['connectors'] as const;
 export const CONNECTIONS_KEY = ['connections'] as const;
 
+/**
+ * The marketplace listings the screen offers to install. A key matches every key it
+ * begins, so this one sits outside {@link CONNECTIONS_KEY}: an act on a connection
+ * changes no listing.
+ */
+export const CONNECTABLE_LISTINGS_KEY = ['marketplace', 'connectable-listings'] as const;
+
 /** The key for a single connection's record. */
 export function connectionKey(id: string): readonly ['connection', string] {
   return ['connection', id];

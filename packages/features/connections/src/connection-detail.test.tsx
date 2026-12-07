@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import {
   connection,
   connectionsAnswer,
@@ -110,6 +111,7 @@ const noConsentLink = {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
 });
 
 describe('the connection detail', () => {
@@ -675,6 +677,114 @@ describe('the connection detail', () => {
       expect(screen.getAllByText('denied')).toHaveLength(1);
       await cancel(dialog);
       expect(screen.queryByText('denied')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('an act that changed the record it shows', () => {
+    /** A server whose conn-1 is expired until a sign-in completes. */
+    function expiredUntilSignedIn() {
+      let record = connection({ state: 'expired' });
+      return {
+        getConnection: vi.fn(() => Promise.resolve(record)),
+        completeOAuth: vi.fn(() => {
+          record = connection();
+          return Promise.resolve(signedIn('conn-1'));
+        }),
+      };
+    }
+
+    /** The URL a redirected sign-in returns on, its result forwarded to conn-1's detail. */
+    function returnToDetail(): void {
+      window.history.replaceState(
+        null,
+        '',
+        `/connections?connection=conn-1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+      );
+    }
+
+    async function expectConnectedRecord(): Promise<void> {
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText('Expired')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText('Connected', { selector: '.tai-badge' })).toBeInTheDocument();
+    }
+
+    it("shows the record a Reconnect's sign-in left, completed in its popup", async () => {
+      const popup = makeFakePopup();
+      const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      renderDetail({
+        ...expiredUntilSignedIn(),
+        reconnect: vi
+          .fn()
+          .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
+      });
+      expect(await screen.findByText('Expired')).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
+      const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
+      await waitFor(() => {
+        expect(opened).toHaveBeenCalledTimes(1);
+      });
+      postMessageFrom(popup, trustedCallback);
+      await expectConnectedRecord();
+    });
+
+    it('shows the record a sign-in left, completed on its return from a redirect', async () => {
+      const server = expiredUntilSignedIn();
+      const exchanged = deferred<undefined>();
+      returnToDetail();
+      renderDetail({
+        getConnection: server.getConnection,
+        completeOAuth: vi.fn(() => exchanged.promise.then(server.completeOAuth)),
+      });
+      expect(await screen.findByText('Expired')).toBeInTheDocument();
+      exchanged.resolve(undefined);
+      await expectConnectedRecord();
+    });
+
+    it("shows the record the sub-services' consent left, reading it once for the sign-in", async () => {
+      const popup = makeFakePopup();
+      const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+      const server = expiredUntilSignedIn();
+      renderDetail({ ...server, setSubServices: vi.fn().mockResolvedValue(consentLink) });
+      fireEvent.click(await screen.findByRole('button', { name: 'Save sub-services' }));
+      await waitFor(() => {
+        expect(opened).toHaveBeenCalledTimes(1);
+      });
+      await waitFor(() => {
+        expect(server.getConnection).toHaveBeenCalledTimes(2);
+      });
+      postMessageFrom(popup, trustedCallback);
+      await expectConnectedRecord();
+      expect(server.getConnection).toHaveBeenCalledTimes(3);
+    });
+
+    it('reads the record again after the share a sign-in owes', async () => {
+      const shared = deferred<undefined>();
+      const shareConnection = vi.fn().mockReturnValue(shared.promise);
+      const getConnection = vi.fn().mockResolvedValue(connection());
+      window.sessionStorage.setItem(
+        OAUTH_REDIRECT_STORAGE_KEY,
+        JSON.stringify({
+          path: '/connections?connection=conn-1',
+          pendingAct: { kind: 'share' },
+        }),
+      );
+      returnToDetail();
+      renderDetail({
+        getConnection,
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('conn-1')),
+        shareConnection,
+      });
+      await screen.findByRole('heading', { name: 'Acme Files' });
+      await waitFor(() => {
+        expect(shareConnection).toHaveBeenCalledWith('conn-1');
+      });
+      const before = getConnection.mock.calls.length;
+      shared.resolve(undefined);
+      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(getConnection).toHaveBeenCalledTimes(before + 1);
     });
   });
 

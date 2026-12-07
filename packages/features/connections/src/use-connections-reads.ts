@@ -23,7 +23,7 @@ import {
 import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { CONNECTABLE_LISTINGS_KEY, CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
 import { connectableListings } from './services';
 
 export type ReadState<T> =
@@ -83,7 +83,7 @@ function useAllListings(enabled: boolean) {
     readonly unknown[],
     number
   >({
-    queryKey: ['connections', 'listings'],
+    queryKey: CONNECTABLE_LISTINGS_KEY,
     queryFn: ({ pageParam, signal }) =>
       api.searchMarketplace({ page: pageParam, page_size: LISTINGS_PAGE_SIZE }, signal),
     initialPageParam: 1,
@@ -91,10 +91,12 @@ function useAllListings(enabled: boolean) {
       last.page * last.page_size < last.total ? last.page + 1 : undefined,
     enabled,
   });
-  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query;
+  const { data, hasNextPage, isFetchingNextPage, isError, fetchNextPage } = query;
+  // `data` is a trigger of its own: a page that answers before its fetching state is
+  // rendered changes nothing else here, and the walk would end on it.
   useEffect(() => {
     if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  }, [data, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
   return query;
 }
 
