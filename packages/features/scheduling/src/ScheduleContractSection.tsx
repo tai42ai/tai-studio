@@ -18,6 +18,8 @@ export interface ScheduleContractSectionProps {
   readonly keysQuery: ExecutionKeyQuery;
   /** How the dialog binds its key (`useExecutionKeyBinding()`). */
   readonly binding: ExecutionKeyBinding;
+  /** The save's refusal of the key, shown under the picker. */
+  readonly keyRefusal: string | null;
   readonly templatedTextTemplates: TemplatedTextCatalog;
 }
 
@@ -25,6 +27,7 @@ export function ScheduleContractSection({
   contract,
   keysQuery,
   binding,
+  keyRefusal,
   templatedTextTemplates,
 }: ScheduleContractSectionProps): ReactNode {
   return (
@@ -35,7 +38,7 @@ export function ScheduleContractSection({
         value={contract.executionKey}
         onValueChange={contract.setExecutionKey}
         recordKind="schedule"
-        error={contract.executionKeyError ?? undefined}
+        error={keyRefusal ?? undefined}
       />
       <ScheduleDoorContractFields
         contract={contract.contract}

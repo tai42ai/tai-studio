@@ -53,8 +53,8 @@ export class ApiUnauthorizedError extends ApiError {
 
 /** A duplicate answer / alias collision etc. (HTTP 409). */
 export class ApiConflictError extends ApiError {
-  constructor(message: string, body?: unknown) {
-    super(message, 409, undefined, undefined, body);
+  constructor(message: string, body?: unknown, code?: string) {
+    super(message, 409, code, undefined, body);
     this.name = 'ApiConflictError';
   }
 }
@@ -133,6 +133,13 @@ export const refusedFieldFromError = (error: unknown): string | null => {
 };
 
 /**
+ * The text of a refusal naming the `runs_as` member, the key a record runs as: an `ApiError`
+ * whose `field` is `runs_as` answers its message; any other error answers `null`.
+ */
+export const runsAsRefusalOf = (error: unknown): string | null =>
+  error instanceof ApiError && refusedFieldFromError(error) === 'runs_as' ? error.message : null;
+
+/**
  * The request members a validation refusal names: an `ApiError` whose body carries
  * `fields` answers the list, parsed (a malformed list throws). Any other error, or a body
  * without `fields`, answers `null`.
@@ -143,6 +150,15 @@ export const refusedFieldsFromError = (error: unknown): RefusedField[] | null =>
   if (typeof body !== 'object' || body === null || !('fields' in body)) return null;
   return z.array(refusedField).parse(body.fields);
 };
+
+const CLOSE_REFUSED = 'close_refused';
+
+/**
+ * A session close refused for a running turn or open work, which `force` passes: an
+ * `ApiError` with code `close_refused`.
+ */
+export const isCloseRefusal = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.code === CLOSE_REFUSED;
 
 const STORED_PRESET_UNREADABLE = 'stored-preset-unreadable';
 

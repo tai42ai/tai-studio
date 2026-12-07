@@ -73,6 +73,18 @@ describe('apiRequest', () => {
     await expect(apiRequest(config(fetchImpl), '/api/x', z.unknown())).rejects.toMatchObject({
       name: 'ApiConflictError',
       message: 'already answered elsewhere',
+      code: undefined,
+    });
+  });
+
+  it('captures the optional error `code` of a 409 onto ApiConflictError', async () => {
+    const body = { error: 'a turn is running; close with force to stop it', code: 'close_refused' };
+    const fetchImpl = vi.fn(async () => jsonResponse(body, 409));
+    await expect(apiRequest(config(fetchImpl), '/api/x', z.unknown())).rejects.toMatchObject({
+      name: 'ApiConflictError',
+      message: body.error,
+      code: 'close_refused',
+      body,
     });
   });
 

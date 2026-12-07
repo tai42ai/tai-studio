@@ -1,7 +1,7 @@
 /**
  * Register / edit form: builds a {@link HookParams} and posts it to
- * `api.registerHook` (the documented upsert edit path). `name`, `topic`, `tool`
- * and the execution key are required; the optional `condition`, the four
+ * `api.registerHook` (the documented upsert edit path). `name`, `topic` and `tool`
+ * are required, and the execution key is the server's to require; the optional `condition`, the four
  * door-contract jqs (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`) and the
  * subject default to unset. The `tool_kwargs` textarea is parsed with `JSON.parse` — a parse
  * failure (or a non-object result) is a LOUD inline field error that blocks submit,
@@ -13,9 +13,9 @@
  * via `onClose` on success. A register POST is an upsert: the form watches the full
  * hooks list and shows an inline replace notice the moment the typed name hits
  * another hook (never the one being edited). A failed request surfaces loudly and
- * inline in an `ErrorState`.
+ * inline: a refusal of the execution key under its picker, any other in an `ErrorState`.
  */
-import type { HookParams } from '@tai42/api-client';
+import { type HookParams, runsAsRefusalOf } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
@@ -62,9 +62,9 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     name: trimmedName === '',
     topic: fields.topic.trim() === '',
     tool: fields.tool.trim() === '',
-    executionKey: executionKey === '',
   };
   const unsatisfiable = fireGateUnsatisfiable(data.keysQuery, data.binding, executionKey ?? '');
+  const keyRefusal = runsAsRefusalOf(mutation.error);
   // A register POST is an upsert: warn when the typed name hits ANOTHER hook — never
   // the one being edited, whose own name saving back over is the point of the edit.
   const replacesExisting =
@@ -75,7 +75,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     fields.setSubmitted(true);
     fields.setKwargsError(null);
     fields.setSubjectError(null);
-    if (missing.name || missing.topic || missing.tool || missing.executionKey || unsatisfiable) {
+    if (missing.name || missing.topic || missing.tool || unsatisfiable) {
       return;
     }
     const result = buildHookParams({
@@ -112,6 +112,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
       <HookIdentityFields
         fields={fields}
         missing={missing}
+        keyRefusal={keyRefusal}
         replacesExisting={replacesExisting}
         trimmedName={trimmedName}
         keysQuery={data.keysQuery}
@@ -134,7 +135,9 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
         onChange={fields.setStateBinding}
         {...data.stateBinding}
       />
-      {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
+      {mutation.isError && keyRefusal === null ? (
+        <ErrorState message={errorMessage(mutation.error)} />
+      ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
         {editing ? (
           <Button type="button" onClick={() => onClose?.()} disabled={mutation.isPending}>

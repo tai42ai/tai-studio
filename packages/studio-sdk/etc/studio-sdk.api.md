@@ -2728,9 +2728,6 @@ export interface RunIdCellProps {
 export const RUNS_AS_LABEL = "Runs as";
 
 // @public
-export const RUNS_AS_REQUIRED = "A key to run as is required.";
-
-// @public
 export function runsAsDescription(kind: RunsAsRecordKind): string;
 
 // @public

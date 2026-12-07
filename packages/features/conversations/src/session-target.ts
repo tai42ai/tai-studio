@@ -5,8 +5,6 @@
  */
 import type { ConversationRouteView, SessionSummary } from '@tai42/api-client';
 
-import type { RouteFormValue } from './route-schema';
-
 const ENDED_STATES: ReadonlySet<SessionSummary['state']> = new Set([
   'closing',
   'closed',
@@ -48,10 +46,4 @@ export function sessionTargetView(
   const session = callerSessions.find((candidate) => candidate.id === route.target_name);
   if (session === undefined) return { kind: route.transferred_at === null ? 'removed' : 'another' };
   return { kind: 'own', label: sessionAgentLabel(session), closed: sessionHasEnded(session, now) };
-}
-
-/** A save's refusal that names the picked session (`session <id> is not yours`), shown under its picker; else `null`. */
-export function sessionRefusalOf(refusal: string, target: RouteFormValue['target']): string | null {
-  if (target?.target_kind !== 'session' || target.target_name === undefined) return null;
-  return refusal.startsWith(`session ${target.target_name} `) ? refusal : null;
 }

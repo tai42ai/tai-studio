@@ -81,8 +81,10 @@ export {
   ApiSchemaError,
   ApiSetupFailedError,
   ApiUnauthorizedError,
+  isCloseRefusal,
   refusedFieldFromError,
   refusedFieldsFromError,
+  runsAsRefusalOf,
 } from './errors';
 export type { FailedMcpEntry } from './failed-mcp-roster';
 export { failedMcpsFromReport } from './failed-mcp-roster';

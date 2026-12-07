@@ -145,7 +145,6 @@ export function useCreateTriggerLink(): CreateTriggerLinkForm {
 
   const topicMissing = topic.trim() === '';
   const boundKey = boundExecutionKey(executionKey, binding);
-  const executionKeyMissing = boundKey === '';
   const unsatisfiable = fireGateUnsatisfiable(keysQuery, binding, boundKey ?? '');
   const url = link !== null ? composeTriggerUrl(api.baseUrl, link.trigger_path) : null;
   // Held by identity so a re-render does not re-encode + re-write the QR's innerHTML.
@@ -156,7 +155,7 @@ export function useCreateTriggerLink(): CreateTriggerLinkForm {
     setSubmitted(true);
     setExpiryError(null);
     setKwargsError(null);
-    if (topicMissing || expiryChoice === undefined || executionKeyMissing || unsatisfiable) {
+    if (topicMissing || expiryChoice === undefined || unsatisfiable) {
       return;
     }
     const result = resolveCreateBody({

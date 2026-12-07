@@ -3,7 +3,7 @@
  * no React, so the branchy parts are unit-testable apart from the dialog.
  */
 import type { ScheduleCreate, StateBinding, TemplatedText } from '@tai42/api-client';
-import { buildSubject, errorMessage, RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
+import { buildSubject, errorMessage } from '@tai42/studio-sdk';
 
 export type ScheduleMode = 'interval' | 'crontab';
 
@@ -165,15 +165,13 @@ function doorContractBody(contract: ScheduleDoorContract): Partial<ScheduleBody>
  * fields split from the typed expression — and the schedule name. The optional subject is
  * either fully specified (target + kind + key) and sent as the top-level door field (the
  * fire's state context, never a tool argument), or omitted; a partial subject is a loud
- * validation failure. A bound key that is blank is refused loudly: with access control on, a
- * recurring schedule runs as the key it names, mirroring the server's own rule.
+ * validation failure. A bound key is sent as it stands, a blank one included: the server
+ * refuses a schedule with no key to run as.
  */
 export function buildScheduleBody(
   v: ScheduleBodyInput,
   parsedKwargs: Record<string, unknown>,
-):
-  | { ok: true; body: ScheduleBody }
-  | { ok: false; field: 'subject' | 'executionKey' | 'cron'; message: string } {
+): { ok: true; body: ScheduleBody } | { ok: false; field: 'subject' | 'cron'; message: string } {
   let cadence: NonNullable<ScheduleBody['cadence']>;
   if (v.mode === 'interval') {
     cadence = { kind: 'interval', every: v.intervalValue };
@@ -191,9 +189,6 @@ export function buildScheduleBody(
     return { ok: false, field: 'subject', message: subject.message };
   }
   const executionKey = v.executionKey?.trim();
-  if (executionKey === '') {
-    return { ok: false, field: 'executionKey', message: RUNS_AS_REQUIRED };
-  }
   return {
     ok: true,
     body: {

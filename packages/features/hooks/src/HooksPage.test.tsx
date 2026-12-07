@@ -7,7 +7,6 @@
  * choices and the server's typed bind refusals, and delete behind a confirm dialog.
  */
 import { ApiError } from '@tai42/api-client';
-import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -362,7 +361,6 @@ describe('HooksPage — register', () => {
     expect(await screen.findByText('A name is required.')).toBeInTheDocument();
     expect(screen.getByText('A topic is required.')).toBeInTheDocument();
     expect(screen.getByText('A tool is required.')).toBeInTheDocument();
-    expect(screen.getByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
     expect(registerHook).toHaveBeenCalledTimes(0);
   });
 });
@@ -472,7 +470,6 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     });
 
     await screen.findByRole('combobox', { name: 'Runs as' });
-    expect(screen.queryByText(RUNS_AS_REQUIRED)).not.toBeInTheDocument();
     expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
   });
 
@@ -500,7 +497,6 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     // The form blanks itself; it must not then paint the blank fields red.
     await waitFor(() => {
       expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
-      expect(screen.queryByText(RUNS_AS_REQUIRED)).not.toBeInTheDocument();
     });
   });
 
@@ -534,9 +530,14 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     expect(registerHook).not.toHaveBeenCalled();
   });
 
-  it('blocks submit when every field but the execution key is filled', async () => {
+  it("sends a register with every field but the execution key, and shows the server's refusal under the picker", async () => {
     const user = userEvent.setup({ delay: null });
-    const registerHook = vi.fn();
+    const refusal = 'a hook needs a key to run as: set runs_as';
+    const registerHook = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'runs_as' }),
+      );
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHookVerifiers: vi.fn().mockResolvedValue([]),
@@ -557,8 +558,14 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     await pickTool(user, 'notify');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
-    expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
-    expect(registerHook).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+    });
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+      expect.stringContaining(refusal) as string,
+    );
+    expect(screen.getAllByText(refusal)).toHaveLength(1);
   });
 
   it('keeps Register out of reach while the key list loads', async () => {

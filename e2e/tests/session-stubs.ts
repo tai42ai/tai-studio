@@ -159,13 +159,20 @@ export async function stubRead(
   );
 }
 
+/** A write's refusal: its status and its error body, the request member it names among it. */
+interface WriteRefusal {
+  readonly status: number;
+  readonly error: string;
+  readonly field?: string;
+}
+
 /** Answer every `method` request whose path `matches` with `answer`: a success body in the
- * envelope, or a refusal with its status. */
+ * envelope, or a refusal with its status and its body. */
 export async function serveWrite(
   page: Page,
   method: string,
   matches: (pathname: string) => boolean,
-  answer: { readonly data: unknown } | { readonly status: number; readonly error: string },
+  answer: { readonly data: unknown } | WriteRefusal,
 ): Promise<void> {
   await page.route(
     (url) => matches(url.pathname),
@@ -174,8 +181,12 @@ export async function serveWrite(
         await route.fallback();
         return;
       }
-      if ('data' in answer) await route.fulfill({ json: { data: answer.data } });
-      else await route.fulfill({ status: answer.status, json: { error: answer.error } });
+      if ('data' in answer) {
+        await route.fulfill({ json: { data: answer.data } });
+        return;
+      }
+      const { status, ...body } = answer;
+      await route.fulfill({ status, json: body });
     },
   );
 }

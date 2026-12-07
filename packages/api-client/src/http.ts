@@ -108,7 +108,7 @@ function retryAfterSeconds(header: string | null): number | undefined {
 
 /**
  * Throw the error a non-2xx response stands for: a 409 as `ApiConflictError` carrying the
- * parsed body, every other as `ApiError` with the server message/code and the named
+ * parsed body and its code, every other as `ApiError` with the server message/code and the named
  * `Retry-After` delay; a failure body that is not JSON throws `ApiError` with the status
  * text, and a recycle roll that does not match its schema throws `ApiSchemaError`.
  */
@@ -133,7 +133,7 @@ async function throwResponseError(
   const text = message ?? (response.statusText || 'request failed');
   // The parsed body rides the error so a caller can key a follow-up on its structured
   // fields (e.g. a reconcile refusal's `orphans`), never on the message prose.
-  if (response.status === 409) throw new ApiConflictError(text, payload);
+  if (response.status === 409) throw new ApiConflictError(text, payload, code);
   throw new ApiError(text, response.status, code, retryAfter, payload);
 }
 

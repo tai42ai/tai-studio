@@ -5,7 +5,6 @@
  * edit-dialog Cancel/close contract, and the honest "list unavailable" fallback.
  */
 import { ApiError } from '@tai42/api-client';
-import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -615,8 +614,10 @@ describe('RegisterHookForm — execution-key binding', () => {
     await pickTool(user, 'notify');
   }
 
-  function keyClient(listTokensPayload: StubApiClient['listTokensPayload']) {
-    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'greet' });
+  function keyClient(
+    listTokensPayload: StubApiClient['listTokensPayload'],
+    registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'greet' }),
+  ) {
     const client: StubApiClient = {
       listTokensPayload,
       listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'taken' })], total: 1 }),
@@ -720,16 +721,53 @@ describe('RegisterHookForm — execution-key binding', () => {
       expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
     });
 
-    it(`a key session over ${label} with the key left blank shows the field error`, async () => {
+    it(`a key session over ${label} with the key left blank sends it and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
-      const { client, registerHook } = keyClient(read());
+      const refusal = 'a hook needs a key to run as: set runs_as';
+      const { client, registerHook } = keyClient(
+        read(),
+        vi
+          .fn()
+          .mockRejectedValue(
+            new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'runs_as' }),
+          ),
+      );
       renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
 
       await fillIdentity(user);
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
 
-      expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
-      expect(registerHook).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(registerHook).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+      });
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+        expect.stringContaining(refusal) as string,
+      );
+      expect(screen.getAllByText(refusal)).toHaveLength(1);
+    });
+
+    it(`a key session over ${label} shows a refusal naming another member under the form`, async () => {
+      const user = userEvent.setup({ delay: null });
+      const refusal = 'tool_kwargs names an argument notify does not take';
+      const { client } = keyClient(
+        read(),
+        vi.fn().mockRejectedValue(
+          new ApiError(refusal, 400, undefined, undefined, {
+            error: refusal,
+            field: 'tool_kwargs',
+          }),
+        ),
+      );
+      renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
+
+      await fillIdentity(user);
+      await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
+
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
+        expect.stringContaining(refusal) as string,
+      );
     });
   }
 

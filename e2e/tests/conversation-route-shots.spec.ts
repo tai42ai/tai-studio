@@ -1073,6 +1073,26 @@ test.describe('route dialog pickers', () => {
     await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveCount(0);
   });
 
+  test("a key session that leaves the key blank sends it and reads the server's refusal under the picker", async ({
+    page,
+  }) => {
+    const refusal = 'a route needs a key to run as: set runs_as';
+    await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
+    await stubKeyList(page, { keys: [] });
+    await serveWrite(page, 'POST', isRouteWrite, { status: 400, error: refusal, field: 'runs_as' });
+    await page.goto('/conversations');
+
+    const dialog = await fillPickedRoute(page, 'blank-key-line');
+    const write = nextRequest(page, 'POST', isRouteWrite);
+    await dialog.getByRole('button', { name: 'Create route' }).click();
+
+    expect(bodyOf(await write).runs_as).toBe('');
+    await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+      new RegExp(refusal),
+    );
+    await expect(dialog.getByText(refusal)).toHaveCount(1);
+  });
+
   test('with access control off the dialog shows no key field and sends no runs_as', async ({
     page,
   }) => {

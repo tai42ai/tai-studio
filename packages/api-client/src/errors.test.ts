@@ -4,10 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
 import {
+  ApiConflictError,
   ApiError,
   holdersFromError,
+  isCloseRefusal,
   refusedFieldFromError,
   refusedFieldsFromError,
+  runsAsRefusalOf,
   storedPresetFaultFromError,
 } from './errors';
 
@@ -116,5 +119,47 @@ describe('refusedFieldsFromError', () => {
       fields: [{ loc: 'tools' }],
     });
     expect(() => refusedFieldsFromError(error)).toThrow(ZodError);
+  });
+});
+
+describe('isCloseRefusal', () => {
+  it('answers true for a refusal carrying the close_refused code', () => {
+    const text = 'a turn is running; close with force to stop it';
+    expect(
+      isCloseRefusal(
+        new ApiConflictError(text, { error: text, code: 'close_refused' }, 'close_refused'),
+      ),
+    ).toBe(true);
+  });
+
+  it('answers false for a 409 with no code, another code, or no ApiError', () => {
+    const inFlight = "conversation thread 'chat/+1' has a turn in flight; retry once it drains";
+    expect(isCloseRefusal(new ApiConflictError(inFlight, { error: inFlight }))).toBe(false);
+    expect(isCloseRefusal(new ApiError('held', 409, 'other'))).toBe(false);
+    expect(isCloseRefusal(new Error('close_refused'))).toBe(false);
+  });
+});
+
+describe('runsAsRefusalOf', () => {
+  const blank = 'a route needs a key to run as: set runs_as';
+
+  it('answers the text of a refusal naming the runs_as member', () => {
+    const refusal = new ApiError(blank, 400, undefined, undefined, {
+      error: blank,
+      field: 'runs_as',
+    });
+    expect(runsAsRefusalOf(refusal)).toBe(blank);
+  });
+
+  it('answers null for a refusal naming another member or none, and for no ApiError', () => {
+    const other = new ApiError('session s-1 is not yours', 400, undefined, undefined, {
+      error: 'session s-1 is not yours',
+      field: 'target_name',
+    });
+    expect(runsAsRefusalOf(other)).toBeNull();
+    expect(
+      runsAsRefusalOf(new ApiError(blank, 400, undefined, undefined, { error: blank })),
+    ).toBeNull();
+    expect(runsAsRefusalOf(null)).toBeNull();
   });
 });

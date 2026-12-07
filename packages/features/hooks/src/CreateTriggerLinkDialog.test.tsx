@@ -7,7 +7,6 @@
  * pass-role / token-free-evaluable refusals included — renders verbatim.
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
-import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -357,7 +356,8 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
     });
 
     await screen.findByRole('combobox', { name: 'Runs as' });
-    expect(screen.queryByText(RUNS_AS_REQUIRED)).not.toBeInTheDocument();
+    expect(screen.queryByText('A topic is required.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Choose an expiry.')).not.toBeInTheDocument();
   });
 
   it('blocks a non-object params value locally, never shipping it', async () => {

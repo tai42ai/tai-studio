@@ -6,7 +6,7 @@
  * the reset-on-open (a reopened confirm carries no stale error), and the leave-to-list
  * navigation on success.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -116,12 +116,14 @@ describe('ThreadActions — ordinary thread', () => {
     expect(screen.getByRole('button', { name: 'Delete thread' })).toBeInTheDocument();
   });
 
-  it("turns a busy session's 409 into its line over Close with force, which deletes with force", async () => {
+  it("turns a refused close's 409 into its line over Close with force, which deletes with force", async () => {
     const user = userEvent.setup();
-    const busy = 'the session has a turn running; close it with force';
+    const busy = 'a turn is running; close with force to stop it';
     const deleteConversationThread = vi
       .fn()
-      .mockRejectedValueOnce(new ApiError(busy, 409))
+      .mockRejectedValueOnce(
+        new ApiConflictError(busy, { error: busy, code: 'close_refused' }, 'close_refused'),
+      )
       .mockResolvedValueOnce({ removed: 3 });
     const { navigate } = renderActions(THREAD, { deleteConversationThread });
 
@@ -138,6 +140,24 @@ describe('ThreadActions — ordinary thread', () => {
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledWith('conversations', { route: ROUTE });
     });
+  });
+
+  it("shows a 409 that is no refused close as the delete's failure, with no Close with force", async () => {
+    const user = userEvent.setup();
+    const inFlight = `conversation thread '${THREAD}' has a turn in flight; retry once it drains`;
+    const deleteConversationThread = vi
+      .fn()
+      .mockRejectedValue(new ApiConflictError(inFlight, { error: inFlight }));
+    renderActions(THREAD, { deleteConversationThread });
+
+    await user.click(await screen.findByRole('button', { name: `Delete thread ${THREAD}` }));
+    await user.click(screen.getByRole('button', { name: 'Delete thread' }));
+
+    expect(await screen.findByText(inFlight, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(/forgets its transcript/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete thread' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close with force' })).toBeNull();
+    expect(deleteConversationThread).toHaveBeenCalledTimes(1);
   });
 
   it('reopens the confirm clean after a failed attempt (no stale error)', async () => {

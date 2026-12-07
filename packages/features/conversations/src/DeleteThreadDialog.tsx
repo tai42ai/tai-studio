@@ -1,10 +1,11 @@
 /**
  * The thread delete's confirm. Where the thread's address goes to a session the delete
- * is that session's close: the plain delete's `409` — a turn running or waiting, or
- * open work — becomes the confirm's line, verbatim, over "Close with force", which
- * deletes with `force`. A confirm opened on a `409` already answered starts at that line.
+ * is that session's close: the plain delete's refused close — a turn running or waiting,
+ * or open work, its `409` coded `close_refused` — becomes the confirm's line, verbatim,
+ * over "Close with force", which deletes with `force`. A confirm opened on a refused close
+ * already answered starts at that line.
  */
-import { ApiError } from '@tai42/api-client';
+import { type ApiError, isCloseRefusal } from '@tai42/api-client';
 import { ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -12,12 +13,7 @@ import { type ReactNode, useState } from 'react';
 const DELETE_LINE =
   'Delete this thread? This forgets its transcript and the agent’s memory of the conversation, so a later message on the same address starts fresh. It cannot be undone.';
 
-/** A plain delete's refusal the forced close may pass: its `409`. */
-export function isCloseRefusal(error: unknown): error is ApiError {
-  return error instanceof ApiError && error.status === 409;
-}
-
-/** The plain delete's `409`, which the confirm turns into the forced close. */
+/** The plain delete's refused close, which the confirm turns into the forced close. */
 function refusedForForce(error: unknown, force: boolean | undefined): error is ApiError {
   return force === false && isCloseRefusal(error);
 }
@@ -31,7 +27,7 @@ export function DeleteThreadDialog({
 }: {
   readonly route: string;
   readonly threadId: string;
-  /** The plain delete's `409` text where it has already been answered. */
+  /** The plain delete's refused-close text where it has already been answered. */
   readonly refusal?: string | null;
   readonly onDeleted: () => void;
   readonly onClose: () => void;

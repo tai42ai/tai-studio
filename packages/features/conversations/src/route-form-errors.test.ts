@@ -3,7 +3,6 @@
  * scoped to the selected variants, and the document-constraint errors with their field
  * display text (an optional text field left blank carrying none).
  */
-import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { describe, expect, it } from 'vitest';
 
 import { requiredFieldErrors, routeFormErrors } from './route-form-errors';
@@ -13,11 +12,12 @@ describe('requiredFieldErrors', () => {
   it('flags the blank required identity fields on a create', () => {
     const errors = requiredFieldErrors({ initial_mode: 'agent', runs_as: '' }, false);
     expect(errors.route_name).toBe('A route name is required.');
-    expect(errors.runs_as).toBe(RUNS_AS_REQUIRED);
   });
 
-  it('asks for no execution key where the form binds none (access control off)', () => {
-    expect(requiredFieldErrors({ initial_mode: 'agent' }, false).runs_as).toBeUndefined();
+  it("leaves a blank execution key to the server's refusal", () => {
+    expect(
+      requiredFieldErrors({ initial_mode: 'agent', runs_as: '' }, false).runs_as,
+    ).toBeUndefined();
   });
 
   it('rejects a non-slug route name with the field text', () => {

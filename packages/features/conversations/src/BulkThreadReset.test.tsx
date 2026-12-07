@@ -4,9 +4,10 @@
  * rows; the "Reset selected (N)" confirm names the count; and the fan-out over the
  * per-thread delete door surfaces EVERY result — the threads that reset cleanly
  * drop from the list, and a thread whose delete fails (a 409 with a turn in flight)
- * stays as a failed row with its reason and a Retry that forgets it on a later try.
+ * stays as a failed row with its reason and a Retry that forgets it on a later try; a
+ * refused close's 409 also offers Close with force.
  */
-import { ApiError, type ConversationThread } from '@tai42/api-client';
+import { ApiConflictError, ApiError, type ConversationThread } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -32,20 +33,35 @@ function threads(): ConversationThread[] {
   ];
 }
 
+const IN_FLIGHT = "conversation thread 'chat/+3' has a turn in flight; retry once it drains";
+
+/** The 409 of an intake still in flight: no code, so no forced close passes it. */
+const inFlight = (): ApiConflictError => new ApiConflictError(IN_FLIGHT, { error: IN_FLIGHT });
+
+const CLOSE_REFUSAL = 'a turn is running; close with force to stop it';
+
+/** The 409 of a refused session close: its `close_refused` code, which `force` passes. */
+const closeRefused = (): ApiConflictError =>
+  new ApiConflictError(
+    CLOSE_REFUSAL,
+    { error: CLOSE_REFUSAL, code: 'close_refused' },
+    'close_refused',
+  );
+
 /**
  * A server stand-in: the listing reads the live set, and a delete drops the thread
- * from it — except `chat/+3`, which holds a turn in flight and keeps rejecting
- * until `releaseInFlight` lets it through. So a refetch after a reset returns
- * exactly the threads that are still present.
+ * from it — except `chat/+3`, which keeps rejecting with `refusal` until `release`
+ * lets it through. So a refetch after a reset returns exactly the threads that are
+ * still present.
  */
-function server() {
+function server(refusal: () => ApiConflictError = inFlight) {
   const present = new Map(threads().map((thread) => [thread.thread_id, thread]));
   let released = false;
   const client: StubApiClient = {
     listConversationThreads: vi.fn(() => Promise.resolve(page([...present.values()]))),
     deleteConversationThread: vi.fn((_route: string, threadId: string, force?: boolean) => {
       if (threadId === 'chat/+3' && !released && force !== true) {
-        return Promise.reject(new ApiError('thread has a turn in flight', 409));
+        return Promise.reject(refusal());
       }
       present.delete(threadId);
       return Promise.resolve({
@@ -142,8 +158,9 @@ describe('ThreadList — multi-select bulk reset', () => {
     expect(result).toHaveAttribute('role', 'alert');
     expect(result).toHaveTextContent('2 threads reset.');
     expect(result).toHaveTextContent('1 thread could not be reset:');
-    expect(result).toHaveTextContent('Thread chat/+3: thread has a turn in flight');
+    expect(result).toHaveTextContent(`Thread chat/+3: ${IN_FLIGHT}`);
     expect(within(result).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(result).queryByRole('button', { name: /with force/ })).toBeNull();
 
     // The two that reset cleanly have left the list; the failed one stays.
     await waitFor(() => {
@@ -182,8 +199,8 @@ describe('ThreadList — multi-select bulk reset', () => {
     ).toBeNull();
   });
 
-  it("offers a 409's thread Close with force, its line verbatim, which deletes it with force", async () => {
-    const api = server();
+  it("offers a refused close's thread Close with force, its line verbatim, which deletes it with force", async () => {
+    const api = server(closeRefused);
     const user = userEvent.setup();
     renderList(api.client);
 
@@ -197,7 +214,7 @@ describe('ThreadList — multi-select bulk reset', () => {
       await within(result).findByRole('button', { name: 'Close thread chat/+3 with force' }),
     );
     const confirm = await screen.findByRole('dialog', { name: 'Delete thread' });
-    expect(within(confirm).getByText('thread has a turn in flight')).toBeInTheDocument();
+    expect(within(confirm).getByText(CLOSE_REFUSAL)).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Close with force' }));
 
     await waitFor(() => {
@@ -211,7 +228,7 @@ describe('ThreadList — multi-select bulk reset', () => {
     );
   });
 
-  it('offers no forced close on a failure that is no 409', async () => {
+  it('offers no forced close on a failure that is no refused close', async () => {
     const user = userEvent.setup();
     renderList(
       listClient({

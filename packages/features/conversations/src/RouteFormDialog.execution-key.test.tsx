@@ -1,10 +1,10 @@
 /**
  * The route dialog's execution key: a stored key the list does not hold and how it
  * compares with the session's own identity, the session's identity offered as a choice,
- * the account session that has nothing to pick, and the blank-key check.
+ * the account session that has nothing to pick, and the server's refusal of a blank key
+ * shown under the picker.
  */
 import { ApiError, type MeProjection } from '@tai42/api-client';
-import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -84,6 +84,17 @@ function renderDialog({
 }
 
 const keyBox = (): Promise<HTMLElement> => screen.findByRole('combobox', { name: 'Runs as' });
+
+const BLANK_KEY_REFUSAL = 'a route needs a key to run as: set runs_as';
+
+/** The server's refusal of a save with no key, naming the `runs_as` member. */
+const blankKeyRefused = () =>
+  vi.fn().mockRejectedValue(
+    new ApiError(BLANK_KEY_REFUSAL, 400, undefined, undefined, {
+      error: BLANK_KEY_REFUSAL,
+      field: 'runs_as',
+    }),
+  );
 
 async function expectTrigger(text: string): Promise<void> {
   const trigger = await keyBox();
@@ -262,9 +273,9 @@ describe("RouteFormDialog — the session's own identity", () => {
     ).not.toBeInTheDocument();
   });
 
-  it('reads the account note over an empty list, and a blank save shows no key line and sends nothing', async () => {
+  it("reads the account note over an empty list, and a blank save shows the server's refusal under it", async () => {
     const user = userEvent.setup({ delay: null });
-    const createOrReplaceConversationRoute = vi.fn();
+    const createOrReplaceConversationRoute = blankKeyRefused();
     renderDialog({
       keys: [],
       projection: accountSessionProjection(),
@@ -279,9 +290,16 @@ describe("RouteFormDialog — the session's own identity", () => {
     await fillAllButKey(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
-    expect(screen.getByText(/You are signed in as an account, not an api key/)).toBeInTheDocument();
-    expect(screen.queryByText(RUNS_AS_REQUIRED)).not.toBeInTheDocument();
-    expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
+        expect.objectContaining({ runs_as: '' }),
+      );
+    });
+    expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Runs as' })).toHaveAccessibleDescription(
+      expect.stringContaining(BLANK_KEY_REFUSAL) as string,
+    );
+    expect(screen.getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
   });
 
   it("reads the account lines for a route bound to the session's account, and the refusal on save", async () => {
@@ -329,9 +347,9 @@ describe("RouteFormDialog — the session's own identity", () => {
   });
 
   for (const keys of [[], 'forbidden'] as const) {
-    it(`shows the required line for a blank key over ${keys === 'forbidden' ? 'a refused' : 'an empty'} list`, async () => {
+    it(`sends a blank key over ${keys === 'forbidden' ? 'a refused' : 'an empty'} list and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
-      const createOrReplaceConversationRoute = vi.fn();
+      const createOrReplaceConversationRoute = blankKeyRefused();
       renderDialog({
         keys,
         projection: keySessionProjection(),
@@ -344,10 +362,16 @@ describe("RouteFormDialog — the session's own identity", () => {
       });
       await user.click(screen.getByRole('button', { name: 'Create route' }));
 
+      await waitFor(() => {
+        expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
+          expect.objectContaining({ runs_as: '' }),
+        );
+      });
+      expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
       expect(await keyBox()).toHaveAccessibleDescription(
-        expect.stringContaining(RUNS_AS_REQUIRED) as string,
+        expect.stringContaining(BLANK_KEY_REFUSAL) as string,
       );
-      expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
+      expect(screen.getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
     });
   }
 });

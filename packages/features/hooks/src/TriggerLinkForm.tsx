@@ -3,8 +3,9 @@
  * the "require an api key" toggle + the explicit expiry picker (no default) + an
  * optional per-link params JSON editor. Required fields nag on submit; an
  * unsatisfiable fire gate disables the mint. Every server failure surfaces loudly
- * inline.
+ * inline: a refusal of the key under its picker, any other under the form.
  */
+import { runsAsRefusalOf } from '@tai42/api-client';
 import {
   Button,
   Checkbox,
@@ -13,7 +14,6 @@ import {
   ExecutionKeyPicker,
   Field,
   RadioGroup,
-  RUNS_AS_REQUIRED,
   Spinner,
   Textarea,
   TextInput,
@@ -35,6 +35,7 @@ export interface TriggerLinkFormProps {
 }
 
 export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactNode {
+  const keyRefusal = runsAsRefusalOf(form.mutation.error);
   return (
     <form aria-label="Create trigger link" onSubmit={form.onSubmit} style={sectionStyle}>
       <Field
@@ -65,7 +66,7 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
         value={form.executionKey}
         onValueChange={form.setExecutionKey}
         recordKind="trigger link"
-        error={form.submitted && form.executionKey === '' ? RUNS_AS_REQUIRED : undefined}
+        error={keyRefusal ?? undefined}
       />
       <Checkbox
         label="Also require an api key"
@@ -116,7 +117,9 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
           }}
         />
       </Field>
-      {form.mutation.isError ? <ErrorState message={errorMessage(form.mutation.error)} /> : null}
+      {form.mutation.isError && keyRefusal === null ? (
+        <ErrorState message={errorMessage(form.mutation.error)} />
+      ) : null}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-3)' }}>
         <Button type="button" onClick={onClose} disabled={form.mutation.isPending}>
           Cancel

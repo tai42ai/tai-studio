@@ -2,7 +2,7 @@
  * The register form's required identity block: name (with the overwrite notice when
  * the typed name hits another hook), topic, the tool picker (searchable, labelled with
  * display names, flagging a stored tool the deployment no longer lists), the
- * execution-key picker, and the
+ * execution-key picker with the save's refusal of the key, and the
  * optional `tool_kwargs` JSON textarea. Required-field errors show only after a
  * submit attempt.
  */
@@ -11,7 +11,6 @@ import {
   ExecutionKeyPicker,
   type ExecutionKeyQuery,
   Field,
-  RUNS_AS_REQUIRED,
   Textarea,
   TextInput,
   type ToolListQuery,
@@ -27,8 +26,9 @@ export interface HookIdentityFieldsProps {
     readonly name: boolean;
     readonly topic: boolean;
     readonly tool: boolean;
-    readonly executionKey: boolean;
   };
+  /** The save's refusal of the execution key, shown under its picker. */
+  readonly keyRefusal: string | null;
   readonly replacesExisting: boolean;
   readonly trimmedName: string;
   /** The api-key list read the execution-key picker renders. */
@@ -49,6 +49,7 @@ export const TOOL_UNLISTED_LABEL = 'not registered';
 export function HookIdentityFields({
   fields,
   missing,
+  keyRefusal,
   replacesExisting,
   trimmedName,
   keysQuery,
@@ -101,7 +102,7 @@ export function HookIdentityFields({
         value={fields.executionKey}
         onValueChange={fields.setExecutionKey}
         recordKind="hook"
-        error={submitted && missing.executionKey ? RUNS_AS_REQUIRED : undefined}
+        error={keyRefusal ?? undefined}
       />
       <Field
         label="Tool kwargs (JSON)"

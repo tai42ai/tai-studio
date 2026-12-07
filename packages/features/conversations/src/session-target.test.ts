@@ -1,12 +1,7 @@
 /** Which sessions a route may target, how one reads, and how a row reads its session target. */
 import { describe, expect, it } from 'vitest';
 
-import {
-  sessionHasEnded,
-  sessionOptionLabel,
-  sessionRefusalOf,
-  sessionTargetView,
-} from './session-target';
+import { sessionHasEnded, sessionOptionLabel, sessionTargetView } from './session-target';
 import { makeSession } from './test-utils';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
@@ -67,25 +62,5 @@ describe('sessionTargetView', () => {
 
   it("reads a session the caller's sessions do not hold, on a route never transferred, as removed", () => {
     expect(sessionTargetView(route('ses-9'), [makeSession()], NOW)).toEqual({ kind: 'removed' });
-  });
-});
-
-describe('sessionRefusalOf', () => {
-  const target = { target_kind: 'session', target_name: 'ses-9' } as const;
-
-  it('takes the refusal that names the picked session', () => {
-    expect(sessionRefusalOf('session ses-9 is not yours', target)).toBe(
-      'session ses-9 is not yours',
-    );
-  });
-
-  it('leaves a refusal that names another thing, or a target that is no session', () => {
-    expect(sessionRefusalOf('route name taken', target)).toBeNull();
-    expect(
-      sessionRefusalOf('session ses-9 is not yours', {
-        target_kind: 'agent',
-        target_name: 'ses-9',
-      }),
-    ).toBeNull();
   });
 });

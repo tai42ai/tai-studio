@@ -10,8 +10,8 @@
  * Every failure is surfaced LOUDLY and never swallowed: a thread whose delete
  * rejects stays in the selection and shows as a failed row with its reason and a
  * Retry, so a partial failure is visible and recoverable thread by thread. A thread
- * whose delete answered a `409` also offers "Close with force…", the single delete's
- * confirm opened on that line. The threads that reset
+ * whose delete answered a refused close also offers "Close with force…", the single
+ * delete's confirm opened on that line. The threads that reset
  * cleanly drop from the selection and their cached reads are invalidated, so the
  * gone rows leave the list.
  *
@@ -19,11 +19,12 @@
  * count. Mounted whenever the reader may delete on this route; it renders nothing
  * until there is a selection to act on or a result to report.
  */
+import { isCloseRefusal } from '@tai42/api-client';
 import { Button, ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { DeleteThreadDialog, isCloseRefusal } from './DeleteThreadDialog';
+import { DeleteThreadDialog } from './DeleteThreadDialog';
 
 /** A thread whose reset did not go through, kept with the reason to show and retry. */
 interface ResetFailure {

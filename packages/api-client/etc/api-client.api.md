@@ -340,7 +340,7 @@ export interface ApiConfig {
 
 // @public
 export class ApiConflictError extends ApiError {
-    constructor(message: string, body?: unknown);
+    constructor(message: string, body?: unknown, code?: string);
 }
 
 // @public (undocumented)
@@ -11849,6 +11849,9 @@ export function isChannelRoute<R extends {
 }>;
 
 // @public
+export const isCloseRefusal: (error: unknown) => error is ApiError;
+
+// @public
 export function isFleetReportFailure(summary: FleetReportSummary | null): boolean;
 
 // @public
@@ -15321,6 +15324,9 @@ const runOutcome: z.ZodEnum<{
     parked: "parked";
     aborted: "aborted";
 }>;
+
+// @public
+export const runsAsRefusalOf: (error: unknown) => string | null;
 
 // @public (undocumented)
 const runsPage: z.ZodObject<{

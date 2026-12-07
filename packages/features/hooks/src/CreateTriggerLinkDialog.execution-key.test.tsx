@@ -5,7 +5,6 @@
  * keep the mint out of reach and surface loudly.
  */
 import { ApiError } from '@tai42/api-client';
-import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,6 +20,25 @@ import {
   renderWithProviders,
   type StubApiClient,
 } from './test-utils';
+
+const BLANK_KEY_REFUSAL = 'a trigger link needs a key to run as: set runs_as';
+
+/** The server's refusal of a mint with no key, naming the `runs_as` member. */
+const blankKeyRefused = () =>
+  vi.fn().mockRejectedValue(
+    new ApiError(BLANK_KEY_REFUSAL, 400, undefined, undefined, {
+      error: BLANK_KEY_REFUSAL,
+      field: 'runs_as',
+    }),
+  );
+
+/** The refusal shows once, under the picker. */
+function expectRefusalUnderPicker(): void {
+  expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+    expect.stringContaining(BLANK_KEY_REFUSAL) as string,
+  );
+  expect(screen.getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
+}
 
 function baseClient(
   createTriggerLink: NonNullable<StubApiClient['createTriggerLink']>,
@@ -50,9 +68,9 @@ describe('CreateTriggerLinkDialog — execution key', () => {
     ).toBeInTheDocument();
   });
 
-  it('blocks submit with a loud field error when no key is picked; never calls the API', async () => {
+  it("sends the mint with no key picked and shows the server's refusal under the picker", async () => {
     const user = userEvent.setup({ delay: null });
-    const createTriggerLink = vi.fn();
+    const createTriggerLink = blankKeyRefused();
     renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
@@ -62,8 +80,34 @@ describe('CreateTriggerLinkDialog — execution key', () => {
     await user.click(screen.getByRole('radio', { name: 'Permanent' }));
     await user.click(screen.getByRole('button', { name: 'Create link' }));
 
-    expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
-    expect(createTriggerLink).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(createTriggerLink).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+    });
+    expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+    expectRefusalUnderPicker();
+  });
+
+  it('shows a refusal naming another member under the form, not under the picker', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'tool_kwargs must be a JSON object';
+    const createTriggerLink = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'tool_kwargs' }),
+      );
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(createTriggerLink),
+    });
+
+    await user.type(screen.getByLabelText('Topic'), 'events.created');
+    await user.click(screen.getByRole('radio', { name: 'Permanent' }));
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
+      expect.stringContaining(refusal) as string,
+    );
   });
 
   it('disables the mint and says why when the deployment has no pickable key', async () => {
@@ -316,9 +360,9 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       expect(createTriggerLink.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
     });
 
-    it(`a key session over ${label} with the key left blank shows the field error`, async () => {
+    it(`a key session over ${label} with the key left blank sends it and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
-      const createTriggerLink = vi.fn();
+      const createTriggerLink = blankKeyRefused();
       renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
         projection: keySessionProjection(),
         client: baseClient(createTriggerLink, { listTokensPayload: read() }),
@@ -327,8 +371,11 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       await fillLink(user);
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Create link' }));
 
-      expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
-      expect(createTriggerLink).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(createTriggerLink).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+      });
+      expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+      expectRefusalUnderPicker();
     });
   }
 

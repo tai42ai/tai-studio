@@ -10,7 +10,8 @@
  * administrator's included — plus the session's own identity when it is an api key
  * the list does not hold. A stored key those keys do not hold is flagged with what the
  * server will make of it, compared with the session's identity. The server decides
- * authorization; the host form renders its refusal verbatim elsewhere.
+ * authorization; the host form shows the server's refusal of `runs_as` under the picker,
+ * verbatim.
  */
 import type { TokensPayload } from '@tai42/api-client';
 import { type ReactNode, useId } from 'react';
@@ -131,9 +132,6 @@ export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
 /** The field's label, as every form that binds a record's key reads it. */
 export const RUNS_AS_LABEL = 'Runs as';
 
-/** The field's required error, shown under it when a form is submitted with no key picked. */
-export const RUNS_AS_REQUIRED = 'A key to run as is required.';
-
 /** The line under the field: what the key is to the record. */
 export function runsAsDescription(kind: RunsAsRecordKind): string {
   return `The key this ${kind} fires as; one of your keys.`;
@@ -161,7 +159,7 @@ export interface ExecutionKeyPickerProps {
   readonly binding: ExecutionKeyBinding;
   readonly value: string;
   readonly onValueChange: (value: string) => void;
-  /** The host form's required-field error, shown under the control while a `Select` renders. */
+  /** The host form's refusal of the key, shown under the field whatever it renders. */
   readonly error?: string | undefined;
   /** The record the key is bound to, named in the line under the field. */
   readonly recordKind: RunsAsRecordKind;
@@ -306,7 +304,7 @@ export function ExecutionKeyPicker({
   if (binding.mode === 'unchecked') return null;
   if (binding.mode === 'checked' && query.isError && !isForbiddenError(query.error)) {
     return (
-      <Field label={RUNS_AS_LABEL} description={description} group>
+      <Field label={RUNS_AS_LABEL} description={description} error={error} group>
         <ErrorState
           message={errorMessage(query.error)}
           onRetry={() => {
@@ -326,7 +324,7 @@ export function ExecutionKeyPicker({
     <Field
       label={RUNS_AS_LABEL}
       description={description}
-      error={view.selectRenders ? error : undefined}
+      error={error}
       // Only the Select claims the field's control id; with nothing to hold no
       // labelable element renders, so `for` would dangle.
       group={!view.selectRenders}

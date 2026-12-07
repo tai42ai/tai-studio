@@ -14,7 +14,6 @@
 // timer-scheduled keystroke can outlive its test to leak into the next. No
 // assertion depends on typing cadence.
 import { type ApiClient, ApiError } from '@tai42/api-client';
-import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { deferred, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
@@ -617,8 +616,16 @@ describe('AddScheduleDialog — execution-key binding', () => {
     if (startJq) await user.type(within(dialog).getByRole('textbox', { name: 'Start' }), '.id');
   }
 
-  function keyClient(listTokensPayload: ApiClient['listTokensPayload']) {
-    const addSchedule = vi.fn().mockResolvedValue({});
+  const BLANK_KEY_REFUSAL = 'a schedule needs a key to run as: set runs_as';
+
+  /** A refusal of the save naming the request-body `member`. */
+  const refusalNaming = (text: string, member: string) =>
+    new ApiError(text, 400, undefined, undefined, { error: text, field: member });
+
+  function keyClient(
+    listTokensPayload: ApiClient['listTokensPayload'],
+    addSchedule = vi.fn().mockResolvedValue({}),
+  ) {
     const client = makeClient({
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       listTokensPayload,
@@ -708,10 +715,13 @@ describe('AddScheduleDialog — execution-key binding', () => {
     );
 
     it(
-      `a key session over ${label} with the key left blank shows the field error`,
+      `a key session over ${label} with the key left blank sends it and shows the server's refusal under the picker`,
       async () => {
         const user = userEvent.setup({ delay: null });
-        const { client, addSchedule } = keyClient(read());
+        const { client, addSchedule } = keyClient(
+          read(),
+          vi.fn().mockRejectedValue(refusalNaming(BLANK_KEY_REFUSAL, 'runs_as')),
+        );
         renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
           client,
           projection: keySessionProjection(),
@@ -724,12 +734,48 @@ describe('AddScheduleDialog — execution-key binding', () => {
         });
         await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-        expect(await within(dialog).findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
-        expect(addSchedule).not.toHaveBeenCalled();
+        await waitFor(() => {
+          expect(addSchedule).toHaveBeenCalledOnce();
+        });
+        expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ runs_as: '' });
+        expect(await within(dialog).findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+        expect(
+          within(dialog).getByRole('combobox', { name: 'Runs as' }),
+        ).toHaveAccessibleDescription(expect.stringContaining(BLANK_KEY_REFUSAL) as string);
+        expect(within(dialog).getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
       },
       SUBMIT_FLOW_TIMEOUT_MS,
     );
   }
+
+  it(
+    'shows a refusal naming another member under the form, not under the picker',
+    async () => {
+      const user = userEvent.setup({ delay: null });
+      const refusal = 'tool_kwargs names an argument run_report does not take';
+      const { client } = keyClient(
+        vi.fn().mockResolvedValue([]),
+        vi.fn().mockRejectedValue(refusalNaming(refusal, 'tool_kwargs')),
+      );
+      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        client,
+        projection: keySessionProjection(),
+      });
+
+      const dialog = await screen.findByRole('dialog');
+      await fillSchedule(user, dialog);
+      await waitFor(() => {
+        expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
+      });
+      await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+
+      expect(await within(dialog).findByText(refusal)).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Runs as' }),
+      ).not.toHaveAccessibleDescription(expect.stringContaining(refusal) as string);
+    },
+    SUBMIT_FLOW_TIMEOUT_MS,
+  );
 
   it('an account session over an empty key list reads the account note', async () => {
     const { client } = keyClient(vi.fn().mockResolvedValue([]));

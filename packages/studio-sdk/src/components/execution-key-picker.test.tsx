@@ -1,8 +1,8 @@
 /**
  * The execution-key picker driven with a stub query and a binding: what each binding
  * renders, the read states, the session's own identity offered as a choice, the
- * unlisted row with its comparison lines, and the Field error rule (the host's error
- * shows exactly while a `Select` renders).
+ * unlisted row with its comparison lines, the Field error rule (the host's error shows
+ * under the field whatever it renders).
  */
 import type { TokensPayload } from '@tai42/api-client';
 import { render, screen, within } from '@testing-library/react';
@@ -14,11 +14,10 @@ import {
   canHoldExecutionKey,
   ExecutionKeyPicker,
   type ExecutionKeyQuery,
-  RUNS_AS_REQUIRED,
   type RunsAsRecordKind,
 } from './execution-key-picker';
 
-const KEY_ERROR = RUNS_AS_REQUIRED;
+const KEY_ERROR = 'a route needs a key to run as: set runs_as';
 const FORBIDDEN_NOTE =
   'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.';
 const KEY_EMPTY_NOTE =
@@ -149,33 +148,32 @@ describe('ExecutionKeyPicker — binding', () => {
 });
 
 describe('ExecutionKeyPicker — read states (account session)', () => {
-  it('lists the pickable keys and shows the required-field error while the list is healthy', () => {
+  it('lists the pickable keys and shows the error while the list is healthy', () => {
     renderPicker(loaded([apiKey()]), ACCOUNT);
     expect(screen.getByRole('combobox', { name: /Runs as/ })).toBeInTheDocument();
     expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 
-  it('over an empty list: the account note, no own-identity option, no error', () => {
+  it('over an empty list: the account note, no own-identity option, and the error', () => {
     renderPicker(loaded([]), ACCOUNT);
     expect(screen.getByRole('status')).toHaveTextContent(ACCOUNT_EMPTY_NOTE);
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.queryByText(KEY_ERROR)).toBeNull();
+    expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 
-  it('a failed list shows the ErrorState with Retry and no error', () => {
+  it('a failed list shows the ErrorState with Retry, and the error', () => {
     renderPicker(failed(), ACCOUNT);
-    expect(screen.getByRole('alert')).toHaveTextContent('keys boom');
+    expect(screen.getByText('keys boom')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument();
-    expect(screen.queryByText(KEY_ERROR)).toBeNull();
+    expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 
-  it('a 403: the no-grant note, no Retry, no Select and no error', () => {
+  it('a 403: the no-grant note, no Retry, no Select, and the error', () => {
     renderPicker(forbidden(), ACCOUNT);
     expect(screen.getByRole('status')).toHaveTextContent(FORBIDDEN_NOTE);
-    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.queryByText(KEY_ERROR)).toBeNull();
+    expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 
   it('no own-identity option over a list', async () => {
@@ -223,7 +221,7 @@ describe('ExecutionKeyPicker — a key session’s own identity', () => {
     unmount();
     renderPicker(failed(), checked());
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('keys boom')).toBeInTheDocument();
   });
 });
 
@@ -242,9 +240,11 @@ describe('ExecutionKeyPicker — the Field error rule', () => {
   it.each([
     ['[]', loaded([])],
     ['a 403', forbidden()],
-  ])('an account session over %s shows no error', (_, q) => {
+  ])('an account session over %s shows the error in the field, beside its note', (_, q) => {
     renderPicker(q, ACCOUNT);
-    expect(screen.queryByText(KEY_ERROR)).toBeNull();
+    expect(screen.getByRole('group', { name: /Runs as/ })).toHaveAccessibleDescription(
+      expect.stringContaining(KEY_ERROR) as string,
+    );
   });
 
   it.each([
@@ -256,12 +256,12 @@ describe('ExecutionKeyPicker — the Field error rule', () => {
     expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 
-  it('the pending Select shows it; a 500 does not', () => {
+  it('the pending Select shows it, and so does a 500', () => {
     const { unmount } = renderPicker(pending(), checked());
     expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
     unmount();
     renderPicker(failed(), checked());
-    expect(screen.queryByText(KEY_ERROR)).toBeNull();
+    expect(screen.getByText(KEY_ERROR)).toBeInTheDocument();
   });
 });
 

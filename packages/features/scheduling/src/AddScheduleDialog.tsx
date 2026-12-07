@@ -15,7 +15,7 @@
  * cron builder; it is split into its five fields (a sixth leading seconds field is
  * dropped), and an expression of any other length is a field error.
  */
-import type { StateBinding } from '@tai42/api-client';
+import { runsAsRefusalOf, type StateBinding } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
@@ -82,11 +82,11 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
   });
 
   const validation = validateScheduleForm({ name, tool, mode, interval, cron });
+  const keyRefusal = runsAsRefusalOf(add.error);
 
   const handleSubmit = useCallback(() => {
     setSubmitted(true);
     setKwargsError(null);
-    contract.setExecutionKeyError(null);
     subject.setError(null);
 
     const kwargsResult = parseKwargs(kwargs);
@@ -114,9 +114,8 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
     );
     if (!built.ok) {
       // A cron expression of the wrong length is a field error caught above, so only the
-      // subject and the execution key reach here.
-      if (built.field === 'subject') subject.setError(built.message);
-      else if (built.field === 'executionKey') contract.setExecutionKeyError(built.message);
+      // subject reaches here.
+      subject.setError(built.message);
       return;
     }
     add.mutate(built.body);
@@ -185,12 +184,15 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
           contract={contract}
           keysQuery={keysQuery}
           binding={binding}
+          keyRefusal={keyRefusal}
           templatedTextTemplates={templatedTextTemplates}
         />
 
         <StateBindingSection value={stateBinding} onChange={setStateBinding} {...bindingProps} />
 
-        {add.isError ? <ErrorState message={errorMessage(add.error)} /> : null}
+        {add.isError && keyRefusal === null ? (
+          <ErrorState message={errorMessage(add.error)} />
+        ) : null}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
           <Button onClick={onClose}>Cancel</Button>

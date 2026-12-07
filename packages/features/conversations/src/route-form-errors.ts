@@ -2,14 +2,9 @@
  * The route form's in-form errors: the document's own constraints, each shown with its
  * field's display text, then the blank checks of the required text fields and the
  * overlap policy's cross-field rule. The form shows them inline and submits only when
- * none remain, so a value the server refuses is refused in-form first.
+ * none remain; the execution key is the server's to refuse.
  */
-import {
-  type JsonSchema,
-  RUNS_AS_REQUIRED,
-  type SchemaFormErrors,
-  validateAgainstSchema,
-} from '@tai42/studio-sdk';
+import { type JsonSchema, type SchemaFormErrors, validateAgainstSchema } from '@tai42/studio-sdk';
 
 import { REPLY_TEXT_MEMBERS, replyTextPath } from './route-reply-texts';
 import { isBlank, type RouteFormValue } from './route-schema';
@@ -99,11 +94,6 @@ function targetNameError(target: NonNullable<RouteFormValue['target']>): Record<
   return { 'target.target_name': TARGET_REQUIRED[target.target_kind] };
 }
 
-/** The execution-key blank check, where the form binds a key (access control on). */
-function executionKeyError(value: RouteFormValue): Record<string, string> {
-  return value.runs_as !== undefined && isBlank(value.runs_as) ? { runs_as: RUNS_AS_REQUIRED } : {};
-}
-
 /** The channel-door blank checks: a channel and an identity are required. */
 function deliveryErrors(delivery: NonNullable<RouteFormValue['delivery']>): Record<string, string> {
   if (delivery.door !== 'channel') return {};
@@ -142,7 +132,6 @@ export function requiredFieldErrors(value: RouteFormValue, editing: boolean): Sc
   return {
     ...routeNameError(value, editing),
     ...targetNameError(value.target ?? {}),
-    ...executionKeyError(value),
     ...deliveryErrors(value.delivery ?? {}),
     ...overlapError(value.overlap ?? {}),
   };

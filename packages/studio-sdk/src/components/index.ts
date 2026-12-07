@@ -46,7 +46,6 @@ export {
   canHoldExecutionKey,
   ExecutionKeyPicker,
   RUNS_AS_LABEL,
-  RUNS_AS_REQUIRED,
   runsAsDescription,
 } from './execution-key-picker';
 export type {

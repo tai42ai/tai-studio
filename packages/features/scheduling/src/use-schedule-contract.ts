@@ -1,7 +1,6 @@
 /**
  * The add-schedule dialog's door-contract state: the execution key a
- * contract-bearing fire runs as, its inline required-key error, and the four
- * door-contract jqs. Kept in one hook so the dialog body stays small; the pure
+ * contract-bearing fire runs as and the four door-contract jqs. Kept in one hook so the dialog body stays small; the pure
  * `ScheduleDoorContract` it exposes feeds `buildScheduleBody`.
  */
 import type { TemplatedText } from '@tai42/api-client';
@@ -12,8 +11,6 @@ import type { ScheduleDoorContract } from './schedule-form';
 export interface ScheduleContractState {
   readonly executionKey: string;
   readonly setExecutionKey: (value: string) => void;
-  readonly executionKeyError: string | null;
-  readonly setExecutionKeyError: (value: string | null) => void;
   readonly startExpr: TemplatedText | null;
   readonly setStartExpr: (value: TemplatedText | null) => void;
   readonly cancelExpr: TemplatedText | null;
@@ -28,7 +25,6 @@ export interface ScheduleContractState {
 
 export function useScheduleContract(): ScheduleContractState {
   const [executionKey, setExecutionKey] = useState('');
-  const [executionKeyError, setExecutionKeyError] = useState<string | null>(null);
   const [startExpr, setStartExpr] = useState<TemplatedText | null>(null);
   const [cancelExpr, setCancelExpr] = useState<TemplatedText | null>(null);
   const [resumeExpr, setResumeExpr] = useState<TemplatedText | null>(null);
@@ -37,8 +33,6 @@ export function useScheduleContract(): ScheduleContractState {
   return {
     executionKey,
     setExecutionKey,
-    executionKeyError,
-    setExecutionKeyError,
     startExpr,
     setStartExpr,
     cancelExpr,

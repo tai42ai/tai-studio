@@ -188,6 +188,27 @@ test.describe('the execution key a session can bind', () => {
     expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 
+  test("a key session that leaves the key blank sends it and reads the server's refusal under the picker", async ({
+    page,
+  }) => {
+    const refusal = 'a schedule needs a key to run as: set runs_as';
+    await seedCredential(page);
+    await stubSession(page, keySession);
+    await stubKeyList(page, { keys: [] });
+    await serveWrite(page, 'POST', isSchedules, { status: 400, error: refusal, field: 'runs_as' });
+    await page.goto('/scheduling');
+
+    const dialog = await openScheduleFields(page, `e2e-blank-${String(Date.now())}`);
+    const write = nextRequest(page, 'POST', isSchedules);
+    await dialog.getByRole('button', { name: 'Create schedule' }).click();
+
+    expect(bodyOf(await write).runs_as).toBe('');
+    await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+      new RegExp(refusal),
+    );
+    await expect(dialog.getByText(refusal)).toHaveCount(1);
+  });
+
   test('an account session over an empty key list reads the note', async ({ page }) => {
     await seedCredential(page);
     await stubSession(page, accountSession);

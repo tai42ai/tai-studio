@@ -13,7 +13,6 @@ import {
   channelsListKey,
   ExpressionFieldContext,
   type ExpressionFieldProps,
-  RUNS_AS_REQUIRED,
 } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import type { QueryClient } from '@tanstack/react-query';
@@ -456,10 +455,29 @@ describe('RouteFormDialog — create', () => {
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     expect(await screen.findByText('A route name is required.')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
-      expect.stringContaining(RUNS_AS_REQUIRED) as string,
-    );
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
+  });
+
+  it('shows a refusal naming a member with no picker of its own under the form', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'callback_url must not name a private host';
+    const createOrReplaceConversationRoute = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'callback_url' }),
+      );
+    renderDialog({ client: { createOrReplaceConversationRoute } });
+
+    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
+    await pickTarget(user, 'Agent', 'assistant');
+    await pickChannelDoor(user, 'whatsapp', '+15550000000');
+    await pickKey(user);
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
+      expect.stringContaining(refusal) as string,
+    );
   });
 
   it('names the blank picked fields of a channel route', async () => {

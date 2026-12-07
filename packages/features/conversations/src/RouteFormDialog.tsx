@@ -12,7 +12,8 @@
  * contract's published `ConversationRouteCreate` document (see `route-schema`), so the
  * document's constraints are refused in-form with each field's own text. What only the server checks (the residual callback-URL
  * rule, the overlap rule, the attach-check refusals a target's bind validator raises)
- * surfaces via `ErrorState`. A tool target alone carries the five door-contract jq fields
+ * surfaces via `ErrorState`; a refusal naming the execution key or the target shows under
+ * its picker. A tool target alone carries the five door-contract jq fields
  * (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`/`reply_expr`), each a templated
  * text with `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the
  * visual jq editor for its inline source.
@@ -24,7 +25,7 @@
  * `channel` write carries no secret and closes straight away. Submit/error house
  * style follows the hooks `RegisterHookForm`.
  */
-import type { ConversationRouteView } from '@tai42/api-client';
+import { type ConversationRouteView, refusedFieldFromError } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
@@ -51,7 +52,6 @@ import {
   routeToFormValue,
 } from './route-schema';
 import { RouteBindingFields } from './RouteBindingFields';
-import { sessionRefusalOf } from './session-target';
 import { useRoutePickers } from './use-route-pickers';
 
 export interface RouteFormDialogProps {
@@ -61,21 +61,27 @@ export interface RouteFormDialogProps {
   readonly onClose: () => void;
 }
 
+/** The form field of each request-body member a picker shows a refusal under. */
+const MEMBER_FIELDS: Readonly<Record<string, string>> = {
+  runs_as: 'runs_as',
+  target_name: 'target.target_name',
+};
+
 /**
- * Where a save's refusal shows: the server's refusal of the picked session under the
- * Session picker, any other under the form.
+ * Where a save's refusal shows: under the picker of the request-body member it names,
+ * any other under the form.
  */
 function placeSaveRefusal(
   error: unknown,
-  value: RouteFormValue,
   errors: SchemaFormErrors | undefined,
 ): { readonly errors: SchemaFormErrors | undefined; readonly general: string | null } {
   if (error === null) return { errors, general: null };
-  const refusal = errorMessage(error);
-  const sessionRefusal = sessionRefusalOf(refusal, value.target);
-  return sessionRefusal === null
-    ? { errors, general: refusal }
-    : { errors: { ...errors, 'target.target_name': sessionRefusal }, general: null };
+  const member = refusedFieldFromError(error);
+  const field =
+    member !== null && Object.hasOwn(MEMBER_FIELDS, member) ? MEMBER_FIELDS[member] : undefined;
+  return field === undefined
+    ? { errors, general: errorMessage(error) }
+    : { errors: { ...errors, [field]: errorMessage(error) }, general: null };
 }
 
 export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): ReactNode {
@@ -120,7 +126,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
     mutation.mutate(submitted);
   };
 
-  const placed = placeSaveRefusal(mutation.error, value, errors);
+  const placed = placeSaveRefusal(mutation.error, errors);
 
   const title =
     secret !== null ? 'Route saved' : editing ? `Edit route ${initial.route_name}` : 'Create route';
