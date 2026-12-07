@@ -81,8 +81,9 @@ describe('CreateTriggerLinkDialog — execution key', () => {
     await user.click(screen.getByRole('button', { name: 'Create link' }));
 
     await waitFor(() => {
-      expect(createTriggerLink).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+      expect(createTriggerLink).toHaveBeenCalledOnce();
     });
+    expect(createTriggerLink.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
     expectRefusalUnderPicker();
   });
@@ -360,7 +361,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       expect(createTriggerLink.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
     });
 
-    it(`a key session over ${label} with the key left blank sends it and shows the server's refusal under the picker`, async () => {
+    it(`a key session over ${label} with the key left blank sends no key and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
       const createTriggerLink = blankKeyRefused();
       renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
@@ -372,8 +373,9 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Create link' }));
 
       await waitFor(() => {
-        expect(createTriggerLink).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+        expect(createTriggerLink).toHaveBeenCalledOnce();
       });
+      expect(createTriggerLink.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
       expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
       expectRefusalUnderPicker();
     });

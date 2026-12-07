@@ -177,7 +177,7 @@ test.describe('the execution key a session can bind', () => {
     expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
   });
 
-  test("a key session that leaves the key blank sends it and reads the server's refusal under the picker", async ({
+  test("a key session that leaves the key blank sends no key and reads the server's refusal under the picker", async ({
     page,
   }) => {
     const refusal = 'a hook needs a key to run as: set runs_as';
@@ -192,7 +192,7 @@ test.describe('the execution key a session can bind', () => {
     const write = nextRequest(page, 'POST', isHooks);
     await form.getByRole('button', { name: 'Register' }).click();
 
-    expect(bodyOf(await write).runs_as).toBe('');
+    expect(bodyOf(await write)).not.toHaveProperty('runs_as');
     await expect(form.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
       new RegExp(refusal),
     );

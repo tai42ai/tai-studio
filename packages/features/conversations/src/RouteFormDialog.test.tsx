@@ -213,6 +213,20 @@ describe('RouteFormDialog — create', () => {
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
   });
 
+  it('drops the blank-name error once the target kind changes after the submit', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderDialog({ client: { createOrReplaceConversationRoute: vi.fn() } });
+
+    await pickOption(user, 'Target kind', 'Agent');
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+    expect(await screen.findByText('An agent name is required.')).toBeInTheDocument();
+
+    await pickOption(user, 'Target kind', 'Tool');
+    const tool = await screen.findByRole('combobox', { name: 'Tool' });
+    expect(screen.queryByText('An agent name is required.')).not.toBeInTheDocument();
+    expect(tool).not.toHaveAttribute('aria-invalid');
+  });
+
   it('sends no program once the target is switched from a tool to an agent', async () => {
     const user = userEvent.setup({ delay: null });
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({

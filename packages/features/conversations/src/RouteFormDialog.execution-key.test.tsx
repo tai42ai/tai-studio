@@ -291,10 +291,9 @@ describe("RouteFormDialog — the session's own identity", () => {
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     await waitFor(() => {
-      expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ runs_as: '' }),
-      );
+      expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
     });
+    expect(createOrReplaceConversationRoute.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Runs as' })).toHaveAccessibleDescription(
       expect.stringContaining(BLANK_KEY_REFUSAL) as string,
@@ -347,7 +346,7 @@ describe("RouteFormDialog — the session's own identity", () => {
   });
 
   for (const keys of [[], 'forbidden'] as const) {
-    it(`sends a blank key over ${keys === 'forbidden' ? 'a refused' : 'an empty'} list and shows the server's refusal under the picker`, async () => {
+    it(`sends no key for an empty picker over ${keys === 'forbidden' ? 'a refused' : 'an empty'} list and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
       const createOrReplaceConversationRoute = blankKeyRefused();
       renderDialog({
@@ -363,10 +362,9 @@ describe("RouteFormDialog — the session's own identity", () => {
       await user.click(screen.getByRole('button', { name: 'Create route' }));
 
       await waitFor(() => {
-        expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-          expect.objectContaining({ runs_as: '' }),
-        );
+        expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
       });
+      expect(createOrReplaceConversationRoute.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
       expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
       expect(await keyBox()).toHaveAccessibleDescription(
         expect.stringContaining(BLANK_KEY_REFUSAL) as string,

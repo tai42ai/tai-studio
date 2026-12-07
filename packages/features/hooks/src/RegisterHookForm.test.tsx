@@ -721,7 +721,7 @@ describe('RegisterHookForm — execution-key binding', () => {
       expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
     });
 
-    it(`a key session over ${label} with the key left blank sends it and shows the server's refusal under the picker`, async () => {
+    it(`a key session over ${label} with the key left blank sends no key and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
       const refusal = 'a hook needs a key to run as: set runs_as';
       const { client, registerHook } = keyClient(
@@ -738,8 +738,9 @@ describe('RegisterHookForm — execution-key binding', () => {
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
 
       await waitFor(() => {
-        expect(registerHook).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+        expect(registerHook).toHaveBeenCalledOnce();
       });
+      expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
       expect(await screen.findByText(refusal)).toBeInTheDocument();
       expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
         expect.stringContaining(refusal) as string,

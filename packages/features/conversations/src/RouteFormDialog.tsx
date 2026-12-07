@@ -13,7 +13,7 @@
  * document's constraints are refused in-form with each field's own text. What only the server checks (the residual callback-URL
  * rule, the overlap rule, the attach-check refusals a target's bind validator raises)
  * surfaces via `ErrorState`; a refusal naming the execution key or the target shows under
- * its picker. A tool target alone carries the five door-contract jq fields
+ * its picker while that picker is on screen. A tool target alone carries the five door-contract jq fields
  * (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`/`reply_expr`), each a templated
  * text with `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the
  * visual jq editor for its inline source.
@@ -49,6 +49,7 @@ import {
   routeFormSchema,
   type RouteFormValue,
   routeSettingsSchema,
+  type RouteTargetKind,
   routeToFormValue,
 } from './route-schema';
 import { RouteBindingFields } from './RouteBindingFields';
@@ -61,27 +62,37 @@ export interface RouteFormDialogProps {
   readonly onClose: () => void;
 }
 
+/** The form field of the target picker; which picker it is follows the target kind. */
+const TARGET_NAME_FIELD = 'target.target_name';
+
 /** The form field of each request-body member a picker shows a refusal under. */
 const MEMBER_FIELDS: Readonly<Record<string, string>> = {
   runs_as: 'runs_as',
-  target_name: 'target.target_name',
+  target_name: TARGET_NAME_FIELD,
 };
 
 /**
- * Where a save's refusal shows: under the picker of the request-body member it names,
- * any other under the form.
+ * What the form shows of a submit's errors and its save's refusal: each under its field while
+ * that field's control is on screen. A refusal naming no member, or one whose control is off
+ * screen, shows under the form; a field error whose control is off screen is not shown, since
+ * the next submit checks the value as it then stands.
  */
 function placeSaveRefusal(
   error: unknown,
   errors: SchemaFormErrors | undefined,
+  onScreen: (field: string) => boolean,
 ): { readonly errors: SchemaFormErrors | undefined; readonly general: string | null } {
-  if (error === null) return { errors, general: null };
+  const shown =
+    errors === undefined
+      ? undefined
+      : Object.fromEntries(Object.entries(errors).filter(([field]) => onScreen(field)));
+  if (error === null) return { errors: shown, general: null };
   const member = refusedFieldFromError(error);
   const field =
     member !== null && Object.hasOwn(MEMBER_FIELDS, member) ? MEMBER_FIELDS[member] : undefined;
-  return field === undefined
-    ? { errors, general: errorMessage(error) }
-    : { errors: { ...errors, [field]: errorMessage(error) }, general: null };
+  return field === undefined || !onScreen(field)
+    ? { errors: shown, general: errorMessage(error) }
+    : { errors: { ...shown, [field]: errorMessage(error) }, general: null };
 }
 
 export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): ReactNode {
@@ -97,6 +108,8 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
   const targetKind = value.target?.target_kind;
   const settingsSchema = useMemo(() => routeSettingsSchema(targetKind), [targetKind]);
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  // The target kind the last submit carried: its errors about the target name are that kind's.
+  const [submittedKind, setSubmittedKind] = useState<RouteTargetKind | undefined>(undefined);
   // The api-door secret, held only here after a successful write (shown once).
   const [secret, setSecret] = useState<string | null>(null);
 
@@ -122,11 +135,16 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
     };
     const found: SchemaFormErrors = routeFormErrors(schema, submitted, editing);
     setErrors(found);
+    setSubmittedKind(submitted.target?.target_kind);
     if (Object.keys(found).length > 0) return;
     mutation.mutate(submitted);
   };
 
-  const placed = placeSaveRefusal(mutation.error, errors);
+  const placed = placeSaveRefusal(
+    mutation.error,
+    errors,
+    (field) => field !== TARGET_NAME_FIELD || targetKind === submittedKind,
+  );
 
   const title =
     secret !== null ? 'Route saved' : editing ? `Edit route ${initial.route_name}` : 'Create route';

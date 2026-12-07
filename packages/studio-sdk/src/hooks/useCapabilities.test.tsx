@@ -544,9 +544,13 @@ describe('boundExecutionKey', () => {
     expect(boundExecutionKey('svc', unchecked)).toBeUndefined();
   });
 
-  it('returns the value, blank included, under pending and checked', () => {
-    expect(boundExecutionKey('', { mode: 'pending' })).toBe('');
-    expect(boundExecutionKey('', checked)).toBe('');
+  it('sends no key for an empty picker under pending and checked', () => {
+    expect(boundExecutionKey('', { mode: 'pending' })).toBeUndefined();
+    expect(boundExecutionKey('', checked)).toBeUndefined();
+  });
+
+  it('sends the picked key under pending and checked', () => {
+    expect(boundExecutionKey('svc', { mode: 'pending' })).toBe('svc');
     expect(boundExecutionKey('svc', checked)).toBe('svc');
   });
 });

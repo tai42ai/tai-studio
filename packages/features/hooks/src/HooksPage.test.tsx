@@ -559,8 +559,9 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() => {
-      expect(registerHook).toHaveBeenCalledWith(expect.objectContaining({ runs_as: '' }));
+      expect(registerHook).toHaveBeenCalledOnce();
     });
+    expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     expect(await screen.findByText(refusal)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
       expect.stringContaining(refusal) as string,

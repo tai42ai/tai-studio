@@ -269,11 +269,12 @@ export function useExecutionKeyBinding(): ExecutionKeyBinding {
 }
 
 /**
- * The `runs_as` a write sends: the form's value; with access control off, none, whatever the
- * form holds (a stored key included), since the server refuses a `runs_as` then.
+ * The `runs_as` a write sends: the form's picked key; none for an empty picker, and none
+ * whatever the form holds (a stored key included) with access control off, since the server
+ * refuses a `runs_as` then.
  */
 export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string | undefined {
-  return binding.mode === 'unchecked' ? undefined : value;
+  return binding.mode === 'unchecked' || value === '' ? undefined : value;
 }
 
 /**

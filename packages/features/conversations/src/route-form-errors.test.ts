@@ -15,9 +15,9 @@ describe('requiredFieldErrors', () => {
   });
 
   it("leaves a blank execution key to the server's refusal", () => {
-    expect(
-      requiredFieldErrors({ initial_mode: 'agent', runs_as: '' }, false).runs_as,
-    ).toBeUndefined();
+    expect(requiredFieldErrors({ initial_mode: 'agent', runs_as: '' }, false)).not.toHaveProperty(
+      'runs_as',
+    );
   });
 
   it('rejects a non-slug route name with the field text', () => {

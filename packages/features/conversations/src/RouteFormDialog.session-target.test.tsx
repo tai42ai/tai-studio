@@ -105,6 +105,40 @@ describe('RouteFormDialog — Session target', () => {
     expect(screen.getAllByText(refusal)).toHaveLength(1);
   });
 
+  it('shows the refusal under the form while another target kind is picked, and under the Session picker again on Session', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'session ses-1 is not yours';
+    const createOrReplaceConversationRoute = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'target_name' }),
+      );
+    renderDialog({ listSessions: sessions(), createOrReplaceConversationRoute });
+
+    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
+    await pickOption(user, 'Target kind', 'Session');
+    await pickOption(user, 'Session', /^assistant v3/);
+    await pickOption(user, 'Door', 'Channel');
+    await pickOption(user, 'Channel', 'whatsapp');
+    await user.type(screen.getByRole('textbox', { name: 'Our identity' }), '+15550000000');
+    await pickOption(user, 'Runs as', 'svc-events');
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await pickOption(user, 'Target kind', 'Agent');
+    expect(screen.getByRole('alert')).toHaveTextContent(refusal);
+    const agent = screen.getByRole('combobox', { name: 'Agent' });
+    expect(agent).not.toHaveAttribute('aria-invalid');
+    expect(agent).not.toHaveAccessibleDescription(expect.stringContaining(refusal));
+    expect(screen.getAllByText(refusal)).toHaveLength(1);
+
+    await pickOption(user, 'Target kind', 'Session');
+    expect(screen.getByRole('combobox', { name: 'Session' })).toHaveAccessibleDescription(
+      expect.stringContaining(refusal),
+    );
+    expect(screen.getAllByText(refusal)).toHaveLength(1);
+  });
+
   it('shows a refusal naming no member under the form, whatever its text', async () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'session ses-1 is not yours';

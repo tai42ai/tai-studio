@@ -165,8 +165,7 @@ function doorContractBody(contract: ScheduleDoorContract): Partial<ScheduleBody>
  * fields split from the typed expression — and the schedule name. The optional subject is
  * either fully specified (target + kind + key) and sent as the top-level door field (the
  * fire's state context, never a tool argument), or omitted; a partial subject is a loud
- * validation failure. A bound key is sent as it stands, a blank one included: the server
- * refuses a schedule with no key to run as.
+ * validation failure. A bound key is sent as it stands.
  */
 export function buildScheduleBody(
   v: ScheduleBodyInput,
@@ -188,7 +187,6 @@ export function buildScheduleBody(
   if (!subject.ok) {
     return { ok: false, field: 'subject', message: subject.message };
   }
-  const executionKey = v.executionKey?.trim();
   return {
     ok: true,
     body: {
@@ -198,7 +196,7 @@ export function buildScheduleBody(
       schedule_name: v.name.trim(),
       // Each optional field is sent only when set — an absent key leaves the server default.
       ...(subject.subject !== null ? { subject: subject.subject } : {}),
-      ...(executionKey !== undefined ? { runs_as: executionKey } : {}),
+      ...(v.executionKey !== undefined ? { runs_as: v.executionKey } : {}),
       ...(v.stateBinding !== null ? { state_binding: v.stateBinding } : {}),
       ...doorContractBody(v.contract),
     },

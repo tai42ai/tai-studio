@@ -715,7 +715,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
     );
 
     it(
-      `a key session over ${label} with the key left blank sends it and shows the server's refusal under the picker`,
+      `a key session over ${label} with the key left blank sends no key and shows the server's refusal under the picker`,
       async () => {
         const user = userEvent.setup({ delay: null });
         const { client, addSchedule } = keyClient(
@@ -737,7 +737,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
         await waitFor(() => {
           expect(addSchedule).toHaveBeenCalledOnce();
         });
-        expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ runs_as: '' });
+        expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
         expect(await within(dialog).findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
         expect(
           within(dialog).getByRole('combobox', { name: 'Runs as' }),

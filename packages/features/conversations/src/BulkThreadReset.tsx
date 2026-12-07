@@ -37,8 +37,9 @@ function plural(count: number): string {
 }
 
 /**
- * A failed thread's row: its reason, its Retry, and — where the plain delete answered a
- * `409` — "Close with force…", the single delete's confirm opened on that line.
+ * A failed thread's row: its reason, its Retry, and — where the plain delete was refused
+ * with code `close_refused` — "Close with force…", the single delete's confirm opened on
+ * that line.
  */
 function FailedResetRow({
   route,

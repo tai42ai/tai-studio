@@ -226,12 +226,6 @@ describe('buildScheduleBody', () => {
     }
   });
 
-  it("sends a bound execution key left blank, for the server's refusal", () => {
-    const result = buildScheduleBody({ ...base, executionKey: ' ' }, {});
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.body.runs_as).toBe('');
-  });
-
   it('sends no runs_as when no key is bound', () => {
     const result = buildScheduleBody(base, {});
     expect(result.ok).toBe(true);
