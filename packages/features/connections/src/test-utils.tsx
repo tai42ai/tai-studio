@@ -28,10 +28,11 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { RenderResult } from '@testing-library/react';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 
@@ -233,6 +234,37 @@ export function connection(overrides: Partial<ConnectionView> = {}): ConnectionV
     created_at: '2026-07-04T00:00:00Z',
     ...overrides,
   };
+}
+
+/**
+ * Resolves once every read answered so far is delivered and rendered: the query client
+ * notifies on a timer it sets after the answer, so a second turn follows the first.
+ */
+export async function readsDelivered(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+/**
+ * A server read whose every call takes `load`'s value as it is made, the first one's answer
+ * held until `release`, which resolves once that answer is delivered.
+ */
+export function firstAnswerHeld<T>(load: () => T) {
+  const held = deferred<undefined>();
+  let first = true;
+  const read = vi.fn((): Promise<T> => {
+    const loaded = load();
+    if (!first) return Promise.resolve(loaded);
+    first = false;
+    return held.promise.then(() => loaded);
+  });
+  const release = (): Promise<void> => {
+    held.resolve(undefined);
+    return readsDelivered();
+  };
+  return { read, release };
 }
 
 /** The connectors read's answer. */

@@ -17,6 +17,7 @@ import {
   connector,
   connectorsAnswer,
   type FakePopup,
+  firstAnswerHeld,
   follows,
   fullProjection,
   makeClient,
@@ -26,7 +27,7 @@ import {
   signedIn,
   trustedCallback,
 } from './test-utils';
-import { renderRoutedPage } from './test-utils-page';
+import { part, renderRoutedPage } from './test-utils-page';
 
 function renderDetail(overrides: Parameters<typeof makeClient>[0]) {
   return renderWithProviders(<ConnectionsPage search={{ connection: 'conn-1' }} />, {
@@ -253,6 +254,42 @@ describe('the connection detail', () => {
     expect(await screen.findByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
     expect(screen.queryByText('connection not found')).not.toBeInTheDocument();
+    expect(getConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns to a list without the purged record where the list was on its first read', async () => {
+    let items = [connection(), other];
+    const { read: listConnections, release } = firstAnswerHeld(() => connectionsAnswer(items));
+    const getConnection = vi.fn().mockResolvedValue(connection());
+    renderRoutedPage(
+      {
+        listConnectors: vi
+          .fn()
+          .mockResolvedValue(
+            connectorsAnswer([connector(), connector({ id: 'other', display_name: 'Other' })]),
+          ),
+        listConnections,
+        getConnection,
+        disconnect: vi.fn(() => {
+          items = [other];
+          return Promise.resolve({
+            connection_id: 'conn-1',
+            upstream_revoke_outcome: 'success' as const,
+            upstream_revoke_status: 200,
+          });
+        }),
+      },
+      { connection: 'conn-1' },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(listConnections).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
+    await release();
+    const yours = within(part('Your connections'));
+    expect(yours.getByRole('link', { name: 'Other' })).toBeInTheDocument();
+    expect(yours.queryByRole('link', { name: 'Acme Files' })).not.toBeInTheDocument();
+    expect(listConnections).toHaveBeenCalledTimes(2);
     expect(getConnection).toHaveBeenCalledTimes(1);
   });
 
@@ -741,6 +778,31 @@ describe('the connection detail', () => {
       expect(await screen.findByText('Expired')).toBeInTheDocument();
       exchanged.resolve(undefined);
       await expectConnectedRecord();
+    });
+
+    it('shows the record a sign-in left, completed on its return before the first read answered', async () => {
+      let record = connection({ state: 'expired', account_identity: 'old@acme.example' });
+      const { read: getConnection, release } = firstAnswerHeld(() => record);
+      const exchanged = deferred<undefined>();
+      returnToDetail();
+      renderDetail({
+        getConnection,
+        completeOAuth: vi.fn(async () => {
+          await exchanged.promise;
+          record = connection({ account_identity: 'new@acme.example' });
+          return signedIn('conn-1');
+        }),
+      });
+      await waitFor(() => {
+        expect(getConnection).toHaveBeenCalledTimes(1);
+      });
+      exchanged.resolve(undefined);
+      await expectConnectedRecord();
+      await release();
+      await expectConnectedRecord();
+      expect(screen.getByText('new@acme.example')).toBeInTheDocument();
+      expect(screen.queryByText('old@acme.example')).not.toBeInTheDocument();
+      expect(getConnection).toHaveBeenCalledTimes(2);
     });
 
     it("shows the record the sub-services' consent left, reading it once for the sign-in", async () => {

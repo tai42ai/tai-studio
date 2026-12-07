@@ -1,18 +1,15 @@
 /**
  * The owner's acts on a listed connection — share with everyone, unshare, disconnect —
- * and who acts. A share and an unshare refresh the connection they changed; a disconnect
- * refreshes the list and drops its purged record's read, which the server no longer
- * answers. Each act tells its view's end how it ended from the act itself, so the end
- * runs whatever became of the dialog that started it.
+ * and who acts. Each act tells its view's end how it ended from the act itself, so the
+ * end runs whatever became of the dialog that started it.
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
 import { useApi, useCanWrite, useCapabilities } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { connectionKey, CONNECTIONS_KEY } from './keys';
 import type { OAuthNotice } from './oauth';
-import { refreshConnection } from './refresh-connection';
+import { dropConnection, refreshConnection } from './refresh-connection';
 import type { Acting } from './services';
 
 /** Who acts in this session (see {@link Acting}). */
@@ -86,8 +83,7 @@ export function useDisconnectAct(end: ActEnd<DisconnectResult>) {
   return useMutation<DisconnectResult, Error, string>({
     mutationFn: (id: string) => api.disconnect(id),
     onSuccess: (result, id) => {
-      void queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
-      queryClient.removeQueries({ queryKey: connectionKey(id) });
+      dropConnection(queryClient, id);
       end.onDone(result);
     },
     onError: (error) => {

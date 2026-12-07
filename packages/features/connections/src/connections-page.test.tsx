@@ -26,6 +26,7 @@ import {
   connector,
   connectorsAnswer,
   type FakePopup,
+  firstAnswerHeld,
   follows,
   makeFakePopup,
   postMessageFrom,
@@ -833,6 +834,32 @@ describe('a sign-in no page awaits', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
     expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+  });
+
+  it('shows its connection on the list it returns to, completed before the first read answered', async () => {
+    let items: ConnectionView[] = [];
+    const { read: listConnections, release } = firstAnswerHeld(() => connectionsAnswer(items));
+    const exchanged = deferred<undefined>();
+    returnSignIn();
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections,
+      completeOAuth: vi.fn(async () => {
+        await exchanged.promise;
+        items = [connection()];
+        return signedIn('conn-1');
+      }),
+    });
+    await waitFor(() => {
+      expect(listConnections).toHaveBeenCalledTimes(1);
+    });
+    exchanged.resolve(undefined);
+    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    await release();
+    const yours = within(part('Your connections'));
+    expect(yours.getByRole('link', { name: 'Acme Files' })).toBeInTheDocument();
+    expect(screen.queryByText(YOURS_EMPTY)).not.toBeInTheDocument();
+    expect(listConnections).toHaveBeenCalledTimes(2);
   });
 
   it('says under the header that the share it owes failed', async () => {
