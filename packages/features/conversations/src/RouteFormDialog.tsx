@@ -12,11 +12,10 @@
  * contract's published `ConversationRouteCreate` document (see `route-schema`), so the
  * document's constraints are refused in-form with each field's own text. What only the server checks (the residual callback-URL
  * rule, the overlap rule, the attach-check refusals a target's bind validator raises)
- * surfaces via `ErrorState`. Both target kinds carry the five door-contract jq fields
- * (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`/`reply_expr`), each with
- * `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the
- * visual jq editor in their place. The form authors their inline jq; `route-schema`
- * wraps it into the templated-text body.
+ * surfaces via `ErrorState`. A tool target alone carries the five door-contract jq fields
+ * (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`/`reply_expr`), each a templated
+ * text with `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the
+ * visual jq editor for its inline source.
  *
  * SHOWN ONCE: an `api`-door write mints a fresh `callback_secret` (every save
  * rotates it — the door is an upsert), returned in the reply exactly once and never

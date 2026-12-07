@@ -4,7 +4,7 @@
  * body a form value flattens to (with the per-variant field exclusivity the contract
  * enforces), and the inline required-field guard.
  */
-import { validateAgainstSchema } from '@tai42/studio-sdk';
+import { type JsonSchema, validateAgainstSchema } from '@tai42/studio-sdk';
 import { describe, expect, it } from 'vitest';
 
 import { API_VARIANT, CHANNEL_VARIANT, TEMPLATED_TEXT } from './route-document';
@@ -37,6 +37,21 @@ const NO_REPLY_TEXTS = {
   rejected_choice_unavailable: null,
 };
 
+const DOOR_EXPR_FIELDS = [
+  'start_expr',
+  'reply_expr',
+  'cancel_expr',
+  'resume_expr',
+  'extras_expr',
+] as const;
+
+/** The form schema's `target` variant of one kind. */
+function targetVariant(kind: 'agent' | 'tool'): JsonSchema | undefined {
+  return routeFormSchema().properties?.target?.oneOf?.find(
+    (variant) => variant.properties?.target_kind?.const === kind,
+  );
+}
+
 describe('routeFormSchema', () => {
   it('makes route_name an editable string on create', () => {
     const props = routeFormSchema().properties;
@@ -48,30 +63,22 @@ describe('routeFormSchema', () => {
     expect(props?.route_name).toMatchObject({ const: 'chat', title: 'Route name' });
   });
 
-  it('carries the five door-contract jq annotations on BOTH target variants', () => {
-    const target = routeFormSchema().properties?.target;
-    const variants = target?.oneOf ?? [];
-    const tool = variants.find((v) => v.properties?.target_kind?.const === 'tool');
-    const agent = variants.find((v) => v.properties?.target_kind?.const === 'agent');
-    for (const variant of [tool, agent]) {
-      for (const field of [
-        'start_expr',
-        'reply_expr',
-        'cancel_expr',
-        'resume_expr',
-        'extras_expr',
-      ]) {
-        expect(variant?.properties?.[field]?.['x-tai42-expression']).toMatchObject({
-          language: 'jq',
-        });
-      }
+  it('carries the five door-contract jq annotations on the tool variant', () => {
+    const tool = targetVariant('tool');
+    for (const field of DOOR_EXPR_FIELDS) {
+      expect(tool?.properties?.[field]?.['x-tai42-expression']).toMatchObject({ language: 'jq' });
     }
   });
 
+  it('names an agent target by its kind and its name alone', () => {
+    expect(Object.keys(targetVariant('agent')?.properties ?? {})).toEqual([
+      'target_kind',
+      'target_name',
+    ]);
+  });
+
   it('declares $parked on the four door jqs and $turn/$asks/$parked on reply', () => {
-    const tool = (routeFormSchema().properties?.target?.oneOf ?? []).find(
-      (v) => v.properties?.target_kind?.const === 'tool',
-    );
+    const tool = targetVariant('tool');
     const variableNames = (field: string): string[] => {
       const annotation = tool?.properties?.[field]?.['x-tai42-expression'] as
         { readonly variables?: readonly { readonly name: string }[] } | undefined;
@@ -84,22 +91,11 @@ describe('routeFormSchema', () => {
   });
 
   it("draws each jq field as the contract's templated text, with the contract's own annotation", () => {
-    const schema = routeFormSchema();
-    const variants = schema.properties?.target?.oneOf ?? [];
-    expect(schema.$defs?.TemplatedText).toBe(TEMPLATED_TEXT);
-    for (const [kind, contract] of [
-      ['tool', API_VARIANT],
-      ['agent', CHANNEL_VARIANT],
-    ] as const) {
-      const variant = variants.find((v) => v.properties?.target_kind?.const === kind);
-      for (const field of [
-        'start_expr',
-        'reply_expr',
-        'cancel_expr',
-        'resume_expr',
-        'extras_expr',
-      ] as const) {
-        expect(variant?.properties?.[field]).toMatchObject({
+    const tool = targetVariant('tool');
+    expect(routeFormSchema().$defs?.TemplatedText).toBe(TEMPLATED_TEXT);
+    for (const contract of [API_VARIANT, CHANNEL_VARIANT]) {
+      for (const field of DOOR_EXPR_FIELDS) {
+        expect(tool?.properties?.[field]).toMatchObject({
           anyOf: contract.properties[field].anyOf,
           'x-tai42-expression': contract.properties[field]['x-tai42-expression'],
         });
@@ -193,7 +189,13 @@ describe('stored door expressions', () => {
   it('round-trips a stored-template expression and its kwargs through an edit unchanged', () => {
     const stored = { id: 'route-start', kwargs: { greeting: 'hi' } };
     const inline = { content: '.result', kwargs: { limit: 3 } };
-    const route = makeRoute({ start_expr: stored, reply_expr: inline, cancel_expr: null });
+    const route = makeRoute({
+      target_kind: 'tool',
+      target_name: 'lookup',
+      start_expr: stored,
+      reply_expr: inline,
+      cancel_expr: null,
+    });
 
     const body = formValueToBody(routeToFormValue(route));
 
@@ -240,13 +242,17 @@ describe('formValueToBody', () => {
     });
   });
 
-  it('carries the door jqs on an agent target too, nulling the blank ones', () => {
+  it('sends an agent target with no program, whatever the value holds', () => {
     const body = formValueToBody({
       route_name: 'acct',
       target: {
         target_kind: 'agent',
         target_name: 'assistant',
         start_expr: { content: '{ q: .message }' },
+        reply_expr: { id: 'route-reply' },
+        cancel_expr: { content: '$parked[].id' },
+        resume_expr: { content: '[]' },
+        extras_expr: { content: '{}' },
       },
       delivery: { door: 'api', callback_url: 'https://x/y' },
       runs_as: 'svc',
@@ -254,7 +260,8 @@ describe('formValueToBody', () => {
     });
     expect(body).toMatchObject({
       target_kind: 'agent',
-      start_expr: { content: '{ q: .message }' },
+      target_name: 'assistant',
+      start_expr: null,
       reply_expr: null,
       cancel_expr: null,
       resume_expr: null,
@@ -480,44 +487,37 @@ describe('reply texts', () => {
 });
 
 describe('routeSettingsSchema', () => {
-  const JQ_FIELDS = ['start_expr', 'reply_expr', 'cancel_expr', 'resume_expr', 'extras_expr'];
-
-  it('renders no expressions until a target kind is picked', () => {
-    expect(Object.keys(routeSettingsSchema(undefined).properties ?? {})).toEqual([
-      'overlap',
-      'initial_mode',
-      'turns_per_hour_override',
-      'reply_texts',
-    ]);
-  });
-
-  it.each(['agent', 'tool'] as const)(
-    'groups the five jq fields of a %s target as "Expressions", first',
+  it.each([undefined, 'agent'] as const)(
+    'holds the route-level settings alone for the target kind %s',
     (kind) => {
-      const schema = routeSettingsSchema(kind);
-      expect(Object.keys(schema.properties ?? {})).toEqual([
-        'target',
+      expect(Object.keys(routeSettingsSchema(kind).properties ?? {})).toEqual([
         'overlap',
         'initial_mode',
         'turns_per_hour_override',
         'reply_texts',
       ]);
-      const target = schema.properties?.target;
-      expect(target?.title).toBe('Expressions');
-      expect(Object.keys(target?.properties ?? {})).toEqual(JQ_FIELDS);
     },
   );
 
-  it("carries each kind's start description, the same text the validation schema holds", () => {
-    const variants = routeFormSchema().properties?.target?.oneOf ?? [];
-    for (const [index, kind] of (['agent', 'tool'] as const).entries()) {
-      expect(routeSettingsSchema(kind).properties?.target?.properties?.start_expr).toEqual(
-        variants[index]?.properties?.start_expr,
-      );
+  it('groups the five jq fields of a tool target as "Expressions", first', () => {
+    const schema = routeSettingsSchema('tool');
+    expect(Object.keys(schema.properties ?? {})).toEqual([
+      'target',
+      'overlap',
+      'initial_mode',
+      'turns_per_hour_override',
+      'reply_texts',
+    ]);
+    const target = schema.properties?.target;
+    expect(target?.title).toBe('Expressions');
+    expect(Object.keys(target?.properties ?? {})).toEqual(DOOR_EXPR_FIELDS);
+  });
+
+  it('draws each jq field as the validation schema holds it', () => {
+    const drawn = routeSettingsSchema('tool').properties?.target?.properties;
+    for (const field of DOOR_EXPR_FIELDS) {
+      expect(drawn?.[field]).toEqual(targetVariant('tool')?.properties?.[field]);
     }
-    expect(
-      routeSettingsSchema('agent').properties?.target?.properties?.start_expr?.description,
-    ).not.toBe(routeSettingsSchema('tool').properties?.target?.properties?.start_expr?.description);
   });
 
   it('holds none of the fields the dialog authors itself', () => {

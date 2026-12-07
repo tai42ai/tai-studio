@@ -10,10 +10,9 @@
  * turn rate and the overlap policy's bounds — are read from it, so the SDK validator
  * refuses what the server refuses, in-form (`route-form-errors` shows those errors). The two discriminated unions keep an invalid
  * target-kind/door combination unauthorable:
- *   - `target` is discriminated on `target_kind`: BOTH an `agent` and a `tool`
- *     target carry the same five door-contract jq fields (`start_expr`,
- *     `cancel_expr`, `resume_expr`, `extras_expr`, `reply_expr`) — either target
- *     kind can drive a parkable run.
+ *   - `target` is discriminated on `target_kind`: the five door-contract jq fields
+ *     (`start_expr`, `cancel_expr`, `resume_expr`, `extras_expr`, `reply_expr`) belong
+ *     to the `tool` variant alone.
  *   - `delivery` is discriminated on `door`: an `api` door carries an optional
  *     `callback_url` (blank is a poll-only route); a `channel` door carries `channel` +
  *     `our_identity`.
@@ -92,10 +91,12 @@ const DOOR_EXPR_KEYS = [
 
 type DoorExprKey = (typeof DOOR_EXPR_KEYS)[number];
 
-/** Each jq field's heading and helper text; the start text differs per target kind. */
-const DOOR_EXPR_TEXT: Readonly<
-  Record<Exclude<DoorExprKey, 'start_expr'>, readonly [string, string]>
-> = {
+/** Each jq field's heading and helper text. */
+const DOOR_EXPR_TEXT: Readonly<Record<DoorExprKey, readonly [string, string]>> = {
+  start_expr: [
+    'Start expression',
+    "Optional jq mapping the inbound turn to the tool's keyword arguments; blank uses { message, sender }.",
+  ],
   reply_expr: [
     'Reply expression',
     'Optional jq mapping the run result to the reply; blank passes a null / string / parts result straight through. Reads $turn, $asks and $parked.',
@@ -132,27 +133,16 @@ function doorExprProperty(key: DoorExprKey, title: string, description: string):
   };
 }
 
-/**
- * The five door-contract jq fields BOTH target variants carry (either kind can
- * drive a parkable run). `startDescription` is the one field whose helper text
- * differs per kind — a tool dispatch's kwargs vs an agent run's kwargs.
- */
-function doorContractJqProperties(startDescription: string): Record<DoorExprKey, JsonSchema> {
+/** The five door-contract jq fields a tool target carries. */
+function doorContractJqProperties(): Record<DoorExprKey, JsonSchema> {
   return {
-    start_expr: doorExprProperty('start_expr', 'Start expression', startDescription),
+    start_expr: doorExprProperty('start_expr', ...DOOR_EXPR_TEXT.start_expr),
     reply_expr: doorExprProperty('reply_expr', ...DOOR_EXPR_TEXT.reply_expr),
     cancel_expr: doorExprProperty('cancel_expr', ...DOOR_EXPR_TEXT.cancel_expr),
     resume_expr: doorExprProperty('resume_expr', ...DOOR_EXPR_TEXT.resume_expr),
     extras_expr: doorExprProperty('extras_expr', ...DOOR_EXPR_TEXT.extras_expr),
   };
 }
-
-/** The start-expression helper text per target kind: an agent run's kwargs vs a tool dispatch's. */
-const START_DESCRIPTION: Readonly<Record<'agent' | 'tool', string>> = {
-  agent:
-    "Optional jq mapping the inbound turn to the agent run's kwargs — the route owns the thread. Blank runs the agent on the raw turn.",
-  tool: "Optional jq mapping the inbound turn to the tool's keyword arguments; blank uses { message, sender }.",
-};
 
 /** The `agent`-kind branch of the discriminated `target` union. */
 function targetAgentVariant(): JsonSchema {
@@ -167,7 +157,6 @@ function targetAgentVariant(): JsonSchema {
         title: 'Agent name',
         description: 'A registered agent the turn runs as a threaded conversation.',
       },
-      ...doorContractJqProperties(START_DESCRIPTION.agent),
     },
   };
 }
@@ -185,7 +174,7 @@ function targetToolVariant(): JsonSchema {
         title: 'Tool name',
         description: 'A registered tool dispatched statelessly per message.',
       },
-      ...doorContractJqProperties(START_DESCRIPTION.tool),
+      ...doorContractJqProperties(),
     },
   };
 }
@@ -360,27 +349,27 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
 }
 
 /**
- * The part of the route form a `SchemaForm` renders: the five door-contract jq fields of
- * the picked target kind (grouped under `target` as "Expressions"; absent until an agent
- * or a tool kind is picked), the overlap policy, the initial mode, the turn-rate override and the reply
- * texts. The route name, the target kind and name, the door and its delivery fields, and
- * the execution key are authored by the dialog's own fields; `routeFormSchema` stays the
- * whole value's validation schema.
+ * The part of the route form a `SchemaForm` renders: on a tool target the five
+ * door-contract jq fields (grouped under `target` as "Expressions"), then the overlap
+ * policy, the initial mode, the turn-rate override and the reply texts. The route name,
+ * the target kind and name, the door and its delivery fields, and the execution key are
+ * authored by the dialog's own fields; `routeFormSchema` stays the whole value's
+ * validation schema.
  */
 export function routeSettingsSchema(targetKind: RouteTargetKind | undefined): JsonSchema {
   return {
     $defs: DOOR_EXPR_DEFS,
     type: 'object',
     properties: {
-      ...(targetKind !== 'agent' && targetKind !== 'tool'
-        ? {}
-        : {
+      ...(targetKind === 'tool'
+        ? {
             target: {
               type: 'object',
               title: 'Expressions',
-              properties: doorContractJqProperties(START_DESCRIPTION[targetKind]),
+              properties: doorContractJqProperties(),
             },
-          }),
+          }
+        : {}),
       overlap: overlapProperty(),
       initial_mode: initialModeProperty(),
       turns_per_hour_override: turnsPerHourProperty(),
@@ -411,8 +400,9 @@ export interface RouteFormValue {
   target?: {
     target_kind?: RouteTargetKind;
     target_name?: string;
-    // The five door-contract jq fields, each inline jq or a stored template; both target
-    // kinds carry them. An unset field is absent.
+    // A tool target's five door-contract jq fields, each inline jq or a stored template;
+    // an unset field is absent. They stay in the value while another kind is picked, so
+    // picking the tool kind again shows them; the wire body carries them on a tool alone.
     start_expr?: TemplatedText;
     reply_expr?: TemplatedText;
     cancel_expr?: TemplatedText;
@@ -465,7 +455,6 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
       ? { turns_per_hour_override: route.turns_per_hour_override }
       : {}),
     ...(route.reply_texts !== null ? { reply_texts: replyTextsValue(route.reply_texts) } : {}),
-    // Both target kinds carry the five door jqs, prefilled as stored.
     target: routeTargetValue(route),
     delivery: isChannelRoute(route)
       ? {
@@ -477,15 +466,9 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
   };
 }
 
-/**
- * Flatten a validated form value into the flat wire body. Runs only AFTER the form's
- * errors are clear, so the required fields are present; the `??` fallbacks satisfy the
- * type checker for the unreachable unset case. The body is the door's variant of the
- * route-create union: an `api` route carries its callback URL (blank is a poll-only
- * route, sent as `null`) and a `channel` route its `channel:<channel>` door and identity.
- */
-/** The target-kind/name fields plus the five door-contract jq expressions, carried on
- * BOTH target kinds. An unset field rides the wire as `null`. */
+/** The target-kind/name fields plus the five door-contract jq expressions. An unset
+ * expression rides the wire as `null`, as does every one of a target that is no tool:
+ * the server refuses a program there. */
 function targetBodyFields(
   target: NonNullable<RouteFormValue['target']>,
 ): Pick<
@@ -498,14 +481,15 @@ function targetBodyFields(
   | 'resume_expr'
   | 'extras_expr'
 > {
+  const programs: Pick<typeof target, DoorExprKey> = target.target_kind === 'tool' ? target : {};
   return {
     target_kind: target.target_kind ?? 'agent',
     target_name: target.target_name ?? '',
-    start_expr: target.start_expr ?? null,
-    reply_expr: target.reply_expr ?? null,
-    cancel_expr: target.cancel_expr ?? null,
-    resume_expr: target.resume_expr ?? null,
-    extras_expr: target.extras_expr ?? null,
+    start_expr: programs.start_expr ?? null,
+    reply_expr: programs.reply_expr ?? null,
+    cancel_expr: programs.cancel_expr ?? null,
+    resume_expr: programs.resume_expr ?? null,
+    extras_expr: programs.extras_expr ?? null,
   };
 }
 
@@ -544,6 +528,13 @@ function overlapBodyFields(
   return Object.keys(body).length > 0 ? { overlap: body } : {};
 }
 
+/**
+ * Flatten a validated form value into the flat wire body. Runs only AFTER the form's
+ * errors are clear, so the required fields are present; the `??` fallbacks satisfy the
+ * type checker for the unreachable unset case. The body is the door's variant of the
+ * route-create union: an `api` route carries its callback URL (blank is a poll-only
+ * route, sent as `null`) and a `channel` route its `channel:<channel>` door and identity.
+ */
 export function formValueToBody(value: RouteFormValue): ConversationRouteCreate {
   const delivery = value.delivery ?? {};
   const shared = {

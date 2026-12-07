@@ -1,7 +1,7 @@
 /**
  * The conversation route dialog's jq fields taking a stored template with render
  * parameters, against the LIVE boot skeleton with the reads the dialog depends on served
- * through `page.route`: the route list, the agent and channel lists its pickers draw, the
+ * through `page.route`: the route list, the tool and channel lists its pickers draw, the
  * storage-presence signal and the template catalog. Access control is served off, so the
  * dialog posts no runs_as and asks for no key. The route write is served too, so
  * each case reads the body the dialog sends.
@@ -28,20 +28,20 @@ needs();
 /** The stored templates the catalog lists. */
 const CATALOG = ['start-text', 'start-parts'] as const;
 
-/** The agent and channel the route binds. */
-const AGENT = 'assistant';
+/** The tool and channel the route binds. */
+const TOOL = 'studio_demo_echo';
 const CHANNEL = 'web';
 
 /** A start expression held as a stored template with one render parameter. */
 const STORED_START = { id: CATALOG[0], kwargs: { field: 'text' } } as const;
 
-/** An existing channel route to an agent whose start expression is {@link STORED_START}. */
+/** An existing channel route to a tool whose start expression is {@link STORED_START}. */
 const ROUTE = {
   route_name: 'assistant-line',
   door: `channel:${CHANNEL}`,
   owner: 'studio-e2e',
-  target_kind: 'agent',
-  target_name: AGENT,
+  target_kind: 'tool',
+  target_name: TOOL,
   start_expr: STORED_START,
   reply_expr: null,
   runs_as: null,
@@ -75,22 +75,7 @@ async function stubRouteDialog(page: Page, routes: readonly unknown[]): Promise<
       truncated: false,
     },
   });
-  await stubRead(page, '/api/agents', {
-    data: {
-      items: [
-        {
-          name: AGENT,
-          kind: 'claude-code',
-          version: 1,
-          owner: 'studio-e2e',
-          visibility: 'private',
-          shared_with: null,
-          enabled: true,
-        },
-      ],
-      total: 1,
-    },
-  });
+  await stubRead(page, '/api/tools', { data: [TOOL] });
   await stubRead(page, '/api/channels', {
     data: { channels: [{ name: CHANNEL, identity_hint: 'The address visitors message.' }] },
   });
@@ -132,8 +117,8 @@ test('a start expression picked as a stored template is sent with its template a
   await page.getByRole('button', { name: 'Create route' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Route name').fill(ROUTE.route_name);
-  await pick(page, dialog, 'Target kind', 'Agent');
-  await pick(page, dialog, 'Agent', AGENT);
+  await pick(page, dialog, 'Target kind', 'Tool');
+  await pick(page, dialog, 'Tool', TOOL);
   await pick(page, dialog, 'Door', 'Channel');
   await pick(page, dialog, 'Channel', CHANNEL);
   await dialog.getByLabel('Our identity').fill(ROUTE.our_identity);

@@ -167,11 +167,12 @@
  *   - web-words — the same panel's words section on `relay`, with the route's own words
  *                  for its entry-refused page and its busy sentence stored through the
  *                  real words door.
- *   - conversation-route-agent-contract — the route CREATE dialog for the `status-digest`
- *                  agent template (forced) on the `web` channel door, framing the execution key (the first
+ *   - conversation-route-tool-contract — the route CREATE dialog for the `studio_demo_echo`
+ *                  tool on the `web` channel door, framing the execution key (the first
  *                  listed one) and the five door-contract jq fields.
- *   - conversation-route-reply-texts — the same CREATE dialog framing its Reply texts
- *                  group, with the failed-turn and pairing-code words filled in.
+ *   - conversation-route-reply-texts — the CREATE dialog for the `status-digest` agent
+ *                  template (forced) framing its Reply texts group, with the failed-turn
+ *                  and pairing-code words filled in.
  *   - conversation-route-channel-hint — the CREATE dialog's Door group on the `web`
  *                  channel, with that channel's identity hint under "Our identity".
  *   - conversation-route-no-grant — the CREATE dialog's Target group when `GET /api/agents`
@@ -341,12 +342,12 @@ function routeDialogField(page, label, { group = false } = {}) {
     .locator(`.tai-field:has(> ${group ? 'span' : 'label'}:text-is("${label}"))`);
 }
 
-/** Open the route CREATE dialog and pick an agent target through the pickers. */
-async function openAgentRouteDialog(page) {
+/** Open the route CREATE dialog and pick the target kind (`Agent` or `Tool`). */
+async function openRouteDialog(page, targetKind) {
   await page.getByRole('button', { name: 'Create route' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Route name' }).fill('events');
-  await pickRouteOption(page, dialog, 'Target kind', 'Agent');
+  await pickRouteOption(page, dialog, 'Target kind', targetKind);
   return dialog;
 }
 
@@ -1395,21 +1396,20 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The conversation-route CREATE dialog for an AGENT target, framing the door-contract
+    // The conversation-route CREATE dialog for a TOOL target, framing the door-contract
     // section: the execution key and the five inline jq fields (Start / Reply / Cancel /
-    // Resume / Extras) an asking route carries. The action opens the dialog and drives the
-    // pickers: target `status-digest` (a forced agent template), the channel door on `web`, a typed identity and the
+    // Resume / Extras) a tool route carries. The action opens the dialog and drives the
+    // pickers: target `studio_demo_echo`, the channel door on `web`, a typed identity and the
     // first listed execution key, then scrolls the section into view. Nothing is
     // submitted, so no backend state is touched. The first listed key varies with the
     // keys' creation times, so the frame is nondeterministic.
-    name: 'conversation-route-agent-contract',
+    name: 'conversation-route-tool-contract',
     path: '/conversations',
     wait: 'button:has-text("Create route")',
     nondeterministic: true,
-    setup: stubAgentTemplates,
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
-      await pickRouteOption(page, dialog, 'Agent', 'status-digest');
+      const dialog = await openRouteDialog(page, 'Tool');
+      await pickRouteOption(page, dialog, 'Tool', 'studio_demo_echo');
       await fillWebDoor(page, dialog);
       await pickFirstExecutionKey(page, dialog);
       // The door-contract jq fields are the shot's subject: wait on the Reply-expression
@@ -1426,16 +1426,16 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The same CREATE dialog framing its Reply texts group: the route's own words for the
-    // platform's fixed participant replies, each blank input drawing the built-in English.
-    // The action fills the required fields and two of the group's inputs. Nothing is
+    // The CREATE dialog for an agent target framing its Reply texts group: the route's own
+    // words for the platform's fixed participant replies, each blank input drawing the
+    // built-in English. The action fills the required fields and two of the group's inputs. Nothing is
     // submitted, so no backend state is touched and the frame is deterministic.
     name: 'conversation-route-reply-texts',
     path: '/conversations',
     wait: 'button:has-text("Create route")',
     setup: stubAgentTemplates,
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
+      const dialog = await openRouteDialog(page, 'Agent');
       await pickRouteOption(page, dialog, 'Agent', 'status-digest');
       await fillWebDoor(page, dialog);
       const replyTexts = dialog.getByRole('group', { name: 'Reply texts' });
@@ -1461,7 +1461,7 @@ const AUTHED_PAGES = [
     path: '/conversations',
     wait: 'button:has-text("Create route")',
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
+      const dialog = await openRouteDialog(page, 'Agent');
       await fillWebDoor(page, dialog);
       await dialog
         .getByText('Any name you choose', { exact: false })
@@ -1491,7 +1491,7 @@ const AUTHED_PAGES = [
       );
     },
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
+      const dialog = await openRouteDialog(page, 'Agent');
       await dialog
         .getByText('This session cannot list agents', { exact: false })
         .waitFor({ state: 'visible', timeout: 8000 });
@@ -1545,7 +1545,7 @@ const AUTHED_PAGES = [
       });
     },
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
+      const dialog = await openRouteDialog(page, 'Agent');
       await pickRouteOption(
         page,
         dialog,
