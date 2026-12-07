@@ -115,15 +115,10 @@ function UpdateRowEditor({
         <BindingTemplatedJqField
           label={`Custom update jq ${String(index + 1)}`}
           required
-          description="A jq over the tool output (`.`), with `$input` and `$record` bound, returning a template-relative op batch."
+          description="A jq over the tool output (`.`), with `$input` and `$record` bound, returning an op batch whose paths start at the record root."
           value={update.jq}
           onChange={(next) => {
-            onChange({
-              template_jq: null,
-              jq: next ?? { content: '' },
-              adapter: null,
-              op_id: update.op_id,
-            });
+            onChange({ ...update, jq: next ?? { content: '' } });
           }}
           suggestions={suggestions}
           templates={templates}
