@@ -5,11 +5,12 @@
  * data-fetching library, exactly as {@link ToolPicker} does.
  *
  * The `binding` decides what renders: nothing with access control off, a pending
- * control while the session's projection loads, and otherwise the key list plus the
- * session's own identity when it is an api key the list does not hold. A stored key
- * the loaded list does not hold is flagged with what the server will make of it,
- * compared with the session's identity. The server decides authorization; the host
- * form renders its refusal verbatim elsewhere.
+ * control while the session's projection loads, and otherwise the keys of the
+ * principal the session acts as — the only keys a record of theirs binds, an
+ * administrator's included — plus the session's own identity when it is an api key
+ * the list does not hold. A stored key those keys do not hold is flagged with what the
+ * server will make of it, compared with the session's identity. The server decides
+ * authorization; the host form renders its refusal verbatim elsewhere.
  */
 import type { TokensPayload } from '@tai42/api-client';
 import { type ReactNode, useId } from 'react';
@@ -35,18 +36,21 @@ export interface ExecutionKeyQuery {
   readonly refetch: () => void;
 }
 
-/** Resolved, and holding no key at all. */
-export function isExecutionKeyListEmpty(query: ExecutionKeyQuery): boolean {
-  return query.isSuccess && (query.data?.length ?? 0) === 0;
-}
-
-/** The mint's stable fingerprint (never key material), nested under `policy_data`. */
-function keyFingerprint(key: TokensPayload[number]): string | undefined {
+/** A string claim of a key's `policy_data`, or undefined where it holds none. */
+function policyClaim(key: TokensPayload[number], claim: string): string | undefined {
   const data = key.policy_data;
   if (typeof data !== 'object' || data === null) return undefined;
-  const value = data.key_fingerprint;
+  const value = data[claim];
   return typeof value === 'string' ? value : undefined;
 }
+
+/** The mint's stable fingerprint (never key material). */
+const keyFingerprint = (key: TokensPayload[number]): string | undefined =>
+  policyClaim(key, 'key_fingerprint');
+
+/** The principal a key belongs to: its owner claim, or the key itself where it names none. */
+const keyOwner = (key: TokensPayload[number]): string =>
+  policyClaim(key, 'owner_user_id') ?? key.user_id;
 
 /** A key's label: its id, plus whichever of description / fingerprint it has. */
 function keyLabel(key: TokensPayload[number]): string {
@@ -56,14 +60,19 @@ function keyLabel(key: TokensPayload[number]): string {
   return suffix === '' ? key.user_id : `${key.user_id} — ${suffix}`;
 }
 
-/** One option per `user_id` (what a binding names), first occurrence wins. */
-function pickableKeys(keys: TokensPayload): TokensPayload {
+/** The keys of `principal` the read answered, one per `user_id` (what a binding names), first occurrence wins. */
+function ownKeys(query: ExecutionKeyQuery, principal: string): TokensPayload {
   const seen = new Set<string>();
-  return keys.filter((key) => {
-    if (seen.has(key.user_id)) return false;
+  return (query.isSuccess ? (query.data ?? []) : []).filter((key) => {
+    if (keyOwner(key) !== principal || seen.has(key.user_id)) return false;
     seen.add(key.user_id);
     return true;
   });
+}
+
+/** Resolved, and holding no key of `principal`. */
+function holdsNoOwnKey(query: ExecutionKeyQuery, principal: string): boolean {
+  return query.isSuccess && ownKeys(query, principal).length === 0;
 }
 
 /**
@@ -83,16 +92,13 @@ export function canHoldExecutionKey(
   return (
     (query.isSuccess || isForbiddenError(query.error)) &&
     (value !== '' ||
-      (query.isSuccess && !isExecutionKeyListEmpty(query)) ||
+      (query.isSuccess && !holdsNoOwnKey(query, binding.own.principal)) ||
       binding.own.kind === 'key')
   );
 }
 
 /** The unlisted line's sentence for a stored key the key list does not hold. */
 function unlistedKeyHint(value: string, own: OwnIdentity): string {
-  if (own.admin) {
-    return `${value} is not a listed key. As an admin you may bind another identity; the server checks it on save.`;
-  }
   if (own.kind === 'account') {
     return `${value} is not a listed key. The server accepts only an api key you own; any other value is refused on save.`;
   }
@@ -115,9 +121,7 @@ function unlistedKeyNote(
   }
   return {
     badge: 'not your identity',
-    text: own.admin
-      ? `${value} is not this session's identity (${own.userId}).`
-      : `${value} is not this session's identity (${own.userId}), so the server will refuse it on save.`,
+    text: `${value} is not this session's identity (${own.userId}), so the server will refuse it on save.`,
   };
 }
 
@@ -127,10 +131,8 @@ export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
 /** The field's label, as every form that binds a record's key reads it. */
 export const RUNS_AS_LABEL = 'Runs as';
 
-/** The refusal of a record with no key, as the server words it, shown under the field at submit. */
-export function runsAsRequiredMessage(kind: RunsAsRecordKind): string {
-  return `a ${kind} needs a key to run as: set runs_as`;
-}
+/** The field's required error, shown under it when a form is submitted with no key picked. */
+export const RUNS_AS_REQUIRED = 'A key to run as is required.';
 
 /** The line under the field: what the key is to the record. */
 export function runsAsDescription(kind: RunsAsRecordKind): string {
@@ -210,13 +212,13 @@ function checkedOptions(
 /** The muted note: the refused read's, or the empty list's for the session's kind. */
 function checkedNote(query: ExecutionKeyQuery, own: OwnIdentity): string | undefined {
   if (isForbiddenError(query.error)) return FORBIDDEN_NOTE;
-  if (!isExecutionKeyListEmpty(query)) return undefined;
+  if (!holdsNoOwnKey(query, own.principal)) return undefined;
   return own.kind === 'key' ? KEY_EMPTY_NOTE : ACCOUNT_EMPTY_NOTE;
 }
 
 function checkedView(query: ExecutionKeyQuery, own: OwnIdentity, value: string): CheckedView {
   const forbidden = isForbiddenError(query.error);
-  const listed = query.isSuccess ? pickableKeys(query.data ?? []) : [];
+  const listed = ownKeys(query, own.principal);
   const answered = query.isSuccess || forbidden;
   const ownOffered =
     own.kind === 'key' && answered && !listed.some((key) => key.user_id === own.userId);

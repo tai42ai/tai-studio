@@ -37,9 +37,10 @@ function routeOverlapSummary(overlap: ConversationRouteView['overlap']): string 
 
 /**
  * The row's target: an agent or a tool by name; a session as its agent and version —
- * Closed once it has ended — or, where it is not the caller's (a route transferred to
- * them), "another person's" with Needs your session. A route the caller does not own
- * names its session target alone: its owner's sessions are nothing the caller reads.
+ * Closed once it has ended, and Closed alone once the retention has removed it — or,
+ * where it is not the caller's (a route transferred to them), "another person's" with
+ * Needs your session. A route the caller does not own names its session target alone:
+ * its owner's sessions are nothing the caller reads.
  */
 function RouteTarget({
   route,
@@ -52,6 +53,14 @@ function RouteTarget({
     return <span className="tai-mono">{`${route.target_kind}: ${route.target_name}`}</span>;
   }
   if (session === null) return <span>Session</span>;
+  if (session.kind === 'removed') {
+    return (
+      <span className="tai-row">
+        <span>Session</span>
+        <Badge variant="neutral">Closed</Badge>
+      </span>
+    );
+  }
   if (session.kind === 'another') {
     return (
       <span className="tai-row">

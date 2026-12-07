@@ -11,7 +11,7 @@ import {
   ExecutionKeyPicker,
   type ExecutionKeyQuery,
   Field,
-  runsAsRequiredMessage,
+  RUNS_AS_REQUIRED,
   Textarea,
   TextInput,
   type ToolListQuery,
@@ -101,7 +101,7 @@ export function HookIdentityFields({
         value={fields.executionKey}
         onValueChange={fields.setExecutionKey}
         recordKind="hook"
-        error={submitted && missing.executionKey ? runsAsRequiredMessage('hook') : undefined}
+        error={submitted && missing.executionKey ? RUNS_AS_REQUIRED : undefined}
       />
       <Field
         label="Tool kwargs (JSON)"

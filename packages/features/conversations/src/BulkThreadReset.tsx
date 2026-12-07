@@ -8,9 +8,10 @@
  * a distinct unbounded capability and is deliberately NOT this.
  *
  * Every failure is surfaced LOUDLY and never swallowed: a thread whose delete
- * rejects (a `409` with a turn in flight, or any other error) stays in the
- * selection and shows as a failed row with its reason and a Retry, so a partial
- * failure is visible and recoverable thread by thread. The threads that reset
+ * rejects stays in the selection and shows as a failed row with its reason and a
+ * Retry, so a partial failure is visible and recoverable thread by thread. A thread
+ * whose delete answered a `409` also offers "Close with force…", the single delete's
+ * confirm opened on that line. The threads that reset
  * cleanly drop from the selection and their cached reads are invalidated, so the
  * gone rows leave the list.
  *
@@ -22,6 +23,8 @@ import { Button, ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
+import { DeleteThreadDialog, isCloseRefusal } from './DeleteThreadDialog';
+
 /** A thread whose reset did not go through, kept with the reason to show and retry. */
 interface ResetFailure {
   readonly threadId: string;
@@ -30,6 +33,62 @@ interface ResetFailure {
 
 function plural(count: number): string {
   return count === 1 ? '' : 's';
+}
+
+/**
+ * A failed thread's row: its reason, its Retry, and — where the plain delete answered a
+ * `409` — "Close with force…", the single delete's confirm opened on that line.
+ */
+function FailedResetRow({
+  route,
+  failure,
+  running,
+  onRetry,
+  onRecovered,
+}: {
+  readonly route: string;
+  readonly failure: ResetFailure;
+  readonly running: boolean;
+  readonly onRetry: () => void;
+  /** The forced close forgot the thread. */
+  readonly onRecovered: () => void;
+}): ReactNode {
+  const [forcing, setForcing] = useState(false);
+  return (
+    <div className="tai-row">
+      <span style={{ color: 'var(--tai-color-err-text)' }}>
+        Thread {failure.threadId}: {errorMessage(failure.error)}
+      </span>
+      <Button onClick={onRetry} disabled={running}>
+        Retry
+      </Button>
+      {isCloseRefusal(failure.error) ? (
+        <Button
+          aria-label={`Close thread ${failure.threadId} with force`}
+          onClick={() => {
+            setForcing(true);
+          }}
+          disabled={running}
+        >
+          Close with force…
+        </Button>
+      ) : null}
+      {forcing ? (
+        <DeleteThreadDialog
+          route={route}
+          threadId={failure.threadId}
+          refusal={errorMessage(failure.error)}
+          onDeleted={() => {
+            setForcing(false);
+            onRecovered();
+          }}
+          onClose={() => {
+            setForcing(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 export function BulkThreadReset({
@@ -81,7 +140,7 @@ export function BulkThreadReset({
       const failed: ResetFailure[] = [];
       for (const threadId of ids) {
         try {
-          await api.deleteConversationThread(route, threadId);
+          await api.deleteConversationThread(route, threadId, false);
           succeeded.push(threadId);
         } catch (error) {
           failed.push({ threadId, error });
@@ -99,20 +158,23 @@ export function BulkThreadReset({
     })();
   };
 
+  // A failed thread a later try forgot: it leaves the failures and counts as reset.
+  const recovered = (threadId: string): void => {
+    invalidateRouteListings();
+    invalidateTranscript(threadId);
+    setFailures((current) => current.filter((failure) => failure.threadId !== threadId));
+    setSummary((current) =>
+      current === null ? current : { succeeded: current.succeeded + 1, failed: current.failed - 1 },
+    );
+    onReset([threadId]);
+  };
+
   const retry = (threadId: string): void => {
     void (async () => {
       setRunning(true);
       try {
-        await api.deleteConversationThread(route, threadId);
-        invalidateRouteListings();
-        invalidateTranscript(threadId);
-        setFailures((current) => current.filter((failure) => failure.threadId !== threadId));
-        setSummary((current) =>
-          current === null
-            ? current
-            : { succeeded: current.succeeded + 1, failed: current.failed - 1 },
-        );
-        onReset([threadId]);
+        await api.deleteConversationThread(route, threadId, false);
+        recovered(threadId);
       } catch (error) {
         setFailures((current) =>
           current.map((failure) => (failure.threadId === threadId ? { threadId, error } : failure)),
@@ -148,19 +210,18 @@ export function BulkThreadReset({
               : null}
           </p>
           {failures.map((failure) => (
-            <div key={failure.threadId} className="tai-row">
-              <span style={{ color: 'var(--tai-color-err-text)' }}>
-                Thread {failure.threadId}: {errorMessage(failure.error)}
-              </span>
-              <Button
-                onClick={() => {
-                  retry(failure.threadId);
-                }}
-                disabled={running}
-              >
-                Retry
-              </Button>
-            </div>
+            <FailedResetRow
+              key={failure.threadId}
+              route={route}
+              failure={failure}
+              running={running}
+              onRetry={() => {
+                retry(failure.threadId);
+              }}
+              onRecovered={() => {
+                recovered(failure.threadId);
+              }}
+            />
           ))}
         </div>
       ) : null}

@@ -4,6 +4,7 @@
  * the account session that has nothing to pick, and the blank-key check.
  */
 import { ApiError, type MeProjection } from '@tai42/api-client';
+import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -55,7 +56,14 @@ function renderDialog({
   const listTokensPayload =
     keys === 'forbidden'
       ? vi.fn().mockRejectedValue(new ApiError('forbidden', 403))
-      : vi.fn().mockResolvedValue(keys.map((user_id) => apiKey({ user_id })));
+      : vi.fn().mockResolvedValue(
+          keys.map((user_id) =>
+            apiKey({
+              user_id,
+              policy_data: { owner_user_id: projection.owner_user_id ?? projection.user_id },
+            }),
+          ),
+        );
   return renderWithProviders(
     <RouteFormDialog
       initial={boundTo === undefined ? undefined : makeRoute({ runs_as: boundTo })}
@@ -128,7 +136,7 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
     expect(screen.queryByText(/is not this session's identity/)).not.toBeInTheDocument();
   });
 
-  it('reads the admin hint and the plain identity line, and saves', async () => {
+  it("reads an admin's unlisted stored key as refused on save, as anyone's, and saves", async () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const createOrReplaceConversationRoute = saved();
@@ -143,13 +151,14 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
     await expectTrigger('ops-human (not a listed key)');
     expect(
       screen.getByText(
-        'ops-human is not a listed key. As an admin you may bind another identity; the server checks it on save.',
+        'ops-human is not a listed key. The server accepts an unlisted key only when it is your own identity; any other value is refused on save.',
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("ops-human is not this session's identity (root-key)."),
+      screen.getByText(
+        "ops-human is not this session's identity (root-key), so the server will refuse it on save.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/accepts an unlisted key only/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
@@ -271,9 +280,7 @@ describe("RouteFormDialog — the session's own identity", () => {
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     expect(screen.getByText(/You are signed in as an account, not an api key/)).toBeInTheDocument();
-    expect(
-      screen.queryByText('a route needs a key to run as: set runs_as'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(RUNS_AS_REQUIRED)).not.toBeInTheDocument();
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
   });
 
@@ -338,7 +345,7 @@ describe("RouteFormDialog — the session's own identity", () => {
       await user.click(screen.getByRole('button', { name: 'Create route' }));
 
       expect(await keyBox()).toHaveAccessibleDescription(
-        expect.stringContaining('a route needs a key to run as: set runs_as') as string,
+        expect.stringContaining(RUNS_AS_REQUIRED) as string,
       );
       expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
     });

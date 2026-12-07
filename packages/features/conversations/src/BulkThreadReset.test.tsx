@@ -43,8 +43,8 @@ function server() {
   let released = false;
   const client: StubApiClient = {
     listConversationThreads: vi.fn(() => Promise.resolve(page([...present.values()]))),
-    deleteConversationThread: vi.fn((_route: string, threadId: string) => {
-      if (threadId === 'chat/+3' && !released) {
+    deleteConversationThread: vi.fn((_route: string, threadId: string, force?: boolean) => {
+      if (threadId === 'chat/+3' && !released && force !== true) {
         return Promise.reject(new ApiError('thread has a turn in flight', 409));
       }
       present.delete(threadId);
@@ -133,9 +133,9 @@ describe('ThreadList — multi-select bulk reset', () => {
     await waitFor(() => {
       expect(api.delete).toHaveBeenCalledTimes(3);
     });
-    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+1');
-    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+2');
-    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+3');
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+1', false);
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+2', false);
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+3', false);
 
     // The failure is loud: a per-thread row with its reason and a Retry.
     const result = await screen.findByTestId('conversation-bulk-reset-result');
@@ -180,6 +180,52 @@ describe('ThreadList — multi-select bulk reset', () => {
         name: 'Retry',
       }),
     ).toBeNull();
+  });
+
+  it("offers a 409's thread Close with force, its line verbatim, which deletes it with force", async () => {
+    const api = server();
+    const user = userEvent.setup();
+    renderList(api.client);
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+
+    const result = await screen.findByTestId('conversation-bulk-reset-result');
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+3', false);
+    await user.click(
+      await within(result).findByRole('button', { name: 'Close thread chat/+3 with force' }),
+    );
+    const confirm = await screen.findByRole('dialog', { name: 'Delete thread' });
+    expect(within(confirm).getByText('thread has a turn in flight')).toBeInTheDocument();
+    await user.click(within(confirm).getByRole('button', { name: 'Close with force' }));
+
+    await waitFor(() => {
+      expect(api.delete).toHaveBeenLastCalledWith(ROUTE, 'chat/+3', true);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('+3')).toBeNull();
+    });
+    expect(screen.getByTestId('conversation-bulk-reset-result')).toHaveTextContent(
+      '3 threads reset.',
+    );
+  });
+
+  it('offers no forced close on a failure that is no 409', async () => {
+    const user = userEvent.setup();
+    renderList(
+      listClient({
+        deleteConversationThread: vi.fn().mockRejectedValue(new ApiError('store down', 503)),
+      }),
+    );
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select thread chat/+1' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 1 thread' }));
+
+    const result = await screen.findByTestId('conversation-bulk-reset-result');
+    expect(await within(result).findByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(result).queryByRole('button', { name: /with force/ })).toBeNull();
   });
 
   it('calls no delete when the confirm is cancelled', async () => {

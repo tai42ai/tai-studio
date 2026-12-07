@@ -4,15 +4,8 @@
  * list; one the route refuses keeps the dialog open with the route's text.
  */
 import type { AgentTemplate } from '@tai42/api-client';
-import {
-  Button,
-  Card,
-  principalsQuery,
-  RecordShareDialog,
-  useApi,
-  visibilityLabel,
-} from '@tai42/studio-sdk';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, Card, RecordShareDialog, visibilityLabel } from '@tai42/studio-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { agentsListKey, agentTemplateKey } from './keys';
@@ -28,17 +21,13 @@ function AgentShareDialog({
   readonly template: AgentTemplate;
   readonly onClose: () => void;
 }): ReactNode {
-  const api = useApi();
   const queryClient = useQueryClient();
-  const principals = useQuery(principalsQuery(api));
   return (
     <RecordShareDialog
+      kind="agent"
       name={template.name}
       sharedWith={template.shared_with}
       lead={AGENT_SHARE_LEAD}
-      principals={principals}
-      share={(audience) => api.shareAgent(template.name, audience)}
-      unshare={() => api.unshareAgent(template.name)}
       onLanded={() =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: agentTemplateKey(template.name) }),

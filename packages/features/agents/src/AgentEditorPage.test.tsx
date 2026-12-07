@@ -652,12 +652,12 @@ describe('the editor of an existing agent', () => {
   });
 
   it('shows its sharing and shares with everyone through the share dialog', async () => {
-    const shareAgent = vi.fn(() =>
+    const shareRecord = vi.fn(() =>
       Promise.resolve({ name: 'writer', visibility: 'shared' as const, shared_with: '*' as const }),
     );
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
-      stubClient({ shareAgent }),
+      stubClient({ shareRecord }),
       asOwner,
     );
     const user = userEvent.setup();
@@ -669,7 +669,7 @@ describe('the editor of an existing agent', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
     await waitFor(() => {
-      expect(shareAgent).toHaveBeenCalledWith('writer', '*');
+      expect(shareRecord).toHaveBeenCalledWith('agent', 'writer', '*');
     });
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Share writer' })).toBeNull();
@@ -1051,7 +1051,7 @@ describe('the editor through a re-read', () => {
   it('a share whose re-read failed is said above the editor, the rail on its last read and the draft kept; Retry shows the share', async () => {
     let shared = false;
     let down = false;
-    const shareAgent = vi.fn(() => {
+    const shareRecord = vi.fn(() => {
       shared = true;
       down = true;
       return Promise.resolve({
@@ -1069,7 +1069,7 @@ describe('the editor through a re-read', () => {
             : Promise.resolve(
                 template(shared ? { name, visibility: 'shared', shared_with: '*' } : { name }),
               ),
-        shareAgent,
+        shareRecord,
       }),
       asOwner,
     );

@@ -13,7 +13,7 @@ import {
   ExecutionKeyPicker,
   Field,
   RadioGroup,
-  runsAsRequiredMessage,
+  RUNS_AS_REQUIRED,
   Spinner,
   Textarea,
   TextInput,
@@ -65,11 +65,7 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
         value={form.executionKey}
         onValueChange={form.setExecutionKey}
         recordKind="trigger link"
-        error={
-          form.submitted && form.executionKey === ''
-            ? runsAsRequiredMessage('trigger link')
-            : undefined
-        }
+        error={form.submitted && form.executionKey === '' ? RUNS_AS_REQUIRED : undefined}
       />
       <Checkbox
         label="Also require an api key"

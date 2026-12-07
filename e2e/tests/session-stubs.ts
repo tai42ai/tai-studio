@@ -47,6 +47,15 @@ export function accountSession(live: LiveSession): SessionFields {
   };
 }
 
+/** An access-checked key session acting as `owner`, so the rows a case serves as `owner`'s are its own. */
+export function actingAsSession(owner: string): () => SessionFields {
+  return () => ({
+    access_control_enabled: true,
+    owner_user_id: owner,
+    principal: { user_id: owner, display_name: owner, kind: 'human' },
+  });
+}
+
 /** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffSession(): SessionFields {
   return { access_control_enabled: false, user_id: 'deployment' };

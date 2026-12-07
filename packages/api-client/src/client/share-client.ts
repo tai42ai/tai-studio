@@ -1,18 +1,25 @@
 /**
  * The share and unshare acts of the owned kinds whose records are named by one path
- * parameter — a preset, a stored file, a schedule, a hook, a trigger link and a
- * conversation route — through one pair of calls keyed by the kind.
+ * parameter — an agent, a preset, a stored file, a schedule, a hook, a trigger link and
+ * a conversation route — through one pair of calls keyed by the kind.
  */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import * as openapi from '../generated/openapi-schemas';
 import { type ShareAudience, sharedRecord } from '../schemas/sharing';
 import type { Transport } from './transport';
 
-/** The six kinds whose share acts these calls reach. */
-export type ShareableKind = 'preset' | 'file' | 'schedule' | 'hook' | 'trigger_link' | 'route';
+/** The kinds whose share acts these calls reach. */
+export type ShareableKind =
+  'agent' | 'preset' | 'file' | 'schedule' | 'hook' | 'trigger_link' | 'route';
 
 /** Each kind's two routes, the parameter that names its record, and its answer's schema. */
 const SHARE_ROUTES = {
+  agent: {
+    share: apiRoutes.post_api_agents_name_share,
+    unshare: apiRoutes.post_api_agents_name_unshare,
+    param: 'name',
+    answer: sharedRecord,
+  },
   preset: {
     share: apiRoutes.post_api_presets_name_share,
     unshare: apiRoutes.post_api_presets_name_unshare,

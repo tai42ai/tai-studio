@@ -94,6 +94,38 @@ describe('LimitsDialog', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it('drafts a stored limit of no whole minutes or hours into inputs whose step takes it', async () => {
+    renderDialog({
+      getPersonLimits: vi.fn().mockResolvedValue({
+        ...LIMITS,
+        override: { ...LIMITS.override, idle_shutdown_seconds: 90, max_lifetime_seconds: 5400 },
+      }),
+    });
+    const dialog = await screen.findByRole('dialog');
+    const idle = await within(dialog).findByRole('spinbutton', { name: 'Idle shutdown' });
+    expect(idle).toHaveValue(1.5);
+    expect(idle).toHaveAttribute('step', 'any');
+    expect(idle).not.toBeInvalid();
+    const hours = within(dialog).getByRole('spinbutton', { name: 'Longest session hours' });
+    expect(hours).toHaveValue(1.5);
+    expect(hours).toHaveAttribute('step', 'any');
+  });
+
+  it('shows a refusal that names no row once, under the rows', async () => {
+    const refusal = 'person m-1 is not known';
+    renderDialog({ setPersonLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 404)) });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '1');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(within(dialog).getAllByText(refusal)).toHaveLength(1);
+    });
+    expect(within(dialog).getByRole('group', { name: 'Agents' })).not.toHaveAccessibleDescription(
+      refusal,
+    );
+  });
+
   it('shows the read failure with a retry', async () => {
     renderDialog({ getPersonLimits: vi.fn().mockRejectedValue(new Error('store down')) });
     expect(await screen.findByText(/store down/)).toBeInTheDocument();

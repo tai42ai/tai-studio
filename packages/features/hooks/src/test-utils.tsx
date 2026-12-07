@@ -179,8 +179,8 @@ export function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPa
     user_id: 'svc-events',
     description: 'Event service key',
     scopes: ['hooks'],
-    // The server nests the mint fingerprint here; the picker reads it from here.
-    policy_data: { key_fingerprint: 'kf-9f2c1d' },
+    // The server nests the mint fingerprint and the owner here; the picker reads both from here.
+    policy_data: { key_fingerprint: 'kf-9f2c1d', owner_user_id: 'alice' },
     condition: null,
     principal: null,
     orphaned: false,

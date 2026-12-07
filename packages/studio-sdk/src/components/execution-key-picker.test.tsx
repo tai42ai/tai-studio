@@ -14,12 +14,11 @@ import {
   canHoldExecutionKey,
   ExecutionKeyPicker,
   type ExecutionKeyQuery,
-  isExecutionKeyListEmpty,
+  RUNS_AS_REQUIRED,
   type RunsAsRecordKind,
-  runsAsRequiredMessage,
 } from './execution-key-picker';
 
-const KEY_ERROR = runsAsRequiredMessage('route');
+const KEY_ERROR = RUNS_AS_REQUIRED;
 const FORBIDDEN_NOTE =
   'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.';
 const KEY_EMPTY_NOTE =
@@ -32,7 +31,7 @@ function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPayload[n
     user_id: 'svc-events',
     description: 'events service key',
     scopes: [],
-    policy_data: { key_fingerprint: 'fp-events' },
+    policy_data: { key_fingerprint: 'fp-events', owner_user_id: 'p-me' },
     condition: null,
     principal: null,
     orphaned: false,
@@ -59,7 +58,10 @@ const failed = (): ExecutionKeyQuery =>
   query({ isError: true, error: Object.assign(new Error('keys boom'), { status: 500 }) });
 
 function checked(own: Partial<OwnIdentity> = {}): ExecutionKeyBinding {
-  return { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false, ...own } };
+  return {
+    mode: 'checked',
+    own: { userId: 'me', principal: 'p-me', kind: 'key', ...own },
+  };
 }
 const ACCOUNT = checked({ kind: 'account' });
 const UNCHECKED: ExecutionKeyBinding = { mode: 'unchecked' };
@@ -263,33 +265,45 @@ describe('ExecutionKeyPicker — the Field error rule', () => {
   });
 });
 
+describe("ExecutionKeyPicker — the caller's own keys", () => {
+  const MINE = apiKey({
+    user_id: 'svc-mine',
+    description: 'mine',
+    policy_data: { key_fingerprint: 'fp-mine', owner_user_id: 'p-me' },
+  });
+  const THEIRS = apiKey({
+    user_id: 'svc-theirs',
+    description: 'theirs',
+    policy_data: { key_fingerprint: 'fp-theirs', owner_user_id: 'p-other' },
+  });
+
+  it("offers the keys the caller's principal holds out of a list of every owner's, as an administrator reads it", async () => {
+    renderPicker(loaded([THEIRS, MINE]), ACCOUNT);
+    expect(await optionLabels()).toEqual(['svc-mine — mine · fp-mine']);
+  });
+
+  it("reads a list of other owners' keys alone as no keys of the caller's", () => {
+    renderPicker(loaded([THEIRS]), ACCOUNT);
+    expect(screen.getByText(ACCOUNT_EMPTY_NOTE)).toBeInTheDocument();
+    expect(canHoldExecutionKey(loaded([THEIRS]), checked({ kind: 'account' }), '')).toBe(false);
+  });
+});
+
 describe('ExecutionKeyPicker — an unlisted stored key', () => {
   const LIST = [apiKey({ user_id: 'svc-a', description: 'a' })];
 
   it.each([
     [
-      'key, non-admin',
+      'key',
       checked({ userId: 'alice' }),
       'svc-x is not a listed key. The server accepts an unlisted key only when it is your own identity; any other value is refused on save.',
       "svc-x is not this session's identity (alice), so the server will refuse it on save.",
     ],
     [
-      'key, admin',
-      checked({ userId: 'alice', admin: true }),
-      'svc-x is not a listed key. As an admin you may bind another identity; the server checks it on save.',
-      "svc-x is not this session's identity (alice).",
-    ],
-    [
-      'account, non-admin',
+      'account',
       checked({ userId: 'alice', kind: 'account' }),
       'svc-x is not a listed key. The server accepts only an api key you own; any other value is refused on save.',
       "svc-x is not this session's identity (alice), so the server will refuse it on save.",
-    ],
-    [
-      'account, admin',
-      checked({ userId: 'alice', kind: 'account', admin: true }),
-      'svc-x is not a listed key. As an admin you may bind another identity; the server checks it on save.',
-      "svc-x is not this session's identity (alice).",
     ],
   ])(
     '%s: the flagged first option, the unlisted line and the identity line',
@@ -380,13 +394,5 @@ describe('canHoldExecutionKey', () => {
 
   it('checked: a listed key is true', () => {
     expect(canHoldExecutionKey(loaded([apiKey()]), ACCOUNT, '')).toBe(true);
-  });
-});
-
-describe('isExecutionKeyListEmpty', () => {
-  it('is empty only when the read resolved with no keys', () => {
-    expect(isExecutionKeyListEmpty(query({ data: [], isSuccess: true }))).toBe(true);
-    expect(isExecutionKeyListEmpty(query({ data: [apiKey()], isSuccess: true }))).toBe(false);
-    expect(isExecutionKeyListEmpty(query({ isPending: true }))).toBe(false);
   });
 });

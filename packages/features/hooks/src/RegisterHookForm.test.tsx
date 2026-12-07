@@ -5,6 +5,7 @@
  * edit-dialog Cancel/close contract, and the honest "list unavailable" fallback.
  */
 import { ApiError } from '@tai42/api-client';
+import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -727,9 +728,7 @@ describe('RegisterHookForm — execution-key binding', () => {
       await fillIdentity(user);
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
 
-      expect(
-        await screen.findByText('a hook needs a key to run as: set runs_as'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
       expect(registerHook).not.toHaveBeenCalled();
     });
   }

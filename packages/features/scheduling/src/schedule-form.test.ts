@@ -2,6 +2,7 @@
  * Unit tests for the pure add-schedule model: kwargs parsing, field validation, and
  * submit-body assembly (including the optional-subject branch).
  */
+import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -230,7 +231,7 @@ describe('buildScheduleBody', () => {
     expect(buildScheduleBody({ ...base, executionKey: ' ' }, {})).toEqual({
       ok: false,
       field: 'executionKey',
-      message: 'a schedule needs a key to run as: set runs_as',
+      message: RUNS_AS_REQUIRED,
     });
   });
 

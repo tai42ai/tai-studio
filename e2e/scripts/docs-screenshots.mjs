@@ -171,8 +171,8 @@
  *                  channel, with that channel's identity hint under "Our identity".
  *   - conversation-route-no-grant — the CREATE dialog's Target group when `GET /api/agents`
  *                  answers 403 (forced): the Agent picker's refused note.
- *   - conversation-route-key-not-own — the EDIT dialog's Runs as field for an admin
- *                  session on a stub route bound to `svc-other`: the unlisted-key line and
+ *   - conversation-route-key-not-own — the EDIT dialog's Runs as field for a session
+ *                  on a stub route bound to `svc-other`: the unlisted-key line and
  *                  the not-your-identity line (the live session answer with a fixed `user_id`).
  *   - conversation-route-own-identity — the CREATE dialog's Runs as field with the
  *                  session's own identity picked and an empty key list (forced): the own-
@@ -1563,7 +1563,7 @@ const AUTHED_PAGES = [
     frame: (page) => routeDialogField(page, 'Target', { group: true }),
   },
   {
-    // The route EDIT dialog framing its Runs as field for an admin session whose
+    // The route EDIT dialog framing its Runs as field for a session whose
     // stored route runs as another identity: the key is not a listed key of this session,
     // and the field says whose identity it is not. The routes list carries one stub route
     // bound to `svc-other`; the session answer is the live one with a fixed `user_id`.
@@ -1584,7 +1584,9 @@ const AUTHED_PAGES = [
         .click();
       await page
         .getByRole('dialog')
-        .getByText(`svc-other is not this session's identity (${FRAMED_SESSION_USER}).`)
+        .getByText(
+          `svc-other is not this session's identity (${FRAMED_SESSION_USER}), so the server will refuse it on save.`,
+        )
         .waitFor({ state: 'visible', timeout: 8000 });
       await page.mouse.move(0, 0);
     },

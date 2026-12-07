@@ -508,16 +508,16 @@ describe('executionKeyBindingOf', () => {
     const owned = projection({ user_id: 'alice-key', owner_user_id: 'alice', principal: ALICE });
     expect(executionKeyBindingOf({ status: 'ready', projection: owned })).toEqual({
       mode: 'checked',
-      own: { userId: 'alice-key', kind: 'key', admin: false },
+      own: { userId: 'alice-key', principal: 'alice', kind: 'key' },
     });
     const ownerless = projection({ user_id: 'svc', owner_user_id: null, principal: null });
     expect(executionKeyBindingOf({ status: 'ready', projection: ownerless })).toEqual({
       mode: 'checked',
-      own: { userId: 'svc', kind: 'key', admin: false },
+      own: { userId: 'svc', principal: 'svc', kind: 'key' },
     });
   });
 
-  it('is checked with kind account for a principal session, admin copied', () => {
+  it('is checked with kind account for a principal session, acting as itself', () => {
     const account = projection({
       user_id: 'alice',
       owner_user_id: null,
@@ -526,14 +526,17 @@ describe('executionKeyBindingOf', () => {
     });
     expect(executionKeyBindingOf({ status: 'ready', projection: account })).toEqual({
       mode: 'checked',
-      own: { userId: 'alice', kind: 'account', admin: true },
+      own: { userId: 'alice', principal: 'alice', kind: 'account' },
     });
   });
 });
 
 describe('boundExecutionKey', () => {
   const unchecked = { mode: 'unchecked' } as const;
-  const checked = { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false } } as const;
+  const checked = {
+    mode: 'checked',
+    own: { userId: 'me', principal: 'me', kind: 'key' },
+  } as const;
 
   it('sends no key under unchecked, whatever the form holds', () => {
     expect(boundExecutionKey('', unchecked)).toBeUndefined();

@@ -6485,16 +6485,6 @@ export function createApiClient(config: ApiConfig): {
     readonly deleteAgent: (name: string) => Promise<{
         name: string;
     }>;
-    readonly shareAgent: (name: string, audience: ShareAudience) => Promise<{
-        name: string;
-        shared_with: string[] | "*" | null;
-        visibility: "private" | "shared";
-    }>;
-    readonly unshareAgent: (name: string) => Promise<{
-        name: string;
-        shared_with: string[] | "*" | null;
-        visibility: "private" | "shared";
-    }>;
     readonly listAgentKinds: (signal?: AbortSignal) => Promise<{
         items: {
             capabilities: {
@@ -23555,7 +23545,7 @@ const setupResult: z.ZodObject<{
 }, z.core.$strict>;
 
 // @public
-export type ShareableKind = 'preset' | 'file' | 'schedule' | 'hook' | 'trigger_link' | 'route';
+export type ShareableKind = 'agent' | 'preset' | 'file' | 'schedule' | 'hook' | 'trigger_link' | 'route';
 
 // @public (undocumented)
 export type ShareAudience = z.infer<typeof shareRequest>['with'];

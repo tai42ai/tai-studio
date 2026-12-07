@@ -3,8 +3,8 @@
  * landed write reloads that kind's lists.
  */
 import type { SharedWith } from '@tai42/studio-sdk';
-import { principalsQuery, RecordShareDialog, useApi } from '@tai42/studio-sdk';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { RecordShareDialog } from '@tai42/studio-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { HOOKS_KEY_ROOT, TRIGGER_LINKS_KEY_ROOT } from './keys';
@@ -24,16 +24,12 @@ export function HooksShareDialog({
   sharedWith,
   onClose,
 }: HooksShareDialogProps): ReactNode {
-  const api = useApi();
   const queryClient = useQueryClient();
-  const principals = useQuery(principalsQuery(api));
   return (
     <RecordShareDialog
+      kind={kind}
       name={name}
       sharedWith={sharedWith}
-      principals={principals}
-      share={(audience) => api.shareRecord(kind, name, audience)}
-      unshare={() => api.unshareRecord(kind, name)}
       onLanded={() => queryClient.invalidateQueries({ queryKey: [LIST_KEY_ROOT[kind]] })}
       onClose={onClose}
     />

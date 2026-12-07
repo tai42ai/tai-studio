@@ -5,6 +5,7 @@
  * keep the mint out of reach and surface loudly.
  */
 import { ApiError } from '@tai42/api-client';
+import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -61,9 +62,7 @@ describe('CreateTriggerLinkDialog — execution key', () => {
     await user.click(screen.getByRole('radio', { name: 'Permanent' }));
     await user.click(screen.getByRole('button', { name: 'Create link' }));
 
-    expect(
-      await screen.findByText('a trigger link needs a key to run as: set runs_as'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
     expect(createTriggerLink).not.toHaveBeenCalled();
   });
 
@@ -176,7 +175,9 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
           .fn()
-          .mockResolvedValue([apiKey({ description: '', policy_data: {} })]),
+          .mockResolvedValue([
+            apiKey({ description: '', policy_data: { owner_user_id: 'alice' } }),
+          ]),
       }),
     });
 
@@ -206,7 +207,10 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
           .fn()
-          .mockResolvedValue([apiKey({ policy_data: { key_fingerprint: 'kf-old' } }), apiKey()]),
+          .mockResolvedValue([
+            apiKey({ policy_data: { key_fingerprint: 'kf-old', owner_user_id: 'alice' } }),
+            apiKey(),
+          ]),
       }),
     });
 
@@ -222,7 +226,9 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
           .fn()
-          .mockResolvedValue([apiKey({ policy_data: { key_fingerprint: '' } })]),
+          .mockResolvedValue([
+            apiKey({ policy_data: { key_fingerprint: '', owner_user_id: 'alice' } }),
+          ]),
       }),
     });
 
@@ -237,7 +243,9 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
     renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
-        listTokensPayload: vi.fn().mockResolvedValue([apiKey({ policy_data: {} })]),
+        listTokensPayload: vi
+          .fn()
+          .mockResolvedValue([apiKey({ policy_data: { owner_user_id: 'alice' } })]),
       }),
     });
 
@@ -319,9 +327,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
       await fillLink(user);
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Create link' }));
 
-      expect(
-        await screen.findByText('a trigger link needs a key to run as: set runs_as'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
       expect(createTriggerLink).not.toHaveBeenCalled();
     });
   }

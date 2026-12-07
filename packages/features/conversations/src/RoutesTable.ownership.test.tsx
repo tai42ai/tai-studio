@@ -3,6 +3,7 @@
  * Edit / Share… / Delete (another person's route offers none), the share it sends,
  * and how a session target reads against the caller's sessions.
  */
+import { ApiError } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -108,10 +109,16 @@ describe('RoutesTable — session targets', () => {
     expect(within(gone).getByText('Closed')).toBeInTheDocument();
   });
 
-  it("reads a session the caller does not hold as another person's that needs theirs", async () => {
+  it("reads a transferred route's session the caller does not hold as another person's that needs theirs", async () => {
     renderRoutes({
       listConversationRoutes: listing(
-        makeRoute({ route_name: 'handed', target_kind: 'session', target_name: 'ses-9' }),
+        makeRoute({
+          route_name: 'handed',
+          target_kind: 'session',
+          target_name: 'ses-9',
+          transferred_at: '2026-12-01T09:00:00Z',
+          transferred_by: 'u-admin',
+        }),
       ),
       listSessions: vi.fn().mockResolvedValue({ items: [makeSession()], total: 1 }),
     });
@@ -119,6 +126,41 @@ describe('RoutesTable — session targets', () => {
     const row = await rowOf('handed');
     expect(await within(row).findByText('Session · another person’s')).toBeInTheDocument();
     expect(within(row).getByText('Needs your session')).toBeInTheDocument();
+  });
+
+  it("reads the caller's own route whose session the caller's list no longer holds as Closed", async () => {
+    renderRoutes({
+      listConversationRoutes: listing(
+        makeRoute({ route_name: 'removed', target_kind: 'session', target_name: 'ses-gone' }),
+      ),
+      listSessions: vi.fn().mockResolvedValue({ items: [makeSession()], total: 1 }),
+    });
+
+    const row = await rowOf('removed');
+    expect(await within(row).findByText('Closed')).toBeInTheDocument();
+    expect(within(row).queryByText('Session · another person’s')).not.toBeInTheDocument();
+    expect(within(row).queryByText('Needs your session')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed sessions read with its Retry, which reads the sessions again', async () => {
+    const user = userEvent.setup();
+    const listSessions = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('sessions backend down', 500))
+      .mockResolvedValue({ items: [makeSession()], total: 1 });
+    renderRoutes({
+      listConversationRoutes: listing(
+        makeRoute({ route_name: 'live', target_kind: 'session', target_name: 'ses-1' }),
+      ),
+      listSessions,
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('sessions backend down');
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(
+      await within(await rowOf('live')).findByText('Session · assistant v3'),
+    ).toBeInTheDocument();
   });
 
   it("reads no one's sessions while no route of the caller's targets one", async () => {

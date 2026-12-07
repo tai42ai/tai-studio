@@ -396,7 +396,7 @@ describe('Storage detail: entry read failures', () => {
     });
 
     expect(await screen.findByRole('button', { name: `Download ${text.id}` })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: `Delete ${text.id}` })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: `Delete ${text.id}` })).toBeInTheDocument();
   });
 
   it('a 400 on the templates entry door shows the error, no Retry, and keeps Delete', async () => {

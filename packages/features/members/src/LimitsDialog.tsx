@@ -4,7 +4,8 @@
  * unset at the deployment default (its placeholder) with "Use default" clearing an
  * override; "Save" writes `PUT /api/limits/{person}` with the rows the administrator
  * changed and closes. A refused save keeps the dialog open with the server's text
- * under the rows it names.
+ * under the rows it names, or once under the rows where it names none. The minutes and
+ * the hours take any fraction, so a stored value of no whole unit never blocks a save.
  */
 import type { NetworkReach, PersonLimits } from '@tai42/api-client';
 import {
@@ -18,6 +19,7 @@ import {
   Skeleton,
   Spinner,
   useApi,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -81,13 +83,20 @@ interface RowsProps {
   readonly disabled: boolean;
 }
 
+/** A count takes whole numbers from 1; the idle shutdown takes any positive number of minutes. */
+const NUMBER_RULE = {
+  max_open_sessions: { min: 1, step: 1 },
+  max_agents: { min: 1, step: 1 },
+  idle_shutdown_seconds: { min: 0, step: 'any' },
+} as const;
+
 function CountRow({
   member,
   label,
   unit,
   ...props
 }: RowsProps & {
-  readonly member: 'max_open_sessions' | 'max_agents' | 'idle_shutdown_seconds';
+  readonly member: keyof typeof NUMBER_RULE;
   readonly label: string;
   readonly unit?: string;
 }): ReactNode {
@@ -97,7 +106,8 @@ function CountRow({
       <div className="tai-row">
         <Field label={label} hideLabel>
           <NumberInput
-            min={1}
+            min={NUMBER_RULE[member].min}
+            step={NUMBER_RULE[member].step}
             value={draft[member]}
             placeholder={placeholders[member]}
             disabled={disabled}
@@ -142,6 +152,7 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
         <Field label="Longest session hours" hideLabel>
           <NumberInput
             min={0}
+            step="any"
             value={lifetime.hours}
             disabled={disabled}
             onChange={(event) => {
@@ -206,10 +217,9 @@ function LimitsForm({
     onSuccess: onSaved,
   });
   const refusal = save.error === null ? null : errorMessage(save.error);
+  const named = refusal === null ? [] : membersNamedBy(refusal);
   const errors: Partial<Record<LimitMember, string>> = {};
-  if (refusal !== null) {
-    for (const member of membersNamedBy(refusal)) errors[member] = refusal;
-  }
+  if (refusal !== null) for (const member of named) errors[member] = refusal;
   const rows: RowsProps = {
     draft,
     setDraft,
@@ -230,6 +240,9 @@ function LimitsForm({
       <LifetimeRow {...rows} />
       <CountRow {...rows} member="idle_shutdown_seconds" label="Idle shutdown" unit="minutes" />
       <NetworkRow {...rows} />
+      {save.error !== null && named.length === 0 ? (
+        <WriteFailure error={save.error} scope="save limits" />
+      ) : null}
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
           Cancel

@@ -6,7 +6,7 @@
  */
 import {
   type JsonSchema,
-  runsAsRequiredMessage,
+  RUNS_AS_REQUIRED,
   type SchemaFormErrors,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
@@ -86,20 +86,22 @@ function routeNameError(value: RouteFormValue, editing: boolean): Record<string,
   return isBlank(value.route_name) ? { route_name: 'A route name is required.' } : {};
 }
 
+/** Each target kind's blank-target text. */
+const TARGET_REQUIRED = {
+  agent: 'An agent name is required.',
+  tool: 'A tool name is required.',
+  session: 'A session is required.',
+} as const;
+
 /** The target-name blank check, scoped to the selected target variant. */
 function targetNameError(target: NonNullable<RouteFormValue['target']>): Record<string, string> {
   if (target.target_kind === undefined || !isBlank(target.target_name)) return {};
-  return {
-    'target.target_name':
-      target.target_kind === 'tool' ? 'A tool name is required.' : 'An agent name is required.',
-  };
+  return { 'target.target_name': TARGET_REQUIRED[target.target_kind] };
 }
 
 /** The execution-key blank check, where the form binds a key (access control on). */
 function executionKeyError(value: RouteFormValue): Record<string, string> {
-  return value.runs_as !== undefined && isBlank(value.runs_as)
-    ? { runs_as: runsAsRequiredMessage('route') }
-    : {};
+  return value.runs_as !== undefined && isBlank(value.runs_as) ? { runs_as: RUNS_AS_REQUIRED } : {};
 }
 
 /** The channel-door blank checks: a channel and an identity are required. */

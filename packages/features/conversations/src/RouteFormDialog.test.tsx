@@ -13,6 +13,7 @@ import {
   channelsListKey,
   ExpressionFieldContext,
   type ExpressionFieldProps,
+  RUNS_AS_REQUIRED,
 } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import type { QueryClient } from '@tanstack/react-query';
@@ -456,7 +457,7 @@ describe('RouteFormDialog — create', () => {
 
     expect(await screen.findByText('A route name is required.')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
-      expect.stringContaining('a route needs a key to run as: set runs_as') as string,
+      expect.stringContaining(RUNS_AS_REQUIRED) as string,
     );
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
   });

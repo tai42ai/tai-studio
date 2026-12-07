@@ -274,6 +274,8 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     owner: 'u-test',
     shared_with: null,
     enabled: true,
+    transferred_at: null,
+    transferred_by: null,
     target_kind: 'agent',
     target_name: 'assistant',
     start_expr: null,
@@ -450,13 +452,13 @@ export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProj
   };
 }
 
-/** One row of the api-key list. */
+/** One row of the api-key list: a key of `alice`, the key session's owner. */
 export function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPayload[number] {
   return {
     user_id: 'svc-events',
     description: '',
     scopes: [],
-    policy_data: {},
+    policy_data: { owner_user_id: 'alice' },
     condition: null,
     principal: null,
     orphaned: false,

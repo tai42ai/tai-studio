@@ -3,6 +3,7 @@
  * scoped to the selected variants, and the document-constraint errors with their field
  * display text (an optional text field left blank carrying none).
  */
+import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { describe, expect, it } from 'vitest';
 
 import { requiredFieldErrors, routeFormErrors } from './route-form-errors';
@@ -12,7 +13,7 @@ describe('requiredFieldErrors', () => {
   it('flags the blank required identity fields on a create', () => {
     const errors = requiredFieldErrors({ initial_mode: 'agent', runs_as: '' }, false);
     expect(errors.route_name).toBe('A route name is required.');
-    expect(errors.runs_as).toBe('a route needs a key to run as: set runs_as');
+    expect(errors.runs_as).toBe(RUNS_AS_REQUIRED);
   });
 
   it('asks for no execution key where the form binds none (access control off)', () => {
@@ -53,6 +54,14 @@ describe('requiredFieldErrors', () => {
       false,
     );
     expect(agentApi['target.target_name']).toBe('An agent name is required.');
+  });
+
+  it('asks for a session where the Session target has none picked', () => {
+    const errors = requiredFieldErrors(
+      { route_name: 'ok', runs_as: 'svc', target: { target_kind: 'session', target_name: '' } },
+      false,
+    );
+    expect(errors['target.target_name']).toBe('A session is required.');
   });
 });
 

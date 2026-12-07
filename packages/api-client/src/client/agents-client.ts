@@ -9,7 +9,6 @@ import {
   agentTemplateVersionList,
 } from '../agents';
 import { apiRoutes, buildPath } from '../generated/api-routes';
-import { type ShareAudience, sharedRecord } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 export function agentsClient(t: Transport) {
@@ -43,15 +42,6 @@ export function agentsClient(t: Transport) {
     deleteAgent: (name: string) =>
       req(buildPath(apiRoutes.delete_api_agents_name.path, { name }), agentTemplateDeleted, {
         method: 'DELETE',
-      }),
-    shareAgent: (name: string, audience: ShareAudience) =>
-      req(buildPath(apiRoutes.post_api_agents_name_share.path, { name }), sharedRecord, {
-        method: 'POST',
-        body: { with: audience },
-      }),
-    unshareAgent: (name: string) =>
-      req(buildPath(apiRoutes.post_api_agents_name_unshare.path, { name }), sharedRecord, {
-        method: 'POST',
       }),
     listAgentKinds: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_agent_kinds.path, agentKindList, { signal }),

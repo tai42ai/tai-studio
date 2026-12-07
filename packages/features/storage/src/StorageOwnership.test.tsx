@@ -3,6 +3,7 @@
  * detail's badges, the owner's Share… and Delete (another person's file offers
  * neither), and the share it sends.
  */
+import { ApiError } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -70,6 +71,68 @@ describe('Storage — ownership', () => {
     expect(
       within(theirs).queryByRole('button', { name: 'Delete theirs.md' }),
     ).not.toBeInTheDocument();
+  });
+
+  it("offers no Delete while the stored files' read is unanswered", async () => {
+    renderStorage(
+      {
+        listStorageResources: vi.fn(() => new Promise<never>(() => undefined)),
+        readStorageResource: vi.fn((id: string) => Promise.resolve(entry(id))),
+      },
+      'theirs.md',
+    );
+
+    const detail = await screen.findByRole('region', { name: 'theirs.md' });
+    expect(
+      await within(detail).findByRole('button', { name: 'Download theirs.md' }),
+    ).toBeInTheDocument();
+    expect(
+      within(detail).queryByRole('button', { name: 'Delete theirs.md' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no Delete where the stored files' read failed or holds no row of the file", async () => {
+    const readStorageResource = vi.fn((id: string) => Promise.resolve(entry(id)));
+    const { unmount } = renderStorage(
+      {
+        listStorageResources: vi.fn().mockRejectedValue(new ApiError('store down', 500)),
+        readStorageResource,
+      },
+      'theirs.md',
+    );
+    const failed = await screen.findByRole('region', { name: 'theirs.md' });
+    expect(await within(failed).findByRole('button', { name: 'Download theirs.md' })).toBeVisible();
+    expect(within(failed).queryByRole('button', { name: 'Delete theirs.md' })).toBeNull();
+    unmount();
+
+    renderStorage(
+      {
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile('mine.md')] }),
+        readStorageResource,
+      },
+      'theirs.md',
+    );
+    const missing = await screen.findByRole('region', { name: 'theirs.md' });
+    expect(
+      await within(missing).findByRole('button', { name: 'Download theirs.md' }),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(within(missing).queryByRole('button', { name: 'Delete theirs.md' })).toBeNull();
+    });
+  });
+
+  it('shows a failed stored-files read with its Retry, which reads them again', async () => {
+    const user = userEvent.setup();
+    const listStorageResources = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('store down', 500))
+      .mockResolvedValue({ resources: FILES });
+    renderStorage({ listStorageResources });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('store down');
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('mine.md')).toBeInTheDocument();
   });
 
   it('shares a stored file with everyone, then reloads the files', async () => {

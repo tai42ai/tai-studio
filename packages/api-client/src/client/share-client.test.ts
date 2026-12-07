@@ -20,6 +20,7 @@ function clientAnswering(body: unknown) {
 const SHARED = { name: 'x', visibility: 'shared', shared_with: '*' };
 
 const PATHS: readonly (readonly [ShareableKind, string, string])[] = [
+  ['agent', 'writer', '/api/agents/writer'],
   ['preset', 'digest', '/api/presets/digest'],
   ['file', 'docs/a.md', '/api/storage/resources/docs/a.md'],
   ['schedule', 'nightly', '/api/schedules/nightly'],

@@ -18,8 +18,9 @@ import {
   Button,
   Card,
   EmptyState,
+  errorMessage,
+  ErrorState,
   ownsRecord,
-  principalsQuery,
   RecordShareDialog,
   ScrollRegion,
   Skeleton,
@@ -59,16 +60,12 @@ function RouteShareDialog({
   readonly route: ConversationRouteView;
   readonly onClose: () => void;
 }): ReactNode {
-  const api = useApi();
   const queryClient = useQueryClient();
-  const principals = useQuery(principalsQuery(api));
   return (
     <RecordShareDialog
+      kind="route"
       name={route.route_name}
       sharedWith={route.shared_with}
-      principals={principals}
-      share={(audience) => api.shareRecord('route', route.route_name, audience)}
-      unshare={() => api.unshareRecord('route', route.route_name)}
       onLanded={() => queryClient.invalidateQueries({ queryKey: conversationRoutesKey })}
       onClose={onClose}
     />
@@ -92,7 +89,7 @@ export function RoutesTable({
   // (projection ⊆ gate). The read table below is unaffected; only the write controls gate.
   const { state } = useCapabilities();
   const owned = (route: ConversationRouteView): boolean => ownsRecord(state, route.owner);
-  const sessionTarget = useRouteSessionTargets(routes.data?.items ?? [], owned);
+  const sessionTargets = useRouteSessionTargets(routes.data?.items ?? [], owned);
 
   const canWrite = useCanWrite(apiRoutes.post_api_conversations_route_name.path, 'POST');
   const canDelete = useCanWrite(apiRoutes.delete_api_conversations_route_name.path, 'DELETE');
@@ -125,42 +122,50 @@ export function RoutesTable({
     );
   } else {
     body = (
-      <ScrollRegion label="Conversation routes">
-        <Table data-testid="conversation-routes-table">
-          <THead>
-            <TR>
-              <TH>Route</TH>
-              <TH>Door</TH>
-              <TH>Identity</TH>
-              <TH>Target</TH>
-              <TH>Overlap</TH>
-              <TH>Visibility</TH>
-              <TH aria-label="Actions" />
-            </TR>
-          </THead>
-          <TBody>
-            {routes.data.items.map((route) => (
-              <RouteRow
-                key={route.route_name}
-                route={route}
-                session={sessionTarget(route)}
-                owned={owned(route)}
-                canWrite={canWrite}
-                canDelete={canDelete}
-                onEdit={() => {
-                  setEditing(route);
-                }}
-                onShare={() => {
-                  setSharing(route);
-                }}
-                onDelete={() => {
-                  setPendingDelete(route.route_name);
-                }}
-              />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <>
+        {sessionTargets.failure === null ? null : (
+          <ErrorState
+            message={`Your sessions could not be read, so a session target's state is not shown: ${errorMessage(sessionTargets.failure.error)}`}
+            onRetry={sessionTargets.failure.retry}
+          />
+        )}
+        <ScrollRegion label="Conversation routes">
+          <Table data-testid="conversation-routes-table">
+            <THead>
+              <TR>
+                <TH>Route</TH>
+                <TH>Door</TH>
+                <TH>Identity</TH>
+                <TH>Target</TH>
+                <TH>Overlap</TH>
+                <TH>Visibility</TH>
+                <TH aria-label="Actions" />
+              </TR>
+            </THead>
+            <TBody>
+              {routes.data.items.map((route) => (
+                <RouteRow
+                  key={route.route_name}
+                  route={route}
+                  session={sessionTargets.targetOf(route)}
+                  owned={owned(route)}
+                  canWrite={canWrite}
+                  canDelete={canDelete}
+                  onEdit={() => {
+                    setEditing(route);
+                  }}
+                  onShare={() => {
+                    setSharing(route);
+                  }}
+                  onDelete={() => {
+                    setPendingDelete(route.route_name);
+                  }}
+                />
+              ))}
+            </TBody>
+          </Table>
+        </ScrollRegion>
+      </>
     );
   }
 

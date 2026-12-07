@@ -7,7 +7,6 @@ import type { StoredFileRow } from '@tai42/api-client';
 import {
   Button,
   ownsRecord,
-  principalsQuery,
   RecordShareDialog,
   storedFilesKey,
   storedFilesQuery,
@@ -17,16 +16,17 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-/** The stored file's ownership; `null` while its row is unread or where the door holds no stored files. */
-export interface StoredFileOwnership {
-  readonly row: StoredFileRow;
-  readonly owned: boolean;
-}
+/**
+ * The stored file's ownership: none on a door that holds no stored files; unknown while
+ * its row is unread, where the read failed and where it holds no row of the file;
+ * otherwise its row and whether the caller owns it.
+ */
+export type StoredFileOwnership =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'unknown' }
+  | { readonly kind: 'known'; readonly row: StoredFileRow; readonly owned: boolean };
 
-export function useStoredFileOwnership(
-  id: string,
-  onStorageDoor: boolean,
-): StoredFileOwnership | null {
+export function useStoredFileOwnership(id: string, onStorageDoor: boolean): StoredFileOwnership {
   const api = useApi();
   const { state } = useCapabilities();
   const row = useQuery({
@@ -35,8 +35,9 @@ export function useStoredFileOwnership(
       rows.find((candidate) => candidate.id === id) ?? null,
     enabled: onStorageDoor,
   });
-  if (!onStorageDoor || row.data === undefined || row.data === null) return null;
-  return { row: row.data, owned: ownsRecord(state, row.data.owner) };
+  if (!onStorageDoor) return { kind: 'none' };
+  if (row.data === undefined || row.data === null) return { kind: 'unknown' };
+  return { kind: 'known', row: row.data, owned: ownsRecord(state, row.data.owner) };
 }
 
 function StoredFileShareDialog({
@@ -46,16 +47,12 @@ function StoredFileShareDialog({
   readonly row: StoredFileRow;
   readonly onClose: () => void;
 }): ReactNode {
-  const api = useApi();
   const queryClient = useQueryClient();
-  const principals = useQuery(principalsQuery(api));
   return (
     <RecordShareDialog
+      kind="file"
       name={row.id}
       sharedWith={row.shared_with}
-      principals={principals}
-      share={(audience) => api.shareRecord('file', row.id, audience)}
-      unshare={() => api.unshareRecord('file', row.id)}
       onLanded={() => queryClient.invalidateQueries({ queryKey: storedFilesKey })}
       onClose={onClose}
     />

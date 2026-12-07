@@ -82,20 +82,20 @@ export function ResourceBrowser({
   const preserveQuery = query.trim() === '' ? undefined : query.trim();
 
   let body: ReactNode;
-  if (resources.isPending || ids === undefined) {
+  if (resources.isError) {
+    body = (
+      <ErrorState
+        message={errorMessage(resources.error)}
+        onRetry={() => void resources.refetch()}
+      />
+    );
+  } else if (resources.isPending || ids === undefined) {
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
         <Skeleton height={32} />
         <Skeleton height={32} />
         <Skeleton height={32} />
       </div>
-    );
-  } else if (resources.isError) {
-    body = (
-      <ErrorState
-        message={errorMessage(resources.error)}
-        onRetry={() => void resources.refetch()}
-      />
     );
   } else {
     body = (

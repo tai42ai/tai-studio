@@ -14,6 +14,7 @@
 // timer-scheduled keystroke can outlive its test to leak into the next. No
 // assertion depends on typing cadence.
 import { type ApiClient, ApiError } from '@tai42/api-client';
+import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { deferred, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
@@ -603,7 +604,6 @@ describe('AddScheduleDialog — close paths', () => {
 });
 
 describe('AddScheduleDialog — execution-key binding', () => {
-  const KEY_REQUIRED = 'a schedule needs a key to run as: set runs_as';
   const forbiddenKeys = (): Promise<never> => Promise.reject(new ApiError('forbidden', 403));
 
   async function fillSchedule(
@@ -724,7 +724,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
         });
         await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-        expect(await within(dialog).findByText(KEY_REQUIRED)).toBeInTheDocument();
+        expect(await within(dialog).findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
         expect(addSchedule).not.toHaveBeenCalled();
       },
       SUBMIT_FLOW_TIMEOUT_MS,

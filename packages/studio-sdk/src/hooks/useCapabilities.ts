@@ -221,13 +221,19 @@ export function useCanWrite(path: string, method = 'POST'): boolean {
   return coversWrite(state, path, method);
 }
 
+/** The principal a session acts as: a key acts as its owner, any other session as itself. */
+function actingPrincipal(projection: MeProjection): string {
+  return projection.owner_user_id ?? projection.user_id;
+}
+
 /** The session's own identity, as the execution-key pickers offer it. */
 export interface OwnIdentity {
   readonly userId: string;
+  /** The principal the session acts as: a record it writes is that principal's, and binds only that principal's keys. */
+  readonly principal: string;
   /** 'account' when the session is a principal itself (no owner claim, a principal row): the bind check refuses
    * it. 'key' otherwise: an owned api key, or a key with no owner. */
   readonly kind: 'key' | 'account';
-  readonly admin: boolean;
 }
 
 /** How a form binds the key a stored record runs as (`runs_as`), read from the session's projection. */
@@ -250,8 +256,8 @@ export function executionKeyBindingOf(state: CapabilityState): ExecutionKeyBindi
     mode: 'checked',
     own: {
       userId: projection.user_id,
+      principal: actingPrincipal(projection),
       kind: projection.owner_user_id === null && projection.principal !== null ? 'account' : 'key',
-      admin: projection.admin,
     },
   };
 }
@@ -272,12 +278,12 @@ export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): 
 
 /**
  * Whether the session acts as `owner`, the principal an owned record names: with access
- * control off the one principal there is owns every record; with it on a key acts as its
- * owner and any other session as itself. Not ready reads as not the owner.
+ * control off the one principal there is owns every record; with it on, the principal the
+ * session acts as. Not ready reads as not the owner.
  */
 export function ownsRecord(state: CapabilityState, owner: string): boolean {
   if (state.status !== 'ready') return false;
   const { projection } = state;
   if (!projection.access_control_enabled) return true;
-  return (projection.owner_user_id ?? projection.user_id) === owner;
+  return actingPrincipal(projection) === owner;
 }

@@ -1,0 +1,212 @@
+/**
+ * A conversation route's Session target: the form's picker over the caller's open sessions
+ * and the server's refusal under it, the row's reading of its session (its agent and
+ * version, Closed, another person's with Needs your session), and a thread delete the
+ * session's close refuses, offered as "Close with force". The reads and writes each case
+ * asserts are served through `page.route`; the session acts as one principal.
+ */
+import { expect, type Page } from '@playwright/test';
+
+import { needs, test } from '../needs';
+import { loginViaUi, openRouteDialog, seedCredential } from './helpers';
+import { actingAsSession, serveWrite, stubRead, stubSession } from './session-stubs';
+
+needs();
+
+const OWNER = 'p-e2e';
+
+/** One of the caller's sessions, open until 2999. */
+function session(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'ses-e2e',
+    agent: 'assistant',
+    agent_version: 2,
+    built_version: 2,
+    closed_at: null,
+    compute: 'running',
+    expires_at: '2999-01-01T00:00:00Z',
+    expiry_cause: 'lifetime',
+    forked_from: null,
+    holder: null,
+    idle_shutdown_seconds: 1800,
+    keep_running: false,
+    key: null,
+    kind: 'demo',
+    kind_state_until: null,
+    last_files_at: null,
+    last_turn_at: null,
+    last_work_at: null,
+    lease_until: null,
+    network: 'egress',
+    open_work: {},
+    opened_at: '2026-12-01T09:00:00Z',
+    origin: null,
+    owner: OWNER,
+    removal_at: null,
+    sandbox_session_id: null,
+    state: 'idle',
+    ...overrides,
+  };
+}
+
+/** One of the caller's routes on a channel door, targeting `target_name` of `target_kind`. */
+function route(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    route_name: 'line-1',
+    door: 'channel:whatsapp',
+    owner: OWNER,
+    our_identity: '+10000000000',
+    target_kind: 'session',
+    target_name: 'ses-e2e',
+    runs_as: 'p-e2e-key',
+    runs_as_fingerprint: 'fp-e2e',
+    ...overrides,
+  };
+}
+
+async function stubRoutes(page: Page, routes: readonly unknown[]): Promise<void> {
+  await stubRead(page, '/api/conversations', { data: { items: routes, total: routes.length } });
+}
+
+const rowOf = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
+
+test('the Session target lists the open sessions and shows the server’s refusal of one under it', async ({
+  page,
+}) => {
+  await stubSession(page, actingAsSession(OWNER));
+  await stubRead(page, '/api/sessions', {
+    data: { items: [session(), session({ id: 'ses-ended', state: 'closed' })], total: 2 },
+  });
+  const refusal = 'session ses-e2e is not yours';
+  await serveWrite(page, 'POST', (path) => path === '/api/conversations/e2e-session-route', {
+    status: 400,
+    error: refusal,
+  });
+  await loginViaUi(page);
+  const dialog = await openRouteDialog(page);
+
+  await dialog.getByRole('textbox', { name: 'Route name' }).fill('e2e-session-route');
+  await dialog.getByRole('combobox', { name: 'Target kind', exact: true }).click();
+  await page.getByRole('option', { name: 'Session', exact: true }).click();
+  await expect(
+    dialog.getByText(
+      'Every message on this route reaches this session; each reply goes back to whoever sent the message.',
+    ),
+  ).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Session', exact: true }).click();
+  await expect(page.getByRole('option', { name: /^assistant v2 · closed/ })).toHaveCount(0);
+  await page.getByRole('option', { name: /^assistant v2 · idle · opened / }).click();
+  await dialog.getByRole('button', { name: 'Create route' }).click();
+
+  await expect(dialog.getByText(refusal)).toBeVisible();
+});
+
+test('a route row reads its session by agent and version, Closed once ended or removed, and a transferred route’s as another person’s', async ({
+  page,
+}) => {
+  await stubSession(page, actingAsSession(OWNER));
+  await stubRead(page, '/api/sessions', {
+    data: {
+      items: [session(), session({ id: 'ses-closed', agent_version: 1, state: 'closed' })],
+      total: 2,
+    },
+  });
+  await stubRoutes(page, [
+    route({ route_name: 'live-line' }),
+    route({ route_name: 'closed-line', target_name: 'ses-closed' }),
+    route({ route_name: 'removed-line', target_name: 'ses-removed' }),
+    route({
+      route_name: 'handed-line',
+      target_name: 'ses-previous-owner',
+      transferred_at: '2026-12-01T09:00:00Z',
+      transferred_by: 'p-admin',
+    }),
+  ]);
+  await seedCredential(page);
+  await page.goto('/conversations');
+
+  await expect(rowOf(page, 'live-line').getByText('Session · assistant v2')).toBeVisible();
+  const closed = rowOf(page, 'closed-line');
+  await expect(closed.getByText('Session · assistant v1')).toBeVisible();
+  await expect(closed.getByText('Closed', { exact: true })).toBeVisible();
+  await expect(rowOf(page, 'removed-line').getByText('Closed', { exact: true })).toBeVisible();
+  const handed = rowOf(page, 'handed-line');
+  await expect(handed.getByText('Session · another person’s')).toBeVisible();
+  await expect(handed.getByText('Needs your session')).toBeVisible();
+});
+
+test('a route row shows a failed sessions read above the routes, with its Retry', async ({
+  page,
+}) => {
+  await stubSession(page, actingAsSession(OWNER));
+  await stubRead(page, '/api/sessions', { status: 503, error: 'sessions are unavailable' });
+  await stubRoutes(page, [route()]);
+  await seedCredential(page);
+  await page.goto('/conversations');
+
+  const alert = page.getByRole('alert').filter({ hasText: 'sessions are unavailable' });
+  await expect(alert).toContainText('Your sessions could not be read');
+  await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible();
+});
+
+test('a thread reset the session’s close refuses offers Close with force, its line verbatim, which deletes with force', async ({
+  page,
+}) => {
+  const busy = 'a turn is running; close with force to stop it';
+  const thread = 'line-1/+15550000001';
+  await stubSession(page, actingAsSession(OWNER));
+  await stubRead(page, '/api/sessions', { data: { items: [session()], total: 1 } });
+  await stubRoutes(page, [route()]);
+  await stubRead(page, '/api/conversations/line-1/threads', {
+    data: {
+      items: [
+        {
+          thread_id: thread,
+          client_address: '+15550000001',
+          last_activity_at: 1_800_000_000,
+          message_count: 2,
+          last_delivery_status: 'delivered',
+        },
+      ],
+      total: 1,
+      page_size: 50,
+      next_cursor: null,
+      truncated: false,
+      unreadable: 0,
+    },
+  });
+  const forced: string[] = [];
+  await page.route(
+    (url) => url.pathname === '/api/conversations/line-1/thread',
+    async (call) => {
+      if (call.request().method() !== 'DELETE') {
+        await call.fallback();
+        return;
+      }
+      const url = new URL(call.request().url());
+      if (url.searchParams.get('force') !== 'true') {
+        await call.fulfill({ status: 409, json: { error: busy } });
+        return;
+      }
+      forced.push(url.searchParams.get('thread_id') ?? '');
+      await call.fulfill({
+        json: { data: { removed: 1, route_name: 'line-1', thread_id: thread, states_erased: 0 } },
+      });
+    },
+  );
+  await seedCredential(page);
+  await page.goto('/conversations?route=line-1');
+
+  await page.getByRole('checkbox', { name: `Select thread ${thread}` }).check();
+  await page.getByRole('button', { name: 'Reset selected (1)' }).click();
+  await page.getByRole('button', { name: 'Reset 1 thread' }).click();
+  const result = page.getByTestId('conversation-bulk-reset-result');
+  await expect(result).toContainText(`Thread ${thread}: ${busy}`);
+  await result.getByRole('button', { name: `Close thread ${thread} with force` }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete thread' });
+  await expect(confirm.getByText(busy, { exact: true })).toBeVisible();
+  await confirm.getByRole('button', { name: 'Close with force' }).click();
+
+  await expect(result).toContainText('1 thread reset.');
+  expect(forced).toEqual([thread]);
+});

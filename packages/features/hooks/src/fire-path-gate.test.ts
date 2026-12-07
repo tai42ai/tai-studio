@@ -31,8 +31,11 @@ const QUERIES: [string, ExecutionKeyQuery][] = [
 const BINDINGS: [string, ExecutionKeyBinding][] = [
   ['pending', { mode: 'pending' }],
   ['unchecked', { mode: 'unchecked' }],
-  ['checked key', { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false } }],
-  ['checked account', { mode: 'checked', own: { userId: 'me', kind: 'account', admin: false } }],
+  ['checked key', { mode: 'checked', own: { userId: 'me', principal: 'p-me', kind: 'key' } }],
+  [
+    'checked account',
+    { mode: 'checked', own: { userId: 'me', principal: 'p-me', kind: 'account' } },
+  ],
 ];
 
 describe('fireGateUnsatisfiable', () => {

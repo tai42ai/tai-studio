@@ -45,10 +45,9 @@ export type {
 export {
   canHoldExecutionKey,
   ExecutionKeyPicker,
-  isExecutionKeyListEmpty,
   RUNS_AS_LABEL,
+  RUNS_AS_REQUIRED,
   runsAsDescription,
-  runsAsRequiredMessage,
 } from './execution-key-picker';
 export type {
   ExplorerColumn,

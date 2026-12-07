@@ -51,6 +51,7 @@ import { RunAnswer } from '@tai42/api-client';
 import type { RunOutcome } from '@tai42/api-client';
 import { ServedConstants } from '@tai42/api-client';
 import { SetStateAction } from 'react';
+import type { ShareableKind } from '@tai42/api-client';
 import type { ShareAudience } from '@tai42/api-client';
 import { StateAttach } from '@tai42/api-client';
 import { StateBinding } from '@tai42/api-client';
@@ -1577,9 +1578,6 @@ export function isBlankSearch(query: string): boolean;
 export function isEmptyResult(value: unknown): boolean;
 
 // @public
-export function isExecutionKeyListEmpty(query: ExecutionKeyQuery): boolean;
-
-// @public
 export function isFailedRead(read: ReadState): boolean;
 
 // @public
@@ -2120,9 +2118,8 @@ export function OwnershipBadges(input: {
 
 // @public
 export interface OwnIdentity {
-    // (undocumented)
-    readonly admin: boolean;
     readonly kind: 'key' | 'account';
+    readonly principal: string;
     // (undocumented)
     readonly userId: string;
 }
@@ -2462,6 +2459,8 @@ export function RecordShareDialog(input: RecordShareDialogProps): ReactNode;
 
 // @public (undocumented)
 export interface RecordShareDialogProps {
+    // (undocumented)
+    readonly kind: ShareableKind;
     readonly lead?: string;
     // (undocumented)
     readonly name: string;
@@ -2469,13 +2468,7 @@ export interface RecordShareDialogProps {
     readonly onClose: () => void;
     readonly onLanded: () => Promise<unknown>;
     // (undocumented)
-    readonly principals: PrincipalListQuery;
-    // (undocumented)
-    readonly share: (audience: ShareAudience) => Promise<unknown>;
-    // (undocumented)
     readonly sharedWith: SharedWith;
-    // (undocumented)
-    readonly unshare: () => Promise<unknown>;
 }
 
 export { RecycleRoll }
@@ -2735,13 +2728,13 @@ export interface RunIdCellProps {
 export const RUNS_AS_LABEL = "Runs as";
 
 // @public
+export const RUNS_AS_REQUIRED = "A key to run as is required.";
+
+// @public
 export function runsAsDescription(kind: RunsAsRecordKind): string;
 
 // @public
 export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
-
-// @public
-export function runsAsRequiredMessage(kind: RunsAsRecordKind): string;
 
 // @public
 export function safeHttpUrl(href: string): string | undefined;

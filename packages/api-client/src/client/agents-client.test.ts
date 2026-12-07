@@ -189,23 +189,6 @@ describe('agent template client transport', () => {
     );
   });
 
-  it('shareAgent POSTs the audience under `with`; unshareAgent POSTs no body', async () => {
-    const shared = { name: 'planner', visibility: 'shared', shared_with: ['bob'] };
-    const { client, captured } = harness(() => jsonResponse({ data: shared }));
-    expect(await client.shareAgent('planner', ['bob'])).toEqual(shared);
-    await client.unshareAgent('planner');
-    expect(captured[0]).toEqual({
-      method: 'POST',
-      url: '/api/agents/planner/share',
-      body: { with: ['bob'] },
-    });
-    expect(captured[1]).toEqual({
-      method: 'POST',
-      url: '/api/agents/planner/unshare',
-      body: undefined,
-    });
-  });
-
   it('listAgentKinds GETs the installed kinds', async () => {
     const kind = {
       name: 'claude-code',

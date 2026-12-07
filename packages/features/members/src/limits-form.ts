@@ -106,10 +106,9 @@ export function changedMembers(
   return patch as Partial<PersonLimitsOverride>;
 }
 
-/** The members a refused save's text names; a text that names none sits under every row. */
+/** The members a refused save's text names, none where it names none. */
 export function membersNamedBy(text: string): readonly LimitMember[] {
-  const named = LIMIT_MEMBERS.filter((member) => text.includes(member));
-  return named.length === 0 ? LIMIT_MEMBERS : named;
+  return LIMIT_MEMBERS.filter((member) => text.includes(member));
 }
 
 /** "Internet" and "Platform tools only", the network reach's two words. */

@@ -170,8 +170,11 @@ export function StorageDetail({
       downloadBlob(blob, basename(id));
     },
   });
-  // A stored file is deleted by its owner alone; a file the caller does not own offers no delete.
-  const deleteDoor = ownership === null || ownership.owned ? doors.deleteDoor : null;
+  // A stored file is deleted by its owner alone: no delete while its ownership is unknown.
+  const deleteDoor =
+    ownership.kind === 'none' || (ownership.kind === 'known' && ownership.owned)
+      ? doors.deleteDoor
+      : null;
 
   return (
     <Card>
@@ -185,7 +188,7 @@ export function StorageDetail({
         >
           {id}
         </h2>
-        {ownership === null ? null : (
+        {ownership.kind !== 'known' ? null : (
           <span className="tai-row">
             <OwnershipBadges
               sharedWith={ownership.row.shared_with}
@@ -208,7 +211,9 @@ export function StorageDetail({
                 Download
               </Button>
             ) : null}
-            {ownership?.owned === true ? <StoredFileShareAction row={ownership.row} /> : null}
+            {ownership.kind === 'known' && ownership.owned ? (
+              <StoredFileShareAction row={ownership.row} />
+            ) : null}
             {deleteDoor !== null ? (
               <Button
                 variant="ghost"

@@ -59,13 +59,13 @@ describe('the limits form', () => {
     });
   });
 
-  it('places a refusal under the rows its text names, and under every row when it names none', () => {
+  it('names the rows a refusal names, and none where its text names none', () => {
     expect(membersNamedBy('idle_shutdown_seconds cannot exceed max_lifetime_seconds')).toEqual([
       'max_lifetime_seconds',
       'idle_shutdown_seconds',
     ]);
     expect(membersNamedBy('network_reach must be open or tools-only')).toEqual(['network_reach']);
-    expect(membersNamedBy('the store is down')).toHaveLength(5);
+    expect(membersNamedBy('the store is down')).toEqual([]);
   });
 
   it('shows the deployment default where the person holds no override', () => {

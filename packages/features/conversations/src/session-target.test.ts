@@ -38,8 +38,13 @@ describe('sessionOptionLabel', () => {
 });
 
 describe('sessionTargetView', () => {
+  const route = (target_name: string, transferred_at: string | null = null) => ({
+    target_name,
+    transferred_at,
+  });
+
   it("reads one of the caller's open sessions by its agent and version", () => {
-    expect(sessionTargetView('ses-1', [makeSession()], NOW)).toEqual({
+    expect(sessionTargetView(route('ses-1'), [makeSession()], NOW)).toEqual({
       kind: 'own',
       label: 'assistant v3',
       closed: false,
@@ -47,13 +52,21 @@ describe('sessionTargetView', () => {
   });
 
   it("marks one of the caller's ended sessions Closed", () => {
-    expect(sessionTargetView('ses-1', [makeSession({ state: 'closed' })], NOW)).toMatchObject({
+    expect(
+      sessionTargetView(route('ses-1'), [makeSession({ state: 'closed' })], NOW),
+    ).toMatchObject({
       closed: true,
     });
   });
 
-  it("reads a session the caller's sessions do not hold as another person's", () => {
-    expect(sessionTargetView('ses-9', [makeSession()], NOW)).toEqual({ kind: 'another' });
+  it("reads a session the caller's sessions do not hold, on a route transferred to the caller, as another person's", () => {
+    expect(sessionTargetView(route('ses-9', '2026-12-01T09:00:00Z'), [makeSession()], NOW)).toEqual(
+      { kind: 'another' },
+    );
+  });
+
+  it("reads a session the caller's sessions do not hold, on a route never transferred, as removed", () => {
+    expect(sessionTargetView(route('ses-9'), [makeSession()], NOW)).toEqual({ kind: 'removed' });
   });
 });
 

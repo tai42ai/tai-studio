@@ -7,6 +7,7 @@
  * choices and the server's typed bind refusals, and delete behind a confirm dialog.
  */
 import { ApiError } from '@tai42/api-client';
+import { RUNS_AS_REQUIRED } from '@tai42/studio-sdk';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -361,7 +362,7 @@ describe('HooksPage — register', () => {
     expect(await screen.findByText('A name is required.')).toBeInTheDocument();
     expect(screen.getByText('A topic is required.')).toBeInTheDocument();
     expect(screen.getByText('A tool is required.')).toBeInTheDocument();
-    expect(screen.getByText('a hook needs a key to run as: set runs_as')).toBeInTheDocument();
+    expect(screen.getByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
     expect(registerHook).toHaveBeenCalledTimes(0);
   });
 });
@@ -471,7 +472,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     });
 
     await screen.findByRole('combobox', { name: 'Runs as' });
-    expect(screen.queryByText('a hook needs a key to run as: set runs_as')).not.toBeInTheDocument();
+    expect(screen.queryByText(RUNS_AS_REQUIRED)).not.toBeInTheDocument();
     expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
   });
 
@@ -499,9 +500,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     // The form blanks itself; it must not then paint the blank fields red.
     await waitFor(() => {
       expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
-      expect(
-        screen.queryByText('a hook needs a key to run as: set runs_as'),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText(RUNS_AS_REQUIRED)).not.toBeInTheDocument();
     });
   });
 
@@ -558,9 +557,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     await pickTool(user, 'notify');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
-    expect(
-      await screen.findByText('a hook needs a key to run as: set runs_as'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(RUNS_AS_REQUIRED)).toBeInTheDocument();
     expect(registerHook).not.toHaveBeenCalled();
   });
 
