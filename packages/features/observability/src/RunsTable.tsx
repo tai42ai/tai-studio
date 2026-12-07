@@ -2,8 +2,8 @@
  * The filterable, paginated runs table over the runs index (`GET /api/runs`), newest
  * first. Its page is the caller's scope: the caller's own rows whole, every other row
  * it may read as its facts alone. A row that carries a trace drills into it via the
- * URL. Export CSV downloads the same filters' rows (`GET /api/runs/export`); an export
- * the server refuses shows the server's text under the button until the filters change.
+ * URL. Export CSV downloads the same filters' rows (`GET /api/runs/export`); a failed
+ * export shows its error's text under the button until the filters change.
  */
 import {
   Button,
@@ -119,7 +119,7 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
   const navigate = useAppNavigate();
   const runs = useRunsListing(search);
   const { query, filter } = runs;
-  const { refusal, exportCsv } = useRunsExport(filter);
+  const { failureText, exportCsv } = useRunsExport(filter);
 
   const openTrace = (traceId: string): void => {
     navigate('observability', mergeSearch(search, { trace: traceId }));
@@ -135,7 +135,7 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
         </Button>
         <Button onClick={exportCsv}>Export CSV</Button>
       </div>
-      {refusal !== null ? <ErrorState message={refusal} /> : null}
+      {failureText !== null ? <ErrorState message={failureText} /> : null}
 
       <RunsResult runs={runs} onOpen={openTrace} />
     </div>

@@ -503,7 +503,7 @@ describe('TracingTab — runs table', () => {
     await user.click(screen.getByRole('button', { name: 'Apply filters' }));
   }
 
-  it("drops the export's refusal when the filters it was made under change", async () => {
+  it("drops a failed export's text when the filters it was made under change", async () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
       listRuns: onePage([ownRun('r1', 't1')]),
@@ -518,7 +518,7 @@ describe('TracingTab — runs table', () => {
     await user.click(screen.getByRole('button', { name: 'Export CSV' }));
     expect(await screen.findByText('narrow the filters')).toBeInTheDocument();
 
-    // A refresh reads the same filters, which the refusal still speaks of.
+    // A refresh reads the same filters, which the failed export's text still speaks of.
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(screen.getByText('narrow the filters')).toBeInTheDocument();
 
@@ -527,7 +527,7 @@ describe('TracingTab — runs table', () => {
     expect(screen.queryByText('narrow the filters')).toBeNull();
   });
 
-  it('keeps a refusal that arrives after the filters changed off the new filters', async () => {
+  it("keeps a failed export's text that arrives after the filters changed off the new filters", async () => {
     const user = userEvent.setup();
     const refusals: ((text: string) => void)[] = [];
     const client: StubApiClient = {
