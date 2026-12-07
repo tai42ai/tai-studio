@@ -79,8 +79,7 @@ describe('InteractionsBadge — floating count', () => {
     const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
     try {
       // All fetches before the swap return total 2; the reconnect's resync (after the
-      // swap) returns the reduced total 1. A mutable page makes this timing-robust
-      // against how the initial load and conn1's resync dedupe.
+      // swap) returns the reduced total 1.
       let page = interactionsPage([pendingItem('a')], { total: 2 });
       const listInteractions = vi.fn(() => Promise.resolve(page));
       const first = makeChannel();
@@ -127,15 +126,10 @@ describe('InteractionsBadge — floating count', () => {
     // value. Pin the reconnect jitter to 0 so the reconnect is immediate.
     const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
     try {
-      const listInteractions = vi.fn();
-      listInteractions.mockResolvedValueOnce(interactionsPage([pendingItem('a')], { total: 1 }));
-      listInteractions.mockRejectedValue(
-        Object.assign(new Error('list door down'), { status: 500 }),
-      );
-      // First connection ends immediately (its resync dedupes into the initial
-      // load); the reconnect's resync runs after that load settled → a real refetch.
+      const listInteractions = vi
+        .fn()
+        .mockResolvedValue(interactionsPage([pendingItem('a')], { total: 1 }));
       const first = makeChannel();
-      first.close();
       const reconnect = makeChannel();
       const stream = vi.fn();
       stream.mockResolvedValueOnce(first.iterator);
@@ -149,6 +143,10 @@ describe('InteractionsBadge — floating count', () => {
       renderWithProviders(<InteractionsBadge />, { client });
 
       await screen.findByTestId('interactions-badge');
+      listInteractions.mockRejectedValue(
+        Object.assign(new Error('list door down'), { status: 500 }),
+      );
+      first.close();
       await waitFor(
         () => {
           expect(screen.getByTestId('interactions-badge')).toHaveAttribute('data-degraded', 'true');

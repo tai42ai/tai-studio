@@ -2276,6 +2276,22 @@ export interface ProseScrollLabels {
     readonly table?: string;
 }
 
+// @public
+export interface QueryReads {
+    // (undocumented)
+    cancelQueries(filters: {
+        queryKey: readonly unknown[];
+    }, options: {
+        silent: boolean;
+    }): Promise<void>;
+    // (undocumented)
+    invalidateQueries(filters: {
+        queryKey: readonly unknown[];
+    }, options: {
+        throwOnError?: boolean;
+    }): Promise<void>;
+}
+
 // @public (undocumented)
 export function RadioGroup(input: RadioGroupProps): JSX.Element;
 
@@ -2310,6 +2326,11 @@ export interface RadioOption {
     readonly value: string;
     readonly visuallyHiddenLabel?: boolean;
 }
+
+// @public
+export function readAgain(queryClient: QueryReads, queryKey: readonly unknown[], options?: {
+    readonly throwOnError?: boolean;
+}): Promise<void>;
 
 // @public
 export interface ReadbackWords {

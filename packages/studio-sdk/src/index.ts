@@ -155,6 +155,10 @@ export {
   toolTagsKey,
 } from './query-keys';
 
+// -- Reading a key again after an event --------------------------------------
+export type { QueryReads } from './read-again';
+export { readAgain } from './read-again';
+
 // -- Extension-combo editing helpers -----------------------------------------
 export { comboElementNames, extensionElementName } from './extension-combos';
 

@@ -1,11 +1,11 @@
 /**
  * The composed inbox state: the paged pending base (an infinite query) seeding the
- * tail-only SSE stream, refetched on every (re)connect. Both the page and the
+ * tail-only SSE stream, read again on every (re)connect. Both the page and the
  * always-mounted badge consume it.
  */
 import type { Interaction } from '@tai42/api-client';
 import type { StreamInteraction } from '@tai42/studio-sdk';
-import { useApi, useInteractionsStream } from '@tai42/studio-sdk';
+import { readAgain, useApi, useInteractionsStream } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
@@ -60,18 +60,15 @@ export function useInbox(): Inbox {
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
     [query.data],
   );
-  // Refetch the paged base and report whether it LANDED. `throwOnError` makes
-  // `refetchQueries` reject when the list door fails (query-core otherwise swallows a
-  // per-query refetch error), so a failed resync resolves `false` and the stream hook
+  // Read the paged base again and report whether it LANDED. A list read that began before
+  // the connect may lack a question the tail will not replay, so it never counts as the
+  // resync. `throwOnError` rejects when the list door fails, so a failed resync resolves `false` and the stream hook
   // holds its resync epoch — the prior-epoch deltas keep applying against the prior
   // total instead of being discarded against a stale one. The failure is still loud:
   // `query.isRefetchError` flips the badge to its degraded state.
   const onResync = useCallback(async (): Promise<boolean> => {
     try {
-      await queryClient.refetchQueries(
-        { queryKey: inboxKey(INBOX_PAGE_SIZE) },
-        { throwOnError: true },
-      );
+      await readAgain(queryClient, inboxKey(INBOX_PAGE_SIZE), { throwOnError: true });
       return true;
     } catch {
       return false;

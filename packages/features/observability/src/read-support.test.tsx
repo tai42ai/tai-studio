@@ -6,7 +6,13 @@ import { ApiError } from '@tai42/api-client';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { isReadNotServed, isReadNotSupported, ReadNotServedNotice } from './read-support';
+import {
+  isReadNotServed,
+  isReadNotSupported,
+  ReadNotServedNotice,
+  ReadNotSupported,
+} from './read-support';
+import { renderWithProviders } from './test-utils';
 
 describe('isReadNotServed', () => {
   it('is true for the not-served code', () => {
@@ -28,6 +34,17 @@ describe('isReadNotServed', () => {
   it('is not mistaken for the read-not-supported failure', () => {
     const notServed = new ApiError('x', 400, 'monitoring-read-not-served');
     expect(isReadNotSupported(notServed)).toBe(false);
+  });
+});
+
+describe('ReadNotSupported', () => {
+  it('names what a read-capable monitoring plugin brings', () => {
+    renderWithProviders(<ReadNotSupported />, { client: {} });
+    expect(
+      screen.getByText(
+        'The installed monitoring backend does not support reading. Install a read-capable monitoring plugin to see traces and metrics here.',
+      ),
+    ).toBeInTheDocument();
   });
 });
 

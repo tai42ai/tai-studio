@@ -1,13 +1,14 @@
 /**
  * Observability dashboard — the largest feature surface. Two URL-driven tabs
- * (`dashboard` stats + `tracing` runs/trace) over the monitoring READ contract.
+ * (`dashboard` + `tracing`): the stats and a run's trace are monitoring reads, the runs
+ * table reads the runs index.
  * The full filter set, the active tab, and the drilled-in trace id all live in
  * the route search params: they are read from `props.search` and written back
  * through the shell's `navigate` (features never touch a router directly), which
  * keeps every view linkable/refreshable and lets the filter set survive the
  * stats→tracing drill-through. Loading, empty, and (loud) error states follow the
  * shared UI conventions; the monitoring "read not supported" 501 gets its own
- * dedicated state, rendered by each tab.
+ * dedicated state, rendered by the stats tab and the trace view.
  */
 import { PageHeader, type PageProps, Tabs, useAppNavigate } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';

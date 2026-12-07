@@ -496,6 +496,75 @@ describe('TracingTab — runs table', () => {
     expect(screen.getByTestId('run-row-r1')).toBeInTheDocument();
   });
 
+  /** Applies the Outcome filter `label` through the filter bar. */
+  async function applyOutcome(user: ReturnType<typeof userEvent.setup>, label: string) {
+    await user.click(screen.getByLabelText('Outcome'));
+    await user.click(await screen.findByRole('option', { name: label }));
+    await user.click(screen.getByRole('button', { name: 'Apply filters' }));
+  }
+
+  it("drops the export's refusal when the filters it was made under change", async () => {
+    const user = userEvent.setup();
+    const client: StubApiClient = {
+      listRuns: onePage([ownRun('r1', 't1')]),
+      exportRuns: vi.fn().mockRejectedValue(new ApiError('narrow the filters', 413)),
+    };
+    renderWithLiveUrl<'observability'>((search) => <ObservabilityPage search={search} />, {
+      client,
+      initialSearch: { tab: 'tracing' },
+    });
+
+    await screen.findByTestId('run-row-r1');
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(await screen.findByText('narrow the filters')).toBeInTheDocument();
+
+    // A refresh reads the same filters, which the refusal still speaks of.
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(screen.getByText('narrow the filters')).toBeInTheDocument();
+
+    await applyOutcome(user, 'Parked');
+    await screen.findByTestId('run-row-r1');
+    expect(screen.queryByText('narrow the filters')).toBeNull();
+  });
+
+  it('keeps a refusal that arrives after the filters changed off the new filters', async () => {
+    const user = userEvent.setup();
+    const refusals: ((text: string) => void)[] = [];
+    const client: StubApiClient = {
+      listRuns: onePage([ownRun('r1', 't1')]),
+      exportRuns: vi.fn(
+        () =>
+          new Promise<Blob>((_resolve, reject) => {
+            refusals.push((text) => {
+              reject(new ApiError(text, 413));
+            });
+          }),
+      ),
+    };
+    renderWithLiveUrl<'observability'>((search) => <ObservabilityPage search={search} />, {
+      client,
+      initialSearch: { tab: 'tracing' },
+    });
+
+    await screen.findByTestId('run-row-r1');
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await applyOutcome(user, 'Parked');
+    await screen.findByTestId('run-row-r1');
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+
+    await act(async () => {
+      refusals[1]?.('refused under Parked');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      refusals[0]?.('refused under every outcome');
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText('refused under Parked')).toBeInTheDocument();
+    expect(screen.queryByText('refused under every outcome')).toBeNull();
+  });
+
   it.each([
     ['the default window', {}],
     ['a chosen window', { from: '24h' }],

@@ -14,7 +14,7 @@
  * - forced — the runs index and the monitoring reads are fulfilled via `page.route` with
  *   fixed payloads, for what the boot does not hold: the tab's scope (the caller's own row
  *   whole, another principal's as its facts, no drill-in on a facts row), the empty page's
- *   two texts, the export's filters and the server's `413` text, a trace whose first ERROR span
+ *   text, the export's filters and the server's `413` text, a trace whose first ERROR span
  *   is auto-selected, the waterfall and its span filter, the summary bar, the by-model
  *   card's unavailable state, and by-model captions wider than a phone's screen.
  */

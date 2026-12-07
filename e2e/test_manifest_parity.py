@@ -168,8 +168,8 @@ def test_tool_modules_superset() -> None:
 def test_monitoring_module_matches() -> None:
     """Rule 6 — when the e2e boot names a monitoring backend, docs-demo names the same one.
 
-    The observability screens the e2e boot proves live read that backend's served
-    capabilities, runs and recorded references, so both boots must read the same one.
+    The observability screens the e2e boot proves live read that backend's metrics,
+    traces and recorded references, so both boots must read the same one.
     """
     if BOOT.monitoring_module is not None:
         assert DOCS.monitoring_module == BOOT.monitoring_module, (

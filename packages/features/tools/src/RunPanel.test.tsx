@@ -290,6 +290,46 @@ describe('AutoFormRunPanel — validation + run', () => {
     expect(await screen.findByRole('button', { name: /bg-new/ })).toBeInTheDocument();
   });
 
+  it('lists a background run submitted while the first read of the recent runs is in flight', async () => {
+    const user = userEvent.setup();
+    const running = { run_id: 'bg-new', tool_name: 'echo', status: 'running', started_at: 't' };
+    // The first read reached the server before the submit, so its answer lacks the run.
+    let answerFirst = (): void => undefined;
+    const listToolRuns = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerFirst = () => {
+              resolve([]);
+            };
+          }),
+      )
+      .mockResolvedValue(toolRunList.parse([running]));
+    const client: StubApiClient = {
+      runTool: vi.fn(),
+      submitToolRun: vi.fn().mockResolvedValue({ run_id: 'bg-new' }),
+      getToolRun: vi.fn().mockResolvedValue(toolRunRecord.parse(running)),
+      listToolRuns,
+    };
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
+      client,
+      projection: fullProjection(),
+    });
+
+    await user.click(await findEnabled('Run in background'));
+    await waitFor(() => {
+      expect(client.getToolRun).toHaveBeenCalled();
+    });
+    await act(async () => {
+      answerFirst();
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByRole('button', { name: /bg-new/ })).toBeInTheDocument();
+    expect(screen.queryByText('No background runs yet')).toBeNull();
+  });
+
   it('refetches the recent-runs list after a background submit into an ALL-TERMINAL list', async () => {
     const user = userEvent.setup();
     const submitToolRun = vi.fn().mockResolvedValue({ run_id: 'bg-new' });

@@ -3,12 +3,11 @@
  * first. Its page is the caller's scope: the caller's own rows whole, every other row
  * it may read as its facts alone. A row that carries a trace drills into it via the
  * URL. Export CSV downloads the same filters' rows (`GET /api/runs/export`); an export
- * the server refuses shows the server's text beside the button.
+ * the server refuses shows the server's text under the button until the filters change.
  */
 import {
   Button,
   Card,
-  downloadBlob,
   EmptyState,
   errorMessage,
   ErrorState,
@@ -19,15 +18,15 @@ import {
   TH,
   THead,
   TR,
-  useApi,
   useAppNavigate,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { FilterBar } from './FilterBar';
-import { mergeSearch, type ObservabilitySearch, runsQuery } from './filters';
+import { mergeSearch, type ObservabilitySearch } from './filters';
 import { RUN_COLUMNS, RunRow } from './RunRow';
 import { RunsPagination } from './RunsPagination';
+import { useRunsExport } from './useRunsExport';
 import { type RunsListing, useRunsListing } from './useRunsListing';
 
 function LoadingRows(): ReactNode {
@@ -117,26 +116,13 @@ function RunsResult({
 }
 
 export function RunsTable({ search }: { readonly search: ObservabilitySearch }): ReactNode {
-  const api = useApi();
   const navigate = useAppNavigate();
-  const [exportError, setExportError] = useState<string | null>(null);
   const runs = useRunsListing(search);
   const { query, filter } = runs;
+  const { refusal, exportCsv } = useRunsExport(filter);
 
   const openTrace = (traceId: string): void => {
     navigate('observability', mergeSearch(search, { trace: traceId }));
-  };
-
-  const onExport = (): void => {
-    setExportError(null);
-    api
-      .exportRuns({ ...runsQuery(filter, new Date()), format: 'csv' })
-      .then((blob) => {
-        downloadBlob(blob, 'runs.csv');
-      })
-      .catch((error: unknown) => {
-        setExportError(errorMessage(error));
-      });
   };
 
   return (
@@ -147,9 +133,9 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
         <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
           {query.isFetching ? 'Refreshing…' : 'Refresh'}
         </Button>
-        <Button onClick={onExport}>Export CSV</Button>
+        <Button onClick={exportCsv}>Export CSV</Button>
       </div>
-      {exportError !== null ? <ErrorState message={exportError} /> : null}
+      {refusal !== null ? <ErrorState message={refusal} /> : null}
 
       <RunsResult runs={runs} onOpen={openTrace} />
     </div>

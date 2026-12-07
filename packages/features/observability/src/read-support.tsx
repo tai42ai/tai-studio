@@ -47,7 +47,7 @@ export function ReadNotSupported(): ReactNode {
     >
       <EmptyState
         title="Monitoring reads are not available"
-        description="The installed monitoring backend does not support reading. Install a read-capable monitoring plugin to see runs, traces, and metrics here."
+        description="The installed monitoring backend does not support reading. Install a read-capable monitoring plugin to see traces and metrics here."
         action={
           <AppLink
             to="marketplace"

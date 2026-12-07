@@ -91,8 +91,14 @@ const APP_TEST_EXTERNAL = ['vitest', '@testing-library/*', 'msw'];
 // The SDK reaches `@tai42/jq-studio` in TEST code only: one contract test asserts
 // the real `JqField` still satisfies the mirrored injection contract. Production
 // SDK source naming it would re-emit the editor, its worker, and its wasm into
-// every bundling consumer.
-const SDK_TEST_EXTERNAL = ['vitest', '@testing-library/*', '@tai42/jq-studio'];
+// every bundling consumer. `@tanstack/react-query` is test-only too: the SDK types the
+// query client it is handed by shape, and one test drives that shape with the real one.
+const SDK_TEST_EXTERNAL = [
+  'vitest',
+  '@testing-library/*',
+  '@tai42/jq-studio',
+  '@tanstack/react-query',
+];
 const API_CLIENT_TEST_EXTERNAL = ['vitest'];
 
 /** Test and test-support source files (e.g. `test-setup.ts`, `test-utils.tsx`). */

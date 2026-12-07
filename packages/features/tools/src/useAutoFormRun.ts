@@ -10,6 +10,7 @@ import {
   defaultValueForSchema,
   isFeatureDisabled,
   type JsonSchema,
+  readAgain,
   type SchemaFormErrors,
   useApi,
   useCanWrite,
@@ -130,7 +131,7 @@ export function useAutoFormRun({
     onSuccess: (result) => {
       setActiveRunId(result.run_id);
       // Restart the recent-runs poll now that a running run is present.
-      void queryClient.invalidateQueries({ queryKey: toolRunsListKey(toolName) });
+      void readAgain(queryClient, toolRunsListKey(toolName));
     },
   });
 
