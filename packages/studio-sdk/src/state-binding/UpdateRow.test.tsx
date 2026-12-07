@@ -97,6 +97,34 @@ describe('UpdateList', () => {
     expect(screen.getByRole('textbox', { name: 'Op id' })).toBeInTheDocument();
   });
 
+  it('keeps the other fields of a custom update when its jq is edited', async () => {
+    const user = userEvent.setup();
+    const stored = {
+      template_jq: null,
+      jq: { content: '[]' },
+      adapter: null,
+      op_id: { content: '.id' },
+      writes: [['tally', 'total']],
+    };
+    let latest: readonly StateUpdate[] = [stored];
+    function Stored() {
+      const [updates, setUpdates] = useState<readonly StateUpdate[]>([stored]);
+      return (
+        <UpdateList
+          updates={updates}
+          updateJq={UPDATE_JQ}
+          onChange={(next) => {
+            latest = next;
+            setUpdates(next);
+          }}
+        />
+      );
+    }
+    render(<Stored />);
+    await user.type(screen.getByRole('textbox', { name: 'Custom update jq 1' }), ' ');
+    expect(latest).toEqual([{ ...stored, jq: { content: '[] ' } }]);
+  });
+
   it('removes the row', async () => {
     const user = userEvent.setup();
     render(<Harness />);

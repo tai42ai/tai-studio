@@ -16,7 +16,7 @@ door reuses it; holds no edge to jq (the jq fields render through the host's amb
 - **template `update` jq** — over the record subtree (`.`), the adapter's output bound as
   `$input`; returns a template-relative op batch.
 - **custom `update` jq** — over the tool output (`.`), the run input bound as `$input` and the
-  record as `$record`; returns `[{op, path, value}]`.
+  record as `$record`; returns `[{op, path, value}]`, each path from the record root.
 - **`subject_expr`** — a jq yielding the record KEY: a bare key string, or a full subject object.
 - **`scope_expr`** — optional; a boolean jq predicate. When it is false, the state is skipped for the run.
 
