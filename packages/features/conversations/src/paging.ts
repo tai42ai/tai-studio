@@ -1,13 +1,15 @@
 /**
- * The two rules a PAGED, self-refreshing pane obeys — the thread list and the
- * transcript share both.
+ * The two rules of a PAGED pane: the thread list and the transcript obey both, the
+ * message search, which does not refresh on a timer, the first.
  *
- * DE-DUPLICATION on flatten. A refresh of an infinite query re-reads its retained
- * pages one after another, not in one shot, so an item whose place in the order
- * moves back past a page's cursor between two of those reads (a thread restamped
- * to an older activity) comes back in BOTH of them. Flattening that straight into
- * keyed React children would render one id twice; {@link dedupeBy} keeps the copy
- * from the page read first, which is the newest page and so the freshest reading.
+ * DE-DUPLICATION on flatten. The held pages are read one after another, by a refresh
+ * or by Load more, so an item whose place moves back past a page's cursor between two
+ * reads comes back in BOTH. New activity never does that. Two things do: a thread that
+ * loses its last record and is listed again by a send begun before its old activity,
+ * and a completion fired twice at once, whose one record is written last with the
+ * earlier moment. Flattening both copies into keyed React children would render one id
+ * twice; {@link dedupeBy} keeps the copy of the later page, which was read last and so
+ * shows the item, and its place, as it stands.
  *
  * A REFRESH BOUND that never costs the newest page. TanStack's `maxPages` evicts
  * from the end away from the paging direction, and both panes page away from page
@@ -20,18 +22,10 @@
  */
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 
-/** The items in order, with every later repeat of an id dropped. */
+/** The items in order, each id at its last copy alone. */
 export function dedupeBy<T>(items: readonly T[], identity: (item: T) => string): T[] {
-  const seen = new Set<string>();
-  const kept: T[] = [];
-  for (const item of items) {
-    const id = identity(item);
-    if (!seen.has(id)) {
-      seen.add(id);
-      kept.push(item);
-    }
-  }
-  return kept;
+  const lastIndex = new Map(items.map((item, index) => [identity(item), index]));
+  return items.filter((item, index) => lastIndex.get(identity(item)) === index);
 }
 
 /** True while a window of `pages` pages is one a refresh may re-read whole. */

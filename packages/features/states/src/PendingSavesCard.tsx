@@ -86,7 +86,7 @@ export function PendingSavesCard(): ReactNode {
   const query = useInfiniteQuery({
     queryKey: statePendingSavesKey(filter),
     queryFn: ({ pageParam, signal }) =>
-      api.listPendingSaves({ status: filter, limit: PAGE_SIZE, cursor: pageParam }, signal),
+      api.listPendingSaves({ status: filter, page_size: PAGE_SIZE, cursor: pageParam }, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     refetchInterval: REFRESH_MS,

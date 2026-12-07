@@ -3426,7 +3426,7 @@ export interface ConversationMessageSearchQuery {
     // (undocumented)
     readonly cursor?: string;
     // (undocumented)
-    readonly pageSize: number;
+    readonly page_size: number;
     // (undocumented)
     readonly q: string;
     // (undocumented)
@@ -4758,7 +4758,7 @@ export interface ConversationTranscriptQuery {
     // (undocumented)
     readonly order: TranscriptOrder;
     // (undocumented)
-    readonly pageSize: number;
+    readonly page_size: number;
     // (undocumented)
     readonly q?: string;
     // (undocumented)
@@ -14773,7 +14773,7 @@ export interface RunsPageQuery extends RunsQuery {
     // (undocumented)
     readonly cursor?: string;
     // (undocumented)
-    readonly pageSize?: number;
+    readonly page_size?: number;
 }
 
 // @public (undocumented)
@@ -23301,7 +23301,7 @@ export interface StatePageQuery {
     // (undocumented)
     readonly cursor?: string;
     // (undocumented)
-    readonly limit?: number;
+    readonly page_size?: number;
 }
 
 // @public (undocumented)

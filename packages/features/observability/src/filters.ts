@@ -57,15 +57,6 @@ export function runsFilter(search: ObservabilitySearch): RunsFilter {
   };
 }
 
-/** Whether the filter narrows the caller's scope: an outcome, or a window other than the default. */
-export function narrowsRuns(filter: RunsFilter): boolean {
-  return (
-    filter.outcome !== undefined ||
-    filter.from !== DEFAULT_RELATIVE_TOKEN ||
-    filter.to !== undefined
-  );
-}
-
 /**
  * The runs-index query of a filter at `now`. The index reads instants only, so a
  * relative token resolves against `now`; an instant (or a malformed hand-edited

@@ -1,6 +1,6 @@
 /**
  * Transport-level tests for the interactions client methods:
- * `listInteractions` — URL + page-window query params (`cursor`/`pageSize`) and the
+ * `listInteractions` — URL + page-window query params (`cursor`/`page_size`) and the
  * `{ data }` envelope unwrap; `answerInteraction` — URL (+ id encoding), HTTP
  * method, request-body shaping, the envelope unwrap, and the two loud failure
  * mappings the answer door emits: a 409 (already answered elsewhere →
@@ -59,7 +59,7 @@ describe('interactions client transport', () => {
     const { client, captured } = harness(() => jsonResponse({ data: window }));
     const out = await client.listInteractions('c1', 50);
     expect(captured[0]?.method).toBe('GET');
-    expect(captured[0]?.url).toBe('/api/interactions?cursor=c1&pageSize=50');
+    expect(captured[0]?.url).toBe('/api/interactions?cursor=c1&page_size=50');
     expect(out).toEqual(window);
   });
 
@@ -70,7 +70,7 @@ describe('interactions client transport', () => {
       }),
     );
     await client.listInteractions(undefined, 50);
-    expect(captured[0]?.url).toBe('/api/interactions?pageSize=50');
+    expect(captured[0]?.url).toBe('/api/interactions?page_size=50');
   });
 
   it('answerInteraction POSTs { answer } to the id-encoded answer route', async () => {

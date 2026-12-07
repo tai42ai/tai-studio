@@ -137,7 +137,7 @@ describe('observability metrics + runs transport', () => {
       from: '2026-07-01',
       to: '2026-07-11',
       cursor: 'c1',
-      pageSize: 50,
+      page_size: 50,
     };
     await client.listRuns(params);
     const q = query(captured[0]?.url ?? '');
@@ -151,7 +151,7 @@ describe('observability metrics + runs transport', () => {
       from: '2026-07-01',
       to: '2026-07-11',
       cursor: 'c1',
-      pageSize: '50',
+      page_size: '50',
     });
   });
 

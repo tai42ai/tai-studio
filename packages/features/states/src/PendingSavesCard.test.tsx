@@ -125,7 +125,7 @@ describe('PendingSavesCard', () => {
     );
     expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute('data-state', 'active');
     expect(list).toHaveBeenCalledWith(
-      { status: 'failed', limit: 50, cursor: undefined },
+      { status: 'failed', page_size: 50, cursor: undefined },
       expect.anything(),
     );
     const row = screen.getByText('17').closest('tr');
@@ -245,7 +245,7 @@ describe('PendingSavesCard', () => {
     expect(await screen.findByText('19')).toBeInTheDocument();
     expect(screen.getByText('20')).toBeInTheDocument();
     expect(list).toHaveBeenLastCalledWith(
-      { status: 'failed', limit: 50, cursor: '20' },
+      { status: 'failed', page_size: 50, cursor: '20' },
       expect.anything(),
     );
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();

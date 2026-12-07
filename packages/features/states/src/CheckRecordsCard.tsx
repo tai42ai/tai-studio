@@ -2,8 +2,8 @@
  * The "Check records against the schema" card, under the subjects table. It walks every stored
  * record of a chosen kind against the state's current effective schema and lists the misfits.
  *
- * The walk is LIVE — an `AbortController`-guarded loop over `checkStateRecords(name, {kind, limit,
- * cursor})` that follows `next_cursor` to the end, aggregating each page's `checked`/`items`/
+ * The walk is LIVE — an `AbortController`-guarded loop over `checkStateRecords(name, {kind,
+ * page_size, cursor})` that follows `next_cursor` to the end, aggregating each page's `checked`/`items`/
  * `held` — never a react-query cache, so it re-reads the records on every click. A mid-walk page
  * error stops the walk LOUDLY (an `ErrorState` whose Retry resumes from the last good cursor, so a
  * failure is never a silent short count); a 501 reads as a muted "not enabled" note.
@@ -88,7 +88,7 @@ function useRecordCheckWalk(stateName: string, kind: string) {
         for (;;) {
           const page = await api.checkStateRecords(
             stateName,
-            { kind, limit: 500, cursor: cursorRef.current },
+            { kind, page_size: 500, cursor: cursorRef.current },
             controller.signal,
           );
           if (controller.signal.aborted) return;

@@ -164,7 +164,7 @@ export async function findInteractionId(
       while (Date.now() < deadline) {
         let cursor: string | null = null;
         for (let pages = 0; pages < 100; pages += 1) {
-          const query = new URLSearchParams({ pageSize: '50' });
+          const query = new URLSearchParams({ page_size: '50' });
           if (cursor !== null) query.set('cursor', cursor);
           const res = await fetch(`/api/interactions?${query.toString()}`, {
             headers: { 'x-api-key': apiKey, accept: 'application/json' },

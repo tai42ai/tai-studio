@@ -387,7 +387,7 @@ export const interactionCancelled = openapi.interactionActionResult;
 export type InteractionCancelled = z.infer<typeof interactionCancelled>;
 
 /**
- * A page of pending interactions from `GET /api/interactions?cursor=&pageSize=`. Each
+ * A page of pending interactions from `GET /api/interactions?cursor=&page_size=`. Each
  * item is the same record the stream's `interaction.add` frame carries. The pending
  * set is the paged base the tail-only stream applies live deltas over.
  */

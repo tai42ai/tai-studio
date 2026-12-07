@@ -85,7 +85,7 @@ describe('drill levels', () => {
       {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
-        pageSize: 100,
+        page_size: 100,
         order: 'desc',
       },
       expect.anything(),

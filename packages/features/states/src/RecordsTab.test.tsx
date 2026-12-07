@@ -320,12 +320,12 @@ describe('RecordsTab — check records against the schema', () => {
     // The default kind drives the walk; the second page reads from the first's cursor.
     expect(checkStateRecords.mock.calls[0]?.[1]).toEqual({
       kind: 'person',
-      limit: 500,
+      page_size: 500,
       cursor: undefined,
     });
     expect(checkStateRecords.mock.calls[1]?.[1]).toEqual({
       kind: 'person',
-      limit: 500,
+      page_size: 500,
       cursor: 'c2',
     });
     expect(await screen.findByTestId('check-summary')).toHaveTextContent(
@@ -351,7 +351,7 @@ describe('RecordsTab — check records against the schema', () => {
     });
     expect(checkStateRecords.mock.calls[0]?.[1]).toEqual({
       kind: 'thread',
-      limit: 500,
+      page_size: 500,
       cursor: undefined,
     });
   });
@@ -438,12 +438,12 @@ describe('RecordsTab — check records against the schema', () => {
     // The retry resumes from the failed page's cursor rather than restarting the walk.
     expect(checkStateRecords.mock.calls[1]?.[1]).toEqual({
       kind: 'person',
-      limit: 500,
+      page_size: 500,
       cursor: 'c2',
     });
     expect(checkStateRecords.mock.calls[2]?.[1]).toEqual({
       kind: 'person',
-      limit: 500,
+      page_size: 500,
       cursor: 'c2',
     });
     expect(await screen.findByTestId('check-summary')).toHaveTextContent(

@@ -496,28 +496,18 @@ describe('TracingTab — runs table', () => {
     expect(screen.getByTestId('run-row-r1')).toBeInTheDocument();
   });
 
-  it('reads "No runs you may read." on an empty page with no filter set', async () => {
-    const client: StubApiClient = { listRuns: onePage([]) };
-    renderWithProviders(<ObservabilityPage search={{ tab: 'tracing', from: '30d' }} />, {
-      client,
-    });
-
-    expect(await screen.findByText('No runs you may read.')).toBeInTheDocument();
-    expect(screen.queryByText('No runs match the current filters.')).not.toBeInTheDocument();
-  });
-
   it.each([
-    ['an outcome', { outcome: 'error' }],
-    ['a window', { from: '24h' }],
+    ['the default window', {}],
+    ['a chosen window', { from: '24h' }],
     ['an upper end', { to: '2026-01-02T00:00:00Z' }],
+    ['an outcome', { outcome: 'error' }],
   ] as const)(
-    'reads "No runs match the current filters." on an empty page under %s filter',
+    'reads "No runs match the current filters." on an empty page under %s',
     async (_, filter) => {
       const client: StubApiClient = { listRuns: onePage([]) };
       renderWithProviders(<ObservabilityPage search={{ tab: 'tracing', ...filter }} />, { client });
 
       expect(await screen.findByText('No runs match the current filters.')).toBeInTheDocument();
-      expect(screen.queryByText('No runs you may read.')).not.toBeInTheDocument();
     },
   );
 });

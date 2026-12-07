@@ -199,10 +199,11 @@ describe('ThreadList', () => {
     expect(await screen.findByTestId('conversation-threads-table')).toBeInTheDocument();
   });
 
-  // A refresh re-reads the retained pages one after another, not in one shot, so
-  // a thread whose activity moves back past the first page's cursor between two of
-  // those reads is returned by both.
-  it('lists a thread once when a refresh catches it on two pages', async () => {
+  // A refresh reads the retained pages one after another. A thread whose last record is
+  // discarded between two of those reads leaves the listing, and a send begun earlier that
+  // lands in it lists it again at the send's older activity, past the first page's cursor:
+  // the second page's copy is the thread as it stands.
+  it('lists a thread a refresh catches on two pages once, as the later page read it', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const user = userEvent.setup();
     const a = makeThread({ thread_id: 't-a', client_address: '+1000' });
@@ -213,10 +214,8 @@ describe('ThreadList', () => {
       .fn()
       .mockResolvedValueOnce(page([a, b], 'c1'))
       .mockResolvedValueOnce(page([c, d]))
-      // The refresh: page 1 read first, then B is restamped to an activity older
-      // than C's before the page-2 read, which puts B after page 1's cursor.
       .mockResolvedValueOnce(page([a, b], 'c1'))
-      .mockResolvedValueOnce(page([c, b]));
+      .mockResolvedValueOnce(page([c, { ...b, last_delivery_status: 'failed' }]));
     const { queryClient } = renderList(listThreads);
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
@@ -229,9 +228,12 @@ describe('ThreadList', () => {
     await waitFor(() => {
       expect(screen.queryByText('+4000')).toBeNull();
     });
-    expect(screen.getAllByText('+2000')).toHaveLength(1);
-    // Header row plus A, B and C — no row lost to a repeated key.
-    expect(screen.getAllByRole('row')).toHaveLength(4);
+    const [, ...rows] = screen.getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('+1000');
+    expect(rows[1]).toHaveTextContent('+3000');
+    expect(rows[2]).toHaveTextContent('+2000');
+    expect(rows[2]).toHaveTextContent('Failed');
     expect(consoleError).not.toHaveBeenCalled();
   });
 

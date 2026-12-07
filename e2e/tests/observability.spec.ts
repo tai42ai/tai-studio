@@ -261,15 +261,11 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-for (const { name, query, text } of [
-  { name: 'with no filter set', query: '', text: 'No runs you may read.' },
-  {
-    name: 'under an outcome filter',
-    query: '&outcome=aborted',
-    text: 'No runs match the current filters.',
-  },
+for (const { name, query } of [
+  { name: 'the default window', query: '' },
+  { name: 'an outcome filter', query: '&outcome=aborted' },
 ]) {
-  test(`an empty page ${name} reads "${text}"`, async ({ page }) => {
+  test(`an empty page under ${name} says no run matches the filters`, async ({ page }) => {
     await stubObservability(page);
     await page.route(
       (url) => url.pathname === RUNS_PATH,
@@ -279,7 +275,7 @@ for (const { name, query, text } of [
     );
     await page.goto(`/observability?tab=tracing${query}`);
 
-    await expect(page.getByText(text)).toBeVisible();
+    await expect(page.getByText('No runs match the current filters.')).toBeVisible();
   });
 }
 

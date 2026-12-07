@@ -30,7 +30,7 @@ export interface RunsQuery {
  */
 export interface RunsPageQuery extends RunsQuery {
   readonly cursor?: string;
-  readonly pageSize?: number;
+  readonly page_size?: number;
 }
 
 export function observabilityClient(t: Transport) {

@@ -90,6 +90,22 @@ describe('MessageSearch', () => {
     expect(screen.queryByRole('button', { name: 'Load more matches' })).toBeNull();
   });
 
+  // A completion fired twice at once writes its one record twice; the write landing last may
+  // carry the earlier moment, which puts the record past the cursor of a page read in between.
+  it('lists a record two pages return once, as the later page read it', async () => {
+    const user = userEvent.setup();
+    const search = vi
+      .fn()
+      .mockResolvedValueOnce(page([makeMessage({ message_id: 'm1', answer: 'first write' })], 'c1'))
+      .mockResolvedValueOnce(page([makeMessage({ message_id: 'm1', answer: 'last write' })]));
+    renderSearch(search);
+
+    await user.click(await screen.findByRole('button', { name: 'Load more matches' }));
+
+    expect(await screen.findByText('last write')).toBeInTheDocument();
+    expect(screen.queryByText('first write')).toBeNull();
+  });
+
   it('keeps the hits on screen when a further page fails, and offers that page a retry', async () => {
     const user = userEvent.setup();
     const first = makeMessage({ message_id: 'm1', client_address: '+1000' });

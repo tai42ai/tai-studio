@@ -540,7 +540,7 @@ sleep 2
 found_question=""
 cursor=""
 for (( pages = 0; pages < 100; pages++ )); do
-  page_body="$(owned_api "${BASE_URL}/api/interactions?pageSize=50${cursor:+&cursor=${cursor}}")"
+  page_body="$(owned_api "${BASE_URL}/api/interactions?page_size=50${cursor:+&cursor=${cursor}}")"
   if grep -qF "${DEMO_QUESTION}" <<<"${page_body}"; then
     found_question=1
     break

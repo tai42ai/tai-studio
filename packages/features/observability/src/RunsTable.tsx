@@ -25,16 +25,10 @@ import {
 import { type ReactNode, useState } from 'react';
 
 import { FilterBar } from './FilterBar';
-import { mergeSearch, narrowsRuns, type ObservabilitySearch, runsQuery } from './filters';
+import { mergeSearch, type ObservabilitySearch, runsQuery } from './filters';
 import { RUN_COLUMNS, RunRow } from './RunRow';
 import { RunsPagination } from './RunsPagination';
 import { type RunsListing, useRunsListing } from './useRunsListing';
-
-/** What an empty page of the caller's scope reads. */
-export const NO_RUNS_TEXT = 'No runs you may read.';
-
-/** What a page the caller's own filter left empty reads. */
-export const NO_MATCHING_RUNS_TEXT = 'No runs match the current filters.';
 
 function LoadingRows(): ReactNode {
   return (
@@ -53,7 +47,7 @@ function LoadedRuns({
   readonly runs: RunsListing;
   readonly onOpen: (traceId: string) => void;
 }): ReactNode {
-  const { query, items, filter } = runs;
+  const { query, items } = runs;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
       {query.isError && !query.isFetchNextPageError ? (
@@ -70,10 +64,9 @@ function LoadedRuns({
         </div>
       ) : null}
       {items.length === 0 ? (
-        <EmptyState
-          title="No runs"
-          description={narrowsRuns(filter) ? NO_MATCHING_RUNS_TEXT : NO_RUNS_TEXT}
-        />
+        // Every read carries a window, the default one included, so an empty page is
+        // always a filtered one.
+        <EmptyState title="No runs" description="No runs match the current filters." />
       ) : (
         <Card>
           <ScrollRegion label="Runs">

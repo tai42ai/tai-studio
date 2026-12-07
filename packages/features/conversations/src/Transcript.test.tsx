@@ -72,7 +72,7 @@ describe('Transcript', () => {
       {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
-        pageSize: TRANSCRIPT_PAGE_SIZE,
+        page_size: TRANSCRIPT_PAGE_SIZE,
         order: 'desc',
       },
       expect.anything(),
@@ -158,7 +158,7 @@ describe('Transcript', () => {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
         cursor: 'c1',
-        pageSize: TRANSCRIPT_PAGE_SIZE,
+        page_size: TRANSCRIPT_PAGE_SIZE,
         order: 'desc',
       },
       expect.anything(),
@@ -250,11 +250,12 @@ describe('Transcript', () => {
     expect(read.mock.calls.length - before).toBe(1);
   });
 
-  // The transcript flattens its pages through the shared pager, which keeps the
-  // first copy of an id that a tick's re-read returns on two pages.
-  it('shows an exchange once when a tail tick catches it on two pages', async () => {
+  // A completion fired twice at once writes its one record twice; the write landing last may
+  // carry the earlier moment, which puts the record past the first page's cursor between the
+  // tick's two reads: the second page's copy is the record as it stands.
+  it('shows an exchange a tail tick catches on two pages once, as the later page read it', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const newest = makeMessage({ message_id: 'm9', inbound_text: 'newest' });
+    const newest = makeMessage({ message_id: 'm9', inbound_text: 'newest', answer: 'first write' });
     const read = vi
       .fn()
       .mockResolvedValueOnce(transcriptPage([newest], { nextCursor: 'c1' }))
@@ -263,7 +264,7 @@ describe('Transcript', () => {
       )
       // The tick: both re-read pages return m9.
       .mockResolvedValueOnce(transcriptPage([newest], { nextCursor: 'c1' }))
-      .mockResolvedValueOnce(transcriptPage([newest]));
+      .mockResolvedValueOnce(transcriptPage([{ ...newest, answer: 'last write' }]));
     const { queryClient } = renderTranscript(read);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Load older messages' }));
@@ -276,8 +277,8 @@ describe('Transcript', () => {
     await waitFor(() => {
       expect(screen.queryByText('older')).toBeNull();
     });
-    expect(screen.getAllByText('newest')).toHaveLength(1);
     expect(screen.getAllByTestId('conversation-exchange')).toHaveLength(1);
+    expect(screen.getByText('last write')).toBeInTheDocument();
     expect(consoleError).not.toHaveBeenCalled();
   });
 

@@ -13,7 +13,7 @@ import type { Transport } from './transport';
 
 /**
  * The thread-list filter set (GET `/api/conversations/{route}/threads` query
- * params, alongside `cursor`/`pageSize`). `status` narrows to threads whose newest
+ * params, alongside `cursor`/`page_size`). `status` narrows to threads whose newest
  * record sits in one delivery state; `address` is a SUBSTRING match over the
  * client address. Both omitted when undefined — an unfiltered listing.
  */
@@ -34,7 +34,7 @@ export interface ConversationTranscriptQuery {
   readonly routeName: string;
   readonly threadId: string;
   readonly cursor?: string;
-  readonly pageSize: number;
+  readonly page_size: number;
   readonly order: TranscriptOrder;
   readonly q?: string;
 }
@@ -49,7 +49,7 @@ export interface ConversationMessageSearchQuery {
   readonly routeName: string;
   readonly q: string;
   readonly cursor?: string;
-  readonly pageSize: number;
+  readonly page_size: number;
 }
 
 /**
@@ -122,7 +122,7 @@ function conversationThreadMethods(t: Transport) {
         s.conversationThreadsPage,
         {
           signal,
-          query: { cursor, pageSize, status: filters.status, address: filters.address },
+          query: { cursor, page_size: pageSize, status: filters.status, address: filters.address },
         },
       ),
     // One thread's transcript, caller-scoped, read in the asked-for direction.
@@ -142,7 +142,7 @@ function conversationThreadMethods(t: Transport) {
           query: {
             thread_id: query.threadId,
             cursor: query.cursor,
-            pageSize: query.pageSize,
+            page_size: query.page_size,
             order: query.order,
             q: query.q,
           },
@@ -157,7 +157,7 @@ function conversationThreadMethods(t: Transport) {
           route_name: query.routeName,
         }),
         s.conversationMessageSearchPage,
-        { signal, query: { q: query.q, cursor: query.cursor, pageSize: query.pageSize } },
+        { signal, query: { q: query.q, cursor: query.cursor, page_size: query.page_size } },
       ),
     // Send a human message into a thread. The `thread_id` rides the BODY (a POST,
     // never a path segment) — same encode-once reasoning as the transcript read.

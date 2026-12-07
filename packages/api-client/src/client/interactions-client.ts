@@ -19,7 +19,7 @@ export function interactionsClient(t: Transport) {
     listInteractions: (cursor: string | undefined, pageSize: number, signal?: AbortSignal) =>
       req(apiRoutes.get_api_interactions.path, s.interactionsPage, {
         signal,
-        query: { cursor, pageSize },
+        query: { cursor, page_size: pageSize },
       }),
     answerInteraction: (interactionId: string, answer: unknown) =>
       req(
