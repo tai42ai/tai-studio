@@ -34,7 +34,6 @@ function schemaFixture(): SettingsSchema {
             default: null,
             required: false,
             secret: true,
-            templated_text: false,
             description: null,
             nested_group: null,
             default_namespace_var: null,
