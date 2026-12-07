@@ -51,7 +51,7 @@ describe('SseFrameParser', () => {
     ]);
   });
 
-  it('omits id when the frame carries none (agent-run stream stays unchanged)', () => {
+  it('omits id when the frame carries none', () => {
     const p = new SseFrameParser();
     const [frame] = p.push('event: token\ndata: hi\n\n');
     expect(frame).toEqual({ event: 'token', data: 'hi' });

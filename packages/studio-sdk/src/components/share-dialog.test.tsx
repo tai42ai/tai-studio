@@ -28,6 +28,17 @@ function refused(): PrincipalListQuery {
   };
 }
 
+function failed(data?: typeof PEOPLE): PrincipalListQuery {
+  return {
+    data,
+    isPending: false,
+    isError: true,
+    isSuccess: false,
+    error: new Error('bad gateway'),
+    refetch: vi.fn(),
+  };
+}
+
 function renderShare(overrides: Partial<ShareDialogProps> = {}) {
   const onShare = vi.fn();
   const onUnshare = vi.fn();
@@ -102,6 +113,27 @@ describe('ShareDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
     expect(onShare).toHaveBeenCalledWith(['u-carol']);
   });
+
+  it.each([
+    { when: 'at opening', principals: failed(), alice: 'u-alice', bob: 'u-bob' },
+    { when: 'on a later re-read', principals: failed(PEOPLE), alice: 'Alice', bob: 'Bob' },
+  ])(
+    'a people read that fails $when keeps the named people shown, and Share sends those left',
+    async ({ principals, alice, bob }) => {
+      const user = userEvent.setup();
+      const { onShare, dialog } = renderShare({ sharedWith: ['u-alice', 'u-bob'], principals });
+      expect(within(dialog).getByText('bad gateway')).toBeInTheDocument();
+      const shown = () => within(dialog).queryAllByRole('listitem');
+      expect(shown().map((person) => person.textContent)).toEqual([alice, bob]);
+      await user.click(within(dialog).getByRole('button', { name: `Remove ${alice}` }));
+      expect(shown().map((person) => person.textContent)).toEqual([bob]);
+      const share = within(dialog).getByRole('button', { name: 'Share' });
+      await user.click(share);
+      expect(onShare).toHaveBeenCalledWith(['u-bob']);
+      await user.click(within(dialog).getByRole('button', { name: `Remove ${bob}` }));
+      expect(share).toBeDisabled();
+    },
+  );
 
   it("shows the route's refusal text in the dialog", () => {
     const { dialog } = renderShare({

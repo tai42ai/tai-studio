@@ -5,7 +5,7 @@ consumed endpoint and validates every response against a zod schema, so a
 response that drifts from the expected shape throws instead of flowing bad data
 into the UI. It holds no server state of its own — caching lives in the feature
 packages via TanStack Query — and also provides the Server-Sent-Events frame
-parser used for streaming agent runs.
+parser behind the live interactions stream.
 
 ## Install
 

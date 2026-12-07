@@ -5,7 +5,8 @@
  * principals not yet chosen, each labelled by its display name and its id. The principals
  * list is an administrator's read; on a 403 the session may not list them, so the add
  * control takes a typed principal id instead, with a note saying why — the server checks
- * each id when the share is made. A failed read shows its error with Retry.
+ * each id when the share is made. Any other failed read shows its error with Retry in
+ * place of the add control, the chosen ones still shown and removable.
  *
  * SAFETY: names and ids are server-supplied, rendered as escaped text.
  */
@@ -80,6 +81,44 @@ function ChosenChips({
   );
 }
 
+/** The add control, or the error of a failed read in its place. */
+function AddPerson({
+  query,
+  value,
+  onChange,
+  disabled,
+}: Required<PrincipalPickerProps>): ReactNode {
+  if (query.isError) {
+    return (
+      <ErrorState
+        message={errorMessage(query.error)}
+        onRetry={() => {
+          query.refetch();
+        }}
+      />
+    );
+  }
+  const options = (query.data ?? [])
+    .filter((principal) => !value.includes(principal.user_id))
+    .map((principal) => ({
+      value: principal.user_id,
+      label: `${principal.display_name} (${principal.user_id})`,
+    }));
+  return (
+    <SearchableSelect
+      options={options}
+      value=""
+      placeholder={query.isPending ? 'Loading people…' : 'Add a person…'}
+      disabled={disabled || query.isPending}
+      onValueChange={(id) => {
+        if (!value.includes(id)) onChange([...value, id]);
+      }}
+      aria-label="Add a person"
+      searchLabel="Search people"
+    />
+  );
+}
+
 export function PrincipalPicker({
   query,
   value,
@@ -109,36 +148,10 @@ export function PrincipalPicker({
       </div>
     );
   }
-  if (query.isError) {
-    return (
-      <ErrorState
-        message={errorMessage(query.error)}
-        onRetry={() => {
-          query.refetch();
-        }}
-      />
-    );
-  }
-  const options = (listed ?? [])
-    .filter((principal) => !value.includes(principal.user_id))
-    .map((principal) => ({
-      value: principal.user_id,
-      label: `${principal.display_name} (${principal.user_id})`,
-    }));
   return (
     <div className="tai-stack tai-stack-2">
       <ChosenChips value={value} nameById={nameById} onChange={onChange} disabled={disabled} />
-      <SearchableSelect
-        options={options}
-        value=""
-        placeholder={query.isPending ? 'Loading people…' : 'Add a person…'}
-        disabled={disabled || query.isPending}
-        onValueChange={(id) => {
-          if (!value.includes(id)) onChange([...value, id]);
-        }}
-        aria-label="Add a person"
-        searchLabel="Search people"
-      />
+      <AddPerson query={query} value={value} onChange={onChange} disabled={disabled} />
     </div>
   );
 }

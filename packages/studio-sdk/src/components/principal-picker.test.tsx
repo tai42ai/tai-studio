@@ -38,6 +38,38 @@ describe('PrincipalPicker', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { when: 'at opening', data: undefined, shown: 'u-bob' },
+    {
+      when: 'on a later re-read',
+      data: [{ user_id: 'u-bob', display_name: 'Bob' }],
+      shown: 'Bob',
+    },
+  ])(
+    'a read that fails $when keeps the chosen people removable, its error in place of the add control',
+    async ({ data, shown }) => {
+      const onChange = vi.fn();
+      render(
+        <PrincipalPicker
+          query={query({ data, isError: true, error: new Error('store down') })}
+          value={['u-bob']}
+          onChange={onChange}
+        />,
+      );
+      const chosen = screen.getByRole('listitem');
+      expect(chosen).toHaveTextContent(shown);
+      expect(
+        chosen.compareDocumentPosition(screen.getByRole('alert')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.getByRole('alert')).toHaveTextContent('store down');
+      expect(screen.getByRole('button', { name: /Retry/ })).toBeEnabled();
+      expect(screen.queryByRole('combobox', { name: 'Add a person' })).toBeNull();
+      await userEvent.setup().click(screen.getByRole('button', { name: `Remove ${shown}` }));
+      expect(onChange).toHaveBeenCalledWith([]);
+    },
+  );
+
   it('offers only the people not yet chosen, and removes a chosen one', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();

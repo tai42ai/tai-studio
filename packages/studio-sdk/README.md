@@ -485,8 +485,11 @@ takes a pattern per tab.
 - **Replaced detail.** A search param swaps the page or the tab for one item. The
   Marketplace plugin page, a connection, a trace in the Dashboard Tracing tab, a
   state template or a state's records.
-- **Run surface.** A list, then the run view in its place. Agents, whose list is
-  an `ExplorerView`.
+- **Full-page editor.** A list, then the editor of one record in its place, opened
+  by a search param for a record or for a new one. The editor is a
+  `SectionedFormPage`: a nav of the form's sections, the form with its save at the
+  foot, and an optional rail for what is saved apart from the form. Agents, whose
+  list is an `ExplorerView` and whose rail holds the versions and the sharing.
 - **Inbox.** Newest-first cards, the rest paged in by a button at the foot: Load
   more where the server pages (Interactions), Show more where the whole feed is
   already loaded (Notifications).
@@ -545,9 +548,13 @@ place of the control. `ToolPicker`, `AgentPicker` and `ChannelPicker` differ on 
 403: the server checks a named tool, agent or channel on save, so each draws a text
 input that takes the exact name, with a line under it saying the session cannot list
 them (a `ToolPicker` host that draws the read's failure elsewhere through `errorNote`
-keeps that line instead). Values render as text, never
+keeps that line instead). `PrincipalPicker` does the same with each person's id, which the
+server checks when the share is made. A picker that draws its chosen values as removable
+chips beside an add control keeps them shown and removable when the read fails: the error
+takes the place of the add control alone. Values render as text, never
 HTML. A picker is composed outside `SchemaForm`. A picker whose list can grow long
-(`ToolPicker`, `AgentPicker` and `ChannelPicker` are the cases the SDK ships) is built on
+(`ToolPicker`, `AgentPicker`, `ChannelPicker` and `PrincipalPicker` are the cases the SDK
+ships) is built on
 `SearchableSelect`, which opens with a search box over the option labels and their
 descriptions (an option may carry a `description`, drawn as a quieter line under its
 label; the option is named by its label alone and the description is its accessible

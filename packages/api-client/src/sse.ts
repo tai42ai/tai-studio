@@ -10,7 +10,7 @@ export interface SseFrame {
   /**
    * The frame's `id:` field when present — the server's resume token, echoed back
    * as `Last-Event-ID` on reconnect so the stream resumes after it. Absent for
-   * frames without an `id:` line (e.g. the agent-run stream, which does not use it).
+   * frames without an `id:` line.
    */
   readonly id?: string;
 }
@@ -20,8 +20,8 @@ export interface SseFrame {
 // opens behind the first — and an SSE body never ends, so a second identical open
 // would block forever (Firefox does this deterministically). Any stream two
 // consumers can open at once (the always-mounted interactions badge + the inbox
-// page; two views of one agent run) MUST give each open a distinct URL. Append
-// this token to the SSE request URL; servers ignore it.
+// page) MUST give each open a distinct URL. Append this token to the SSE request
+// URL; servers ignore it.
 let sseOpenSeq = 0;
 export function sseOpenToken(): string {
   sseOpenSeq += 1;
