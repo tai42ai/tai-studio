@@ -10,6 +10,19 @@ const OPTIONS = [
   { value: '2', label: 'Two' },
 ];
 
+/** A controlled select inside a form, where Radix mirrors it into a native select. */
+function selectInForm(
+  value: string,
+  options: SelectProps['options'],
+  onValueChange: (value: string) => void,
+) {
+  return (
+    <form>
+      <Select value={value} options={options} onValueChange={onValueChange} />
+    </form>
+  );
+}
+
 describe('Select', () => {
   it('renders a combobox showing the placeholder', () => {
     render(<Select options={OPTIONS} placeholder="Pick one" />);
@@ -172,5 +185,36 @@ describe('Select', () => {
     expect(screen.getByRole('combobox')).toHaveAccessibleDescription(
       'Only some sorts apply. Orders the list.',
     );
+  });
+
+  it('inside a form, a value whose option arrives in the same render is not reported as an empty choice', () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(selectInForm('1', OPTIONS, onValueChange));
+    rerender(selectInForm('3', [...OPTIONS, { value: '3', label: 'Three' }], onValueChange));
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox')).toHaveTextContent('Three');
+  });
+
+  it('inside a form, a value whose option arrives in a later render is not reported as an empty choice', () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(selectInForm('1', OPTIONS, onValueChange));
+    rerender(selectInForm('3', OPTIONS, onValueChange));
+    rerender(selectInForm('3', [...OPTIONS, { value: '3', label: 'Three' }], onValueChange));
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox')).toHaveTextContent('Three');
+  });
+
+  it('keeps its trigger across a change to an option it already has', () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(selectInForm('1', OPTIONS, onValueChange));
+    const trigger = screen.getByRole('combobox');
+    rerender(selectInForm('2', OPTIONS, onValueChange));
+
+    // The same element, so a person's pick leaves the focus where it was.
+    expect(screen.getByRole('combobox')).toBe(trigger);
+    expect(trigger).toHaveTextContent('Two');
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 });

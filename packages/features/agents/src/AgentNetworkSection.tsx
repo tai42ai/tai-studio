@@ -18,7 +18,7 @@ export const NETWORK_NOT_SET_LINE =
 /** The tiers, least open first. */
 const TIERS: readonly AgentNetworkTier[] = ['none', 'internal', 'egress'];
 
-/** The select value of "Not set"; Radix refuses an empty value. */
+/** "Not set" needs a select value of its own: the empty value is Radix's placeholder state. */
 const NOT_SET = 'not-set';
 
 export interface AgentNetworkSectionProps {
@@ -100,10 +100,7 @@ export function AgentNetworkSection({
     <EditorSection id="agent-network" title="Network">
       <Field label="Network" description={NETWORK_NOT_SET_LINE} error={error}>
         <Select
-          // A fresh select once the ceiling is read: a value set under a mounted select before
-          // its options mount is reported back as an empty choice.
-          key={read.status}
-          value={read.status === 'ready' ? (network ?? NOT_SET) : undefined}
+          value={read.status === 'ready' ? (network ?? NOT_SET) : ''}
           disabled={disabled || read.status === 'loading'}
           placeholder="Loading the deployment ceiling…"
           onValueChange={(next) => {

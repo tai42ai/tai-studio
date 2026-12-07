@@ -1202,6 +1202,97 @@ describe('the editor through a re-read', () => {
     expect(screen.getByRole('button', { name: 'Save as v4' })).toBeInTheDocument();
   });
 
+  it('an unchanged form follows a newer copy to a network tier above the ceiling, and saves that tier', async () => {
+    let newer = false;
+    const saveAgentVersion = vi.fn((name: string) =>
+      Promise.resolve(template({ name, version: 4, network: 'egress' })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getSandbox: () => Promise.resolve(sandbox('internal')),
+        getAgent: (name: string) =>
+          Promise.resolve(
+            newer
+              ? template({ name, version: 3, network: 'egress' })
+              : template({ name, network: 'none' }),
+          ),
+        listAgentVersions: () =>
+          Promise.resolve(
+            newer
+              ? [version(1, false), version(2, false), version(3, true)]
+              : [version(1, false), version(2, true)],
+          ),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    await enabledSave('Save as v3');
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Network' })).toHaveTextContent(/^none$/);
+    });
+    newer = true;
+    refocusWindow();
+    const save = await enabledSave('Save as v4');
+    await settleReads();
+    expect(screen.getByRole('combobox', { name: 'Network' })).toHaveTextContent(
+      'egress (above the deployment ceiling)',
+    );
+    await userEvent.setup().click(save);
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledWith(
+        'writer',
+        expect.objectContaining({ network: 'egress' }),
+      );
+    });
+  });
+
+  it('an unchanged form follows a newer copy to a kind the kinds read has not brought yet, then takes its settings', async () => {
+    let newer = false;
+    let release: (() => void) | undefined;
+    const relay = kind({
+      name: 'relay',
+      description: 'Passes messages on.',
+      kind_settings_schema: {
+        type: 'object',
+        properties: { model: { type: 'string', title: 'Model' } },
+      },
+    });
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            newer
+              ? template({ name, version: 3, kind: 'relay', kind_settings: { model: 'large' } })
+              : template({ name }),
+          ),
+        listAgentKinds: () =>
+          newer
+            ? new Promise((resolve) => {
+                release = () => {
+                  resolve({ items: [kind(), relay], total: 2 });
+                };
+              })
+            : Promise.resolve({ items: [kind()], total: 1 }),
+      }),
+      asOwner,
+    );
+    await enabledSave('Save as v3');
+    const kindSelect = () => screen.getByRole('combobox', { name: 'Kind' });
+    expect(kindSelect()).toHaveTextContent('claude-code — A coding agent.');
+    newer = true;
+    refocusWindow();
+    await settleReads();
+    expect(kindSelect()).toHaveTextContent('relay (not installed)');
+    release?.();
+    await settleReads();
+    expect(kindSelect()).toHaveTextContent('relay — Passes messages on.');
+    expect(screen.getByRole('heading', { level: 2, name: 'Kind settings' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Model' })).toHaveValue('large');
+    expect(screen.getByRole('button', { name: /^Save as/ })).toBeEnabled();
+  });
+
   it('a changed form holds through a re-read that pins the tools, and saves no tools for the default it followed', async () => {
     let newer = false;
     const saveAgentVersion = vi.fn((name: string) =>
