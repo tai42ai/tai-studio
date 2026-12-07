@@ -1,6 +1,6 @@
 // The edit dialog mounts the full policy editor plus the template and condition
 // seams, so its flows are a heavy render chain; userEvent runs without its inter-key delay.
-import type { ApiClient, TokensPayload } from '@tai42/api-client';
+import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -139,6 +139,30 @@ describe('ApiKeysTab — edit key', () => {
     await waitFor(() => {
       expect(editApiKey).toHaveBeenCalledWith('alice', { description: 'Alice v2' });
     });
+  });
+
+  it('after a refused edit, an edit blocked by a blank description shows that error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'scope ghost is not served';
+    const editApiKey = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    renderTab(<ApiKeysTab publicId="public" />, {
+      client: baseStub({ editApiKey }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
+    const desc = screen.getByLabelText('Description');
+    await user.clear(desc);
+    await user.type(desc, 'Alice v2');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(desc);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('A description is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(editApiKey).toHaveBeenCalledOnce();
   });
 
   it('"Remove condition" sends an explicit null clear for the whole condition', async () => {

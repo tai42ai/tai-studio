@@ -47,6 +47,37 @@ describe('PresetDetail — rename preflight + delete', () => {
     expect(await screen.findByText(serverMessage)).toBeInTheDocument();
   });
 
+  it('after a refused rename, a rename blocked by a blank name shows the name error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = "a tool named 'london_weather' already exists";
+    const renamePreset = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    const client: StubApiClient = {
+      getPreset: vi.fn().mockResolvedValue(detail),
+      listPresetVersions: vi.fn().mockResolvedValue(versions),
+      listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
+      getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
+      renamePreset,
+    };
+    renderWithProviders(<PresetDetail name="paris_weather" />, {
+      projection: fullProjection(),
+      client,
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
+    await user.type(screen.getByRole('textbox'), 'london_weather');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(screen.getByRole('textbox'));
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(
+      expect.stringContaining('A new name is required.') as string,
+    );
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(renamePreset).toHaveBeenCalledOnce();
+  });
+
   it('shows the server conflicted_reason verbatim on a conflicted record', async () => {
     const client: StubApiClient = {
       getPreset: vi.fn().mockResolvedValue({

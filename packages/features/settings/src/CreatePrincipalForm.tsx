@@ -78,6 +78,8 @@ export function CreatePrincipalForm({
   });
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    create.reset();
     setFormError(null);
     const name = displayName.trim();
     if (name.length === 0) {

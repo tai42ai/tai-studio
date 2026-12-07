@@ -152,6 +152,8 @@ export function useCreateTriggerLink(): CreateTriggerLinkForm {
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     setSubmitted(true);
     setExpiryError(null);
     setKwargsError(null);

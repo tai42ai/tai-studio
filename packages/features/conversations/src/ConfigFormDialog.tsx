@@ -74,6 +74,8 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     const found: SchemaFormErrors = {
       ...validateAgainstSchema(schema, value),
       ...requiredFieldErrors(value, editing),

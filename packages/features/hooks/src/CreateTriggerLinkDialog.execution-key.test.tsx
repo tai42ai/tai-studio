@@ -88,6 +88,39 @@ describe('CreateTriggerLinkDialog — execution key', () => {
     expectRefusalUnderPicker();
   });
 
+  it('after the refusal, a mint with a key picked and no topic shows the topic error, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createTriggerLink = blankKeyRefused();
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(createTriggerLink),
+    });
+
+    await user.type(screen.getByLabelText('Topic'), 'events.created');
+    await user.click(screen.getByRole('radio', { name: 'Permanent' }));
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+
+    await openSelect(user, 'Runs as');
+    await user.click(
+      await screen.findByRole('option', { name: 'svc-events — Event service key · kf-9f2c1d' }),
+    );
+    await user.clear(screen.getByLabelText('Topic'));
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+
+    expect(screen.getByLabelText('Topic')).toHaveAccessibleDescription(
+      expect.stringContaining('A topic is required.') as string,
+    );
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
+      expect.stringContaining(BLANK_KEY_REFUSAL) as string,
+    );
+    expect(screen.queryByText(BLANK_KEY_REFUSAL)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'A topic is required.',
+    ]);
+    expect(createTriggerLink).toHaveBeenCalledOnce();
+  });
+
   it('shows a refusal naming another member under the form, not under the picker', async () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'tool_kwargs must be a JSON object';

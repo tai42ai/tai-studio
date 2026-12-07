@@ -65,6 +65,8 @@ export function EditKeyDialog({
   });
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     // A failed condition Test does NOT block save — the server re-validates at
     // enforcement; a non-blocking warning next to Save is the only signal.
     setFormError(null);

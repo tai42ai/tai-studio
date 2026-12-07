@@ -749,6 +749,52 @@ describe('AddScheduleDialog — execution-key binding', () => {
   }
 
   it(
+    'after the refusal, a submit with a key picked and no name shows the name error, and the refusal nowhere',
+    async () => {
+      const user = userEvent.setup({ delay: null });
+      const { client, addSchedule } = keyClient(
+        vi.fn().mockResolvedValue([]),
+        vi.fn().mockRejectedValue(refusalNaming(BLANK_KEY_REFUSAL, 'runs_as')),
+      );
+      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        client,
+        projection: keySessionProjection(),
+      });
+
+      const dialog = await screen.findByRole('dialog');
+      await fillSchedule(user, dialog);
+      const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });
+      await waitFor(() => {
+        expect(picker).toBeEnabled();
+      });
+      await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+      expect(await within(dialog).findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+
+      await user.click(picker);
+      await user.click(
+        await screen.findByRole('option', { name: "alice-key — this session's identity" }),
+      );
+      await user.clear(within(dialog).getByLabelText('Name'));
+      await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+
+      expect(within(dialog).getByLabelText('Name')).toHaveAccessibleDescription(
+        expect.stringContaining('A name is required.') as string,
+      );
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Runs as' }),
+      ).not.toHaveAccessibleDescription(expect.stringContaining(BLANK_KEY_REFUSAL) as string);
+      expect(within(dialog).queryByText(BLANK_KEY_REFUSAL)).not.toBeInTheDocument();
+      expect(
+        within(dialog)
+          .getAllByRole('alert')
+          .map((alert) => alert.textContent),
+      ).toEqual(['A name is required.']);
+      expect(addSchedule).toHaveBeenCalledOnce();
+    },
+    SUBMIT_FLOW_TIMEOUT_MS,
+  );
+
+  it(
     'shows a refusal naming another member under the form, not under the picker',
     async () => {
       const user = userEvent.setup({ delay: null });

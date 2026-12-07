@@ -123,6 +123,8 @@ export function useConnectFlow(
   }, []);
 
   const submit = useCallback(() => {
+    // A submit starts with no verdict of an earlier save.
+    flow.reset();
     if (way === undefined) return;
     setSubmitted(true);
     if (missingFieldsOf(way, wayValues).length > 0) return;

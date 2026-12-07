@@ -42,6 +42,28 @@ function renderDialog(client: StubApiClient) {
 const sessions = (items = [makeSession()]) =>
   vi.fn().mockResolvedValue({ items, total: items.length });
 
+const TARGET_REFUSAL = 'session ses-1 is not yours';
+
+/** The server's refusal of the session target, naming the `target_name` member. */
+const targetRefused = () =>
+  vi.fn().mockRejectedValue(
+    new ApiError(TARGET_REFUSAL, 400, undefined, undefined, {
+      error: TARGET_REFUSAL,
+      field: 'target_name',
+    }),
+  );
+
+/** Fills a complete route whose target is the session `ses-1`. */
+async function fillSessionRoute(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
+  await pickOption(user, 'Target kind', 'Session');
+  await pickOption(user, 'Session', /^assistant v3/);
+  await pickOption(user, 'Door', 'Channel');
+  await pickOption(user, 'Channel', 'whatsapp');
+  await user.type(screen.getByRole('textbox', { name: 'Our identity' }), '+15550000000');
+  await pickOption(user, 'Runs as', 'svc-events');
+}
+
 describe('RouteFormDialog — Session target', () => {
   it("offers the caller's sessions that have not ended, with the route's line", async () => {
     const user = userEvent.setup({ delay: null });
@@ -76,21 +98,10 @@ describe('RouteFormDialog — Session target', () => {
 
   it("sends the picked session and shows the server's refusal of it under the picker", async () => {
     const user = userEvent.setup({ delay: null });
-    const refusal = 'session ses-1 is not yours';
-    const createOrReplaceConversationRoute = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'target_name' }),
-      );
+    const createOrReplaceConversationRoute = targetRefused();
     renderDialog({ listSessions: sessions(), createOrReplaceConversationRoute });
 
-    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickOption(user, 'Target kind', 'Session');
-    await pickOption(user, 'Session', /^assistant v3/);
-    await pickOption(user, 'Door', 'Channel');
-    await pickOption(user, 'Channel', 'whatsapp');
-    await user.type(screen.getByRole('textbox', { name: 'Our identity' }), '+15550000000');
-    await pickOption(user, 'Runs as', 'svc-events');
+    await fillSessionRoute(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     await waitFor(() => {
@@ -98,45 +109,99 @@ describe('RouteFormDialog — Session target', () => {
         expect.objectContaining({ target_kind: 'session', target_name: 'ses-1' }),
       );
     });
-    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(await screen.findByText(TARGET_REFUSAL)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Session' })).toHaveAccessibleDescription(
-      expect.stringContaining(refusal),
+      expect.stringContaining(TARGET_REFUSAL),
     );
-    expect(screen.getAllByText(refusal)).toHaveLength(1);
+    expect(screen.getAllByText(TARGET_REFUSAL)).toHaveLength(1);
   });
 
   it('shows the refusal under the form while another target kind is picked, and under the Session picker again on Session', async () => {
     const user = userEvent.setup({ delay: null });
-    const refusal = 'session ses-1 is not yours';
-    const createOrReplaceConversationRoute = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'target_name' }),
-      );
+    const createOrReplaceConversationRoute = targetRefused();
     renderDialog({ listSessions: sessions(), createOrReplaceConversationRoute });
 
-    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickOption(user, 'Target kind', 'Session');
-    await pickOption(user, 'Session', /^assistant v3/);
-    await pickOption(user, 'Door', 'Channel');
-    await pickOption(user, 'Channel', 'whatsapp');
-    await user.type(screen.getByRole('textbox', { name: 'Our identity' }), '+15550000000');
-    await pickOption(user, 'Runs as', 'svc-events');
+    await fillSessionRoute(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
-    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(await screen.findByText(TARGET_REFUSAL)).toBeInTheDocument();
 
     await pickOption(user, 'Target kind', 'Agent');
-    expect(screen.getByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getByRole('alert')).toHaveTextContent(TARGET_REFUSAL);
     const agent = screen.getByRole('combobox', { name: 'Agent' });
     expect(agent).not.toHaveAttribute('aria-invalid');
-    expect(agent).not.toHaveAccessibleDescription(expect.stringContaining(refusal));
-    expect(screen.getAllByText(refusal)).toHaveLength(1);
+    expect(agent).not.toHaveAccessibleDescription(expect.stringContaining(TARGET_REFUSAL));
+    expect(screen.getAllByText(TARGET_REFUSAL)).toHaveLength(1);
 
     await pickOption(user, 'Target kind', 'Session');
     expect(screen.getByRole('combobox', { name: 'Session' })).toHaveAccessibleDescription(
-      expect.stringContaining(refusal),
+      expect.stringContaining(TARGET_REFUSAL),
     );
-    expect(screen.getAllByText(refusal)).toHaveLength(1);
+    expect(screen.getAllByText(TARGET_REFUSAL)).toHaveLength(1);
+  });
+
+  /** Renders the dialog, sends a Session route the server refuses, and waits for the refusal. */
+  async function submitRefusedSessionRoute(
+    user: ReturnType<typeof userEvent.setup>,
+  ): Promise<ReturnType<typeof targetRefused>> {
+    const createOrReplaceConversationRoute = targetRefused();
+    renderDialog({ listSessions: sessions(), createOrReplaceConversationRoute });
+    await fillSessionRoute(user);
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+    expect(await screen.findByText(TARGET_REFUSAL)).toBeInTheDocument();
+    return createOrReplaceConversationRoute;
+  }
+
+  /** The texts of every alert on screen: the field errors, and the form's own when one shows. */
+  const alertTexts = (): (string | null)[] =>
+    screen.queryAllByRole('alert').map((alert) => alert.textContent);
+
+  it('after the refusal, a submit with no agent name shows the agent error under the Agent picker, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createOrReplaceConversationRoute = await submitRefusedSessionRoute(user);
+
+    await pickOption(user, 'Target kind', 'Agent');
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    const agent = screen.getByRole('combobox', { name: 'Agent' });
+    expect(agent).toHaveAttribute('aria-invalid', 'true');
+    expect(agent).toHaveAccessibleDescription(
+      expect.stringContaining('An agent name is required.'),
+    );
+    expect(screen.queryByText(TARGET_REFUSAL)).not.toBeInTheDocument();
+    expect(alertTexts()).toEqual(['An agent name is required.']);
+    expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
+  });
+
+  it('after the refusal, a submit with an agent picked and no route name shows the route name error, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createOrReplaceConversationRoute = await submitRefusedSessionRoute(user);
+
+    await pickOption(user, 'Target kind', 'Agent');
+    await pickOption(user, 'Agent', 'assistant');
+    await user.clear(screen.getByRole('textbox', { name: 'Route name' }));
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    expect(screen.getByRole('textbox', { name: 'Route name' })).toHaveAccessibleDescription(
+      expect.stringContaining('A route name is required.'),
+    );
+    expect(screen.getByRole('combobox', { name: 'Agent' })).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText(TARGET_REFUSAL)).not.toBeInTheDocument();
+    expect(alertTexts()).toEqual(['A route name is required.']);
+    expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
+  });
+
+  it('after the refusal and a blocked Agent submit, the Session picker shows no refusal on Session', async () => {
+    const user = userEvent.setup({ delay: null });
+    await submitRefusedSessionRoute(user);
+
+    await pickOption(user, 'Target kind', 'Agent');
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+    await pickOption(user, 'Target kind', 'Session');
+
+    const session = screen.getByRole('combobox', { name: 'Session' });
+    expect(session).not.toHaveAttribute('aria-invalid');
+    expect(session).not.toHaveAccessibleDescription(expect.stringContaining(TARGET_REFUSAL));
+    expect(screen.queryByText(TARGET_REFUSAL)).not.toBeInTheDocument();
   });
 
   it('shows a refusal naming no member under the form, whatever its text', async () => {
@@ -147,13 +212,7 @@ describe('RouteFormDialog — Session target', () => {
       .mockRejectedValue(new ApiError(refusal, 400, undefined, undefined, { error: refusal }));
     renderDialog({ listSessions: sessions(), createOrReplaceConversationRoute });
 
-    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickOption(user, 'Target kind', 'Session');
-    await pickOption(user, 'Session', /^assistant v3/);
-    await pickOption(user, 'Door', 'Channel');
-    await pickOption(user, 'Channel', 'whatsapp');
-    await user.type(screen.getByRole('textbox', { name: 'Our identity' }), '+15550000000');
-    await pickOption(user, 'Runs as', 'svc-events');
+    await fillSessionRoute(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(refusal);

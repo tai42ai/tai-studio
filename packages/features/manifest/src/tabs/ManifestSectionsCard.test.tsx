@@ -133,6 +133,29 @@ describe('ManifestSectionsCard', () => {
     expect(addToolsEntries).not.toHaveBeenCalled();
   });
 
+  it('after a refused add, an add blocked by malformed JSON shows the parse error and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = "tool entry 'echo' already exists";
+    const addToolsEntries = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { addToolsEntries },
+      projection: fullProjection(),
+    });
+
+    await screen.findByText('Manifest sections');
+    const entries = screen.getByLabelText('Add tool entries');
+    fireEvent.change(entries, { target: { value: '{"title":"echo","module":"mod"}' } });
+    await user.click(screen.getByRole('button', { name: 'Add tool entries' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    fireEvent.change(entries, { target: { value: 'not json' } });
+    await user.click(screen.getByRole('button', { name: 'Add tool entries' }));
+
+    expect(screen.getByText(/Invalid JSON/)).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(addToolsEntries).toHaveBeenCalledOnce();
+  });
+
   it('rejects an entry missing a title', async () => {
     const user = userEvent.setup();
     const addToolsEntries = vi.fn();

@@ -916,6 +916,38 @@ describe('HooksPage — bind topic verifier', () => {
     expect(await screen.findByText('unknown webhook verifier: shared_secret')).toBeInTheDocument();
   });
 
+  it('after a refused bind, a bind blocked by malformed config shows the config error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'unknown webhook verifier: shared_secret';
+    const setTopicVerifier = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0, topic_verifiers: {} }),
+      listHookVerifiers: vi.fn().mockResolvedValue(['shared_secret']),
+      setTopicVerifier,
+    };
+    renderWithProviders(<HooksPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    const form = screen.getByRole('form', { name: 'Bind topic verifier' });
+    await user.type(within(form).getByLabelText('Topic'), 'events.created');
+    await openSelect(user, 'Verifier');
+    await user.click(await screen.findByRole('option', { name: 'shared_secret' }));
+    await user.click(screen.getByRole('button', { name: 'Bind verifier' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Config (JSON)'), 'not json');
+    await user.click(screen.getByRole('button', { name: 'Bind verifier' }));
+
+    expect(screen.getByLabelText('Config (JSON)')).toHaveAccessibleDescription(
+      expect.stringContaining('Invalid JSON') as string,
+    );
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(setTopicVerifier).toHaveBeenCalledOnce();
+  });
+
   it('shows the binding a re-bind will replace on an already-bound topic', async () => {
     const user = userEvent.setup({ delay: null });
     const listHooks = vi.fn().mockResolvedValue({

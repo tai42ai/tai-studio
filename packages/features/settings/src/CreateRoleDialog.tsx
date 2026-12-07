@@ -65,6 +65,8 @@ export function CreateRoleDialog({
   });
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    create.reset();
     setFormError(null);
     const trimmed = name.trim();
     if (trimmed.length === 0) {

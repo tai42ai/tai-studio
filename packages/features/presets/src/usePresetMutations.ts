@@ -167,6 +167,8 @@ export function usePresetMutations({
   }, [draftSignature, resetValidate]);
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    create.reset();
     // Name, base, AND description each gate the create (an empty description 422s).
     if (nameMissing || baseMissing || descriptionMissing) return;
     if (!draftSchemasValid(draft) || !draft.extensionsValid) return;

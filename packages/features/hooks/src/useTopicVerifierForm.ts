@@ -84,6 +84,8 @@ export function useTopicVerifierForm(): TopicVerifierFormState {
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     setSubmitted(true);
     setConfigError(null);
     if (topicMissing || verifierMissing || catalogEmpty) return;

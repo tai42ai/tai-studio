@@ -74,6 +74,8 @@ export function useEntrySection(
   });
 
   const onAdd = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    addMutation.reset();
     const parsed = parseEntries(text);
     if ('error' in parsed) {
       setParseError(parsed.error);

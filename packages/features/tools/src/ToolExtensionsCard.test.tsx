@@ -160,6 +160,28 @@ describe('ToolExtensionsCard', () => {
     });
   });
 
+  it('after a refused save, a save held for the clear confirm shows the confirm and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = 'unknown extension: marka';
+    const setToolExtensions = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+      client: baseClient({ setToolExtensions }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Edit extension sets' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText(refusal)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Remove extension set marka' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Remove extension set markb' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(within(dialog).queryByText(refusal)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/drops all of shout/i);
+    expect(setToolExtensions).toHaveBeenCalledOnce();
+  });
+
   it('renders a 409 consolidation error verbatim in the dialog', async () => {
     const user = userEvent.setup();
     const message =

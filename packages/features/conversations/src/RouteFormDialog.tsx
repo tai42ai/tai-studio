@@ -73,7 +73,8 @@ const MEMBER_FIELDS: Readonly<Record<string, string>> = {
 
 /**
  * What the form shows of a submit's errors and its save's refusal: each under its field while
- * that field's control is on screen. A refusal naming no member, or one whose control is off
+ * that field's control is on screen. Both are the latest submit's; a submit its own checks
+ * block carries no refusal. A refusal naming no member, or one whose control is off
  * screen, shows under the form; a field error whose control is off screen is not shown, since
  * the next submit checks the value as it then stands.
  */
@@ -129,6 +130,8 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     const submitted: RouteFormValue = {
       ...value,
       runs_as: boundExecutionKey(value.runs_as ?? '', pickers.binding),
@@ -193,7 +196,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
             onChange={(next) => {
               setValue(next as RouteFormValue);
             }}
-            errors={errors}
+            errors={placed.errors}
             idPrefix="route-form"
           />
           {placed.general === null ? null : <ErrorState message={placed.general} />}

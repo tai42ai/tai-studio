@@ -120,6 +120,36 @@ describe('ActionDialog input validation', () => {
       });
     });
   });
+
+  it('after a refused invoke, an invoke blocked by a malformed input shows that error and no refusal', async () => {
+    const refusal = 'no member with that email';
+    const invokeMemberAction = vi.fn().mockRejectedValue(new Error(refusal));
+    const client = { invokeMemberAction } as unknown as ApiClient;
+    renderDialog(client, {
+      descriptor: descriptor({
+        key: 'act-email',
+        label: 'Set email',
+        input_schema: {
+          type: 'object',
+          properties: { email: { type: 'string', format: 'email', title: 'Email' } },
+        },
+      }),
+    });
+
+    const form = await screen.findByTestId('member-action-act-email');
+    const control = form.querySelector('input') as HTMLElement;
+    await userEvent.type(control, 'a@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Set email' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await userEvent.clear(control);
+    await userEvent.type(control, 'nope');
+    await userEvent.click(screen.getByRole('button', { name: 'Set email' }));
+
+    expect(await screen.findByText(/must be a valid email address/)).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(invokeMemberAction).toHaveBeenCalledOnce();
+  });
 });
 
 describe('ActionDialog close gestures', () => {

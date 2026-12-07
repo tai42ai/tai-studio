@@ -530,4 +530,55 @@ describe('ApiKeysTab — create key', () => {
 
     expect(await screen.findByText('user_id already exists')).toBeInTheDocument();
   });
+
+  it('after a refused create, a create blocked by a blank key user ID shows that error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'user_id already exists';
+    const createApiKey = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    renderTab(<ApiKeysTab publicId="public" />, {
+      client: baseStub({ createApiKey }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    await user.type(screen.getByLabelText('Key user ID'), 'bob');
+    await user.type(screen.getByLabelText('Description'), 'Bob key');
+    await user.click(screen.getByRole('checkbox', { name: 'read' }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Key user ID'));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(await screen.findByText('Key user ID is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createApiKey).toHaveBeenCalledOnce();
+  });
+
+  it('after a refused principal create, a create blocked by a blank display name shows that error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'display_name is too long';
+    const createPrincipal = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    const listRoles = vi.fn(() => Promise.resolve([role('editor')]));
+    renderTab(<ApiKeysTab publicId="public" />, {
+      client: baseStub({ createPrincipal, listRoles }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Principal' }));
+    await user.click(await screen.findByRole('option', { name: 'Create a service principal…' }));
+    await user.type(screen.getByLabelText('Display name'), 'New Bot');
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Display name'));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+
+    expect(await screen.findByText('A display name is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createPrincipal).toHaveBeenCalledOnce();
+  });
 });

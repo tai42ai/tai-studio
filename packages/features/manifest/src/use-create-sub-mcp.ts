@@ -56,6 +56,8 @@ export function useCreateSubMcp() {
 
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    create.reset();
     const nextSlugError = trimmedSlug === '' ? 'A slug is required.' : undefined;
     const nextToolsError =
       selected.length === 0 ? 'Select at least one tool for the sub-MCP.' : undefined;

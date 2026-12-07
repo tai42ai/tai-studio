@@ -199,6 +199,23 @@ describe('the body sent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText(/400 token is required/)).toBeInTheDocument();
   });
+
+  it('after a refused connect, a connect blocked by a missing required field shows that error and no refusal', async () => {
+    const refusal = 'token refused';
+    const startConnect = vi.fn().mockRejectedValue(new Error(refusal));
+    open({ mode: 'connect', connector: twoWayConnector() }, makeClient({ startConnect }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fireEvent.change(screen.getByLabelText('Token *'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Token *'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    expect(screen.getByText('Token is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(startConnect).toHaveBeenCalledOnce();
+  });
 });
 
 describe('the lines under the title', () => {

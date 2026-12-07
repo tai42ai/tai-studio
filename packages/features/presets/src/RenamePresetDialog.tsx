@@ -78,6 +78,8 @@ export function RenamePresetDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          // A submit starts with no verdict of an earlier save.
+          rename.reset();
           setSubmitted(true);
           // Only the empty-name rule and the holder preview are enforced client-side;
           // the server owns the pattern / collision / holder rules and its message

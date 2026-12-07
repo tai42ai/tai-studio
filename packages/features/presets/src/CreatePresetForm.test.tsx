@@ -410,6 +410,27 @@ describe('CreatePresetForm', () => {
     );
   });
 
+  it('after a refused create, a create blocked by a blank description shows the description error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = "preset 'paris_weather' already exists";
+    const createPreset = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
+      projection: fullProjection(),
+      client: baseClient({ createPreset }),
+    });
+
+    await fillCreatable(user);
+    await user.click(screen.getByRole('button', { name: 'Create preset' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(screen.getByPlaceholderText('Paris weather'));
+    await user.click(screen.getByRole('button', { name: 'Create preset' }));
+
+    expect(screen.getByText('A description is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createPreset).toHaveBeenCalledOnce();
+  });
+
   it('create — a store-off 501 shows the muted OFF note and withdraws both writes', async () => {
     // A store-less deploy: the CREATE refuses with a 501 `versioning-not-configured`.
     // OFF is a state, not an error — the muted note replaces the red alert, and both

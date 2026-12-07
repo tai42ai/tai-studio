@@ -73,6 +73,8 @@ export function useToolExtensions(tool: string): ToolExtensionsController {
   };
 
   const onSave = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    save.reset();
     if (draft.length === 0 && !confirmingClear) {
       setConfirmingClear(true);
       return;

@@ -85,6 +85,8 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
   const keyRefusal = runsAsRefusalOf(add.error);
 
   const handleSubmit = useCallback(() => {
+    // A submit starts with no verdict of an earlier save.
+    add.reset();
     setSubmitted(true);
     setKwargsError(null);
     subject.setError(null);

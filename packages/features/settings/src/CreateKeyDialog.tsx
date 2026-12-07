@@ -142,6 +142,8 @@ export function CreateKeyDialog({
   };
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     setFormError(null);
     if (userId.trim().length === 0) {
       setFormError(`${KEY_USER_ID_LABEL} is required.`);

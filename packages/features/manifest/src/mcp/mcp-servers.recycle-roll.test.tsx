@@ -8,7 +8,7 @@ import {
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -179,6 +179,31 @@ describe('McpServersSection — the recycle roll of each write', () => {
     expect(await screen.findByText(/sweep refused/)).toBeVisible();
     expectStoppedRoll();
     expect(restartBanner('manifest')).toBeVisible();
+  });
+
+  it('after a save whose sweep fails, a save blocked by malformed JSON shows the parse error and neither the refusal nor the roll', async () => {
+    const user = userEvent.setup({ delay: null });
+    const setMcpConfig = vi.fn().mockResolvedValue(stoppedRoll);
+    const client = editorClient({
+      setMcpConfig,
+      setEnvConfig: vi.fn().mockRejectedValue(new ApiError('sweep refused', 400)),
+    });
+    renderWithProviders(<McpServersSection />, { client });
+
+    await saveWithGeneratedKeyOrphaned(user);
+    expect(await screen.findByText(/sweep refused/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'JSON' }));
+    await user.click(await screen.findByRole('button', { name: 'Switch view' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'MCP config' }), {
+      target: { value: 'not json' },
+    });
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+
+    expect(await screen.findByText(/Invalid JSON/)).toBeInTheDocument();
+    expect(screen.queryByText(/sweep refused/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recycle-stopped')).not.toBeInTheDocument();
+    expect(setMcpConfig).toHaveBeenCalledOnce();
   });
 
   it('reports the roll the secret paste ran', async () => {

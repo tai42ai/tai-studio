@@ -165,7 +165,8 @@ export interface McpSaveReply {
  * (and the env config only when a generated key was swept), so it re-reads each. Each write
  * reloads the fleet and can run a recycle roll, so `replies` holds every reply of the latest
  * save, those of the writes that landed before one failed among them, and `latestWrite` names
- * the write the save reached last: the one that failed, when the save fails.
+ * the write the save reached last: the one that failed, when the save fails. `reset` clears
+ * the replies with the rest of the save's state.
  */
 export function useMcpSaveMutation() {
   const api = useApi();
@@ -198,7 +199,11 @@ export function useMcpSaveMutation() {
       }
     },
   });
-  return { ...mutation, replies, latestWrite };
+  const reset = (): void => {
+    mutation.reset();
+    setReplies([]);
+  };
+  return { ...mutation, replies, latestWrite, reset };
 }
 
 export interface ConfigDraft {
@@ -358,6 +363,8 @@ export function useMcpConfigDraft({
   };
 
   const onSave = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    save.reset();
     if (draft.view === 'json') {
       const parsed = parseEntries(draft.text);
       if ('error' in parsed) {

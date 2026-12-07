@@ -72,6 +72,8 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     fields.setSubmitted(true);
     fields.setKwargsError(null);
     fields.setSubjectError(null);

@@ -6,7 +6,13 @@
  * mixed group too), the reserved-admin read-only guard, the save-as-grant-map flow,
  * and the read-only effective-access view.
  */
-import type { ApiClient, AuthRoute, RoleBody, RoleGrants } from '@tai42/api-client';
+import {
+  type ApiClient,
+  ApiError,
+  type AuthRoute,
+  type RoleBody,
+  type RoleGrants,
+} from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -299,6 +305,28 @@ describe('RolesTab', () => {
     expect(updateRole).toHaveBeenCalledWith('editor', {
       grants: { tools: 'read', config: 'none', hooks: 'none' },
     });
+  });
+
+  it('after a refused role create, a create blocked by a blank name shows that error and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = "role 'auditor' already exists";
+    const createRole = vi.fn(() => Promise.reject(new ApiError(refusal, 409)));
+    renderWithProviders(<RolesTab readOnly={false} />, {
+      client: baseStub([role()], { createRole }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Create role' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Role name'), 'auditor');
+    await user.click(dialog.getByRole('button', { name: 'Create' }));
+    expect(await dialog.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(dialog.getByLabelText('Role name'));
+    await user.click(dialog.getByRole('button', { name: 'Create' }));
+
+    expect(await dialog.findByText('A role name is required.')).toBeInTheDocument();
+    expect(dialog.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createRole).toHaveBeenCalledOnce();
   });
 
   it('disables the grant editor for the reserved admin role and hides its delete', async () => {

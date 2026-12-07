@@ -184,6 +184,30 @@ describe('ConfigsTable — CRUD', () => {
     expect(setConversationConfig).not.toHaveBeenCalled();
   });
 
+  it('after a refused create, a create blocked by a blank target name shows the name error and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = 'config already exists';
+    const setConversationConfig = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    renderCrud({
+      listConversationConfigs: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      setConversationConfig,
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Create config' }));
+    const name = await screen.findByRole('textbox', { name: /Target name/ });
+    await user.type(name, 'assistant');
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Create config' }));
+    expect(await dialog.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(name);
+    await user.click(dialog.getByRole('button', { name: 'Create config' }));
+
+    expect(await dialog.findByText('A target name is required.')).toBeInTheDocument();
+    expect(dialog.queryByText(refusal)).not.toBeInTheDocument();
+    expect(setConversationConfig).toHaveBeenCalledOnce();
+  });
+
   it('wears the low-emphasis (ghost) style on the row Delete, not filled danger', async () => {
     renderCrud({
       listConversationConfigs: vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 }),

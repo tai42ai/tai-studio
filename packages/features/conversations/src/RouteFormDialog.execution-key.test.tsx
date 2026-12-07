@@ -372,4 +372,37 @@ describe("RouteFormDialog — the session's own identity", () => {
       expect(screen.getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
     });
   }
+
+  it('after the refusal, a submit with a key picked and no route name shows the route name error, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createOrReplaceConversationRoute = blankKeyRefused();
+    renderDialog({
+      keys: [],
+      projection: keySessionProjection(),
+      client: { createOrReplaceConversationRoute },
+    });
+
+    await fillAllButKey(user);
+    await waitFor(async () => {
+      expect(await keyBox()).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+    expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+
+    await pickOption(user, 'Runs as', "alice-key — this session's identity");
+    await user.clear(screen.getByRole('textbox', { name: 'Route name' }));
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    expect(screen.getByRole('textbox', { name: 'Route name' })).toHaveAccessibleDescription(
+      expect.stringContaining('A route name is required.') as string,
+    );
+    expect(await keyBox()).not.toHaveAccessibleDescription(
+      expect.stringContaining(BLANK_KEY_REFUSAL) as string,
+    );
+    expect(screen.queryByText(BLANK_KEY_REFUSAL)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'A route name is required.',
+    ]);
+    expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
+  });
 });

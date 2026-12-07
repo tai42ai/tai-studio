@@ -1,3 +1,4 @@
+import { ApiError } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -164,6 +165,32 @@ describe('ServedEndpointsPage', () => {
     expect(await screen.findByText('A slug is required.')).toBeInTheDocument();
     expect(screen.getByText('Select at least one tool for the sub-MCP.')).toBeInTheDocument();
     expect(createSubMcp).not.toHaveBeenCalled();
+  });
+
+  it('after a refused create, a create blocked by a blank slug shows the slug error and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = 'unknown tool: sum';
+    const createSubMcp = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    const client = {
+      listSubMcp: vi.fn().mockResolvedValue({}),
+      listTools: vi.fn().mockResolvedValue(TOOLS),
+      createSubMcp,
+    };
+    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+
+    await screen.findByRole('checkbox', { name: 'sum' });
+    const slug = screen.getByRole('textbox', { name: 'Slug' });
+    await user.type(slug, 'beta');
+    await user.click(screen.getByRole('checkbox', { name: 'sum' }));
+    await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(slug);
+    await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
+
+    expect(await screen.findByText('A slug is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createSubMcp).toHaveBeenCalledOnce();
   });
 
   it('deletes a sub-MCP only after the confirm dialog', async () => {

@@ -772,6 +772,43 @@ describe('RegisterHookForm — execution-key binding', () => {
     });
   }
 
+  it('after the refusal, a submit with a key picked and no name shows the name error, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'a hook needs a key to run as: set runs_as';
+    const { client, registerHook } = keyClient(
+      vi.fn().mockResolvedValue([]),
+      vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'runs_as' }),
+        ),
+    );
+    renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
+
+    await fillIdentity(user);
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await openSelect(user, 'Runs as');
+    await user.click(
+      await screen.findByRole('option', { name: "alice-key — this session's identity" }),
+    );
+    await user.clear(screen.getByLabelText('Name'));
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
+
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(
+      expect.stringContaining('A name is required.') as string,
+    );
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
+      expect.stringContaining(refusal) as string,
+    );
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'A name is required.',
+    ]);
+    expect(registerHook).toHaveBeenCalledOnce();
+  });
+
   it('an account session over an empty key list reads the account note; Register is off', async () => {
     const user = userEvent.setup({ delay: null });
     const { client } = keyClient(vi.fn().mockResolvedValue([]));

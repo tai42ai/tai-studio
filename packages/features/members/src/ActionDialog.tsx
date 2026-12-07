@@ -110,6 +110,8 @@ export function ActionDialog({
   }
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     if (hasInput) {
       const found = validateAgainstSchema(inputSchema, value);
       setErrors(found);
