@@ -2,14 +2,10 @@
  * The two rules of a PAGED pane: the thread list and the transcript obey both, the
  * message search, which does not refresh on a timer, the first.
  *
- * DE-DUPLICATION on flatten. The held pages are read one after another, by a refresh
- * or by Load more, so an item whose place moves back past a page's cursor between two
- * reads comes back in BOTH. New activity never does that. Two things do: a thread that
- * loses its last record and is listed again by a send begun before its old activity,
- * and a completion fired twice at once, whose one record is written last with the
- * earlier moment. Flattening both copies into keyed React children would render one id
- * twice; {@link dedupeBy} keeps the copy of the later page, which was read last and so
- * shows the item, and its place, as it stands.
+ * DE-DUPLICATION on flatten. The held pages are read in order, by a refresh or by Load
+ * more, so where two of them hold one item the later page's copy is the current one.
+ * {@link dedupeBy} keeps that copy alone, at its place: both would render one React key
+ * twice.
  *
  * A REFRESH BOUND that never costs the newest page. TanStack's `maxPages` evicts
  * from the end away from the paging direction, and both panes page away from page

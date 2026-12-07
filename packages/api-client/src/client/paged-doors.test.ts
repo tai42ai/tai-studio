@@ -37,17 +37,23 @@ const PAGED_DOORS: readonly PagedDoor[] = [
     read: (client) =>
       client.readConversationTranscript({
         routeName: 'chat',
-        threadId: 't-1',
+        threadId: 'svc-chat/+15551234567',
+        cursor: 'c1',
+        pageSize: 7,
         order: 'desc',
-        ...page,
       }),
-    query: { ...sentQuery, thread_id: 't-1', order: 'desc' },
+    query: { ...sentQuery, thread_id: 'svc-chat/+15551234567', order: 'desc' },
     answer: { ...emptyConversationPage, order: 'desc', person_id: null },
   },
   {
     door: 'GET /api/conversations/chat/messages/search',
     read: (client) =>
-      client.searchConversationMessages({ routeName: 'chat', q: 'widget', ...page }),
+      client.searchConversationMessages({
+        routeName: 'chat',
+        q: 'widget',
+        cursor: 'c1',
+        pageSize: 7,
+      }),
     query: { ...sentQuery, q: 'widget' },
     answer: emptyConversationPage,
   },

@@ -72,7 +72,7 @@ describe('Transcript', () => {
       {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
-        page_size: TRANSCRIPT_PAGE_SIZE,
+        pageSize: TRANSCRIPT_PAGE_SIZE,
         order: 'desc',
       },
       expect.anything(),
@@ -158,7 +158,7 @@ describe('Transcript', () => {
         routeName: 'chat',
         threadId: 'svc-chat/+15551234567',
         cursor: 'c1',
-        page_size: TRANSCRIPT_PAGE_SIZE,
+        pageSize: TRANSCRIPT_PAGE_SIZE,
         order: 'desc',
       },
       expect.anything(),
@@ -250,12 +250,9 @@ describe('Transcript', () => {
     expect(read.mock.calls.length - before).toBe(1);
   });
 
-  // A completion fired twice at once writes its one record twice; the write landing last may
-  // carry the earlier moment, which puts the record past the first page's cursor between the
-  // tick's two reads: the second page's copy is the record as it stands.
   it('shows an exchange a tail tick catches on two pages once, as the later page read it', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const newest = makeMessage({ message_id: 'm9', inbound_text: 'newest', answer: 'first write' });
+    const newest = makeMessage({ message_id: 'm9', inbound_text: 'newest', answer: 'first copy' });
     const read = vi
       .fn()
       .mockResolvedValueOnce(transcriptPage([newest], { nextCursor: 'c1' }))
@@ -264,7 +261,7 @@ describe('Transcript', () => {
       )
       // The tick: both re-read pages return m9.
       .mockResolvedValueOnce(transcriptPage([newest], { nextCursor: 'c1' }))
-      .mockResolvedValueOnce(transcriptPage([{ ...newest, answer: 'last write' }]));
+      .mockResolvedValueOnce(transcriptPage([{ ...newest, answer: 'last copy' }]));
     const { queryClient } = renderTranscript(read);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Load older messages' }));
@@ -278,7 +275,7 @@ describe('Transcript', () => {
       expect(screen.queryByText('older')).toBeNull();
     });
     expect(screen.getAllByTestId('conversation-exchange')).toHaveLength(1);
-    expect(screen.getByText('last write')).toBeInTheDocument();
+    expect(screen.getByText('last copy')).toBeInTheDocument();
     expect(consoleError).not.toHaveBeenCalled();
   });
 

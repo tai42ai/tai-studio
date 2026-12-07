@@ -34,7 +34,7 @@ export interface ConversationTranscriptQuery {
   readonly routeName: string;
   readonly threadId: string;
   readonly cursor?: string;
-  readonly page_size: number;
+  readonly pageSize: number;
   readonly order: TranscriptOrder;
   readonly q?: string;
 }
@@ -49,7 +49,7 @@ export interface ConversationMessageSearchQuery {
   readonly routeName: string;
   readonly q: string;
   readonly cursor?: string;
-  readonly page_size: number;
+  readonly pageSize: number;
 }
 
 /**
@@ -142,7 +142,7 @@ function conversationThreadMethods(t: Transport) {
           query: {
             thread_id: query.threadId,
             cursor: query.cursor,
-            page_size: query.page_size,
+            page_size: query.pageSize,
             order: query.order,
             q: query.q,
           },
@@ -157,7 +157,7 @@ function conversationThreadMethods(t: Transport) {
           route_name: query.routeName,
         }),
         s.conversationMessageSearchPage,
-        { signal, query: { q: query.q, cursor: query.cursor, page_size: query.page_size } },
+        { signal, query: { q: query.q, cursor: query.cursor, page_size: query.pageSize } },
       ),
     // Send a human message into a thread. The `thread_id` rides the BODY (a POST,
     // never a path segment) — same encode-once reasoning as the transcript read.

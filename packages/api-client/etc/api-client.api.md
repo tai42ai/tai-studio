@@ -3426,7 +3426,7 @@ export interface ConversationMessageSearchQuery {
     // (undocumented)
     readonly cursor?: string;
     // (undocumented)
-    readonly page_size: number;
+    readonly pageSize: number;
     // (undocumented)
     readonly q: string;
     // (undocumented)
@@ -4758,7 +4758,7 @@ export interface ConversationTranscriptQuery {
     // (undocumented)
     readonly order: TranscriptOrder;
     // (undocumented)
-    readonly page_size: number;
+    readonly pageSize: number;
     // (undocumented)
     readonly q?: string;
     // (undocumented)

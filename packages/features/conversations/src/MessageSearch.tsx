@@ -42,7 +42,7 @@ export function MessageSearch({
     queryKey,
     queryFn: ({ pageParam, signal }) =>
       api.searchConversationMessages(
-        { routeName: route, q, cursor: pageParam, page_size: MESSAGE_SEARCH_PAGE_SIZE },
+        { routeName: route, q, cursor: pageParam, pageSize: MESSAGE_SEARCH_PAGE_SIZE },
         signal,
       ),
     initialPageParam: undefined as string | undefined,

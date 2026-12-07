@@ -199,10 +199,6 @@ describe('ThreadList', () => {
     expect(await screen.findByTestId('conversation-threads-table')).toBeInTheDocument();
   });
 
-  // A refresh reads the retained pages one after another. A thread whose last record is
-  // discarded between two of those reads leaves the listing, and a send begun earlier that
-  // lands in it lists it again at the send's older activity, past the first page's cursor:
-  // the second page's copy is the thread as it stands.
   it('lists a thread a refresh catches on two pages once, as the later page read it', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const user = userEvent.setup();

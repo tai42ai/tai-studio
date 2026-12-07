@@ -293,16 +293,6 @@ describe('conversation threads transport', () => {
     expect(out.truncated).toBe(false);
   });
 
-  it('reads the page after the cursor a prior page returned', async () => {
-    const { client, captured } = harness(() =>
-      jsonResponse({
-        data: { items: [], total: 0, page_size: 25, next_cursor: null, truncated: false },
-      }),
-    );
-    await client.listConversationThreads('chat', 'c1', 25);
-    expect(captured[0]?.url).toBe('/api/conversations/chat/threads?cursor=c1&page_size=25');
-  });
-
   it('carries the status + address filters as query params', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
@@ -427,7 +417,7 @@ function transcriptPage(
 const transcriptQuery = {
   routeName: 'chat',
   threadId: 'svc-chat/+15551234567',
-  page_size: 50,
+  pageSize: 50,
   order: 'desc',
 } as const;
 
@@ -493,14 +483,6 @@ describe('thread transcript transport', () => {
     const out = await client.readConversationTranscript(transcriptQuery);
     expect(out.order).toBe('desc');
     expect(out.next_cursor).toBe('c1');
-  });
-
-  it('reads the page after the cursor a prior page returned', async () => {
-    const { client, captured } = harness(() => jsonResponse(transcriptPage([], 'desc')));
-    await client.readConversationTranscript({ ...transcriptQuery, cursor: 'c1' });
-    expect(captured[0]?.url).toBe(
-      '/api/conversations/chat/transcript?thread_id=svc-chat%2F%2B15551234567&cursor=c1&page_size=50&order=desc',
-    );
   });
 
   it('unwraps the ADMIN projection with its delivery bookkeeping', async () => {
@@ -622,7 +604,7 @@ describe('route message search transport', () => {
     const out = await client.searchConversationMessages({
       routeName: 'chat',
       q: 'widget',
-      page_size: 25,
+      pageSize: 25,
     });
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/conversations/chat/messages/search?q=widget&page_size=25');
@@ -631,21 +613,8 @@ describe('route message search transport', () => {
 
   it('encodes a route name that is not URL-safe', async () => {
     const { client, captured } = harness(() => jsonResponse(searchPage([])));
-    await client.searchConversationMessages({ routeName: 'a b/c', q: 'x', page_size: 25 });
+    await client.searchConversationMessages({ routeName: 'a b/c', q: 'x', pageSize: 25 });
     expect(captured[0]?.url).toBe('/api/conversations/a%20b%2Fc/messages/search?q=x&page_size=25');
-  });
-
-  it('reads the page after the cursor a prior page returned', async () => {
-    const { client, captured } = harness(() => jsonResponse(searchPage([])));
-    await client.searchConversationMessages({
-      routeName: 'chat',
-      q: 'widget',
-      cursor: 'c1',
-      page_size: 25,
-    });
-    expect(captured[0]?.url).toBe(
-      '/api/conversations/chat/messages/search?q=widget&cursor=c1&page_size=25',
-    );
   });
 
   it('carries next_cursor and the truncated flag back', async () => {
@@ -653,7 +622,7 @@ describe('route message search transport', () => {
     const out = await client.searchConversationMessages({
       routeName: 'chat',
       q: 'widget',
-      page_size: 25,
+      pageSize: 25,
     });
     expect(out.next_cursor).toBe('c1');
     expect(out.truncated).toBe(true);
@@ -666,7 +635,7 @@ describe('route message search transport', () => {
       }),
     );
     await expect(
-      client.searchConversationMessages({ routeName: 'chat', q: 'x', page_size: 25 }),
+      client.searchConversationMessages({ routeName: 'chat', q: 'x', pageSize: 25 }),
     ).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });

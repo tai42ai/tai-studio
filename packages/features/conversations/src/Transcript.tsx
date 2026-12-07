@@ -66,7 +66,7 @@ export function transcriptQueryOptions(
           routeName: route,
           threadId,
           cursor: pageParam,
-          page_size: TRANSCRIPT_PAGE_SIZE,
+          pageSize: TRANSCRIPT_PAGE_SIZE,
           order: 'desc',
           q,
         },
