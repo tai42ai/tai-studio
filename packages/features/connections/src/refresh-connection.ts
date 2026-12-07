@@ -1,17 +1,12 @@
 /**
  * What an act on a connection does to the screen's reads. An act that changed a connection
  * reads the connections list and that connection's record again; a disconnect reads the list
- * again and drops its purged record's read, which the server no longer answers. A read that
- * began before the act cannot carry the act's result, so it is abandoned and the key read again.
+ * again and drops its purged record's read, which the server no longer answers.
  */
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { readAgain } from '@tai42/studio-sdk';
+import type { QueryClient } from '@tanstack/react-query';
 
 import { connectionKey, CONNECTIONS_KEY } from './keys';
-
-async function readAgain(queryClient: QueryClient, queryKey: QueryKey): Promise<void> {
-  await queryClient.cancelQueries({ queryKey });
-  await queryClient.invalidateQueries({ queryKey });
-}
 
 export function refreshConnection(queryClient: QueryClient, id: string): void {
   void readAgain(queryClient, CONNECTIONS_KEY);
