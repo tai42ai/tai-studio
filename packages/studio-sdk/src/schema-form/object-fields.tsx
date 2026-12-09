@@ -9,9 +9,10 @@ import { type ReactNode, useContext, useMemo } from 'react';
 
 import { ownValue } from '../guards';
 import { ExpandedShapesContext } from './context';
-import { DateRangeField, dateRangePairs, fieldDrawingOrder } from './date-range-field';
+import { DateRangeField, dateRangePairs } from './date-range-field';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
+import { fieldDrawingOrder } from './page-elements';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 import { isFieldVisible } from './visibility';
 

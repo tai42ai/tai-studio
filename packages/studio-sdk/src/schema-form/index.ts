@@ -44,12 +44,20 @@ export type {
 export { RecordEntryRendererContext } from './context';
 export { ExpressionFieldContext, TemplatedTextCatalogContext } from './context';
 export type { DateRangePair } from './date-range-field';
-export { dateRangePairs, fieldDrawingOrder } from './date-range-field';
+export { dateRangePairs } from './date-range-field';
 export { defaultValueForSchema, NoFiniteValueError } from './default-value';
 export type { FormPageFields } from './error-pages';
 export { errorPathField, firstPageWithError } from './error-pages';
 export type { FormChoice, FormChoiceLists, FormValueUpdate } from './offered-choices';
 export { isArraySchema, schemaWithSendOptions, withFoldedUpdate } from './offered-choices';
+export type { FieldElement, PageElement, PageElementRun } from './page-elements';
+export {
+  displayBlocksOf,
+  elementDrawingOrder,
+  fieldDrawingOrder,
+  fieldNamesOf,
+  pageElementRuns,
+} from './page-elements';
 export { resolveRef } from './resolve';
 export type { CompletionProvider, SchemaFormProps } from './SchemaForm';
 export { SchemaForm } from './SchemaForm';

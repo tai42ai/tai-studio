@@ -715,6 +715,9 @@ export interface Discriminator {
 }
 
 // @public
+export function displayBlocksOf<E extends PageElement>(elements: readonly E[]): Exclude<E, FieldElement>[];
+
+// @public
 export function downloadBlob(blob: Blob, filename: string): void;
 
 // @public (undocumented)
@@ -741,6 +744,9 @@ export const EditIcon: IconComponent;
 
 // @public
 export function effectiveHidden(overlayHidden: boolean | null | undefined, declaredHidden: boolean): boolean;
+
+// @public
+export function elementDrawingOrder<E extends PageElement>(elements: readonly E[], properties: Readonly<Record<string, JsonSchema>>): E[];
 
 // @public
 export function ElicitationForm(input: ElicitationFormProps): ReactNode;
@@ -1125,6 +1131,17 @@ export interface FieldControlProps {
 
 // @public
 export function fieldDrawingOrder(names: readonly string[], properties: Readonly<Record<string, JsonSchema>>): string[];
+
+// @public
+export interface FieldElement {
+    // (undocumented)
+    readonly kind: 'field';
+    // (undocumented)
+    readonly name: string;
+}
+
+// @public
+export function fieldNamesOf(elements: readonly PageElement[]): string[];
 
 // @public
 export function fieldPathsFromSchema(schema: unknown): SchemaFieldPath[];
@@ -2082,6 +2099,24 @@ export interface PageContribution {
     // (undocumented)
     readonly title: string;
 }
+
+// @public
+export interface PageElement {
+    // (undocumented)
+    readonly kind: string;
+}
+
+// @public
+export type PageElementRun<E extends PageElement> = {
+    readonly kind: 'fields';
+    readonly names: string[];
+} | {
+    readonly kind: 'element';
+    readonly element: Exclude<E, FieldElement>;
+};
+
+// @public
+export function pageElementRuns<E extends PageElement>(elements: readonly E[], properties: Readonly<Record<string, JsonSchema>>): PageElementRun<E>[];
 
 // @public
 export function PageFillProvider(input: {
