@@ -10,22 +10,11 @@
 import { type APIRequestContext, request as apiRequest } from '@playwright/test';
 
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, EXECUTION_KEY_ID } from './helpers';
+import { API_KEY, EXECUTION_KEY_ID, gone, ok } from './helpers';
 
 export const HOLDERS_BASE_TOOL = 'studio_demo_echo';
 export const HOLDERS_STATE = 'holders-ledger';
 export const HOLDERS_TEMPLATE = 'holders-mark';
-
-type Response = Awaited<ReturnType<APIRequestContext['get']>>;
-
-async function ok(res: Response, what: string): Promise<void> {
-  if (!res.ok()) throw new Error(`${what} failed (${String(res.status())}): ${await res.text()}`);
-}
-
-async function gone(res: Response, what: string): Promise<void> {
-  if (res.status() === 404) return;
-  await ok(res, what);
-}
 
 /** An API context authenticated with the suite key. The caller disposes it. */
 export function holdersApi(): Promise<APIRequestContext> {

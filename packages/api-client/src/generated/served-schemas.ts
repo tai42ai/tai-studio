@@ -66,7 +66,7 @@ export type StateInjection = z.infer<typeof stateInjection>;
 export const stateUpdate = z.object({ "adapter": templatedText.nullable().default(null), "jq": templatedText.nullable().default(null), "op_id": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateUpdate = z.infer<typeof stateUpdate>;
 
-export const stateAttach = z.object({ "input_injections": z.array(stateInjection).default([]), "scope_expr": templatedText.nullable().default(null), "state": z.string(), "subject_expr": templatedText, "templates": z.array(z.string()).default([]), "updates": z.array(stateUpdate).default([]) }).strict();
+export const stateAttach = z.object({ "input_injections": z.array(stateInjection).default([]), "scope_expr": templatedText.nullable().default(null), "state": z.string(), "subject_expr": templatedText.nullable().default(null), "templates": z.array(z.string()).default([]), "updates": z.array(stateUpdate).default([]) }).strict();
 export type StateAttach = z.infer<typeof stateAttach>;
 
 export const stateBinding = z.object({ "states": z.array(stateAttach).min(1) }).strict();
@@ -665,7 +665,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -684,6 +684,29 @@ export const servedDocumentsJson = {
                       "target_kind": "agent",
                       "target_name": "assistant",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "started",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -848,7 +871,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -1076,7 +1099,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -1095,6 +1118,29 @@ export const servedDocumentsJson = {
                       "target_kind": "agent",
                       "target_name": "assistant",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "started",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -1259,7 +1305,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -1798,7 +1844,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -1817,6 +1863,29 @@ export const servedDocumentsJson = {
                       "target_kind": "agent",
                       "target_name": "assistant",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "started",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -1981,7 +2050,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -2197,7 +2266,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -2216,6 +2285,29 @@ export const servedDocumentsJson = {
                       "target_kind": "agent",
                       "target_name": "assistant",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "started",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -2380,7 +2472,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -2891,7 +2983,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -2926,12 +3018,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -2955,8 +3055,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -3468,7 +3567,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -3503,12 +3602,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -3532,8 +3639,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -4080,7 +4186,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -4115,12 +4221,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -4144,8 +4258,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -4585,7 +4698,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -4620,12 +4733,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -4649,8 +4770,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -5260,7 +5380,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -5295,12 +5415,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -5324,8 +5452,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -6364,7 +6491,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+    "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
     "properties": {
       "input_injections": {
         "items": {
@@ -6398,12 +6525,20 @@ export const servedDocumentsJson = {
         "type": "string"
       },
       "subject_expr": {
-        "$ref": "#/$defs/TemplatedText",
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TemplatedText"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
         "x-tai42-expression": {
           "blurb": "the run input the dispatch is about to run on",
           "label": "subject expression",
           "language": "jq",
-          "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+          "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
           "sample": {
             "account_id": "acct_42"
           }
@@ -6425,8 +6560,7 @@ export const servedDocumentsJson = {
       }
     },
     "required": [
-      "state",
-      "subject_expr"
+      "state"
     ],
     "title": "StateAttach",
     "type": "object"
@@ -6435,7 +6569,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -6470,12 +6604,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -6499,8 +6641,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -7612,7 +7753,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -7647,12 +7788,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -7676,8 +7825,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"

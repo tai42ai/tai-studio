@@ -17,7 +17,7 @@ door reuses it; holds no edge to jq (the jq fields render through the host's amb
   `$input`; returns a template-relative op batch.
 - **custom `update` jq** — over the tool output (`.`), the run input bound as `$input` and the
   record as `$record`; returns `[{op, path, value}]`, each path from the record root.
-- **`subject_expr`** — a jq yielding the record KEY: a bare key string, or a full subject object.
+- **`subject_expr`** — optional; a jq yielding the record KEY: a bare key string, or a full subject object. Omitted, the run's context supplies the record of the state's subject kind (a conversation turn supplies its own conversation); a run whose context supplies none is refused.
 - **`scope_expr`** — optional; a boolean jq predicate. When it is false, the state is skipped for the run.
 
 ## The adapter's parseable shape (round-trip)
@@ -45,5 +45,51 @@ jq.
 
 A bound state or template absent on the server renders the raw jq read-only under a
 `template not attached` error, never a blank form. When the edited binding names a
-state the target's own (`inherited`) binding also names, the state card warns
-`Overrides the preset's subject` and shows the inherited subject/scope.
+state the target's own (`inherited`) binding also names, the state card shows the
+inherited subject/scope under one of two headings: a warning, `Overrides the preset's
+subject`, when this binding sets its own subject; a plain note, `Uses the preset's
+subject`, when it leaves the subject empty.
+
+A checked template the state does not carry yet shows `This template will be attached to
+the state when you save.`; which templates a state carries comes from the door's
+attachments read (below). While that read runs the card says so, and a failed read shows
+its error under the template list; neither shows the hint.
+
+## Feeding the editor from a door
+
+The editor fetches nothing; the door runs the reads with its own query stack.
+`stateBindingReads(api, tool)` gives the catalog, stored-template and tool-schema reads
+plus `stateAttachments(names, states.data)`, one attachments read per state the binding
+names (`boundStateNames(value)`, run with `useQueries`); `inheritedBindingReads(api, tool)`
+gives the preset list and a preset target's versions. Each read is a plain
+`{ queryKey, queryFn, enabled }` object a TanStack `useQuery` accepts as it is. A dependent read is a function of the earlier read's data (`templateNames(storage.data)`,
+`presetVersions(presets.data)`), so its gate has one owner. `stateBindingEditorData`
+folds the results into the props `StateBindingSection` spreads:
+
+```tsx
+const reads = stateBindingReads(api, tool);
+const states = useQuery(reads.states);
+const stateTemplates = useQuery(reads.stateTemplates);
+const storage = useQuery(reads.storage);
+const templateNames = useQuery(reads.templateNames(storage.data));
+const toolSchema = useQuery(reads.toolSchema);
+const boundStates = boundStateNames(value);
+const stateAttachments = useQueries({
+  queries: reads.stateAttachments(boundStates, states.data),
+});
+const props = stateBindingEditorData({
+  tool,
+  states,
+  stateTemplates,
+  boundStates,
+  stateAttachments,
+  storage,
+  templateNames,
+  toolSchema,
+});
+```
+
+A save attaches every checked template the state does not carry yet, so the door's save
+success calls `invalidateBoundStateAttachments(queryClient, savedBinding)`: it invalidates
+each bound state's attachments read and its composite read, and the next form or States
+page shows the template as attached.

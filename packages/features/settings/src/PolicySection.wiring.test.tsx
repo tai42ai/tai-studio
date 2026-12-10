@@ -21,7 +21,7 @@
 import type { ApiClient } from '@tai42/api-client';
 // Only `JqField` is stubbed (below); the props type comes from the real module.
 import type { JqFieldProps } from '@tai42/jq-studio';
-import { ApiProvider } from '@tai42/studio-sdk';
+import { ApiProvider, storageInfoKey } from '@tai42/studio-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -56,7 +56,7 @@ function renderPolicySection(client: ApiClient): void {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // Storage present (the warm-cache path the shell gives at runtime), so the condition
   // field renders its editor synchronously rather than the presence-loading placeholder.
-  queryClient.setQueryData(['storage', 'info'], {
+  queryClient.setQueryData(storageInfoKey, {
     present: true,
     provider: 'test',
     module: 'test',

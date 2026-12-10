@@ -114,7 +114,7 @@ describe('AddScheduleDialog — state binding advisory + serialization', () => {
       await user.click(within(dialog).getByRole('combobox', { name: 'State' }));
       await user.click(await screen.findByRole('option', { name: 'counters' }));
 
-      expect(await screen.findByText('Overrides the preset’s subject')).toBeInTheDocument();
+      expect(await screen.findByText('Uses the preset’s subject')).toBeInTheDocument();
 
       await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
       await waitFor(() => {
@@ -126,7 +126,7 @@ describe('AddScheduleDialog — state binding advisory + serialization', () => {
           {
             state: 'counters',
             templates: [],
-            subject_expr: { content: '' },
+            subject_expr: null,
             scope_expr: null,
             input_injections: [],
             updates: [],

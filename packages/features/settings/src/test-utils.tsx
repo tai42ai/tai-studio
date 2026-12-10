@@ -10,6 +10,7 @@ import {
   AuthProvider,
   CapabilityProvider,
   NavigationProvider,
+  storageInfoKey,
   ThemeProvider,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
@@ -38,7 +39,7 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
   // field gating on the storage-presence signal — the templated-text condition control —
   // renders its editor synchronously rather than the presence-loading placeholder. A
   // test needing the absent path overrides `getStorageInfo` on its client.
-  queryClient.setQueryData(['storage', 'info'], {
+  queryClient.setQueryData(storageInfoKey, {
     present: true,
     provider: 'test',
     module: 'test',

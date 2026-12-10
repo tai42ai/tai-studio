@@ -1,7 +1,7 @@
 /**
  * The client-authored config schema and its mappers: the create vs edit key pinning,
- * the greeting-placeholder mirror of the server's refusal, and the blank-greeting →
- * null round-trip that the upsert door requires.
+ * the greeting-placeholder mirror of the server's refusal, the blank-greeting →
+ * null round-trip that the upsert door requires, and the state binding's round-trip.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -15,12 +15,12 @@ import {
 } from './config-schema';
 
 describe('configFormSchema', () => {
-  it('renders the key fields as editable pickers on the create path', () => {
+  it("leaves the key fields to the dialog's target picker on the create path", () => {
     const schema = configFormSchema();
-    const props = schema.properties as Record<string, { enum?: unknown[]; const?: unknown }>;
-    expect(props.target_kind?.enum).toEqual(['agent', 'tool']);
-    expect(props.target_kind?.const).toBeUndefined();
-    expect(props.target_name?.const).toBeUndefined();
+    const props = schema.properties as Record<string, unknown>;
+    expect(props).not.toHaveProperty('target_kind');
+    expect(props).not.toHaveProperty('target_name');
+    expect(schema.required).toBeUndefined();
   });
 
   it('pins the key fields read-only (const) on the edit path', () => {
@@ -76,7 +76,33 @@ describe('config mappers', () => {
       target_kind: 'agent',
       target_name: 'a',
       multichannel: true,
+      state_binding: null,
     });
+  });
+
+  it('prefills the stored binding and sends an empty one as null', () => {
+    const binding = {
+      states: [
+        {
+          state: 'counters',
+          templates: [],
+          subject_expr: { content: '.thread_id' },
+          scope_expr: null,
+          input_injections: [],
+          updates: [],
+        },
+      ],
+    };
+    const value = configToFormValue({
+      target_kind: 'tool',
+      target_name: 'a',
+      multichannel: false,
+      greeting_template: null,
+      state_binding: binding,
+    });
+    expect(value.state_binding).toEqual(binding);
+    expect(formValueToBody(value).state_binding).toEqual(binding);
+    expect(formValueToBody({ ...value, state_binding: null }).state_binding).toBeNull();
   });
 
   it('prefills a present greeting', () => {

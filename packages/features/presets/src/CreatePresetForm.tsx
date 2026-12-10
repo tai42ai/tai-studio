@@ -87,7 +87,7 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
   // The secret-reference key list: an enrichment read gated on a picked base (like the
   // catalog's reads), fed to the kwargs editor; it fails closed to a bare variable input.
   const envKeys = usePresetEnvKeys(base !== null && base !== '');
-  const binding = useStateBindingSources(base, outputSchema.schema);
+  const binding = useStateBindingSources(base, outputSchema.schema, stateBinding);
   const {
     create,
     validate,

@@ -384,7 +384,7 @@ describe('CreatePresetForm — binding serialization', () => {
         {
           state: 'counters',
           templates: [],
-          subject_expr: { content: '' },
+          subject_expr: null,
           scope_expr: null,
           input_injections: [],
           updates: [],
@@ -422,7 +422,7 @@ describe('CreatePresetForm — binding validation', () => {
         {
           state: 'counters',
           templates: [],
-          subject_expr: { content: '' },
+          subject_expr: null,
           scope_expr: null,
           input_injections: [],
           updates: [],

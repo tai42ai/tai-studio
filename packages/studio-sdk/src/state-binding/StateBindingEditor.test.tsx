@@ -84,33 +84,13 @@ describe('StateBindingEditor', () => {
     expect(value?.states.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('flags an empty subject as required once a state is chosen, and clears it when filled', () => {
-    const attach = {
-      state: 'counters',
-      templates: [],
-      subject_expr: { content: '' },
-      scope_expr: null,
-      input_injections: [],
-      updates: [],
-    };
-    const { rerender } = render(
-      <StateBindingEditor
-        value={{ states: [attach] }}
-        statesCatalog={STATES}
-        templatesCatalog={TEMPLATES}
-        onChange={vi.fn()}
-      />,
-    );
-    expect(screen.getByText('Subject is required.')).toBeInTheDocument();
-    rerender(
-      <StateBindingEditor
-        value={{ states: [{ ...attach, subject_expr: { content: '.subject_id' } }] }}
-        statesCatalog={STATES}
-        templatesCatalog={TEMPLATES}
-        onChange={vi.fn()}
-      />,
-    );
-    expect(screen.queryByText('Subject is required.')).not.toBeInTheDocument();
+  it('attaches a state with its subject omitted', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await user.click(screen.getByRole('button', { name: 'Attach a state' }));
+    const value = onChange.mock.calls.at(-1)?.[0] as StateBinding | null;
+    expect(value?.states[0]?.subject_expr).toBeNull();
   });
 
   it('reports null when the last attached state is removed', async () => {

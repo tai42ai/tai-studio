@@ -19,6 +19,7 @@ import { InjectionList } from './InputInjectionRow';
 import { SubjectScopeFields } from './SubjectScopeFields';
 import type {
   BindingSourceSchemas,
+  BindingStateAttachments,
   BindingStateOption,
   BindingTemplateOption,
   TemplatedTextCatalog,
@@ -29,13 +30,18 @@ const ATTACH_ON_USE_HINT = 'This template will be attached to the state when you
 
 /** The subject/scope of the target's own (inherited) binding for a state this one also names. */
 export interface InheritedSubject {
-  readonly subject_expr: TemplatedText;
+  readonly subject_expr: TemplatedText | null;
   readonly scope_expr: TemplatedText | null;
+}
+
+/** An omitted subject is the record the run's context supplies for the state's subject kind. */
+function subjectSummary(value: TemplatedText | null): string {
+  return value === null ? 'from the run context' : templatedTextSummary(value);
 }
 
 /** The stored binding's raw jq, for the unresolved-catalog read-only fallback. */
 function rawBindingLines(attach: StateAttach): string {
-  const lines = [`subject: ${templatedTextSummary(attach.subject_expr)}`];
+  const lines = [`subject: ${subjectSummary(attach.subject_expr)}`];
   if (attach.scope_expr !== null) lines.push(`scope: ${templatedTextSummary(attach.scope_expr)}`);
   for (const injection of attach.input_injections) {
     lines.push(
@@ -58,7 +64,6 @@ export interface StateAttachRowProps {
   readonly statesCatalog: readonly BindingStateOption[];
   readonly templatesCatalog: readonly BindingTemplateOption[];
   readonly sources?: BindingSourceSchemas;
-  readonly subjectError?: string;
   /** The target's own binding subject for this state, when it also binds it (precedence). */
   readonly inherited?: InheritedSubject;
   /** The stored templates a templated-text field's id picker offers. */
@@ -72,12 +77,10 @@ export function StateAttachRow({
   statesCatalog,
   templatesCatalog,
   sources,
-  subjectError,
   inherited,
   templates,
 }: StateAttachRowProps): ReactNode {
   const stateOption = statesCatalog.find((option) => option.name === attach.state);
-  const attachedTemplates = stateOption?.attachedTemplates ?? [];
   // A bound state or template absent on the server cannot resolve its pickers: show
   // the raw jq read-only rather than a blank form.
   const stateMissing = attach.state !== '' && stateOption === undefined;
@@ -137,7 +140,7 @@ export function StateAttachRow({
       />
 
       {inherited !== undefined && attach.state !== '' ? (
-        <InheritedSubjectNote inherited={inherited} />
+        <InheritedSubjectNote inherited={inherited} overrides={attach.subject_expr !== null} />
       ) : null}
 
       {attach.state !== '' && unresolved ? <UnresolvedBinding attach={attach} /> : null}
@@ -146,8 +149,7 @@ export function StateAttachRow({
         <ResolvedAttachBody
           attach={attach}
           templatesCatalog={templatesCatalog}
-          attachedTemplates={attachedTemplates}
-          subjectError={subjectError}
+          attachments={stateOption?.attachments}
           suggestions={suggestions}
           templates={templates}
           sources={sources}
@@ -203,8 +205,17 @@ function AttachStateHeader({
   );
 }
 
-/** The precedence warning shown when the target's own binding already sets this state's subject. */
-function InheritedSubjectNote({ inherited }: { readonly inherited: InheritedSubject }): ReactNode {
+/**
+ * The precedence note shown when the target's own binding also binds this state: a subject set
+ * here overrides the preset's (a warning); an omitted one takes the preset's (information).
+ */
+function InheritedSubjectNote({
+  inherited,
+  overrides,
+}: {
+  readonly inherited: InheritedSubject;
+  readonly overrides: boolean;
+}): ReactNode {
   return (
     <div
       role="status"
@@ -214,19 +225,21 @@ function InheritedSubjectNote({ inherited }: { readonly inherited: InheritedSubj
         alignItems: 'flex-start',
         padding: 'var(--tai-space-2)',
         borderRadius: 'var(--tai-radius-md)',
-        background: 'var(--tai-color-warn-tint)',
-        color: 'var(--tai-color-warn-text)',
+        background: overrides ? 'var(--tai-color-warn-tint)' : 'var(--tai-color-surface-raised)',
+        color: overrides ? 'var(--tai-color-warn-text)' : 'var(--tai-color-text)',
       }}
     >
-      <AlertTriangleIcon aria-hidden="true" />
+      {overrides ? <AlertTriangleIcon aria-hidden="true" /> : null}
       <div>
-        <strong>Overrides the preset&rsquo;s subject</strong>
+        <strong>
+          {overrides ? 'Overrides the preset’s subject' : 'Uses the preset’s subject'}
+        </strong>
         <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}>
             Preset default:
           </span>
           <span style={{ fontFamily: 'var(--tai-font-mono)', fontSize: 'var(--tai-text-sm)' }}>
-            {`subject: ${templatedTextSummary(inherited.subject_expr)}`}
+            {`subject: ${subjectSummary(inherited.subject_expr)}`}
             {inherited.scope_expr !== null
               ? `, scope: ${templatedTextSummary(inherited.scope_expr)}`
               : ''}
@@ -253,8 +266,7 @@ function UnresolvedBinding({ attach }: { readonly attach: StateAttach }): ReactN
 function ResolvedAttachBody({
   attach,
   templatesCatalog,
-  attachedTemplates,
-  subjectError,
+  attachments,
   suggestions,
   templates,
   sources,
@@ -265,8 +277,8 @@ function ResolvedAttachBody({
 }: {
   readonly attach: StateAttach;
   readonly templatesCatalog: readonly BindingTemplateOption[];
-  readonly attachedTemplates: readonly string[];
-  readonly subjectError?: string;
+  /** Absent when the door read no attachments for this state: no hint is shown. */
+  readonly attachments: BindingStateAttachments | undefined;
   readonly suggestions: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
   readonly sources?: BindingSourceSchemas;
@@ -275,14 +287,28 @@ function ResolvedAttachBody({
   readonly onChange: (attach: StateAttach) => void;
   readonly onToggleTemplate: (name: string, checked: boolean) => void;
 }): ReactNode {
+  const attached = attachments?.status === 'ready' ? attachments.templates : undefined;
   return (
     <>
       <Field
         label="Templates"
         group
         description="One or more templates this binding attaches to the state."
+        error={
+          attachments?.status === 'error'
+            ? `Couldn't read the templates attached to this state: ${attachments.message}`
+            : undefined
+        }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
+          {attachments?.status === 'loading' ? (
+            <span
+              role="status"
+              style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}
+            >
+              Reading the templates attached to this state…
+            </span>
+          ) : null}
           {templatesCatalog.length === 0 ? (
             <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
               No templates available.
@@ -290,7 +316,8 @@ function ResolvedAttachBody({
           ) : (
             templatesCatalog.map((template) => {
               const checked = attach.templates.includes(template.name);
-              const willAttach = checked && !attachedTemplates.includes(template.name);
+              const willAttach =
+                checked && attached !== undefined && !attached.includes(template.name);
               return (
                 <div
                   key={template.name}
@@ -323,7 +350,6 @@ function ResolvedAttachBody({
       <SubjectScopeFields
         subjectExpr={attach.subject_expr}
         scopeExpr={attach.scope_expr}
-        subjectError={subjectError}
         suggestions={suggestions}
         templates={templates}
         onSubjectChange={(next) => {

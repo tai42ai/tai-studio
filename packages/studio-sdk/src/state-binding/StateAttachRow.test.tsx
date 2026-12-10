@@ -10,7 +10,7 @@ import type { BindingStateOption, BindingTemplateOption } from './types';
 const STATES: BindingStateOption[] = [
   {
     name: 'counters',
-    attachedTemplates: ['tally'],
+    attachments: { status: 'ready', templates: ['tally'] },
     fields: [{ path: ['count'], label: 'count' }],
   },
   { name: 'notes' },
@@ -30,19 +30,25 @@ function blank(): StateAttach {
   return {
     state: '',
     templates: [],
-    subject_expr: { content: '' },
+    subject_expr: null,
     scope_expr: null,
     input_injections: [],
     updates: [],
   };
 }
 
-function Harness({ onRemove = vi.fn() }: { readonly onRemove?: () => void }) {
+function Harness({
+  onRemove = vi.fn(),
+  statesCatalog = STATES,
+}: {
+  readonly onRemove?: () => void;
+  readonly statesCatalog?: readonly BindingStateOption[];
+}) {
   const [attach, setAttach] = useState<StateAttach>(blank());
   return (
     <StateAttachRow
       attach={attach}
-      statesCatalog={STATES}
+      statesCatalog={statesCatalog}
       templatesCatalog={TEMPLATES}
       onChange={setAttach}
       onRemove={onRemove}
@@ -81,6 +87,38 @@ describe('StateAttachRow', () => {
     await user.click(screen.getByRole('checkbox', { name: 'tally' }));
     const hints = screen.getAllByText('This template will be attached to the state when you save.');
     expect(hints).toHaveLength(1);
+  });
+
+  it('shows the attachments read in progress and no hint until it lands', async () => {
+    const user = userEvent.setup();
+    render(<Harness statesCatalog={[{ name: 'counters', attachments: { status: 'loading' } }]} />);
+    await user.click(screen.getByRole('combobox', { name: 'State' }));
+    await user.click(await screen.findByRole('option', { name: 'counters' }));
+    await user.click(screen.getByRole('checkbox', { name: 'audit' }));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Reading the templates attached to this state…',
+    );
+    expect(
+      screen.queryByText('This template will be attached to the state when you save.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows a failed attachments read and no hint', async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        statesCatalog={[{ name: 'counters', attachments: { status: 'error', message: 'boom' } }]}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'State' }));
+    await user.click(await screen.findByRole('option', { name: 'counters' }));
+    await user.click(screen.getByRole('checkbox', { name: 'audit' }));
+    expect(
+      screen.getByText("Couldn't read the templates attached to this state: boom"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('This template will be attached to the state when you save.'),
+    ).not.toBeInTheDocument();
   });
 
   it('offers the update jq of a checked template in a new update row', async () => {
@@ -137,8 +175,55 @@ describe('StateAttachRow', () => {
       />,
     );
     expect(screen.getByText('Overrides the preset’s subject')).toBeInTheDocument();
+    expect(screen.getByRole('status').querySelector('svg')).not.toBeNull();
     expect(screen.getByText('Preset default:')).toBeInTheDocument();
     expect(screen.getByText(/subject: \.preset_key/)).toHaveTextContent('scope: .region');
+  });
+
+  it('notes that an omitted subject takes the preset subject', () => {
+    render(
+      <StateAttachRow
+        attach={{
+          state: 'counters',
+          templates: [],
+          subject_expr: null,
+          scope_expr: null,
+          input_injections: [],
+          updates: [],
+        }}
+        statesCatalog={STATES}
+        templatesCatalog={TEMPLATES}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        inherited={{ subject_expr: { content: '.preset_key' }, scope_expr: null }}
+      />,
+    );
+    expect(screen.getByText('Uses the preset’s subject')).toBeInTheDocument();
+    expect(screen.queryByText('Overrides the preset’s subject')).not.toBeInTheDocument();
+    // Information, not a warning: no warning icon.
+    expect(screen.getByRole('status').querySelector('svg')).toBeNull();
+    expect(screen.getByText('subject: .preset_key')).toBeInTheDocument();
+  });
+
+  it('names a preset that omits its subject as taking it from the run context', () => {
+    render(
+      <StateAttachRow
+        attach={{
+          state: 'counters',
+          templates: [],
+          subject_expr: { content: '.a' },
+          scope_expr: null,
+          input_injections: [],
+          updates: [],
+        }}
+        statesCatalog={STATES}
+        templatesCatalog={TEMPLATES}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        inherited={{ subject_expr: null, scope_expr: null }}
+      />,
+    );
+    expect(screen.getByText('subject: from the run context')).toBeInTheDocument();
   });
 
   it('shows the "Template not attached." error with the raw jq when a bound template is absent', () => {

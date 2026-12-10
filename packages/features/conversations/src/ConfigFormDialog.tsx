@@ -1,13 +1,15 @@
 /**
  * Create / edit a per-target conversation config. `PUT
  * /api/conversation-configs/{target_kind}/{target_name}` is an UPSERT, so this one
- * dialog is both paths: with no `initial` it is the blank create form; with an
- * `initial` config it starts prefilled and saves back over it (its
+ * dialog is both paths: with no `initial` it is the blank create form, whose target is
+ * picked through the shared `TargetFields` (so the binding reads only ever a chosen
+ * target); with an `initial` config it starts prefilled and saves back over it (its
  * `(target_kind, target_name)` key shown read-only, because the key IS the config's
  * identity).
  *
  * The body is authored through the SDK's `SchemaForm` over a client-authored schema
- * (see `config-schema`). Submit/error house style follows the route form.
+ * (see `config-schema`), and the conversation door's state binding through the shared
+ * `StateBindingSection` below it. Submit/error house style follows the route form.
  */
 import type { TargetConversationConfig } from '@tai42/api-client';
 import {
@@ -15,9 +17,11 @@ import {
   Dialog,
   errorMessage,
   ErrorState,
+  invalidateBoundStateAttachments,
   SchemaForm,
   type SchemaFormErrors,
   Spinner,
+  StateBindingSection,
   useApi,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
@@ -26,6 +30,7 @@ import { type ReactNode, type SyntheticEvent, useMemo, useState } from 'react';
 
 import {
   blankConfigValue,
+  CONFIG_TARGET_DESCRIPTION,
   configFormSchema,
   type ConfigFormValue,
   configToFormValue,
@@ -33,6 +38,9 @@ import {
   requiredFieldErrors,
 } from './config-schema';
 import { conversationConfigsKey } from './keys';
+import { TargetFields } from './TargetFields';
+import { useConfigBinding } from './use-config-binding';
+import { useTargetPickers } from './use-target-pickers';
 
 export interface ConfigFormDialogProps {
   /** A config to edit; absent renders the blank create form. */
@@ -47,7 +55,7 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
   const editing = initial !== undefined;
 
   // Depend on the key primitives, not the `initial` object identity: the schema
-  // pins those two fields read-only on the edit path and is otherwise constant.
+  // pins those two fields read-only on the edit path and leaves them out on create.
   const initialKind = initial?.target_kind;
   const initialName = initial?.target_name;
   const schema = useMemo(
@@ -63,11 +71,17 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
     initial === undefined ? blankConfigValue() : configToFormValue(initial),
   );
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  const binding = useConfigBinding(
+    value.target_kind,
+    value.target_name,
+    value.state_binding ?? null,
+  );
 
   const mutation = useMutation({
-    mutationFn: () => api.setConversationConfig(formValueToBody(value)),
-    onSuccess: () => {
+    mutationFn: (body: TargetConversationConfig) => api.setConversationConfig(body),
+    onSuccess: (_saved, body) => {
       void queryClient.invalidateQueries({ queryKey: conversationConfigsKey });
+      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       onClose();
     },
   });
@@ -80,7 +94,7 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
     };
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    mutation.mutate();
+    mutation.mutate(formValueToBody(value));
   };
 
   const title = editing
@@ -100,6 +114,7 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
         onSubmit={onSubmit}
         className="tai-stack"
       >
+        {editing ? null : <CreateTargetFields value={value} onChange={setValue} errors={errors} />}
         <SchemaForm
           schema={schema}
           value={value}
@@ -108,6 +123,13 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
           }}
           errors={errors}
           idPrefix="config-form"
+        />
+        <StateBindingSection
+          value={value.state_binding ?? null}
+          onChange={(next) => {
+            setValue((current) => ({ ...current, state_binding: next }));
+          }}
+          {...binding}
         />
         {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
         <div className="tai-dialog-actions">
@@ -121,5 +143,31 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * The create path's target picker; mounted only there, so the picker lists are read
+ * only while a target is being chosen.
+ */
+function CreateTargetFields({
+  value,
+  onChange,
+  errors,
+}: {
+  readonly value: ConfigFormValue;
+  readonly onChange: (next: ConfigFormValue) => void;
+  readonly errors: SchemaFormErrors | undefined;
+}): ReactNode {
+  const pickers = useTargetPickers();
+  return (
+    <TargetFields
+      value={value}
+      onChange={onChange}
+      description={CONFIG_TARGET_DESCRIPTION}
+      kindError={errors?.target_kind}
+      nameError={errors?.target_name}
+      pickers={pickers}
+    />
   );
 }
