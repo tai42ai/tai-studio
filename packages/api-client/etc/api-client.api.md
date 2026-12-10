@@ -2093,11 +2093,11 @@ const conversationConfigs: z.ZodObject<{
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strict>>>;
                 state: z.ZodString;
-                subject_expr: z.ZodObject<{
+                subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     content: z.ZodOptional<z.ZodString>;
                     id: z.ZodOptional<z.ZodString>;
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-                }, z.core.$strict>;
+                }, z.core.$strict>>>;
                 templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
                 updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                     adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -2154,11 +2154,11 @@ const conversationConfigWritten: z.ZodObject<{
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strict>>>;
                 state: z.ZodString;
-                subject_expr: z.ZodObject<{
+                subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     content: z.ZodOptional<z.ZodString>;
                     id: z.ZodOptional<z.ZodString>;
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-                }, z.core.$strict>;
+                }, z.core.$strict>>>;
                 templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
                 updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                     adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -2282,7 +2282,10 @@ const conversationFailedMessages: z.ZodObject<{
             }, z.core.$strict>], "kind">>>>;
             pages: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
                 button_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                display: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                elements: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    kind: z.ZodLiteral<"field">;
+                    name: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
                     alt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     kind: z.ZodEnum<{
                         heading: "heading";
@@ -2292,8 +2295,7 @@ const conversationFailedMessages: z.ZodObject<{
                     slot: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     src: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                }, z.core.$strict>>>;
-                fields: z.ZodArray<z.ZodString>;
+                }, z.core.$strict>], "kind">>;
                 kind: z.ZodDefault<z.ZodEnum<{
                     input: "input";
                     review: "review";
@@ -2491,11 +2493,22 @@ const conversationFailedMessages: z.ZodObject<{
             text: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>>>;
         inbound_text: z.ZodString;
+        memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
+                assistant: "assistant";
+                user: "user";
+            }>>>;
+            target_kind: z.ZodEnum<{
+                agent: "agent";
+                tool: "tool";
+            }>;
+            target_name: z.ZodString;
+        }, z.core.$strip>>>;
         message_id: z.ZodString;
         operator_send: z.ZodDefault<z.ZodBoolean>;
         origin: z.ZodEnum<{
-            operator: "operator";
             client: "client";
+            operator: "operator";
             send: "send";
         }>;
         our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -2528,8 +2541,20 @@ const conversationFailedMessages: z.ZodObject<{
         }>>>;
         submitted_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         successor_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        target_action: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            none: "none";
+            started: "started";
+            resumed: "resumed";
+            taken: "taken";
+        }>>>;
+        target_kind: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            tool: "tool";
+        }>>>;
+        target_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         thread_id: z.ZodString;
         turn_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        unseen_pending: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
         updated_at: z.ZodNumber;
     }, z.core.$strip>>;
     total: z.ZodNumber;
@@ -2596,7 +2621,10 @@ const conversationMessage: z.ZodObject<{
         }, z.core.$strict>], "kind">>>>;
         pages: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
             button_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            display: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            elements: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                kind: z.ZodLiteral<"field">;
+                name: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
                 alt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 kind: z.ZodEnum<{
                     heading: "heading";
@@ -2606,8 +2634,7 @@ const conversationMessage: z.ZodObject<{
                 slot: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 src: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            }, z.core.$strict>>>;
-            fields: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>], "kind">>;
             kind: z.ZodDefault<z.ZodEnum<{
                 input: "input";
                 review: "review";
@@ -2805,11 +2832,22 @@ const conversationMessage: z.ZodObject<{
         text: z.ZodNullable<z.ZodString>;
     }, z.core.$strict>>>;
     inbound_text: z.ZodString;
+    memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
+            assistant: "assistant";
+            user: "user";
+        }>>>;
+        target_kind: z.ZodEnum<{
+            agent: "agent";
+            tool: "tool";
+        }>;
+        target_name: z.ZodString;
+    }, z.core.$strip>>>;
     message_id: z.ZodString;
     operator_send: z.ZodDefault<z.ZodBoolean>;
     origin: z.ZodEnum<{
-        operator: "operator";
         client: "client";
+        operator: "operator";
         send: "send";
     }>;
     our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -2842,8 +2880,20 @@ const conversationMessage: z.ZodObject<{
     }>>>;
     submitted_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     successor_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    target_action: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        none: "none";
+        started: "started";
+        resumed: "resumed";
+        taken: "taken";
+    }>>>;
+    target_kind: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        agent: "agent";
+        tool: "tool";
+    }>>>;
+    target_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     thread_id: z.ZodString;
     turn_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    unseen_pending: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
     updated_at: z.ZodNumber;
 }, z.core.$strip>;
 
@@ -2908,7 +2958,10 @@ const conversationMessageSearchPage: z.ZodObject<{
             }, z.core.$strict>], "kind">>>>;
             pages: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
                 button_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                display: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                elements: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    kind: z.ZodLiteral<"field">;
+                    name: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
                     alt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     kind: z.ZodEnum<{
                         heading: "heading";
@@ -2918,8 +2971,7 @@ const conversationMessageSearchPage: z.ZodObject<{
                     slot: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     src: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                }, z.core.$strict>>>;
-                fields: z.ZodArray<z.ZodString>;
+                }, z.core.$strict>], "kind">>;
                 kind: z.ZodDefault<z.ZodEnum<{
                     input: "input";
                     review: "review";
@@ -3117,11 +3169,22 @@ const conversationMessageSearchPage: z.ZodObject<{
             text: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>>>;
         inbound_text: z.ZodString;
+        memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
+                assistant: "assistant";
+                user: "user";
+            }>>>;
+            target_kind: z.ZodEnum<{
+                agent: "agent";
+                tool: "tool";
+            }>;
+            target_name: z.ZodString;
+        }, z.core.$strip>>>;
         message_id: z.ZodString;
         operator_send: z.ZodDefault<z.ZodBoolean>;
         origin: z.ZodEnum<{
-            operator: "operator";
             client: "client";
+            operator: "operator";
             send: "send";
         }>;
         our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -3154,8 +3217,20 @@ const conversationMessageSearchPage: z.ZodObject<{
         }>>>;
         submitted_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         successor_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        target_action: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            none: "none";
+            started: "started";
+            resumed: "resumed";
+            taken: "taken";
+        }>>>;
+        target_kind: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            tool: "tool";
+        }>>>;
+        target_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         thread_id: z.ZodString;
         turn_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        unseen_pending: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
         updated_at: z.ZodNumber;
     }, z.core.$strip>>;
     next_page: z.ZodNullable<z.ZodNumber>;
@@ -3204,8 +3279,8 @@ export type ConversationRecordOrigin = z.infer<typeof conversationRecordOrigin>;
 
 // @public
 const conversationRecordOrigin: z.ZodEnum<{
-    operator: "operator";
     client: "client";
+    operator: "operator";
     send: "send";
 }>;
 
@@ -4155,7 +4230,10 @@ const conversationTranscriptPage: z.ZodObject<{
             }, z.core.$strict>], "kind">>>>;
             pages: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
                 button_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                display: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                elements: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    kind: z.ZodLiteral<"field">;
+                    name: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
                     alt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     kind: z.ZodEnum<{
                         heading: "heading";
@@ -4165,8 +4243,7 @@ const conversationTranscriptPage: z.ZodObject<{
                     slot: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     src: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                }, z.core.$strict>>>;
-                fields: z.ZodArray<z.ZodString>;
+                }, z.core.$strict>], "kind">>;
                 kind: z.ZodDefault<z.ZodEnum<{
                     input: "input";
                     review: "review";
@@ -4364,11 +4441,22 @@ const conversationTranscriptPage: z.ZodObject<{
             text: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>>>;
         inbound_text: z.ZodString;
+        memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
+                assistant: "assistant";
+                user: "user";
+            }>>>;
+            target_kind: z.ZodEnum<{
+                agent: "agent";
+                tool: "tool";
+            }>;
+            target_name: z.ZodString;
+        }, z.core.$strip>>>;
         message_id: z.ZodString;
         operator_send: z.ZodDefault<z.ZodBoolean>;
         origin: z.ZodEnum<{
-            operator: "operator";
             client: "client";
+            operator: "operator";
             send: "send";
         }>;
         our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4401,8 +4489,20 @@ const conversationTranscriptPage: z.ZodObject<{
         }>>>;
         submitted_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         successor_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        target_action: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            none: "none";
+            started: "started";
+            resumed: "resumed";
+            taken: "taken";
+        }>>>;
+        target_kind: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            tool: "tool";
+        }>>>;
+        target_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         thread_id: z.ZodString;
         turn_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        unseen_pending: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
         updated_at: z.ZodNumber;
     }, z.core.$strip>>;
     next_page: z.ZodNullable<z.ZodNumber>;
@@ -5561,7 +5661,7 @@ export function createApiClient(config: ApiConfig): {
                         content?: string | undefined;
                         id?: string | undefined;
                         kwargs?: Record<string, unknown> | undefined;
-                    };
+                    } | null;
                     templates: string[];
                     updates: {
                         adapter: {
@@ -6007,14 +6107,16 @@ export function createApiClient(config: ApiConfig): {
                 })[] | null;
                 pages: {
                     button_label: string | null;
-                    display: {
+                    elements: ({
                         alt: string | null;
                         kind: "heading" | "body" | "image";
                         slot: string | null;
                         src: string | null;
                         text: string | null;
-                    }[];
-                    fields: string[];
+                    } | {
+                        kind: "field";
+                        name: string;
+                    })[];
                     kind: "input" | "review";
                     title: string;
                 }[] | null;
@@ -6169,9 +6271,14 @@ export function createApiClient(config: ApiConfig): {
                 text: string | null;
             } | null;
             inbound_text: string;
+            memory_appended: {
+                lines: Record<string, ("assistant" | "user")[]>;
+                target_kind: "agent" | "tool";
+                target_name: string;
+            } | null;
             message_id: string;
             operator_send: boolean;
-            origin: "operator" | "client" | "send";
+            origin: "client" | "operator" | "send";
             our_identity: string | null;
             pending_receipt: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown" | null;
             provider_message_id: string | null;
@@ -6185,8 +6292,12 @@ export function createApiClient(config: ApiConfig): {
             sent_by: "channel" | "ask" | "notify" | "notice" | null;
             submitted_by: string | null;
             successor_id: string | null;
+            target_action: "none" | "started" | "resumed" | "taken" | null;
+            target_kind: "agent" | "tool" | null;
+            target_name: string | null;
             thread_id: string;
             turn_message_id: string | null;
+            unseen_pending: string[] | null;
             updated_at: number;
         }[];
         next_page: number | null;
@@ -6243,14 +6354,16 @@ export function createApiClient(config: ApiConfig): {
                 })[] | null;
                 pages: {
                     button_label: string | null;
-                    display: {
+                    elements: ({
                         alt: string | null;
                         kind: "heading" | "body" | "image";
                         slot: string | null;
                         src: string | null;
                         text: string | null;
-                    }[];
-                    fields: string[];
+                    } | {
+                        kind: "field";
+                        name: string;
+                    })[];
                     kind: "input" | "review";
                     title: string;
                 }[] | null;
@@ -6405,9 +6518,14 @@ export function createApiClient(config: ApiConfig): {
                 text: string | null;
             } | null;
             inbound_text: string;
+            memory_appended: {
+                lines: Record<string, ("assistant" | "user")[]>;
+                target_kind: "agent" | "tool";
+                target_name: string;
+            } | null;
             message_id: string;
             operator_send: boolean;
-            origin: "operator" | "client" | "send";
+            origin: "client" | "operator" | "send";
             our_identity: string | null;
             pending_receipt: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown" | null;
             provider_message_id: string | null;
@@ -6421,8 +6539,12 @@ export function createApiClient(config: ApiConfig): {
             sent_by: "channel" | "ask" | "notify" | "notice" | null;
             submitted_by: string | null;
             successor_id: string | null;
+            target_action: "none" | "started" | "resumed" | "taken" | null;
+            target_kind: "agent" | "tool" | null;
+            target_name: string | null;
             thread_id: string;
             turn_message_id: string | null;
+            unseen_pending: string[] | null;
             updated_at: number;
         }[];
         next_page: number | null;
@@ -6469,7 +6591,7 @@ export function createApiClient(config: ApiConfig): {
                         content?: string | undefined;
                         id?: string | undefined;
                         kwargs?: Record<string, unknown> | undefined;
-                    };
+                    } | null;
                     templates: string[];
                     updates: {
                         adapter: {
@@ -6521,7 +6643,7 @@ export function createApiClient(config: ApiConfig): {
                     content?: string | undefined;
                     id?: string | undefined;
                     kwargs?: Record<string, unknown> | undefined;
-                };
+                } | null;
                 templates: string[];
                 updates: {
                     adapter: {
@@ -6571,7 +6693,7 @@ export function createApiClient(config: ApiConfig): {
                         content?: string | undefined;
                         id?: string | undefined;
                         kwargs?: Record<string, unknown> | undefined;
-                    };
+                    } | null;
                     templates: string[];
                     updates: {
                         adapter: {
@@ -6650,14 +6772,16 @@ export function createApiClient(config: ApiConfig): {
                 })[] | null;
                 pages: {
                     button_label: string | null;
-                    display: {
+                    elements: ({
                         alt: string | null;
                         kind: "heading" | "body" | "image";
                         slot: string | null;
                         src: string | null;
                         text: string | null;
-                    }[];
-                    fields: string[];
+                    } | {
+                        kind: "field";
+                        name: string;
+                    })[];
                     kind: "input" | "review";
                     title: string;
                 }[] | null;
@@ -6812,9 +6936,14 @@ export function createApiClient(config: ApiConfig): {
                 text: string | null;
             } | null;
             inbound_text: string;
+            memory_appended: {
+                lines: Record<string, ("assistant" | "user")[]>;
+                target_kind: "agent" | "tool";
+                target_name: string;
+            } | null;
             message_id: string;
             operator_send: boolean;
-            origin: "operator" | "client" | "send";
+            origin: "client" | "operator" | "send";
             our_identity: string | null;
             pending_receipt: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown" | null;
             provider_message_id: string | null;
@@ -6828,8 +6957,12 @@ export function createApiClient(config: ApiConfig): {
             sent_by: "channel" | "ask" | "notify" | "notice" | null;
             submitted_by: string | null;
             successor_id: string | null;
+            target_action: "none" | "started" | "resumed" | "taken" | null;
+            target_kind: "agent" | "tool" | null;
+            target_name: string | null;
             thread_id: string;
             turn_message_id: string | null;
+            unseen_pending: string[] | null;
             updated_at: number;
         }[];
         total: number;
@@ -9272,7 +9405,7 @@ export function createApiClient(config: ApiConfig): {
                         content?: string | undefined;
                         id?: string | undefined;
                         kwargs?: Record<string, unknown> | undefined;
-                    };
+                    } | null;
                     templates: string[];
                     updates: {
                         adapter: {
@@ -9347,7 +9480,7 @@ export function createApiClient(config: ApiConfig): {
                         content?: string | undefined;
                         id?: string | undefined;
                         kwargs?: Record<string, unknown> | undefined;
-                    };
+                    } | null;
                     templates: string[];
                     updates: {
                         adapter: {
@@ -9422,7 +9555,7 @@ export function createApiClient(config: ApiConfig): {
                         content?: string | undefined;
                         id?: string | undefined;
                         kwargs?: Record<string, unknown> | undefined;
-                    };
+                    } | null;
                     templates: string[];
                     updates: {
                         adapter: {
@@ -10343,7 +10476,10 @@ export type FormPage = z.infer<typeof formPage>;
 
 // @public
 const formPage: z.ZodObject<{
-    display: z.ZodDefault<z.ZodArray<z.ZodObject<{
+    elements: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"field">;
+        name: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
         alt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         kind: z.ZodEnum<{
             heading: "heading";
@@ -10353,8 +10489,7 @@ const formPage: z.ZodObject<{
         slot: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         src: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strict>>>;
-    fields: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>], "kind">>;
     kind: z.ZodDefault<z.ZodEnum<{
         input: "input";
         review: "review";
@@ -10377,7 +10512,10 @@ export type FormPages = z.infer<typeof formPages>;
 
 // @public
 const formPages: z.ZodArray<z.ZodObject<{
-    display: z.ZodDefault<z.ZodArray<z.ZodObject<{
+    elements: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"field">;
+        name: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
         alt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         kind: z.ZodEnum<{
             heading: "heading";
@@ -10387,8 +10525,7 @@ const formPages: z.ZodArray<z.ZodObject<{
         slot: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         src: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strict>>>;
-    fields: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>], "kind">>;
     kind: z.ZodDefault<z.ZodEnum<{
         input: "input";
         review: "review";
@@ -10570,11 +10707,11 @@ const hookList: z.ZodObject<{
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strict>>>;
                 state: z.ZodString;
-                subject_expr: z.ZodObject<{
+                subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     content: z.ZodOptional<z.ZodString>;
                     id: z.ZodOptional<z.ZodString>;
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-                }, z.core.$strict>;
+                }, z.core.$strict>>>;
                 templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
                 updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                     adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -10677,11 +10814,11 @@ const hookParams: z.ZodObject<{
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
             }, z.core.$strict>>>;
             state: z.ZodString;
-            subject_expr: z.ZodObject<{
+            subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 content: z.ZodOptional<z.ZodString>;
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            }, z.core.$strict>;
+            }, z.core.$strict>>>;
             templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
             updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                 adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -10770,11 +10907,11 @@ const hookRegister: z.ZodObject<{
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
             }, z.core.$strict>>>;
             state: z.ZodString;
-            subject_expr: z.ZodObject<{
+            subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 content: z.ZodOptional<z.ZodString>;
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            }, z.core.$strict>;
+            }, z.core.$strict>>>;
             templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
             updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                 adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -13019,11 +13156,11 @@ const presetBody: z.ZodObject<{
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
             }, z.core.$strict>>>;
             state: z.ZodString;
-            subject_expr: z.ZodObject<{
+            subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 content: z.ZodOptional<z.ZodString>;
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            }, z.core.$strict>;
+            }, z.core.$strict>>>;
             templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
             updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                 adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -13307,11 +13444,11 @@ const presetVersion: z.ZodObject<{
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strict>>>;
                 state: z.ZodString;
-                subject_expr: z.ZodObject<{
+                subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     content: z.ZodOptional<z.ZodString>;
                     id: z.ZodOptional<z.ZodString>;
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-                }, z.core.$strict>;
+                }, z.core.$strict>>>;
                 templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
                 updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                     adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -13384,11 +13521,11 @@ const presetVersionList: z.ZodArray<z.ZodObject<{
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
                 }, z.core.$strict>>>;
                 state: z.ZodString;
-                subject_expr: z.ZodObject<{
+                subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     content: z.ZodOptional<z.ZodString>;
                     id: z.ZodOptional<z.ZodString>;
                     kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-                }, z.core.$strict>;
+                }, z.core.$strict>>>;
                 templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
                 updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                     adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -14759,11 +14896,11 @@ const scheduleCreate: z.ZodObject<{
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
             }, z.core.$strict>>>;
             state: z.ZodString;
-            subject_expr: z.ZodObject<{
+            subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 content: z.ZodOptional<z.ZodString>;
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            }, z.core.$strict>;
+            }, z.core.$strict>>>;
             templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
             updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                 adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -15887,7 +16024,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -15906,6 +16043,27 @@ export const servedDocumentsJson: {
                                         readonly target_kind: "agent";
                                         readonly target_name: "assistant";
                                         readonly thread: "t-1";
+                                    };
+                                    readonly unseen: {
+                                        readonly entries: readonly [{
+                                            readonly id: "m-0";
+                                            readonly inbound: {
+                                                readonly id: "i-0";
+                                                readonly kind: "message";
+                                                readonly source: "chat-line";
+                                                readonly text: "show the status";
+                                            };
+                                            readonly origin: "client";
+                                            readonly outcome: {
+                                                readonly answer: "Sorry, something went wrong handling your message. Please try again.";
+                                                readonly parts: null;
+                                                readonly status: "error";
+                                            };
+                                            readonly target_action: "started";
+                                            readonly target_kind: "agent";
+                                            readonly target_name: "assistant";
+                                        }];
+                                        readonly truncated: false;
                                     };
                                 };
                             }, {
@@ -16029,7 +16187,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -16208,7 +16366,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -16227,6 +16385,27 @@ export const servedDocumentsJson: {
                                         readonly target_kind: "agent";
                                         readonly target_name: "assistant";
                                         readonly thread: "t-1";
+                                    };
+                                    readonly unseen: {
+                                        readonly entries: readonly [{
+                                            readonly id: "m-0";
+                                            readonly inbound: {
+                                                readonly id: "i-0";
+                                                readonly kind: "message";
+                                                readonly source: "chat-line";
+                                                readonly text: "show the status";
+                                            };
+                                            readonly origin: "client";
+                                            readonly outcome: {
+                                                readonly answer: "Sorry, something went wrong handling your message. Please try again.";
+                                                readonly parts: null;
+                                                readonly status: "error";
+                                            };
+                                            readonly target_action: "started";
+                                            readonly target_kind: "agent";
+                                            readonly target_name: "assistant";
+                                        }];
+                                        readonly truncated: false;
                                     };
                                 };
                             }, {
@@ -16350,7 +16529,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -16778,7 +16957,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -16797,6 +16976,27 @@ export const servedDocumentsJson: {
                                         readonly target_kind: "agent";
                                         readonly target_name: "assistant";
                                         readonly thread: "t-1";
+                                    };
+                                    readonly unseen: {
+                                        readonly entries: readonly [{
+                                            readonly id: "m-0";
+                                            readonly inbound: {
+                                                readonly id: "i-0";
+                                                readonly kind: "message";
+                                                readonly source: "chat-line";
+                                                readonly text: "show the status";
+                                            };
+                                            readonly origin: "client";
+                                            readonly outcome: {
+                                                readonly answer: "Sorry, something went wrong handling your message. Please try again.";
+                                                readonly parts: null;
+                                                readonly status: "error";
+                                            };
+                                            readonly target_action: "started";
+                                            readonly target_kind: "agent";
+                                            readonly target_name: "assistant";
+                                        }];
+                                        readonly truncated: false;
                                     };
                                 };
                             }, {
@@ -16920,7 +17120,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -17088,7 +17288,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -17107,6 +17307,27 @@ export const servedDocumentsJson: {
                                         readonly target_kind: "agent";
                                         readonly target_name: "assistant";
                                         readonly thread: "t-1";
+                                    };
+                                    readonly unseen: {
+                                        readonly entries: readonly [{
+                                            readonly id: "m-0";
+                                            readonly inbound: {
+                                                readonly id: "i-0";
+                                                readonly kind: "message";
+                                                readonly source: "chat-line";
+                                                readonly text: "show the status";
+                                            };
+                                            readonly origin: "client";
+                                            readonly outcome: {
+                                                readonly answer: "Sorry, something went wrong handling your message. Please try again.";
+                                                readonly parts: null;
+                                                readonly status: "error";
+                                            };
+                                            readonly target_action: "started";
+                                            readonly target_kind: "agent";
+                                            readonly target_name: "assistant";
+                                        }];
+                                        readonly truncated: false;
                                     };
                                 };
                             }, {
@@ -17230,7 +17451,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -17644,7 +17865,7 @@ export const servedDocumentsJson: {
             };
             readonly StateAttach: {
                 readonly additionalProperties: false;
-                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
                 readonly properties: {
                     readonly input_injections: {
                         readonly default: readonly [];
@@ -17676,12 +17897,17 @@ export const servedDocumentsJson: {
                         readonly type: "string";
                     };
                     readonly subject_expr: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
                             readonly blurb: "the run input the dispatch is about to run on";
                             readonly label: "subject expression";
                             readonly language: "jq";
-                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                             readonly sample: {
                                 readonly account_id: "acct_42";
                             };
@@ -17704,7 +17930,7 @@ export const servedDocumentsJson: {
                         readonly type: "array";
                     };
                 };
-                readonly required: readonly ["state", "subject_expr"];
+                readonly required: readonly ["state"];
                 readonly title: "StateAttach";
                 readonly type: "object";
             };
@@ -18117,7 +18343,7 @@ export const servedDocumentsJson: {
             };
             readonly StateAttach: {
                 readonly additionalProperties: false;
-                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
                 readonly properties: {
                     readonly input_injections: {
                         readonly default: readonly [];
@@ -18149,12 +18375,17 @@ export const servedDocumentsJson: {
                         readonly type: "string";
                     };
                     readonly subject_expr: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
                             readonly blurb: "the run input the dispatch is about to run on";
                             readonly label: "subject expression";
                             readonly language: "jq";
-                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                             readonly sample: {
                                 readonly account_id: "acct_42";
                             };
@@ -18177,7 +18408,7 @@ export const servedDocumentsJson: {
                         readonly type: "array";
                     };
                 };
-                readonly required: readonly ["state", "subject_expr"];
+                readonly required: readonly ["state"];
                 readonly title: "StateAttach";
                 readonly type: "object";
             };
@@ -18620,7 +18851,7 @@ export const servedDocumentsJson: {
         readonly $defs: {
             readonly StateAttach: {
                 readonly additionalProperties: false;
-                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
                 readonly properties: {
                     readonly input_injections: {
                         readonly default: readonly [];
@@ -18652,12 +18883,17 @@ export const servedDocumentsJson: {
                         readonly type: "string";
                     };
                     readonly subject_expr: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
                             readonly blurb: "the run input the dispatch is about to run on";
                             readonly label: "subject expression";
                             readonly language: "jq";
-                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                             readonly sample: {
                                 readonly account_id: "acct_42";
                             };
@@ -18680,7 +18916,7 @@ export const servedDocumentsJson: {
                         readonly type: "array";
                     };
                 };
-                readonly required: readonly ["state", "subject_expr"];
+                readonly required: readonly ["state"];
                 readonly title: "StateAttach";
                 readonly type: "object";
             };
@@ -19040,7 +19276,7 @@ export const servedDocumentsJson: {
             };
             readonly StateAttach: {
                 readonly additionalProperties: false;
-                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
                 readonly properties: {
                     readonly input_injections: {
                         readonly default: readonly [];
@@ -19072,12 +19308,17 @@ export const servedDocumentsJson: {
                         readonly type: "string";
                     };
                     readonly subject_expr: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
                             readonly blurb: "the run input the dispatch is about to run on";
                             readonly label: "subject expression";
                             readonly language: "jq";
-                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                             readonly sample: {
                                 readonly account_id: "acct_42";
                             };
@@ -19100,7 +19341,7 @@ export const servedDocumentsJson: {
                         readonly type: "array";
                     };
                 };
-                readonly required: readonly ["state", "subject_expr"];
+                readonly required: readonly ["state"];
                 readonly title: "StateAttach";
                 readonly type: "object";
             };
@@ -19608,7 +19849,7 @@ export const servedDocumentsJson: {
             };
             readonly StateAttach: {
                 readonly additionalProperties: false;
-                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
                 readonly properties: {
                     readonly input_injections: {
                         readonly default: readonly [];
@@ -19640,12 +19881,17 @@ export const servedDocumentsJson: {
                         readonly type: "string";
                     };
                     readonly subject_expr: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
                             readonly blurb: "the run input the dispatch is about to run on";
                             readonly label: "subject expression";
                             readonly language: "jq";
-                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                             readonly sample: {
                                 readonly account_id: "acct_42";
                             };
@@ -19668,7 +19914,7 @@ export const servedDocumentsJson: {
                         readonly type: "array";
                     };
                 };
-                readonly required: readonly ["state", "subject_expr"];
+                readonly required: readonly ["state"];
                 readonly title: "StateAttach";
                 readonly type: "object";
             };
@@ -20536,7 +20782,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+        readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
         readonly properties: {
             readonly input_injections: {
                 readonly items: {
@@ -20567,12 +20813,17 @@ export const servedDocumentsJson: {
                 readonly type: "string";
             };
             readonly subject_expr: {
-                readonly $ref: "#/$defs/TemplatedText";
+                readonly anyOf: readonly [{
+                    readonly $ref: "#/$defs/TemplatedText";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
                 readonly "x-tai42-expression": {
                     readonly blurb: "the run input the dispatch is about to run on";
                     readonly label: "subject expression";
                     readonly language: "jq";
-                    readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                    readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                     readonly sample: {
                         readonly account_id: "acct_42";
                     };
@@ -20593,7 +20844,7 @@ export const servedDocumentsJson: {
                 readonly type: "array";
             };
         };
-        readonly required: readonly ["state", "subject_expr"];
+        readonly required: readonly ["state"];
         readonly title: "StateAttach";
         readonly type: "object";
     };
@@ -20601,7 +20852,7 @@ export const servedDocumentsJson: {
         readonly $defs: {
             readonly StateAttach: {
                 readonly additionalProperties: false;
-                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
                 readonly properties: {
                     readonly input_injections: {
                         readonly default: readonly [];
@@ -20633,12 +20884,17 @@ export const servedDocumentsJson: {
                         readonly type: "string";
                     };
                     readonly subject_expr: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
                             readonly blurb: "the run input the dispatch is about to run on";
                             readonly label: "subject expression";
                             readonly language: "jq";
-                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                             readonly sample: {
                                 readonly account_id: "acct_42";
                             };
@@ -20661,7 +20917,7 @@ export const servedDocumentsJson: {
                         readonly type: "array";
                     };
                 };
-                readonly required: readonly ["state", "subject_expr"];
+                readonly required: readonly ["state"];
                 readonly title: "StateAttach";
                 readonly type: "object";
             };
@@ -21595,7 +21851,7 @@ export const servedDocumentsJson: {
         readonly $defs: {
             readonly StateAttach: {
                 readonly additionalProperties: false;
-                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
+                readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
                 readonly properties: {
                     readonly input_injections: {
                         readonly default: readonly [];
@@ -21627,12 +21883,17 @@ export const servedDocumentsJson: {
                         readonly type: "string";
                     };
                     readonly subject_expr: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
                             readonly blurb: "the run input the dispatch is about to run on";
                             readonly label: "subject expression";
                             readonly language: "jq";
-                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string";
+                            readonly returns: "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind";
                             readonly sample: {
                                 readonly account_id: "acct_42";
                             };
@@ -21655,7 +21916,7 @@ export const servedDocumentsJson: {
                         readonly type: "array";
                     };
                 };
-                readonly required: readonly ["state", "subject_expr"];
+                readonly required: readonly ["state"];
                 readonly title: "StateAttach";
                 readonly type: "object";
             };
@@ -22292,11 +22553,11 @@ const stateAttach: z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     state: z.ZodString;
-    subject_expr: z.ZodObject<{
+    subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-    }, z.core.$strict>;
+    }, z.core.$strict>>>;
     templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
     updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
         adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -22404,11 +22665,11 @@ const stateBinding: z.ZodObject<{
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
         state: z.ZodString;
-        subject_expr: z.ZodObject<{
+        subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
+        }, z.core.$strict>>>;
         templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
         updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
             adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -23360,11 +23621,11 @@ const targetConversationConfig: z.ZodObject<{
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
             }, z.core.$strict>>>;
             state: z.ZodString;
-            subject_expr: z.ZodObject<{
+            subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 content: z.ZodOptional<z.ZodString>;
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            }, z.core.$strict>;
+            }, z.core.$strict>>>;
             templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
             updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
                 adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -24251,9 +24512,9 @@ export type VisitOutcome = z.infer<typeof visitOutcome>;
 const visitOutcome: z.ZodObject<{
     action: z.ZodEnum<{
         none: "none";
+        started: "started";
         resumed: "resumed";
         taken: "taken";
-        started: "started";
     }>;
     cancelled: z.ZodDefault<z.ZodArray<z.ZodString>>;
     kind: z.ZodEnum<{

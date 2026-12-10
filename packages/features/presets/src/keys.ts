@@ -10,25 +10,24 @@
  * does not also refetch the tool universe, the extension catalog, or the tags map.
  */
 import type { PresetHolderAction } from '@tai42/api-client';
+import { presetsListKey, presetVersionsKey } from '@tai42/studio-sdk';
+
+/**
+ * The preset management list (store-backed rows, including conflicted) and a preset's
+ * version history are read by other features' state-binding doors too, so they are
+ * authoritative SDK constants, re-exported here so this feature's call sites import
+ * them by the same local name.
+ */
+export { presetsListKey, presetVersionsKey };
 
 /** The root segment every presets query key shares. */
-export const PRESETS_KEY_ROOT = 'presets';
-
-/** Key for the preset management list (store-backed rows, including conflicted). */
-export const presetsListKey = [PRESETS_KEY_ROOT, 'list'] as const;
+export const PRESETS_KEY_ROOT = presetsListKey[0];
 
 /** Key for a single preset's detail (record + active baked kwargs), by name. */
 export function presetDetailKey(
   name: string,
 ): readonly [typeof PRESETS_KEY_ROOT, 'detail', string] {
   return [PRESETS_KEY_ROOT, 'detail', name];
-}
-
-/** Key for a single preset's version history, by name. */
-export function presetVersionsKey(
-  name: string,
-): readonly [typeof PRESETS_KEY_ROOT, 'versions', string] {
-  return [PRESETS_KEY_ROOT, 'versions', name];
 }
 
 /** Key for the holders that block one action on a preset, by name then action. */
@@ -59,10 +58,3 @@ export const presetAgentsKey = [PRESETS_KEY_ROOT, 'agents'] as const;
  * populates the picker on create and save-version alike.
  */
 export const presetEnvConfigKey = [PRESETS_KEY_ROOT, 'env-config'] as const;
-
-/** Key for a base tool's params JSON schema (the create form's field hints). */
-export function presetSchemaKey(
-  baseTool: string,
-): readonly [typeof PRESETS_KEY_ROOT, 'schema', string] {
-  return [PRESETS_KEY_ROOT, 'schema', baseTool];
-}

@@ -48,7 +48,7 @@ function blankAttach(): StateAttach {
   return {
     state: '',
     templates: [],
-    subject_expr: { content: '' },
+    subject_expr: null,
     scope_expr: null,
     input_injections: [],
     updates: [],
@@ -109,15 +109,6 @@ export function StateBindingEditor({
               attach.state === ''
                 ? undefined
                 : inherited?.states.find((entry) => entry.state === attach.state);
-            // The subject is a required authored value; an empty one (no stored id and
-            // no inline text) is caught inline once a state is chosen, never sent for
-            // the server to 422.
-            const subjectEmpty =
-              attach.subject_expr.id !== undefined
-                ? attach.subject_expr.id.trim() === ''
-                : (attach.subject_expr.content ?? '').trim() === '';
-            const subjectError =
-              attach.state !== '' && subjectEmpty ? 'Subject is required.' : undefined;
             return (
               <StateAttachRow
                 // Positional identity within a save; a state name may be blank while picking.
@@ -126,7 +117,6 @@ export function StateBindingEditor({
                 statesCatalog={statesCatalog}
                 templatesCatalog={templatesCatalog}
                 sources={sources}
-                subjectError={subjectError}
                 templates={templatedTextTemplates}
                 inherited={
                   inheritedAttach === undefined

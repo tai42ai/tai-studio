@@ -216,8 +216,8 @@ describe("Form answer — a reaction's replaced choice list drops the choices it
             },
           },
           pages: [
-            { title: 'One', fields: ['extras'] },
-            { title: 'Two', fields: ['note'] },
+            { title: 'One', elements: [{ kind: 'field', name: 'extras' }] },
+            { title: 'Two', elements: [{ kind: 'field', name: 'note' }] },
           ],
           data: { options: { extras: [{ value: 'a' }, { value: 'b' }] } },
           reactions: { page_advanced: ['One'], choices: ['extras'] },

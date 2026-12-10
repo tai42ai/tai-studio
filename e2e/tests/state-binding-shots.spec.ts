@@ -32,7 +32,7 @@ import {
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
+import { API_KEY, gone, ok, seedCredential } from './helpers';
 
 needs('kind:states', 'mutable');
 
@@ -49,13 +49,6 @@ const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
 /** Seed a state + a state-template carrying template jq, and attach it. Idempotent. */
 async function seedBindingFixture(api: APIRequestContext): Promise<void> {
-  const ok = async (
-    res: Awaited<ReturnType<APIRequestContext['put']>>,
-    what: string,
-  ): Promise<void> => {
-    if (!res.ok()) throw new Error(`${what} failed (${String(res.status())}): ${await res.text()}`);
-  };
-
   await ok(
     await api.put(`/api/states/${STATE}`, {
       data: {
@@ -104,7 +97,10 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
     'upload template document',
   );
 
-  await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`).catch(() => undefined);
+  await gone(
+    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+    'detach the template',
+  );
   await ok(
     await api.put(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
       data: { path: [], parameters: {}, declarations: {} },

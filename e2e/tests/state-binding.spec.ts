@@ -14,7 +14,7 @@ import { type APIRequestContext, expect, type Page, request as apiRequest } from
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
+import { API_KEY, gone, ok, seedCredential } from './helpers';
 
 needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
 
@@ -25,12 +25,6 @@ const PRESET = `tally-${String(Date.now())}`;
 const PRESET_DEFAULT = `tally-default-${String(Date.now())}`;
 
 async function seedBindingFixture(api: APIRequestContext): Promise<void> {
-  const ok = async (
-    res: Awaited<ReturnType<APIRequestContext['put']>>,
-    what: string,
-  ): Promise<void> => {
-    if (!res.ok()) throw new Error(`${what} failed (${String(res.status())}): ${await res.text()}`);
-  };
   await ok(
     await api.put(`/api/states/${STATE}`, {
       data: {
@@ -68,7 +62,10 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
     }),
     'upload template document',
   );
-  await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`).catch(() => undefined);
+  await gone(
+    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+    'detach the template',
+  );
   await ok(
     await api.put(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
       data: { path: [], parameters: {}, declarations: {} },
@@ -176,7 +173,7 @@ test.describe('state binding on a door form (composed path)', () => {
       // The generated adapter is the canonical, parseable shape the editor emits.
       expect(attach.updates[0]?.adapter).toEqual({ content: '{ total: (.total) }' });
     } finally {
-      await api.delete(`/api/presets/${PRESET}`).catch(() => undefined);
+      await gone(await api.delete(`/api/presets/${PRESET}`), 'remove the preset');
       await api.dispose();
     }
   });
@@ -241,7 +238,10 @@ test.describe('state binding on a door form (composed path)', () => {
       // failed the platform's save-time compile check and left no persisted binding.
       expect(update?.adapter).toEqual({ content: '{ total: (.) }' });
     } finally {
-      await api.delete(`/api/presets/${PRESET_DEFAULT}`).catch(() => undefined);
+      await gone(
+        await api.delete(`/api/presets/${PRESET_DEFAULT}`),
+        'remove the default-adapter preset',
+      );
       await api.dispose();
     }
   });

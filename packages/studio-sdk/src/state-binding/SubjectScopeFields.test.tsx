@@ -7,14 +7,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { SubjectScopeFields } from './SubjectScopeFields';
 
 /** A controlled harness so a typed value accumulates as it would under a real parent. */
-function Harness({ onScope }: { readonly onScope: (value: TemplatedText | null) => void }) {
-  const [subject, setSubject] = useState<TemplatedText>({ content: '' });
+function Harness({
+  onSubject = () => undefined,
+  onScope = () => undefined,
+}: {
+  readonly onSubject?: (value: TemplatedText | null) => void;
+  readonly onScope?: (value: TemplatedText | null) => void;
+}) {
+  const [subject, setSubject] = useState<TemplatedText | null>({ content: 'seed' });
   const [scope, setScope] = useState<TemplatedText | null>({ content: 'seed' });
   return (
     <SubjectScopeFields
       subjectExpr={subject}
       scopeExpr={scope}
-      onSubjectChange={setSubject}
+      onSubjectChange={(next) => {
+        setSubject(next);
+        onSubject(next);
+      }}
       onScopeChange={(next) => {
         setScope(next);
         onScope(next);
@@ -27,7 +36,7 @@ describe('SubjectScopeFields', () => {
   it('renders the subject and scope help copy', () => {
     render(
       <SubjectScopeFields
-        subjectExpr={{ content: '' }}
+        subjectExpr={null}
         scopeExpr={null}
         onSubjectChange={vi.fn()}
         onScopeChange={vi.fn()}
@@ -35,7 +44,7 @@ describe('SubjectScopeFields', () => {
     );
     expect(
       screen.getByText(
-        'The record key this binding reads and updates: a key string, or a full subject object.',
+        "Optional. The record key this binding reads and updates: a key string, or a full subject object. Left empty, the run's context supplies the record, such as a conversation turn's own conversation.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -50,7 +59,7 @@ describe('SubjectScopeFields', () => {
     const onSubjectChange = vi.fn();
     render(
       <SubjectScopeFields
-        subjectExpr={{ content: '' }}
+        subjectExpr={null}
         scopeExpr={null}
         onSubjectChange={onSubjectChange}
         onScopeChange={vi.fn()}
@@ -71,17 +80,15 @@ describe('SubjectScopeFields', () => {
     expect(onScope).toHaveBeenLastCalledWith({ content: '.t' });
   });
 
-  it('surfaces a subject error', () => {
-    render(
-      <SubjectScopeFields
-        subjectExpr={{ content: '' }}
-        scopeExpr={null}
-        onSubjectChange={vi.fn()}
-        onScopeChange={vi.fn()}
-        subjectError="This is not valid jq."
-      />,
-    );
-    expect(screen.getByText('This is not valid jq.')).toBeInTheDocument();
+  it('reports a cleared subject as null (omitted)', async () => {
+    const user = userEvent.setup();
+    const onSubject = vi.fn();
+    render(<Harness onSubject={onSubject} />);
+    const subject = screen.getByRole('textbox', { name: 'Subject' });
+    await user.clear(subject);
+    expect(onSubject).toHaveBeenLastCalledWith(null);
+    await user.type(subject, '.k');
+    expect(onSubject).toHaveBeenLastCalledWith({ content: '.k' });
   });
 
   it('authors the subject as a stored template when the stored source is chosen', async () => {
@@ -89,7 +96,7 @@ describe('SubjectScopeFields', () => {
     const onSubjectChange = vi.fn();
     render(
       <SubjectScopeFields
-        subjectExpr={{ content: '' }}
+        subjectExpr={null}
         scopeExpr={null}
         onSubjectChange={onSubjectChange}
         onScopeChange={vi.fn()}

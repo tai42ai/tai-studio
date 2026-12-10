@@ -17,7 +17,7 @@ import { expect, type Page, request as apiRequest } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, EXECUTION_KEY_ID, seedCredential } from './helpers';
+import { API_KEY, EXECUTION_KEY_ID, gone, seedCredential } from './helpers';
 
 needs('kind:states', 'mutable', 'setting:hooks');
 
@@ -87,10 +87,16 @@ test.describe.serial('the platform state store, end to end', () => {
       extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
     });
     try {
-      await api.delete(`/api/hooks/${CONSUMER_HOOK}`).catch(() => undefined);
-      await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`).catch(() => undefined);
-      await api.delete(`/api/states/${STATE}`).catch(() => undefined);
-      await api.delete(`/api/state-templates/${TEMPLATE}`).catch(() => undefined);
+      await gone(await api.delete(`/api/hooks/${CONSUMER_HOOK}`), 'remove the consumer hook');
+      await gone(
+        await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+        'detach the template',
+      );
+      await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
+      await gone(
+        await api.delete(`/api/state-templates/${TEMPLATE}`),
+        'remove the template document',
+      );
     } finally {
       await api.dispose();
     }

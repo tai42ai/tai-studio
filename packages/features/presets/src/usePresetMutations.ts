@@ -12,6 +12,7 @@ import type {
   TemplatedText,
 } from '@tai42/api-client';
 import {
+  invalidateBoundStateAttachments,
   isFeatureDisabled,
   type SchemaEditorDraft,
   toolMetaKey,
@@ -128,8 +129,9 @@ export function usePresetMutations({
       }
       return record;
     },
-    onSuccess: (record) => {
+    onSuccess: (record, body) => {
       void queryClient.invalidateQueries({ queryKey: presetsListKey });
+      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       void queryClient.invalidateQueries({ queryKey: toolsListKey });
       // A create clears any stale overlay row under the name and files the tags.
       void queryClient.invalidateQueries({ queryKey: toolMetaKey });

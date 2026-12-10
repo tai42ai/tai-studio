@@ -44,9 +44,13 @@ describe('templatesCatalogFromList', () => {
 });
 
 describe('statesCatalogFromList', () => {
-  it('maps state names', () => {
+  it('maps state names, carrying the attachments read of the states that have one', () => {
     const states = [{ name: 'counters' }, { name: 'notes' }] as unknown as StateListItem[];
-    expect(statesCatalogFromList(states)).toEqual([{ name: 'counters' }, { name: 'notes' }]);
+    const attachments = new Map([['counters', { status: 'ready', templates: ['tally'] } as const]]);
+    expect(statesCatalogFromList(states, attachments)).toEqual([
+      { name: 'counters', attachments: { status: 'ready', templates: ['tally'] } },
+      { name: 'notes' },
+    ]);
   });
 });
 

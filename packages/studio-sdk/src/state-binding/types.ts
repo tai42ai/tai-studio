@@ -50,16 +50,21 @@ export interface BindingTemplateJqOption {
 export interface BindingTemplateOption {
   readonly name: string;
   readonly description?: string;
-  /** Whether this template is already attached to the chosen state (else: attach on save). */
-  readonly attached?: boolean;
   readonly templateJq: readonly BindingTemplateJqOption[];
 }
+
+/** The read of the templates already attached to a state the binding names. */
+export type BindingStateAttachments =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error'; readonly message: string }
+  | { readonly status: 'ready'; readonly templates: readonly string[] };
 
 /** One state the editor may bind, with the templates already attached to it and its fields. */
 export interface BindingStateOption {
   readonly name: string;
-  /** Templates already attached to the state (the rest attach on save). */
-  readonly attachedTemplates?: readonly string[];
+  /** The templates already attached to the state (a checked one outside them attaches on
+   *  save). Read for the states the binding names; absent for the others. */
+  readonly attachments?: BindingStateAttachments;
   /** The state's own record fields, for the `state` source of a field picker. */
   readonly fields?: readonly SchemaFieldPath[];
 }
@@ -77,4 +82,15 @@ export interface BindingSourceSchemas {
   readonly loading?: boolean;
   /** The tool-schema fetch failed — the field control shows a note but stays usable. */
   readonly error?: string;
+}
+
+/**
+ * One read, as a consumer's own query stack runs it: the key it is cached under, the
+ * fetch with its abort signal, and whether it runs now. Typed structurally so the SDK
+ * names no query library; a TanStack `useQuery` accepts it as it is.
+ */
+export interface Read<T> {
+  readonly queryKey: readonly unknown[];
+  readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<T>;
+  readonly enabled: boolean;
 }

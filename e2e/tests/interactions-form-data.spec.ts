@@ -136,24 +136,40 @@ const FORM_INTERACTION = {
     pages: [
       {
         title: 'Basics',
-        fields: [
-          'starts_on',
-          'choice',
-          'count',
-          'contact',
-          'site',
-          'phone',
-          'code',
-          'amount',
-          'note',
+        elements: [
+          { kind: 'field', name: 'starts_on' },
+          { kind: 'field', name: 'choice' },
+          { kind: 'field', name: 'count' },
+          { kind: 'field', name: 'contact' },
+          { kind: 'field', name: 'site' },
+          { kind: 'field', name: 'phone' },
+          { kind: 'field', name: 'code' },
+          { kind: 'field', name: 'amount' },
+          { kind: 'field', name: 'note' },
         ],
         // The caller's word for the page's primary (advance) button, else "Next".
         button_label: 'Continue',
       },
-      { title: 'Controls', fields: ['priority', 'tags', 'summary'] },
-      { title: 'Dates', fields: ['trip_start', 'trip_end', 'win_start', 'win_end', 'win_note'] },
+      {
+        title: 'Controls',
+        elements: [
+          { kind: 'field', name: 'priority' },
+          { kind: 'field', name: 'tags' },
+          { kind: 'field', name: 'summary' },
+        ],
+      },
+      {
+        title: 'Dates',
+        elements: [
+          { kind: 'field', name: 'trip_start' },
+          { kind: 'field', name: 'trip_end' },
+          { kind: 'field', name: 'win_start' },
+          { kind: 'field', name: 'win_end' },
+          { kind: 'field', name: 'win_note' },
+        ],
+      },
       // The caller's word for the LAST page's primary (submit) button, else "Submit".
-      { title: 'Extras', fields: ['notes'], button_label: 'Send' },
+      { title: 'Extras', elements: [{ kind: 'field', name: 'notes' }], button_label: 'Send' },
     ],
     // The caller's one wording catalogue. The inbox draws the form inline, so of the form
     // chapter it reads `back` here (the stepped form's Back button).
@@ -823,8 +839,10 @@ const SLOT_IMAGE_PAGE = {
           pages: [
             {
               title: 'Look',
-              fields: ['look'],
-              display: [{ kind: 'image', slot: 'chart', alt: 'Chart' }],
+              elements: [
+                { kind: 'image', slot: 'chart', alt: 'Chart' },
+                { kind: 'field', name: 'look' },
+              ],
             },
           ],
           reactions: { field_changed: ['look'] },

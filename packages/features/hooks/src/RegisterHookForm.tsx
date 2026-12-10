@@ -53,7 +53,11 @@ export interface RegisterHookFormProps {
 export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {}): ReactNode {
   const editing = initial !== undefined;
   const fields = useHookFormFields(initial);
-  const data = useHookFormData({ tool: fields.tool, subjectOpen: fields.subjectOpen });
+  const data = useHookFormData({
+    tool: fields.tool,
+    subjectOpen: fields.subjectOpen,
+    stateBinding: fields.stateBinding,
+  });
   const mutation = useRegisterHook({ onClose, onReset: fields.reset });
 
   const trimmedName = fields.name.trim();

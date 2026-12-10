@@ -15,7 +15,12 @@ import type {
   TemplatedText,
   ValidatePresetBody,
 } from '@tai42/api-client';
-import { type SchemaEditorDraft, toolsListKey, useApi } from '@tai42/studio-sdk';
+import {
+  invalidateBoundStateAttachments,
+  type SchemaEditorDraft,
+  toolsListKey,
+  useApi,
+} from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -152,8 +157,9 @@ export function useSaveVersionDraft(detail: PresetDetail, onClose: () => void) {
 
   const save = useMutation({
     mutationFn: (body: SavePresetVersionBody) => api.savePresetVersion(name, body),
-    onSuccess: () => {
+    onSuccess: (_version, body) => {
       void queryClient.invalidateQueries({ queryKey: presetsListKey });
+      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       void queryClient.invalidateQueries({ queryKey: presetDetailKey(name) });
       void queryClient.invalidateQueries({ queryKey: presetVersionsKey(name) });
       void queryClient.invalidateQueries({ queryKey: toolsListKey });

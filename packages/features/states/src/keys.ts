@@ -11,12 +11,17 @@
  * catalog and the conversation-target list are SIBLINGS of the state list, so
  * invalidating one state never refetches them.
  */
-// The state list and state-template catalogs are also read by every state-binding door
-// screen (presets, routes, hooks, schedules), which cannot import this feature — so the
-// two shared keys live in the SDK seam and are re-exported here for the states feature's
-// own reads and invalidations. Their values stay `['states','list']` /
-// `['states','state-templates']`, siblings under this file's root.
-export { statesListKey, stateTemplatesKey } from '@tai42/studio-sdk';
+// The state list, the state-template catalog and a state's attachments are also read by
+// every state-binding door screen (presets, routes, hooks, schedules), and a door's save
+// refreshes a bound state's attachments and composite read; those screens cannot import this
+// feature, so the four shared keys live in the SDK seam and are re-exported here for the
+// states feature's own reads and invalidations. Their values stay under this file's root.
+export {
+  stateAttachmentsKey,
+  stateDetailKey,
+  statesListKey,
+  stateTemplatesKey,
+} from '@tai42/studio-sdk';
 
 /** The root segment every states query key shares. */
 export const STATES_KEY_ROOT = 'states';
@@ -29,21 +34,9 @@ interface SubjectLike {
   readonly key: string;
 }
 
-/** Key for one state's composite read (declaration + attachments + regimes), by name. */
-export function stateDetailKey(name: string): readonly [typeof STATES_KEY_ROOT, 'detail', string] {
-  return [STATES_KEY_ROOT, 'detail', name];
-}
-
 /** Key for one state's record/subject stats, by name. */
 export function stateStatsKey(name: string): readonly [typeof STATES_KEY_ROOT, 'stats', string] {
   return [STATES_KEY_ROOT, 'stats', name];
-}
-
-/** Key for one state's template attachments (`GET /api/states/{name}/attachments`), by name. */
-export function stateAttachmentsKey(
-  name: string,
-): readonly [typeof STATES_KEY_ROOT, 'attachments', string] {
-  return [STATES_KEY_ROOT, 'attachments', name];
 }
 
 /** Key for one state's consumers (the union of registered listers), by name. */

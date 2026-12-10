@@ -27,6 +27,10 @@ export {
 } from './adapter';
 export type { AdapterMappingProps } from './AdapterMapping';
 export { AdapterMapping } from './AdapterMapping';
+export type { QueryInvalidator } from './attachments-cache';
+export { invalidateBoundStateAttachments } from './attachments-cache';
+export type { InheritedBindingReads, StateBindingReads } from './binding-reads';
+export { boundStateNames, inheritedBindingReads, stateBindingReads } from './binding-reads';
 export type { BindingJqFieldProps, TemplateJqSuggestion } from './BindingJqField';
 export { appendTjq, BindingJqField } from './BindingJqField';
 export type { BindingTemplatedJqFieldProps } from './BindingTemplatedJqField';
@@ -38,6 +42,14 @@ export {
 } from './build-catalog';
 export type { ResolvedTemplateJq } from './catalog';
 export { findByRef, resolveCallName, resolveTemplateJq } from './catalog';
+export type {
+  ListQueryLike,
+  PresetVersionsQueryLike,
+  StateAttachmentsQueryLike,
+  StateBindingEditorData,
+  ToolSchemaQueryLike,
+} from './editor-data';
+export { stateBindingEditorData } from './editor-data';
 export type { InjectionListProps } from './InputInjectionRow';
 export { InjectionList } from './InputInjectionRow';
 export type { InheritedSubject, StateAttachRowProps } from './StateAttachRow';
@@ -48,13 +60,19 @@ export type { StateBindingSectionProps } from './StateBindingSection';
 export { StateBindingSection } from './StateBindingSection';
 export type { SubjectScopeFieldsProps } from './SubjectScopeFields';
 export { SubjectScopeFields } from './SubjectScopeFields';
-export type { StoragePresenceQueryLike, TemplateNamesQueryLike } from './templated-text-catalog';
-export { templatedTextCatalog } from './templated-text-catalog';
+export type {
+  StoragePresenceQueryLike,
+  TemplatedTextReads,
+  TemplateNamesQueryLike,
+} from './templated-text-catalog';
+export { templatedTextCatalog, templatedTextReads } from './templated-text-catalog';
 export type {
   BindingSourceSchemas,
+  BindingStateAttachments,
   BindingStateOption,
   BindingTemplateJqOption,
   BindingTemplateOption,
+  Read,
   SchemaFieldPath,
   TemplatedTextCatalog,
 } from './types';

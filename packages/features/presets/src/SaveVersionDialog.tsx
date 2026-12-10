@@ -40,7 +40,11 @@ export function SaveVersionDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const draft = useSaveVersionDraft(detail, onClose);
-  const binding = useStateBindingSources(detail.base_tool, draft.outputSchema.schema);
+  const binding = useStateBindingSources(
+    detail.base_tool,
+    draft.outputSchema.schema,
+    draft.stateBinding,
+  );
   // The dialog only opens for an existing preset (a base is always in play), so the
   // env-key read runs immediately; it fails closed to a bare variable input.
   const envKeys = usePresetEnvKeys(true);
