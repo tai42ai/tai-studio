@@ -251,6 +251,7 @@ export {
   findByRef,
   generateTemplateCall,
   inheritedBindingReads,
+  INJECTION_PARAMS_LABEL,
   InjectionList,
   invalidateBoundStateAttachments,
   jqKey,

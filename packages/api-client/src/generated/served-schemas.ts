@@ -60,7 +60,7 @@ export type FormReactionEvent = z.infer<typeof formReactionEvent>;
 export const hookSubject = z.object({ "key_expr": templatedText, "kind": z.string(), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1) }).strict();
 export type HookSubject = z.infer<typeof hookSubject>;
 
-export const stateInjection = z.object({ "into": z.string().min(1), "jq": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
+export const stateInjection = z.object({ "into": z.string().min(1), "jq": templatedText.nullable().default(null), "params": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateInjection = z.infer<typeof stateInjection>;
 
 export const stateUpdate = z.object({ "adapter": templatedText.nullable().default(null), "jq": templatedText.nullable().default(null), "op_id": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
@@ -135,7 +135,7 @@ export type StateTemplateReconcile = z.infer<typeof stateTemplateReconcile>;
 export const stateTemplateTrace = z.object({ "enabled": z.boolean().default(false) }).strict();
 export type StateTemplateTrace = z.infer<typeof stateTemplateTrace>;
 
-export const stateTemplateDocument = z.object({ "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
+export const stateTemplateDocument = z.object({ "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
 export type StateTemplateDocument = z.infer<typeof stateTemplateDocument>;
 
 export const targetConversationConfig = z.object({ "greeting_template": z.string().nullable().default(null), "multichannel": z.boolean().default(false), "state_binding": stateBinding.nullable().default(null), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1) });
@@ -3081,7 +3081,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -3115,6 +3115,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -3665,7 +3685,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -3699,6 +3719,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -4284,7 +4324,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -4318,6 +4358,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -4796,7 +4856,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -4830,6 +4890,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -5478,7 +5558,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -5512,6 +5592,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -6280,7 +6380,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -6314,6 +6414,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -6648,7 +6768,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -6682,6 +6802,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -7092,7 +7232,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+    "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
     "properties": {
       "into": {
         "minLength": 1,
@@ -7126,6 +7266,26 @@ export const servedDocumentsJson = {
               }
             }
           ]
+        }
+      },
+      "params": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TemplatedText"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "x-tai42-expression": {
+          "blurb": "the run input the dispatch is about to run on",
+          "label": "injection params",
+          "language": "jq",
+          "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+          "sample": {
+            "value": 2
+          }
         }
       },
       "template_jq": {
@@ -7501,7 +7661,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "A state-template document: a reusable schema fragment and the programs that give records meaning.\n\nIt carries the reusable schema fragment plus the parameters, write regimes, attach-time\n``declarations`` and ``trace`` switch the platform owns, plus ``template_jq`` (named jq\nprograms — ``input``-purpose reads and ``update``-purpose record operations) and ``reconcile``\n(how a declarations edit settles open records) that give the record its meaning. A template is\ndata end to end: the states API serves an input-purpose result for a subject and applies an\nupdate-purpose program to a subject generically, so a template is usable through the API with no\nother engine. ``extra=\"forbid\"`` refuses any key outside these.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias). The ``declarations``,\n``template_jq`` and ``reconcile`` sections carry their served sub-shapes\n(:class:`StateTemplateDeclarations`, :class:`StateTemplateJq`,\n:class:`StateTemplateReconcile`); the skeleton store does the semantic validation (jq\ncompilation, regime/record path resolution against the fragment) these models do not.",
+    "description": "A state-template document: a reusable schema fragment and the programs that give records meaning.\n\nIt carries the reusable schema fragment plus the parameters, write regimes, read regime\n(``reads``), attach-time ``declarations`` and ``trace`` switch the platform owns, plus\n``template_jq`` (named jq programs — ``input``-purpose reads and ``update``-purpose record\noperations) and ``reconcile`` (how a declarations edit settles open records) that give the\nrecord its meaning. A template is data end to end: the states API serves an input-purpose\nresult for a subject and applies an update-purpose program to a subject generically, so a\ntemplate is usable through the API with no other engine. ``extra=\"forbid\"`` refuses any key\noutside these.\n\n``reads`` is the read side of the write regimes. ``programs`` declares that the record subtree\nunder each attachment of the template is read only by the template's own ``input`` programs\n(the platform evaluates them over the record) and changed only by its ``update`` programs\n(applied through the platform's apply chokepoint): a consumer's own jq never holds that\nsubtree, whether or not its text reads it. ``free`` (the default) puts no limit on who reads\nthe subtree. The model carries the value; the doors that admit consumer jq enforce it.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias). The ``declarations``,\n``template_jq`` and ``reconcile`` sections carry their served sub-shapes\n(:class:`StateTemplateDeclarations`, :class:`StateTemplateJq`,\n:class:`StateTemplateReconcile`); the skeleton store does the semantic validation (jq\ncompilation, regime/record path resolution against the fragment) these models do not.",
     "properties": {
       "declarations": {
         "anyOf": [
@@ -7536,6 +7696,15 @@ export const servedDocumentsJson = {
         "default": {},
         "title": "Parameters",
         "type": "object"
+      },
+      "reads": {
+        "default": "free",
+        "enum": [
+          "programs",
+          "free"
+        ],
+        "title": "Reads",
+        "type": "string"
       },
       "reconcile": {
         "anyOf": [
@@ -7851,7 +8020,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -7885,6 +8054,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {

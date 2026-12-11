@@ -234,7 +234,9 @@ describe('StateAttachRow', () => {
           templates: ['ghost'],
           subject_expr: { content: '.a' },
           scope_expr: null,
-          input_injections: [{ template_jq: 'ghost.read', jq: null, into: 'x' }],
+          input_injections: [
+            { template_jq: 'ghost.read', jq: null, params: { content: '{n: .k}' }, into: 'x' },
+          ],
           updates: [],
         }}
         statesCatalog={STATES}
@@ -246,7 +248,7 @@ describe('StateAttachRow', () => {
     expect(screen.getByText('Template not attached.')).toBeInTheDocument();
     // The raw jq is visible, never a blank form.
     expect(screen.getByText(/subject: \.a/)).toBeInTheDocument();
-    expect(screen.getByText(/ghost\.read/)).toBeInTheDocument();
+    expect(screen.getByText(/input x <- ghost\.read params \{n: \.k\}/)).toBeInTheDocument();
     // No live pickers when unresolved.
     expect(screen.queryByRole('button', { name: 'Add input' })).not.toBeInTheDocument();
   });

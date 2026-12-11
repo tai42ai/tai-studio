@@ -1506,6 +1506,9 @@ export interface InheritedSubject {
     readonly subject_expr: TemplatedText | null;
 }
 
+// @public
+export const INJECTION_PARAMS_LABEL = "Injection params";
+
 // @public (undocumented)
 export function InjectionList(input: InjectionListProps): ReactNode;
 

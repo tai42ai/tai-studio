@@ -1,9 +1,11 @@
 /**
  * The input-injection list of one attached state. Each row injects a value into the
- * run input BEFORE the run: either a template `input` jq (picked by name) or a
- * custom jq over the record, placed under the `into` run-input field.
+ * run input BEFORE the run: either a template `input` jq (picked by name; a program
+ * that declares params takes a required `params` jq over the run input building its
+ * `$params` object, a program that declares none takes no `params`) or a custom jq
+ * over the record, placed under the `into` run-input field.
  */
-import type { StateInjection } from '@tai42/api-client';
+import type { StateInjection, TemplatedText } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
 import { Field } from '../components/field';
@@ -13,7 +15,7 @@ import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
-import type { ResolvedTemplateJq } from './catalog';
+import { findByRef, type ResolvedTemplateJq } from './catalog';
 import type { TemplatedTextCatalog } from './types';
 
 function optionLabel(entry: ResolvedTemplateJq): string {
@@ -23,6 +25,33 @@ function optionLabel(entry: ResolvedTemplateJq): string {
 }
 
 const CUSTOM = '__custom__';
+
+/** The params field's label stem; row `n` reads `${INJECTION_PARAMS_LABEL} n`. */
+export const INJECTION_PARAMS_LABEL = 'Injection params';
+
+/** The empty source a required params field starts from; the save refuses it until filled. */
+const EMPTY_PARAMS: TemplatedText = { content: '' };
+
+/**
+ * The `params` an injection carries once `entry` is its program: a required one when
+ * the program declares params, none when it declares none, and the stored value while
+ * the entry's declared params are unresolved.
+ */
+function paramsFor(
+  entry: ResolvedTemplateJq | undefined,
+  stored: TemplatedText | null,
+): TemplatedText | null {
+  const declared = entry?.params;
+  if (declared === undefined) return stored;
+  return declared.length > 0 ? (stored ?? EMPTY_PARAMS) : null;
+}
+
+function paramsDescription(entry: ResolvedTemplateJq | undefined): string {
+  const declared = entry?.params;
+  const keys =
+    declared !== undefined && declared.length > 0 ? ` with keys: ${declared.join(', ')}` : '';
+  return `A jq over the run input (\`.\`) returning the program's \`$params\` object${keys}.`;
+}
 
 function InjectionRow({
   injection,
@@ -43,6 +72,12 @@ function InjectionRow({
 }): ReactNode {
   const isCustom = injection.jq !== null;
   const selectValue = isCustom ? CUSTOM : (injection.template_jq ?? '');
+  const program =
+    injection.template_jq !== null ? findByRef(injection.template_jq, inputJq) : undefined;
+  const takesParams = !isCustom && paramsFor(program, injection.params) !== null;
+  // A stored params its program no longer declares stays visible with the error the
+  // save would meet, so the user sees what is sent and can clear it.
+  const staleParams = !isCustom && !takesParams && injection.params !== null;
 
   return (
     <div
@@ -60,8 +95,19 @@ function InjectionRow({
           value={selectValue}
           onValueChange={(next) => {
             if (next === CUSTOM)
-              onChange({ template_jq: null, jq: { content: '' }, into: injection.into });
-            else onChange({ template_jq: next, jq: null, into: injection.into });
+              onChange({
+                template_jq: null,
+                jq: { content: '' },
+                params: null,
+                into: injection.into,
+              });
+            else
+              onChange({
+                ...injection,
+                template_jq: next,
+                jq: null,
+                params: paramsFor(findByRef(next, inputJq), injection.params),
+              });
           }}
           groups={[
             {
@@ -78,7 +124,30 @@ function InjectionRow({
           required
           value={injection.jq}
           onChange={(next) => {
-            onChange({ template_jq: null, jq: next ?? { content: '' }, into: injection.into });
+            onChange({ ...injection, jq: next ?? { content: '' } });
+          }}
+          suggestions={suggestions}
+          templates={templates}
+        />
+      ) : takesParams ? (
+        <BindingTemplatedJqField
+          label={`${INJECTION_PARAMS_LABEL} ${String(index + 1)}`}
+          required
+          description={paramsDescription(program)}
+          value={injection.params}
+          onChange={(next) => {
+            onChange({ ...injection, params: next ?? EMPTY_PARAMS });
+          }}
+          suggestions={suggestions}
+          templates={templates}
+        />
+      ) : staleParams ? (
+        <BindingTemplatedJqField
+          label={`${INJECTION_PARAMS_LABEL} ${String(index + 1)}`}
+          error="This template jq declares no params. Clear this params jq to save."
+          value={injection.params}
+          onChange={(next) => {
+            onChange({ ...injection, params: next });
           }}
           suggestions={suggestions}
           templates={templates}
@@ -124,8 +193,8 @@ export function InjectionList({
     const first = inputJq[0];
     const next: StateInjection =
       first !== undefined
-        ? { template_jq: first.ref, jq: null, into: '' }
-        : { template_jq: null, jq: { content: '' }, into: '' };
+        ? { template_jq: first.ref, jq: null, params: paramsFor(first, null), into: '' }
+        : { template_jq: null, jq: { content: '' }, params: null, into: '' };
     onChange([...injections, next]);
   };
 
