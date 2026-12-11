@@ -44,8 +44,10 @@ function rawBindingLines(attach: StateAttach): string {
   const lines = [`subject: ${subjectSummary(attach.subject_expr)}`];
   if (attach.scope_expr !== null) lines.push(`scope: ${templatedTextSummary(attach.scope_expr)}`);
   for (const injection of attach.input_injections) {
+    const params =
+      injection.params !== null ? ` params ${templatedTextSummary(injection.params)}` : '';
     lines.push(
-      `input ${injection.into || '(unset)'} <- ${injection.template_jq ?? templatedTextSummary(injection.jq)}`,
+      `input ${injection.into || '(unset)'} <- ${injection.template_jq ?? templatedTextSummary(injection.jq)}${params}`,
     );
   }
   for (const update of attach.updates) {

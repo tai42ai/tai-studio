@@ -1,14 +1,19 @@
 /**
  * The state-binding docs frames, captured against the LIVE boot skeleton. Twin of the
  * states-shots pipeline: it seeds one state, one state-template document carrying
- * template jq (an `input` and an `update`), attaches it, then captures the new screens
- * in BOTH themes at 1440×900 —
+ * template jq (two `input` programs, one declaring params, and an `update`), attaches
+ * it, then captures the new screens in BOTH themes at 1440×900 —
  *
- *   - the state-template screen's Template tab and Jq tab (read-only document view),
+ *   - the state-template screen's Template tab (its Read policy section for a `free`
+ *     and for a `programs` template) and its Jq tab (read-only document view),
  *   - the states master list,
  *   - a platform door screen (the preset create dialog) with the State binding section
- *     expanded, in three editor states: empty, a state attached (subject + attach-on-use
- *     hint), and an update's adapter mapping.
+ *     expanded, in four editor states: empty, a state attached (subject + attach-on-use
+ *     hint), an update's adapter mapping, and an input injection whose program declares
+ *     params (the required params jq),
+ *   - a stored preset's New version dialog whose binding carries a params jq its program
+ *     no longer declares (the template was replaced after the save), showing the field's
+ *     error.
  *
  * The PNGs land in `STATE_BINDING_SHOTS_DIR` (default: the gitignored `test-results/`),
  * so a reviewer can point it at any directory for out-of-tree evidence. Each frame
@@ -45,6 +50,12 @@ const OUT_DIR =
 const STATE = 'counters';
 const TEMPLATE = 'tally';
 const SUBJECT_EXPR = '.subject_id';
+const BASE_TOOL = 'studio_demo_echo';
+
+/** A second state whose `programs` template is replaced under a stored preset binding. */
+const WINDOW_STATE = 'windowed-tallies';
+const WINDOW_TEMPLATE = 'tally-window';
+const WINDOW_PRESET = 'tally-window-since';
 const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
 /** Seed a state + a state-template carrying template jq, and attach it. Idempotent. */
@@ -81,6 +92,12 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
             params: [],
             jq: { content: '.total' },
           },
+          since: {
+            description: 'The total added since a starting point.',
+            purpose: 'input',
+            params: ['start'],
+            jq: { content: '.total - $params.start' },
+          },
           bump: {
             description: 'Add to the total.',
             purpose: 'update',
@@ -109,6 +126,103 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   );
 }
 
+/** The `tally-window` document; its `since` program declares `params` (none when empty). */
+function windowTemplate(params: readonly string[]): unknown {
+  return {
+    kind: 'state-template',
+    name: WINDOW_TEMPLATE,
+    description: 'A running tally read only through its programs.',
+    schema: { type: 'object', properties: { total: { type: 'number', title: 'Total' } } },
+    parameters: {},
+    regimes: [{ path: ['total'], regime: 'single' }],
+    reads: 'programs',
+    template_jq: {
+      since: {
+        description: 'The total added since a starting point.',
+        purpose: 'input',
+        params,
+        jq: { content: params.length > 0 ? '.total - $params.start' : '.total' },
+      },
+    },
+  };
+}
+
+/**
+ * Seed a stored preset binding whose injection carries a params jq its program no
+ * longer declares: save the binding while `since` declares `start`, then replace the
+ * template so `since` declares none. Idempotent.
+ */
+async function seedStaleParamsFixture(api: APIRequestContext): Promise<void> {
+  await gone(await api.delete(`/api/presets/${WINDOW_PRESET}`), 'remove the window preset');
+  await gone(
+    await api.delete(`/api/states/${WINDOW_STATE}/attachments/${WINDOW_TEMPLATE}`),
+    'detach the window template',
+  );
+  await ok(
+    await api.put(`/api/states/${WINDOW_STATE}`, {
+      data: {
+        name: WINDOW_STATE,
+        description: 'One document per subject — a tally over a window.',
+        schema: {
+          type: 'object',
+          properties: { label: { type: 'string', title: 'Label' } },
+        },
+        subject_kinds: ['item'],
+        default_subject_kind: 'item',
+      },
+    }),
+    'declare the window state',
+  );
+  await ok(
+    await api.put(`/api/state-templates/${WINDOW_TEMPLATE}?replace=true`, {
+      data: windowTemplate(['start']),
+    }),
+    'upload the window template declaring params',
+  );
+  await ok(
+    await api.put(`/api/states/${WINDOW_STATE}/attachments/${WINDOW_TEMPLATE}`, {
+      data: { path: [], parameters: {}, declarations: {} },
+    }),
+    'attach the window template',
+  );
+  await ok(
+    await api.post('/api/presets', {
+      data: {
+        name: WINDOW_PRESET,
+        base_tool: BASE_TOOL,
+        description: 'Echoes a tally window.',
+        fixed_kwargs: {},
+        state_binding: {
+          states: [
+            {
+              state: WINDOW_STATE,
+              templates: [WINDOW_TEMPLATE],
+              subject_expr: { content: SUBJECT_EXPR },
+              scope_expr: null,
+              input_injections: [
+                {
+                  template_jq: 'since',
+                  jq: null,
+                  params: { content: '{ start: .start }' },
+                  into: 'since',
+                },
+              ],
+              updates: [],
+            },
+          ],
+        },
+      },
+    }),
+    'create the window preset',
+  );
+  await ok(
+    await api.put(`/api/state-templates/${WINDOW_TEMPLATE}?replace=true`, {
+      data: windowTemplate([]),
+    }),
+    'replace the window template declaring no params',
+  );
+}
+
 test.beforeAll(async () => {
   await mkdir(OUT_DIR, { recursive: true });
   const api = await apiRequest.newContext({
@@ -117,6 +231,7 @@ test.beforeAll(async () => {
   });
   try {
     await seedBindingFixture(api);
+    await seedStaleParamsFixture(api);
   } finally {
     await api.dispose();
   }
@@ -140,6 +255,16 @@ async function fillSubject(page: Page, expr: string): Promise<void> {
   await page.getByTestId('binding-jq-subject').getByRole('textbox').first().fill(expr);
 }
 
+/** Attach `counters` with `tally` and a subject on the open preset create dialog. */
+async function attachCounters(page: Page): Promise<void> {
+  await openPresetBinding(page);
+  await page.getByRole('button', { name: 'Attach a state' }).click();
+  await page.getByRole('combobox', { name: 'State' }).click();
+  await page.getByRole('option', { name: STATE, exact: true }).click();
+  await page.getByRole('checkbox', { name: TEMPLATE, exact: true }).click();
+  await fillSubject(page, SUBJECT_EXPR);
+}
+
 const FRAMES: readonly Frame[] = [
   {
     name: 'states-list',
@@ -152,7 +277,7 @@ const FRAMES: readonly Frame[] = [
     action: async (page) => {
       await page.getByText('Write policies').waitFor({ state: 'visible' });
     },
-    ready: (page) => page.getByRole('tab', { name: 'Template' }),
+    ready: (page) => page.getByTestId('template-reads').getByText('free', { exact: true }),
   },
   {
     name: 'state-template-jq-tab',
@@ -179,29 +304,56 @@ const FRAMES: readonly Frame[] = [
   {
     name: 'door-binding-attached',
     path: '/presets',
-    action: async (page) => {
-      await openPresetBinding(page);
-      await page.getByRole('button', { name: 'Attach a state' }).click();
-      await page.getByRole('combobox', { name: 'State' }).click();
-      await page.getByRole('option', { name: STATE }).click();
-      await page.getByRole('checkbox', { name: TEMPLATE }).click();
-      await fillSubject(page, SUBJECT_EXPR);
-    },
+    action: attachCounters,
     ready: (page) => page.getByTestId('binding-jq-subject'),
   },
   {
     name: 'door-binding-adapter',
     path: '/presets',
     action: async (page) => {
-      await openPresetBinding(page);
-      await page.getByRole('button', { name: 'Attach a state' }).click();
-      await page.getByRole('combobox', { name: 'State' }).click();
-      await page.getByRole('option', { name: STATE }).click();
-      await page.getByRole('checkbox', { name: TEMPLATE }).click();
-      await fillSubject(page, SUBJECT_EXPR);
+      await attachCounters(page);
       await page.getByRole('button', { name: 'Add update' }).click();
     },
     ready: (page) => page.getByTestId('adapter-row-total'),
+  },
+  {
+    name: 'door-binding-injection-params',
+    path: '/presets',
+    action: async (page) => {
+      await attachCounters(page);
+      await page.getByRole('button', { name: 'Add input' }).click();
+      const row = page.getByTestId('injection-row-0');
+      await row.getByRole('combobox').first().click();
+      await page.getByRole('option', { name: /^since/ }).click();
+      await row.getByRole('textbox', { name: 'Into field 1' }).fill('since');
+      await row.scrollIntoViewIfNeeded();
+    },
+    ready: (page) =>
+      page.getByTestId('injection-row-0').getByText('with keys: start', { exact: false }),
+  },
+  {
+    name: 'door-binding-stale-params',
+    path: `/presets?preset=${WINDOW_PRESET}`,
+    action: async (page) => {
+      await page.getByRole('button', { name: 'New version' }).click();
+      const row = page.getByRole('dialog').getByTestId('injection-row-0');
+      await row.waitFor({ state: 'visible' });
+      await row.scrollIntoViewIfNeeded();
+    },
+    ready: (page) =>
+      page
+        .getByTestId('injection-row-0')
+        .getByText('This template jq declares no params. Clear this params jq to save.'),
+  },
+  {
+    name: 'state-template-read-policy-programs',
+    path: `/states?template=${WINDOW_TEMPLATE}`,
+    action: async (page) => {
+      const reads = page.getByTestId('template-reads');
+      await reads.waitFor({ state: 'visible' });
+      await reads.scrollIntoViewIfNeeded();
+    },
+    ready: (page) => page.getByTestId('template-reads').getByText('programs', { exact: true }),
   },
 ];
 

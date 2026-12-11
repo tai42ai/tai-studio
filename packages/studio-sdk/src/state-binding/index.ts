@@ -51,7 +51,7 @@ export type {
 } from './editor-data';
 export { stateBindingEditorData } from './editor-data';
 export type { InjectionListProps } from './InputInjectionRow';
-export { InjectionList } from './InputInjectionRow';
+export { INJECTION_PARAMS_LABEL, InjectionList } from './InputInjectionRow';
 export type { InheritedSubject, StateAttachRowProps } from './StateAttachRow';
 export { StateAttachRow } from './StateAttachRow';
 export type { StateBindingEditorProps } from './StateBindingEditor';

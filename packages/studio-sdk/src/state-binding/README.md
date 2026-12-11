@@ -9,6 +9,9 @@ door reuses it; holds no edge to jq (the jq fields render through the host's amb
 
 - **template `input` jq** — input is the record (`.`), declared params bound as
   `$params`; returns the injected value.
+- **injection params** — beside a template `input` jq only: required exactly when the
+  program declares params, refused when it declares none; over the run input (`.`);
+  returns the program's `$params` object.
 - **custom injection jq** — over the record (`.`), the run input bound as `$input`; returns
   the value placed at `into`.
 - **adapter** — over the tool output (`.`), the run input bound as `$input`; CONSTRUCTS the
