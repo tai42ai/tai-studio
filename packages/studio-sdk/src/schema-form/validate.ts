@@ -8,7 +8,9 @@
 import { isRecord, ownValue } from '../guards';
 import { classifySchema } from './classify';
 import type { DateConstraints, FieldModel } from './field-model';
+import { DATE_RE, formatError } from './formats';
 import { decodedByteSize, effectiveMaxBytes, overCapMessage } from './media';
+import { rangeStartOf, writtenDate } from './range-ends';
 import { resolveRef, scalarLabel } from './resolve';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 import { activeVariantIndex } from './union';
@@ -89,37 +91,8 @@ function childCtx(ctx: ValidateCtx, path: string, name: string): ValidateCtx {
   return path === '' ? { ...ctx, field: name } : ctx;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function joinPath(path: string, key: string): string {
   return path === '' ? key : `${path}.${key}`;
-}
-
-function formatError(format: string, value: string): string | undefined {
-  switch (format) {
-    case 'email':
-      return EMAIL_RE.test(value) ? undefined : 'must be a valid email address';
-    case 'uri':
-    case 'uri-reference':
-      try {
-        new URL(value, 'https://base.invalid');
-        return undefined;
-      } catch {
-        return 'must be a valid URI';
-      }
-    case 'uuid':
-      return UUID_RE.test(value) ? undefined : 'must be a valid UUID';
-    case 'date':
-      return DATE_RE.test(value) && !Number.isNaN(Date.parse(value))
-        ? undefined
-        : 'must be a valid date (YYYY-MM-DD)';
-    case 'date-time':
-      return Number.isNaN(Date.parse(value)) ? 'must be a valid date-time' : undefined;
-    default:
-      return undefined;
-  }
 }
 
 type ModelOf<K extends FieldModel['kind']> = Extract<FieldModel, { kind: K }>;
@@ -288,22 +261,7 @@ function inclusiveDayCount(start: string, end: string): number {
   return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
 }
 
-const WRITTEN_DATE_RE = /^(\d{4}-\d{2}-\d{2})[Tt]/;
 const TIME_RE = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
-
-/**
- * The written `YYYY-MM-DD` date of a range end's value: a `date` value as is, a
- * `date-time` value's leading date. `undefined` when the value does not pass its own
- * format check (that field's own validation reports it).
- */
-function writtenDate(schema: JsonSchema, value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  if (schema.format === 'date') return formatError('date', value) === undefined ? value : undefined;
-  if (schema.format === 'date-time' && formatError('date-time', value) === undefined) {
-    return WRITTEN_DATE_RE.exec(value)?.[1];
-  }
-  return undefined;
-}
 
 /** The seconds into the day a `HH:MM[:SS]` value names, or `undefined` when it is not a real time. */
 function secondsOfDay(value: unknown): number | undefined {
@@ -332,7 +290,7 @@ function pairedTimeName(
  * the answer door, which orders it by instant. Two ends on the same date that each carry
  * a readable `timeOf` time are then ordered by those times, the error on the END's time.
  * Nothing is recombined. A missing or not-yet-valid endpoint is left to that field's own
- * validation; a hidden end field is skipped.
+ * validation; a pair whose start or end field is hidden is skipped.
  */
 function validateDateRanges(
   model: ModelOf<'object'>,
@@ -344,19 +302,17 @@ function validateDateRanges(
   for (const [name, propSchema] of model.properties) {
     if (!isFieldVisible(propSchema, value)) continue;
     const resolved = resolveRef(propSchema, ctx.root);
-    const startName = resolved.rangeStart;
-    if (typeof startName !== 'string') continue;
-    const startDeclared = propMap.get(startName);
-    if (startDeclared === undefined) continue;
-    const startSchema = resolveRef(startDeclared, ctx.root);
-    if (resolved.format === 'date-time' && startSchema.format === 'date-time') continue;
+    const start = rangeStartOf(resolved, propMap, value, ctx.root);
+    if (start === undefined) continue;
+    if (resolved.format === 'date-time' && start.schema.format === 'date-time') continue;
     const endDate = writtenDate(resolved, ownValue(value, name));
-    const startDate = writtenDate(startSchema, ownValue(value, startName));
-    if (endDate === undefined || startDate === undefined) continue;
+    if (endDate === undefined) continue;
     const childPath = joinPath(path, name);
     if (ctx.errors[childPath] !== undefined) continue;
-    if (endDate === startDate && timeOrderError(model, value, path, ctx, startName, name)) continue;
-    const message = dateRangeMessage(resolved, startDate, endDate);
+    if (endDate === start.date && timeOrderError(model, value, path, ctx, start.name, name)) {
+      continue;
+    }
+    const message = dateRangeMessage(resolved, start.date, endDate);
     if (message !== undefined) shapeError(childCtx(ctx, path, name), childPath, message);
   }
 }

@@ -10,10 +10,12 @@ import type { JsonSchema, SchemaFormErrors } from '@tai42/studio-sdk';
 import {
   Button,
   changedTopLevelKeys,
+  errorPathField,
   fieldNamesOf,
   firstPageWithError,
   pageElementRuns,
   SchemaForm,
+  schemaWithRangeFloors,
   schemaWithSendOptions,
   validateAgainstSchema,
   withFoldedUpdate,
@@ -296,13 +298,16 @@ function SchemaFormAnswer({
     return <MalformedPayload message="This form question is malformed: it has no pages to show." />;
   }
 
-  /** Validate the current page of `answer` against `answerSchema`, show what it found, and
-   * report whether the page is clean. */
+  /** Validate the current page of `answer`, show what it found, and report whether the page
+   * is clean. The whole answer is judged against `answerSchema`, so a check that reads a
+   * field on another page (a range END against its START) holds on this page too; only the
+   * errors on this page's fields are kept. */
   const validatePage = (answer: unknown, answerSchema: JsonSchema): boolean => {
-    const found = validateAgainstSchema(
-      fieldsInputSchema(answerSchema, fieldNamesOf(currentPage.elements)),
-      answer,
-      { fieldWording },
+    const pageFields = new Set(fieldNamesOf(currentPage.elements));
+    const found = Object.fromEntries(
+      Object.entries(validateAgainstSchema(answerSchema, answer, { fieldWording })).filter(
+        ([path]) => pageFields.has(errorPathField(path)),
+      ),
     );
     setValidationErrors(found);
     return Object.keys(found).length === 0;
@@ -448,6 +453,8 @@ function SteppedForm({
   readonly onNext: () => void;
   readonly onSubmit: () => void;
 }): ReactNode {
+  // Bounded before narrowing, so a range END keeps the bound of a START on another page.
+  const drawnSchema = schemaWithRangeFloors(schema, objectValue);
   return (
     <div style={answerStackStyle}>
       <FormStepStatus pages={pages} step={step} label={stepProgressLabel} />
@@ -456,7 +463,7 @@ function SteppedForm({
         stretch.kind === 'fields' ? (
           <SchemaForm
             key={`fields-${String(index)}`}
-            schema={fieldsInputSchema(schema, stretch.names)}
+            schema={fieldsInputSchema(drawnSchema, stretch.names)}
             value={value}
             onChange={onChange}
             errors={errors}
@@ -527,7 +534,7 @@ function pageStretches(page: FormPage, schema: JsonSchema): PageStretch[] {
 }
 
 /**
- * The schema a set of a page's fields answers against: the form schema narrowed to those
+ * The schema a set of a page's fields is drawn from: the form schema narrowed to those
  * fields (and the required set narrowed to them). The whole value object flows through
  * unchanged, so a conditional predicate that references a field elsewhere still resolves
  * and no entered value is dropped between steps.

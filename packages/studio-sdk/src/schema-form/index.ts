@@ -58,6 +58,7 @@ export {
   fieldNamesOf,
   pageElementRuns,
 } from './page-elements';
+export { schemaWithRangeFloors } from './range-floor';
 export { resolveRef } from './resolve';
 export type { CompletionProvider, SchemaFormProps } from './SchemaForm';
 export { SchemaForm } from './SchemaForm';
