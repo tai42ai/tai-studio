@@ -237,6 +237,28 @@ test.beforeAll(async () => {
   }
 });
 
+/** Remove the window fixtures, so later specs pick from the states and documents they seed. */
+test.afterAll(async () => {
+  const api = await apiRequest.newContext({
+    baseURL: BASE_URL,
+    extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
+  });
+  try {
+    await gone(await api.delete(`/api/presets/${WINDOW_PRESET}`), 'remove the window preset');
+    await gone(
+      await api.delete(`/api/states/${WINDOW_STATE}/attachments/${WINDOW_TEMPLATE}`),
+      'detach the window template',
+    );
+    await gone(await api.delete(`/api/states/${WINDOW_STATE}`), 'remove the window state');
+    await gone(
+      await api.delete(`/api/state-templates/${WINDOW_TEMPLATE}`),
+      'remove the window template document',
+    );
+  } finally {
+    await api.dispose();
+  }
+});
+
 interface Frame {
   readonly name: string;
   readonly path: string;
