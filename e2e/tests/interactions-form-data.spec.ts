@@ -60,7 +60,7 @@ const VIEWPORT = { width: 1440, height: 900 } as const;
  * field per kind (`contact`→email, `site`→url, `phone`→tel, `code`→numeric,
  * `amount`→decimal, `note`→text), a `control: chips` choice as a string enum (`priority`)
  * and an array of enum strings (`tags`), a `control: textarea` string with a drawn
- * maximum (`summary`), a drawable date range (`trip_start`/`trip_end`) and a date pair a
+ * maximum (`summary`), a drawable date range (`period_start`/`period_end`) and a date pair a
  * sibling's `visibleWhen` keeps as two fields (`win_start`/`win_end` + `win_note`), and
  * four ordered pages. `code` is prefilled `"007"` to show a numeric field keeps the typed
  * string (a keyboard hint, never a number coercion). The `pages` carry the caller's
@@ -100,12 +100,12 @@ const FORM_INTERACTION = {
         summary: { type: 'string', control: 'textarea', maxLength: 200 },
         // A drawable date range: the END names its START in `rangeStart`; both are
         // `format: date`, neither is depended on, so the pair draws as ONE range control.
-        trip_start: { type: 'string', format: 'date', title: 'Trip start' },
-        trip_end: {
+        period_start: { type: 'string', format: 'date', title: 'Period start' },
+        period_end: {
           type: 'string',
           format: 'date',
-          title: 'Trip end',
-          rangeStart: 'trip_start',
+          title: 'Period end',
+          rangeStart: 'period_start',
         },
         // A date pair that CANNOT merge: `win_note`'s `visibleWhen` names the end, so
         // merging would strand its predicate — the pair stays two date fields (the
@@ -161,8 +161,8 @@ const FORM_INTERACTION = {
       {
         title: 'Dates',
         elements: [
-          { kind: 'field', name: 'trip_start' },
-          { kind: 'field', name: 'trip_end' },
+          { kind: 'field', name: 'period_start' },
+          { kind: 'field', name: 'period_end' },
           { kind: 'field', name: 'win_start' },
           { kind: 'field', name: 'win_end' },
           { kind: 'field', name: 'win_note' },
@@ -539,12 +539,12 @@ test('the form preview shows prefilled values, the per-send options, the drawn c
   await card.getByRole('button', { name: 'Next' }).click();
   await expect(stepStatus).toContainText('Step 3 of 4 — Dates');
 
-  // The drawable pair (`trip_start`/`trip_end`) renders as ONE range control: a group
+  // The drawable pair (`period_start`/`period_end`) renders as ONE range control: a group
   // labelled with both ends' titles, holding the two native date inputs side by side.
-  const tripRange = card.getByRole('group', { name: 'Trip start – Trip end' });
-  await expect(tripRange).toBeVisible();
-  await expect(card.getByLabel('Trip start', { exact: true })).toHaveAttribute('type', 'date');
-  await expect(card.getByLabel('Trip end', { exact: true })).toHaveAttribute('type', 'date');
+  const periodRange = card.getByRole('group', { name: 'Period start – Period end' });
+  await expect(periodRange).toBeVisible();
+  await expect(card.getByLabel('Period start', { exact: true })).toHaveAttribute('type', 'date');
+  await expect(card.getByLabel('Period end', { exact: true })).toHaveAttribute('type', 'date');
 
   // The pair a sibling depends on (`win_note.visibleWhen` names `win_end`) does NOT merge:
   // there is no combined range group, and the two ends draw as separate date fields so the

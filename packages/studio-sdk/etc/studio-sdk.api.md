@@ -2748,6 +2748,9 @@ export interface SchemaLintResult {
 }
 
 // @public
+export function schemaWithRangeFloors(schema: JsonSchema, value: unknown): JsonSchema;
+
+// @public
 export function schemaWithSendOptions(schema: JsonSchema, options: FormChoiceLists): JsonSchema;
 
 // @public (undocumented)

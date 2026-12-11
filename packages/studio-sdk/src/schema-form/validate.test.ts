@@ -282,6 +282,22 @@ describe('validateAgainstSchema — date constraints', () => {
     // in-range (10..13 inclusive = 4 days)
     expect(validateAgainstSchema(schema, { start: '2026-01-10', end: '2026-01-13' })).toEqual({});
   });
+
+  it('judges a range only while its start field is shown', () => {
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['one', 'two'] },
+        start: { type: 'string', format: 'date', visibleWhen: { field: 'kind', equals: 'one' } },
+        end: { type: 'string', format: 'date', rangeStart: 'start' },
+      },
+    };
+    const values = { start: '2026-12-12', end: '2026-12-10' };
+    expect(validateAgainstSchema(schema, { ...values, kind: 'two' })).toEqual({});
+    expect(validateAgainstSchema(schema, { ...values, kind: 'one' }).end).toMatch(
+      /on or after the start date/,
+    );
+  });
 });
 
 describe('validateAgainstSchema — multi-select', () => {
