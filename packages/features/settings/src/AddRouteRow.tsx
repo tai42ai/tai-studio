@@ -17,10 +17,13 @@ const inlineFormStyle: CSSProperties = {
 export function AddRouteRow({
   scopeId,
   disabled,
+  onSubmitStart,
   onAdd,
 }: {
   readonly scopeId: string;
   readonly disabled: boolean;
+  /** A submit began, before the row's own checks. */
+  readonly onSubmitStart: () => void;
   readonly onAdd: (body: AddUrlToScopeBody) => void;
 }): ReactNode {
   const [url, setUrl] = useState('');
@@ -29,6 +32,7 @@ export function AddRouteRow({
   const [error, setError] = useState<string | null>(null);
 
   const submit = (): void => {
+    onSubmitStart();
     const trimmed = url.trim();
     if (!trimmed.startsWith('/')) {
       setError('A route path must start with "/".');

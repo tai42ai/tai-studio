@@ -76,7 +76,13 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
               pending={rec.saveMutation.isPending}
               error={rec.saveMutation.error}
               onCancel={() => {
+                // A closed editor keeps no verdict of its last save.
+                rec.saveMutation.reset();
                 rec.setEditor({ mode: 'closed' });
+              }}
+              onSubmitStart={() => {
+                // A submit starts with no verdict of an earlier save.
+                rec.saveMutation.reset();
               }}
               onSave={(data) => {
                 rec.saveMutation.mutate(data);

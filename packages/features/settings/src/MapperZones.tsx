@@ -101,6 +101,8 @@ export interface MapperZonesProps {
   readonly interactive: boolean;
   readonly readOnly: boolean;
   readonly onAssign: (body: AddUrlToScopeBody) => void;
+  /** An add-route submit began, before the row's own checks. */
+  readonly onSubmitStart: () => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
   readonly onDeleteScope: (scopeId: string, itemCount: number) => void;
   readonly onDiscardPending: (scopeId: string) => void;
@@ -114,6 +116,7 @@ function RealScopeZone({
   interactive,
   readOnly,
   onAssign,
+  onSubmitStart,
   onRemoveScopeChip,
   onDeleteScope,
 }: {
@@ -121,7 +124,13 @@ function RealScopeZone({
   readonly chips: MapperChips;
 } & Pick<
   MapperZonesProps,
-  'mounts' | 'interactive' | 'readOnly' | 'onAssign' | 'onRemoveScopeChip' | 'onDeleteScope'
+  | 'mounts'
+  | 'interactive'
+  | 'readOnly'
+  | 'onAssign'
+  | 'onSubmitStart'
+  | 'onRemoveScopeChip'
+  | 'onDeleteScope'
 >): ReactNode {
   const urls = scopeUrls(chips.groups, scopeId, chips.publicSet);
   const zoneChips = urls.map((url) => chipFor(url, { kind: 'scope', scopeId }, mounts));
@@ -152,7 +161,14 @@ function RealScopeZone({
         )
       }
       footer={
-        readOnly ? null : <AddRouteRow scopeId={scopeId} disabled={!interactive} onAdd={onAssign} />
+        readOnly ? null : (
+          <AddRouteRow
+            scopeId={scopeId}
+            disabled={!interactive}
+            onSubmitStart={onSubmitStart}
+            onAdd={onAssign}
+          />
+        )
       }
     />
   );
@@ -163,12 +179,13 @@ function PendingScopeZone({
   interactive,
   readOnly,
   onAssign,
+  onSubmitStart,
   onDiscardPending,
 }: {
   readonly scopeId: string;
 } & Pick<
   MapperZonesProps,
-  'interactive' | 'readOnly' | 'onAssign' | 'onDiscardPending'
+  'interactive' | 'readOnly' | 'onAssign' | 'onSubmitStart' | 'onDiscardPending'
 >): ReactNode {
   return (
     <ScopeZone
@@ -193,7 +210,14 @@ function PendingScopeZone({
         )
       }
       footer={
-        readOnly ? null : <AddRouteRow scopeId={scopeId} disabled={!interactive} onAdd={onAssign} />
+        readOnly ? null : (
+          <AddRouteRow
+            scopeId={scopeId}
+            disabled={!interactive}
+            onSubmitStart={onSubmitStart}
+            onAdd={onAssign}
+          />
+        )
       }
     />
   );
@@ -219,6 +243,7 @@ export function MapperZones(props: MapperZonesProps): ReactNode {
           interactive={interactive}
           readOnly={readOnly}
           onAssign={props.onAssign}
+          onSubmitStart={props.onSubmitStart}
           onRemoveScopeChip={props.onRemoveScopeChip}
           onDeleteScope={props.onDeleteScope}
         />
@@ -233,6 +258,7 @@ export function MapperZones(props: MapperZonesProps): ReactNode {
             interactive={interactive}
             readOnly={readOnly}
             onAssign={props.onAssign}
+            onSubmitStart={props.onSubmitStart}
             onDiscardPending={props.onDiscardPending}
           />
         ))}

@@ -74,6 +74,7 @@ function useMapperActions(setters: {
 }): {
   readonly anyPending: boolean;
   readonly mutationError: Error | null;
+  readonly clearVerdict: () => void;
   readonly assign: (body: AddUrlToScopeBody) => void;
   readonly onDragEnd: (event: DragEndEvent) => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
@@ -96,9 +97,16 @@ function useMapperActions(setters: {
     },
   });
 
+  /** An act that writes the strip starts with no verdict of an earlier act. */
+  const clearVerdict = (): void => {
+    assignMutation.reset();
+    removeUrlMutation.reset();
+  };
+
   const onDragEnd = (event: DragEndEvent): void => {
     dispatchDrop(dropFromDragEvent(event), {
       assign: (body) => {
+        clearVerdict();
         assignMutation.mutate(body);
       },
       pin: (url, pattern) => {
@@ -110,7 +118,10 @@ function useMapperActions(setters: {
   const onRemoveScopeChip = (data: ChipData, isLastUrl: boolean): void => {
     if (data.origin.kind !== 'scope') return;
     if (isLastUrl) setters.onLastUrl({ scopeId: data.origin.scopeId, url: data.url });
-    else removeUrlMutation.mutate(data.url);
+    else {
+      clearVerdict();
+      removeUrlMutation.mutate(data.url);
+    }
   };
 
   const anyPending = assignMutation.isPending || removeUrlMutation.isPending;
@@ -119,7 +130,7 @@ function useMapperActions(setters: {
     assignMutation.mutate(body);
   };
 
-  return { anyPending, mutationError, assign, onDragEnd, onRemoveScopeChip };
+  return { anyPending, mutationError, clearVerdict, assign, onDragEnd, onRemoveScopeChip };
 }
 
 export function ScopesMapper({
@@ -245,6 +256,7 @@ export function ScopesMapper({
             interactive={interactive}
             readOnly={readOnly}
             onAssign={actions.assign}
+            onSubmitStart={actions.clearVerdict}
             onRemoveScopeChip={actions.onRemoveScopeChip}
             onDeleteScope={(scopeId, itemCount) => {
               setDeleteTarget({ scopeId, itemCount });

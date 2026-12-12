@@ -67,6 +67,10 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
     cancelMutation.reset();
     setPendingCancel(interaction);
   };
+  const beginSubmit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
+  };
   const submit = (interaction: StreamInteraction, answer: unknown): void => {
     mutation.mutate({ id: interaction.interaction_id, answer });
   };
@@ -90,6 +94,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
         interactions={inbox.interactions}
         submittingId={submittingId}
         onSubmit={submit}
+        onSubmitStart={beginSubmit}
         onCancel={requestCancel}
         hasNextPage={inbox.hasNextPage}
         loadMoreFailed={inbox.loadMoreFailed}

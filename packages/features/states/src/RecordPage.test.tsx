@@ -439,6 +439,53 @@ describe('RecordPage', () => {
     expect(putStateRecord).not.toHaveBeenCalled();
   });
 
+  it('after a refused save, a malformed JSON save shows the JSON error, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'tone must be a string';
+    const putStateRecord = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    renderWithProviders(
+      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      { client: client({ putStateRecord }) },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const textarea = await screen.findByLabelText('Document (JSON)');
+    await user.clear(textarea);
+    await user.type(textarea, '{{"tone":1}');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(textarea);
+    await user.type(textarea, 'not json');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/Invalid JSON/)).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(putStateRecord).toHaveBeenCalledOnce();
+  });
+
+  it('after a refused save, Cancel then Edit opens the editor with the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'tone must be a string';
+    const putStateRecord = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    renderWithProviders(
+      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      { client: client({ putStateRecord }) },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const textarea = await screen.findByLabelText('Document (JSON)');
+    await user.clear(textarea);
+    await user.type(textarea, '{{"tone":1}');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
+    expect(await screen.findByLabelText('Document (JSON)')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(putStateRecord).toHaveBeenCalledOnce();
+  });
+
   it('a refused fold renders in the confirm', async () => {
     const user = userEvent.setup({ delay: null });
     renderWithProviders(

@@ -392,6 +392,25 @@ describe('ScopesMapper add-route row', () => {
     expect(await screen.findByText('scope_id must be a string')).toBeInTheDocument();
   });
 
+  it('after a refused add, an add the row blocks shows the slash error, and the refusal nowhere', async () => {
+    const user = userEvent.setup();
+    const refusal = 'scope_id must be a string';
+    const addUrlToScope = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    renderMapper({ addUrlToScope });
+    await screen.findByText('/a');
+
+    await user.type(screen.getByLabelText('Add route to s1'), '/x');
+    await user.click(within(zoneEl('zone-scope-s1')).getByRole('button', { name: 'Add route' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Add route to s1'), 'noslash');
+    await user.click(within(zoneEl('zone-scope-s1')).getByRole('button', { name: 'Add route' }));
+
+    expect(await screen.findByText(/must start with/)).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(addUrlToScope).toHaveBeenCalledOnce();
+  });
+
   it('invalidates the three source keys on a successful map', async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
@@ -446,6 +465,43 @@ describe('ScopesMapper remove/delete', () => {
     await waitFor(() => {
       const invalidated = spy.mock.calls.map((call) => call[0]?.queryKey);
       expect(invalidated).toContainEqual(tokensPayloadKey);
+    });
+  });
+
+  it('after a refused add, a successful remove leaves the refusal nowhere', async () => {
+    const user = userEvent.setup();
+    const refusal = 'scope_id must be a string';
+    const addUrlToScope = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    const removeUrlFromScope = vi.fn().mockResolvedValue({ url: '/a' });
+    renderWithProviders(
+      <ScopesMapper scopes={{ '/a': 's1', '/b': 's1' }} readOnly={false} publicId="public" />,
+      {
+        client: mapperStub({
+          addUrlToScope,
+          removeUrlFromScope,
+          listAuthRoutes: vi.fn(() =>
+            Promise.resolve(
+              routes(
+                { path: '/a', methods: ['GET'], mapped: 's1' },
+                { path: '/b', methods: ['GET'], mapped: 's1' },
+              ),
+            ),
+          ),
+        }),
+      },
+    );
+    await screen.findByText('/a');
+
+    await user.type(screen.getByLabelText('Add route to s1'), '/x');
+    await user.click(within(zoneEl('zone-scope-s1')).getByRole('button', { name: 'Add route' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove URL /a' }));
+    await waitFor(() => {
+      expect(removeUrlFromScope).toHaveBeenCalledWith({ url: '/a' });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(refusal)).not.toBeInTheDocument();
     });
   });
 

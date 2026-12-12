@@ -36,11 +36,13 @@ export function InteractionGroupSection({
   group,
   submittingId,
   onSubmit,
+  onSubmitStart,
   onCancel,
 }: {
   readonly group: InteractionGroup;
   readonly submittingId: string | undefined;
   readonly onSubmit: (interaction: StreamInteraction, answer: unknown) => void;
+  readonly onSubmitStart: () => void;
   readonly onCancel: (interaction: StreamInteraction) => void;
 }): ReactNode {
   const [open, setOpen] = useState(true);
@@ -74,6 +76,7 @@ export function InteractionGroupSection({
                 onSubmit={(answer) => {
                   onSubmit(interaction, answer);
                 }}
+                onSubmitStart={onSubmitStart}
                 onCancel={() => {
                   onCancel(interaction);
                 }}

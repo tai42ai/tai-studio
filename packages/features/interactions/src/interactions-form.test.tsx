@@ -1,4 +1,4 @@
-import { ApiError } from '@tai42/api-client';
+import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -551,6 +551,40 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
     expect(await screen.findByText('"seats" is required')).toBeInTheDocument();
     expect(screen.queryByText('must not be null')).not.toBeInTheDocument();
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('after a refused answer, a submit with a required field blank shows the field error, and the refusal nowhere', async () => {
+    const user = userEvent.setup();
+    const refusal = 'This question was already answered elsewhere.';
+    const answer = vi.fn().mockRejectedValue(new ApiConflictError('duplicate answer'));
+    const { channel } = renderInbox(answer);
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({
+        interaction_id: 'q-refused-then-blocked',
+        format: 'form',
+        prompt: 'How many seats?',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: { seats: { type: 'integer' } },
+            required: ['seats'],
+          },
+        },
+      }),
+    );
+
+    await user.type(await screen.findByLabelText('seats'), '4');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('seats'));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(await screen.findByText('"seats" is required')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
   });
 
   it('clears an optional field a reaction nulls: the answer carries no key for it', async () => {

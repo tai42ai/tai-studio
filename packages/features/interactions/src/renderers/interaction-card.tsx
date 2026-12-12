@@ -13,10 +13,9 @@ import { Badge, Button, Card } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { MediaGallery } from '../media';
-import type { AnswerRendererProps } from './answer-schema';
 import { ConfirmAnswer } from './confirm-answer';
 import { ExternalLinkCard } from './external-link-card';
-import { FormAnswer } from './form-answer';
+import { FormAnswer, type FormAnswerProps } from './form-answer';
 import { MalformedPayload } from './malformed-payload';
 import {
   answeredStyle,
@@ -94,11 +93,14 @@ function Attribution({ interaction }: { readonly interaction: StreamInteraction 
 export function InteractionCard({
   interaction,
   onSubmit,
+  onSubmitStart,
   onCancel,
   disabled,
 }: {
   readonly interaction: StreamInteraction;
   readonly onSubmit: (answer: unknown) => void;
+  /** A submit began on this card, before the answer's own checks. */
+  readonly onSubmitStart: () => void;
   /** Open the page's withdraw-confirm for this pending question. Omitted → no action. */
   readonly onCancel?: () => void;
   readonly disabled: boolean;
@@ -134,7 +136,12 @@ export function InteractionCard({
           </div>
         ) : (
           <>
-            <FormatBody interaction={interaction} onSubmit={onSubmit} disabled={disabled} />
+            <FormatBody
+              interaction={interaction}
+              onSubmit={onSubmit}
+              onSubmitStart={onSubmitStart}
+              disabled={disabled}
+            />
             {onCancel !== undefined ? (
               <div style={cancelRowStyle}>
                 <Button
@@ -156,7 +163,12 @@ export function InteractionCard({
 }
 
 /** Dispatch a pending interaction to its per-format renderer. */
-function FormatBody({ interaction, onSubmit, disabled }: AnswerRendererProps): ReactNode {
+function FormatBody({
+  interaction,
+  onSubmit,
+  onSubmitStart,
+  disabled,
+}: FormAnswerProps): ReactNode {
   switch (interaction.answer_format) {
     case 'text':
       return <TextAnswer interaction={interaction} onSubmit={onSubmit} disabled={disabled} />;
@@ -165,7 +177,14 @@ function FormatBody({ interaction, onSubmit, disabled }: AnswerRendererProps): R
     case 'select':
       return <SelectAnswer interaction={interaction} onSubmit={onSubmit} disabled={disabled} />;
     case 'form':
-      return <FormAnswer interaction={interaction} onSubmit={onSubmit} disabled={disabled} />;
+      return (
+        <FormAnswer
+          interaction={interaction}
+          onSubmit={onSubmit}
+          onSubmitStart={onSubmitStart}
+          disabled={disabled}
+        />
+      );
     case 'external':
       // A server-verified external question is resolved by a signed callback, not
       // the human — render a non-actionable pending status, never the clickable

@@ -107,7 +107,17 @@ function parseFormPayload(payload: Record<string, unknown>): ParsedForm {
   };
 }
 
-export function FormAnswer({ interaction, onSubmit, disabled }: AnswerRendererProps): ReactNode {
+export interface FormAnswerProps extends AnswerRendererProps {
+  /** A submit began, before the form's own checks. */
+  readonly onSubmitStart: () => void;
+}
+
+export function FormAnswer({
+  interaction,
+  onSubmit,
+  onSubmitStart,
+  disabled,
+}: FormAnswerProps): ReactNode {
   const parsed = parseFormPayload(interaction.format_payload);
   if ('malformed' in parsed) return <MalformedPayload message={parsed.malformed} />;
   // The form's caller words off the one `wording` catalogue: `back` labels the stepped
@@ -129,6 +139,7 @@ export function FormAnswer({ interaction, onSubmit, disabled }: AnswerRendererPr
       stepProgressLabel={nonBlankString(form?.step_progress)}
       fieldWording={formFieldWording(form?.fields)}
       onSubmit={onSubmit}
+      onSubmitStart={onSubmitStart}
       disabled={disabled}
     />
   );
@@ -158,6 +169,7 @@ interface SchemaFormAnswerProps {
   /** Per-field words (`wording.form.fields`): the SDK's field words and the readback's. */
   readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
   readonly onSubmit: (answer: unknown) => void;
+  readonly onSubmitStart: () => void;
   readonly disabled: boolean;
 }
 
@@ -174,6 +186,7 @@ function SchemaFormAnswer({
   stepProgressLabel,
   fieldWording,
   onSubmit,
+  onSubmitStart,
   disabled,
 }: SchemaFormAnswerProps): ReactNode {
   // The reaction door is chosen by the serving page: a host-provided same-origin
@@ -244,6 +257,7 @@ function SchemaFormAnswer({
   };
 
   const submit = async (): Promise<void> => {
+    onSubmitStart();
     if (!validateWhole(value, effectiveSchema)) return;
     if (!reactions.submitted) {
       onSubmit(value);

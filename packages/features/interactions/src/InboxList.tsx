@@ -32,6 +32,7 @@ export function InboxList({
   interactions,
   submittingId,
   onSubmit,
+  onSubmitStart,
   onCancel,
   hasNextPage,
   loadMoreFailed,
@@ -41,6 +42,7 @@ export function InboxList({
   readonly interactions: readonly StreamInteraction[];
   readonly submittingId: string | undefined;
   readonly onSubmit: (interaction: StreamInteraction, answer: unknown) => void;
+  readonly onSubmitStart: () => void;
   readonly onCancel: (interaction: StreamInteraction) => void;
   readonly hasNextPage: boolean;
   readonly loadMoreFailed: boolean;
@@ -63,6 +65,7 @@ export function InboxList({
               onSubmit={(answer) => {
                 onSubmit(first, answer);
               }}
+              onSubmitStart={onSubmitStart}
               onCancel={() => {
                 onCancel(first);
               }}
@@ -75,6 +78,7 @@ export function InboxList({
             group={group}
             submittingId={submittingId}
             onSubmit={onSubmit}
+            onSubmitStart={onSubmitStart}
             onCancel={onCancel}
           />
         );

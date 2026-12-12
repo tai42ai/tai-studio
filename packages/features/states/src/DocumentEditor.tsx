@@ -31,6 +31,8 @@ export interface DocumentEditorProps {
   readonly pending: boolean;
   readonly error: unknown;
   readonly onCancel: () => void;
+  /** A submit began, before the editor's own checks. */
+  readonly onSubmitStart: () => void;
   readonly onSave: (data: Record<string, unknown>) => void;
 }
 
@@ -40,6 +42,7 @@ export function DocumentEditor({
   pending,
   error,
   onCancel,
+  onSubmitStart,
   onSave,
 }: DocumentEditorProps): ReactNode {
   const representable = isRepresentable(schema);
@@ -59,6 +62,7 @@ export function DocumentEditor({
   const formInvalid = representable && Object.keys(formErrors).length > 0;
 
   const onSubmit = (): void => {
+    onSubmitStart();
     if (representable) {
       if (formInvalid) return;
       onSave((formValue ?? {}) as Record<string, unknown>);
