@@ -71,21 +71,15 @@ describe('replacedSharedOf — the listed shared connection a share replaces', (
   });
 
   it('is the shared connection listed for the same one connector', () => {
-    expect(replacedSharedOf(connector(), 'acme_files', [shared], 'mine')).toBe(shared);
+    expect(replacedSharedOf(connector(), [shared], 'mine')).toBe(shared);
   });
 
   it('is none for a many connector', () => {
-    expect(
-      replacedSharedOf(connector({ cardinality: 'many' }), 'acme_files', [shared], 'mine'),
-    ).toBeNull();
+    expect(replacedSharedOf(connector({ cardinality: 'many' }), [shared], 'mine')).toBeNull();
   });
 
   it('is none where the shared one listed is the one being shared', () => {
-    expect(replacedSharedOf(connector(), 'acme_files', [shared], 'theirs')).toBeNull();
-  });
-
-  it('is none where the connector is not installed', () => {
-    expect(replacedSharedOf(undefined, 'acme_files', [shared], 'mine')).toBeNull();
+    expect(replacedSharedOf(connector(), [shared], 'theirs')).toBeNull();
   });
 });
 

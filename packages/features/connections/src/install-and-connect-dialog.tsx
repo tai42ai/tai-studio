@@ -148,7 +148,7 @@ export function InstallAndConnectDialog({
       body = (
         <WhoStep
           connector={step.connector}
-          replaced={replacedSharedOf(step.connector, step.connector.id, shared, null)}
+          replaced={replacedSharedOf(step.connector, shared, null)}
           onContinue={(who) => {
             setStep({ kind: 'connect', connector: step.connector, who });
           }}

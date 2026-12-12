@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 
 import type { OAuthNotice } from './oauth';
 import type { ScreenDialog } from './screen-dialog';
-import { connectSubjectOf, partitionConnections } from './services';
+import { carriageOf, connectSubjectOf, partitionConnections } from './services';
 import type { ConnectionsReads } from './use-connections-reads';
 
 /** The connect dialog the screen opens. */
@@ -56,11 +56,10 @@ export function useConnectPage({
   const [page, setPage] = useState({ connector: pageConnector, opened: false });
   if (page.connector !== pageConnector) setPage({ connector: pageConnector, opened: false });
 
-  const connectors = reads.connectors.status === 'ready' ? reads.connectors.data : null;
+  const carriage = pageConnector === null ? null : carriageOf(reads.connectors)(pageConnector);
   const connectorsSettled = reads.connectors.status !== 'loading';
   const connectionsSettled = reads.connections.status !== 'loading';
-  const connector =
-    pageConnector === null ? undefined : connectors?.find((c) => c.id === pageConnector);
+  const connector = carriage?.status === 'carried' ? carriage.connector : undefined;
   const dialogAwaited =
     pageConnector !== null && !page.opened && !(connectorsSettled && connector === undefined);
   useEffect(() => {
@@ -88,9 +87,6 @@ export function useConnectPage({
     openDialog,
   ]);
 
-  const notInstalled =
-    pageConnector !== null && connectors !== null && connector === undefined && !resuming
-      ? pageConnector
-      : null;
+  const notInstalled = carriage?.status === 'uncarried' && !resuming ? pageConnector : null;
   return { dialogAwaited, notInstalled };
 }

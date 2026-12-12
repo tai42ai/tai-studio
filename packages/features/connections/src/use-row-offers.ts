@@ -69,12 +69,7 @@ function shareAct(
     id: 'share',
     label: 'Share with everyone',
     onSelect: () => {
-      const replaced = replacedSharedOf(
-        connector,
-        connection.connector_id,
-        shared,
-        connection.connection_id,
-      );
+      const replaced = replacedSharedOf(connector, shared, connection.connection_id);
       if (replaced === null) acts.share.mutate(connection.connection_id);
       else openDialog({ kind: 'replace', connection, replaced });
     },

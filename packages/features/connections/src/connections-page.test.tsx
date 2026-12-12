@@ -528,6 +528,21 @@ describe('the connect page', () => {
   });
 
   it.each([
+    ['loading', () => vi.fn(() => new Promise<never>(() => undefined))],
+    ['failed', () => vi.fn().mockRejectedValue(new ApiError('services down', 500))],
+  ] as const)(
+    'says nothing of its connector while the Services read is %s, and opens no dialog',
+    async (_state, listConnectors) => {
+      renderPage({ listConnectors: listConnectors() }, { search: { connect: 'acme_files' } });
+      expect(await screen.findByText(YOURS_EMPTY)).toBeInTheDocument();
+      expect(
+        screen.queryByText('No installed service carries the connector acme_files.'),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
     ['fails', { kind: 'failed', reason: 'denied' }, 'Sign-in failed', 'denied'],
     [
       'is cancelled',

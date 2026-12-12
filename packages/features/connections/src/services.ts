@@ -57,16 +57,15 @@ export function connectSubjectOf(
  * or `null` where the share replaces none the screen lists.
  */
 export function replacedSharedOf(
-  connector: ConnectorView | undefined,
-  connectorId: string,
+  connector: ConnectorView,
   shared: readonly ConnectionView[],
   sharingId: string | null,
 ): ConnectionView | null {
-  if (connector?.cardinality !== 'one') return null;
+  if (connector.cardinality !== 'one') return null;
   return (
     shared.find(
       (connection) =>
-        connection.connector_id === connectorId && connection.connection_id !== sharingId,
+        connection.connector_id === connector.id && connection.connection_id !== sharingId,
     ) ?? null
   );
 }
