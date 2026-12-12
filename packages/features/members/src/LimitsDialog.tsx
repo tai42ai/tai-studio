@@ -17,7 +17,6 @@ import {
   NumberInput,
   Select,
   Skeleton,
-  Spinner,
   useApi,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -247,9 +246,8 @@ function LimitsForm({
         <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" disabled={save.isPending}>
-          {save.isPending ? <Spinner label="Saving" /> : null}
-          {save.isPending ? 'Saving…' : 'Save'}
+        <Button type="submit" variant="primary" pending={save.isPending} pendingLabel="Saving">
+          Save
         </Button>
       </div>
     </form>

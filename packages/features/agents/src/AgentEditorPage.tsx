@@ -168,7 +168,7 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   } else if (defaults.isLoadingError) {
     body = (
       <ErrorState
-        message={`The agent defaults could not be read: ${errorMessage(defaults.error)}`}
+        message={`The agent defaults could not be loaded: ${errorMessage(defaults.error)}`}
         onRetry={() => void defaults.refetch()}
       />
     );

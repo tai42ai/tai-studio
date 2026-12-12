@@ -30,7 +30,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../errors';
 import { Dialog } from './dialog';
 import { Field } from './field';
-import { Button, Card, ErrorState, Spinner } from './primitives';
+import { Button, Card, ErrorState } from './primitives';
 import { ScrollRegion } from './scroll-region';
 import { Table, TBody, TH, THead, TR } from './table';
 import { TagsInput } from './tags';
@@ -156,8 +156,7 @@ function EditTagsDialog({
         >
           Cancel
         </Button>
-        <Button variant="primary" onClick={submit} disabled={pending}>
-          {pending ? <Spinner label="Saving tags" /> : null}
+        <Button variant="primary" onClick={submit} pending={pending} pendingLabel="Saving tags">
           Save tags
         </Button>
       </div>

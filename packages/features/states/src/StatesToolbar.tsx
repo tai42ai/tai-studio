@@ -37,8 +37,12 @@ export function StatesToolbar({
           {refreshing ? <Spinner label="Refreshing" /> : null}
           Refresh
         </Button>
-        <Button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>
-          {uploading ? <Spinner label="Uploading" /> : null}
+        <Button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          pending={uploading}
+          pendingLabel="Uploading"
+        >
           Upload
         </Button>
         <input

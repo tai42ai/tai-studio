@@ -14,7 +14,6 @@ import {
   ExecutionKeyPicker,
   Field,
   RadioGroup,
-  Spinner,
   Textarea,
   TextInput,
 } from '@tai42/studio-sdk';
@@ -127,9 +126,10 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
         <Button
           type="submit"
           variant="primary"
-          disabled={form.mutation.isPending || form.unsatisfiable}
+          disabled={form.unsatisfiable}
+          pending={form.mutation.isPending}
+          pendingLabel="Creating"
         >
-          {form.mutation.isPending ? <Spinner label="Creating" /> : null}
           Create link
         </Button>
       </div>

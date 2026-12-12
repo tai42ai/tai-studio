@@ -78,11 +78,13 @@ describe('ShareDialog', () => {
     expect(onUnshare).toHaveBeenCalledTimes(1);
   });
 
-  it('a session that cannot list people types each id, with the note saying why', async () => {
+  it('a caller the principals list refuses types each id, with the line saying why', async () => {
     const user = userEvent.setup();
     const { onShare, dialog } = renderShare({ principals: stubQuery(forbiddenRead) });
     await user.click(within(dialog).getByRole('radio', { name: 'Named people' }));
-    expect(within(dialog).getByText(/cannot list people/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Only an administrator can list people. Type each person's id."),
+    ).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'Person id' }), 'u-carol{Enter}');
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
     expect(onShare).toHaveBeenCalledWith(['u-carol']);
@@ -143,30 +145,26 @@ describe('ShareDialog', () => {
     ).toBeInTheDocument();
   });
 
-  it('a share in flight holds both writes and reads "Sharing" on Share alone', () => {
+  it('a share in flight holds both writes and reads "Sharing…" on Share alone', () => {
     const { dialog } = renderShare({
       sharedWith: '*',
       shareWrite: { isPending: true, failure: null },
     });
-    const share = within(dialog).getByRole('button', { name: /Share$/ });
-    const unshare = within(dialog).getByRole('button', { name: /Unshare$/ });
+    const share = within(dialog).getByRole('button', { name: 'Sharing…' });
+    const unshare = within(dialog).getByRole('button', { name: 'Unshare' });
     expect(share).toBeDisabled();
     expect(unshare).toBeDisabled();
-    expect(within(share).getByRole('status', { name: 'Sharing' })).toBeInTheDocument();
-    expect(within(unshare).queryByRole('status')).toBeNull();
   });
 
-  it('an unshare in flight holds both writes and reads "Unsharing" on Unshare alone', () => {
+  it('an unshare in flight holds both writes and reads "Unsharing…" on Unshare alone', () => {
     const { dialog } = renderShare({
       sharedWith: '*',
       unshareWrite: { isPending: true, failure: null },
     });
-    const share = within(dialog).getByRole('button', { name: /Share$/ });
-    const unshare = within(dialog).getByRole('button', { name: /Unshare$/ });
+    const share = within(dialog).getByRole('button', { name: 'Share' });
+    const unshare = within(dialog).getByRole('button', { name: 'Unsharing…' });
     expect(share).toBeDisabled();
     expect(unshare).toBeDisabled();
-    expect(within(unshare).getByRole('status', { name: 'Unsharing' })).toBeInTheDocument();
-    expect(within(share).queryByRole('status')).toBeNull();
   });
 
   it('names a failed unshare "Unshare <name>"', () => {

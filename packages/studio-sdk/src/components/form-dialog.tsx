@@ -15,13 +15,13 @@
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 
 import { Dialog, type DialogProps } from './dialog';
-import { Button, Spinner } from './primitives';
+import { Button } from './primitives';
 import { WriteFailure } from './write-failure';
 
 export interface DialogFormProps {
   /** The submit button's resting label (e.g. `Create scope`). */
   readonly submitLabel: string;
-  /** The Spinner's accessible label while the action runs (e.g. `Creating`). */
+  /** The submit button's label while the action runs, shown with an ellipsis (e.g. `Creating`). */
   readonly pendingLabel: string;
   /**
    * The action the form performs. A returned promise is awaited: the form
@@ -131,8 +131,13 @@ export function DialogForm({
         <Button type="button" onClick={onClose}>
           {cancelLabel}
         </Button>
-        <Button type="submit" variant={submitVariant} disabled={isPending || submitDisabled}>
-          {isPending ? <Spinner label={pendingLabel} /> : null}
+        <Button
+          type="submit"
+          variant={submitVariant}
+          disabled={submitDisabled}
+          pending={isPending}
+          pendingLabel={pendingLabel}
+        >
           {submitLabel}
         </Button>
       </div>

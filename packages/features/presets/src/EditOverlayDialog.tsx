@@ -21,7 +21,6 @@ import {
   type OverlayDetails,
   OverlayDetailsFields,
   overlayDetailsPatch,
-  Spinner,
   toolMetaKey,
   useApi,
   useCreateFolder,
@@ -116,8 +115,12 @@ export function EditOverlayDialog({
             <Button type="button" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {save.isPending ? <Spinner label="Saving details" /> : null}
+            <Button
+              type="submit"
+              variant="primary"
+              pending={save.isPending}
+              pendingLabel="Saving details"
+            >
               Save details
             </Button>
           </div>

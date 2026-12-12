@@ -4,14 +4,13 @@
  * key, and hands the raw `sk-…` string back to the caller exactly once before
  * clearing the form and mutation state.
  */
-import type { ApiClient, MeProjection, PrincipalRef } from '@tai42/api-client';
+import type { MeProjection, PrincipalRef } from '@tai42/api-client';
 import {
   Button,
   Dialog,
   errorMessage,
   ErrorState,
   isFullProjection,
-  Spinner,
   useApi,
   useCapabilities,
 } from '@tai42/studio-sdk';
@@ -27,8 +26,8 @@ import {
   formStyle,
   ownerLineStyle,
 } from './api-keys-styles';
-import { keyFormError, keyScopes } from './key-form-rules';
-import { KEY_USER_ID_LABEL, KeyFormFields } from './KeyFormFields';
+import { type CreateKeyBody, createKeyRequest } from './create-key-request';
+import { KeyFormFields } from './KeyFormFields';
 import { KeyOwnerPicker } from './KeyOwnerPicker';
 import { tokensPayloadKey } from './keys';
 import type { PolicyFields } from './policy-data';
@@ -124,7 +123,7 @@ export function CreateKeyDialog({
   };
 
   const mutation = useMutation({
-    mutationFn: (body: Parameters<ApiClient['createApiKey']>[0]) => api.createApiKey(body),
+    mutationFn: (body: CreateKeyBody) => api.createApiKey(body),
     onSuccess: (apiKey) => {
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
       onMinted(apiKey, owner);
@@ -145,36 +144,23 @@ export function CreateKeyDialog({
     // A submit starts with no verdict of an earlier save.
     mutation.reset();
     setFormError(null);
-    if (userId.trim().length === 0) {
-      setFormError(`${KEY_USER_ID_LABEL} is required.`);
-      return;
-    }
-    // An admin names the owning principal (self by default); a non-admin sends none
-    // and the server forces self-ownership. A cleared admin picker blocks the mint.
-    if (isAdmin && owner === null) {
-      setFormError('Choose the principal that owns this key.');
-      return;
-    }
-    const scopes = keyScopes(fullAccess, selected);
-    const refusal = keyFormError({
+    const request = createKeyRequest({
+      userId,
       description,
-      scopes,
-      condition: policyFields.condition,
-      fullAccessOffered: fullAccessAvailable,
+      fullAccess,
+      selected,
+      policyFields,
+      isAdmin,
+      owner,
+      fullAccessAvailable,
     });
-    if (refusal !== null) {
-      setFormError(refusal);
+    if ('refusal' in request) {
+      setFormError(request.refusal);
       return;
     }
     // A failed condition Test does NOT block save — the server re-validates at
     // enforcement; a non-blocking warning next to Save is the only signal.
-    mutation.mutate({
-      user_id: userId,
-      description,
-      scopes,
-      ...(isAdmin && owner !== null ? { owner_user_id: owner.user_id } : {}),
-      ...policyFields,
-    });
+    mutation.mutate(request.body);
   };
 
   return (
@@ -234,8 +220,13 @@ export function CreateKeyDialog({
         >
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={mutation.isPending} onClick={submit}>
-          {mutation.isPending ? <Spinner label="Creating" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={submit}
+          pending={mutation.isPending}
+          pendingLabel="Creating"
+        >
           Create
         </Button>
       </div>

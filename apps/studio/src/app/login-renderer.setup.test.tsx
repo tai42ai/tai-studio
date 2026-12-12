@@ -140,6 +140,49 @@ describe('login renderer setup mode', () => {
     expect(body).toEqual({ setup_token: 'tok', owner_display_name: 'Owner' });
   });
 
+  it('setup in flight reads "Creating…" on its disabled submit button', async () => {
+    const user = userEvent.setup();
+    let answer: (() => void) | undefined;
+    server.use(
+      methods({ needs_setup: true, claim_fragment_key: 'claim', setup_login: null, methods: [] }),
+      http.post(
+        '*/api/setup',
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(
+                HttpResponse.json({
+                  data: {
+                    owner_user_id: 'u',
+                    key_user_id: 'k',
+                    api_key: 'sk-in-flight',
+                    key_fingerprint: 'fp',
+                    login_attached: false,
+                  },
+                }),
+              );
+            };
+          }),
+      ),
+      okPlugins,
+    );
+    renderStudio({ initialPath: '/login' });
+
+    await user.type(await screen.findByLabelText('Setup token', { selector: 'input' }), 'tok');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(await screen.findByLabelText('Display name'), 'Owner');
+    await user.click(screen.getByRole('button', { name: 'Create owner and key' }));
+
+    const submit = await screen.findByRole('button', { name: 'Creating…' });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveTextContent(/^Creating…$/);
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+    answer?.();
+    expect(await screen.findByText('sk-in-flight')).toBeInTheDocument();
+  });
+
   it('setup invite option carries kind invite and shows the invite link', async () => {
     const user = userEvent.setup();
     let body: unknown;

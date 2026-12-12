@@ -22,7 +22,6 @@ import {
   Dialog,
   errorMessage,
   ErrorState,
-  Spinner,
   StateBindingSection,
   SubjectSection,
   useApi,
@@ -208,8 +207,12 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={handleSubmit} disabled={add.isPending}>
-            {add.isPending ? <Spinner label="Creating schedule" /> : null}
+          <Button
+            variant="primary"
+            onClick={handleSubmit}
+            pending={add.isPending}
+            pendingLabel="Creating schedule"
+          >
             Create schedule
           </Button>
         </div>

@@ -395,7 +395,7 @@ describe('AddScheduleDialog — required-field guards', () => {
 });
 
 describe('AddScheduleDialog — mutation states', () => {
-  it('disables the submit and shows a spinner while the mutation is in flight', async () => {
+  it('disables the submit and reads "Creating schedule…" while the mutation is in flight', async () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const pending = deferred<unknown>();
@@ -419,7 +419,8 @@ describe('AddScheduleDialog — mutation states', () => {
     await waitFor(() => {
       expect(submit).toBeDisabled();
     });
-    expect(within(dialog).getByRole('status', { name: 'Creating schedule' })).toBeInTheDocument();
+    expect(submit).toHaveAccessibleName('Creating schedule…');
+    expect(within(dialog).queryByRole('status')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
 
     // Settle the mutation so the dialog closes and no state update dangles.

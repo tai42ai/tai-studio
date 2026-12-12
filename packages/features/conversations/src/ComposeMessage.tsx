@@ -9,7 +9,7 @@
  * refusal shows under the control while the person is on this thread and on the page's
  * line once they are not.
  */
-import { Button, Card, Field, Spinner, Textarea, useApi, WriteFailure } from '@tai42/studio-sdk';
+import { Button, Card, Field, Textarea, useApi, WriteFailure } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, type SyntheticEvent, useState } from 'react';
 
@@ -79,8 +79,13 @@ export function ComposeMessage({
         </Field>
         {failure !== null ? <WriteFailure error={failure.error} scope={failure.scope} /> : null}
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button type="submit" variant="primary" disabled={mutation.isPending || trimmed === ''}>
-            {mutation.isPending ? <Spinner label="Sending" /> : null}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={trimmed === ''}
+            pending={mutation.isPending}
+            pendingLabel="Sending"
+          >
             Send
           </Button>
         </div>

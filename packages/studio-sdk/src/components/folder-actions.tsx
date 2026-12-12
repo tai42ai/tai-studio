@@ -29,7 +29,7 @@ import { Dialog } from './dialog';
 import { Field } from './field';
 import { type Folder, FolderPicker } from './folder-nav';
 import { TextInput } from './inputs';
-import { Button, Spinner } from './primitives';
+import { Button } from './primitives';
 import {
   ToolMetaWriteError,
   useReportToolMetaRefusal,
@@ -165,8 +165,14 @@ function RenameFolderDialog({ folder, onFoldersChanged, onClose }: FolderDialogP
         <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={blocked} onClick={rename.run}>
-          {rename.pending ? <Spinner label="Renaming folder" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          disabled={blocked}
+          onClick={rename.run}
+          pending={rename.pending}
+          pendingLabel="Renaming folder"
+        >
           Rename
         </Button>
       </div>
@@ -217,10 +223,11 @@ function MoveFolderDialog({
         <Button
           type="button"
           variant="primary"
-          disabled={parentId === folder.parentId || move.pending}
+          disabled={parentId === folder.parentId}
           onClick={move.run}
+          pending={move.pending}
+          pendingLabel="Moving folder"
         >
-          {move.pending ? <Spinner label="Moving folder" /> : null}
           Move
         </Button>
       </div>

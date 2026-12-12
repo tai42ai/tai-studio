@@ -16,7 +16,7 @@ import { Dialog } from './dialog';
 import { Field } from './field';
 import { type FoldersChanged, useCreateFolder } from './folder-actions';
 import { type Folder, FolderPicker } from './folder-nav';
-import { Button, Spinner } from './primitives';
+import { Button } from './primitives';
 import { ToolMetaWriteError, useReportToolMetaRefusal } from './tool-meta-access';
 
 /** Props of {@link MoveToFolderDialog}. */
@@ -97,10 +97,11 @@ export function MoveToFolderDialog({
         <Button
           type="button"
           variant="primary"
-          disabled={folderId === currentFolderId || pending}
+          disabled={folderId === currentFolderId}
           onClick={save}
+          pending={pending}
+          pendingLabel="Moving"
         >
-          {pending ? <Spinner label="Moving" /> : null}
           Move
         </Button>
       </div>

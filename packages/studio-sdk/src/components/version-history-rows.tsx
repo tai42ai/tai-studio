@@ -10,7 +10,7 @@ import { Dialog } from './dialog';
 import { CheckCircleIcon, PendingIcon } from './icons';
 import { JsonDiff } from './json-diff';
 import { JsonTree } from './json-tree';
-import { Button, Card, ErrorState, Spinner } from './primitives';
+import { Button, Card, ErrorState } from './primitives';
 import { ScrollRegion } from './scroll-region';
 import { TD, TR } from './table';
 import { TagChips } from './tags';
@@ -218,12 +218,13 @@ export function RollbackConfirmDialog({
         <Button onClick={onCancel}>Cancel</Button>
         <Button
           variant="primary"
-          disabled={rollbackPending}
+
           onClick={() => {
             onConfirm(version);
           }}
+          pending={rollbackPending}
+          pendingLabel="Rolling back"
         >
-          {rollbackPending ? <Spinner label="Rolling back" /> : null}
           Roll back
         </Button>
       </div>

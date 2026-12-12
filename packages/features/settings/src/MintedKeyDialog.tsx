@@ -11,15 +11,7 @@
  * one-time link. Failures surface loudly inline.
  */
 import type { ClaimLinkCreated, PrincipalRef } from '@tai42/api-client';
-import {
-  Button,
-  CopyField,
-  Dialog,
-  errorMessage,
-  ErrorState,
-  Spinner,
-  useApi,
-} from '@tai42/studio-sdk';
+import { Button, CopyField, Dialog, errorMessage, ErrorState, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { renderSVG } from 'uqr';
@@ -133,12 +125,13 @@ export function MintedKeyDialog({
             <div style={dialogActionsStyle}>
               <Button
                 type="button"
-                disabled={mutation.isPending}
+
                 onClick={() => {
                   mutation.mutate();
                 }}
+                pending={mutation.isPending}
+                pendingLabel="Generating"
               >
-                {mutation.isPending ? <Spinner label="Generating" /> : null}
                 Generate new link
               </Button>
             </div>
@@ -146,12 +139,13 @@ export function MintedKeyDialog({
         ) : (
           <Button
             type="button"
-            disabled={mutation.isPending}
+
             onClick={() => {
               mutation.mutate();
             }}
+            pending={mutation.isPending}
+            pendingLabel="Generating"
           >
-            {mutation.isPending ? <Spinner label="Generating" /> : null}
             Create claim link (QR)
           </Button>
         )}

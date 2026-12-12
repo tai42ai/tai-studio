@@ -70,8 +70,16 @@ function EditorFooter({
   return (
     <div className="tai-stack tai-stack-2">
       <div className="tai-row">
-        <Button ref={saveRef} type="button" variant="primary" disabled={!canSave} onClick={onSave}>
-          {saving ? 'Saving…' : `Save as v${String(newestVersion + 1)}`}
+        <Button
+          ref={saveRef}
+          type="button"
+          variant="primary"
+          disabled={!canSave}
+          pending={saving}
+          pendingLabel="Saving"
+          onClick={onSave}
+        >
+          {`Save as v${String(newestVersion + 1)}`}
         </Button>
         <Button
           type="button"

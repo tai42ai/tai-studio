@@ -7,7 +7,7 @@
 import type { ReactNode, SyntheticEvent } from 'react';
 
 import { ConfirmDialog } from '../components/confirm-dialog';
-import { Button, Spinner } from '../components/primitives';
+import { Button } from '../components/primitives';
 import { WriteFailure } from '../components/write-failure';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
 
@@ -97,8 +97,13 @@ export function InstallShell({
         <Button type="button" onClick={onDismiss}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" disabled={blocked}>
-          {isPending ? <Spinner label={pendingLabel} /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={blocked}
+          pending={isPending}
+          pendingLabel={pendingLabel}
+        >
           {submitLabel}
         </Button>
       </div>

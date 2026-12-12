@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { agentBody, draftChanged, newAgentDraft, sameTools, templateDraft } from './agent-draft';
 import { kindSettingsSchema } from './AgentKindSettingsSection';
 import { networkOptions } from './AgentNetworkSection';
-import { skillOfFile } from './AgentSkillsSection';
+import { skillOfFolder, storedFolders } from './AgentSkillsSection';
 import { defaults, kind, template } from './test-utils';
 
 const imaged = kind({
@@ -26,6 +26,51 @@ describe('the agent draft', () => {
     const pinning = templateDraft(template({ tools: ['a'] }), defaults());
     expect(pinning.tools).toEqual(['a']);
     expect(pinning.defaultTools).toBeNull();
+  });
+
+  it("holds a skill's folder less the files its version pinned, and saves it as {name, source}", () => {
+    const draft = templateDraft(
+      template({
+        skills: [{ name: 'review', source: 'skills/review', files: ['skills/review/SKILL.md'] }],
+      }),
+      defaults(),
+    );
+    expect(draft.skills).toEqual([{ name: 'review', source: 'skills/review' }]);
+    expect(agentBody(draft, { kind: kind() }).skills).toEqual([
+      { name: 'review', source: 'skills/review' },
+    ]);
+  });
+
+  it("leaves out each stored folder's files in kind_settings, found by the kind's schema", () => {
+    const folderKind = kind({
+      kind_settings_schema: {
+        type: 'object',
+        properties: { docs: { $ref: '#/$defs/StoredFolder' }, model: { type: 'string' } },
+        $defs: {
+          StoredFolder: {
+            type: 'object',
+            properties: { name: { type: 'string' }, source: { type: 'string' } },
+            required: ['name', 'source'],
+            'x-tai42-stored-folder': true,
+          },
+        },
+      },
+    });
+    const draft = {
+      ...newAgentDraft(defaults()),
+      kindSettings: {
+        docs: { name: 'guide', source: 'docs/guide', files: ['docs/guide/a.md'] },
+        model: 'large',
+      },
+    };
+    expect(agentBody(draft, { kind: folderKind }).kind_settings).toEqual({
+      docs: { name: 'guide', source: 'docs/guide' },
+      model: 'large',
+    });
+    // No installed kind, or a kind that declares no setting: the settings go as held.
+    for (const context of [{ kind: undefined }, { kind: kind() }]) {
+      expect(agentBody(draft, context).kind_settings).toEqual(draft.kindSettings);
+    }
   });
 
   it('stores no tools while they are the default the draft follows', () => {
@@ -97,11 +142,19 @@ describe('the editor helpers', () => {
     ]);
   });
 
-  it("a skill takes its file's last path segment as its name", () => {
-    expect(skillOfFile('skills/review.md')).toEqual({
-      name: 'review.md',
-      source: 'skills/review.md',
-    });
-    expect(skillOfFile('top.md')).toEqual({ name: 'top.md', source: 'top.md' });
+  it("the folders are each file's path before its last segment, once each; a root file gives none", () => {
+    expect(
+      storedFolders([
+        'skills/review/SKILL.md',
+        'top.md',
+        'docs/README.md',
+        'skills/review/notes.md',
+      ]),
+    ).toEqual(['skills/review', 'docs']);
+  });
+
+  it("a skill takes its folder's last path segment as its name", () => {
+    expect(skillOfFolder('skills/review')).toEqual({ name: 'review', source: 'skills/review' });
+    expect(skillOfFolder('docs')).toEqual({ name: 'docs', source: 'docs' });
   });
 });

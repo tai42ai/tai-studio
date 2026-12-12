@@ -267,13 +267,14 @@ function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
               <Button
                 type="button"
                 variant="secondary"
-                disabled={retry.isPending}
+                pending={retry.isPending}
+                pendingLabel="Retrying"
                 onClick={() => {
                   setLine(null);
                   retry.mutate();
                 }}
               >
-                {retry.isPending ? 'Retrying…' : 'Retry'}
+                Retry
               </Button>
               <Button
                 type="button"

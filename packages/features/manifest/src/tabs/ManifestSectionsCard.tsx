@@ -26,7 +26,6 @@ import {
   Field,
   FleetOutcomeReport,
   Select,
-  Spinner,
   Stack,
   Textarea,
   TextInput,
@@ -107,8 +106,13 @@ function EntrySectionEditor({
         </span>
       </label>
       <div style={{ display: 'flex', gap: 'var(--tai-space-3)', alignItems: 'center' }}>
-        <Button type="button" variant="primary" disabled={addMutation.isPending} onClick={onAdd}>
-          {addMutation.isPending ? <Spinner label={`Adding ${addLabel} entries`} /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={onAdd}
+          pending={addMutation.isPending}
+          pendingLabel={`Adding ${addLabel} entries`}
+        >
           Add {addLabel} entries
         </Button>
         {addMutation.isSuccess ? <Badge variant="success">Added</Badge> : null}
@@ -248,12 +252,13 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
         <Button
           type="button"
           variant="primary"
-          disabled={trimmed === '' || edit.isPending}
+          disabled={trimmed === ''}
           onClick={() => {
             run('add');
           }}
+          pending={edit.isPending}
+          pendingLabel="Updating api_tools"
         >
-          {edit.isPending ? <Spinner label="Updating api_tools" /> : null}
           Add name
         </Button>
         <Button

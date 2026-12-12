@@ -23,7 +23,6 @@ import {
   ErrorState,
   Field,
   FleetReport,
-  Spinner,
   Stack,
   TextInput,
   toolMetaKey,
@@ -110,12 +109,13 @@ export function ToolAdminCard(): ReactNode {
             <Button
               type="button"
               variant="primary"
-              disabled={!ready || reload.isPending}
+              disabled={!ready}
               onClick={() => {
                 reload.mutate(args);
               }}
+              pending={reload.isPending}
+              pendingLabel="Reloading tool"
             >
-              {reload.isPending ? <Spinner label="Reloading tool" /> : null}
               Reload tool
             </Button>
           ) : null}

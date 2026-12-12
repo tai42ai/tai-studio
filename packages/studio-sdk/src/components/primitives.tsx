@@ -272,6 +272,26 @@ export interface ButtonVariantProps {
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
   /** A consumer ref for the `<button>`; the prop spread forwards it. */
   readonly ref?: Ref<HTMLButtonElement>;
+  /** The write this button started is in flight: the button is disabled and reads `pendingLabel` alone. */
+  readonly pending?: boolean;
+  /** The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required when `pending`. */
+  readonly pendingLabel?: string;
+}
+
+/**
+ * A write button's label: its own at rest, `<pendingLabel>…` alone while the
+ * write is in flight, so the button keeps one accessible name.
+ */
+export function inFlightLabel(
+  pending: boolean | undefined,
+  pendingLabel: string | undefined,
+  label: ReactNode,
+): ReactNode {
+  if (pending !== true) return label;
+  if (pendingLabel === undefined || pendingLabel === '') {
+    throw new Error('A pending button needs a pendingLabel to read while its write is in flight.');
+  }
+  return `${pendingLabel}…`;
 }
 
 /**
@@ -313,8 +333,25 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
 
 export function Button(props: ButtonActionProps | LinkButtonProps) {
   if (props.href === undefined) {
-    const { variant = DEFAULT_BUTTON_VARIANT, className, href: _href, ...rest } = props;
-    return <button {...rest} className={buttonClass(variant, className)} />;
+    const {
+      variant = DEFAULT_BUTTON_VARIANT,
+      className,
+      href: _href,
+      pending,
+      pendingLabel,
+      disabled,
+      children,
+      ...rest
+    } = props;
+    return (
+      <button
+        {...rest}
+        disabled={disabled === true || pending === true}
+        className={buttonClass(variant, className)}
+      >
+        {inFlightLabel(pending, pendingLabel, children)}
+      </button>
+    );
   }
 
   const { variant = DEFAULT_BUTTON_VARIANT, className, style, href, children, ...rest } = props;

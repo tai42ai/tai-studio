@@ -7,7 +7,7 @@
  * (the server checks sent scopes against the caller's own).
  */
 import type { ApiClient } from '@tai42/api-client';
-import { Button, Dialog, errorMessage, ErrorState, Spinner, useApi } from '@tai42/studio-sdk';
+import { Button, Dialog, errorMessage, ErrorState, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -128,8 +128,13 @@ export function EditKeyDialog({
         <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={mutation.isPending} onClick={submit}>
-          {mutation.isPending ? <Spinner label="Saving" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={submit}
+          pending={mutation.isPending}
+          pendingLabel="Saving"
+        >
           Save
         </Button>
       </div>

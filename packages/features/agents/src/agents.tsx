@@ -25,7 +25,7 @@ export function limitsLine(
   limits: Pick<UseQueryResult<MyLimits>, 'isLoadingError' | 'error' | 'data'>,
 ): string | undefined {
   if (limits.isLoadingError) {
-    return `Your agent limit could not be read: ${errorMessage(limits.error)}`;
+    return `Your agent limit could not be loaded: ${errorMessage(limits.error)}`;
   }
   if (limits.data === undefined) return undefined;
   const { used, limit } = limits.data.max_agents;

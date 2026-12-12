@@ -17,7 +17,6 @@ import {
   ErrorState,
   SchemaForm,
   type SchemaFormErrors,
-  Spinner,
   useApi,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
@@ -127,8 +126,12 @@ export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialo
           <Button type="button" onClick={onClose} disabled={mutation.isPending}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={mutation.isPending}>
-            {mutation.isPending ? <Spinner label={editing ? 'Saving' : 'Creating'} /> : null}
+          <Button
+            type="submit"
+            variant="primary"
+            pending={mutation.isPending}
+            pendingLabel={editing ? 'Saving' : 'Creating'}
+          >
             {editing ? 'Save changes' : 'Create config'}
           </Button>
         </div>

@@ -24,7 +24,6 @@ import {
   mcpStatusKey,
   ScrollRegion,
   Skeleton,
-  Spinner,
   Table,
   TBody,
   TD,
@@ -117,9 +116,9 @@ function BoundServerRow({ row }: { readonly row: ServerRow }): ReactNode {
               onClick={() => {
                 reload.mutate();
               }}
-              disabled={pending}
+              pending={pending}
+              pendingLabel={`Reloading ${row.title}`}
             >
-              {pending ? <Spinner label={`Reloading ${row.title}`} /> : null}
               Reload
             </Button>
           ) : null}
@@ -268,9 +267,9 @@ function UnboundServerRow({
                 onClick={() => {
                   reload.mutate();
                 }}
-                disabled={reload.isPending}
+                pending={reload.isPending}
+                pendingLabel={`Reloading ${entry.title}`}
               >
-                {reload.isPending ? <Spinner label={`Reloading ${entry.title}`} /> : null}
                 Reload
               </Button>
             ) : null}
@@ -456,9 +455,9 @@ export function UnboundServersSection(): ReactNode {
             onClick={() => {
               reloadAll.mutate();
             }}
-            disabled={reloadAll.isPending}
+            pending={reloadAll.isPending}
+            pendingLabel="Reloading all unbound servers"
           >
-            {reloadAll.isPending ? <Spinner label="Reloading all unbound servers" /> : null}
             Reload all unbound
           </Button>
         ) : null}

@@ -11,15 +11,7 @@
  * caret from the Save button onto `document.body` (WCAG 2.4.3).
  */
 import type { GrantLevel, RoleBody, RoleGrants } from '@tai42/api-client';
-import {
-  Button,
-  errorMessage,
-  ErrorState,
-  Field,
-  RadioGroup,
-  Spinner,
-  useApi,
-} from '@tai42/studio-sdk';
+import { Button, errorMessage, ErrorState, Field, RadioGroup, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
@@ -158,12 +150,13 @@ export function RoleGrantEditor({
           <Button
             type="button"
             variant="primary"
-            disabled={!dirty || save.isPending}
+            disabled={!dirty}
             onClick={() => {
               save.mutate(draft);
             }}
+            pending={save.isPending}
+            pendingLabel="Saving"
           >
-            {save.isPending ? <Spinner label="Saving" /> : null}
             Save grants
           </Button>
         </div>

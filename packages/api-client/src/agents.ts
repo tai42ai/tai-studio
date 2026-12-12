@@ -20,11 +20,11 @@ export const agentTemplate = openapi.agentTemplateView;
 export type AgentTemplate = z.infer<typeof agentTemplate>;
 
 /**
- * The fields every version of a template stores — the body a new version posts and the
- * create posts beside its `name`. `tools` absent follows the deployment default;
+ * The body a new version posts and the create posts beside its `name`: a version's fields
+ * less the `files` its save pins. `tools` absent follows the deployment default;
  * `network` absent is the opener's reach.
  */
-export const agentTemplateBody = openapi.agentTemplateBody;
+export const agentTemplateBody = openapi.agentTemplateBodyInput;
 export type AgentTemplateBody = z.input<typeof agentTemplateBody>;
 
 /** A template's `tools`: tool names and trailing-`*` patterns, or every tool its owner reads. */
@@ -33,8 +33,11 @@ export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
 /** A network tier a template may ask for. */
 export type AgentNetworkTier = NonNullable<AgentTemplate['network']>;
 
-/** One skill a template carries: its name under the kind's skills directory and its stored file. */
-export type AgentTemplateSkill = AgentTemplate['skills'][number];
+/**
+ * One skill as a body names it: its name under the kind's skills directory and the folder of
+ * stored files it takes. A read adds `files`, the ids its version's save pinned.
+ */
+export type AgentTemplateSkill = NonNullable<AgentTemplateBody['skills']>[number];
 
 /** One version of a template (`GET /api/agents/{name}/versions`). */
 export const agentTemplateVersion = openapi.agentTemplateVersionView;

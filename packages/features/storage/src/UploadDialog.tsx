@@ -6,7 +6,6 @@ import {
   ErrorState,
   Field,
   RadioGroup,
-  Spinner,
   Textarea,
   TextInput,
   useApi,
@@ -191,8 +190,9 @@ function FilesUploadPanel({
           onClick={() => {
             void submitFiles();
           }}
+          pending={submitting}
+          pendingLabel="Uploading"
         >
-          {submitting ? <Spinner label="Uploading" /> : null}
           Upload
         </Button>
       </div>

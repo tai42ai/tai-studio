@@ -39,7 +39,6 @@ import {
   ErrorState,
   SchemaForm,
   type SchemaFormErrors,
-  Spinner,
   useApi,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -219,8 +218,12 @@ export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogP
             <Button type="button" onClick={onClose} disabled={mutation.isPending}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={mutation.isPending}>
-              {mutation.isPending ? <Spinner label={editing ? 'Saving' : 'Creating'} /> : null}
+            <Button
+              type="submit"
+              variant="primary"
+              pending={mutation.isPending}
+              pendingLabel={editing ? 'Saving' : 'Creating'}
+            >
               {editing ? 'Save changes' : 'Create route'}
             </Button>
           </div>

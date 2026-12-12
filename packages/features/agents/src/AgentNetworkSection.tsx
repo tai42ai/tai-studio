@@ -60,7 +60,7 @@ export function useNetworkCeiling(): NetworkCeiling {
   if (sandbox.isLoadingError) {
     return {
       status: 'failed',
-      message: `The deployment ceiling could not be read: ${errorMessage(sandbox.error)}`,
+      message: `The deployment ceiling could not be loaded: ${errorMessage(sandbox.error)}`,
       retry: () => void sandbox.refetch(),
     };
   }

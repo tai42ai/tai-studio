@@ -14,7 +14,6 @@ import {
   Field,
   HolderPreview,
   previewHolders,
-  Spinner,
   TextInput,
   toolMetaKey,
   toolsListKey,
@@ -121,8 +120,13 @@ export function RenamePresetDialog({
           <Button type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={rename.isPending || hasHolders}>
-            {rename.isPending ? <Spinner label="Renaming preset" /> : null}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={hasHolders}
+            pending={rename.isPending}
+            pendingLabel="Renaming preset"
+          >
             Rename
           </Button>
         </div>

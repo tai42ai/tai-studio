@@ -39,9 +39,9 @@ export interface PrincipalPickerProps {
   readonly disabled?: boolean;
 }
 
-/** The sentence under the typed entry: why there is no list, and what the share checks. */
+/** The line under the typed entry: why there is no list. */
 export const PRINCIPALS_REFUSED_NOTE =
-  "This session cannot list people, so type each person's id. Sharing checks that the deployment knows it.";
+  "Only an administrator can list people. Type each person's id.";
 
 const MUTED_LINE = { margin: 0, color: 'var(--tai-color-text-muted)' } as const;
 

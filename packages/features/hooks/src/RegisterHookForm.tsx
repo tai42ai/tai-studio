@@ -22,7 +22,6 @@ import {
   Card,
   errorMessage,
   ErrorState,
-  Spinner,
   StateBindingSection,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent } from 'react';
@@ -146,8 +145,13 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
             Cancel
           </Button>
         ) : null}
-        <Button type="submit" variant="primary" disabled={mutation.isPending || unsatisfiable}>
-          {mutation.isPending ? <Spinner label={editing ? 'Saving' : 'Registering'} /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={unsatisfiable}
+          pending={mutation.isPending}
+          pendingLabel={editing ? 'Saving' : 'Registering'}
+        >
           {editing ? 'Save changes' : 'Register'}
         </Button>
       </div>

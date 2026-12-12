@@ -360,6 +360,8 @@ export interface ButtonActionProps extends ButtonProps {
 
 // @public
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
+    readonly pending?: boolean;
+    readonly pendingLabel?: string;
     readonly ref?: Ref<HTMLButtonElement>;
 }
 
@@ -1635,6 +1637,9 @@ export function isServedMediaUrl(url: string, grammar: ServedMediaGrammar): bool
 export function isSettledRead(read: ReadState): boolean;
 
 // @public
+export function isStoredFolder(schema: JsonSchema): boolean;
+
+// @public
 export function jqKey(key: string): string;
 
 // @public
@@ -2352,7 +2357,7 @@ export interface PrincipalPickerProps {
 }
 
 // @public
-export const PRINCIPALS_REFUSED_NOTE = "This session cannot list people, so type each person's id. Sharing checks that the deployment knows it.";
+export const PRINCIPALS_REFUSED_NOTE = "Only an administrator can list people. Type each person's id.";
 
 // @public
 export const principalsKey: readonly ["principals"];
@@ -4130,6 +4135,9 @@ export interface VisibleWhen {
 
 // @public
 export function withFoldedUpdate(schema: JsonSchema, value: unknown, update: FormValueUpdate): Record<string, unknown>;
+
+// @public
+export function withoutStoredFolderFiles<T>(value: T, schema: JsonSchema, root?: JsonSchema): T;
 
 // @public (undocumented)
 export function WriteFailure(input: WriteFailureProps): ReactNode;

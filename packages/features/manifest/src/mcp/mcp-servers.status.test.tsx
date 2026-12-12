@@ -674,11 +674,11 @@ describe('McpServersSection — each row owns its reload', () => {
 
     await user.click(reloadOf('srv-a'));
     expect(reloadOf('srv-a')).toBeDisabled();
-    expect(screen.getByRole('status', { name: 'Reloading srv-a' })).toBeInTheDocument();
+    expect(reloadOf('srv-a')).toHaveAccessibleName('Reloading srv-a…');
 
     await user.click(reloadOf('srv-b'));
     expect(reloadOf('srv-a')).toBeDisabled();
-    expect(screen.getByRole('status', { name: 'Reloading srv-a' })).toBeInTheDocument();
+    expect(reloadOf('srv-a')).toHaveAccessibleName('Reloading srv-a…');
     expect(reloadOf('srv-b')).toBeDisabled();
 
     slow.reject(new Error('reload boom'));
@@ -758,11 +758,11 @@ describe('McpServersSection — each row owns its reload', () => {
 
     await user.click(reloadOf('bad-a'));
     expect(reloadOf('bad-a')).toBeDisabled();
-    expect(screen.getByRole('status', { name: 'Reloading bad-a' })).toBeInTheDocument();
+    expect(reloadOf('bad-a')).toHaveAccessibleName('Reloading bad-a…');
 
     await user.click(reloadOf('bad-b'));
     expect(reloadOf('bad-a')).toBeDisabled();
-    expect(screen.getByRole('status', { name: 'Reloading bad-a' })).toBeInTheDocument();
+    expect(reloadOf('bad-a')).toHaveAccessibleName('Reloading bad-a…');
     expect(reloadOf('bad-b')).toBeDisabled();
 
     slow.reject(new Error('reload boom'));

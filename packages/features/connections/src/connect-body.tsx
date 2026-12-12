@@ -6,15 +6,7 @@
  * of Install and connect.
  */
 import type { ConnectorWayView } from '@tai42/api-client';
-import {
-  Button,
-  Field,
-  RadioGroup,
-  RevealInput,
-  Spinner,
-  TextInput,
-  WriteFailure,
-} from '@tai42/studio-sdk';
+import { Button, Field, RadioGroup, RevealInput, TextInput, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
@@ -90,17 +82,20 @@ function SubmitButton({
 }): ReactNode {
   if (way.kind === 'oauth') {
     return (
-      <Button variant="primary" onClick={onSubmit} disabled={pending}>
-        {pending ? <Spinner label="Signing in" /> : null}
+      <Button variant="primary" onClick={onSubmit} pending={pending} pendingLabel="Signing in">
         {`Continue to ${service}`}
       </Button>
     );
   }
   const idle = reconnecting ? 'Reconnect' : 'Connect';
-  const busy = reconnecting ? 'Reconnecting…' : 'Connecting…';
   return (
-    <Button variant="primary" onClick={onSubmit} disabled={pending}>
-      {pending ? busy : idle}
+    <Button
+      variant="primary"
+      onClick={onSubmit}
+      pending={pending}
+      pendingLabel={reconnecting ? 'Reconnecting' : 'Connecting'}
+    >
+      {idle}
     </Button>
   );
 }

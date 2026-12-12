@@ -1,8 +1,8 @@
 /**
  * `ConfirmDialog` — a modal that asks the operator to confirm an action and then
  * runs it. It owns the scaffolding every confirm shares: a Cancel button, the
- * confirm button (showing a pending Spinner while the action runs and disabled
- * meanwhile), and the action's failure read as a `WriteFailure` (a refusal because an
+ * confirm button (reading "<pending label>…" and disabled while the action runs), and
+ * the action's failure read as a `WriteFailure` (a refusal because an
  * MCP server holds no tool listing on the answering worker shows as that refusal, any
  * other failure in the loud `ErrorState`). The caller supplies
  * the prompt as `children` and drives the action through `onConfirm` /
@@ -21,14 +21,14 @@
 import type { ReactNode } from 'react';
 
 import { Dialog, type DialogProps } from './dialog';
-import { Button, Spinner } from './primitives';
+import { Button } from './primitives';
 import { WriteFailure } from './write-failure';
 
 export interface ConfirmDialogProps {
   readonly title: string;
   /** The confirm button's resting label (e.g. `Delete scope`). */
   readonly confirmLabel: string;
-  /** The Spinner's accessible label while the action runs (e.g. `Deleting`). */
+  /** The confirm button's label while the action runs, shown with an ellipsis (e.g. `Deleting`). */
   readonly pendingLabel: string;
   readonly onConfirm: () => void;
   readonly onClose: () => void;
@@ -99,10 +99,11 @@ export function ConfirmDialog({
         <Button
           type="button"
           variant={confirmVariant}
-          disabled={isPending || disabledNote != null || confirmDisabled}
+          disabled={disabledNote != null || confirmDisabled}
+          pending={isPending}
+          pendingLabel={pendingLabel}
           onClick={onConfirm}
         >
-          {isPending ? <Spinner label={pendingLabel} /> : null}
           {confirmLabel}
         </Button>
       </div>

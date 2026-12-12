@@ -136,17 +136,16 @@ describe('FormDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('shows the pending spinner and disables the submit while the action runs', async () => {
+  it('reads "<pending label>…" on the disabled submit while the action runs, its one name', async () => {
     const user = userEvent.setup();
     const gate = deferred();
     const onSubmit = vi.fn(() => gate.promise);
     const { onClose } = renderFormDialog({ onSubmit });
     await user.click(screen.getByRole('button', { name: 'Create scope' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Create scope/ })).toBeDisabled(),
-    );
-    expect(screen.getByRole('status', { name: 'Creating' })).toBeInTheDocument();
+    const submit = await screen.findByRole('button', { name: 'Creating…' });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveTextContent(/^Creating…$/);
     expect(onClose).not.toHaveBeenCalled();
     gate.resolve();
     await waitFor(() => {

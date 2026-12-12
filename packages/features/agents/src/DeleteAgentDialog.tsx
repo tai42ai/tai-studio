@@ -41,10 +41,7 @@ export function DeleteAgentDialog({ name, onClose, onDeleted }: DeleteAgentDialo
       }}
       onClose={onClose}
     >
-      <p style={{ margin: 0 }}>
-        The agent leaves your list; its version history is kept. An agent with open sessions is not
-        deleted.
-      </p>
+      <p style={{ margin: 0 }}>Nobody can open a session from it afterwards.</p>
     </ConfirmDialog>
   );
 }

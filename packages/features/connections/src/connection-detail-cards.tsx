@@ -3,7 +3,7 @@
  * sub-service toggle card. Both are stateless — the view owns the data and the acts.
  */
 import type { ConnectionView } from '@tai42/api-client';
-import { Button, Card, Checkbox, Spinner } from '@tai42/studio-sdk';
+import { Button, Card, Checkbox } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { StateBadge } from './state-badge';
@@ -93,8 +93,13 @@ export function SubServicesCard({
         </div>
       </fieldset>
       <div style={{ marginTop: 'var(--tai-space-3)' }}>
-        <Button variant="primary" disabled={busy} onClick={onSave}>
-          {savePending ? <Spinner label="Saving" /> : null}
+        <Button
+          variant="primary"
+          disabled={busy}
+          onClick={onSave}
+          pending={savePending}
+          pendingLabel="Saving"
+        >
           Save sub-services
         </Button>
       </div>

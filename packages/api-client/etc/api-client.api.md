@@ -136,6 +136,7 @@ export const agentTemplate: z.ZodObject<{
     owner: z.ZodString;
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
     skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
         name: z.ZodString;
         source: z.ZodString;
     }, z.core.$strict>>>;
@@ -187,7 +188,7 @@ export const agentTemplateDeleted: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public
-export type AgentTemplateSkill = AgentTemplate['skills'][number];
+export type AgentTemplateSkill = NonNullable<AgentTemplateBody['skills']>[number];
 
 // @public
 export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
@@ -216,6 +217,7 @@ export const agentTemplateVersion: z.ZodObject<{
             egress: "egress";
         }>>>;
         skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
             name: z.ZodString;
             source: z.ZodString;
         }, z.core.$strict>>>;
@@ -248,6 +250,7 @@ export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
             egress: "egress";
         }>>>;
         skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
             name: z.ZodString;
             source: z.ZodString;
         }, z.core.$strict>>>;
@@ -6369,6 +6372,7 @@ export function createApiClient(config: ApiConfig): {
         owner: string;
         shared_with: string[] | "*" | null;
         skills: {
+            files: string[] | null;
             name: string;
             source: string;
         }[];
@@ -6397,6 +6401,7 @@ export function createApiClient(config: ApiConfig): {
         owner: string;
         shared_with: string[] | "*" | null;
         skills: {
+            files: string[] | null;
             name: string;
             source: string;
         }[];
@@ -6425,6 +6430,7 @@ export function createApiClient(config: ApiConfig): {
         owner: string;
         shared_with: string[] | "*" | null;
         skills: {
+            files: string[] | null;
             name: string;
             source: string;
         }[];
@@ -6450,6 +6456,7 @@ export function createApiClient(config: ApiConfig): {
             kind_settings: Record<string, unknown>;
             network: "none" | "internal" | "egress" | null;
             skills: {
+                files: string[] | null;
                 name: string;
                 source: string;
             }[];
@@ -6479,6 +6486,7 @@ export function createApiClient(config: ApiConfig): {
         owner: string;
         shared_with: string[] | "*" | null;
         skills: {
+            files: string[] | null;
             name: string;
             source: string;
         }[];

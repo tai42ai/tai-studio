@@ -25,7 +25,6 @@ import {
   type JsonSchema,
   SchemaForm,
   type SchemaFormErrors,
-  Spinner,
   useApi,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
@@ -157,10 +156,10 @@ export function ActionDialog({
         <Button
           type="button"
           variant={descriptor.destructive ? 'danger' : 'primary'}
-          disabled={mutation.isPending}
           onClick={submit}
+          pending={mutation.isPending}
+          pendingLabel="Working"
         >
-          {mutation.isPending ? <Spinner label="Working" /> : null}
           {confirming ? 'Confirm' : descriptor.label}
         </Button>
       </div>

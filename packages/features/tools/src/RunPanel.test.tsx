@@ -418,7 +418,8 @@ describe('AutoFormRunPanel — client timeout', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
-    expect(screen.getByText(/running/i)).toBeInTheDocument();
+    expect(screen.getByText('Running — the tool is executing on the server.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Running…' })).toBeDisabled();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RUN_TIMEOUT_MS);

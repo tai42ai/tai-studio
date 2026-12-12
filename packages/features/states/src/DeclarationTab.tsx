@@ -27,7 +27,6 @@ import {
   NumberInput,
   Select,
   Skeleton,
-  Spinner,
   TagsInput,
   templatedTextCatalog,
   TextInput,
@@ -383,9 +382,10 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
           onClick={() => {
             saveMutation.mutate();
           }}
-          disabled={!dirty || !draftReady(draft) || saveMutation.isPending}
+          disabled={!dirty || !draftReady(draft)}
+          pending={saveMutation.isPending}
+          pendingLabel="Saving"
         >
-          {saveMutation.isPending ? <Spinner label="Saving" /> : null}
           Save
         </Button>
       </div>

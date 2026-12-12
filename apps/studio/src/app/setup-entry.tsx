@@ -13,7 +13,6 @@ import {
   CopyField,
   Field,
   RadioGroup,
-  Spinner,
   TextInput,
   useAuth,
 } from '@tai42/studio-sdk';
@@ -220,8 +219,14 @@ function OwnerForm({
       ) : null}
 
       <div style={{ marginTop: 'var(--tai-space-4)', display: 'flex', gap: 'var(--tai-space-3)' }}>
-        <Button type="submit" variant="primary" disabled={!form.canSubmit || form.submitting}>
-          {form.submitting ? <Spinner label={SETUP_COPY.creating} /> : SETUP_COPY.createOwner}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!form.canSubmit}
+          pending={form.submitting}
+          pendingLabel={SETUP_COPY.creating}
+        >
+          {SETUP_COPY.createOwner}
         </Button>
         <Button type="button" variant="secondary" onClick={onChangeToken}>
           {SETUP_COPY.changeToken}

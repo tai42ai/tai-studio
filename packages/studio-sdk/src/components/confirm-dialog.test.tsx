@@ -68,10 +68,12 @@ describe('ConfirmDialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the pending spinner and disables the confirm while the action runs', () => {
+  it('reads "<pending label>…" on the disabled confirm while the action runs, its one name', () => {
     renderConfirm({ isPending: true });
-    expect(screen.getByRole('button', { name: /Delete scope/ })).toBeDisabled();
-    expect(screen.getByRole('status', { name: 'Deleting' })).toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Deleting…' });
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveTextContent(/^Deleting…$/);
+    expect(screen.queryByRole('button', { name: /Delete scope/ })).toBeNull();
   });
 
   it('renders a failed action loudly', () => {

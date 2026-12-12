@@ -32,7 +32,6 @@ import {
   RadioGroup,
   ScrollRegion,
   Skeleton,
-  Spinner,
   Stack,
   Table,
   TBody,
@@ -245,8 +244,12 @@ function CreateSubMcpForm(): ReactNode {
       />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
-        <Button type="submit" variant="primary" disabled={create.isPending}>
-          {create.isPending ? <Spinner label="Creating sub-MCP" /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          pending={create.isPending}
+          pendingLabel="Creating sub-MCP"
+        >
           Create sub-MCP
         </Button>
       </div>

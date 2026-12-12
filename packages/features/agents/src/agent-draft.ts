@@ -1,7 +1,9 @@
 /**
  * The agent editor's draft: the form's values, read from a template (or, for a new agent,
  * from the deployment's defaults) and turned back into the body a save posts. The draft
- * holds everything the save reads of the copy it opened on.
+ * holds everything the save reads of the copy it opened on; a skill it holds as `{name, source}`.
+ * The body a save posts leaves out every stored folder's `files` in `kind_settings`, found by the
+ * kind's schema: the platform pins them at the save and no body carries them.
  *
  * Two fields store nothing when left as they read: `tools` on a template that stores none
  * shows the deployment default, and a save with that default unchanged stores no `tools`
@@ -16,6 +18,9 @@ import type {
   AgentTemplateSkill,
   AgentTemplateTools,
 } from '@tai42/api-client';
+import { withoutStoredFolderFiles } from '@tai42/studio-sdk';
+
+import { kindSettingsSchema } from './AgentKindSettingsSection';
 
 export interface AgentPackages {
   readonly apt: readonly string[];
@@ -70,7 +75,7 @@ export function templateDraft(template: AgentTemplate, defaults: AgentDefaults):
         ? NO_PACKAGES
         : { apt: packages.apt, pip: packages.pip, npm: packages.npm },
     image: template.environment?.image ?? '',
-    skills: template.skills,
+    skills: template.skills.map(({ name, source }) => ({ name, source })),
     tools: template.tools ?? defaults.tools,
     defaultTools: template.tools === null ? defaults.tools : null,
     network: template.network,
@@ -101,11 +106,13 @@ export function allowsCustomImage(kind: AgentKind | undefined): boolean {
 
 /**
  * The body a save posts. The image field shows only for a kind that allows a custom image,
- * and a field the form does not show sends nothing.
+ * and a field the form does not show sends nothing. `kind_settings` goes without the `files`
+ * of each stored folder the kind's schema marks, and as held where the kind declares no setting.
  */
 export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplateBody {
   const { apt, pip, npm } = draft.packages;
   const anyPackage = apt.length + pip.length + npm.length > 0;
+  const settingsSchema = kindSettingsSchema(context.kind);
   const image =
     allowsCustomImage(context.kind) && draft.image.trim() !== '' ? draft.image.trim() : null;
   return {
@@ -123,7 +130,10 @@ export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplat
         : [...draft.tools],
     network: draft.network,
     keep_running: draft.keepRunning,
-    kind_settings: { ...draft.kindSettings },
+    kind_settings:
+      settingsSchema === null
+        ? { ...draft.kindSettings }
+        : withoutStoredFolderFiles(draft.kindSettings, settingsSchema),
   };
 }
 

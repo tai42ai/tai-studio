@@ -172,12 +172,13 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
           <Button
             type="button"
             variant="primary"
-            disabled={!hasEdits || mutation.isPending}
+            disabled={!hasEdits}
             onClick={() => {
               mutation.mutate(pending);
             }}
+            pending={mutation.isPending}
+            pendingLabel="Saving"
           >
-            {mutation.isPending ? <Spinner label="Saving" /> : null}
             Save
           </Button>
         </div>

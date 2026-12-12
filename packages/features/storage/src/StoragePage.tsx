@@ -28,7 +28,6 @@ import {
   type RefreshableRead,
   type ShareEnds,
   Skeleton,
-  Spinner,
   useApi,
   useBreakpoint,
   useShareLine,
@@ -177,9 +176,9 @@ function StorageHeader({
               onClick={() => {
                 clearCache.mutate();
               }}
-              disabled={clearCache.isPending}
+              pending={clearCache.isPending}
+              pendingLabel="Clearing cache"
             >
-              {clearCache.isPending ? <Spinner label="Clearing cache" /> : null}
               Clear cache
             </Button>
           </>

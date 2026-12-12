@@ -178,9 +178,9 @@ function DeleteScheduleDialog({ name, onClose }: { name: string; onClose: () => 
             onClick={() => {
               remove.mutate();
             }}
-            disabled={remove.isPending}
+            pending={remove.isPending}
+            pendingLabel="Deleting schedule"
           >
-            {remove.isPending ? <Spinner label="Deleting schedule" /> : null}
             Delete
           </Button>
         </div>

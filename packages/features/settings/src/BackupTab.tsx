@@ -327,12 +327,13 @@ function ImportCard({
               <Button
                 type="button"
                 variant="danger"
-                disabled={selected.size === 0 || mutation.isPending}
+                disabled={selected.size === 0}
                 onClick={() => {
                   mutation.mutate({ document: document_, sections: [...selected] });
                 }}
+                pending={mutation.isPending}
+                pendingLabel="Importing"
               >
-                {mutation.isPending ? <Spinner label="Importing" /> : null}
                 Import selected
               </Button>
             </div>

@@ -205,9 +205,11 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
             onClick={() => {
               upgradeAllMutation.mutate();
             }}
-            disabled={upgradeAllMutation.isPending || storeDisabled}
+            disabled={storeDisabled}
+            pending={upgradeAllMutation.isPending}
+            pendingLabel="Upgrading"
           >
-            {upgradeAllMutation.isPending ? 'Upgrading…' : 'Upgrade all'}
+            Upgrade all
           </Button>
         ) : (
           <p role="status" className="tai-status" style={{ margin: 0 }}>

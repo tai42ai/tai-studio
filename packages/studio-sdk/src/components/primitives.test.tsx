@@ -48,6 +48,36 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('in flight reads "<pendingLabel>…" alone, disabled, with that one accessible name', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Button onClick={onClick} pending pendingLabel="Saving">
+        Save
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Saving…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent(/^Saving…$/);
+    expect(screen.queryByRole('status')).toBeNull();
+    await user.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('at rest reads its own label, whatever its pending label', () => {
+    render(
+      <Button pending={false} pendingLabel="Saving">
+        Save
+      </Button>,
+    );
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('refuses to render in flight with no pending label', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<Button pending>Save</Button>)).toThrow(/pendingLabel/);
+  });
+
   it('does not fire onClick when disabled', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();

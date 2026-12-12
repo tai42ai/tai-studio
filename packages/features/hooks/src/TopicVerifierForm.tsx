@@ -22,7 +22,6 @@ import {
   errorMessage,
   ErrorState,
   Field,
-  Spinner,
   Textarea,
   TextInput,
 } from '@tai42/studio-sdk';
@@ -109,9 +108,10 @@ export function TopicVerifierForm(): ReactNode {
           <Button
             type="submit"
             variant="primary"
-            disabled={form.mutation.isPending || form.catalogEmpty}
+            disabled={form.catalogEmpty}
+            pending={form.mutation.isPending}
+            pendingLabel="Binding"
           >
-            {form.mutation.isPending ? <Spinner label="Binding" /> : null}
             Bind verifier
           </Button>
         </div>

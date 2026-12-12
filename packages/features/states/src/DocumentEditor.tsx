@@ -12,7 +12,6 @@ import {
   Field,
   type JsonSchema,
   SchemaForm,
-  Spinner,
   Textarea,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
@@ -111,9 +110,10 @@ export function DocumentEditor({
           type="button"
           variant="primary"
           onClick={onSubmit}
-          disabled={pending || formInvalid}
+          disabled={formInvalid}
+          pending={pending}
+          pendingLabel="Saving"
         >
-          {pending ? <Spinner label="Saving" /> : null}
           Save
         </Button>
       </div>

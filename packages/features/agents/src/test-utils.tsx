@@ -13,6 +13,7 @@ import type {
   MeProjection,
   MyLimits,
   SandboxInfo,
+  StoredFileRow,
 } from '@tai42/api-client';
 import {
   ApiProvider,
@@ -180,6 +181,21 @@ export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate 
     transferred_at: null,
     transferred_by: null,
     ...overrides,
+  };
+}
+
+/** One of the caller's own stored files, private. */
+export function storedFile(id: string): StoredFileRow {
+  return {
+    id,
+    owner: 'u-test',
+    visibility: 'private',
+    shared_with: null,
+    enabled: true,
+    runs_as: null,
+    runs_as_fingerprint: null,
+    transferred_at: null,
+    transferred_by: null,
   };
 }
 

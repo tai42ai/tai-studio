@@ -109,7 +109,7 @@ describe('AgentsPage list', () => {
       }),
     );
     expect(
-      await screen.findByText('Your agent limit could not be read: limits store down'),
+      await screen.findByText('Your agent limit could not be loaded: limits store down'),
     ).toBeInTheDocument();
   });
 
@@ -265,7 +265,7 @@ describe('AgentsPage through a re-read', () => {
     refocusWindow();
     expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
     expect(screen.getByText('12 of 20 agents')).toBeInTheDocument();
-    expect(screen.queryByText(/Your agent limit could not be read/)).toBeNull();
+    expect(screen.queryByText(/Your agent limit could not be loaded/)).toBeNull();
   });
 
   it('keeps the folders and their actions through a failed overlay re-read, and says the failure', async () => {
@@ -330,7 +330,7 @@ describe('limitsLine', () => {
 
   it('states a failed opening read', () => {
     expect(limitsLine(read({ isLoadingError: true, error: new Error('limits store down') }))).toBe(
-      'Your agent limit could not be read: limits store down',
+      'Your agent limit could not be loaded: limits store down',
     );
   });
 

@@ -25,7 +25,6 @@ import {
   ExtensionComboBuilder,
   FleetOutcomeReport,
   Skeleton,
-  Spinner,
   useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -138,8 +137,13 @@ function EditExtensionsDialog({
         ) : null}
 
         <div className="tai-row">
-          <Button type="button" variant="primary" disabled={save.isPending} onClick={ext.onSave}>
-            {save.isPending ? <Spinner label="Saving extensions" /> : null}
+          <Button
+            type="button"
+            variant="primary"
+            onClick={ext.onSave}
+            pending={save.isPending}
+            pendingLabel="Saving extensions"
+          >
             {ext.confirmingClear ? 'Confirm clear' : 'Save'}
           </Button>
           <Button

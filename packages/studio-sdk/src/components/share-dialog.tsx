@@ -15,7 +15,7 @@ import { type ReactNode, useState } from 'react';
 
 import { Dialog } from './dialog';
 import { Field } from './field';
-import { Button, Spinner } from './primitives';
+import { Button, inFlightLabel } from './primitives';
 import { type PrincipalListQuery, PrincipalPicker } from './principal-picker';
 import { RadioGroup } from './radio-group';
 import { WriteFailure } from './write-failure';
@@ -118,8 +118,7 @@ export function ShareDialog({
             disabled={isPending}
             onClick={onUnshare}
           >
-            {unshareWrite.isPending ? <Spinner label="Unsharing" /> : null}
-            Unshare
+            {inFlightLabel(unshareWrite.isPending, 'Unsharing', 'Unshare')}
           </button>
         ) : null}
         <Button type="button" onClick={onClose}>
@@ -129,11 +128,12 @@ export function ShareDialog({
           type="button"
           variant="primary"
           disabled={isPending || shareBlocked}
+          pending={shareWrite.isPending}
+          pendingLabel="Sharing"
           onClick={() => {
             onShare(mode === EVERYONE ? '*' : people);
           }}
         >
-          {shareWrite.isPending ? <Spinner label="Sharing" /> : null}
           Share
         </Button>
       </div>

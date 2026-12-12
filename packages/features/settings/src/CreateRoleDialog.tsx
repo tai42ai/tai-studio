@@ -13,7 +13,6 @@ import {
   ErrorState,
   Field,
   Select,
-  Spinner,
   TextInput,
   useApi,
 } from '@tai42/studio-sdk';
@@ -124,8 +123,13 @@ export function CreateRoleDialog({
         <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={create.isPending} onClick={submit}>
-          {create.isPending ? <Spinner label="Creating" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={submit}
+          pending={create.isPending}
+          pendingLabel="Creating"
+        >
           Create
         </Button>
       </div>

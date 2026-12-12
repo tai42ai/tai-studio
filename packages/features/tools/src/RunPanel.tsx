@@ -74,8 +74,13 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
   return (
     <div className="tai-row">
       {run.showSyncButton ? (
-        <Button type="submit" variant="primary" disabled={!run.canRunSync || run.run.isPending}>
-          {run.run.isPending ? <Spinner label="Running" /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!run.canRunSync}
+          pending={run.run.isPending}
+          pendingLabel="Running"
+        >
           Run
         </Button>
       ) : null}
@@ -84,9 +89,10 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
           type="button"
           variant="secondary"
           onClick={run.onRunInBackground}
-          disabled={!run.canRunBackground || run.background.isPending}
+          disabled={!run.canRunBackground}
+          pending={run.background.isPending}
+          pendingLabel="Submitting"
         >
-          {run.background.isPending ? <Spinner label="Submitting" /> : null}
           Run in background
         </Button>
       ) : null}

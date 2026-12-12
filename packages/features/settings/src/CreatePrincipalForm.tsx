@@ -12,7 +12,6 @@ import {
   ErrorState,
   Field,
   Select,
-  Spinner,
   TextInput,
   useApi,
   useRegisterRefreshableRead,
@@ -166,8 +165,7 @@ export function CreatePrincipalForm({
         <Button type="button" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" disabled={create.isPending}>
-          {create.isPending ? <Spinner label="Creating" /> : null}
+        <Button type="submit" variant="primary" pending={create.isPending} pendingLabel="Creating">
           Create principal
         </Button>
       </div>

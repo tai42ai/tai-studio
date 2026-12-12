@@ -16,7 +16,6 @@ import {
   ErrorState,
   HolderPreview,
   previewHolders,
-  Spinner,
   toolMetaKey,
   toolsListKey,
   useApi,
@@ -108,9 +107,10 @@ export function DeletePresetDialog({
             onClick={() => {
               remove.mutate();
             }}
-            disabled={remove.isPending || hasHolders}
+            disabled={hasHolders}
+            pending={remove.isPending}
+            pendingLabel="Deleting preset"
           >
-            {remove.isPending ? <Spinner label="Deleting preset" /> : null}
             Delete
           </Button>
         </div>

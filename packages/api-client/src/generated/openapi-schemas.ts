@@ -67,19 +67,25 @@ export type AgentKindEntry = z.infer<typeof agentKindEntry>;
 export const agentKindListing = z.object({ "items": z.array(agentKindEntry), "total": z.number().int() });
 export type AgentKindListing = z.infer<typeof agentKindListing>;
 
+export const storedFolderInput = z.object({ "name": z.string(), "source": z.string().min(1) }).strict();
+export type StoredFolderInput = z.infer<typeof storedFolderInput>;
+
 export const preparedEnvironmentPackages = z.object({ "apt": z.array(z.string()).default([]), "npm": z.array(z.string()).default([]), "pip": z.array(z.string()).default([]) }).strict();
 export type PreparedEnvironmentPackages = z.infer<typeof preparedEnvironmentPackages>;
 
 export const templateEnvironment = z.object({ "image": z.string().nullable().default(null), "packages": preparedEnvironmentPackages.nullable().default(null) }).strict();
 export type TemplateEnvironment = z.infer<typeof templateEnvironment>;
 
-export const templateSkill = z.object({ "name": z.string(), "source": z.string().min(1) }).strict();
-export type TemplateSkill = z.infer<typeof templateSkill>;
+export const agentTemplateBodyInput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_settings": z.record(z.string(), z.unknown()).default({}), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderInput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
+export type AgentTemplateBodyInput = z.infer<typeof agentTemplateBodyInput>;
 
-export const agentTemplateBody = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_settings": z.record(z.string(), z.unknown()).default({}), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(templateSkill).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
-export type AgentTemplateBody = z.infer<typeof agentTemplateBody>;
+export const storedFolderOutput = z.object({ "files": z.array(z.string()).nullable().default(null), "name": z.string(), "source": z.string().min(1) }).strict();
+export type StoredFolderOutput = z.infer<typeof storedFolderOutput>;
 
-export const agentTemplateCreate = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(templateSkill).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
+export const agentTemplateBodyOutput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_settings": z.record(z.string(), z.unknown()).default({}), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderOutput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
+export type AgentTemplateBodyOutput = z.infer<typeof agentTemplateBodyOutput>;
+
+export const agentTemplateCreate = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderInput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
 export type AgentTemplateCreate = z.infer<typeof agentTemplateCreate>;
 
 export const agentTemplateDefaults = z.object({ "instructions": z.string(), "tools": z.union([z.array(z.string()), z.literal("all-readable")]) });
@@ -106,7 +112,7 @@ export type AgentTemplateTags = z.infer<typeof agentTemplateTags>;
 export const agentTemplateValidation = z.object({ "valid": z.literal(true) });
 export type AgentTemplateValidation = z.infer<typeof agentTemplateValidation>;
 
-export const agentTemplateVersionView = z.object({ "body": agentTemplateBody, "created_at": z.string(), "is_current": z.boolean(), "tags": z.array(z.string()), "version": z.number().int() });
+export const agentTemplateVersionView = z.object({ "body": agentTemplateBodyOutput, "created_at": z.string(), "is_current": z.boolean(), "tags": z.array(z.string()), "version": z.number().int() });
 export type AgentTemplateVersionView = z.infer<typeof agentTemplateVersionView>;
 
 export const agentTemplateVersionList = z.array(agentTemplateVersionView);
@@ -115,7 +121,7 @@ export type AgentTemplateVersionList = z.infer<typeof agentTemplateVersionList>;
 export const agentTemplateVersionTags = z.object({ "name": z.string(), "tags": z.array(z.string()), "version": z.number().int() });
 export type AgentTemplateVersionTags = z.infer<typeof agentTemplateVersionTags>;
 
-export const agentTemplateView = z.object({ "enabled": z.boolean(), "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "owner": z.string(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "skills": z.array(templateSkill).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().nullable().default(null), "version": z.number().int(), "visibility": z.enum(["private","shared"]) }).strict();
+export const agentTemplateView = z.object({ "enabled": z.boolean(), "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "owner": z.string(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "skills": z.array(storedFolderOutput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().nullable().default(null), "version": z.number().int(), "visibility": z.enum(["private","shared"]) }).strict();
 export type AgentTemplateView = z.infer<typeof agentTemplateView>;
 
 export const agentsConfig = z.object({ "exclude": z.array(z.string()).default([]), "include": z.array(z.string()).default([]), "module": z.string(), "title": z.string() }).strict();
