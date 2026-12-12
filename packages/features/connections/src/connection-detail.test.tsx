@@ -874,6 +874,22 @@ describe('the connection detail', () => {
     expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['loading', () => vi.fn(() => new Promise<never>(() => undefined))],
+    ['failed', () => vi.fn().mockRejectedValue(new ApiError('services down', 500))],
+  ] as const)(
+    'offers Disconnect alone, and no sub-services, while the Services read is %s',
+    async (_state, listConnectors) => {
+      renderDetail({
+        listConnectors: listConnectors(),
+        getConnection: vi.fn().mockResolvedValue(connection()),
+      });
+      expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Sub-services' })).not.toBeInTheDocument();
+    },
+  );
+
   it("offers the owner's acts to a key with no principal row acting for its owner", async () => {
     renderWithProviders(<ConnectionsPage search={{ connection: 'conn-1' }} />, {
       client: makeClient({

@@ -17,7 +17,7 @@ import {
   SHARED_EMPTY,
   YOURS_EMPTY,
 } from './connection-rows';
-import { VENDOR_GRANT_LIVE } from './connection-text';
+import { NO_SERVICE_CARRIES, VENDOR_GRANT_LIVE } from './connection-text';
 import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
@@ -254,6 +254,47 @@ describe('a row whose connector no installed service carries', () => {
     await services.release();
     expect(await within(yours).findByText(uncarried)).toBeInTheDocument();
   });
+});
+
+describe('a row before the Services read says its connector is carried', () => {
+  const unanswered = [
+    ['loading', () => vi.fn(() => new Promise<never>(() => undefined))],
+    ['failed', () => vi.fn().mockRejectedValue(new ApiError('services down', 500))],
+  ] as const;
+
+  it.each(unanswered)(
+    "offers an administrator's private row Disconnect alone while the read is %s, saying nothing of its service",
+    async (_state, listConnectors) => {
+      renderPage({
+        listConnectors: listConnectors(),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
+      });
+      const yours = part('Your connections');
+      fireEvent.click(await within(yours).findByRole('button', { name: 'Actions for acme_files' }));
+      const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+      expect(items).toEqual(['Disconnect']);
+      expect(within(yours).queryByText(NO_SERVICE_CARRIES)).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(unanswered)(
+    "offers a shared row's owner Disconnect alone while the read is %s, saying nothing of its service",
+    async (_state, listConnectors) => {
+      renderPage({
+        listConnectors: listConnectors(),
+        listConnections: vi
+          .fn()
+          .mockResolvedValue(connectionsAnswer([connection({ visibility: 'shared' })])),
+      });
+      const shared = part('Shared connections');
+      fireEvent.click(
+        await within(shared).findByRole('button', { name: 'Actions for acme_files' }),
+      );
+      const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+      expect(items).toEqual(['Disconnect']);
+      expect(within(shared).queryByText(NO_SERVICE_CARRIES)).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe("the owner's shared connection", () => {

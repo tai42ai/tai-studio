@@ -19,7 +19,7 @@ import {
 } from './connection-rows';
 import type { OAuthNotice } from './oauth';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
-import { connectorsById, connectSubjectOf, partitionConnections } from './services';
+import { carriageOf, connectorsById, connectSubjectOf, partitionConnections } from './services';
 import { ServicesPanel } from './services-panel';
 import { type ConnectDialog, notInstalledLine, useConnectPage } from './use-connect-page';
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
@@ -93,8 +93,7 @@ export function ConnectionsScreen({
     reads.connections.status === 'ready' ? reads.connections.data : [],
   );
   const offers = useRowOffers({
-    connectors,
-    servicesRead: reads.connectors.status === 'ready',
+    carriage: carriageOf(reads.connectors),
     shared,
     acts,
     openDialog,

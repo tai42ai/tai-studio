@@ -1,7 +1,7 @@
 /**
  * A connection's owner acts from its detail: Reconnect, the connect dialog over the
- * record (offered where its connector is installed), and Disconnect behind its
- * confirmation.
+ * record (offered once the Services read says an installed service carries its
+ * connector), and Disconnect behind its confirmation.
  */
 import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
 import { Button } from '@tai42/studio-sdk';
@@ -23,7 +23,8 @@ export function ConnectionDetailActs({
   disconnected,
 }: {
   readonly connection: ConnectionView;
-  readonly connector: ConnectorView | undefined;
+  /** The connector an installed service carries; `null` until the Services read says one does. */
+  readonly connector: ConnectorView | null;
   readonly service: string;
   /** The line a finished reconnect leaves. */
   readonly onLine: (line: string) => void;
@@ -38,7 +39,7 @@ export function ConnectionDetailActs({
   return (
     <>
       <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-        {connector !== undefined ? (
+        {connector !== null ? (
           <Button
             onClick={() => {
               dialogs.open({ kind: 'reconnect' });
@@ -56,7 +57,7 @@ export function ConnectionDetailActs({
           Disconnect
         </Button>
       </div>
-      {dialog?.kind === 'reconnect' && connector !== undefined ? (
+      {dialog?.kind === 'reconnect' && connector !== null ? (
         <ConnectDialog
           key={dialogs.key}
           subject={{ mode: 'reconnect', connector, connection }}

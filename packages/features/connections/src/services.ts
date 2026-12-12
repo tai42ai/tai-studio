@@ -1,12 +1,13 @@
 /**
  * The Connections screen's model, pure: which connections each part lists, the
  * record a service's Connect opens Reconnect over, the shared connection a share
- * replaces, the marketplace listings an administrator may install and connect, and
- * the names a row shows.
+ * replaces, the marketplace listings an administrator may install and connect,
+ * whether an installed service carries a connector, and the names a row shows.
  */
 import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 
 import type { ConnectSubject } from './use-connect-flow';
+import type { ReadState } from './use-connections-reads';
 
 /** The connections of each part: the caller's private ones, and the deployment's shared ones. */
 export interface ConnectionParts {
@@ -99,6 +100,28 @@ export function wayLabelOf(
   const connector = connectors.get(connection.connector_id);
   if (connector === undefined || connector.ways.length < 2) return null;
   return connector.ways.find((way) => way.id === connection.way)?.label ?? connection.way;
+}
+
+/**
+ * Whether an installed service carries a connector, as the Services read says:
+ * `carried`, with the connector; `uncarried`, the read answered without it; `unknown`,
+ * the read has not answered (loading, failed or refused).
+ */
+export type Carriage =
+  | { readonly status: 'carried'; readonly connector: ConnectorView }
+  | { readonly status: 'uncarried' }
+  | { readonly status: 'unknown' };
+
+/** Each connector id's {@link Carriage}, read from the Services read. */
+export function carriageOf(
+  services: ReadState<readonly ConnectorView[]>,
+): (connectorId: string) => Carriage {
+  if (services.status !== 'ready') return () => ({ status: 'unknown' });
+  const carried = connectorsById(services.data);
+  return (connectorId) => {
+    const connector = carried.get(connectorId);
+    return connector === undefined ? { status: 'uncarried' } : { status: 'carried', connector };
+  };
 }
 
 /** The connectors by id. */

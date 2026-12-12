@@ -22,12 +22,12 @@ import { ConnectionDetailActs } from './connection-detail-acts';
 import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detail-cards';
 import { ConnectionSubServices, type SubServicesEnds } from './connection-sub-services';
 import { connectionKey } from './keys';
-import { connectorsById, serviceNameOf, wayLabelOf } from './services';
+import { carriageOf, connectorsById, serviceNameOf, wayLabelOf } from './services';
 import type { ActEnd } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 
-/** The sub-services the connector declares, by label; none where no installed service carries it. */
-function choicesOf(connector: ConnectorView | undefined): SubServiceChoice[] {
+/** The sub-services the connector declares, by label; none until an installed service is known to carry it. */
+function choicesOf(connector: ConnectorView | null): SubServiceChoice[] {
   return (connector?.sub_services ?? []).map((sub) => ({ id: sub.id, label: sub.display_name }));
 }
 
@@ -66,7 +66,8 @@ function DetailBody({
   const connectors = connectorsById(
     reads.connectors.status === 'ready' ? reads.connectors.data : [],
   );
-  const connector = connectors.get(connection.connector_id);
+  const carried = carriageOf(reads.connectors)(connection.connector_id);
+  const connector = carried.status === 'carried' ? carried.connector : null;
   const service = serviceNameOf(connection, connectors);
   const owned = ownsRecord(state, connection.owner);
   const choices = choicesOf(connector);
