@@ -37,14 +37,15 @@ export function rowActs(row: TeamThing, ownedByCaller: boolean): readonly TeamTh
 }
 
 /** The kinds that fire later as a key of their owner's. */
-const FIRE_LATER_KINDS: ReadonlySet<string> = new Set([
-  'schedules',
-  'hooks',
-  'trigger-links',
-  'routes',
-]);
+const FIRE_LATER_KINDS: ReadonlySet<string> = new Set(['schedules', 'hooks', 'trigger-links']);
+
+/** The conversation routes' registered kind. */
+const ROUTE_KIND = 'routes';
 
 export function transferLine(kind: string): string {
+  if (kind === ROUTE_KIND) {
+    return "The route keeps its sharing and its key; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. Its owner is told.";
+  }
   return FIRE_LATER_KINDS.has(kind)
     ? 'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. Its owner is told.'
     : 'The thing keeps its sharing. Its owner is told.';

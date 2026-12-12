@@ -6299,6 +6299,13 @@ export function createApiClient(config: ApiConfig): {
         network_reach: "open" | "tools-only";
     }>;
     readonly getPersonLimits: (person: string, signal?: AbortSignal) => Promise<{
+        defaults: {
+            idle_shutdown_seconds: number;
+            max_agents: number;
+            max_lifetime_seconds: number;
+            max_open_sessions: number;
+            network_reach: "open" | "tools-only";
+        };
         effective: {
             idle_shutdown_seconds: number;
             max_agents: number;
@@ -6316,6 +6323,13 @@ export function createApiClient(config: ApiConfig): {
         person: string;
     }>;
     readonly setPersonLimits: (person: string, override: Partial<PersonLimitsOverride>) => Promise<{
+        defaults: {
+            idle_shutdown_seconds: number;
+            max_agents: number;
+            max_lifetime_seconds: number;
+            max_open_sessions: number;
+            network_reach: "open" | "tools-only";
+        };
         effective: {
             idle_shutdown_seconds: number;
             max_agents: number;
@@ -13906,6 +13920,16 @@ export type PersonLimits = z.infer<typeof personLimits>;
 
 // @public
 const personLimits: z.ZodObject<{
+    defaults: z.ZodObject<{
+        idle_shutdown_seconds: z.ZodNumber;
+        max_agents: z.ZodNumber;
+        max_lifetime_seconds: z.ZodNumber;
+        max_open_sessions: z.ZodNumber;
+        network_reach: z.ZodEnum<{
+            open: "open";
+            "tools-only": "tools-only";
+        }>;
+    }, z.core.$strict>;
     effective: z.ZodObject<{
         idle_shutdown_seconds: z.ZodNumber;
         max_agents: z.ZodNumber;
@@ -16888,8 +16912,8 @@ export const servedDocumentsJson: {
                                     readonly subject: {
                                         readonly locale: null;
                                         readonly person: null;
-                                        readonly target_kind: "agent";
-                                        readonly target_name: "assistant";
+                                        readonly target_kind: "tool";
+                                        readonly target_name: "echo";
                                         readonly thread: "t-1";
                                     };
                                 };
@@ -17268,8 +17292,8 @@ export const servedDocumentsJson: {
                                     readonly subject: {
                                         readonly locale: null;
                                         readonly person: null;
-                                        readonly target_kind: "agent";
-                                        readonly target_name: "assistant";
+                                        readonly target_kind: "tool";
+                                        readonly target_name: "echo";
                                         readonly thread: "t-1";
                                     };
                                 };
@@ -17898,8 +17922,8 @@ export const servedDocumentsJson: {
                                     readonly subject: {
                                         readonly locale: null;
                                         readonly person: null;
-                                        readonly target_kind: "agent";
-                                        readonly target_name: "assistant";
+                                        readonly target_kind: "tool";
+                                        readonly target_name: "echo";
                                         readonly thread: "t-1";
                                     };
                                 };
@@ -18209,8 +18233,8 @@ export const servedDocumentsJson: {
                                     readonly subject: {
                                         readonly locale: null;
                                         readonly person: null;
-                                        readonly target_kind: "agent";
-                                        readonly target_name: "assistant";
+                                        readonly target_kind: "tool";
+                                        readonly target_name: "echo";
                                         readonly thread: "t-1";
                                     };
                                 };
@@ -20069,7 +20093,7 @@ export const servedDocumentsJson: {
                 };
             };
         };
-        readonly description: "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the validating view).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): on an AGENT base it is baked into the run tool's ``response_format``\nso the agent FORCES a structured output matching it; on a plain tool it is\nadvertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
+        readonly description: "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): on an AGENT base it is baked into the run tool's ``response_format``\nso the agent FORCES a structured output matching it; on a plain tool it is\nadvertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
         readonly properties: {
             readonly base_tool: {
                 readonly title: "Base Tool";

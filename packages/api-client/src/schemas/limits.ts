@@ -13,7 +13,7 @@ export type CountedLimit = MyLimits['max_agents'];
 export const personLimitsOverride = openapi.personLimitsOverride;
 export type PersonLimitsOverride = z.infer<typeof personLimitsOverride>;
 
-/** A person's override, the values in effect, and the person row the server resolved. */
+/** A person's override, the deployment defaults, the values in effect, and the person row the server resolved. */
 export const personLimits = openapi.personLimits;
 export type PersonLimits = z.infer<typeof personLimits>;
 

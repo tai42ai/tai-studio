@@ -109,7 +109,7 @@ describe('RoutesTable — session targets', () => {
     expect(within(gone).getByText('Closed')).toBeInTheDocument();
   });
 
-  it("reads a transferred route's session the caller does not hold as another person's that needs theirs", async () => {
+  it("reads a transferred route's session the caller does not hold as not theirs, needing theirs", async () => {
     renderRoutes({
       listConversationRoutes: listing(
         makeRoute({
@@ -124,11 +124,11 @@ describe('RoutesTable — session targets', () => {
     });
 
     const row = await rowOf('handed');
-    expect(await within(row).findByText('Session · another person’s')).toBeInTheDocument();
+    expect(await within(row).findByText('Session · not yours')).toBeInTheDocument();
     expect(within(row).getByText('Needs your session')).toBeInTheDocument();
   });
 
-  it("reads the caller's own route whose session the caller's list no longer holds as Closed", async () => {
+  it("reads the caller's own route whose session the retention removed as not theirs, the same class", async () => {
     renderRoutes({
       listConversationRoutes: listing(
         makeRoute({ route_name: 'removed', target_kind: 'session', target_name: 'ses-gone' }),
@@ -137,9 +137,9 @@ describe('RoutesTable — session targets', () => {
     });
 
     const row = await rowOf('removed');
-    expect(await within(row).findByText('Closed')).toBeInTheDocument();
-    expect(within(row).queryByText('Session · another person’s')).not.toBeInTheDocument();
-    expect(within(row).queryByText('Needs your session')).not.toBeInTheDocument();
+    expect(await within(row).findByText('Session · not yours')).toBeInTheDocument();
+    expect(within(row).getByText('Needs your session')).toBeInTheDocument();
+    expect(within(row).queryByText('Closed')).not.toBeInTheDocument();
   });
 
   it('shows a failed sessions read with its Retry, which reads the sessions again', async () => {

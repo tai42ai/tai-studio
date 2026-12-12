@@ -667,6 +667,13 @@ describe('MembersPage person actions', () => {
         idle_shutdown_seconds: null,
         network_reach: null,
       },
+      defaults: {
+        max_open_sessions: 5,
+        max_agents: 20,
+        max_lifetime_seconds: 86400,
+        idle_shutdown_seconds: 600,
+        network_reach: 'open',
+      },
       effective: {
         max_open_sessions: 5,
         max_agents: 20,

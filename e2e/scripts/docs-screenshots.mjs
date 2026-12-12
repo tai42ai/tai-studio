@@ -944,6 +944,13 @@ const DOCS_MEMBER_LIMITS = {
     idle_shutdown_seconds: null,
     network_reach: null,
   },
+  defaults: {
+    max_open_sessions: 5,
+    max_agents: 30,
+    max_lifetime_seconds: 604800,
+    idle_shutdown_seconds: 1800,
+    network_reach: 'open',
+  },
   effective: {
     max_open_sessions: 5,
     max_agents: 30,

@@ -28,22 +28,20 @@ export function sessionOptionLabel(session: SessionSummary): string {
 }
 
 /**
- * How a route row reads its session target, against the caller's sessions: one of them;
- * one the caller's sessions no longer hold — on a route never transferred, the caller's
- * own session the retention has removed since it ended; or, on a route transferred to
- * the caller, another person's.
+ * How a route row reads its session target, against the caller's sessions: one of them, or
+ * one they do not hold — their own the retention removed since it ended, or another
+ * person's — which the server answers alike, so the client tells them apart by nothing.
  */
 export type SessionTargetView =
   | { readonly kind: 'own'; readonly label: string; readonly closed: boolean }
-  | { readonly kind: 'removed' }
-  | { readonly kind: 'another' };
+  | { readonly kind: 'not-yours' };
 
 export function sessionTargetView(
-  route: Pick<ConversationRouteView, 'target_name' | 'transferred_at'>,
+  route: Pick<ConversationRouteView, 'target_name'>,
   callerSessions: readonly SessionSummary[],
   now: number,
 ): SessionTargetView {
   const session = callerSessions.find((candidate) => candidate.id === route.target_name);
-  if (session === undefined) return { kind: route.transferred_at === null ? 'removed' : 'another' };
+  if (session === undefined) return { kind: 'not-yours' };
   return { kind: 'own', label: sessionAgentLabel(session), closed: sessionHasEnded(session, now) };
 }

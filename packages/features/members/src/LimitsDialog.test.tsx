@@ -15,6 +15,13 @@ const LIMITS: PersonLimits = {
     idle_shutdown_seconds: null,
     network_reach: null,
   },
+  defaults: {
+    max_open_sessions: 5,
+    max_agents: 20,
+    max_lifetime_seconds: 86400,
+    idle_shutdown_seconds: 600,
+    network_reach: 'open',
+  },
   effective: {
     max_open_sessions: 5,
     max_agents: 30,
@@ -48,12 +55,16 @@ describe('LimitsDialog', () => {
     expect(
       await within(dialog).findByRole('spinbutton', { name: 'Open sessions' }),
     ).toHaveAttribute('placeholder', 'Default: 5');
-    expect(within(dialog).getByRole('spinbutton', { name: 'Agents' })).toHaveValue(30);
+    const agents = within(dialog).getByRole('spinbutton', { name: 'Agents' });
+    expect(agents).toHaveValue(30);
+    expect(agents).toHaveAttribute('placeholder', 'Default: 20');
     expect(within(dialog).getByRole('combobox', { name: 'Network' })).toHaveTextContent(
       'Default: Internet',
     );
     expect(
-      within(dialog).getByText(/Platform tools only: sessions this person opens from now on/),
+      within(dialog).getByText(
+        "Platform tools only: sessions this person opens from now on reach the platform's tools, the services of the installed agent engines and the model service each session signs in to, nothing else",
+      ),
     ).toBeInTheDocument();
   });
 

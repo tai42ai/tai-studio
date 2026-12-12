@@ -17,7 +17,7 @@ const NONE = {
   network_reach: null,
 } as const;
 
-const EFFECTIVE = {
+const DEFAULTS = {
   max_open_sessions: 5,
   max_agents: 20,
   max_lifetime_seconds: 86400 + 7200,
@@ -68,15 +68,16 @@ describe('the limits form', () => {
     expect(membersNamedBy('the store is down')).toEqual([]);
   });
 
-  it('shows the deployment default where the person holds no override', () => {
+  it('shows each deployment default from the read, on an overridden row too', () => {
     const limits: PersonLimits = {
       person: 'm-1',
       override: { ...NONE, max_agents: 30 },
-      effective: { ...EFFECTIVE, max_agents: 30 },
+      defaults: DEFAULTS,
+      effective: { ...DEFAULTS, max_agents: 30 },
     };
     expect(defaultPlaceholders(limits)).toEqual({
       max_open_sessions: 'Default: 5',
-      max_agents: 'Default',
+      max_agents: 'Default: 20',
       max_lifetime_seconds: 'Default: 1 day 2 hours',
       idle_shutdown_seconds: 'Default: 10 min',
       network_reach: 'Default: Internet',

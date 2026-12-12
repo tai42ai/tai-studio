@@ -30,4 +30,10 @@ describe('the team-things words and acts', () => {
     );
     expect(transferLine('presets')).toBe('The thing keeps its sharing. Its owner is told.');
   });
+
+  it('tells a conversation route that it delivers again once its new owner names what they may use', () => {
+    expect(transferLine('routes')).toBe(
+      "The route keeps its sharing and its key; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. Its owner is told.",
+    );
+  });
 });

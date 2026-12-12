@@ -1,7 +1,7 @@
 /**
  * A conversation route's Session target: the form's picker over the caller's open sessions
  * and the server's refusal under it, the row's reading of its session (its agent and
- * version, Closed, another person's with Needs your session), a thread delete the
+ * version, Closed, not yours with Needs your session), a thread delete the
  * session's close refuses, offered as "Close with force", and one refused while a message is
  * still being taken in, offered a Retry alone. The reads and writes each case
  * asserts are served through `page.route`; the session acts as one principal.
@@ -106,7 +106,7 @@ test('the Session target lists the open sessions and shows the server’s refusa
   ).toHaveAccessibleDescription(new RegExp(refusal));
 });
 
-test('a route row reads its session by agent and version, Closed once ended or removed, and a transferred route’s as another person’s', async ({
+test('a route row reads its session by agent and version, Closed once ended, and one the caller does not hold — removed or another’s — as not yours', async ({
   page,
 }) => {
   await stubSession(page, actingAsSession(OWNER));
@@ -134,10 +134,12 @@ test('a route row reads its session by agent and version, Closed once ended or r
   const closed = rowOf(page, 'closed-line');
   await expect(closed.getByText('Session · assistant v1')).toBeVisible();
   await expect(closed.getByText('Closed', { exact: true })).toBeVisible();
-  await expect(rowOf(page, 'removed-line').getByText('Closed', { exact: true })).toBeVisible();
-  const handed = rowOf(page, 'handed-line');
-  await expect(handed.getByText('Session · another person’s')).toBeVisible();
-  await expect(handed.getByText('Needs your session')).toBeVisible();
+  for (const name of ['removed-line', 'handed-line']) {
+    const row = rowOf(page, name);
+    await expect(row.getByText('Session · not yours')).toBeVisible();
+    await expect(row.getByText('Needs your session')).toBeVisible();
+    await expect(row.getByText('Closed', { exact: true })).toHaveCount(0);
+  }
 });
 
 test('a route row shows a failed sessions read above the routes, with its Retry', async ({

@@ -33,7 +33,7 @@ const NO_OVERRIDE = {
   network_reach: null,
 };
 
-const EFFECTIVE = {
+const DEFAULTS = {
   max_open_sessions: 5,
   max_agents: 30,
   max_lifetime_seconds: 604800,
@@ -50,10 +50,21 @@ async function openMembers(page: Page): Promise<void> {
   await page.goto('/members');
 }
 
-async function openLimits(page: Page): Promise<Locator> {
-  await stubRead(page, LIMITS_PATH, {
-    data: { person: 'm-e2e', override: NO_OVERRIDE, effective: EFFECTIVE },
-  });
+/** The person's limits read: `override` over the deployment's defaults. */
+function personLimits(override: Record<string, unknown>) {
+  const effective = Object.fromEntries(
+    Object.entries(DEFAULTS).map(([member, value]) => [member, override[member] ?? value]),
+  );
+  return {
+    person: 'm-e2e',
+    override: { ...NO_OVERRIDE, ...override },
+    defaults: DEFAULTS,
+    effective,
+  };
+}
+
+async function openLimits(page: Page, override: Record<string, unknown> = {}): Promise<Locator> {
+  await stubRead(page, LIMITS_PATH, { data: personLimits(override) });
   await openMembers(page);
   await page.getByRole('button', { name: 'Limits…' }).click();
   return page.getByRole('dialog', { name: 'Limits for member@example.com' });
@@ -73,8 +84,10 @@ async function chooseAct(page: Page, dialog: Locator, name: string, act: string)
 }
 
 test.describe('Limits…', () => {
-  test('shows each deployment default as its row’s placeholder', async ({ page }) => {
-    const dialog = await openLimits(page);
+  test('shows each deployment default as its row’s placeholder, an overridden row’s too', async ({
+    page,
+  }) => {
+    const dialog = await openLimits(page, { max_agents: 3 });
 
     for (const [name, placeholder] of [
       ['Open sessions', 'Default: 5'],
@@ -92,7 +105,7 @@ test.describe('Limits…', () => {
 
   test('saves only the changed member, then reports the limits saved', async ({ page }) => {
     await serveWrite(page, 'PUT', (path) => path === LIMITS_PATH, {
-      data: { person: 'm-e2e', override: { ...NO_OVERRIDE, max_agents: 3 }, effective: EFFECTIVE },
+      data: personLimits({ max_agents: 3 }),
     });
     const dialog = await openLimits(page);
 

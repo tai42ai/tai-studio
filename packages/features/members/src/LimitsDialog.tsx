@@ -37,7 +37,7 @@ import {
 } from './limits-form';
 
 const NETWORK_LINE =
-  "Platform tools only: sessions this person opens from now on reach the platform's tools and the services of the installed agent engines, nothing else";
+  "Platform tools only: sessions this person opens from now on reach the platform's tools, the services of the installed agent engines and the model service each session signs in to, nothing else";
 
 const NETWORK_OPTIONS = (Object.keys(NETWORK_LABEL) as NetworkReach[]).map((value) => ({
   value,

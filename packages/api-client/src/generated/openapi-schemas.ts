@@ -841,7 +841,7 @@ export type PersonDeleteResult = z.infer<typeof personDeleteResult>;
 export const personLimitsOverride = z.object({ "idle_shutdown_seconds": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "max_agents": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "max_lifetime_seconds": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "max_open_sessions": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "network_reach": z.enum(["open","tools-only"]).nullable().default(null) }).strict();
 export type PersonLimitsOverride = z.infer<typeof personLimitsOverride>;
 
-export const personLimits = z.object({ "effective": limitValues, "override": personLimitsOverride, "person": z.string() }).strict();
+export const personLimits = z.object({ "defaults": limitValues, "effective": limitValues, "override": personLimitsOverride, "person": z.string() }).strict();
 export type PersonLimits = z.infer<typeof personLimits>;
 
 export const policyRollback = z.object({ "version": z.number().int() });

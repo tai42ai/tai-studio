@@ -126,24 +126,14 @@ function durationText(seconds: number): string {
   return parts.length === 0 ? '0 hours' : parts.join(' ');
 }
 
-/**
- * Each row's placeholder: "Default: <value>", the value in effect where the person
- * holds no override of that member — the deployment default; a member the person
- * overrides reads its default from nothing the server answers, so its placeholder is
- * "Default" alone.
- */
+/** Each row's placeholder: "Default: <value>", the deployment default the read answers. */
 export function defaultPlaceholders(limits: PersonLimits): Record<LimitMember, string> {
-  const { override, effective } = limits;
-  const text: Record<LimitMember, string> = {
-    max_open_sessions: String(effective.max_open_sessions),
-    max_agents: String(effective.max_agents),
-    max_lifetime_seconds: durationText(effective.max_lifetime_seconds),
-    idle_shutdown_seconds: `${String(effective.idle_shutdown_seconds / SECONDS_PER_MINUTE)} min`,
-    network_reach: NETWORK_LABEL[effective.network_reach],
+  const { defaults } = limits;
+  return {
+    max_open_sessions: `Default: ${String(defaults.max_open_sessions)}`,
+    max_agents: `Default: ${String(defaults.max_agents)}`,
+    max_lifetime_seconds: `Default: ${durationText(defaults.max_lifetime_seconds)}`,
+    idle_shutdown_seconds: `Default: ${String(defaults.idle_shutdown_seconds / SECONDS_PER_MINUTE)} min`,
+    network_reach: `Default: ${NETWORK_LABEL[defaults.network_reach]}`,
   };
-  const out = {} as Record<LimitMember, string>;
-  for (const member of LIMIT_MEMBERS) {
-    out[member] = override[member] === null ? `Default: ${text[member]}` : 'Default';
-  }
-  return out;
 }
