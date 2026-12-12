@@ -45,10 +45,10 @@ interface ServerRow {
   readonly detail: string;
 }
 
-/** Refreshes the unbound roster, then the mounted status: a re-attached or newly
- *  failed server moves between the two views. */
+/** Refreshes the mounted status and the unbound roster, each read once: the status key
+ *  is a prefix of the roster's, so one invalidation covers both. Both refresh because a
+ *  re-attached or newly failed server moves between the two views. */
 async function invalidateMcpStatus(queryClient: QueryClient): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: mcpFailedKey });
   await queryClient.invalidateQueries({ queryKey: mcpStatusKey });
 }
 

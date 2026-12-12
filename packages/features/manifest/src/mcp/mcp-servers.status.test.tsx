@@ -370,6 +370,56 @@ describe('McpServersSection — mounted + failed status', () => {
   });
 });
 
+/** Renders the section over `mcpStatus` and `failed`, clicks the Reload of `title`'s row
+ *  and expects the reload to read the failed roster and the mounted status once each. */
+async function expectOneReadOfEachViewPerReload(
+  title: string,
+  mcpStatus: { bound: Record<string, string[]>; failed: { title: string; status: string }[] },
+  failed: ReturnType<typeof failedReport>,
+): Promise<void> {
+  const user = userEvent.setup();
+  const getMcpStatus = vi.fn().mockResolvedValue(mcpStatus);
+  const listFailedMcps = vi.fn().mockResolvedValue(failed);
+  const client = {
+    getMcpStatus,
+    getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+    getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+    listExtensions: vi.fn().mockResolvedValue([]),
+    listFailedMcps,
+    reloadMcp: vi.fn().mockResolvedValue(fleetOk('reload_mcp')),
+  };
+  renderWithProviders(<McpServersSection />, { client });
+  const row = (await screen.findByText(title)).closest('tr') as HTMLElement;
+  await waitFor(() => {
+    expect(listFailedMcps).toHaveBeenCalledOnce();
+  });
+  const failedReads = listFailedMcps.mock.calls.length;
+  const statusReads = getMcpStatus.mock.calls.length;
+  const reload = within(row).getByRole('button', { name: /Reload/ });
+
+  await user.click(reload);
+
+  await waitFor(() => {
+    expect(getMcpStatus).toHaveBeenCalledTimes(statusReads + 1);
+    expect(reload).toBeEnabled();
+  });
+  expect(listFailedMcps).toHaveBeenCalledTimes(failedReads + 1);
+}
+
+describe('McpServersSection — one read of each view per reload', () => {
+  it("re-reads each view once on a bound row's Reload", async () => {
+    await expectOneReadOfEachViewPerReload('srv', status(), failedReport([]));
+  });
+
+  it("re-reads each view once on an unbound row's Reload", async () => {
+    await expectOneReadOfEachViewPerReload(
+      'bad',
+      { bound: {}, failed: [] },
+      failedReport([{ title: 'bad', status: 'timeout' }]),
+    );
+  });
+});
+
 describe('McpServersSection — failed-mount detail', () => {
   it.each(['preset_store', 'auth', 'unreachable', 'error'])(
     'shows the %s category and the status as danger badges beside the failed title',
