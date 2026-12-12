@@ -138,6 +138,23 @@ describe('SaveVersionDialog', () => {
     expect(screen.getByRole('button', { name: 'Save as new version' })).toBeEnabled();
   });
 
+  it('reads "Saving version…" on its disabled submit while the save runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const savePresetVersion = vi.fn().mockReturnValue(new Promise(() => undefined));
+    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
+      client: client({ savePresetVersion }),
+    });
+
+    const description = screen.getByLabelText('Description');
+    await user.clear(description);
+    await user.type(description, 'Updated');
+    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+
+    const submit = await screen.findByRole('button', { name: 'Saving version…' });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveTextContent(/^Saving version…$/);
+  });
+
   it('sends ONLY the changed description field (untouched fields carry forward)', async () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn().mockResolvedValue({

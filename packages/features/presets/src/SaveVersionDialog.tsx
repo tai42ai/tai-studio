@@ -160,15 +160,15 @@ export function SaveVersionDialog({
             type="submit"
             variant="primary"
             disabled={
-              save.isPending ||
               !dirty ||
               !draft.schemasValid ||
               !draft.extensionsValid ||
               !draft.kwargsRowsValid ||
               descriptionInvalid
             }
+            pending={save.isPending}
+            pendingLabel="Saving version"
           >
-            {save.isPending ? <Spinner label="Saving version" /> : null}
             Save as new version
           </Button>
         </div>

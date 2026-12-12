@@ -44,15 +44,10 @@ export function PresetFormActions({
       <Button
         type="submit"
         variant="primary"
-        disabled={
-          createPending ||
-          !schemasValid ||
-          !extensionsValid ||
-          !kwargsRowsValid ||
-          versioningDisabled
-        }
+        disabled={!schemasValid || !extensionsValid || !kwargsRowsValid || versioningDisabled}
+        pending={createPending}
+        pendingLabel="Creating preset"
       >
-        {createPending ? <Spinner label="Creating preset" /> : null}
         Create preset
       </Button>
     </div>
