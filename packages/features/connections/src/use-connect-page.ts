@@ -43,9 +43,10 @@ export function useConnectPage({
   readonly openDialog: (dialog: ConnectDialog) => void;
 }): {
   /**
-   * Whether the dialog is still to open: none has, and no installed service has yet
-   * been found not to carry the connector. The page shows nothing of a sign-in's line
-   * meanwhile; the dialog carries it.
+   * Whether the dialog is still to open: none has, and the Services read is loading or
+   * says an installed service carries the connector; a read that settles any other way
+   * ends the wait. The page shows nothing of a sign-in's line meanwhile; the dialog
+   * carries it.
    */
   readonly dialogAwaited: boolean;
   /** The connector the route names where no installed service carries it; `null` otherwise. */
