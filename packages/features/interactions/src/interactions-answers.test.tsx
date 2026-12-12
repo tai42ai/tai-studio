@@ -1,7 +1,7 @@
 import { type ApiClient, ApiConflictError, ApiError } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
 
 import { InteractionsPage } from './interactions';
 import {
@@ -203,6 +203,132 @@ describe('InteractionsPage — answer submission per format', () => {
     expect(
       await screen.findByText('This question was already answered elsewhere.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('InteractionsPage — each card owns its answer', () => {
+  const refusal = 'This question was already answered elsewhere.';
+
+  /** An answer stub where `q-a` waits on the test and every other id resolves. */
+  function answerHoldingA(): {
+    answer: Mock<ApiClient['answerInteraction']>;
+    refuseA: () => Promise<void>;
+  } {
+    let rejectA!: (error: Error) => void;
+    const heldA = new Promise<never>((_resolve, reject) => {
+      rejectA = reject;
+    });
+    const answer = vi.fn<ApiClient['answerInteraction']>((id) =>
+      id === 'q-a' ? heldA : Promise.resolve({ interaction_id: id, status: 'answered' }),
+    );
+    const refuseA = async (): Promise<void> => {
+      await act(async () => {
+        rejectA(new ApiConflictError('duplicate answer'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+    return { answer, refuseA };
+  }
+
+  function card(id: string): HTMLElement {
+    const found = document.querySelector<HTMLElement>(`[data-interaction-id="${id}"]`);
+    if (found === null) throw new Error(`no card ${id}`);
+    return found;
+  }
+
+  function expectControlsDisabled(id: string): void {
+    const inCard = within(card(id));
+    expect(inCard.getByRole('button', { name: 'Yes' })).toBeDisabled();
+    expect(inCard.getByRole('button', { name: 'No' })).toBeDisabled();
+    expect(inCard.getByRole('button', { name: 'Cancel question' })).toBeDisabled();
+  }
+
+  function confirmJson(id: string, groupId: string): string {
+    return encodeInteraction({
+      interaction_id: id,
+      group_id: groupId,
+      answer_format: 'confirm',
+      question: `Proceed ${id}?`,
+      format_payload: {},
+      created_at: '2026-07-04T00:00:00Z',
+      timeout_at: '2026-07-04T00:05:00Z',
+    });
+  }
+
+  it('a sent answer in flight holds while another card is answered', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'g-q-a'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'g-q-b'));
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    expectControlsDisabled('q-a');
+
+    await user.click(within(card('q-b')).getByRole('button', { name: 'Yes' }));
+    expectControlsDisabled('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(within(card('q-b')).queryByRole('alert')).not.toBeInTheDocument();
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer).toHaveBeenNthCalledWith(1, 'q-a', true);
+    expect(answer).toHaveBeenNthCalledWith(2, 'q-b', true);
+  });
+
+  it("a submit another card's own check blocks leaves a sent answer in flight", async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'g-q-a'));
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({
+        interaction_id: 'q-b',
+        format: 'form',
+        prompt: 'How many seats?',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: { seats: { type: 'integer' } },
+            required: ['seats'],
+          },
+        },
+      }),
+    );
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    expectControlsDisabled('q-a');
+
+    await user.click(within(card('q-b')).getByRole('button', { name: 'Submit' }));
+    expect(await within(card('q-b')).findByText('"seats" is required')).toBeInTheDocument();
+    expectControlsDisabled('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
+  it('a sent answer in flight holds while another card of its group is answered', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+    const group = screen.getByTestId('interaction-group');
+    expect(within(group).getAllByTestId('interaction-card')).toHaveLength(2);
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    expectControlsDisabled('q-a');
+
+    await user.click(within(card('q-b')).getByRole('button', { name: 'Yes' }));
+    expectControlsDisabled('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(within(card('q-b')).queryByRole('alert')).not.toBeInTheDocument();
+    expect(answer).toHaveBeenCalledTimes(2);
   });
 });
 

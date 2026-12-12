@@ -4,10 +4,11 @@
  *
  * STATE comes from `useInbox` — the paged base from `GET /api/interactions` overlaid
  * by the tail-only SSE stream. This page renders that state (loading → skeleton,
- * settled-empty → EmptyState, otherwise the grouped list) and drives the two writes:
+ * settled-empty → EmptyState, otherwise the grouped list). The two writes:
  *
- *   - ANSWER: `answerInteraction(id, answer)` in a `useMutation`; a 409
- *     (`ApiConflictError`) surfaces the specific "already answered elsewhere" copy.
+ *   - ANSWER: each pending card's own `useMutation` (`InboxCard`) sends
+ *     `answerInteraction(id, answer)`; a 409 (`ApiConflictError`) surfaces the specific
+ *     "already answered elsewhere" copy on that card.
  *   - WITHDRAW: each pending card's quiet "Cancel question" ghost opens the house
  *     `ConfirmDialog`; on confirm `cancelInteraction(id)` withdraws the ask without
  *     answering it and refetches the paged base. A failed cancel keeps the dialog
@@ -43,10 +44,6 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const inbox = useInbox();
-  const mutation = useMutation({
-    mutationFn: (vars: { id: string; answer: unknown }) =>
-      api.answerInteraction(vars.id, vars.answer),
-  });
 
   // Withdrawing a pending ask: the question awaiting the confirm is `pendingCancel`;
   // a successful cancel closes the dialog and refetches the paged base so the
@@ -67,16 +64,8 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
     cancelMutation.reset();
     setPendingCancel(interaction);
   };
-  const beginSubmit = (): void => {
-    // A submit starts with no verdict of an earlier save.
-    mutation.reset();
-  };
-  const submit = (interaction: StreamInteraction, answer: unknown): void => {
-    mutation.mutate({ id: interaction.interaction_id, answer });
-  };
 
-  const submittingId = mutation.isPending ? mutation.variables.id : undefined;
-  const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError, mutation.error);
+  const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError);
   // A read failure (stream OR list) that left nothing to show must not sit beside a
   // misleading "all caught up" empty state — the error alone speaks then.
   const readFailed = inbox.streamError !== null || inbox.loadError !== null;
@@ -92,9 +81,6 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
     body = (
       <InboxList
         interactions={inbox.interactions}
-        submittingId={submittingId}
-        onSubmit={submit}
-        onSubmitStart={beginSubmit}
         onCancel={requestCancel}
         hasNextPage={inbox.hasNextPage}
         loadMoreFailed={inbox.loadMoreFailed}

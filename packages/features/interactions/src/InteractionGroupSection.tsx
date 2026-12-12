@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 
 import type { InteractionGroup } from './inbox-grouping';
 import { groupPendingLabel } from './inbox-grouping';
-import { InteractionCard } from './renderers';
+import { InboxCard } from './InboxCard';
 
 export const listStyle: CSSProperties = {
   display: 'flex',
@@ -34,15 +34,9 @@ const groupHeaderStyle: CSSProperties = {
  */
 export function InteractionGroupSection({
   group,
-  submittingId,
-  onSubmit,
-  onSubmitStart,
   onCancel,
 }: {
   readonly group: InteractionGroup;
-  readonly submittingId: string | undefined;
-  readonly onSubmit: (interaction: StreamInteraction, answer: unknown) => void;
-  readonly onSubmitStart: () => void;
   readonly onCancel: (interaction: StreamInteraction) => void;
 }): ReactNode {
   const [open, setOpen] = useState(true);
@@ -69,14 +63,9 @@ export function InteractionGroupSection({
         {open ? (
           <div id={panelId} style={listStyle}>
             {group.items.map((interaction) => (
-              <InteractionCard
+              <InboxCard
                 key={interaction.interaction_id}
                 interaction={interaction}
-                disabled={submittingId === interaction.interaction_id}
-                onSubmit={(answer) => {
-                  onSubmit(interaction, answer);
-                }}
-                onSubmitStart={onSubmitStart}
                 onCancel={() => {
                   onCancel(interaction);
                 }}

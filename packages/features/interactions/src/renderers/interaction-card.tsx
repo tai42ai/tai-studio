@@ -9,7 +9,7 @@
  * XSS tests.
  */
 import type { StreamInteraction } from '@tai42/studio-sdk';
-import { Badge, Button, Card } from '@tai42/studio-sdk';
+import { Badge, Button, Card, ErrorState } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { MediaGallery } from '../media';
@@ -77,8 +77,9 @@ function Attribution({ interaction }: { readonly interaction: StreamInteraction 
 }
 
 /**
- * One inbox card: the (escaped) prompt plus the format's control while pending,
- * flipping to a compact "Answered" state once `interaction.answered` is set. A
+ * One inbox card: the (escaped) prompt plus the format's control while pending, with
+ * a refused answer's verdict under that control, flipping to a compact "Answered"
+ * state once `interaction.answered` is set. A
  * `sensitive` question adds a "content not stored" note there, since its answer
  * body is never persisted server-side. The card itself disappears when the stream
  * drops the interaction (`interaction.removed`) — that lifecycle is owned by
@@ -96,6 +97,7 @@ export function InteractionCard({
   onSubmitStart,
   onCancel,
   disabled,
+  failure,
 }: {
   readonly interaction: StreamInteraction;
   readonly onSubmit: (answer: unknown) => void;
@@ -104,6 +106,8 @@ export function InteractionCard({
   /** Open the page's withdraw-confirm for this pending question. Omitted → no action. */
   readonly onCancel?: () => void;
   readonly disabled: boolean;
+  /** The answer's verdict to show under the control; `null` for none. */
+  readonly failure: string | null;
 }): ReactNode {
   return (
     <Card>
@@ -142,6 +146,7 @@ export function InteractionCard({
               onSubmitStart={onSubmitStart}
               disabled={disabled}
             />
+            {failure !== null ? <ErrorState message={failure} /> : null}
             {onCancel !== undefined ? (
               <div style={cancelRowStyle}>
                 <Button

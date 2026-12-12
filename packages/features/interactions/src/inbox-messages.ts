@@ -25,19 +25,23 @@ export function resolveCancelError(error: Error | null): string | null {
 }
 
 /**
- * Resolve the single message the ErrorState shows. An answer error takes priority
- * (it is the operator's most recent action; a 409 maps to the specific "already
- * answered elsewhere" message), then a list-read failure, then a stream error.
+ * Resolve the message a card shows for its refused answer: a 409 maps to the specific
+ * "already answered elsewhere" copy, any other failure to its own message.
+ */
+export function resolveAnswerError(error: Error | null): string | null {
+  if (error === null) return null;
+  if (error instanceof ApiConflictError) return ALREADY_ANSWERED_MESSAGE;
+  return error.message;
+}
+
+/**
+ * Resolve the message the page's ErrorState shows for a read failure: a list-read
+ * failure first, then a stream error.
  */
 export function resolveErrorMessage(
   streamError: Error | null,
   loadError: Error | null,
-  answerError: Error | null,
 ): string | null {
-  if (answerError !== null) {
-    if (answerError instanceof ApiConflictError) return ALREADY_ANSWERED_MESSAGE;
-    return answerError.message;
-  }
   if (loadError !== null) return loadError.message;
   if (streamError !== null) return streamError.message;
   return null;
