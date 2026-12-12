@@ -224,6 +224,7 @@ export type {
   InvokeMemberActionResult,
   KindStatus,
   LineWording,
+  ListedPrincipal,
   LoginFormField,
   LoginMethod,
   LoginMethods,

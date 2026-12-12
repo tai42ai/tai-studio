@@ -13,20 +13,22 @@ export const memberActionScope = openapi.memberActionDescriptor.shape.scope;
 export type MemberActionScope = z.infer<typeof memberActionScope>;
 
 /**
- * One platform principal a member holds (`GET /api/auth/members` →
- * `members[].principals[]`). `user_id` is the platform principal id; `disabled` is
- * taken from that principal's own record (the store the principals listing reads) and
- * `role` is the role it holds, joined from its own policy record — both never from a
- * provider. `role` is `null` when the principal's policy was not written from a role
+ * One platform principal a person holds (`GET /api/auth/members` →
+ * `members[].principals[]`). `user_id` is the platform principal id; `display_name` and
+ * `disabled` are taken from that principal's own record (the store the principals listing
+ * reads) and `role` is the role it holds, joined from its own policy record — all never
+ * from a provider. `role` is `null` when the principal's policy was not written from a role
  * template.
  */
 export const memberPrincipalState = openapi.memberPrincipalState;
 export type MemberPrincipalState = z.infer<typeof memberPrincipalState>;
 
 /**
- * One person an accounts provider owns, as the directory door returns them
- * (`GET /api/auth/members` → `members[]`). `id` is the provider's stable handle for
- * the person (a list key, not shown). `email` is the sign-in identity; `role` is the
+ * One person, as the directory door returns them (`GET /api/auth/members` →
+ * `members[]`): an accounts provider's member, or a `human` principal no provider lists
+ * — its own person, held by the platform, whose row has `id` its principal id, `email`,
+ * `handle` and `provider_name` `null` and no `action_keys`. A member's `id` is the
+ * provider's stable handle for the person (a list key, not shown). `email` is the sign-in identity; `role` is the
  * one role name every principal holds (the NAME only — the role definition is read
  * from the role listing), or `null` when there is no single name: every principal's
  * access was set directly, or the principals hold different roles
@@ -57,10 +59,11 @@ export const inviteRow = openapi.inviteRow;
 export type InviteRow = z.infer<typeof inviteRow>;
 
 /**
- * The deployment-wide membership (`GET /api/auth/members`): every accounts
- * provider's people and outstanding invitations, aggregated and platform-joined by
- * the backend into one view so a generic Members screen renders without naming any
- * provider.
+ * The deployment-wide directory (`GET /api/auth/members`): every person — each accounts
+ * provider's people, then each `human` principal no provider lists — and every
+ * provider's outstanding invitations, aggregated and platform-joined by the backend into
+ * one view so a generic Members screen renders without knowing how each person is
+ * provisioned.
  */
 export const memberDirectory = openapi.memberDirectory;
 export type MemberDirectory = z.infer<typeof memberDirectory>;

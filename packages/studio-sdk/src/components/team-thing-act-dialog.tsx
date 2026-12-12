@@ -1,18 +1,28 @@
 /**
- * The confirm of one act on a team thing: "Transfer <name>" with the person picker,
- * "Disable <name>" or "Enable <name>", each with its line. The host runs the act and
- * shows its outcome under the table.
+ * `TeamThingActDialog` — the confirm of one act on a team thing: "Transfer <name>" with the
+ * {@link PersonPicker}, "Disable <name>" or "Enable <name>", each with its line. The host
+ * runs the act and shows its outcome under the table.
  */
 import type { TeamThing } from '@tai42/api-client';
-import { ConfirmDialog } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
-import { PersonPicker } from './PersonPicker';
-import { disableLine, enableLine, type TeamThingAct, transferLine } from './team-things';
+import { ConfirmDialog } from './confirm-dialog';
+import { type DirectoryRead, PersonPicker } from './person-picker';
+import {
+  disableLine,
+  enableLine,
+  type TeamThingAct,
+  type TeamThingsSubject,
+  transferLine,
+} from './team-things';
 
 export interface TeamThingActDialogProps {
   readonly act: TeamThingAct;
   readonly row: TeamThing;
+  /** Who is told of a transfer. */
+  readonly told: TeamThingsSubject['told'];
+  /** The directory the transfer's picker shows. */
+  readonly directory: DirectoryRead;
   readonly isPending: boolean;
   /** Runs the act; a transfer names the person's principal it goes to. */
   readonly onConfirm: (to: string) => void;
@@ -28,6 +38,8 @@ const ACT_WORDS: Record<TeamThingAct, { readonly verb: string; readonly pending:
 export function TeamThingActDialog({
   act,
   row,
+  told,
+  directory,
   isPending,
   onConfirm,
   onClose,
@@ -38,6 +50,7 @@ export function TeamThingActDialog({
     <ConfirmDialog
       title={`${words.verb} ${row.name}`}
       refreshNoun="people"
+      refreshReads={act === 'transfer' ? [directory] : undefined}
       confirmLabel={words.verb}
       pendingLabel={words.pending}
       confirmVariant={act === 'disable' ? 'danger' : 'primary'}
@@ -50,8 +63,8 @@ export function TeamThingActDialog({
     >
       {act === 'transfer' ? (
         <>
-          <PersonPicker value={to} onChange={setTo} disabled={isPending} />
-          <p>{transferLine(row.kind)}</p>
+          <PersonPicker directory={directory} value={to} onChange={setTo} disabled={isPending} />
+          <p>{transferLine(row.kind, told)}</p>
         </>
       ) : (
         <p>{act === 'disable' ? disableLine(row.name) : enableLine(row.name)}</p>

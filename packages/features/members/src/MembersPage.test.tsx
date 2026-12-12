@@ -1,4 +1,4 @@
-import type { ApiClient } from '@tai42/api-client';
+import { type ApiClient, ApiError } from '@tai42/api-client';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,7 +25,7 @@ const member = {
   email: 'alice@example.com',
   role: 'editor',
   created_at: '2026-07-11T00:00:00Z',
-  principals: [{ user_id: 'p-1', disabled: false, role: 'editor' }],
+  principals: [{ user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: 'editor' }],
   disabled: false,
   handle: 'handle-m-1',
   provider_name: 'Alpha',
@@ -57,7 +57,9 @@ describe('MembersPage listing', () => {
             email: 'carol@example.com',
             role: 'admin',
             disabled: true,
-            principals: [{ user_id: 'p-2', disabled: true, role: 'admin' }],
+            principals: [
+              { user_id: 'p-2', display_name: 'Name p-2', disabled: true, role: 'admin' },
+            ],
             handle: 'handle-m-2',
           },
         ],
@@ -91,7 +93,7 @@ describe('MembersPage listing', () => {
     expect(within(invitesTable).getByText('viewer')).toBeInTheDocument();
   });
 
-  it("shows each row's own provider name in the Provider column", async () => {
+  it("shows each row's own provider name in the Source column", async () => {
     const client = stubClient({
       listMembers: vi.fn().mockResolvedValue({
         members: [
@@ -122,7 +124,7 @@ describe('MembersPage listing', () => {
       const headers = within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent);
-      const column = headers.indexOf('Provider');
+      const column = headers.indexOf('Source');
       expect(column).toBe(1);
       return within(table)
         .getAllByRole('row')
@@ -137,7 +139,11 @@ describe('MembersPage listing', () => {
     const client = stubClient({
       listMembers: vi.fn().mockResolvedValue({
         members: [
-          { ...member, role: null, principals: [{ user_id: 'p-1', disabled: false, role: null }] },
+          {
+            ...member,
+            role: null,
+            principals: [{ user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: null }],
+          },
         ],
         invites: [{ ...invite, role: null }],
       }),
@@ -154,7 +160,7 @@ describe('MembersPage listing', () => {
     // Keyboard reachable: focusing the badge opens its explanation.
     memberBadge.focus();
     const note = await screen.findByRole('tooltip');
-    expect(note).toHaveTextContent("This member's access was set directly, not from a role.");
+    expect(note).toHaveTextContent('Access was set directly, not from a role.');
   });
 
   it('renders logins holding different roles as a "Mixed roles" warning with each login\'s role', async () => {
@@ -165,9 +171,9 @@ describe('MembersPage listing', () => {
             ...member,
             role: null,
             principals: [
-              { user_id: 'login-a', disabled: false, role: 'viewer' },
-              { user_id: 'login-b', disabled: false, role: 'admin' },
-              { user_id: 'login-c', disabled: false, role: null },
+              { user_id: 'login-a', display_name: 'Name login-a', disabled: false, role: 'viewer' },
+              { user_id: 'login-b', display_name: 'Name login-b', disabled: false, role: 'admin' },
+              { user_id: 'login-c', display_name: 'Name login-c', disabled: false, role: null },
             ],
           },
         ],
@@ -199,8 +205,8 @@ describe('MembersPage listing', () => {
             ...member,
             role: 'editor',
             principals: [
-              { user_id: 'p-1', disabled: false, role: 'editor' },
-              { user_id: 'p-1b', disabled: false, role: 'editor' },
+              { user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: 'editor' },
+              { user_id: 'p-1b', display_name: 'Name p-1b', disabled: false, role: 'editor' },
             ],
           },
         ],
@@ -221,8 +227,8 @@ describe('MembersPage listing', () => {
           {
             ...member,
             principals: [
-              { user_id: 'p-1', disabled: false, role: 'editor' },
-              { user_id: 'p-1b', disabled: true, role: 'editor' },
+              { user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: 'editor' },
+              { user_id: 'p-1b', display_name: 'Name p-1b', disabled: true, role: 'editor' },
             ],
             disabled: false,
           },
@@ -241,7 +247,12 @@ describe('MembersPage listing', () => {
     const client = stubClient({});
     renderPage(client);
 
-    expect(await screen.findByText('No members yet')).toBeInTheDocument();
+    expect(await screen.findByText('No people yet')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "People — an accounts provider's members and the persons added by hand — and outstanding invitations appear here.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('members-table')).toBeNull();
     expect(screen.queryByTestId('invites-table')).toBeNull();
   });
@@ -252,7 +263,7 @@ describe('MembersPage listing', () => {
     });
     renderPage(client);
 
-    expect(await screen.findByText('No members')).toBeInTheDocument();
+    expect(await screen.findByText('No person has been added yet.')).toBeInTheDocument();
     expect(screen.getByTestId('invites-table')).toBeInTheDocument();
     expect(screen.getByText('bob@example.com')).toBeInTheDocument();
   });
@@ -397,7 +408,7 @@ describe('MembersPage actions', () => {
       within(pageGroup)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Invite Alpha', 'Invite Beta']);
+    ).toEqual(['Add a person', 'Invite Alpha', 'Invite Beta']);
 
     await userEvent.click(within(pageGroup).getByRole('button', { name: 'Invite Alpha' }));
     expect(await screen.findByRole('dialog', { name: 'Invite' })).toHaveAccessibleDescription(
@@ -698,5 +709,142 @@ describe('MembersPage person actions', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(group).findByRole('status')).toHaveTextContent('Limits saved');
     expect(setPersonLimits).toHaveBeenCalledWith('m-1', { max_agents: 25 });
+  });
+
+  it('shows a person the platform holds by its display name, its id on hover, "Platform" as its source and its own acts', async () => {
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    renderPage(
+      stubClient({ listMembers: vi.fn().mockResolvedValue({ members: [held], invites: [] }) }),
+    );
+    const peopleTable = await screen.findByTestId('members-table');
+    const header = within(peopleTable).getByRole('rowheader');
+    expect(header).toHaveTextContent('Ada');
+    expect(header).toHaveAttribute('title', 'p-hand');
+    expect(within(peopleTable).getByText('Platform')).toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Actions for Ada' });
+    await userEvent.setup().click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Rename…',
+      'Disable',
+      'Change role…',
+      'Remove…',
+    ]);
+  });
+
+  it("offers a provider's member no principal menu", async () => {
+    renderPage(
+      stubClient({ listMembers: vi.fn().mockResolvedValue({ members: [member], invites: [] }) }),
+    );
+    const group = await screen.findByRole('group', { name: 'Actions for alice@example.com' });
+    expect(
+      within(group).queryByRole('button', { name: 'Actions for alice@example.com' }),
+    ).toBeNull();
+  });
+
+  it("reads the directory again after a landed act that owes its completion, then shows the server's text until dismissed", async () => {
+    const text = 'the principal was disabled; its enforcement was not refreshed';
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    const listMembers = vi.fn().mockResolvedValue({ members: [held], invites: [] });
+    renderPage(
+      stubClient({
+        listMembers,
+        updatePrincipal: vi.fn().mockRejectedValue(new ApiError(text, 503)),
+      }),
+    );
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', { name: 'Actions for Ada' });
+    await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Disable Ada' })).getByRole('button', {
+        name: 'Disable',
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(listMembers).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(text)).toBeNull();
+  });
+});
+
+describe('MembersPage add a person', () => {
+  it('adds a person by hand and reads the directory again', async () => {
+    const createPrincipal = vi.fn().mockResolvedValue({
+      user_id: 'p-new',
+      display_name: 'Ada',
+      kind: 'human',
+      created_at: '2026-07-11T00:00:00Z',
+      created_by: 'p-admin',
+      disabled: false,
+    });
+    const listMembers = vi.fn().mockResolvedValue({ members: [], invites: [] });
+    renderPage(
+      stubClient({
+        listMembers,
+        createPrincipal,
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+      }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
+    expect(dialog).toHaveAccessibleDescription(
+      "A person added here has a principal and a role before any sign-in: how they sign in is their accounts provider's; their API keys are minted on the API keys tab.",
+    );
+    await user.type(within(dialog).getByRole('textbox', { name: 'Display name' }), 'Ada');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create principal' }));
+    await waitFor(() => {
+      expect(createPrincipal).toHaveBeenCalledWith({
+        kind: 'human',
+        display_name: 'Ada',
+        role: 'editor',
+      });
+    });
+    await waitFor(() => {
+      expect(listMembers).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Add a person' })).toBeNull();
+  });
+
+  it('keeps the rows shown under the refresh notice when a re-read fails', async () => {
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce({ members: [member], invites: [] })
+      .mockRejectedValueOnce(new Error('directory down'));
+    renderPage(
+      stubClient({
+        listMembers: listMembers as ApiClient['listMembers'],
+        createPrincipal: vi.fn().mockResolvedValue({}),
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+      }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Display name' }), 'Ada');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create principal' }));
+    expect(await screen.findByText(/directory down/)).toBeInTheDocument();
+    expect(screen.getByTestId('members-table')).toBeInTheDocument();
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
   });
 });

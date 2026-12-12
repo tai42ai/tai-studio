@@ -48,6 +48,7 @@ import {
   buildSettingsTabs,
   CONFIG_READ_ROUTES,
   coreTabVisible,
+  PRINCIPALS_READ_ROUTE,
   PROFILES_READ_ROUTES,
   ROLES_READ_ROUTE,
 } from './settings-tabs';
@@ -79,6 +80,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   const configVisible = coreTabVisible(capabilityState, CONFIG_READ_ROUTES);
   const backupVisible = coreTabVisible(capabilityState, [BACKUP_READ_ROUTE]);
   const rolesVisible = coreTabVisible(capabilityState, [ROLES_READ_ROUTE]);
+  const principalsVisible = coreTabVisible(capabilityState, [PRINCIPALS_READ_ROUTE]);
   const profilesVisible = coreTabVisible(capabilityState, PROFILES_READ_ROUTES);
 
   const modeQuery = useQuery({
@@ -114,6 +116,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
       profilesVisible,
       backupVisible,
       rolesVisible,
+      principalsVisible,
       pluginStatus: status,
       contributions,
       projection: capabilityState.projection,

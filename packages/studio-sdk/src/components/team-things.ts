@@ -9,12 +9,17 @@ export type TeamThingAct = 'transfer' | 'disable' | 'enable';
 
 /** Whom the dialog is about, as its title and lines name them. */
 export interface TeamThingsSubject {
-  /** The person's email, or a principal's display name. */
+  /** The person's Person cell, or a service principal's display name. */
   readonly name: string;
   /** Every principal the view names as an owner. */
   readonly owners: readonly string[];
   /** The caller's own principal is among `owners`. */
   readonly isOwn: boolean;
+  /**
+   * Who is told of a transfer: the former owner, or, for a service principal (whose things
+   * are the deployment's), every administrator.
+   */
+  readonly told: 'owner' | 'administrators';
 }
 
 export function teamThingsLine({ name, isOwn }: TeamThingsSubject): string {
@@ -42,13 +47,19 @@ const FIRE_LATER_KINDS: ReadonlySet<string> = new Set(['schedules', 'hooks', 'tr
 /** The conversation routes' registered kind. */
 const ROUTE_KIND = 'routes';
 
-export function transferLine(kind: string): string {
+/** The sentence ending a transfer's line: whom the transfer's notice reaches. */
+const TOLD: Record<TeamThingsSubject['told'], string> = {
+  owner: 'Its owner is told.',
+  administrators: 'The administrators are told.',
+};
+
+export function transferLine(kind: string, told: TeamThingsSubject['told']): string {
   if (kind === ROUTE_KIND) {
-    return "The route keeps its sharing and its key; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. Its owner is told.";
+    return `The route keeps its sharing and its key; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. ${TOLD[told]}`;
   }
   return FIRE_LATER_KINDS.has(kind)
-    ? 'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. Its owner is told.'
-    : 'The thing keeps its sharing. Its owner is told.';
+    ? `The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. ${TOLD[told]}`
+    : `The thing keeps its sharing. ${TOLD[told]}`;
 }
 
 export const disableLine = (name: string): string =>

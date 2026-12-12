@@ -131,6 +131,7 @@ export { downloadBlob } from './download';
 export type { EnvRef } from './env-markers';
 export { collectEnvRefs, ENV_MARKER_PREFIX, formatEnvMarker, parseEnvMarker } from './env-markers';
 export { errorMessage, isForbiddenError } from './errors';
+export { formatInstant } from './format-instant';
 
 // -- Disabled-feature idiom (one helper + component, every consumer) ----------
 export type { FeatureDisabledProps } from './feature-disabled';
@@ -151,19 +152,29 @@ export {
   mcpExtensionsKey,
   mcpFailedKey,
   mcpStatusKey,
+  membersKey,
   preservedManifestKey,
   principalsKey,
+  rolesKey,
   statesListKey,
   stateTemplateRefereesKey,
   stateTemplatesKey,
   storedFilesKey,
   subMcpKey,
+  teamThingsKey,
   tokensPayloadKey,
   toolMetaKey,
   toolsListKey,
   toolTagsKey,
 } from './query-keys';
-export { principalsQuery, storedFileIds, storedFilesQuery } from './shared-reads';
+export {
+  membersQuery,
+  principalsQuery,
+  rolesQuery,
+  storedFileIds,
+  storedFilesQuery,
+  teamThingsQuery,
+} from './shared-reads';
 
 // -- Reading a key again after an event --------------------------------------
 export type { QueryReads } from './read-again';

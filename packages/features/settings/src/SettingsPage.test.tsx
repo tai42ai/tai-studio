@@ -377,7 +377,15 @@ describe('SettingsPage plugin tabs', () => {
       getSettingsSchema: vi.fn(emptySchema),
     });
 
-  const CORE_LABELS = ['Settings', 'Environment', 'Profiles', 'API keys', 'Backup', 'Roles'];
+  const CORE_LABELS = [
+    'Settings',
+    'Environment',
+    'Profiles',
+    'API keys',
+    'Service principals',
+    'Backup',
+    'Roles',
+  ];
 
   it('renders a contributed tab after the core tabs once the load pass is ready', async () => {
     await loadPlugin(
@@ -655,9 +663,23 @@ describe('SettingsPage — capability-gated sub-tab visibility', () => {
     });
     await screen.findByText('env-file');
 
-    for (const label of ['Settings', 'Environment', 'API keys', 'Backup']) {
+    for (const label of ['Settings', 'Environment', 'API keys', 'Service principals', 'Backup']) {
       expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
     }
+  });
+
+  it('places Service principals right after API keys for a caller reaching the principals listing', async () => {
+    renderWithProviders(<SettingsPage search={{}} />, {
+      client: visibilityClient(),
+      projection: scopedProjection({
+        routes: [{ path: '/api/auth/principals', methods: ['GET'] }],
+      }),
+    });
+    await screen.findByRole('tab', { name: 'API keys' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'API keys',
+      'Service principals',
+    ]);
   });
 
   it('a projection reaching /api/config shows Settings + Environment but not Backup or Profiles', async () => {
@@ -815,7 +837,7 @@ describe('SettingsPage — capability-gated sub-tab visibility', () => {
     // mode card renders, and only the always-on API keys tab remains.
     expect(screen.queryByText('env-file')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'API keys' })).toBeInTheDocument();
-    for (const label of ['Settings', 'Environment', 'Backup']) {
+    for (const label of ['Settings', 'Environment', 'Service principals', 'Backup']) {
       expect(screen.queryByRole('tab', { name: label })).not.toBeInTheDocument();
     }
   });

@@ -21,6 +21,10 @@ export type { ConfirmDialogProps } from './confirm-dialog';
 export { ConfirmDialog } from './confirm-dialog';
 export type { CopyFieldProps } from './copy-field';
 export { CopyField } from './copy-field';
+export type { CreatePrincipalDialogProps } from './create-principal-dialog';
+export { CreatePrincipalDialog } from './create-principal-dialog';
+export type { CreatedPrincipalKind, CreatePrincipalFormProps } from './create-principal-form';
+export { CreatePrincipalForm } from './create-principal-form';
 export type { DateRangePickerProps, DateRangePreset, DateRangeValue } from './date-range-picker';
 export {
   DateRangePicker,
@@ -112,6 +116,8 @@ export type { OpenTargetOptions, OpenTargetProps } from './open-target';
 export { openTargetProps } from './open-target';
 export type { OverlayDetails, OverlayDetailsFieldsProps } from './overlay-details-fields';
 export { OverlayDetailsFields, overlayDetailsPatch } from './overlay-details-fields';
+export type { OwedCompletionLineProps } from './owed-completion-line';
+export { OwedCompletionLine } from './owed-completion-line';
 export type { SharedWith } from './ownership-badges';
 export { OwnershipBadges, VisibilityBadge, visibilityLabel } from './ownership-badges';
 export { PageFillProvider, useFillViewport, usePageFillActive } from './page-fill';
@@ -122,6 +128,8 @@ export type {
   StackProps,
 } from './page-header';
 export { Page, PageHeader, Stack } from './page-header';
+export type { DirectoryRead, PersonOptions, PersonPickerProps } from './person-picker';
+export { personOptions, PersonPicker } from './person-picker';
 export type {
   ButtonActionProps,
   ButtonProps,
@@ -137,6 +145,17 @@ export type {
 } from './primitives';
 export { Button, Card, EmptyState, ErrorState, Skeleton, Spinner } from './primitives';
 export { safeHttpUrl } from './primitives';
+export type {
+  PrincipalActionMenuProps,
+  PrincipalActionSubject,
+  RolesRead,
+} from './principal-action-menu';
+export {
+  disablePrincipalLine,
+  enablePrincipalLine,
+  PrincipalActionMenu,
+  removePrincipalLine,
+} from './principal-action-menu';
 export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from './principal-picker';
 export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
 export type { RadioGroupProps, RadioOption } from './radio-group';
@@ -147,6 +166,7 @@ export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
 export type { RevealInputProps } from './reveal-input';
 export { RevealInput } from './reveal-input';
+export { badgeTriggerStyle, NO_ROLE_LABEL, RoleBadge } from './role-badge';
 export type { RunIdCellProps } from './run-id-cell';
 export { RunIdCell } from './run-id-cell';
 export type {
@@ -221,6 +241,19 @@ export type { TabItem, TabsProps } from './tabs';
 export { Tabs } from './tabs';
 export type { TagChipsProps, TagsInputProps } from './tags';
 export { TagChips, TagsInput } from './tags';
+export type { TeamThingActDialogProps } from './team-thing-act-dialog';
+export { TeamThingActDialog } from './team-thing-act-dialog';
+export type { TeamThingAct, TeamThingsSubject } from './team-things';
+export {
+  disableLine,
+  enableLine,
+  rowActs,
+  teamThingsEmpty,
+  teamThingsLine,
+  transferLine,
+} from './team-things';
+export type { TeamThingsDialogProps, TeamThingsViewRead } from './team-things-dialog';
+export { TeamThingsDialog } from './team-things-dialog';
 export type {
   TemplatedTextFieldProps,
   TemplatedTextInlineProps,

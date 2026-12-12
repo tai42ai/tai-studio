@@ -1,47 +1,68 @@
-import { type ApiClient, ApiError, type TeamThing } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import type { ApiClient, TeamThing, TeamThingPage } from '@tai42/api-client';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { TeamThingsDialog } from './TeamThingsDialog';
-import { adminProjection, wrapper } from './test-utils';
+import type { TeamThingsSubject } from './team-things';
+import { TeamThingsDialog, type TeamThingsViewRead } from './team-things-dialog';
+import { directoryRead, memberRow, renderAsAdmin } from './test-principal-harness';
+
+/** A rejection the API client would throw for `status`. */
+function refusal(message: string, status: number): Error {
+  return Object.assign(new Error(message), { status });
+}
 
 const PRIVATE: TeamThing = { kind: 'presets', name: 'digest', owner: 'p-1', enabled: true };
 const DISABLED: TeamThing = { kind: 'schedules', name: 'nightly', owner: 'p-1', enabled: false };
 const OWN: TeamThing = { kind: 'hooks', name: 'on-alert', owner: 'p-admin', enabled: false };
 
-const SUBJECT = { name: 'alice@example.com', owners: ['p-1'], isOwn: false };
+const SUBJECT: TeamThingsSubject = {
+  name: 'alice@example.com',
+  owners: ['p-1'],
+  isOwn: false,
+  told: 'owner',
+};
 
-function renderDialog(overrides: Partial<ApiClient> = {}, subject = SUBJECT) {
+/** A settled view read over `pages`. */
+function viewRead(
+  pages: readonly TeamThingPage[],
+  overrides: Partial<TeamThingsViewRead> = {},
+): TeamThingsViewRead {
+  return {
+    data: { pages },
+    isError: false,
+    isRefetchError: false,
+    error: null,
+    refetch: vi.fn(() => Promise.resolve()),
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    isFetchNextPageError: false,
+    fetchNextPage: vi.fn(() => Promise.resolve()),
+    ...overrides,
+  };
+}
+
+function renderDialog(
+  overrides: Partial<ApiClient> = {},
+  view: TeamThingsViewRead = viewRead([{ items: [PRIVATE, DISABLED], next: null }]),
+  subject: TeamThingsSubject = SUBJECT,
+) {
   const client = {
-    listTeamThings: vi.fn().mockResolvedValue({ items: [PRIVATE, DISABLED], next: null }),
     transferTeamThing: vi.fn().mockResolvedValue({}),
     disableTeamThing: vi.fn().mockResolvedValue(PRIVATE),
     enableTeamThing: vi.fn().mockResolvedValue(DISABLED),
-    listMembers: vi.fn().mockResolvedValue({
-      members: [
-        {
-          id: 'm-0',
-          email: 'admin@example.com',
-          role: null,
-          created_at: '2026-07-11T00:00:00Z',
-          principals: [{ user_id: 'p-admin', disabled: false, role: null }],
-          disabled: false,
-          handle: 'h-0',
-          provider_name: 'Alpha',
-          action_keys: [],
-        },
-      ],
-      invites: [],
-    }),
-    listPrincipals: vi.fn().mockResolvedValue([]),
     ...overrides,
-  } as unknown as ApiClient;
-  render(<TeamThingsDialog subject={subject} onClose={vi.fn()} />, {
-    wrapper: wrapper(client, adminProjection()),
-  });
-  return client;
+  };
+  renderAsAdmin(
+    <TeamThingsDialog
+      subject={subject}
+      view={view}
+      directory={directoryRead([memberRow('m-0', 'admin@example.com', ['p-admin'])])}
+      onClose={vi.fn()}
+    />,
+    client,
+  );
+  return { client, view };
 }
 
 async function openRowAct(rowName: string, act: string): Promise<void> {
@@ -56,75 +77,80 @@ async function openRowAct(rowName: string, act: string): Promise<void> {
 
 describe('TeamThingsDialog', () => {
   it("keeps the rows over a failed re-read, said on the dialog's line", async () => {
-    renderDialog({
-      listTeamThings: vi
-        .fn()
-        .mockResolvedValueOnce({ items: [PRIVATE], next: null })
-        .mockRejectedValue(new Error('view down')),
+    const view = viewRead([{ items: [PRIVATE], next: null }], {
+      isRefetchError: true,
+      error: new Error('view down'),
     });
+    renderDialog({}, view);
     const dialog = await screen.findByRole('dialog', { name: 'Team things of alice@example.com' });
-    expect(await within(dialog).findByText('digest')).toBeInTheDocument();
-    refocusWindow();
     expect(
-      await within(dialog).findByText(
-        'Could not refresh team things of alice@example.com: view down',
-      ),
+      within(dialog).getByText('Could not refresh team things of alice@example.com: view down'),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('digest')).toBeInTheDocument();
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Retry' }));
+    expect(view.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the rows when Show more fails, its error and Retry under them', async () => {
-    const listTeamThings = vi
-      .fn()
-      .mockResolvedValueOnce({ items: [PRIVATE], next: { kind: 'presets', name: 'digest' } })
-      .mockRejectedValueOnce(new Error('page down'))
-      .mockResolvedValueOnce({ items: [DISABLED], next: null });
-    renderDialog({ listTeamThings });
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Show more' }));
+    const view = viewRead([{ items: [PRIVATE], next: { kind: 'presets', name: 'digest' } }], {
+      hasNextPage: true,
+      isFetchNextPageError: true,
+      error: new Error('page down'),
+    });
+    renderDialog({}, view);
     expect(await screen.findByText('page down')).toBeInTheDocument();
     expect(screen.getByText('digest')).toBeInTheDocument();
     expect(screen.queryByText(/^Could not refresh/)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('nightly')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(view.fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
   it("lists the view's rows over the person's principals with their state", async () => {
-    const client = renderDialog();
+    renderDialog();
     const dialog = await screen.findByRole('dialog', { name: 'Team things of alice@example.com' });
     expect(dialog).toHaveAccessibleDescription(
       'Private things and disabled things of alice@example.com. A shared thing that is enabled is not listed.',
     );
     expect(await within(dialog).findByText('digest')).toBeInTheDocument();
     expect(within(dialog).getByText('Disabled')).toBeInTheDocument();
-    expect(client.listTeamThings).toHaveBeenCalledWith(['p-1'], null, expect.anything());
   });
 
   it('shows the empty text', async () => {
-    renderDialog({ listTeamThings: vi.fn().mockResolvedValue({ items: [], next: null }) });
+    renderDialog({}, viewRead([{ items: [], next: null }]));
     expect(
       await screen.findByText('alice@example.com has no private or disabled things.'),
     ).toBeInTheDocument();
   });
 
-  it('appends the next page from the cursor with Show more', async () => {
-    const listTeamThings = vi
-      .fn()
-      .mockResolvedValueOnce({ items: [PRIVATE], next: { kind: 'presets', name: 'digest' } })
-      .mockResolvedValueOnce({ items: [DISABLED], next: null });
-    renderDialog({ listTeamThings });
+  it('reads the next page with Show more while the server answers a next', async () => {
+    const view = viewRead([{ items: [PRIVATE], next: { kind: 'presets', name: 'digest' } }], {
+      hasNextPage: true,
+    });
+    renderDialog({}, view);
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Show more' }));
-    expect(await screen.findByText('nightly')).toBeInTheDocument();
-    expect(listTeamThings).toHaveBeenLastCalledWith(
-      ['p-1'],
-      { kind: 'presets', name: 'digest' },
-      expect.anything(),
-    );
+    expect(view.fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no Show more once the server answers no next', async () => {
+    renderDialog();
+    await screen.findByText('digest');
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
+  it("shows the opening read's failure with Retry", async () => {
+    const view = viewRead([], {
+      data: undefined,
+      isError: true,
+      error: new Error('view down'),
+    });
+    renderDialog({}, view);
+    expect(await screen.findByText('view down')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(view.refetch).toHaveBeenCalledTimes(1);
+  });
+
   it('disables a row after asking once, then reads the page again', async () => {
-    const client = renderDialog();
+    const { client, view } = renderDialog();
     await openRowAct('digest', 'Disable');
     const confirm = screen.getByRole('dialog', { name: 'Disable digest' });
     expect(
@@ -137,12 +163,12 @@ describe('TeamThingsDialog', () => {
       expect(client.disableTeamThing).toHaveBeenCalledWith('presets', 'digest');
     });
     await waitFor(() => {
-      expect(client.listTeamThings).toHaveBeenCalledTimes(2);
+      expect(view.refetch).toHaveBeenCalledTimes(1);
     });
   });
 
   it('transfers to the picked person, the caller preselected and marked', async () => {
-    const client = renderDialog();
+    const { client } = renderDialog();
     await openRowAct('nightly', 'Transfer…');
     const confirm = screen.getByRole('dialog', { name: 'Transfer nightly' });
     expect(
@@ -163,8 +189,8 @@ describe('TeamThingsDialog', () => {
 
   it("shows the server's text under the table when an act is refused, the rows read again", async () => {
     const text = 'the notification could not be written';
-    const client = renderDialog({
-      enableTeamThing: vi.fn().mockRejectedValue(new ApiError(text, 503)),
+    const { view } = renderDialog({
+      enableTeamThing: vi.fn().mockRejectedValue(refusal(text, 503)),
     });
     await openRowAct('nightly', 'Enable');
     await userEvent.setup().click(
@@ -173,16 +199,33 @@ describe('TeamThingsDialog', () => {
       }),
     );
     expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
-    expect(client.listTeamThings).toHaveBeenCalledTimes(2);
+    expect(view.refetch).toHaveBeenCalledTimes(1);
   });
 
   it("offers the caller's own disabled row Enable alone", async () => {
-    renderDialog(
-      { listTeamThings: vi.fn().mockResolvedValue({ items: [OWN], next: null }) },
-      { name: 'admin@example.com', owners: ['p-admin'], isOwn: true },
-    );
+    renderDialog({}, viewRead([{ items: [OWN], next: null }]), {
+      name: 'admin@example.com',
+      owners: ['p-admin'],
+      isOwn: true,
+      told: 'owner',
+    });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Actions for on-alert' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Enable']);
+  });
+
+  it("ends a service principal's Transfer line with the administrators told", async () => {
+    renderDialog({}, undefined, {
+      name: 'Robot',
+      owners: ['p-1'],
+      isOwn: false,
+      told: 'administrators',
+    });
+    await openRowAct('nightly', 'Transfer…');
+    expect(
+      within(screen.getByRole('dialog', { name: 'Transfer nightly' })).getByText(
+        /The administrators are told\.$/,
+      ),
+    ).toBeInTheDocument();
   });
 });

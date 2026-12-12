@@ -1,18 +1,94 @@
 /**
- * A people row's two administrator actions, "Limits…" and "Team things…", each
- * opening its dialog over the person; a saved limits write shows "Limits saved" on
- * the row for three seconds.
+ * A people row's administrator actions: "Limits…" and "Team things…", each opening its
+ * dialog over the person, and, on a row the platform holds (no accounts provider), the
+ * principal's own acts in the design system's `PrincipalActionMenu`. A saved limits write
+ * shows "Limits saved" on the row for three seconds. The Team things dialog's two reads and
+ * the menu's roles listing are made here, on the Studio's one query client.
  */
 import type { MemberRow } from '@tai42/api-client';
-import { Button, ownsRecord, useCapabilities } from '@tai42/studio-sdk';
+import {
+  Button,
+  membersQuery,
+  ownsRecord,
+  PrincipalActionMenu,
+  rolesQuery,
+  TeamThingsDialog,
+  teamThingsQuery,
+  useApi,
+  useCapabilities,
+} from '@tai42/studio-sdk';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { LimitsDialog } from './LimitsDialog';
-import { TeamThingsDialog } from './TeamThingsDialog';
+import { personName } from './person-name';
 
 const SAVED_NOTE_MS = 3000;
 
-export function PersonAdminActions({ member }: { readonly member: MemberRow }): ReactNode {
+/** The "Team things…" dialog over a person's principals, with its two reads. */
+function PersonTeamThings({
+  name,
+  owners,
+  isOwn,
+  onClose,
+}: {
+  readonly name: string;
+  readonly owners: readonly string[];
+  readonly isOwn: boolean;
+  readonly onClose: () => void;
+}): ReactNode {
+  const api = useApi();
+  const view = useInfiniteQuery(teamThingsQuery(api, owners));
+  const directory = useQuery(membersQuery(api));
+  return (
+    <TeamThingsDialog
+      subject={{ name, owners, isOwn, told: 'owner' }}
+      view={view}
+      directory={directory}
+      onClose={onClose}
+    />
+  );
+}
+
+/** A platform-held person's own acts, with the roles listing its "Change role…" shows. */
+function PersonPrincipalActs({
+  member,
+  isOwn,
+  onLanded,
+}: {
+  readonly member: MemberRow;
+  readonly isOwn: boolean;
+  readonly onLanded: (owed: string | null) => void;
+}): ReactNode {
+  const api = useApi();
+  const [rolesNeeded, setRolesNeeded] = useState(false);
+  const roles = useQuery({ ...rolesQuery(api), enabled: rolesNeeded });
+  const [principal] = member.principals;
+  if (principal === undefined) return null;
+  return (
+    <PrincipalActionMenu
+      subject={{
+        userId: principal.user_id,
+        name: personName(member),
+        disabled: member.disabled,
+        role: member.role,
+        isOwn,
+      }}
+      roles={roles}
+      onRolesNeeded={setRolesNeeded}
+      onLanded={onLanded}
+    />
+  );
+}
+
+export function PersonAdminActions({
+  member,
+  onPrincipalActLanded,
+}: {
+  readonly member: MemberRow;
+  /** A principal's own act on this row landed; `owed` is the server's text of a `503`. */
+  readonly onPrincipalActLanded: (owed: string | null) => void;
+}): ReactNode {
   const { state } = useCapabilities();
   const [open, setOpen] = useState<'limits' | 'team-things' | null>(null);
   const [saved, setSaved] = useState(false);
@@ -27,7 +103,9 @@ export function PersonAdminActions({ member }: { readonly member: MemberRow }): 
     };
   }, [saved]);
 
+  const name = personName(member);
   const owners = member.principals.map((principal) => principal.user_id);
+  const isOwn = owners.some((owner) => ownsRecord(state, owner));
   const close = (): void => {
     setOpen(null);
   };
@@ -49,6 +127,9 @@ export function PersonAdminActions({ member }: { readonly member: MemberRow }): 
       >
         Team things…
       </Button>
+      {member.provider_name === null ? (
+        <PersonPrincipalActs member={member} isOwn={isOwn} onLanded={onPrincipalActLanded} />
+      ) : null}
       {saved ? (
         <span role="status" className="tai-muted">
           Limits saved
@@ -57,7 +138,7 @@ export function PersonAdminActions({ member }: { readonly member: MemberRow }): 
       {open === 'limits' ? (
         <LimitsDialog
           person={member.id}
-          name={member.email}
+          name={name}
           onSaved={() => {
             setOpen(null);
             setSaved(true);
@@ -66,14 +147,7 @@ export function PersonAdminActions({ member }: { readonly member: MemberRow }): 
         />
       ) : null}
       {open === 'team-things' ? (
-        <TeamThingsDialog
-          subject={{
-            name: member.email,
-            owners,
-            isOwn: owners.some((owner) => ownsRecord(state, owner)),
-          }}
-          onClose={close}
-        />
+        <PersonTeamThings name={name} owners={owners} isOwn={isOwn} onClose={close} />
       ) : null}
     </>
   );

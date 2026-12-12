@@ -64,6 +64,25 @@ export const agentsListKey = ['agents', 'list'] as const;
 export const principalsKey = ['principals'] as const;
 
 /**
+ * The directory of every person (`GET /api/auth/members`): the members feature's People table
+ * and every "Team things…" dialog's person picker.
+ */
+export const membersKey = ['members'] as const;
+
+/**
+ * The team-things view over a person's or a principal's principals
+ * (`GET /api/ownership/team-things`): the "Team things…" dialog the members and settings
+ * features open.
+ */
+export const teamThingsKey = (owners: readonly string[]) => ['team-things', ...owners] as const;
+
+/**
+ * The deployment's roles (`GET /api/auth/roles`): the settings feature's Roles tab, the create
+ * principal form and the principal action menu's "Change role…".
+ */
+export const rolesKey = ['auth-roles'] as const;
+
+/**
  * The caller's stored files (`GET /api/storage/resources`): the storage feature's list and
  * detail and the agents feature's skills picker, so an upload shows in each.
  */

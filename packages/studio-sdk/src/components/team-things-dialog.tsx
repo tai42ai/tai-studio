@@ -1,38 +1,31 @@
 /**
- * The "Team things…" dialog of a person: "Team things of <name>", a table over one
- * call naming every principal of the person (`GET /api/ownership/team-things`), one
- * page at a time with "Show more" while the server answers a `next`. Each row offers
- * the acts its owner allows the caller; after an act the table reads its pages again
- * from the same cursors, so its rows are the view's. An act's refusal — and the
- * server's text where the act landed and the owner's notice did not — is shown under
- * the table. Nothing of a record's content is read.
+ * `TeamThingsDialog` — the "Team things…" dialog of a person or a service principal: "Team
+ * things of <name>", a table over one call naming every principal of the subject
+ * (`GET /api/ownership/team-things`), one page at a time with "Show more" while the server
+ * answers a `next`. Each row offers the acts its owner allows the caller; after an act the
+ * table reads its pages again from the same cursors, so its rows are the view's. An act's
+ * refusal — and the server's text where the act landed and the owner's notice did not — is
+ * shown under the table. Nothing of a record's content is read.
+ *
+ * It is PRESENTATIONAL over its two reads: the host makes the view's pages
+ * (`teamThingsQuery`) and the directory the transfer's picker shows (`membersQuery`) on its
+ * query client and hands them in; the three acts are the dialog's own over the API client.
  */
-import type { TeamThing } from '@tai42/api-client';
-import {
-  ActionMenu,
-  Badge,
-  Button,
-  Dialog,
-  EmptyState,
-  errorMessage,
-  ErrorState,
-  ownsRecord,
-  ScrollRegion,
-  Skeleton,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-  useApi,
-  useCapabilities,
-  WriteFailure,
-} from '@tai42/studio-sdk';
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
+import type { TeamThing, TeamThingPage } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
-import { teamThingsKey } from './keys';
+import { errorMessage } from '../errors';
+import { useApi } from '../hooks/useApi';
+import { ownsRecord, useCapabilities } from '../hooks/useCapabilities';
+import { ActionMenu } from './action-menu';
+import { Badge } from './badge';
+import { Dialog } from './dialog';
+import type { RefreshableRead } from './failed-refresh-notice';
+import type { DirectoryRead } from './person-picker';
+import { Button, EmptyState, ErrorState, Skeleton } from './primitives';
+import { ScrollRegion } from './scroll-region';
+import { Table, TBody, TD, TH, THead, TR } from './table';
+import { TeamThingActDialog } from './team-thing-act-dialog';
 import {
   rowActs,
   type TeamThingAct,
@@ -40,7 +33,18 @@ import {
   teamThingsLine,
   type TeamThingsSubject,
 } from './team-things';
-import { TeamThingActDialog } from './TeamThingActDialog';
+import { WriteFailure } from './write-failure';
+
+/** The view's pages as the dialog reads them; a TanStack infinite query result satisfies it. */
+export interface TeamThingsViewRead extends RefreshableRead {
+  readonly data: { readonly pages: readonly TeamThingPage[] } | undefined;
+  readonly isError: boolean;
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  /** The view holds pages and its read of the next one failed. */
+  readonly isFetchNextPageError: boolean;
+  readonly fetchNextPage: () => Promise<unknown>;
+}
 
 const ACT_LABEL: Record<TeamThingAct, string> = {
   transfer: 'Transfer…',
@@ -108,37 +112,45 @@ function TeamThingRows({
 
 export interface TeamThingsDialogProps {
   readonly subject: TeamThingsSubject;
+  readonly view: TeamThingsViewRead;
+  readonly directory: DirectoryRead;
   readonly onClose: () => void;
 }
 
-export function TeamThingsDialog({ subject, onClose }: TeamThingsDialogProps): ReactNode {
+export function TeamThingsDialog({
+  subject,
+  view,
+  directory,
+  onClose,
+}: TeamThingsDialogProps): ReactNode {
   const api = useApi();
   const { state } = useCapabilities();
   const [active, setActive] = useState<ActiveAct | null>(null);
-  const view = useInfiniteQuery({
-    queryKey: teamThingsKey(subject.owners),
-    queryFn: ({ pageParam, signal }) => api.listTeamThings(subject.owners, pageParam, signal),
-    initialPageParam: null as Parameters<typeof api.listTeamThings>[1],
-    getNextPageParam: (page) => page.next ?? undefined,
-    gcTime: 0,
-  });
-  const act = useMutation({
-    mutationFn: ({ act: which, row, to }: ActiveAct & { readonly to: string }) => {
-      if (which === 'transfer') return api.transferTeamThing(row.kind, row.name, to);
-      if (which === 'disable') return api.disableTeamThing(row.kind, row.name);
-      return api.enableTeamThing(row.kind, row.name);
-    },
-    onSettled: async () => {
+  const [isPending, setIsPending] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+
+  const runAct = async ({ act: which, row }: ActiveAct, to: string): Promise<void> => {
+    setIsPending(true);
+    try {
+      if (which === 'transfer') await api.transferTeamThing(row.kind, row.name, to);
+      else if (which === 'disable') await api.disableTeamThing(row.kind, row.name);
+      else await api.enableTeamThing(row.kind, row.name);
+    } catch (error) {
+      setFailure(error);
+    } finally {
+      setIsPending(false);
       setActive(null);
       await view.refetch();
-    },
-  });
+    }
+  };
 
   let body: ReactNode;
-  if (view.isPending) {
-    body = <Skeleton height={160} />;
-  } else if (view.isLoadingError) {
-    body = <ErrorState message={errorMessage(view.error)} onRetry={() => void view.refetch()} />;
+  if (view.data === undefined) {
+    body = view.isError ? (
+      <ErrorState message={errorMessage(view.error)} onRetry={() => void view.refetch()} />
+    ) : (
+      <Skeleton height={160} />
+    );
   } else {
     const rows = view.data.pages.flatMap((page) => page.items);
     body =
@@ -149,7 +161,7 @@ export function TeamThingsDialog({ subject, onClose }: TeamThingsDialogProps): R
           rows={rows}
           ownsRow={(row) => ownsRecord(state, row.owner)}
           onAct={(next) => {
-            act.reset();
+            setFailure(null);
             setActive(next);
           }}
         />
@@ -179,7 +191,7 @@ export function TeamThingsDialog({ subject, onClose }: TeamThingsDialogProps): R
       {view.isFetchNextPageError ? (
         <ErrorState message={errorMessage(view.error)} onRetry={() => void view.fetchNextPage()} />
       ) : null}
-      {act.error === null ? null : <WriteFailure error={act.error} scope="Team things" />}
+      {failure === null ? null : <WriteFailure error={failure} scope="Team things" />}
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
           Close
@@ -189,9 +201,11 @@ export function TeamThingsDialog({ subject, onClose }: TeamThingsDialogProps): R
         <TeamThingActDialog
           act={active.act}
           row={active.row}
-          isPending={act.isPending}
+          told={subject.told}
+          directory={directory}
+          isPending={isPending}
           onConfirm={(to) => {
-            act.mutate({ ...active, to });
+            void runAct(active, to);
           }}
           onClose={() => {
             setActive(null);

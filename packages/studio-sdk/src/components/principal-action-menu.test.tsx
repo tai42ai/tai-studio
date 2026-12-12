@@ -1,0 +1,223 @@
+import type { ApiClient } from '@tai42/api-client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  PrincipalActionMenu,
+  type PrincipalActionSubject,
+  type RolesRead,
+} from './principal-action-menu';
+import { stubQuery } from './test-picker-reads';
+import { renderAsAdmin } from './test-principal-harness';
+
+/** A rejection the API client would throw for `status`. */
+function refusal(message: string, status: number): Error {
+  return Object.assign(new Error(message), { status });
+}
+
+const SUBJECT: PrincipalActionSubject = {
+  userId: 'p-robot',
+  name: 'Robot',
+  disabled: false,
+  role: 'viewer',
+  isOwn: false,
+};
+
+const ROLES: RolesRead = stubQuery({
+  data: [{ name: 'admin' }, { name: 'editor' }, { name: 'viewer' }],
+});
+
+const LAST_ADMIN = 'the last enabled admin principal cannot be demoted, disabled or deleted';
+
+function renderMenu(
+  client: Partial<ApiClient> = {},
+  subject: PrincipalActionSubject = SUBJECT,
+  roles: RolesRead = ROLES,
+) {
+  const api = {
+    updatePrincipal: vi.fn().mockResolvedValue({}),
+    deletePrincipal: vi.fn().mockResolvedValue({}),
+    ...client,
+  };
+  const onLanded = vi.fn();
+  const onRolesNeeded = vi.fn();
+  renderAsAdmin(
+    <PrincipalActionMenu
+      subject={subject}
+      roles={roles}
+      onRolesNeeded={onRolesNeeded}
+      onLanded={onLanded}
+    />,
+    api,
+  );
+  return { api, onLanded, onRolesNeeded };
+}
+
+async function choose(item: string, name = 'Robot'): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+  await user.click(screen.getByRole('menuitem', { name: item }));
+}
+
+describe('PrincipalActionMenu', () => {
+  it('offers Rename, Disable, Change role and Remove on an enabled principal', async () => {
+    renderMenu();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Actions for Robot' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Rename…',
+      'Disable',
+      'Change role…',
+      'Remove…',
+    ]);
+  });
+
+  it('offers Enable in place of Disable on a disabled principal', async () => {
+    renderMenu({}, { ...SUBJECT, disabled: true });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Actions for Robot' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Rename…',
+      'Enable',
+      'Change role…',
+      'Remove…',
+    ]);
+  });
+
+  it('renames the principal and hands the landed act back', async () => {
+    const { api, onLanded } = renderMenu();
+    await choose('Rename…');
+    const dialog = screen.getByRole('dialog', { name: 'Rename Robot' });
+    const user = userEvent.setup();
+    const input = within(dialog).getByRole('textbox', { name: 'Display name' });
+    await user.clear(input);
+    await user.type(input, 'Robot two');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(onLanded).toHaveBeenCalledWith(null);
+    });
+    expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { display_name: 'Robot two' });
+    expect(screen.queryByRole('dialog', { name: 'Rename Robot' })).toBeNull();
+  });
+
+  it('asks once before disabling, with the line for another principal', async () => {
+    const { api } = renderMenu();
+    await choose('Disable');
+    const dialog = screen.getByRole('dialog', { name: 'Disable Robot' });
+    expect(
+      within(dialog).getByText(
+        'Open sessions stop, personal connections are revoked, shared connections and team things pass to you, and API keys stop authenticating until Robot is enabled again.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Disable' }));
+    await waitFor(() => {
+      expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { disabled: true });
+    });
+  });
+
+  it("reads the caller's own lines on the caller's own row", async () => {
+    renderMenu({}, { ...SUBJECT, isOwn: true });
+    await choose('Remove…');
+    expect(
+      within(screen.getByRole('dialog', { name: 'Remove Robot' })).getByText(
+        'This cannot be undone. Every API key of yours is revoked, open sessions stop, and personal connections are revoked.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('enables a disabled principal', async () => {
+    const { api } = renderMenu({}, { ...SUBJECT, disabled: true });
+    await choose('Enable');
+    const dialog = screen.getByRole('dialog', { name: 'Enable Robot' });
+    expect(
+      within(dialog).getByText(
+        'API keys authenticate again and new sessions may open. What passed to an administrator when Robot was disabled stays where it went.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Enable' }));
+    await waitFor(() => {
+      expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { disabled: false });
+    });
+  });
+
+  it('removes the principal after asking once', async () => {
+    const { api, onLanded } = renderMenu();
+    await choose('Remove…');
+    const dialog = screen.getByRole('dialog', { name: 'Remove Robot' });
+    expect(
+      within(dialog).getByText(
+        'This cannot be undone. Every API key of Robot is revoked, open sessions stop, personal connections are revoked, and shared connections and team things pass to you.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(onLanded).toHaveBeenCalledWith(null);
+    });
+    expect(api.deletePrincipal).toHaveBeenCalledWith('p-robot');
+  });
+
+  it('changes the role from the roles listing, asking for it while the dialog is open', async () => {
+    const { api, onRolesNeeded } = renderMenu();
+    await choose('Change role…');
+    expect(onRolesNeeded).toHaveBeenLastCalledWith(true);
+    const dialog = screen.getByRole('dialog', { name: 'Change role of Robot' });
+    expect(dialog).toHaveAccessibleDescription('What Robot and every key they hold may reach.');
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole('combobox', { name: 'Role' }));
+    await user.click(screen.getByRole('option', { name: 'editor' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { role: 'editor' });
+    });
+    expect(onRolesNeeded).toHaveBeenLastCalledWith(false);
+  });
+
+  it('shows "Loading roles…" while the roles listing is first read', async () => {
+    renderMenu({}, SUBJECT, stubQuery({ isPending: true }));
+    await choose('Change role…');
+    expect(
+      within(screen.getByRole('dialog', { name: 'Change role of Robot' })).getByRole('combobox', {
+        name: 'Role',
+      }),
+    ).toHaveTextContent('Loading roles…');
+  });
+
+  it("shows the roles listing's failure with Retry", async () => {
+    const roles = stubQuery<RolesRead['data']>({
+      isError: true,
+      error: new Error('roles down'),
+    });
+    renderMenu({}, SUBJECT, roles);
+    await choose('Change role…');
+    expect(screen.getByText('roles down')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(roles.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the dialog open on a refusal, showing the server's text", async () => {
+    const { onLanded } = renderMenu({
+      updatePrincipal: vi.fn().mockRejectedValue(refusal(LAST_ADMIN, 409)),
+    });
+    await choose('Disable');
+    const dialog = screen.getByRole('dialog', { name: 'Disable Robot' });
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Disable' }));
+    expect(await within(dialog).findByText(new RegExp(LAST_ADMIN))).toBeInTheDocument();
+    expect(onLanded).not.toHaveBeenCalled();
+  });
+
+  it("closes on a 503 and hands back the server's text: the act landed, its completion owed", async () => {
+    const text = 'the principal was disabled; its enforcement was not refreshed';
+    const { onLanded } = renderMenu({
+      updatePrincipal: vi.fn().mockRejectedValue(refusal(text, 503)),
+    });
+    await choose('Disable');
+    await userEvent.setup().click(
+      within(screen.getByRole('dialog', { name: 'Disable Robot' })).getByRole('button', {
+        name: 'Disable',
+      }),
+    );
+    await waitFor(() => {
+      expect(onLanded).toHaveBeenCalledWith(text);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Disable Robot' })).toBeNull();
+  });
+});

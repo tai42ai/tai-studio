@@ -7,9 +7,11 @@
  */
 import type { Principal, PrincipalRef } from '@tai42/api-client';
 import {
+  CreatePrincipalForm,
   errorMessage,
   ErrorState,
   principalsQuery,
+  rolesQuery,
   Select,
   type SelectOption,
   useApi,
@@ -17,8 +19,6 @@ import {
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
-
-import { CreatePrincipalForm } from './CreatePrincipalForm';
 
 /** The sentinel option value that opens the inline create sub-form. */
 const CREATE_VALUE = '__create-service-principal__';
@@ -54,6 +54,7 @@ export function KeyOwnerPicker({
   const principals = useQuery(principalsQuery(api));
   const [showCreate, setShowCreate] = useState(false);
   useRegisterRefreshableRead(principals);
+  const roles = useQuery({ ...rolesQuery(api), enabled: showCreate });
 
   if (principals.isLoadingError) {
     return (
@@ -107,6 +108,9 @@ export function KeyOwnerPicker({
       />
       {showCreate ? (
         <CreatePrincipalForm
+          kind="service"
+          label="Create a service principal"
+          roles={roles}
           onCreated={(principal) => {
             setShowCreate(false);
             onChange(toRef(principal));

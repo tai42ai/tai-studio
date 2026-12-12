@@ -15,24 +15,35 @@ describe('the team-things words and acts', () => {
   });
 
   it('words the own row apart from another person', () => {
-    expect(teamThingsLine({ name: 'a@x.io', owners: ['p-1'], isOwn: false })).toBe(
+    expect(teamThingsLine({ name: 'a@x.io', owners: ['p-1'], isOwn: false, told: 'owner' })).toBe(
       'Private things and disabled things of a@x.io. A shared thing that is enabled is not listed.',
     );
-    expect(teamThingsLine({ name: 'a@x.io', owners: ['p-1'], isOwn: true })).toContain(
-      'Things of the account you are signed in as appear only where disabled',
-    );
+    expect(
+      teamThingsLine({ name: 'a@x.io', owners: ['p-1'], isOwn: true, told: 'owner' }),
+    ).toContain('Things of the account you are signed in as appear only where disabled');
     expect(teamThingsEmpty('a@x.io')).toBe('a@x.io has no private or disabled things.');
   });
 
   it('tells a fire-later kind that it keeps its key', () => {
-    expect(transferLine('schedules')).toBe(
+    expect(transferLine('schedules', 'owner')).toBe(
       'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. Its owner is told.',
     );
-    expect(transferLine('presets')).toBe('The thing keeps its sharing. Its owner is told.');
+    expect(transferLine('presets', 'owner')).toBe(
+      'The thing keeps its sharing. Its owner is told.',
+    );
+  });
+
+  it("tells a service principal's transfer that the administrators are told", () => {
+    expect(transferLine('presets', 'administrators')).toBe(
+      'The thing keeps its sharing. The administrators are told.',
+    );
+    expect(transferLine('hooks', 'administrators')).toBe(
+      'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. The administrators are told.',
+    );
   });
 
   it('tells a conversation route that it delivers again once its new owner names what they may use', () => {
-    expect(transferLine('routes')).toBe(
+    expect(transferLine('routes', 'owner')).toBe(
       "The route keeps its sharing and its key; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. Its owner is told.",
     );
   });

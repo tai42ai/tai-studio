@@ -652,6 +652,9 @@ export type LeavingError = z.infer<typeof leavingError>;
 export const limitValues = z.object({ "idle_shutdown_seconds": z.number().int(), "max_agents": z.number().int(), "max_lifetime_seconds": z.number().int(), "max_open_sessions": z.number().int(), "network_reach": z.enum(["open","tools-only"]) }).strict();
 export type LimitValues = z.infer<typeof limitValues>;
 
+export const listedPrincipal = z.object({ "created_at": z.string().datetime({ offset: true }), "created_by": z.string().nullable().default(null), "disabled": z.boolean().default(false), "display_name": z.string(), "kind": z.enum(["human","service","deployment"]), "role": z.string().min(1).nullable(), "user_id": z.string() }).strict();
+export type ListedPrincipal = z.infer<typeof listedPrincipal>;
+
 export const setupLogin = z.object({ "kinds": z.array(z.enum(["password","invite"])) });
 export type SetupLogin = z.infer<typeof setupLogin>;
 
@@ -733,10 +736,10 @@ export type MemberActionDescriptor = z.infer<typeof memberActionDescriptor>;
 export const memberActionCatalog = z.object({ "actions": z.array(memberActionDescriptor) }).strict();
 export type MemberActionCatalog = z.infer<typeof memberActionCatalog>;
 
-export const memberPrincipalState = z.object({ "disabled": z.boolean(), "role": z.string().min(1).nullable(), "user_id": z.string().min(1) }).strict();
+export const memberPrincipalState = z.object({ "disabled": z.boolean(), "display_name": z.string(), "role": z.string().min(1).nullable(), "user_id": z.string().min(1) }).strict();
 export type MemberPrincipalState = z.infer<typeof memberPrincipalState>;
 
-export const memberRow = z.object({ "action_keys": z.array(z.string()).default([]), "created_at": z.string().datetime({ offset: true }), "disabled": z.boolean(), "email": z.string().min(1), "handle": z.string().min(1), "id": z.string().min(1), "principals": z.array(memberPrincipalState), "provider_name": z.string().min(1), "role": z.string().min(1).nullable() }).strict();
+export const memberRow = z.object({ "action_keys": z.array(z.string()).default([]), "created_at": z.string().datetime({ offset: true }), "disabled": z.boolean(), "email": z.string().min(1).nullable(), "handle": z.string().min(1).nullable(), "id": z.string().min(1), "principals": z.array(memberPrincipalState), "provider_name": z.string().min(1).nullable(), "role": z.string().min(1).nullable() }).strict();
 export type MemberRow = z.infer<typeof memberRow>;
 
 export const memberDirectory = z.object({ "invites": z.array(inviteRow), "members": z.array(memberRow) }).strict();
@@ -916,13 +919,13 @@ export type PrincipalCreate = z.infer<typeof principalCreate>;
 export const principalDeleted = z.object({ "deleted": z.boolean(), "user_id": z.string() });
 export type PrincipalDeleted = z.infer<typeof principalDeleted>;
 
-export const principalListing = z.array(principal);
+export const principalListing = z.array(listedPrincipal);
 export type PrincipalListing = z.infer<typeof principalListing>;
 
 export const principalRef = z.object({ "display_name": z.string(), "kind": z.enum(["human","service","deployment"]), "user_id": z.string() });
 export type PrincipalRef = z.infer<typeof principalRef>;
 
-export const principalUpdate = z.object({ "disabled": z.boolean().nullable().default(null), "display_name": z.string().min(1).nullable().default(null) });
+export const principalUpdate = z.object({ "disabled": z.boolean().nullable().default(null), "display_name": z.string().min(1).nullable().default(null), "role": z.string().min(1).nullable().default(null) });
 export type PrincipalUpdate = z.infer<typeof principalUpdate>;
 
 export const profileApplyResponse = z.object({ "awaiting_respawn": z.array(awaitingWorker).default([]), "fanout": fanoutSummary, "fresh": z.array(freshLife), "hot": z.array(z.string()), "recycle": z.array(recycleEntry), "recycle_stopped": recycleStop.nullable().default(null), "refused": z.array(z.string()), "roll_deferred": z.boolean().default(false), "roll_deferred_to": z.string().nullable().default(null), "skipped": z.array(z.string()), "span_release_error": z.string().nullable().default(null) });

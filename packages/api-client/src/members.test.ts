@@ -7,7 +7,7 @@ const member = {
   email: 'alice@example.com',
   role: 'editor',
   created_at: '2026-07-11T00:00:00Z',
-  principals: [{ user_id: 'p-1', disabled: false, role: 'editor' }],
+  principals: [{ user_id: 'p-1', display_name: 'Name', disabled: false, role: 'editor' }],
   disabled: false,
   handle: 'handle-m-1',
   provider_name: 'Alpha',
@@ -50,8 +50,8 @@ describe('members schemas', () => {
       ...member,
       role: null,
       principals: [
-        { user_id: 'p-1', disabled: false, role: 'viewer' },
-        { user_id: 'p-2', disabled: false, role: null },
+        { user_id: 'p-1', display_name: 'Name', disabled: false, role: 'viewer' },
+        { user_id: 'p-2', display_name: 'Name', disabled: false, role: null },
       ],
     });
     expect(row.principals.map((principal) => principal.role)).toEqual(['viewer', null]);
@@ -74,9 +74,28 @@ describe('members schemas', () => {
     expect(inviteRow.safeParse({ ...invite, provider_name: '' }).success).toBe(false);
   });
 
+  it('accept a row of a person the platform holds, which names no provider', () => {
+    const held = memberRow.parse({
+      ...member,
+      email: null,
+      handle: null,
+      provider_name: null,
+    });
+    expect([held.email, held.handle, held.provider_name]).toEqual([null, null, null]);
+    expect(held.principals[0]?.display_name).toBe('Name');
+  });
+
+  it('reject an empty email or handle on a row', () => {
+    expect(memberRow.safeParse({ ...member, email: '' }).success).toBe(false);
+    expect(memberRow.safeParse({ ...member, handle: '' }).success).toBe(false);
+  });
+
   it('reject a principal without its role', () => {
     expect(
-      memberRow.safeParse({ ...member, principals: [{ user_id: 'p-1', disabled: false }] }).success,
+      memberRow.safeParse({
+        ...member,
+        principals: [{ user_id: 'p-1', display_name: 'Name', disabled: false }],
+      }).success,
     ).toBe(false);
   });
 });

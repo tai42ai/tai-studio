@@ -18,10 +18,23 @@ const MEMBER = {
   email: 'member@example.com',
   role: 'editor',
   created_at: '2026-07-11T00:00:00Z',
-  principals: [{ user_id: 'p-e2e', disabled: false, role: 'editor' }],
+  principals: [{ user_id: 'p-e2e', display_name: 'Member', disabled: false, role: 'editor' }],
   disabled: false,
   handle: 'handle-m-e2e',
   provider_name: 'Local',
+  action_keys: [] as string[],
+};
+
+/** A person the platform holds: no accounts provider names it. */
+const HELD = {
+  id: 'p-alice',
+  email: null,
+  role: 'editor',
+  created_at: '2026-07-11T00:00:00Z',
+  principals: [{ user_id: 'p-alice', display_name: 'Alice', disabled: false, role: 'editor' }],
+  disabled: false,
+  handle: null,
+  provider_name: null,
   action_keys: [] as string[],
 };
 
@@ -44,8 +57,8 @@ const DEFAULTS = {
 const LIMITS_PATH = '/api/limits/m-e2e';
 const TEAM_THINGS = '/api/ownership/team-things';
 
-async function openMembers(page: Page): Promise<void> {
-  await stubRead(page, '/api/auth/members', { data: { members: [MEMBER], invites: [] } });
+async function openMembers(page: Page, members: readonly unknown[] = [MEMBER]): Promise<void> {
+  await stubRead(page, '/api/auth/members', { data: { members, invites: [] } });
   await loginViaUi(page);
   await page.goto('/members');
 }
@@ -70,10 +83,17 @@ async function openLimits(page: Page, override: Record<string, unknown> = {}): P
   return page.getByRole('dialog', { name: 'Limits for member@example.com' });
 }
 
-async function openTeamThings(page: Page, items: readonly unknown[]): Promise<Locator> {
+async function openTeamThings(
+  page: Page,
+  items: readonly unknown[],
+  members: readonly unknown[] = [MEMBER],
+): Promise<Locator> {
   await stubRead(page, TEAM_THINGS, { data: { items, next: null } });
-  await openMembers(page);
-  await page.getByRole('button', { name: 'Team things…' }).click();
+  await openMembers(page, members);
+  await page
+    .getByRole('group', { name: 'Actions for member@example.com' })
+    .getByRole('button', { name: 'Team things…' })
+    .click();
   return page.getByRole('dialog', { name: 'Team things of member@example.com' });
 }
 
@@ -198,30 +218,10 @@ test.describe('Team things…', () => {
     await enabled;
   });
 
-  test('Transfer… names the new owner from the person picker and sends the thing to them', async ({
+  test('Transfer… names the new owner from the directory and sends the thing to them', async ({
     page,
   }) => {
     const transfer = `${TEAM_THINGS}/schedules/nightly/transfer`;
-    await stubRead(page, '/api/auth/principals', {
-      data: [
-        {
-          user_id: 'p-e2e',
-          kind: 'human',
-          display_name: 'Member',
-          created_at: '2026-07-11T00:00:00Z',
-          created_by: null,
-          disabled: false,
-        },
-        {
-          user_id: 'p-alice',
-          kind: 'human',
-          display_name: 'Alice',
-          created_at: '2026-07-11T00:00:00Z',
-          created_by: null,
-          disabled: false,
-        },
-      ],
-    });
     await serveWrite(page, 'POST', (path) => path === transfer, {
       data: {
         ...ENABLED,
@@ -230,7 +230,7 @@ test.describe('Team things…', () => {
         transferred_by: 'p-admin',
       },
     });
-    const dialog = await openTeamThings(page, [ENABLED]);
+    const dialog = await openTeamThings(page, [ENABLED], [MEMBER, HELD]);
 
     await chooseAct(page, dialog, 'nightly', 'Transfer…');
     const confirm = page.getByRole('dialog', { name: 'Transfer nightly' });

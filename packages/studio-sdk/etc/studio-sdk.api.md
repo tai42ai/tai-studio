@@ -35,9 +35,11 @@ import { MarketplaceInstallBody } from '@tai42/api-client';
 import { MarketplaceInstallResult } from '@tai42/api-client';
 import { MarketplacePluginDetail } from '@tai42/api-client';
 import { MarketplaceRoutesDecl } from '@tai42/api-client';
+import type { MemberDirectory } from '@tai42/api-client';
 import { MeProjection } from '@tai42/api-client';
 import type { MouseEvent as MouseEvent_2 } from 'react';
 import { PresetExtensionElement } from '@tai42/api-client';
+import type { Principal } from '@tai42/api-client';
 import { Provider } from 'react';
 import { ProviderProps } from 'react';
 import { ReactElement } from 'react';
@@ -63,6 +65,9 @@ import { StateUpdate } from '@tai42/api-client';
 import type { StoredFileRow } from '@tai42/api-client';
 import type { SVGProps } from 'react';
 import type { TdHTMLAttributes } from 'react';
+import type { TeamThing } from '@tai42/api-client';
+import type { TeamThingCursor } from '@tai42/api-client';
+import type { TeamThingPage } from '@tai42/api-client';
 import { TemplatedText } from '@tai42/api-client';
 import type { TextareaHTMLAttributes } from 'react';
 import type { ThHTMLAttributes } from 'react';
@@ -222,6 +227,9 @@ export interface BadgeProps {
 
 // @public
 export const BADGES_NOTE = "Declared capability labels \u2014 informational only. They describe what the tool touches; the server never enforces them.";
+
+// @public
+export const badgeTriggerStyle: CSSProperties;
 
 // @public (undocumented)
 export function BindingJqField(input: BindingJqFieldProps): ReactNode;
@@ -628,7 +636,44 @@ export function coversRoute(projection: MeProjection, path: string, method: stri
 export function coversWrite(state: CapabilityState, path: string, method: string): boolean;
 
 // @public
+export type CreatedPrincipalKind = 'human' | 'service';
+
+// @public
 export type CreateFolder = (name: string, parentId: string | null) => Promise<string>;
+
+// @public (undocumented)
+export function CreatePrincipalDialog(input: CreatePrincipalDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface CreatePrincipalDialogProps {
+    readonly description: string;
+    // (undocumented)
+    readonly kind: CreatedPrincipalKind;
+    // (undocumented)
+    readonly onClose: () => void;
+    // (undocumented)
+    readonly onCreated: (principal: Principal) => void;
+    // (undocumented)
+    readonly roles: RolesRead;
+    // (undocumented)
+    readonly title: string;
+}
+
+// @public (undocumented)
+export function CreatePrincipalForm(input: CreatePrincipalFormProps): ReactNode;
+
+// @public (undocumented)
+export interface CreatePrincipalFormProps {
+    // (undocumented)
+    readonly kind: CreatedPrincipalKind;
+    readonly label: string;
+    // (undocumented)
+    readonly onCancel: () => void;
+    // (undocumented)
+    readonly onCreated: (principal: Principal) => void;
+    // (undocumented)
+    readonly roles: RolesRead;
+}
 
 // @public
 export const DashboardIcon: IconComponent;
@@ -750,9 +795,23 @@ export interface DialogProps {
 export function diffJson(before: unknown, after: unknown): JsonDiffRow[];
 
 // @public
+export interface DirectoryRead extends RefreshableRead {
+    // (undocumented)
+    readonly data: MemberDirectory | undefined;
+    // (undocumented)
+    readonly isError: boolean;
+}
+
+// @public
 export function DirtyGuardBoundary(input: {
     readonly children: ReactNode;
 }): ReactNode;
+
+// @public (undocumented)
+export const disableLine: (name: string) => string;
+
+// @public (undocumented)
+export const disablePrincipalLine: (name: string, isOwn: boolean) => string;
 
 // @public
 export interface Discriminator {
@@ -821,6 +880,12 @@ export interface EmptyStateProps extends SurfaceProps {
     // (undocumented)
     readonly title: string;
 }
+
+// @public (undocumented)
+export const enableLine: (name: string) => string;
+
+// @public (undocumented)
+export const enablePrincipalLine: (name: string) => string;
 
 // @public
 export function encodeTemplateSegment(template: string): string;
@@ -1367,6 +1432,9 @@ export function foldersForView(folders: readonly Folder[], rows: readonly Pick<T
 
 // @public
 export function formatEnvMarker(key: string, defaultValue?: string): string;
+
+// @public
+export function formatInstant(value: string): string;
 
 // @public (undocumented)
 export function formatRangeLabel(value: DateRangeValue, presets?: readonly DateRangePreset[]): string;
@@ -1944,6 +2012,44 @@ export interface MediaPlayerProps {
 export const MembersIcon: IconComponent;
 
 // @public
+export const membersKey: readonly ["members"];
+
+// @public
+export function membersQuery(api: ApiClient): {
+    queryKey: readonly ["members"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        invites: {
+            action_keys: string[];
+            created_at: string;
+            email: string;
+            expires_at: string;
+            handle: string;
+            id: string;
+            provider_name: string;
+            role: string | null;
+        }[];
+        members: {
+            action_keys: string[];
+            created_at: string;
+            disabled: boolean;
+            email: string | null;
+            handle: string | null;
+            id: string;
+            principals: {
+                disabled: boolean;
+                display_name: string;
+                role: string | null;
+                user_id: string;
+            }[];
+            provider_name: string | null;
+            role: string | null;
+        }[];
+    }>;
+};
+
+// @public
 export const MenuIcon: IconComponent;
 
 export { MeProjection }
@@ -2043,6 +2149,9 @@ export function NavigationProvider(input: {
     children: ReactNode;
 }): ReactNode;
 
+// @public (undocumented)
+export const NO_ROLE_LABEL = "No role";
+
 // @public
 export class NoFiniteValueError extends Error {
     constructor();
@@ -2138,6 +2247,16 @@ export function overlayDetailsPatch(value: OverlayDetails): {
     tags: string[];
 };
 
+// @public (undocumented)
+export function OwedCompletionLine(input: OwedCompletionLineProps): ReactNode;
+
+// @public (undocumented)
+export interface OwedCompletionLineProps {
+    // (undocumented)
+    readonly onDismiss: () => void;
+    readonly text: string;
+}
+
 // @public
 export function OwnershipBadges(input: {
     readonly sharedWith: SharedWith;
@@ -2224,6 +2343,32 @@ export function parseTemplateCall(expr: string): {
 
 // @public
 export const PendingIcon: IconComponent;
+
+// @public
+export interface PersonOptions {
+    // (undocumented)
+    readonly options: SelectOption[];
+    // (undocumented)
+    readonly own: string | undefined;
+}
+
+// @public
+export function personOptions(directory: MemberDirectory, ownsPrincipal: (userId: string) => boolean): PersonOptions;
+
+// @public (undocumented)
+export function PersonPicker(input: PersonPickerProps): ReactNode;
+
+// @public (undocumented)
+export interface PersonPickerProps {
+    // (undocumented)
+    readonly directory: DirectoryRead;
+    // (undocumented)
+    readonly disabled?: boolean;
+    // (undocumented)
+    readonly onChange: (userId: string) => void;
+    // (undocumented)
+    readonly value: string;
+}
 
 // @public
 export interface PluginContext {
@@ -2325,6 +2470,31 @@ export const PresetsIcon: IconComponent;
 // @public
 export function previewHolders(state: HolderPreviewState): readonly ReferenceHolder[];
 
+// @public (undocumented)
+export function PrincipalActionMenu(input: PrincipalActionMenuProps): ReactNode;
+
+// @public (undocumented)
+export interface PrincipalActionMenuProps {
+    readonly onLanded: (owed: string | null) => void;
+    readonly onRolesNeeded: (needed: boolean) => void;
+    // (undocumented)
+    readonly roles: RolesRead;
+    // (undocumented)
+    readonly subject: PrincipalActionSubject;
+}
+
+// @public
+export interface PrincipalActionSubject {
+    // (undocumented)
+    readonly disabled: boolean;
+    readonly isOwn: boolean;
+    readonly name: string;
+    // (undocumented)
+    readonly role: string | null;
+    // (undocumented)
+    readonly userId: string;
+}
+
 // @public
 export interface PrincipalListQuery extends ListReadFlags {
     // (undocumented)
@@ -2370,6 +2540,7 @@ export function principalsQuery(api: ApiClient): {
         disabled: boolean;
         display_name: string;
         kind: "human" | "service" | "deployment";
+        role: string | null;
         user_id: string;
     }[]>;
 };
@@ -2556,6 +2727,9 @@ export interface RegisteredSettingsTab extends SettingsTabContribution {
     readonly pluginId: string;
 }
 
+// @public (undocumented)
+export const removePrincipalLine: (name: string, isOwn: boolean) => string;
+
 // @public
 export interface RequiredCapabilities {
     // (undocumented)
@@ -2601,6 +2775,42 @@ export interface RevealInputProps {
     readonly readOnly?: boolean;
     // (undocumented)
     readonly value: string;
+}
+
+// @public (undocumented)
+export function RoleBadge(input: {
+    readonly role: string | null;
+}): ReactNode;
+
+// @public
+export const rolesKey: readonly ["auth-roles"];
+
+// @public
+export function rolesQuery(api: ApiClient): {
+    queryKey: readonly ["auth-roles"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        allow_all: boolean;
+        base_tier: string | null;
+        condition: {
+            content?: string | undefined;
+            id?: string | undefined;
+            kwargs?: Record<string, unknown> | undefined;
+        } | null;
+        description: string;
+        grants: Record<string, "none" | "read" | "write">;
+        name: string;
+        scopes: string[];
+    }[]>;
+};
+
+// @public
+export interface RolesRead extends ListReadFlags {
+    // (undocumented)
+    readonly data: readonly {
+        readonly name: string;
+    }[] | undefined;
 }
 
 // @public (undocumented)
@@ -2742,6 +2952,9 @@ export interface RouteSearchByToken {
 
 // @public
 export type RouteToken = keyof RouteSearchByToken;
+
+// @public
+export function rowActs(row: TeamThing, ownedByCaller: boolean): readonly TeamThingAct[];
 
 // @public
 export function rowValueJq(source: MappingSource): AdapterCompileResult;
@@ -3541,6 +3754,88 @@ export interface TDProps extends TdHTMLAttributes<HTMLTableCellElement>, Numeric
     readonly ref?: Ref<HTMLTableCellElement>;
 }
 
+// @public
+export type TeamThingAct = 'transfer' | 'disable' | 'enable';
+
+// @public (undocumented)
+export function TeamThingActDialog(input: TeamThingActDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface TeamThingActDialogProps {
+    // (undocumented)
+    readonly act: TeamThingAct;
+    readonly directory: DirectoryRead;
+    // (undocumented)
+    readonly isPending: boolean;
+    // (undocumented)
+    readonly onClose: () => void;
+    readonly onConfirm: (to: string) => void;
+    // (undocumented)
+    readonly row: TeamThing;
+    readonly told: TeamThingsSubject['told'];
+}
+
+// @public (undocumented)
+export function TeamThingsDialog(input: TeamThingsDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface TeamThingsDialogProps {
+    // (undocumented)
+    readonly directory: DirectoryRead;
+    // (undocumented)
+    readonly onClose: () => void;
+    // (undocumented)
+    readonly subject: TeamThingsSubject;
+    // (undocumented)
+    readonly view: TeamThingsViewRead;
+}
+
+// @public (undocumented)
+export const teamThingsEmpty: (name: string) => string;
+
+// @public
+export const teamThingsKey: (owners: readonly string[]) => readonly ["team-things", ...string[]];
+
+// @public (undocumented)
+export function teamThingsLine(input: TeamThingsSubject): string;
+
+// @public
+export function teamThingsQuery(api: ApiClient, owners: readonly string[]): {
+    queryKey: readonly ["team-things", ...string[]];
+    queryFn: (input: {
+        readonly pageParam: TeamThingCursor | null;
+        readonly signal: AbortSignal;
+    }) => Promise<TeamThingPage>;
+    initialPageParam: TeamThingCursor | null;
+    getNextPageParam: (page: TeamThingPage) => TeamThingCursor | undefined;
+    gcTime: number;
+};
+
+// @public
+export interface TeamThingsSubject {
+    readonly isOwn: boolean;
+    readonly name: string;
+    readonly owners: readonly string[];
+    readonly told: 'owner' | 'administrators';
+}
+
+// @public
+export interface TeamThingsViewRead extends RefreshableRead {
+    // (undocumented)
+    readonly data: {
+        readonly pages: readonly TeamThingPage[];
+    } | undefined;
+    // (undocumented)
+    readonly fetchNextPage: () => Promise<unknown>;
+    // (undocumented)
+    readonly hasNextPage: boolean;
+    // (undocumented)
+    readonly isError: boolean;
+    // (undocumented)
+    readonly isFetchingNextPage: boolean;
+    readonly isFetchNextPageError: boolean;
+}
+
 export { TemplatedText }
 
 // @public
@@ -3853,6 +4148,9 @@ export function toSubjectTargetOptions(routes: readonly {
 
 // @public (undocumented)
 export function TR(input: TableRowProps): JSX.Element;
+
+// @public (undocumented)
+export function transferLine(kind: string, told: TeamThingsSubject['told']): string;
 
 // @public (undocumented)
 export const UnauthorizedProvider: Provider<() => void>;

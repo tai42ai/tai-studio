@@ -20,6 +20,7 @@ import { BackupTab } from './BackupTab';
 import { EnvironmentTab } from './EnvironmentTab';
 import { ProfilesTab } from './ProfilesTab';
 import { RolesTab } from './RolesTab';
+import { ServicePrincipalsTab } from './ServicePrincipalsTab';
 import { SettingsTab } from './SettingsTab';
 
 type PluginContributions = ReturnType<typeof usePluginContributions>;
@@ -43,6 +44,8 @@ export const BACKUP_READ_ROUTE: ApiPathPrefix = '/api/backup';
 export const PROFILES_READ_ROUTES = [apiRoutes.get_api_config_profiles.path] as const;
 /** The Roles tab reads `GET /api/auth/roles` — an admin-only `secret` route. */
 export const ROLES_READ_ROUTE = apiRoutes.get_api_auth_roles.path;
+/** The Service principals tab reads `GET /api/auth/principals` — an administrator's read. */
+export const PRINCIPALS_READ_ROUTE = apiRoutes.get_api_auth_principals.path;
 
 /**
  * Whether a core tab whose reads live under `prefixes` is visible to this caller. A
@@ -57,8 +60,8 @@ export function coreTabVisible(state: CapabilityState, prefixes: readonly string
 
 /**
  * The ordered tab set: the visible core tabs (Settings/Environment gated together on
- * the config reads, Profiles on its own gate, API keys always, Backup and Roles on
- * their reads), then any plugin settings tabs — filtered by their capability
+ * the config reads, Profiles on its own gate, API keys always, Service principals,
+ * Backup and Roles on their reads), then any plugin settings tabs — filtered by their capability
  * requirement, sorted by (pluginId, title), each wrapped in an {@link ErrorBoundary}
  * and carrying a collision-proof `plugin:{pluginId}:{id}` value. The effective
  * read-only flows to the core tabs other than API keys, which gates its writes on the
@@ -70,6 +73,7 @@ export function buildSettingsTabs(input: {
   readonly profilesVisible: boolean;
   readonly backupVisible: boolean;
   readonly rolesVisible: boolean;
+  readonly principalsVisible: boolean;
   readonly pluginStatus: PluginContributions['status'];
   readonly contributions: PluginContributions['contributions'];
   readonly projection: MeProjection;
@@ -98,6 +102,13 @@ export function buildSettingsTabs(input: {
     label: 'API keys',
     content: <ApiKeysTab publicId={input.projection.public_resource_id} />,
   });
+  if (input.principalsVisible) {
+    tabs.push({
+      value: 'service-principals',
+      label: 'Service principals',
+      content: <ServicePrincipalsTab />,
+    });
+  }
   if (input.backupVisible) {
     tabs.push({ value: 'backup', label: 'Backup', content: <BackupTab readOnly={readOnly} /> });
   }

@@ -25,7 +25,15 @@ export type PrincipalKind = z.infer<typeof principalKind>;
 export const principal = openapi.principal;
 export type Principal = z.infer<typeof principal>;
 
-/** The principals listing (`GET /api/auth/principals`). */
+/**
+ * A principal as the listing answers it (`GET /api/auth/principals` → `[]`): its row and
+ * `role`, the one role it holds — the administrators' role where its policy is an
+ * administrator's, else the role its policy was written from, else `null` (set directly).
+ */
+export const listedPrincipal = openapi.listedPrincipal;
+export type ListedPrincipal = z.infer<typeof listedPrincipal>;
+
+/** The principals listing (`GET /api/auth/principals`), each row with its `role`. */
 export const principalList = openapi.principalListing;
 export type PrincipalList = z.infer<typeof principalList>;
 

@@ -5810,6 +5810,7 @@ export function createApiClient(config: ApiConfig): {
         disabled: boolean;
         display_name: string;
         kind: "human" | "service" | "deployment";
+        role: string | null;
         user_id: string;
     }[]>;
     readonly createPrincipal: (body: {
@@ -5828,6 +5829,7 @@ export function createApiClient(config: ApiConfig): {
     readonly updatePrincipal: (userId: string, body: {
         display_name?: string;
         disabled?: boolean;
+        role?: string;
     }) => Promise<{
         created_at: string;
         created_by: string | null;
@@ -5888,15 +5890,16 @@ export function createApiClient(config: ApiConfig): {
             action_keys: string[];
             created_at: string;
             disabled: boolean;
-            email: string;
-            handle: string;
+            email: string | null;
+            handle: string | null;
             id: string;
             principals: {
                 disabled: boolean;
+                display_name: string;
                 role: string | null;
                 user_id: string;
             }[];
-            provider_name: string;
+            provider_name: string | null;
             role: string | null;
         }[];
     }>;
@@ -11976,6 +11979,24 @@ const lineWording: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type ListedPrincipal = z.infer<typeof listedPrincipal>;
+
+// @public
+const listedPrincipal: z.ZodObject<{
+    created_at: z.ZodString;
+    created_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    disabled: z.ZodDefault<z.ZodBoolean>;
+    display_name: z.ZodString;
+    kind: z.ZodEnum<{
+        human: "human";
+        service: "service";
+        deployment: "deployment";
+    }>;
+    role: z.ZodNullable<z.ZodString>;
+    user_id: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
 export type LoginFormField = z.infer<typeof loginFormField>;
 
 // @public
@@ -13245,15 +13266,16 @@ const memberDirectory: z.ZodObject<{
         action_keys: z.ZodDefault<z.ZodArray<z.ZodString>>;
         created_at: z.ZodString;
         disabled: z.ZodBoolean;
-        email: z.ZodString;
-        handle: z.ZodString;
+        email: z.ZodNullable<z.ZodString>;
+        handle: z.ZodNullable<z.ZodString>;
         id: z.ZodString;
         principals: z.ZodArray<z.ZodObject<{
             disabled: z.ZodBoolean;
+            display_name: z.ZodString;
             role: z.ZodNullable<z.ZodString>;
             user_id: z.ZodString;
         }, z.core.$strict>>;
-        provider_name: z.ZodString;
+        provider_name: z.ZodNullable<z.ZodString>;
         role: z.ZodNullable<z.ZodString>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
@@ -13264,6 +13286,7 @@ export type MemberPrincipalState = z.infer<typeof memberPrincipalState>;
 // @public
 const memberPrincipalState: z.ZodObject<{
     disabled: z.ZodBoolean;
+    display_name: z.ZodString;
     role: z.ZodNullable<z.ZodString>;
     user_id: z.ZodString;
 }, z.core.$strict>;
@@ -13276,15 +13299,16 @@ const memberRow: z.ZodObject<{
     action_keys: z.ZodDefault<z.ZodArray<z.ZodString>>;
     created_at: z.ZodString;
     disabled: z.ZodBoolean;
-    email: z.ZodString;
-    handle: z.ZodString;
+    email: z.ZodNullable<z.ZodString>;
+    handle: z.ZodNullable<z.ZodString>;
     id: z.ZodString;
     principals: z.ZodArray<z.ZodObject<{
         disabled: z.ZodBoolean;
+        display_name: z.ZodString;
         role: z.ZodNullable<z.ZodString>;
         user_id: z.ZodString;
     }, z.core.$strict>>;
-    provider_name: z.ZodString;
+    provider_name: z.ZodNullable<z.ZodString>;
     role: z.ZodNullable<z.ZodString>;
 }, z.core.$strict>;
 
@@ -14629,6 +14653,7 @@ const principalList: z.ZodArray<z.ZodObject<{
         service: "service";
         deployment: "deployment";
     }>;
+    role: z.ZodNullable<z.ZodString>;
     user_id: z.ZodString;
 }, z.core.$strict>>;
 
@@ -16329,6 +16354,8 @@ declare namespace schemas {
         PrincipalKind,
         principal,
         Principal,
+        listedPrincipal,
+        ListedPrincipal,
         principalList,
         PrincipalList,
         principalDeleted,

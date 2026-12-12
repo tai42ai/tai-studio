@@ -31,6 +31,9 @@
  *   - profiles   — the Settings page's Profiles tab: the seeded `production` profile
  *                  row (name + description) from `GET /api/config/profiles`. The action
  *                  switches to the tab and waits on that row.
+ *   - settings-service-principals — the Settings page's Service principals tab over a
+ *                  forced principals listing: two service principals, one with no role and
+ *                  disabled (forced).
  *   - settings-access — the API keys tab's "Access control" card (the scopes mapper):
  *                  the scope zones, the Unassigned bucket of unmapped routes, and the Public
  *                  zone with its note, captured as the whole card.
@@ -110,7 +113,7 @@
  *                  populated from `GET /api/system/kinds`.
  *   - members    — the generic Members directory (`GET /api/auth/members` +
  *                  `GET /api/auth/member-actions`): the People table beside the Pending
- *                  invitations table, each row naming its provider in the Provider
+ *                  invitations table, each row naming its provider in the Source
  *                  column and its actions joined from the declared catalog, populated
  *                  by the runner's member-action seed.
  *   - marketplace — the Marketplace list with the seeded generic plugin
@@ -626,8 +629,13 @@ function withMixedRolesMember(directory) {
         email: 'dorothy.vaughan@demo.tai',
         role: null,
         principals: [
-          { user_id: 'usr-demo-login-1', disabled: false, role: 'viewer' },
-          { user_id: 'usr-demo-login-2', disabled: false, role: 'admin' },
+          { user_id: 'usr-demo-login-1', display_name: 'Dorothy', disabled: false, role: 'viewer' },
+          {
+            user_id: 'usr-demo-login-2',
+            display_name: 'Dorothy (lab)',
+            disabled: false,
+            role: 'admin',
+          },
         ],
         disabled: false,
       },
@@ -927,12 +935,43 @@ const DOCS_MEMBER = {
   email: 'member@example.com',
   role: 'editor',
   created_at: '2026-07-11T00:00:00Z',
-  principals: [{ user_id: 'p-docs', disabled: false, role: 'editor' }],
+  principals: [{ user_id: 'p-docs', display_name: 'Member', disabled: false, role: 'editor' }],
   disabled: false,
   handle: 'handle-m-docs',
   provider_name: 'Local',
   action_keys: [],
 };
+
+/** The forced principals listing the `settings-service-principals` frame renders. */
+const DOCS_PRINCIPALS = [
+  {
+    user_id: 'svc-alerts-relay',
+    kind: 'service',
+    display_name: 'Alerts relay',
+    created_at: '2026-07-11T00:00:00Z',
+    created_by: 'p-docs',
+    disabled: false,
+    role: 'editor',
+  },
+  {
+    user_id: 'svc-nightly-export',
+    kind: 'service',
+    display_name: 'Nightly export',
+    created_at: '2026-07-12T00:00:00Z',
+    created_by: 'p-docs',
+    disabled: true,
+    role: null,
+  },
+  {
+    user_id: 'p-docs',
+    kind: 'human',
+    display_name: 'Member',
+    created_at: '2026-07-10T00:00:00Z',
+    created_by: null,
+    disabled: false,
+    role: 'admin',
+  },
+];
 
 /** `DOCS_MEMBER`'s limits: no override, the deployment's defaults in effect. */
 const DOCS_MEMBER_LIMITS = {
@@ -1778,6 +1817,23 @@ const AUTHED_PAGES = [
       await page.getByRole('tab', { name: 'Profiles' }).click();
       await page
         .locator('[data-testid="profile-row-production"]')
+        .waitFor({ state: 'visible', timeout: 8000 });
+    },
+  },
+  {
+    // The Service principals tab: the principals no person is behind, beside the keys they
+    // hold. The listing is forced (two service principals, one with no role and disabled,
+    // and a person the tab does not list) so the frame is the same on every run.
+    name: 'settings-service-principals',
+    path: '/settings',
+    wait: 'text=LoggingSettings',
+    setup: async (page) => {
+      await stubGet(page, '/api/auth/principals', DOCS_PRINCIPALS);
+    },
+    action: async (page) => {
+      await page.getByRole('tab', { name: 'Service principals' }).click();
+      await page
+        .getByRole('rowheader', { name: 'Alerts relay' })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
   },
