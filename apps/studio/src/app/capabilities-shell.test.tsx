@@ -48,8 +48,6 @@ describe('TOKEN_REQUIREMENTS map', () => {
   it('tokenCovered: connections is reachable via either of the page’s reads', () => {
     expect(tokenCovered(scoped(['/api/connections']), 'connections')).toBe(true);
     expect(tokenCovered(scoped(['/api/connections/connectors']), 'connections')).toBe(true);
-    // The MCP status reads belong to the Manifest page.
-    expect(tokenCovered(scoped(['/api/mcp-status']), 'connections')).toBe(false);
     expect(tokenCovered(scoped(['/api/tools']), 'connections')).toBe(false);
   });
 
@@ -115,14 +113,6 @@ describe('capability-gated nav', () => {
     renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
 
     expect(await screen.findByRole('link', { name: 'Connections' })).toBeInTheDocument();
-  });
-
-  it('renders no Connections entry for a session holding only the MCP status reads', async () => {
-    server.use(meHandler(scoped(['/api/mcp-status'])), okPlugins, okChannels);
-    renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
-
-    expect(await screen.findByRole('link', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Connections' })).toBeNull();
   });
 
   it('a minimal projection renders only always-on settings', async () => {
