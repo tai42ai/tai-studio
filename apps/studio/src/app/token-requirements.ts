@@ -35,7 +35,7 @@ export const TOKEN_REQUIREMENTS = {
   interactions: { anyOf: ['/api/interactions'] },
   notifications: { anyOf: ['/api/notifications'] },
   conversations: { anyOf: ['/api/conversations'] },
-  connections: { anyOf: ['/api/connections', '/api/mcp-status'] },
+  connections: { anyOf: ['/api/connections'] },
   doors: { anyOf: ['/api/doors'] },
   servedEndpoints: { anyOf: ['/api/sub-mcp'] },
   hooks: { anyOf: ['/api/hooks'] },

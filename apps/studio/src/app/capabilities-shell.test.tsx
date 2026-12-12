@@ -45,12 +45,11 @@ describe('TOKEN_REQUIREMENTS map', () => {
     expect(tokenCovered(projection, 'settings')).toBe(true);
   });
 
-  it('tokenCovered: connections is reachable via EITHER /api/connections or /api/mcp-status', () => {
-    // The unified Connections page hosts the MCP config surface, whose own doors are
-    // /api/mcp-status etc. A session holding only the MCP doors must still see the
-    // Connections nav entry, so the requirement is an anyOf over both route families.
+  it('tokenCovered: connections is reachable via either of the page’s reads', () => {
     expect(tokenCovered(scoped(['/api/connections']), 'connections')).toBe(true);
-    expect(tokenCovered(scoped(['/api/mcp-status']), 'connections')).toBe(true);
+    expect(tokenCovered(scoped(['/api/connections/connectors']), 'connections')).toBe(true);
+    // The MCP status reads belong to the Manifest page.
+    expect(tokenCovered(scoped(['/api/mcp-status']), 'connections')).toBe(false);
     expect(tokenCovered(scoped(['/api/tools']), 'connections')).toBe(false);
   });
 
@@ -111,13 +110,19 @@ describe('capability-gated nav', () => {
     expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull();
   });
 
-  it('renders Connections for a session holding only the MCP doors (not /api/connections)', async () => {
-    // The Connections page hosts the MCP config surface; a session that reaches only
-    // /api/mcp-status must keep the nav entry discoverable even without /api/connections.
-    server.use(meHandler(scoped(['/api/mcp-status'])), okPlugins, okChannels);
+  it('renders Connections for a session reaching the services read alone', async () => {
+    server.use(meHandler(scoped(['/api/connections/connectors'])), okPlugins, okChannels);
     renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
 
     expect(await screen.findByRole('link', { name: 'Connections' })).toBeInTheDocument();
+  });
+
+  it('renders no Connections entry for a session holding only the MCP status reads', async () => {
+    server.use(meHandler(scoped(['/api/mcp-status'])), okPlugins, okChannels);
+    renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
+
+    expect(await screen.findByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Connections' })).toBeNull();
   });
 
   it('a minimal projection renders only always-on settings', async () => {
