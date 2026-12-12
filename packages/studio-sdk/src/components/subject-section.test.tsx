@@ -12,6 +12,7 @@ import {
   buildSubject,
   SUBJECT_INCOMPLETE_MESSAGE,
   SubjectSection,
+  type SubjectTargetsRead,
   toSubjectTargetOptions,
   useSubjectFields,
 } from './subject-section';
@@ -104,6 +105,19 @@ describe('useSubjectFields', () => {
   });
 });
 
+/** A settled targets read listing `routes`. */
+function listedTargets(
+  routes: readonly { readonly target_kind: string; readonly target_name: string }[],
+): SubjectTargetsRead {
+  return {
+    data: { items: routes },
+    isPending: false,
+    isLoadingError: false,
+    error: null,
+    refetch: () => Promise.resolve(),
+  };
+}
+
 const SECTION_COPY = {
   caption: 'Track the run’s result on a subject.',
   targetPlaceholder: 'No subject',
@@ -123,7 +137,7 @@ describe('SubjectSection', () => {
         subjectKey=""
         onKeyChange={vi.fn()}
         error={null}
-        targetOptions={[]}
+        targets={listedTargets([])}
         {...SECTION_COPY}
       />,
     );
@@ -146,7 +160,7 @@ describe('SubjectSection', () => {
         subjectKey=""
         onKeyChange={vi.fn()}
         error={SUBJECT_INCOMPLETE_MESSAGE}
-        targetOptions={[{ value: 'agent:assistant', label: 'agent · assistant' }]}
+        targets={listedTargets([{ target_kind: 'agent', target_name: 'assistant' }])}
         {...SECTION_COPY}
       />,
     );
@@ -170,10 +184,10 @@ describe('SubjectSection', () => {
         subjectKey=""
         onKeyChange={vi.fn()}
         error={null}
-        targetOptions={[
-          { value: 'agent:assistant', label: 'agent · assistant' },
-          { value: 'tool:relay', label: 'tool · relay' },
-        ]}
+        targets={listedTargets([
+          { target_kind: 'agent', target_name: 'assistant' },
+          { target_kind: 'tool', target_name: 'relay' },
+        ])}
         {...SECTION_COPY}
       />,
     );
@@ -196,7 +210,7 @@ describe('SubjectSection', () => {
         kind=""
         onKindChange={vi.fn()}
         error={null}
-        targetOptions={[]}
+        targets={listedTargets([{ target_kind: 'agent', target_name: 'assistant' }])}
         keyField={<input aria-label="Key expression" />}
         caption={SECTION_COPY.caption}
         targetPlaceholder={SECTION_COPY.targetPlaceholder}
@@ -206,5 +220,54 @@ describe('SubjectSection', () => {
     expect(screen.queryByLabelText('Subject key')).toBeNull();
     expect(screen.getByLabelText('Subject kind')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Target' })).toBeInTheDocument();
+  });
+});
+
+describe('SubjectSection — the targets read', () => {
+  function renderWith(targets: SubjectTargetsRead) {
+    return render(
+      <SubjectSection
+        open
+        onToggle={vi.fn()}
+        target=""
+        onTargetChange={vi.fn()}
+        kind=""
+        onKindChange={vi.fn()}
+        subjectKey=""
+        onKeyChange={vi.fn()}
+        error={null}
+        targets={targets}
+        {...SECTION_COPY}
+      />,
+    );
+  }
+
+  it('holds the Target select while the targets load', () => {
+    renderWith({ ...listedTargets([]), data: undefined, isPending: true });
+    const select = screen.getByRole('combobox', { name: 'Target' });
+    expect(select).toBeDisabled();
+    expect(select).toHaveTextContent('Loading targets…');
+  });
+
+  it("says a failed opening read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const refetch = vi.fn(() => Promise.resolve());
+    renderWith({
+      data: undefined,
+      isPending: false,
+      isLoadingError: true,
+      error: new Error('routes are unreadable'),
+      refetch,
+    });
+    expect(screen.getByText('routes are unreadable')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Target' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says there are no targets when the read lists none', () => {
+    renderWith(listedTargets([]));
+    expect(screen.getByText('No conversation targets exist yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Target' })).toBeNull();
   });
 });

@@ -213,18 +213,25 @@ describe('AdapterMapping — tool-schema load states', () => {
     expect(screen.queryByLabelText('Field path')).not.toBeInTheDocument();
   });
 
-  it('surfaces a schema-load error but keeps the path input usable', async () => {
+  it("says a failed schema read with the server's text and Retry, the path input still usable", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
+    const refetch = vi.fn(() => Promise.resolve());
     render(
       <AdapterMapping
         declaredInput={['total']}
         value=""
         onChange={onChange}
-        sources={{ error: "Couldn't load the tool's fields." }}
+        sources={{
+          reads: [{ isLoadingError: true, error: new Error('schema is unreadable'), refetch }],
+        }}
       />,
     );
-    expect(screen.getByText("Couldn't load the tool's fields.")).toBeInTheDocument();
+    expect(
+      screen.getByText('Could not load the fields to pick from: schema is unreadable'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
     await user.type(screen.getByLabelText('Field path'), 'total');
     expect(onChange).toHaveBeenLastCalledWith('{ total: (.total) }');
   });

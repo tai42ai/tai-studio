@@ -139,6 +139,29 @@ describe('AutoFormRunPanel — Subject section', () => {
 
     expect(await screen.findByLabelText('Subject kind')).toBeInTheDocument();
   });
+
+  it("says a failed targets read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup();
+    const listConversationRoutes = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('routes are unreadable'))
+      .mockResolvedValue({ items: [{ target_kind: 'agent', target_name: 'assistant' }], total: 1 });
+    const client: StubApiClient = {
+      runTool: vi.fn(),
+      listToolRuns: vi.fn().mockResolvedValue([]),
+      listConversationRoutes,
+    };
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
+      client,
+      projection: fullProjection(),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Subject (optional)' }));
+    expect(await screen.findByText('routes are unreadable')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(await screen.findByLabelText('Target'));
+    expect(await screen.findByRole('option', { name: 'agent · assistant' })).toBeInTheDocument();
+  });
 });
 
 describe('AutoFormRunPanel — caller asks', () => {

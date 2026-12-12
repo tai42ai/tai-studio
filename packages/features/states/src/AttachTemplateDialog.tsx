@@ -7,14 +7,16 @@ import type { StateTemplateListItem } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 import {
   defaultValueForSchema,
+  errorMessage,
+  ErrorState,
   Field,
   FormDialog,
   NoFiniteValueError,
-  type RefreshableRead,
   SchemaForm,
   Select,
   useApi,
 } from '@tai42/studio-sdk';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import {
@@ -56,23 +58,66 @@ export interface AttachTemplateDialogProps {
   readonly stateName: string;
   readonly schema: JsonSchema;
   readonly attachedTemplates: readonly string[];
-  readonly templates: readonly StateTemplateListItem[];
-  /** The catalog read the templates come from, said on the dialog's line when its re-read fails. */
-  readonly templatesRead: RefreshableRead;
+  /** The template catalog read the choices come from. */
+  readonly catalog: UseQueryResult<StateTemplateListItem[]>;
   readonly onClose: () => void;
   readonly onAttached: () => void;
+}
+
+/** The Template field: the catalog while it loads, its failure with Retry, none left, or the choice. */
+function TemplateChoiceField({
+  catalog,
+  available,
+  value,
+  error,
+  onValueChange,
+}: {
+  readonly catalog: UseQueryResult<StateTemplateListItem[]>;
+  readonly available: readonly StateTemplateListItem[];
+  readonly value: string;
+  readonly error: string | undefined;
+  readonly onValueChange: (next: string) => void;
+}): ReactNode {
+  if (catalog.isLoadingError) {
+    return (
+      <Field label="Template" group>
+        <ErrorState message={errorMessage(catalog.error)} onRetry={() => void catalog.refetch()} />
+      </Field>
+    );
+  }
+  if (!catalog.isPending && available.length === 0) {
+    return (
+      <Field label="Template" group>
+        <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
+          No template is left to attach.
+        </p>
+      </Field>
+    );
+  }
+  return (
+    <Field label="Template" error={error}>
+      <Select
+        value={value}
+        onValueChange={onValueChange}
+        aria-label="Template"
+        placeholder={catalog.isPending ? 'Loading templates…' : 'Choose a template'}
+        disabled={catalog.isPending}
+        options={available.map((t) => ({ value: t.name, label: `${t.name} — ${t.description}` }))}
+      />
+    </Field>
+  );
 }
 
 export function AttachTemplateDialog({
   stateName,
   schema: stateSchema,
   attachedTemplates,
-  templates,
-  templatesRead,
+  catalog,
   onClose,
   onAttached,
 }: AttachTemplateDialogProps): ReactNode {
   const api = useApi();
+  const templates = catalog.data ?? [];
   const [template, setTemplate] = useState('');
   const [templateError, setTemplateError] = useState<string | undefined>(undefined);
   const [path, setPath] = useState('');
@@ -101,7 +146,7 @@ export function AttachTemplateDialog({
   return (
     <FormDialog
       title={`Attach template to '${stateName}'`}
-      refreshReads={[templatesRead]}
+      refreshReads={[catalog]}
       submitLabel="Attach"
       pendingLabel="Attaching"
       errorScope="attach template"
@@ -109,30 +154,28 @@ export function AttachTemplateDialog({
       onSubmit={onSubmit}
       onClose={onClose}
     >
-      <Field label="Template" error={templateError}>
-        <Select
-          value={template}
-          onValueChange={(next) => {
-            // A template that cannot be seeded is refused: the choice stays as it was
-            // and the field says why.
-            const seed = seedAttachment(
-              next,
-              templates.find((t) => t.name === next),
-            );
-            if (typeof seed === 'string') {
-              setTemplateError(seed);
-              return;
-            }
-            setTemplateError(undefined);
-            setTemplate(next);
-            setParams(seed.params);
-            setDeclarations(seed.declarations);
-          }}
-          aria-label="Template"
-          placeholder="Choose a template"
-          options={available.map((t) => ({ value: t.name, label: `${t.name} — ${t.description}` }))}
-        />
-      </Field>
+      <TemplateChoiceField
+        catalog={catalog}
+        available={available}
+        value={template}
+        error={templateError}
+        onValueChange={(next) => {
+          // A template that cannot be seeded is refused: the choice stays as it was
+          // and the field says why.
+          const seed = seedAttachment(
+            next,
+            templates.find((t) => t.name === next),
+          );
+          if (typeof seed === 'string') {
+            setTemplateError(seed);
+            return;
+          }
+          setTemplateError(undefined);
+          setTemplate(next);
+          setParams(seed.params);
+          setDeclarations(seed.declarations);
+        }}
+      />
       <Field
         label="Attachment path"
         description="Where the template's fragment composes into the document."

@@ -183,7 +183,7 @@ export function AutoFormRunPanel({
           subjectKey={run.subject.key}
           onKeyChange={run.subject.setKey}
           error={run.subject.error}
-          targetOptions={run.subject.targetOptions}
+          targets={run.subject.targets}
           caption="Track this run’s result on a conversation subject so a later run can pick it up."
           targetPlaceholder="No subject"
           subjectKeyDescription="A literal key within the subject family."

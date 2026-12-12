@@ -245,13 +245,21 @@ export interface BindingJqFieldProps {
 }
 
 // @public
+export interface BindingOpeningRead {
+    // (undocumented)
+    readonly error: unknown;
+    readonly isLoadingError: boolean;
+    readonly refetch?: () => Promise<unknown>;
+}
+
+// @public
 export interface BindingSourceSchemas {
-    readonly error?: string;
     // (undocumented)
     readonly input?: readonly SchemaFieldPath[];
     readonly loading?: boolean;
     // (undocumented)
     readonly output?: readonly SchemaFieldPath[];
+    readonly reads?: readonly BindingOpeningRead[];
 }
 
 // @public
@@ -3173,8 +3181,9 @@ export function StateBindingEditor(input: StateBindingEditorProps): ReactNode;
 
 // @public (undocumented)
 export interface StateBindingEditorProps {
-    readonly error?: string;
+    readonly catalogReads?: readonly BindingOpeningRead[];
     readonly inherited?: StateBinding | null;
+    readonly inheritedReads?: readonly BindingOpeningRead[];
     readonly loading?: boolean;
     // (undocumented)
     readonly onChange: (value: StateBinding | null) => void;
@@ -3349,9 +3358,9 @@ export interface SubjectSectionSharedProps {
     readonly open: boolean;
     // (undocumented)
     readonly target: string;
-    // (undocumented)
-    readonly targetOptions: readonly SubjectTargetOption[];
     readonly targetPlaceholder: string;
+    // (undocumented)
+    readonly targets: SubjectTargetsRead;
 }
 
 // @public
@@ -3369,6 +3378,23 @@ export interface SubjectTargetOption {
     readonly label: string;
     // (undocumented)
     readonly value: string;
+}
+
+// @public
+export interface SubjectTargetsRead {
+    // (undocumented)
+    readonly data: {
+        readonly items: readonly {
+            readonly target_kind: string;
+            readonly target_name: string;
+        }[];
+    } | undefined;
+    // (undocumented)
+    readonly error: unknown;
+    readonly isLoadingError: boolean;
+    readonly isPending: boolean;
+    // (undocumented)
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public

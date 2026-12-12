@@ -12,6 +12,8 @@ import type { StateAttach, StateBinding } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/primitives';
+import { errorMessage } from '../errors';
+import { type BindingOpeningRead, retryOf } from './opening-read';
 import { StateAttachRow } from './StateAttachRow';
 import type {
   BindingSourceSchemas,
@@ -36,10 +38,15 @@ export interface StateBindingEditorProps {
    * also names shows a precedence warning on its card.
    */
   readonly inherited?: StateBinding | null;
+  /**
+   * The reads the door makes for `inherited`; while one's opening read has failed the
+   * target's own binding is unknown, and the editor says so with Retry.
+   */
+  readonly inheritedReads?: readonly BindingOpeningRead[];
   /** The catalog fetch is in flight. */
   readonly loading?: boolean;
-  /** The catalog fetch failed. */
-  readonly error?: string;
+  /** The reads the states and templates catalogs come from; a failed opening read is said with Retry. */
+  readonly catalogReads?: readonly BindingOpeningRead[];
   /** The stored templates a templated-text field's id picker offers, resolved by the door. */
   readonly templatedTextTemplates?: TemplatedTextCatalog;
 }
@@ -62,8 +69,9 @@ export function StateBindingEditor({
   templatesCatalog,
   sources,
   inherited,
+  inheritedReads = [],
   loading = false,
-  error,
+  catalogReads = [],
   templatedTextTemplates,
 }: StateBindingEditorProps): ReactNode {
   if (loading) {
@@ -74,11 +82,18 @@ export function StateBindingEditor({
       </div>
     );
   }
-  if (error !== undefined) {
-    return <ErrorState message="Couldn't load states and templates." />;
+  const catalogFailed = catalogReads.find((read) => read.isLoadingError);
+  if (catalogFailed !== undefined) {
+    return (
+      <ErrorState
+        message={`Could not load the states and templates: ${errorMessage(catalogFailed.error)}`}
+        onRetry={retryOf(catalogFailed)}
+      />
+    );
   }
 
   const states = value?.states ?? [];
+  const inheritedFailed = inheritedReads.find((read) => read.isLoadingError);
 
   const setStates = (next: readonly StateAttach[]): void => {
     onChange(next.length === 0 ? null : { states: [...next] });
@@ -86,6 +101,12 @@ export function StateBindingEditor({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
+      {inheritedFailed === undefined ? null : (
+        <ErrorState
+          message={`Could not read the target's own state binding: ${errorMessage(inheritedFailed.error)}`}
+          onRetry={retryOf(inheritedFailed)}
+        />
+      )}
       {states.length === 0 ? (
         <EmptyState
           title="No state bound"

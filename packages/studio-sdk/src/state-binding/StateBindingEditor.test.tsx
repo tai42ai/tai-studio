@@ -51,17 +51,49 @@ describe('StateBindingEditor', () => {
     expect(container.querySelector('.tai-skeleton')).not.toBeNull();
   });
 
-  it('shows the catalog error state', () => {
+  it("says a failed catalog read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup();
+    const refetch = vi.fn(() => Promise.resolve());
     render(
       <StateBindingEditor
         value={null}
         statesCatalog={[]}
         templatesCatalog={[]}
         onChange={vi.fn()}
-        error="boom"
+        catalogReads={[
+          { isLoadingError: false, error: null, refetch: vi.fn() },
+          { isLoadingError: true, error: new Error('templates are unreadable'), refetch },
+        ]}
       />,
     );
-    expect(screen.getByText("Couldn't load states and templates.")).toBeInTheDocument();
+    expect(
+      screen.getByText('Could not load the states and templates: templates are unreadable'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a failed read of the target's own binding with its text, and reads it again on Retry", async () => {
+    const user = userEvent.setup();
+    const refetch = vi.fn(() => Promise.resolve());
+    render(
+      <StateBindingEditor
+        value={null}
+        statesCatalog={STATES}
+        templatesCatalog={TEMPLATES}
+        onChange={vi.fn()}
+        inheritedReads={[
+          { isLoadingError: false, error: null, refetch: vi.fn() },
+          { isLoadingError: true, error: new Error('versions are unreadable'), refetch },
+        ]}
+      />,
+    );
+    expect(
+      screen.getByText("Could not read the target's own state binding: versions are unreadable"),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No state bound')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it('attaches a first state and then a second', async () => {

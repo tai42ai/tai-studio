@@ -7,6 +7,7 @@
  * known — the fields a picker offers.
  */
 import type { TemplatedTextTemplateOption } from '../components/templated-text-field';
+import type { BindingOpeningRead } from './opening-read';
 
 /**
  * The stored templates a `TemplatedText` field's id picker offers, with the
@@ -75,6 +76,6 @@ export interface BindingSourceSchemas {
   readonly input?: readonly SchemaFieldPath[];
   /** The tool-schema fetch that feeds the pickers is in flight. */
   readonly loading?: boolean;
-  /** The tool-schema fetch failed — the field control shows a note but stays usable. */
-  readonly error?: string;
+  /** The reads the field paths come from; a failed opening read is said with Retry, and a path stays typeable. */
+  readonly reads?: readonly BindingOpeningRead[];
 }

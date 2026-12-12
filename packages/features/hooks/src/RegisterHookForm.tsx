@@ -125,7 +125,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
       />
       <HookSubjectSection
         fields={fields}
-        targetOptions={data.targetOptions}
+        targets={data.targets}
         templatedTextTemplates={data.templatedTextTemplates}
       />
       <HookConditionExprFields

@@ -1,11 +1,21 @@
-/** Edit one attachment's static declaration values, over the template's declarations schema. */
+/**
+ * Edit one attachment's static declaration values, over the template's declarations schema:
+ * the form opens once the catalog read lands; a failed opening read says so with Retry.
+ */
 import type {
   StateAttachment,
   StateAttachmentBody,
   StateTemplateListItem,
 } from '@tai42/api-client';
-import { FormDialog, type RefreshableRead, SchemaForm } from '@tai42/studio-sdk';
-import { useApi } from '@tai42/studio-sdk';
+import {
+  errorMessage,
+  ErrorState,
+  FormDialog,
+  SchemaForm,
+  Skeleton,
+  useApi,
+} from '@tai42/studio-sdk';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { OrphanResolveFields } from './OrphanResolveFields';
@@ -15,9 +25,8 @@ import { declarationsSchema, declaresAnything } from './stateTemplateSchemas';
 export interface EditDeclarationsDialogProps {
   readonly stateName: string;
   readonly attachment: StateAttachment;
-  readonly template: StateTemplateListItem | undefined;
-  /** The catalog read the template comes from, said on the dialog's line when its re-read fails. */
-  readonly templatesRead: RefreshableRead;
+  /** The template catalog read the attachment's declarations schema comes from. */
+  readonly catalog: UseQueryResult<StateTemplateListItem[]>;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }
@@ -25,12 +34,12 @@ export interface EditDeclarationsDialogProps {
 export function EditDeclarationsDialog({
   stateName,
   attachment,
-  template,
-  templatesRead,
+  catalog,
   onClose,
   onSaved,
 }: EditDeclarationsDialogProps): ReactNode {
   const api = useApi();
+  const template = catalog.data?.find((t) => t.name === attachment.template);
   const schema = declarationsSchema(template);
   const [value, setValue] = useState<unknown>(attachment.declarations);
   // When the edit would orphan open records the server refuses with a 422 whose body
@@ -61,15 +70,19 @@ export function EditDeclarationsDialog({
   return (
     <FormDialog
       title={`Edit declarations of '${attachment.template}'`}
-      refreshReads={[templatesRead]}
+      refreshReads={[catalog]}
       submitLabel={orphans !== null ? 'Close orphans and save' : 'Save changes'}
       pendingLabel="Saving"
       errorScope="edit declarations"
-      submitDisabled={orphans !== null && resolution.trim() === ''}
+      submitDisabled={catalog.data === undefined || (orphans !== null && resolution.trim() === '')}
       onSubmit={onSubmit}
       onClose={onClose}
     >
-      {declaresAnything(schema) ? (
+      {catalog.isPending ? (
+        <Skeleton height={120} />
+      ) : catalog.isLoadingError ? (
+        <ErrorState message={errorMessage(catalog.error)} onRetry={() => void catalog.refetch()} />
+      ) : declaresAnything(schema) ? (
         <SchemaForm schema={schema} value={value} onChange={setValue} />
       ) : (
         <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>

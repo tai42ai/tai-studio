@@ -5,9 +5,10 @@
  * form's default (collapsed) shape sends no subject.
  *
  * Presentational and prop-driven, like {@link ExecutionKeyPicker}: the host feature owns
- * the conversation-targets query (the SDK holds no data-fetching library) and hands the
- * resolved `targetOptions` in. {@link useSubjectFields} owns the field state; the host
- * feature wraps it with its own targets query under its own query-key namespace. The
+ * the conversation-targets query (the SDK holds no data-fetching library) and hands the read
+ * in as `targets`; the Target field draws its four states. {@link useSubjectFields} owns the
+ * field state; the host feature wraps it with its own targets query under its own query-key
+ * namespace. The
  * caption and the two placeholders are the only copy that differs between hosts, so they
  * are props. The key is a plain text field by default; a host whose key is computed (an
  * expression over an event, say) hands its own key field in instead.
@@ -15,8 +16,10 @@
 import type { StateSubject } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
+import { errorMessage } from '../errors';
 import { Field } from './field';
 import { TextInput } from './inputs';
+import { ErrorState } from './primitives';
 import { SearchableSelect } from './searchable-select';
 
 /** One conversation-target option: `target_kind:target_name` value, `kind · name` label. */
@@ -77,7 +80,7 @@ export function buildSubject(v: {
 }
 
 /** Subject field state + setters + the collapse toggle. The host feature owns the
- *  open-gated conversation-targets query and derives `targetOptions` from it. */
+ *  open-gated conversation-targets query and hands it to the section as `targets`. */
 export function useSubjectFields() {
   const [target, setTarget] = useState('');
   const [kind, setKind] = useState('');
@@ -85,6 +88,24 @@ export function useSubjectFields() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   return { target, setTarget, kind, setKind, key, setKey, error, setError, open, setOpen };
+}
+
+/** The conversation-targets read a host hands the section: the routes it lists. */
+export interface SubjectTargetsRead {
+  readonly data:
+    | {
+        readonly items: readonly {
+          readonly target_kind: string;
+          readonly target_name: string;
+        }[];
+      }
+    | undefined;
+  /** No list is known yet. */
+  readonly isPending: boolean;
+  /** The opening read failed: no list is known. */
+  readonly isLoadingError: boolean;
+  readonly error: unknown;
+  readonly refetch: () => Promise<unknown>;
 }
 
 /** What every subject section takes, whatever its key field. */
@@ -96,7 +117,7 @@ export interface SubjectSectionSharedProps {
   readonly kind: string;
   readonly onKindChange: (value: string) => void;
   readonly error: string | null;
-  readonly targetOptions: readonly SubjectTargetOption[];
+  readonly targets: SubjectTargetsRead;
   /** The block's descriptive caption, shown under the expanded header. */
   readonly caption: string;
   /** The target select's empty-choice placeholder. */
@@ -141,6 +162,50 @@ function SubjectKeyField(props: SubjectSectionProps): ReactNode {
   );
 }
 
+/** The Target field: the targets while loading, its failure with Retry, none, or the list. */
+function SubjectTargetField({
+  targets,
+  target,
+  onTargetChange,
+  targetPlaceholder,
+}: {
+  readonly targets: SubjectTargetsRead;
+  readonly target: string;
+  readonly onTargetChange: (value: string) => void;
+  readonly targetPlaceholder: string;
+}): ReactNode {
+  if (targets.isLoadingError) {
+    return (
+      <Field label="Target" group>
+        <ErrorState message={errorMessage(targets.error)} onRetry={() => void targets.refetch()} />
+      </Field>
+    );
+  }
+  const options = toSubjectTargetOptions(targets.data?.items ?? []);
+  if (!targets.isPending && options.length === 0) {
+    return (
+      <Field label="Target" group>
+        <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
+          No conversation targets exist yet.
+        </p>
+      </Field>
+    );
+  }
+  return (
+    <Field label="Target">
+      <SearchableSelect
+        value={target}
+        onValueChange={onTargetChange}
+        aria-label="Subject target"
+        placeholder={targets.isPending ? 'Loading targets…' : targetPlaceholder}
+        disabled={targets.isPending}
+        options={options}
+        searchLabel="Search targets"
+      />
+    </Field>
+  );
+}
+
 export function SubjectSection(props: SubjectSectionProps): ReactNode {
   const {
     open,
@@ -150,7 +215,7 @@ export function SubjectSection(props: SubjectSectionProps): ReactNode {
     kind,
     onKindChange,
     error,
-    targetOptions,
+    targets,
     caption,
     targetPlaceholder,
   } = props;
@@ -174,16 +239,12 @@ export function SubjectSection(props: SubjectSectionProps): ReactNode {
           }}
         >
           <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>{caption}</p>
-          <Field label="Target">
-            <SearchableSelect
-              value={target}
-              onValueChange={onTargetChange}
-              aria-label="Subject target"
-              placeholder={targetPlaceholder}
-              options={targetOptions}
-              searchLabel="Search targets"
-            />
-          </Field>
+          <SubjectTargetField
+            targets={targets}
+            target={target}
+            onTargetChange={onTargetChange}
+            targetPlaceholder={targetPlaceholder}
+          />
           <Field
             label="Subject kind"
             description="The subject family the state declares (e.g. person)."

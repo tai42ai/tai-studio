@@ -74,6 +74,8 @@ export function useCreateSubMcp() {
 
   return {
     toolsQuery,
+    /** The registered slugs' read the replace check rests on. */
+    slugsRead: listQuery,
     slug,
     setSlug,
     selected,

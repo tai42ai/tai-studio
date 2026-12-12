@@ -9,10 +9,12 @@ import { type ReactNode, useState } from 'react';
 import { Badge } from '../components/badge';
 import { Field } from '../components/field';
 import { TextInput } from '../components/inputs';
-import { Button, Skeleton } from '../components/primitives';
+import { Button, ErrorState, Skeleton } from '../components/primitives';
 import { Select } from '../components/select';
+import { errorMessage } from '../errors';
 import { type FieldRoot, type MappingRow, type MappingSource, rowValueJq } from './adapter';
 import { BindingJqField, type TemplateJqSuggestion } from './BindingJqField';
+import { type BindingOpeningRead, retryOf } from './opening-read';
 import type { BindingSourceSchemas, SchemaFieldPath } from './types';
 
 const ROOT_OPTIONS: readonly { value: FieldRoot; label: string }[] = [
@@ -42,7 +44,7 @@ function FieldSourceControl({
   onPathChange,
   fields,
   loading = false,
-  error,
+  reads = [],
 }: {
   readonly root: FieldRoot;
   readonly path: readonly string[];
@@ -50,8 +52,9 @@ function FieldSourceControl({
   readonly onPathChange: (path: readonly string[]) => void;
   readonly fields: readonly SchemaFieldPath[];
   readonly loading?: boolean;
-  readonly error?: string;
+  readonly reads?: readonly BindingOpeningRead[] | undefined;
 }): ReactNode {
+  const failed = loading ? undefined : reads.find((read) => read.isLoadingError);
   const pathInput = (
     <TextInput
       aria-label="Field path"
@@ -97,14 +100,12 @@ function FieldSourceControl({
           pathInput
         )}
       </div>
-      {error !== undefined && !loading ? (
-        <span
-          role="status"
-          style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}
-        >
-          {error}
-        </span>
-      ) : null}
+      {failed === undefined ? null : (
+        <ErrorState
+          message={`Could not load the fields to pick from: ${errorMessage(failed.error)}`}
+          onRetry={retryOf(failed)}
+        />
+      )}
     </div>
   );
 }
@@ -171,7 +172,7 @@ export function MappingRowEditor({
           path={source.path}
           fields={fieldsFor(source.root, sources)}
           loading={sources?.loading}
-          error={sources?.error}
+          reads={sources?.reads}
           onRootChange={(nextRoot) => {
             setSource({ kind: 'field', root: nextRoot, path: [] });
           }}

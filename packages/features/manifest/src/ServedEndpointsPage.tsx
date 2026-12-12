@@ -165,6 +165,7 @@ function SubMcpList({
 function CreateSubMcpForm(): ReactNode {
   const {
     toolsQuery,
+    slugsRead,
     slug,
     setSlug,
     selected,
@@ -212,6 +213,18 @@ function CreateSubMcpForm(): ReactNode {
           }}
         >
           A sub-MCP named &ldquo;{trimmedSlug}&rdquo; already exists. Registering will replace it.
+        </p>
+      ) : null}
+      {slugsRead.isLoadingError ? (
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            fontSize: 'var(--tai-text-sm)',
+            color: 'var(--tai-color-warn-text)',
+          }}
+        >
+          {`Could not read the existing sub-MCPs: ${errorMessage(slugsRead.error)}. Whether this slug replaces one is unknown.`}
         </p>
       ) : null}
 

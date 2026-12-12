@@ -50,8 +50,6 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
     );
   }
 
-  const templates = templatesQuery.data ?? [];
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-5)' }}>
       <AttachmentsTable
@@ -64,7 +62,7 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
       />
 
       <TemplateCatalog
-        templates={templates}
+        templates={templatesQuery.data ?? []}
         loading={templatesQuery.isPending}
         error={templatesQuery.isLoadingError ? templatesQuery.error : null}
         onRetry={() => void templatesQuery.refetch()}
@@ -75,8 +73,7 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
           stateName={state.name}
           schema={state.effective_schema ?? {}}
           attachedTemplates={state.attachments.map((a) => a.template)}
-          templates={templates}
-          templatesRead={templatesQuery}
+          catalog={templatesQuery}
           onClose={() => {
             setAttachOpen(false);
           }}
@@ -91,8 +88,7 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
         <EditDeclarationsDialog
           stateName={state.name}
           attachment={editAttachment}
-          template={templates.find((t) => t.name === editAttachment.template)}
-          templatesRead={templatesQuery}
+          catalog={templatesQuery}
           onClose={() => {
             setEditAttachment(null);
           }}

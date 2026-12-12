@@ -6,7 +6,6 @@
  */
 import {
   type BindingSourceSchemas,
-  errorMessage,
   fieldPathsFromSchema,
   type JsonSchema,
   statesCatalogFromList,
@@ -58,7 +57,7 @@ export function useStateBindingSources(base: string | null, outputSchema: JsonSc
     input: fieldPathsFromSchema(baseSchemaQuery.data?.input),
     output: fieldPathsFromSchema(outputSchema ?? baseSchemaQuery.data?.output),
     loading: base !== null && base !== '' && baseSchemaQuery.isPending,
-    error: baseSchemaQuery.isLoadingError ? "Couldn't load the tool's fields." : undefined,
+    reads: [baseSchemaQuery],
   };
 
   return {
@@ -69,9 +68,6 @@ export function useStateBindingSources(base: string | null, outputSchema: JsonSc
     templatedTextTemplates: templatedTextCatalog(storageQuery, authoredTemplatesQuery),
     sources,
     loading: statesQuery.isPending || templatesQuery.isPending,
-    error:
-      statesQuery.isLoadingError || templatesQuery.isLoadingError
-        ? errorMessage(statesQuery.isLoadingError ? statesQuery.error : templatesQuery.error)
-        : undefined,
+    catalogReads: [statesQuery, templatesQuery],
   };
 }

@@ -5,7 +5,7 @@
  */
 import type { StateBinding, StateListItem, StateTemplateListItem } from '@tai42/api-client';
 import {
-  errorMessage,
+  type BindingOpeningRead,
   fieldPathsFromSchema,
   statesCatalogFromList,
   statesListKey,
@@ -17,20 +17,15 @@ import {
 import { useQuery } from '@tanstack/react-query';
 
 /** The minimal list-query shape the props assembly reads. */
-interface ListQueryLike<T> {
+interface ListQueryLike<T> extends BindingOpeningRead {
   readonly data: readonly T[] | undefined;
   readonly isPending: boolean;
-  /** The opening read failed: nothing is known. */
-  readonly isLoadingError: boolean;
-  readonly error: unknown;
 }
 
 /** The minimal tool-schema-query shape the props assembly reads. */
-interface SchemaQueryLike {
+interface SchemaQueryLike extends BindingOpeningRead {
   readonly data: { readonly input?: unknown; readonly output?: unknown } | undefined;
   readonly isPending: boolean;
-  /** The opening read failed: no fields are known. */
-  readonly isLoadingError: boolean;
 }
 
 /** Assemble the `StateBindingSection` props from the resolved binding queries. */
@@ -42,6 +37,7 @@ function bindingSectionProps(args: {
   readonly authoredTemplatesQuery: Parameters<typeof templatedTextCatalog>[1];
   readonly schemaQuery: SchemaQueryLike;
   readonly inherited: StateBinding | null;
+  readonly inheritedReads: readonly BindingOpeningRead[];
 }) {
   const toolReady = args.tool !== null && args.tool !== '';
   return {
@@ -49,19 +45,15 @@ function bindingSectionProps(args: {
     templatesCatalog: templatesCatalogFromList(args.templatesQuery.data ?? []),
     templatedTextTemplates: templatedTextCatalog(args.storageQuery, args.authoredTemplatesQuery),
     inherited: args.inherited,
+    inheritedReads: args.inheritedReads,
     sources: {
       input: fieldPathsFromSchema(args.schemaQuery.data?.input),
       output: fieldPathsFromSchema(args.schemaQuery.data?.output),
       loading: toolReady && args.schemaQuery.isPending,
-      error: args.schemaQuery.isLoadingError ? "Couldn't load the tool's fields." : undefined,
+      reads: [args.schemaQuery],
     },
     loading: args.statesQuery.isPending || args.templatesQuery.isPending,
-    error:
-      args.statesQuery.isLoadingError || args.templatesQuery.isLoadingError
-        ? errorMessage(
-            args.statesQuery.isLoadingError ? args.statesQuery.error : args.templatesQuery.error,
-          )
-        : undefined,
+    catalogReads: [args.statesQuery, args.templatesQuery],
   };
 }
 
@@ -120,6 +112,7 @@ export function useScheduleBinding(tool: string | null) {
     authoredTemplatesQuery,
     schemaQuery: toolSchemaQuery,
     inherited: inheritedBinding,
+    inheritedReads: [bindingPresetsQuery, toolVersionsQuery],
   });
 
   // The door-contract jq fields author templated text too, so they reuse the same

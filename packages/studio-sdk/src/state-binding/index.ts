@@ -40,6 +40,7 @@ export type { ResolvedTemplateJq } from './catalog';
 export { findByRef, resolveCallName, resolveTemplateJq } from './catalog';
 export type { InjectionListProps } from './InputInjectionRow';
 export { InjectionList } from './InputInjectionRow';
+export type { BindingOpeningRead } from './opening-read';
 export type { InheritedSubject, StateAttachRowProps } from './StateAttachRow';
 export { StateAttachRow } from './StateAttachRow';
 export type { StateBindingEditorProps } from './StateBindingEditor';

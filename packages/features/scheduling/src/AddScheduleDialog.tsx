@@ -72,6 +72,7 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
     badgesByTool,
     toolDescriptions,
     displayNames,
+    metaRead,
     reads: toolReads,
   } = useScheduleTools();
   const { bindingProps, templatedTextTemplates, reads: bindingReads } = useScheduleBinding(tool);
@@ -134,7 +135,7 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
       title="Add schedule"
       description="Create a new scheduled task."
       refreshNoun="this form"
-      refreshReads={[...toolReads, ...bindingReads, subject.read]}
+      refreshReads={[...toolReads, ...bindingReads, subject.targets]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();
@@ -157,6 +158,7 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
           displayNames={displayNames}
           toolDescriptions={toolDescriptions}
           badgesByTool={badgesByTool}
+          metaRead={metaRead}
         />
 
         <ScheduleSpecFields
@@ -184,7 +186,7 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
           subjectKey={subject.key}
           onKeyChange={subject.setKey}
           error={subject.error}
-          targetOptions={subject.targetOptions}
+          targets={subject.targets}
           caption="Key this schedule’s state writes to a subject; leave blank for none."
           targetPlaceholder="Choose a conversation target"
           subjectKeyDescription="A literal key; a schedule fires with no payload to derive one."

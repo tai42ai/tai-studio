@@ -125,6 +125,55 @@ describe('RegisterHookForm — overwrite notice (create)', () => {
   });
 });
 
+describe('RegisterHookForm — the subject targets read', () => {
+  it("says a failed opening read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listConversationRoutes = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('routes are unreadable', 502))
+      .mockResolvedValue({ items: [{ target_kind: 'agent', target_name: 'assistant' }], total: 1 });
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listConversationRoutes,
+    };
+    renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
+
+    await user.click(await screen.findByText('Subject (optional)'));
+    expect(await screen.findByText('routes are unreadable')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(await screen.findByLabelText('Target'));
+    expect(await screen.findByRole('option', { name: 'agent · assistant' })).toBeInTheDocument();
+  });
+});
+
+describe("RegisterHookForm — the hooked tool's own binding", () => {
+  it('says a failed presets read on the binding editor, and reads it again on Retry', async () => {
+    const user = userEvent.setup({ delay: null });
+    const listPresets = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('presets are unreadable', 502))
+      .mockResolvedValue([]);
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listStates: vi.fn().mockResolvedValue([]),
+      listStateTemplates: vi.fn().mockResolvedValue([]),
+      listPresets,
+    };
+    renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
+
+    await user.click(await screen.findByRole('button', { name: 'Bind state (optional)' }));
+    const failure = "Could not read the target's own state binding: presets are unreadable";
+    expect(await screen.findByText(failure)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText(failure)).toBeNull();
+    });
+    expect(listPresets).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('RegisterHookForm — tool picker', () => {
   it('offers the registered tools by display name and registers the raw name', async () => {
     const user = userEvent.setup({ delay: null });

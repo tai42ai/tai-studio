@@ -295,6 +295,48 @@ describe('TemplatesTab', () => {
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
   });
 
+  it('says a failed opening catalog read in the attach dialog, and reads it again on Retry', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockRejectedValueOnce(new ApiError('catalog down', 502))
+          .mockResolvedValue([templateDoc()]),
+      }),
+    });
+    const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
+    if (attachBtn === undefined) throw new Error('no Attach template button');
+    await user.click(attachBtn);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('catalog down')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox', { name: 'Template' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: 'Template' })).toBeEnabled();
+    });
+  });
+
+  it('says a failed opening catalog read in the edit dialog, never an empty schema', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(
+      <TemplatesTab
+        state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
+      />,
+      {
+        client: client({
+          listStateTemplates: vi.fn().mockRejectedValue(new ApiError('catalog down', 502)),
+        }),
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Edit declarations' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('catalog down')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(dialog).queryByText('This template declares nothing.')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  });
+
   it('Edit declarations saves the attachment when the template declares none', async () => {
     const user = userEvent.setup({ delay: null });
     const patchStateAttachment = vi.fn().mockResolvedValue({

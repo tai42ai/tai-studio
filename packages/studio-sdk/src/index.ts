@@ -213,6 +213,7 @@ export type {
   AdapterCompileResult,
   AdapterMappingProps,
   BindingJqFieldProps,
+  BindingOpeningRead,
   BindingSourceSchemas,
   BindingStateOption,
   BindingTemplatedJqFieldProps,

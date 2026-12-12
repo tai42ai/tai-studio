@@ -2,7 +2,15 @@
  * The top fields of the add-schedule dialog: the schedule name, the tool picker
  * (which draws the schedulable-tools read's states), and the tool-kwargs JSON textarea.
  */
-import { Field, Textarea, TextInput, type ToolListQuery, ToolPicker } from '@tai42/studio-sdk';
+import {
+  errorMessage,
+  ErrorState,
+  Field,
+  Textarea,
+  TextInput,
+  type ToolListQuery,
+  ToolPicker,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 export function ScheduleFields({
@@ -21,6 +29,7 @@ export function ScheduleFields({
   displayNames,
   toolDescriptions,
   badgesByTool,
+  metaRead,
 }: {
   readonly name: string;
   readonly setName: (value: string) => void;
@@ -37,6 +46,12 @@ export function ScheduleFields({
   readonly displayNames: Readonly<Record<string, string>>;
   readonly toolDescriptions: Readonly<Record<string, string>>;
   readonly badgesByTool: Readonly<Record<string, readonly string[]>>;
+  /** The overlay read the hidden names and badges come from. */
+  readonly metaRead: {
+    readonly isLoadingError: boolean;
+    readonly error: unknown;
+    readonly refetch: () => Promise<unknown>;
+  };
 }): ReactNode {
   // The read serves no schedulable tool at all, versus every one it serves is hidden.
   const nothingSchedulable = toolsQuery.data?.length === 0;
@@ -73,6 +88,12 @@ export function ScheduleFields({
         toolDescriptions={toolDescriptions}
         badgesByTool={badgesByTool}
       />
+      {metaRead.isLoadingError ? (
+        <ErrorState
+          message={`Overlay tags are unavailable: ${errorMessage(metaRead.error)}`}
+          onRetry={() => void metaRead.refetch()}
+        />
+      ) : null}
 
       <Field
         label="Tool kwargs (JSON)"

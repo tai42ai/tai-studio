@@ -236,6 +236,52 @@ describe('AddScheduleDialog — a failed re-read', () => {
   });
 });
 
+describe('AddScheduleDialog — the overlay read', () => {
+  it("says a failed overlay read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listToolMeta = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('overlay down', 502))
+      .mockResolvedValue({ folders: [], meta: [] });
+    const client = makeClient({
+      listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
+      listToolMeta,
+    });
+    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    const dialog = await screen.findByRole('dialog');
+
+    const failure = 'Overlay tags are unavailable: overlay down';
+    expect(await within(dialog).findByText(failure)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(within(dialog).queryByText(failure)).toBeNull();
+    });
+    expect(listToolMeta).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('AddScheduleDialog — the subject targets read', () => {
+  it("says a failed opening read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listConversationRoutes = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('routes are unreadable', 502))
+      .mockResolvedValue({ items: [{ target_kind: 'agent', target_name: 'assistant' }], total: 1 });
+    const client = makeClient({
+      listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
+      listConversationRoutes,
+    });
+    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    const dialog = await screen.findByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Subject (optional)' }));
+    expect(await within(dialog).findByText('routes are unreadable')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await user.click(await within(dialog).findByLabelText('Target'));
+    expect(await screen.findByRole('option', { name: 'agent · assistant' })).toBeInTheDocument();
+  });
+});
+
 describe('AddScheduleDialog — kwargs validation', () => {
   it('blocks malformed JSON kwargs with a message and never calls addSchedule', async () => {
     const user = userEvent.setup({ delay: null });

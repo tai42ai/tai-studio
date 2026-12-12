@@ -25,8 +25,8 @@ export function pickableToolNames(rows: readonly ToolTagEntry[]): string[] {
 
 /** Schedulable tools + the enrichment the picker renders. `toolsQuery` observes the tags
  *  read projected to the schedulable names (the picker's source); the unprojected tags read
- *  feeds the hidden names, badges and descriptions. The hidden names and badges stay empty
- *  on a failed meta read (the server is the authority over runs). */
+ *  feeds the hidden names, badges and descriptions. A failed meta read leaves the hidden
+ *  names and overlay badges unknown, and the fields say so. */
 export function useScheduleTools() {
   const api = useApi();
   const displayNames = useToolDisplayNames();
@@ -62,6 +62,8 @@ export function useScheduleTools() {
     badgesByTool,
     toolDescriptions,
     displayNames,
+    /** The overlay read the hidden names and badges come from. */
+    metaRead: metaQuery,
     /** The enrichment reads, for the dialog's line of a failed re-read; the picker says its
      *  own tools read. */
     reads: [tagsQuery, metaQuery],

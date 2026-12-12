@@ -7,7 +7,7 @@
  */
 import {
   SubjectSection,
-  type SubjectTargetOption,
+  type SubjectTargetsRead,
   type TemplatedTextCatalog,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -18,13 +18,13 @@ import type { HookFormFields } from './useHookFormFields';
 
 export interface HookSubjectSectionProps {
   readonly fields: HookFormFields;
-  readonly targetOptions: readonly SubjectTargetOption[];
+  readonly targets: SubjectTargetsRead;
   readonly templatedTextTemplates: TemplatedTextCatalog;
 }
 
 export function HookSubjectSection({
   fields,
-  targetOptions,
+  targets,
   templatedTextTemplates,
 }: HookSubjectSectionProps): ReactNode {
   return (
@@ -38,7 +38,7 @@ export function HookSubjectSection({
       kind={fields.subjectKind}
       onKindChange={fields.setSubjectKind}
       error={fields.subjectError}
-      targetOptions={targetOptions}
+      targets={targets}
       caption="Key this fire’s state writes to a subject; leave blank for none."
       targetPlaceholder="Choose a conversation target"
       keyField={

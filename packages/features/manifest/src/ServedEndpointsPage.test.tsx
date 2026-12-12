@@ -74,6 +74,20 @@ describe('ServedEndpointsPage', () => {
     expect(await screen.findByText('list boom')).toBeInTheDocument();
   });
 
+  it('says under the slug that the replace check is off while the list cannot be read', async () => {
+    const client = {
+      listSubMcp: vi.fn().mockRejectedValue(new Error('list boom')),
+      listTools: vi.fn().mockResolvedValue(TOOLS),
+    };
+    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+
+    expect(
+      await screen.findByText(
+        'Could not read the existing sub-MCPs: list boom. Whether this slug replaces one is unknown.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('creates a sub-MCP from a slug and selected tools on the default transport', async () => {
     const user = userEvent.setup();
     const createSubMcp = vi

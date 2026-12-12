@@ -198,6 +198,7 @@ export type {
   SubjectSectionSharedProps,
   SubjectSectionTextKeyProps,
   SubjectTargetOption,
+  SubjectTargetsRead,
 } from './subject-section';
 export {
   buildSubject,

@@ -9,13 +9,13 @@
  */
 import type { HookList, TokensPayload, ToolTagEntry } from '@tai42/api-client';
 import {
-  errorMessage,
   type ExecutionKeyBinding,
   fieldPathsFromSchema,
   type StateBindingEditorProps,
   statesCatalogFromList,
   statesListKey,
   stateTemplatesKey,
+  type SubjectTargetsRead,
   templatedTextCatalog,
   templatesCatalogFromList,
   toolDescriptionsByName,
@@ -48,7 +48,8 @@ export interface HookFormData {
   readonly binding: ExecutionKeyBinding;
   readonly existingNames: ReadonlySet<string>;
   readonly templatedTextTemplates: TemplatedTextTemplates;
-  readonly targetOptions: readonly { readonly value: string; readonly label: string }[];
+  /** The subject's conversation-targets read, open-gated. */
+  readonly targets: SubjectTargetsRead;
   readonly stateBinding: StateBindingProps;
 }
 
@@ -70,7 +71,10 @@ function useTemplatedTextTemplates(): TemplatedTextTemplates {
   return templatedTextCatalog(storageQuery, templatesQuery);
 }
 
-type QueryLike<T> = Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isLoadingError' | 'error'>;
+type QueryLike<T> = Pick<
+  UseQueryResult<T>,
+  'data' | 'isPending' | 'isLoadingError' | 'error' | 'refetch'
+>;
 
 /** The tool-schema field sources a binding picker offers when a schema is known. */
 function bindingSources(
@@ -81,17 +85,8 @@ function bindingSources(
     input: fieldPathsFromSchema(schemaQuery.data?.input),
     output: fieldPathsFromSchema(schemaQuery.data?.output),
     loading: trimmedTool !== '' && schemaQuery.isPending,
-    error: schemaQuery.isLoadingError ? "Couldn't load the tool's fields." : undefined,
+    reads: [schemaQuery],
   };
-}
-
-/** The catalog fetch's error message, or `undefined` when both catalogs are fine. */
-function catalogError(
-  states: QueryLike<unknown>,
-  templates: QueryLike<unknown>,
-): string | undefined {
-  if (!states.isLoadingError && !templates.isLoadingError) return undefined;
-  return errorMessage(states.isLoadingError ? states.error : templates.error);
 }
 
 /** The state-binding editor's catalogs, inherited binding and tool-schema sources. */
@@ -135,16 +130,15 @@ function useStateBindingProps(
     templatesCatalog: templatesCatalogFromList(templatesQuery.data ?? []),
     templatedTextTemplates,
     inherited: versionsQuery.data?.find((v) => v.is_current)?.body.state_binding ?? null,
+    inheritedReads: [presetsQuery, versionsQuery],
     sources: bindingSources(schemaQuery, trimmedTool),
     loading: statesQuery.isPending || templatesQuery.isPending,
-    error: catalogError(statesQuery, templatesQuery),
+    catalogReads: [statesQuery, templatesQuery],
   };
 }
 
 /** The conversation targets a subject may point at; fetched only while the group is open. */
-function useConversationTargets(
-  subjectOpen: boolean,
-): readonly { readonly value: string; readonly label: string }[] {
+function useConversationTargets(subjectOpen: boolean): SubjectTargetsRead {
   const api = useApi();
   const targetsQuery = useQuery({
     queryKey: ['hooks', 'conversation-targets'],
@@ -152,10 +146,7 @@ function useConversationTargets(
     enabled: subjectOpen,
   });
   useRegisterRefreshableRead(targetsQuery);
-  return (targetsQuery.data?.items ?? []).map((route) => ({
-    value: `${route.target_kind}:${route.target_name}`,
-    label: `${route.target_kind} · ${route.target_name}`,
-  }));
+  return targetsQuery;
 }
 
 export function useHookFormData({
@@ -168,7 +159,7 @@ export function useHookFormData({
   const api = useApi();
   const templatedTextTemplates = useTemplatedTextTemplates();
   const stateBinding = useStateBindingProps(tool, templatedTextTemplates);
-  const targetOptions = useConversationTargets(subjectOpen);
+  const targets = useConversationTargets(subjectOpen);
   const binding = useExecutionKeyBinding();
   const keysQuery = useExecutionKeys(binding.mode === 'checked');
   const hooksQuery = useQuery({
@@ -205,7 +196,7 @@ export function useHookFormData({
     binding,
     existingNames,
     templatedTextTemplates,
-    targetOptions,
+    targets,
     stateBinding,
   };
 }
