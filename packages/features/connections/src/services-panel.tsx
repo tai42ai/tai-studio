@@ -18,6 +18,7 @@ import {
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 
+import { READ_REFUSED_LINE } from './connection-text';
 import type { ConnectionsReads, ReadState } from './use-connections-reads';
 
 export const SERVICES_EMPTY =
@@ -125,12 +126,7 @@ export function ServicesPanel({
   if (connectors.status === 'loading') {
     body = <Skeleton height={120} />;
   } else if (connectors.status === 'refused') {
-    body = (
-      <EmptyState
-        title="Services are not available"
-        description="Seeing the services needs read access to GET /api/connections/connectors; ask an administrator to grant it."
-      />
-    );
+    body = <EmptyState title="Services are not available" description={READ_REFUSED_LINE} />;
   } else if (connectors.status === 'failed') {
     body = <ReadFailure lead="Could not load the services" state={connectors} />;
   } else if (connectors.data.length === 0 && listingRows.length === 0) {

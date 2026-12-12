@@ -92,7 +92,13 @@ export function ConnectionsScreen({
   const { yours, shared } = partitionConnections(
     reads.connections.status === 'ready' ? reads.connections.data : [],
   );
-  const offers = useRowOffers({ connectors, shared, acts, openDialog });
+  const offers = useRowOffers({
+    connectors,
+    servicesRead: reads.connectors.status === 'ready',
+    shared,
+    acts,
+    openDialog,
+  });
 
   return (
     <Stack gap={6}>

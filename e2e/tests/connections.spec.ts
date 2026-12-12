@@ -137,7 +137,7 @@ test.describe('connect and reconnect', () => {
     await dialog.getByRole('radio', { name: 'Access token' }).click();
     await dialog.getByLabel('Token *').fill('s3cret');
     await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
-    await expect(page.getByText('Connected successfully.')).toBeVisible();
+    await expect(page.getByText('Connected.', { exact: true })).toBeVisible();
     expect(sent).toEqual([
       { connector_id: 'acme_files', way: 'token', fields: { token: 's3cret' } },
     ]);
@@ -583,6 +583,6 @@ test.describe('install and connect', () => {
     expect(started[0]).toEqual({ connector_id: 'acme_mail', fields: { token: 'secret' } });
     await expect.poll(() => shared.length).toBe(1);
     expect(shared[0]).toEqual({ with: '*' });
-    await expect(page.getByText('Connected successfully.')).toBeVisible();
+    await expect(page.getByText('Connected.', { exact: true })).toBeVisible();
   });
 });

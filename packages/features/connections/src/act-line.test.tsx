@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type ActLine, ActLineNotice, useActLine } from './act-line';
 import { makeClient, renderWithProviders } from './test-utils';
 
-const onList: ActLine = { at: null, kind: 'connected', text: 'Connected successfully.' };
+const onList: ActLine = { at: null, kind: 'connected', text: 'Connected.' };
 const vendorOnList: ActLine = { at: null, kind: 'vendor-grant-live' };
 const failedOnList: ActLine = {
   at: null,
@@ -84,7 +84,7 @@ describe('the line a finished act leaves', () => {
   it('ends on a dismiss', () => {
     const { result } = renderLine('conn-1');
     act(() => {
-      result.current.leave({ at: 'conn-1', kind: 'connected', text: 'Connected successfully.' });
+      result.current.leave({ at: 'conn-1', kind: 'connected', text: 'Connected.' });
     });
     expect(result.current.line).not.toBeNull();
     act(() => {

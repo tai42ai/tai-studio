@@ -195,6 +195,65 @@ describe('the three parts', () => {
       within(part('Shared connections')).queryByText(VENDOR_GRANT_LIVE),
     ).not.toBeInTheDocument();
   });
+
+  it('says each part is not available where its read is refused', async () => {
+    const forbidden = () => vi.fn().mockRejectedValue(new ApiError('forbidden', 403));
+    renderPage({ listConnectors: forbidden(), listConnections: forbidden() });
+    for (const name of ['Services', 'Your connections', 'Shared connections']) {
+      const region = part(name);
+      expect(await within(region).findByText(`${name} are not available`)).toBeInTheDocument();
+      expect(
+        within(region).getByText(
+          'Reading them needs read access to connections; ask an administrator.',
+        ),
+      ).toBeInTheDocument();
+    }
+  });
+});
+
+describe('a row whose connector no installed service carries', () => {
+  const uncarried = 'No installed service carries this connector.';
+
+  it("names the connector's id, says so, and offers Disconnect alone in Your connections", async () => {
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+    });
+    const yours = part('Your connections');
+    expect(await within(yours).findByText(uncarried)).toBeInTheDocument();
+    expect(within(yours).getByRole('link', { name: 'acme_files' })).toBeInTheDocument();
+    fireEvent.click(within(yours).getByRole('button', { name: 'Actions for acme_files' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Disconnect']);
+  });
+
+  it("offers its owner Disconnect alone in Shared connections, and says so on another's", async () => {
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(connectionsAnswer([connection({ visibility: 'shared' }), theirs])),
+    });
+    const shared = part('Shared connections');
+    expect(await within(shared).findAllByText(uncarried)).toHaveLength(2);
+    expect(within(shared).getAllByRole('button', { name: /Actions for/ })).toHaveLength(1);
+    fireEvent.click(within(shared).getByRole('button', { name: 'Actions for acme_files' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Disconnect']);
+  });
+
+  it('says nothing of it before the services are read', async () => {
+    const services = firstAnswerHeld(() => connectorsAnswer([]));
+    renderPage({
+      listConnectors: services.read,
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+    });
+    const yours = part('Your connections');
+    expect(await within(yours).findByText('alice@acme.example')).toBeInTheDocument();
+    expect(within(yours).queryByText(uncarried)).not.toBeInTheDocument();
+    await services.release();
+    expect(await within(yours).findByText(uncarried)).toBeInTheDocument();
+  });
 });
 
 describe("the owner's shared connection", () => {
@@ -739,7 +798,7 @@ describe('the connect page', () => {
         },
         { connect: 'acme_files' },
       );
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       visit({ connect: 'other' });
       expect(await screen.findByRole('dialog', { name: 'Connect Other' })).toBeInTheDocument();
@@ -793,7 +852,7 @@ describe('the connect page', () => {
       share.resolve({ name: 'c-new', shared_with: '*', visibility: 'shared' });
       await share.promise;
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
@@ -833,7 +892,7 @@ describe('a sign-in no page awaits', () => {
       { search: { connection: 'conn-1' } },
     );
     expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
   });
 
   it('shows its connection on the list it returns to, completed before the first read answered', async () => {
@@ -854,7 +913,7 @@ describe('a sign-in no page awaits', () => {
       expect(listConnections).toHaveBeenCalledTimes(1);
     });
     exchanged.resolve(undefined);
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     await release();
     const yours = within(part('Your connections'));
     expect(yours.getByRole('link', { name: 'Acme Files' })).toBeInTheDocument();
@@ -909,12 +968,12 @@ describe('the line a finished act leaves', () => {
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([failing])),
       getConnection: byId(failing),
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     fireEvent.click(
       await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
     );
     expect(await screen.findByText('boom')).toBeInTheDocument();
-    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
   });
 
   it('of a reconnect on the detail is gone from the list its disconnect returns to', async () => {
@@ -932,11 +991,11 @@ describe('the line a finished act leaves', () => {
       },
       { connection: 'conn-1' },
     );
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     await confirmDisconnect();
     expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
-    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
   });
 
   it('of a disconnect the vendor did not revoke does not return after a detail is visited', async () => {
@@ -991,9 +1050,9 @@ describe('the line a finished act leaves', () => {
     await waitFor(() => {
       expect(listConnections.mock.calls.length).toBeGreaterThan(listed);
     });
-    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Back' }));
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
   });
 
   it("of a connect page's sign-in finishing after a detail was opened leaves the person on that detail", async () => {
@@ -1024,9 +1083,9 @@ describe('the line a finished act leaves', () => {
       expect(listConnections.mock.calls.length).toBeGreaterThan(listed);
     });
     expect(screen.getByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
-    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Back' }));
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
   });
 
   it("of a sign-in that ended without a connection stands under the list's header until a connect finished after it replaces it", async () => {
@@ -1048,7 +1107,7 @@ describe('the line a finished act leaves', () => {
     expect(within(dialog).queryByText('Sign-in failed')).not.toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
   });
 
@@ -1133,7 +1192,7 @@ describe('the line a finished act leaves', () => {
       const dialog = screen.getByRole('dialog', { name: 'Connect Acme Files' });
       fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
     });
   });
@@ -1165,13 +1224,13 @@ describe('the line a finished act leaves', () => {
           listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
           listConnections,
         });
-        expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+        expect(await screen.findByText('Connected.')).toBeInTheDocument();
         await pickRowAct(partName, item);
         await waitFor(() => {
           expect(write).toHaveBeenCalledWith('conn-1');
         });
         await waitFor(() => {
-          expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+          expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
         });
       },
     );
@@ -1193,7 +1252,7 @@ describe('the line a finished act leaves', () => {
           listConnections: vi.fn().mockResolvedValue(connectionsAnswer([record])),
           getConnection: byId(record),
         });
-        expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+        expect(await screen.findByText('Connected.')).toBeInTheDocument();
         await pickRowAct(partName, item);
         const failure = await screen.findByText(/share refused/);
         expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
@@ -1201,7 +1260,7 @@ describe('the line a finished act leaves', () => {
         expect(
           screen.getByRole('region', { name: `Worker recycle — ${scope}` }),
         ).toBeInTheDocument();
-        expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+        expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
         fireEvent.click(await within(part(partName)).findByRole('link', { name: 'Acme Files' }));
         expect(await screen.findByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
         expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
@@ -1258,7 +1317,7 @@ describe('the line a finished act leaves', () => {
       const dialog = screen.getByRole('dialog', { name: 'Connect Acme Files' });
       fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       await waitFor(() => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
@@ -1274,7 +1333,7 @@ describe('the line a finished act leaves', () => {
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
       });
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       await pickRowAct('Your connections', 'Share with everyone');
       const dialog = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
@@ -1285,7 +1344,7 @@ describe('the line a finished act leaves', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
       expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
-      expect(screen.getByText('Connected successfully.')).toBeInTheDocument();
+      expect(screen.getByText('Connected.')).toBeInTheDocument();
       await pickRowAct('Your connections', 'Share with everyone');
       const again = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
       fireEvent.click(within(again).getByRole('button', { name: 'Replace' }));
@@ -1294,7 +1353,7 @@ describe('the line a finished act leaves', () => {
       });
       expect(shareConnection).toHaveBeenCalledTimes(2);
       expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
-      expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
     });
 
     it('that the server refused, an unshare, while the replace dialog is open stands on the page, and still stands after Cancel', async () => {
@@ -1456,7 +1515,7 @@ describe("a dialog's act that ends after its Cancel", () => {
       });
       await started.promise;
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Disconnect Other?' })).toBe(opened);
   });
 
@@ -1602,7 +1661,7 @@ describe("a dialog's act that ends after its Cancel", () => {
       });
       await first.promise;
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Connect Acme Files' })).toBe(opened);
     expect(search()).toEqual({ connect: 'acme_files' });
   });
@@ -1650,7 +1709,7 @@ describe('a sign-in whose connect dialog is gone', () => {
     });
     await cancel(await continueOnList());
     postMessageFrom(popup, trustedCallback);
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
     expect(popup.close).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -1675,7 +1734,7 @@ describe('a sign-in whose connect dialog is gone', () => {
     await cancel(dialog);
     expect(search()).toEqual({});
     postMessageFrom(popup, trustedCallback);
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -1739,7 +1798,7 @@ describe('a sign-in whose connect dialog is gone', () => {
     expect(cancelled.closest('[role="dialog"]')).toBeNull();
     expect(reopened).toBeInTheDocument();
     postMessageFrom(popup, trustedCallback);
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
   });
 });

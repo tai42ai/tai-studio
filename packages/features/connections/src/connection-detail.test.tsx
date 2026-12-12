@@ -208,7 +208,7 @@ describe('the connection detail', () => {
       reconnected.resolve({ ...record, ask_held: null, ask_closed: null });
       await reconnected.promise;
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Disconnect Acme Files?' })).toBe(opened);
   });
 
@@ -593,7 +593,7 @@ describe('the connection detail', () => {
       });
       expect(completeOAuth).toHaveBeenCalledTimes(1);
       await visitFirst();
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
     });
 
     it('leaves the notice of a consent sign-in that fails after its detail was left on the record', async () => {
@@ -648,7 +648,7 @@ describe('the connection detail', () => {
         screen.getByRole('button', { name: 'Save sub-services', hidden: true }),
       ).not.toBeDisabled();
       postMessageFrom(popup, trustedCallback);
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       expect(completeOAuth).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
@@ -689,7 +689,7 @@ describe('the connection detail', () => {
       const { popup, dialog } = await startReconnectSignIn(completeOAuth);
       await cancel(dialog);
       postMessageFrom(popup, trustedCallback);
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       expect(completeOAuth).toHaveBeenCalledTimes(1);
       expect(popup.close).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -740,7 +740,7 @@ describe('the connection detail', () => {
     }
 
     async function expectConnectedRecord(): Promise<void> {
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       await waitFor(() => {
         expect(screen.queryByText('Expired')).not.toBeInTheDocument();
       });
@@ -845,7 +845,7 @@ describe('the connection detail', () => {
       });
       const before = getConnection.mock.calls.length;
       shared.resolve(undefined);
-      expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+      expect(await screen.findByText('Connected.')).toBeInTheDocument();
       expect(getConnection).toHaveBeenCalledTimes(before + 1);
     });
   });
@@ -860,6 +860,18 @@ describe('the connection detail', () => {
     expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save sub-services' })).not.toBeInTheDocument();
+  });
+
+  it('shows no sub-services and no Reconnect where no installed service carries the connector', async () => {
+    renderDetail({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([])),
+      getConnection: vi.fn().mockResolvedValue(connection()),
+    });
+    expect(await screen.findByRole('heading', { name: 'acme_files' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Sub-services' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save sub-services' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
   });
 
   it("offers the owner's acts to a key with no principal row acting for its owner", async () => {

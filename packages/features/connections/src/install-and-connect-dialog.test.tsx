@@ -58,7 +58,7 @@ describe('install and connect on the redirect path', () => {
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('mail-1');
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
   });
 
   it("shows the share's failure as the dialog shows it", async () => {
@@ -66,7 +66,7 @@ describe('install and connect on the redirect path', () => {
     const shareConnection = vi.fn().mockRejectedValue(new Error('share refused'));
     renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')), shareConnection });
     expect(await screen.findByText(/share refused/)).toBeInTheDocument();
-    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
   });
 
   it('makes no share where the stash carries no pending act', async () => {
@@ -81,7 +81,7 @@ describe('install and connect on the redirect path', () => {
     );
     const shareConnection = vi.fn();
     renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')), shareConnection });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(shareConnection).not.toHaveBeenCalled();
   });
 });
@@ -266,7 +266,7 @@ describe('install and connect', () => {
       share.resolve(shared);
       await share.promise;
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Connect Acme Mail' })).toBe(opened);
   });
 
@@ -276,7 +276,7 @@ describe('install and connect', () => {
       shareConnection: vi.fn().mockResolvedValue(shared),
     });
     const dialog = await connectEveryone();
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(dialog).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -332,7 +332,7 @@ describe('install and connect', () => {
     });
     const failure = await screen.findByText(/share refused/);
     expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
-    expect(screen.queryByText('Connected successfully.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
   });
 
   /** Install Acme Mail, start its Connect step's sign-in, then Cancel; the popup it opened. */
@@ -368,7 +368,7 @@ describe('install and connect', () => {
     const completeOAuth = vi.fn().mockResolvedValue(signedIn('mail-1'));
     const popup = await signInAtConnectStepThenCancel(completeOAuth);
     postMessageFrom(popup, trustedCallback);
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

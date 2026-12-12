@@ -26,14 +26,9 @@ import { connectorsById, serviceNameOf, wayLabelOf } from './services';
 import type { ActEnd } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 
-/** The sub-services a connection's owner may choose from: its connector's, else the record's own ids. */
-function choicesOf(
-  connection: ConnectionView,
-  connector: ConnectorView | undefined,
-): SubServiceChoice[] {
-  return connector === undefined
-    ? connection.enabled_sub_services.map((id) => ({ id, label: id }))
-    : connector.sub_services.map((sub) => ({ id: sub.id, label: sub.display_name }));
+/** The sub-services the connector declares, by label; none where no installed service carries it. */
+function choicesOf(connector: ConnectorView | undefined): SubServiceChoice[] {
+  return (connector?.sub_services ?? []).map((sub) => ({ id: sub.id, label: sub.display_name }));
 }
 
 function Unreachable({ labels }: { readonly labels: readonly string[] }): ReactNode {
@@ -74,7 +69,7 @@ function DetailBody({
   const connector = connectors.get(connection.connector_id);
   const service = serviceNameOf(connection, connectors);
   const owned = ownsRecord(state, connection.owner);
-  const choices = choicesOf(connection, connector);
+  const choices = choicesOf(connector);
   const unreachable = connection.unreachable_sub_services.map(
     (id) => choices.find((choice) => choice.id === id)?.label ?? id,
   );

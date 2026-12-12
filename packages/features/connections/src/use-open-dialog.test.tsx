@@ -163,7 +163,7 @@ describe('an open over an open connect dialog', () => {
       });
       await first.promise;
     });
-    expect(await screen.findByText('Connected successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Connect Other' })).toBe(opened);
     expect(search()).toEqual({ connect: 'other' });
   });

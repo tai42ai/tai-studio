@@ -23,5 +23,5 @@ export function outcomeLine(answer: FlowAnswer, asked: boolean): string {
   if (answer.askClosed !== null) {
     return `Connected. The question this answered is no longer open: ${answer.askClosed}.`;
   }
-  return asked ? 'Connected. Your session continues.' : 'Connected successfully.';
+  return asked ? 'Connected. Your session continues.' : 'Connected.';
 }

@@ -28,6 +28,6 @@ describe('outcomeLine — what a finished flow says', () => {
   });
 
   it('says connected where a flow named no ask and its answer carries neither', () => {
-    expect(outcomeLine(answer, false)).toBe('Connected successfully.');
+    expect(outcomeLine(answer, false)).toBe('Connected.');
   });
 });

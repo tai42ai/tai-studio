@@ -1,4 +1,4 @@
-/** The Connections screen's fixed words: a connection's state, and the lines under a dialog's title. */
+/** The Connections screen's fixed words: a connection's state, a row's and a part's lines, and the lines under a dialog's title. */
 import type { ConnectionView } from '@tai42/api-client';
 
 export const STATE_LABEL: Record<ConnectionView['state'], string> = {
@@ -22,6 +22,13 @@ export const VENDOR_GRANT_LIVE = 'The grant is still live at the vendor; revoke 
 export function vendorGrantLive(connection: ConnectionView): boolean {
   return connection.vendor_revocation === 'failed';
 }
+
+/** The line a row adds where no installed service carries its connector. */
+export const NO_SERVICE_CARRIES = 'No installed service carries this connector.';
+
+/** The line of a part whose read the caller's rights do not reach. */
+export const READ_REFUSED_LINE =
+  'Reading them needs read access to connections; ask an administrator.';
 
 /** The connect dialog's line for a connection of the caller's own. */
 export const PRIVATE_LINE = 'This connection is yours: only what runs as you uses it.';

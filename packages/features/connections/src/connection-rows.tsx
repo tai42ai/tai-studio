@@ -5,7 +5,8 @@
  * administrator's own among them; read-only for everyone but its owner, whose menu is
  * Reconnect, Disconnect and Unshare. Both draw one row per connection: the service
  * (with the way's label where the connector declares several), the account, the state
- * with its text, and the sub-services count.
+ * with its text, and the sub-services count. A row whose connector no installed service
+ * carries says so, and its menu is Disconnect alone.
  */
 import type { ConnectionView, ConnectorView } from '@tai42/api-client';
 import {
@@ -24,6 +25,7 @@ import {
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 
+import { NO_SERVICE_CARRIES, READ_REFUSED_LINE } from './connection-text';
 import { serviceNameOf, wayLabelOf } from './services';
 import { ReadFailure } from './services-panel';
 import { StateBadge } from './state-badge';
@@ -36,10 +38,14 @@ export const SHARED_ADMIN_LINE_EMPTY =
 export const SHARED_ADMIN_LINE_ROWS =
   'Where a service takes one connection, sharing yours replaces the one already shared here.';
 
-/** What a row offers and whether it shows the vendor line: its owner's acts, or none. */
+/**
+ * What a row offers and which lines it adds: its owner's acts, or none; the vendor
+ * line; the line that no installed service carries its connector.
+ */
 export interface RowOffer {
   readonly items: readonly ActionMenuItem[];
   readonly vendorLine: boolean;
+  readonly uncarried: boolean;
 }
 
 function ConnectionsTable({
@@ -83,7 +89,12 @@ function ConnectionsTable({
               </TD>
               <TD>{connection.account_identity ?? '—'}</TD>
               <TD>
-                <StateBadge connection={connection} showVendorLine={offer.vendorLine} />
+                <div className="tai-stack tai-stack-1">
+                  <StateBadge connection={connection} showVendorLine={offer.vendorLine} />
+                  {offer.uncarried ? (
+                    <span className="tai-status tai-status-warn">{NO_SERVICE_CARRIES}</span>
+                  ) : null}
+                </div>
               </TD>
               <TD numeric>{connection.enabled_sub_services.length}</TD>
               <TD>
@@ -118,12 +129,7 @@ function PartBody({
     case 'loading':
       return <Skeleton height={64} />;
     case 'refused':
-      return (
-        <EmptyState
-          title={`${title} are not available`}
-          description="Reading them needs access to GET /api/connections; ask an administrator to grant it."
-        />
-      );
+      return <EmptyState title={`${title} are not available`} description={READ_REFUSED_LINE} />;
     case 'failed':
       return <ReadFailure lead={`Could not load ${title.toLowerCase()}`} state={state} />;
     case 'ready':
