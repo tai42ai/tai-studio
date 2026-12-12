@@ -178,10 +178,23 @@ describe('InteractionsPage — group_id grouping', () => {
     // The per-group pending count is honest: both are unanswered.
     expect(within(group).getByText('2 of 2 pending')).toBeInTheDocument();
 
-    // The header is a keyboard-operable disclosure; collapsing hides the questions.
+    // The header is a keyboard-operable disclosure; collapsing hides the questions
+    // without removing them. The hidden panel carries no inline style: an inline
+    // `display` would beat the user agent's `[hidden]` rule and show it anyway.
     const header = within(group).getByRole('button', { expanded: true });
+    const panel = document.getElementById(header.getAttribute('aria-controls') ?? '');
+    if (panel === null) throw new Error('the header controls no panel');
     await user.click(header);
-    expect(within(group).queryByTestId('interaction-card')).not.toBeInTheDocument();
+    expect(panel).toHaveAttribute('hidden');
+    expect(panel.style).toHaveLength(0);
+    const cards = within(group).getAllByTestId('interaction-card');
+    expect(cards).toHaveLength(2);
+    for (const card of cards) expect(card).not.toBeVisible();
+
+    await user.click(header);
+    for (const card of within(group).getAllByTestId('interaction-card')) {
+      expect(card).toBeVisible();
+    }
   });
 
   it('leaves a lone question in its own group as a bare card (no group chrome)', async () => {

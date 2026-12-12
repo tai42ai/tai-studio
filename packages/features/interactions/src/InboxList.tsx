@@ -3,8 +3,7 @@ import { Badge, Button, Card, Skeleton } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { groupInteractions } from './inbox-grouping';
-import { InboxCard } from './InboxCard';
-import { groupStyle, InteractionGroupSection, listStyle } from './InteractionGroupSection';
+import { groupStyle, InboxGroup, listStyle } from './InboxGroup';
 
 /** The loading placeholder: a few skeleton cards standing in for pending questions. */
 export function InboxLoading(): ReactNode {
@@ -46,23 +45,9 @@ export function InboxList({
   const groups = groupInteractions(interactions);
   return (
     <div style={listStyle}>
-      {groups.map((group) => {
-        const [first, ...rest] = group.items;
-        // A lone question in its own group renders as a bare card — grouping chrome
-        // would be noise; only a genuine multi-question group gets a section.
-        if (first !== undefined && rest.length === 0) {
-          return (
-            <InboxCard
-              key={first.interaction_id}
-              interaction={first}
-              onCancel={() => {
-                onCancel(first);
-              }}
-            />
-          );
-        }
-        return <InteractionGroupSection key={group.groupId} group={group} onCancel={onCancel} />;
-      })}
+      {groups.map((group) => (
+        <InboxGroup key={group.groupId} group={group} onCancel={onCancel} />
+      ))}
       {hasNextPage ? (
         <div style={groupStyle}>
           {loadMoreFailed ? (

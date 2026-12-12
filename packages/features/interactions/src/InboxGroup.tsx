@@ -1,5 +1,5 @@
 import type { StreamInteraction } from '@tai42/studio-sdk';
-import { Badge, Card, ChevronDownIcon, ChevronRightIcon } from '@tai42/studio-sdk';
+import { Badge, ChevronDownIcon, ChevronRightIcon } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 import { useId, useState } from 'react';
 
@@ -27,12 +27,15 @@ const groupHeaderStyle: CSSProperties = {
 };
 
 /**
- * A collapsible section for a multi-question group: a header button (keyboard
- * operable, `aria-expanded`) carrying the group's pending count over the group's
- * question cards. Defaults to expanded so its questions are actionable without a
- * first click.
+ * One group of the inbox at its one stable place in the list. Each card owns its
+ * answer write, so every card stays mounted — hidden, never removed — across a
+ * collapse and across the group growing or shrinking. Only a group of several
+ * questions gets the `tai-card` frame and the collapsible "Related questions"
+ * header (keyboard operable, `aria-expanded`, defaults expanded, carrying the
+ * pending count); a lone question stays a bare card, since grouping chrome would
+ * be noise.
  */
-export function InteractionGroupSection({
+export function InboxGroup({
   group,
   onCancel,
 }: {
@@ -41,9 +44,16 @@ export function InteractionGroupSection({
 }): ReactNode {
   const [open, setOpen] = useState(true);
   const panelId = useId();
+  const framed = group.items.length > 1;
+  const collapsed = framed && !open;
   return (
-    <Card>
-      <div style={groupStyle} data-testid="interaction-group" data-group-id={group.groupId}>
+    <div
+      className={framed ? 'tai-card' : undefined}
+      style={framed ? groupStyle : undefined}
+      data-testid={framed ? 'interaction-group' : undefined}
+      data-group-id={group.groupId}
+    >
+      {framed ? (
         <button
           type="button"
           className="tai-btn tai-btn-ghost"
@@ -60,20 +70,20 @@ export function InteractionGroupSection({
             {groupPendingLabel(group)}
           </Badge>
         </button>
-        {open ? (
-          <div id={panelId} style={listStyle}>
-            {group.items.map((interaction) => (
-              <InboxCard
-                key={interaction.interaction_id}
-                interaction={interaction}
-                onCancel={() => {
-                  onCancel(interaction);
-                }}
-              />
-            ))}
-          </div>
-        ) : null}
+      ) : null}
+      {/* No inline `display` while hidden: it would beat the user agent's
+          `[hidden] { display: none }`. */}
+      <div id={panelId} hidden={collapsed} style={collapsed ? undefined : listStyle}>
+        {group.items.map((interaction) => (
+          <InboxCard
+            key={interaction.interaction_id}
+            interaction={interaction}
+            onCancel={() => {
+              onCancel(interaction);
+            }}
+          />
+        ))}
       </div>
-    </Card>
+    </div>
   );
 }

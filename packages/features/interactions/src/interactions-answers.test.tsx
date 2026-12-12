@@ -330,6 +330,62 @@ describe('InteractionsPage — each card owns its answer', () => {
     expect(within(card('q-b')).queryByRole('alert')).not.toBeInTheDocument();
     expect(answer).toHaveBeenCalledTimes(2);
   });
+
+  it('a sent answer in flight and its refusal hold across collapsing its group', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+    const header = screen.getByRole('button', { name: /Related questions/ });
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    await user.click(header);
+    await user.click(header);
+    expectControlsDisabled('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
+
+    await user.click(header);
+    await user.click(header);
+    expect(within(card('q-a')).getByText(refusal)).toBeInTheDocument();
+  });
+
+  it('a lone sent answer in flight holds when a sibling joins its group', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    expect(screen.queryByTestId('interaction-group')).not.toBeInTheDocument();
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+    expect(screen.getByTestId('interaction-group')).toBeInTheDocument();
+    expectControlsDisabled('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
+  it('a sent answer in flight holds when its group falls to that one question', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    await emitFrame(channel, 'interaction.removed', idJson('q-b'));
+    expect(screen.queryByTestId('interaction-group')).not.toBeInTheDocument();
+    expectControlsDisabled('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
+  });
 });
 
 describe('InteractionsPage — cancel (withdraw) a pending question', () => {
