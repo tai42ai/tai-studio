@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { OAuthNotice } from './oauth';
 import { dropConnection, refreshConnection } from './refresh-connection';
+
 /** Whether the session is an administrator: the share act is fenced. */
 export function useIsConnectionsAdmin(): boolean {
   return useCanWrite(apiRoutes.post_api_connections_connection_id_share.path);
