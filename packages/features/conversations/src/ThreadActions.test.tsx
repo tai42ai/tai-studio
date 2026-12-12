@@ -3,11 +3,13 @@
  * GDPR erase-person door only when the thread's transcript names a person (its served
  * `person_id`; a transcript that reads 404 names none), the confirm
  * gating (a cancel calls nothing), the error path (a failure keeps the confirm open),
- * the reset-on-open (a reopened confirm carries no stale error), and the leave-to-list
+ * the reset-on-open (a reopened confirm carries no stale error), a failure that lands
+ * after its confirm was cancelled (shown under the actions), and the leave-to-list
  * navigation on success.
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
-import { act, screen, waitFor } from '@testing-library/react';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -178,7 +180,31 @@ describe('ThreadActions — ordinary thread', () => {
     expect(screen.getByText(/forgets its transcript/)).toBeInTheDocument();
     expect(screen.queryByText('busy')).not.toBeInTheDocument();
   });
+
+  it('a cancelled delete that the server then rejects shows the failure under the actions', async () => {
+    const user = userEvent.setup();
+    const answer = deferred<unknown>();
+    renderActions(THREAD, { deleteConversationThread: vi.fn().mockReturnValue(answer.promise) });
+
+    await user.click(await screen.findByRole('button', { name: `Delete thread ${THREAD}` }));
+    await user.click(screen.getByRole('button', { name: 'Delete thread' }));
+    await cancelConfirm(user);
+
+    act(() => {
+      answer.reject(new ApiError('the thread store is unavailable', 503));
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('the thread store is unavailable');
+  });
 });
+
+/** Cancel the open confirm while its act is still in flight. */
+async function cancelConfirm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+}
 
 describe('ThreadActions — person thread', () => {
   it('offers both delete-thread and the GDPR erase-person action', async () => {
@@ -223,6 +249,47 @@ describe('ThreadActions — person thread', () => {
     expect(await screen.findByText('person has a turn in flight')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Erase person' })).toBeInTheDocument();
   });
+
+  it('a cancelled erase that the server then rejects shows the failure under the actions', async () => {
+    const user = userEvent.setup();
+    const answer = deferred<unknown>();
+    renderActions(PERSON_THREAD, {
+      deleteConversationPerson: vi.fn().mockReturnValue(answer.promise),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Erase person p-123' }));
+    await user.click(screen.getByRole('button', { name: 'Erase person' }));
+    await cancelConfirm(user);
+
+    act(() => {
+      answer.reject(new ApiError('person has a turn in flight', 409));
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('person has a turn in flight');
+  });
+
+  it('a cancelled erase that the server then completes leaves to the list and does not close a confirm opened since', async () => {
+    const user = userEvent.setup();
+    const answer = deferred<unknown>();
+    const { navigate } = renderActions(PERSON_THREAD, {
+      deleteConversationPerson: vi.fn().mockReturnValue(answer.promise),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Erase person p-123' }));
+    await user.click(screen.getByRole('button', { name: 'Erase person' }));
+    await cancelConfirm(user);
+    await user.click(screen.getByRole('button', { name: `Delete thread ${PERSON_THREAD}` }));
+    expect(screen.getByText(/forgets its transcript/)).toBeInTheDocument();
+
+    act(() => {
+      answer.resolve({ person_id: 'p-123', removed: 5, erased: true });
+    });
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('conversations', { route: ROUTE });
+    });
+    expect(screen.getByText(/forgets its transcript/)).toBeInTheDocument();
+  });
 });
 
 describe('ThreadActions — the served person', () => {
@@ -256,10 +323,13 @@ describe('ThreadActions — write gating (projection ⊆ gate)', () => {
     // Passing `projection` seeds the session key that makes `CapabilityProvider` fetch;
     // the client's own `getMe` (this spy) then overrides the harness default.
     const getMe = vi.fn().mockResolvedValue(scopedProjection());
-    renderWithProviders(<ThreadActions route={ROUTE} threadId={threadId} q={undefined} />, {
-      client: { getMe, readConversationTranscript: personTranscript },
-      projection: scopedProjection(),
-    });
+    const rendered = renderWithProviders(
+      <ThreadActions route={ROUTE} threadId={threadId} q={undefined} />,
+      {
+        client: { getMe, readConversationTranscript: personTranscript },
+        projection: scopedProjection(),
+      },
+    );
     await waitFor(() => {
       expect(getMe).toHaveBeenCalledTimes(1);
     });
@@ -268,18 +338,19 @@ describe('ThreadActions — write gating (projection ⊆ gate)', () => {
     await act(async () => {
       await Promise.resolve();
     });
+    return rendered;
   }
 
   it('withdraws delete-thread for a read-only projection (ordinary thread)', async () => {
-    await renderScoped(THREAD);
+    const { container } = await renderScoped(THREAD);
     expect(screen.queryByRole('button', { name: `Delete thread ${THREAD}` })).toBeNull();
-    expect(screen.queryByTestId('conversation-thread-actions')).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('withdraws both delete-thread and erase-person for a read-only projection (person thread)', async () => {
-    await renderScoped(PERSON_THREAD);
+    const { container } = await renderScoped(PERSON_THREAD);
     expect(screen.queryByRole('button', { name: `Delete thread ${PERSON_THREAD}` })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Erase person p-123' })).toBeNull();
-    expect(screen.queryByTestId('conversation-thread-actions')).toBeNull();
+    expect(container).toBeEmptyDOMElement();
   });
 });

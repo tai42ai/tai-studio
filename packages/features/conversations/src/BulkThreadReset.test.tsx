@@ -8,7 +8,8 @@
  * refused close's 409 also offers Close with force.
  */
 import { ApiConflictError, ApiError, type ConversationThread } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -52,14 +53,15 @@ const closeRefused = (): ApiConflictError =>
  * A server stand-in: the listing reads the live set, and a delete drops the thread
  * from it — except `chat/+3`, which keeps rejecting with `refusal` until `release`
  * lets it through. So a refetch after a reset returns exactly the threads that are
- * still present.
+ * still present. A forced close answers `forced` where it is given.
  */
-function server(refusal: () => ApiConflictError = inFlight) {
+function server(refusal: () => ApiConflictError = inFlight, forced?: Promise<never>) {
   const present = new Map(threads().map((thread) => [thread.thread_id, thread]));
   let released = false;
   const client: StubApiClient = {
     listConversationThreads: vi.fn(() => Promise.resolve(page([...present.values()]))),
     deleteConversationThread: vi.fn((_route: string, threadId: string, force?: boolean) => {
+      if (force === true && forced !== undefined) return forced;
       if (threadId === 'chat/+3' && !released && force !== true) {
         return Promise.reject(refusal());
       }
@@ -226,6 +228,40 @@ describe('ThreadList — multi-select bulk reset', () => {
     expect(screen.getByTestId('conversation-bulk-reset-result')).toHaveTextContent(
       '3 threads reset.',
     );
+  });
+
+  it('shows a forced close cancelled then rejected as the reason on its row', async () => {
+    const forced = deferred<never>();
+    const api = server(closeRefused, forced.promise);
+    const user = userEvent.setup();
+    renderList(api.client);
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+
+    const result = await screen.findByTestId('conversation-bulk-reset-result');
+    await user.click(
+      await within(result).findByRole('button', { name: 'Close thread chat/+3 with force' }),
+    );
+    const confirm = await screen.findByRole('dialog', { name: 'Delete thread' });
+    await user.click(within(confirm).getByRole('button', { name: 'Close with force' }));
+    await waitFor(() => {
+      expect(api.delete).toHaveBeenLastCalledWith(ROUTE, 'chat/+3', true);
+    });
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    act(() => {
+      forced.reject(new ApiError('the thread store is unavailable', 503));
+    });
+
+    await waitFor(() => {
+      expect(result).toHaveTextContent('Thread chat/+3: the thread store is unavailable');
+    });
+    expect(result).not.toHaveTextContent(CLOSE_REFUSAL);
   });
 
   it('offers no forced close on a failure that is no refused close', async () => {

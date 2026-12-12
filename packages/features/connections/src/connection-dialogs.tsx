@@ -5,11 +5,11 @@
  * went through, and the act's `end` runs whatever became of the dialog.
  */
 import type { ConnectionView, DisconnectResult } from '@tai42/api-client';
-import { ConfirmDialog } from '@tai42/studio-sdk';
+import { type ActEnd, ConfirmDialog } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { replaceSharedLine } from './connection-text';
-import { type ActEnd, useDisconnectAct, useShareAct } from './use-connection-acts';
+import { useDisconnectAct, useShareAct } from './use-connection-acts';
 
 export function ReplaceSharedDialog({
   connection,

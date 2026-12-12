@@ -4,7 +4,7 @@
  * leaves.
  */
 import { apiRoutes } from '@tai42/api-client';
-import { ErrorState, PageHeader, Stack, useCanWrite } from '@tai42/studio-sdk';
+import { ErrorState, PageHeader, Stack, useCanWrite, useOpenDialog } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 
@@ -24,7 +24,6 @@ import { ServicesPanel } from './services-panel';
 import { type ConnectDialog, notInstalledLine, useConnectPage } from './use-connect-page';
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
-import { useOpenDialog } from './use-open-dialog';
 import { useRowOffers } from './use-row-offers';
 
 /** The line under Shared connections: an administrator's, in both states, once the list is read. */

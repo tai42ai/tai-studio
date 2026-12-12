@@ -3,7 +3,8 @@
  * is that session's close: the plain delete's refused close — a turn running or waiting,
  * or open work, its `409` coded `close_refused` — becomes the confirm's line, verbatim,
  * over "Close with force", which deletes with `force`. A confirm opened on a refused close
- * already answered starts at that line.
+ * already answered starts at that line. Any other failure shows in the confirm while it is
+ * open and reaches its host through `onFailed`.
  */
 import { type ApiError, isCloseRefusal } from '@tai42/api-client';
 import { ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
@@ -23,6 +24,7 @@ export function DeleteThreadDialog({
   threadId,
   refusal = null,
   onDeleted,
+  onFailed,
   onClose,
 }: {
   readonly route: string;
@@ -30,6 +32,8 @@ export function DeleteThreadDialog({
   /** The plain delete's refused-close text where it has already been answered. */
   readonly refusal?: string | null;
   readonly onDeleted: () => void;
+  /** A failure that is no refused close. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -38,6 +42,7 @@ export function DeleteThreadDialog({
     mutationFn: (force: boolean) => api.deleteConversationThread(route, threadId, force),
     onError: (error, force) => {
       if (refusedForForce(error, force)) setForceLine(error.message);
+      else onFailed(error);
     },
     onSuccess: onDeleted,
   });

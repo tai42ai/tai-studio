@@ -8,6 +8,7 @@ import type {
   DisconnectResult,
   MarketplaceSearchRow,
 } from '@tai42/api-client';
+import type { ActEnd, ActFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { ConnectDialog } from './connect-dialog';
@@ -17,7 +18,6 @@ import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
 import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
-import type { ActEnd, ActFailure } from './use-connection-acts';
 
 export type ScreenDialog =
   | {

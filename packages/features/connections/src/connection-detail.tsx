@@ -4,6 +4,7 @@
  */
 import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
 import {
+  type ActEnd,
   AlertTriangleIcon,
   AppLink,
   ArrowLeftIcon,
@@ -23,7 +24,6 @@ import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detai
 import { ConnectionSubServices, type SubServicesEnds } from './connection-sub-services';
 import { connectionKey } from './keys';
 import { carriageOf, connectorsById, serviceNameOf, wayLabelOf } from './services';
-import type { ActEnd } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 
 /** The sub-services the connector declares, by label; none until an installed service is known to carry it. */

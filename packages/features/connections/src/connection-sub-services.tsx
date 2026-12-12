@@ -5,7 +5,7 @@
  * the save and its sign-in end are the detail's lines.
  */
 import type { ApiClient, ConnectionView } from '@tai42/api-client';
-import { useApi } from '@tai42/studio-sdk';
+import { type ActEnd, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -14,7 +14,6 @@ import { outcomeLine } from './connect-outcome';
 import { type SubServiceChoice, SubServicesCard } from './connection-detail-cards';
 import { type OAuthNotice, useOAuthPopup } from './oauth';
 import { refreshConnection } from './refresh-connection';
-import type { ActEnd } from './use-connection-acts';
 
 /** The sub-services act's answer. */
 export type SubServicesSaved = Awaited<ReturnType<ApiClient['setSubServices']>>;

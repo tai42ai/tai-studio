@@ -21,6 +21,7 @@ import { NO_SERVICE_CARRIES, VENDOR_GRANT_LIVE } from './connection-text';
 import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
+  cancelDialog,
   connection,
   connectionsAnswer,
   connector,
@@ -1486,14 +1487,6 @@ describe("a dialog's act that ends after its Cancel", () => {
     fireEvent.click(screen.getByRole('menuitem', { name: item }));
   }
 
-  /** Clicks the dialog's Cancel and waits for it to close. */
-  async function cancel(dialog: HTMLElement): Promise<void> {
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
-  }
-
   it('a Replace that goes through leaves the dialog opened after it open', async () => {
     const share = deferred<unknown>();
     const shareConnection = vi.fn().mockReturnValue(share.promise);
@@ -1508,7 +1501,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('conn-1');
     });
-    await cancel(replace);
+    await cancelDialog(replace);
     await pickYours('Acme Files', 'Disconnect');
     const opened = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
     await act(async () => {
@@ -1531,7 +1524,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     await pickYours('Acme Files', 'Disconnect');
     const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
-    await cancel(confirm);
+    await cancelDialog(confirm);
     await pickYours('Acme Files', 'Share with everyone');
     const opened = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
     await act(async () => {
@@ -1560,7 +1553,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     const connect = screen.getByRole('dialog', { name: 'Connect Acme Files' });
     fireEvent.change(within(connect).getByLabelText('Key *'), { target: { value: 'k' } });
     fireEvent.click(within(connect).getByRole('button', { name: 'Connect' }));
-    await cancel(connect);
+    await cancelDialog(connect);
     await pickYours('Other', 'Disconnect');
     const opened = await screen.findByRole('dialog', { name: 'Disconnect Other?' });
     await act(async () => {
@@ -1596,7 +1589,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     await pickYours('Acme Files', 'Disconnect');
     const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
-    await cancel(confirm);
+    await cancelDialog(confirm);
     await pickYours('Other', 'Disconnect');
     const opened = await screen.findByRole('dialog', { name: 'Disconnect Other?' });
     await act(async () => {
@@ -1626,7 +1619,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     await pickYours('Acme Files', 'Disconnect');
     const confirm = await screen.findByRole('dialog', { name: 'Disconnect Acme Files?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
-    await cancel(confirm);
+    await cancelDialog(confirm);
     await act(async () => {
       refused.reject(DISCONNECT_REFUSED);
       await refused.promise.catch(() => undefined);
@@ -1653,7 +1646,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     });
     expect(await within(confirm).findByText(/disconnect refused/)).toBeInTheDocument();
     expect(screen.getAllByText(/disconnect refused/)).toHaveLength(1);
-    await cancel(confirm);
+    await cancelDialog(confirm);
     expect(screen.queryByText(/disconnect refused/)).not.toBeInTheDocument();
   });
 
@@ -1673,7 +1666,7 @@ describe("a dialog's act that ends after its Cancel", () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
       const dialog = screen.getByRole('dialog', { name: 'Connect Acme Files' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Continue to Acme Files' }));
-      await cancel(dialog);
+      await cancelDialog(dialog);
       const notices = screen.queryAllByRole('status').length;
       await act(async () => {
         started.resolve({ authorize_url: 'https://login.acme.example/a', flow_id: 'f' });
@@ -1706,7 +1699,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     await waitFor(() => {
       expect(startConnect).toHaveBeenCalledTimes(1);
     });
-    await cancel(cancelled);
+    await cancelDialog(cancelled);
     visit({ connect: 'acme_files' });
     const opened = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
     await act(async () => {
@@ -1747,14 +1740,6 @@ describe('a sign-in whose connect dialog is gone', () => {
     return dialog;
   }
 
-  /** Clicks the dialog's Cancel and waits for it to close. */
-  async function cancel(dialog: HTMLElement): Promise<void> {
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
-  }
-
   it("completes when its popup answers after the dialog's Cancel, its line on the list", async () => {
     const popup = stubPopup();
     const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-9'));
@@ -1763,7 +1748,7 @@ describe('a sign-in whose connect dialog is gone', () => {
       completeOAuth,
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
-    await cancel(await continueOnList());
+    await cancelDialog(await continueOnList());
     postMessageFrom(popup, trustedCallback);
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(completeOAuth).toHaveBeenCalledTimes(1);
@@ -1787,7 +1772,7 @@ describe('a sign-in whose connect dialog is gone', () => {
     await waitFor(() => {
       expect(opens()).toBe(1);
     });
-    await cancel(dialog);
+    await cancelDialog(dialog);
     expect(search()).toEqual({});
     postMessageFrom(popup, trustedCallback);
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
@@ -1805,7 +1790,7 @@ describe('a sign-in whose connect dialog is gone', () => {
     });
     const dialog = await continueOnList();
     postMessageFrom(popup, trustedCallback);
-    await cancel(dialog);
+    await cancelDialog(dialog);
     await act(async () => {
       completed.resolve({ kind: 'failed', reason: 'denied' });
       await completed.promise;
@@ -1821,7 +1806,7 @@ describe('a sign-in whose connect dialog is gone', () => {
       startConnect: vi.fn().mockResolvedValue(authorize),
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
-    await cancel(await continueOnList());
+    await cancelDialog(await continueOnList());
     popup.closed = true;
     const notice = await waitFor(() => exposedNotice('Sign-in cancelled'));
     expect(within(notice).getByText('Sign-in cancelled.')).toBeInTheDocument();
@@ -1848,7 +1833,7 @@ describe('a sign-in whose connect dialog is gone', () => {
       completeOAuth,
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
     });
-    await cancel(await continueOnList());
+    await cancelDialog(await continueOnList());
     const reopened = await continueOnList();
     const cancelled = await screen.findByText('Sign-in cancelled.');
     expect(cancelled.closest('[role="dialog"]')).toBeNull();

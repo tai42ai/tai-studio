@@ -4,15 +4,13 @@
  * connector), and Disconnect behind its confirmation.
  */
 import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
-import { Button } from '@tai42/studio-sdk';
+import { type ActEnd, Button, useOpenDialog } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { ConnectDialog } from './connect-dialog';
 import { outcomeLine } from './connect-outcome';
 import { DisconnectDialog } from './connection-dialogs';
 import type { OAuthNotice } from './oauth';
-import type { ActEnd } from './use-connection-acts';
-import { useOpenDialog } from './use-open-dialog';
 
 export function ConnectionDetailActs({
   connection,

@@ -12,6 +12,7 @@ import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
 import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import {
+  cancelDialog,
   connection,
   connectionsAnswer,
   connector,
@@ -677,17 +678,10 @@ describe('the connection detail', () => {
       return { popup, dialog };
     }
 
-    async function cancel(dialog: HTMLElement): Promise<void> {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
-    }
-
     it('cancelled with its popup open completes when its popup answers, its line on the detail', async () => {
       const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
       const { popup, dialog } = await startReconnectSignIn(completeOAuth);
-      await cancel(dialog);
+      await cancelDialog(dialog);
       postMessageFrom(popup, trustedCallback);
       expect(await screen.findByText('Connected.')).toBeInTheDocument();
       expect(completeOAuth).toHaveBeenCalledTimes(1);
@@ -699,7 +693,7 @@ describe('the connection detail', () => {
       const { popup, dialog } = await startReconnectSignIn(
         vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' }),
       );
-      await cancel(dialog);
+      await cancelDialog(dialog);
       postMessageFrom(popup, trustedCallback);
       const notice = await screen.findByText('denied');
       expect(inLinesSeat(notice)).toBe(true);
@@ -712,7 +706,7 @@ describe('the connection detail', () => {
       postMessageFrom(popup, trustedCallback);
       expect(await within(dialog).findByText('denied')).toBeInTheDocument();
       expect(screen.getAllByText('denied')).toHaveLength(1);
-      await cancel(dialog);
+      await cancelDialog(dialog);
       expect(screen.queryByText('denied')).not.toBeInTheDocument();
     });
   });

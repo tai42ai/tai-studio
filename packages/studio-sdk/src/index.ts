@@ -94,6 +94,8 @@ export {
   useExecutionKeyBinding,
 } from './hooks/useCapabilities';
 export { useFollowCopy } from './hooks/useFollowCopy';
+export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
+export { useOpenDialog } from './hooks/useOpenDialog';
 export type {
   InteractionsStreamOptions,
   InteractionsStreamState,

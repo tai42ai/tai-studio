@@ -37,6 +37,23 @@ describe('AdapterMapping — value sources', () => {
     expect(onChange).toHaveBeenLastCalledWith('{ total: (.total) }');
   });
 
+  it('names the whole value in the field picker of a row that maps it', () => {
+    renderMapping();
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('(whole value)');
+  });
+
+  it('picks the whole value back after a field', async () => {
+    const user = userEvent.setup();
+    const onChange = renderMapping();
+    await user.click(screen.getByRole('combobox', { name: 'Field' }));
+    await user.click(await screen.findByRole('option', { name: 'total' }));
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('total');
+    await user.click(screen.getByRole('combobox', { name: 'Field' }));
+    await user.click(await screen.findByRole('option', { name: '(whole value)' }));
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('(whole value)');
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.) }');
+  });
+
   it('picks a field from the input root', async () => {
     const user = userEvent.setup();
     const onChange = renderMapping();

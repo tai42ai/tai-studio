@@ -70,6 +70,18 @@ import { TokensPayload } from '@tai42/api-client';
 import { ToolMetaRecord } from '@tai42/api-client';
 import { ToolTagEntry } from '@tai42/api-client';
 
+// @public
+export interface ActEnd<R> extends ActFailure<unknown> {
+    // (undocumented)
+    readonly onDone: (result: R) => void;
+}
+
+// @public
+export interface ActFailure<F> {
+    // (undocumented)
+    readonly onFailed: (failure: F) => void;
+}
+
 // @public (undocumented)
 export function ActionMenu(input: ActionMenuProps): ReactNode;
 
@@ -3873,6 +3885,16 @@ export function useNavigationGuard(when: boolean, handler: NavigationGuardHandle
 
 // @public (undocumented)
 export function useOnUnauthorized(): () => void;
+
+// @public
+export function useOpenDialog<D extends object>(): {
+    readonly dialog: D | null;
+    readonly key: number;
+    readonly open: (dialog: D) => void;
+    readonly close: (dialog: D) => boolean;
+    readonly failureOfDialogAct: <F>(dialog: D, onFailed: (failure: F) => void) => (failure: F) => void;
+    readonly endOfDialogAct: <R>(dialog: D, end: ActEnd<R>) => ActEnd<R>;
+};
 
 // @public
 export function useOverflowRegion(ref: Ref<HTMLElement> | undefined, label: string, axis?: OverflowAxis): OverflowRegionAttributes;

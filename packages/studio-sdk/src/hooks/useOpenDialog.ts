@@ -1,16 +1,23 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/** Told how an act ended without going through, `failure` saying how. */
+export interface ActFailure<F> {
+  readonly onFailed: (failure: F) => void;
+}
+
+/** Told how an act ended: it went through with `result`, or it was refused with `error`. */
+export interface ActEnd<R> extends ActFailure<unknown> {
+  readonly onDone: (result: R) => void;
+}
+
 /**
  * The one dialog a view holds open, held by the view that renders it, so it leaves
  * with that view. Each open is its own dialog: `key` keys its render, so an open over an
  * open dialog mounts a new one; a close names the dialog it closes, so an act that ends
  * after its dialog left leaves the dialog opened since open. A failure of an act a
- * dialog started — a refused write, a sign-in that ended without a connection — has one
- * seat at a time: the dialog while it is still the one open, the view's once it is not —
- * closed, replaced, or left with its view.
+ * dialog started has one seat at a time: the dialog while it is still the one open, the
+ * view's once it is not — closed, replaced, or left with its view.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-
-import type { ActEnd } from './use-connection-acts';
-
 export function useOpenDialog<D extends object>(): {
   readonly dialog: D | null;
   /** The open `dialog`'s identity, for its render's `key`. */

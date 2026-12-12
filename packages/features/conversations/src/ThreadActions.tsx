@@ -13,25 +13,36 @@
  *   shows; a transcript that reads 404 (every record pruned) names no one, so the action
  *   is not offered there — erasure stays reachable through its API door and the CLI.
  *
- * Both are guarded by the house `ConfirmDialog` with plainly truthful copy, and both
- * leave the (now-forgotten) thread on success — the transcript it named no longer
- * exists — by navigating back to the route's thread list.
+ * Both are guarded by a confirm with plainly truthful copy that runs its act itself, and
+ * both leave the (now-forgotten) thread on success — the transcript it named no longer
+ * exists — by navigating back to the route's thread list. A failure shows in its confirm
+ * while that is open, and under the actions once it is not.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
   Button,
   Card,
-  ConfirmDialog,
-  errorMessage,
   useApi,
   useAppNavigate,
   useCanWrite,
+  useOpenDialog,
+  WriteFailure,
 } from '@tai42/studio-sdk';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { DeleteThreadDialog } from './DeleteThreadDialog';
+import { ErasePersonDialog } from './ErasePersonDialog';
 import { transcriptQueryOptions } from './Transcript';
+
+type ActionDialog =
+  { readonly kind: 'thread' } | { readonly kind: 'person'; readonly personId: string };
+
+/** A failure of an act whose confirm was no longer open when it ended. */
+interface ActionFailure {
+  readonly error: unknown;
+  readonly scope: 'delete thread' | 'erase person';
+}
 
 export function ThreadActions({
   route,
@@ -64,7 +75,14 @@ export function ThreadActions({
     'DELETE',
   );
 
-  const [confirming, setConfirming] = useState<'thread' | 'person' | null>(null);
+  const dialogs = useOpenDialog<ActionDialog>();
+  const { dialog } = dialogs;
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+
+  const open = (next: ActionDialog): void => {
+    setFailure(null);
+    dialogs.open(next);
+  };
 
   // On success the thread this pane reads is gone: leave it for the route's list,
   // then let the invalidations refill that list without this thread.
@@ -72,9 +90,8 @@ export function ThreadActions({
     navigate('conversations', { route });
   };
 
-  // On a landed thread delete the pane leaves the forgotten thread for its route's list.
-  const threadDeleted = (): void => {
-    setConfirming(null);
+  const threadDeleted = (which: ActionDialog): void => {
+    dialogs.close(which);
     leaveToList();
     void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads', route] });
     void queryClient.invalidateQueries({
@@ -83,26 +100,22 @@ export function ThreadActions({
     void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
   };
 
-  const erasePerson = useMutation({
-    // Only reachable when `personId` is non-null (the button renders only then).
-    mutationFn: () => api.deleteConversationPerson(personId ?? ''),
-    onSuccess: () => {
-      setConfirming(null);
-      leaveToList();
-      // A person spans routes: every thread listing and transcript may have changed,
-      // so invalidate the whole thread/transcript space, not just this route's.
-      void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads'] });
-      void queryClient.invalidateQueries({ queryKey: ['conversations', 'transcript'] });
-      void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
-    },
-  });
-
-  const open = (which: 'thread' | 'person'): void => {
-    // Clear any prior failure so the confirm opens clean, never carrying a stale
-    // error from an earlier attempt (on this thread or another).
-    erasePerson.reset();
-    setConfirming(which);
+  const personErased = (which: ActionDialog): void => {
+    dialogs.close(which);
+    leaveToList();
+    // A person spans routes: every thread listing and transcript may have changed,
+    // so invalidate the whole thread/transcript space, not just this route's.
+    void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads'] });
+    void queryClient.invalidateQueries({ queryKey: ['conversations', 'transcript'] });
+    void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
   };
+
+  // A failure while its confirm is open shows there; once the confirm is gone, under the
+  // actions.
+  const failureAfterClose = (which: ActionDialog, scope: ActionFailure['scope']) =>
+    dialogs.failureOfDialogAct(which, (error: unknown) => {
+      setFailure({ error, scope });
+    });
 
   // Erase-person is reachable only when the transcript names a person AND its door is
   // granted; the whole card holds nothing else, so it never renders empty.
@@ -110,74 +123,69 @@ export function ThreadActions({
   if (!canDeleteThread && !showErasePerson) return null;
 
   return (
-    <Card data-testid="conversation-thread-actions">
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 'var(--tai-space-3)',
-        }}
-      >
-        {canDeleteThread ? (
-          <Button
-            variant="danger"
-            aria-label={`Delete thread ${threadId}`}
-            onClick={() => {
-              open('thread');
-            }}
-          >
-            Delete thread
-          </Button>
-        ) : null}
-        {showErasePerson ? (
-          <Button
-            variant="danger"
-            aria-label={`Erase person ${personId}`}
-            onClick={() => {
-              open('person');
-            }}
-          >
-            Erase person (GDPR)
-          </Button>
-        ) : null}
+    <Card>
+      <div className="tai-stack tai-stack-3">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 'var(--tai-space-3)',
+          }}
+        >
+          {canDeleteThread ? (
+            <Button
+              variant="danger"
+              aria-label={`Delete thread ${threadId}`}
+              onClick={() => {
+                open({ kind: 'thread' });
+              }}
+            >
+              Delete thread
+            </Button>
+          ) : null}
+          {showErasePerson ? (
+            <Button
+              variant="danger"
+              aria-label={`Erase person ${personId}`}
+              onClick={() => {
+                open({ kind: 'person', personId });
+              }}
+            >
+              Erase person (GDPR)
+            </Button>
+          ) : null}
+        </div>
+        {failure !== null ? <WriteFailure error={failure.error} scope={failure.scope} /> : null}
       </div>
 
-      {confirming === 'thread' ? (
+      {dialog?.kind === 'thread' ? (
         <DeleteThreadDialog
+          key={dialogs.key}
           route={route}
           threadId={threadId}
-          onDeleted={threadDeleted}
+          onDeleted={() => {
+            threadDeleted(dialog);
+          }}
+          onFailed={failureAfterClose(dialog, 'delete thread')}
           onClose={() => {
-            setConfirming(null);
+            dialogs.close(dialog);
           }}
         />
       ) : null}
 
-      {confirming === 'person' && personId !== null ? (
-        <ConfirmDialog
-          title="Erase person"
-          confirmLabel="Erase person"
-          pendingLabel="Erasing"
-          isPending={erasePerson.isPending}
-          failure={{
-            error: erasePerson.isError ? errorMessage(erasePerson.error) : null,
-            scope: 'erase person',
+      {dialog?.kind === 'person' ? (
+        <ErasePersonDialog
+          key={dialogs.key}
+          personId={dialog.personId}
+          onErased={() => {
+            personErased(dialog);
           }}
-          onConfirm={() => {
-            erasePerson.mutate();
-          }}
+          onFailed={failureAfterClose(dialog, 'erase person')}
           onClose={() => {
-            setConfirming(null);
+            dialogs.close(dialog);
           }}
-        >
-          <p style={{ margin: 0 }}>
-            Erase this person entirely? This is a GDPR right-to-erasure action. It forgets the
-            person&rsquo;s aggregated conversation and the agent&rsquo;s memory of it, deletes their
-            person record, and removes every channel address linked to them &mdash; across{' '}
-            <strong>every route</strong> they have ever written under. It cannot be undone.
-          </p>
-        </ConfirmDialog>
+        />
       ) : null}
     </Card>
   );

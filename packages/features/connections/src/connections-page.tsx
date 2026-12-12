@@ -24,7 +24,7 @@
  * the person is still on that record.
  */
 import type { DisconnectResult } from '@tai42/api-client';
-import type { PageProps } from '@tai42/studio-sdk';
+import type { ActEnd, PageProps } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
@@ -35,7 +35,7 @@ import type { SubServicesSaved } from './connection-sub-services';
 import { ConnectionsScreen } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
-import type { ActEnd, ConnectionActEnds, ViewAct } from './use-connection-acts';
+import type { ConnectionActEnds, ViewAct } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
 import { useLeaveForList } from './use-leave-for-list';
 

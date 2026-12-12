@@ -20,7 +20,7 @@
  * until there is a selection to act on or a result to report.
  */
 import { isCloseRefusal } from '@tai42/api-client';
-import { Button, ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
+import { Button, ConfirmDialog, errorMessage, useApi, useOpenDialog } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -39,7 +39,7 @@ function plural(count: number): string {
 /**
  * A failed thread's row: its reason, its Retry, and — where the plain delete was refused
  * with code `close_refused` — "Close with force…", the single delete's confirm opened on
- * that line.
+ * that line. A forced close that fails once its confirm is gone becomes the row's reason.
  */
 function FailedResetRow({
   route,
@@ -47,6 +47,7 @@ function FailedResetRow({
   running,
   onRetry,
   onRecovered,
+  onFailedAgain,
 }: {
   readonly route: string;
   readonly failure: ResetFailure;
@@ -54,8 +55,11 @@ function FailedResetRow({
   readonly onRetry: () => void;
   /** The forced close forgot the thread. */
   readonly onRecovered: () => void;
+  /** The forced close failed after its confirm closed. */
+  readonly onFailedAgain: (error: unknown) => void;
 }): ReactNode {
-  const [forcing, setForcing] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'force' }>();
+  const { dialog } = dialogs;
   return (
     <div className="tai-row">
       <span style={{ color: 'var(--tai-color-err-text)' }}>
@@ -68,24 +72,26 @@ function FailedResetRow({
         <Button
           aria-label={`Close thread ${failure.threadId} with force`}
           onClick={() => {
-            setForcing(true);
+            dialogs.open({ kind: 'force' });
           }}
           disabled={running}
         >
           Close with force…
         </Button>
       ) : null}
-      {forcing ? (
+      {dialog !== null ? (
         <DeleteThreadDialog
+          key={dialogs.key}
           route={route}
           threadId={failure.threadId}
           refusal={errorMessage(failure.error)}
           onDeleted={() => {
-            setForcing(false);
+            dialogs.close(dialog);
             onRecovered();
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, onFailedAgain)}
           onClose={() => {
-            setForcing(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}
@@ -171,6 +177,13 @@ export function BulkThreadReset({
     onReset([threadId]);
   };
 
+  // A failed thread a later try did not forget: its row shows the newer reason.
+  const failedAgain = (threadId: string, error: unknown): void => {
+    setFailures((current) =>
+      current.map((failure) => (failure.threadId === threadId ? { threadId, error } : failure)),
+    );
+  };
+
   const retry = (threadId: string): void => {
     void (async () => {
       setRunning(true);
@@ -178,9 +191,7 @@ export function BulkThreadReset({
         await api.deleteConversationThread(route, threadId, false);
         recovered(threadId);
       } catch (error) {
-        setFailures((current) =>
-          current.map((failure) => (failure.threadId === threadId ? { threadId, error } : failure)),
-        );
+        failedAgain(threadId, error);
       } finally {
         setRunning(false);
       }
@@ -222,6 +233,9 @@ export function BulkThreadReset({
               }}
               onRecovered={() => {
                 recovered(failure.threadId);
+              }}
+              onFailedAgain={(error) => {
+                failedAgain(failure.threadId, error);
               }}
             />
           ))}

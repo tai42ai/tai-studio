@@ -80,13 +80,12 @@ function FieldSourceControl({
         ) : fields.length > 0 ? (
           <Field label="Field" hideLabel>
             <Select
-              placeholder="Choose a field"
-              value={path.length === 0 ? '' : JSON.stringify(path)}
+              value={JSON.stringify(path)}
               onValueChange={(next) => {
-                onPathChange(next === '' ? [] : (JSON.parse(next) as string[]));
+                onPathChange(JSON.parse(next) as string[]);
               }}
               options={[
-                { value: '', label: '(whole value)' },
+                { value: JSON.stringify([]), label: '(whole value)' },
                 ...fields.map((field) => ({
                   value: JSON.stringify(field.path),
                   label: field.label,
