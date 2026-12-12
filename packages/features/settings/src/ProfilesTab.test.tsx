@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
-import { FailedRefreshBoundary, GuardedTabs } from '@tai42/studio-sdk';
+import { GuardedTabs } from '@tai42/studio-sdk';
 import { refocusWindow, settleReads } from '@tai42/test-support';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -80,9 +80,12 @@ function stubClient(methods: Stub): ApiClient {
 
 // -- re-reads ----------------------------------------------------------------
 
-/** The refresh notice's message, once it shows. */
-function findRefreshNotice(container: HTMLElement = document.body): Promise<HTMLElement> {
-  return within(container).findByText(/^Could not refresh; this screen shows its last read\./);
+/** The line of a failed re-read under `noun`, once it shows. */
+function findRefreshNotice(
+  noun: string,
+  container: HTMLElement = document.body,
+): Promise<HTMLElement> {
+  return within(container).findByText(`Could not refresh ${noun}: bad gateway`);
 }
 
 describe('ProfilesTab — the edit dialog through a re-read', () => {
@@ -109,7 +112,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
     down = true;
     refocusWindow();
     const dialog = screen.getByRole('dialog');
-    expect(await findRefreshNotice(dialog)).toHaveTextContent('bad gateway');
+    expect(await findRefreshNotice('edit profile — prod', dialog)).toHaveTextContent('bad gateway');
     expect(within(dialog).getByLabelText('Value of variable PLAIN')).toHaveValue('hellox');
     expect(within(dialog).getByRole('button', { name: 'Save profile' })).toBeDisabled();
   });
@@ -126,19 +129,14 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
       down = true;
       return Promise.resolve({ ok: true as const, version: 2 });
     });
-    renderWithProviders(
-      <FailedRefreshBoundary>
-        <ProfilesTab readOnly={false} />
-      </FailedRefreshBoundary>,
-      {
-        client: stubClient({
-          listSettingsProfiles: vi.fn(read(profilesFixture)),
-          getSettingsProfile: vi.fn(read(() => stored)),
-          putSettingsProfile,
-        }),
-        projection: fullProjection(),
-      },
-    );
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        listSettingsProfiles: vi.fn(read(profilesFixture)),
+        getSettingsProfile: vi.fn(read(() => stored)),
+        putSettingsProfile,
+      }),
+      projection: fullProjection(),
+    });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Edit profile prod' }));
     await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
@@ -146,7 +144,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    expect(await findRefreshNotice('settings')).toHaveTextContent('bad gateway');
     await user.click(screen.getByRole('button', { name: 'Edit profile prod' }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('bad gateway')).toBeInTheDocument();

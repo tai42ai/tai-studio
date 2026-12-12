@@ -11,7 +11,7 @@
  * de-duplicated — both are legal reference targets, and a secret-marked key is the first
  * an author reaches for.
  */
-import { useApi } from '@tai42/studio-sdk';
+import { type RefreshableRead, useApi } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
@@ -21,6 +21,8 @@ import { presetEnvConfigKey } from './keys';
 export interface PresetEnvKeys {
   readonly availableKeys: readonly string[];
   readonly keyPickingAvailable: boolean;
+  /** The env read, for the hosting dialog's line of a failed re-read. */
+  readonly read: RefreshableRead;
 }
 
 export function usePresetEnvKeys(enabled: boolean): PresetEnvKeys {
@@ -45,5 +47,5 @@ export function usePresetEnvKeys(enabled: boolean): PresetEnvKeys {
     return keys;
   }, [query.data]);
 
-  return { availableKeys, keyPickingAvailable: query.isSuccess };
+  return { availableKeys, keyPickingAvailable: query.data !== undefined, read: query };
 }

@@ -15,6 +15,7 @@ import {
   isForbiddenError,
   Skeleton,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useMemo } from 'react';
@@ -47,6 +48,11 @@ function LoadedExtensionsBody(): ReactNode {
     queryKey: extensionsQueryKey,
     queryFn: ({ signal }) => api.listExtensions(signal),
   });
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !isForbiddenError(query.error),
+    error: query.error,
+    refetch: query.refetch,
+  });
   const grouping = useMemo<Grouping | undefined>(() => {
     if (query.data === undefined) return undefined;
     try {
@@ -65,15 +71,15 @@ function LoadedExtensionsBody(): ReactNode {
       </div>
     );
   }
-  if (query.isError) {
-    if (isForbiddenError(query.error)) {
-      return (
-        <EmptyState
-          title="Loaded extensions are not available to this session"
-          description="This part lists the extension modules the server loaded, by kind. Reading it needs read access to extensions."
-        />
-      );
-    }
+  if (query.isError && isForbiddenError(query.error)) {
+    return (
+      <EmptyState
+        title="Loaded extensions are not available to this session"
+        description="This part lists the extension modules the server loaded, by kind. Reading it needs read access to extensions."
+      />
+    );
+  }
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   if (grouping === undefined) return null;

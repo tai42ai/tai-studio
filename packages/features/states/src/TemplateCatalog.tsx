@@ -20,10 +20,17 @@ import { useTemplateUpload } from './useTemplateUpload';
 export interface TemplateCatalogProps {
   readonly templates: readonly StateTemplateListItem[];
   readonly loading: boolean;
+  /** The opening read's failure, `null` once the catalog has been read. */
   readonly error: unknown;
+  readonly onRetry: () => void;
 }
 
-export function TemplateCatalog({ templates, loading, error }: TemplateCatalogProps): ReactNode {
+export function TemplateCatalog({
+  templates,
+  loading,
+  error,
+  onRetry,
+}: TemplateCatalogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const upload = useTemplateUpload();
@@ -67,7 +74,7 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
       {loading ? (
         <Skeleton height={120} />
       ) : error !== null && error !== undefined ? (
-        <ErrorState message={errorMessage(error)} />
+        <ErrorState message={errorMessage(error)} onRetry={onRetry} />
       ) : templates.length === 0 ? (
         <EmptyState
           title="No templates yet"

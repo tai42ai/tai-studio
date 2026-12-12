@@ -23,7 +23,12 @@
  * components — never an HTML sink.
  */
 import type { TemplatedText } from '@tai42/api-client';
-import { templatedTextCatalog, TemplatedTextField, useApi } from '@tai42/studio-sdk';
+import {
+  templatedTextCatalog,
+  TemplatedTextField,
+  useApi,
+  useRegisterRefreshableRead,
+} from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
 
@@ -216,6 +221,8 @@ export function PolicySection({
     onConditionTestFailedChange(conditionTestFailed);
   }, [conditionTestFailed, onConditionTestFailedChange]);
 
+  useRegisterRefreshableRead(storageQuery);
+  useRegisterRefreshableRead(templatesQuery);
   const templatedTextTemplates = templatedTextCatalog(storageQuery, templatesQuery);
 
   return (

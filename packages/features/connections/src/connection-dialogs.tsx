@@ -9,7 +9,7 @@ import { type ActEnd, ConfirmDialog } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { replaceSharedLine } from './connection-text';
-import { useDisconnectAct, useShareAct } from './use-connection-acts';
+import { type ConnectionActFailure, useDisconnectAct, useShareAct } from './use-connection-acts';
 
 export function ReplaceSharedDialog({
   connection,
@@ -21,7 +21,7 @@ export function ReplaceSharedDialog({
   readonly connection: ConnectionView;
   readonly service: string;
   readonly replaced: ConnectionView;
-  readonly end: ActEnd<void>;
+  readonly end: ActEnd<void, ConnectionActFailure>;
   readonly onClose: () => void;
 }): ReactNode {
   const share = useShareAct(end);
@@ -50,7 +50,7 @@ export function DisconnectDialog({
 }: {
   readonly connection: ConnectionView;
   readonly service: string;
-  readonly end: ActEnd<DisconnectResult>;
+  readonly end: ActEnd<DisconnectResult, ConnectionActFailure>;
   readonly onClose: () => void;
 }): ReactNode {
   const disconnect = useDisconnectAct(end);

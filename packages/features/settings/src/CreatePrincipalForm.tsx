@@ -15,6 +15,7 @@ import {
   Spinner,
   TextInput,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -67,6 +68,7 @@ export function CreatePrincipalForm({
     queryKey: rolesKey,
     queryFn: ({ signal }) => api.listRoles(signal),
   });
+  useRegisterRefreshableRead(rolesQuery);
 
   const create = useMutation({
     mutationFn: (body: { kind: 'service'; display_name: string; role: string; user_id?: string }) =>
@@ -120,7 +122,7 @@ export function CreatePrincipalForm({
           }}
         />
       </Field>
-      {rolesQuery.isError ? (
+      {rolesQuery.isLoadingError ? (
         <div>
           <span style={fieldLabelStyle}>Role</span>
           <p className="tai-field-hint" style={fieldHintStyle}>

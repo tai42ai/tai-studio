@@ -4,17 +4,20 @@
  * `person_id`; a transcript that reads 404 names none), the confirm
  * gating (a cancel calls nothing), the error path (a failure keeps the confirm open),
  * the reset-on-open (a reopened confirm carries no stale error), a failure that lands
- * after its confirm was cancelled (shown under the actions), and the leave-to-list
- * navigation on success.
+ * after its confirm was cancelled (shown under the actions while the person is on the
+ * thread), and the leave-to-list navigation on success. The actions render under the
+ * page's ends of the acts, as the Conversations page hands them down.
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   fullProjection,
+  PageWriteEnds,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
@@ -34,10 +37,21 @@ function transcriptOf(personId: string | null): StubApiClient['readConversationT
 /** The transcript read the person thread's actions resolve its person through. */
 const personTranscript = transcriptOf('p-123');
 
+/** The actions on `threadId`, under the page's ends of the acts for that thread. */
+function actionsOnThread(threadId: string): ReactElement {
+  return (
+    <PageWriteEnds route={ROUTE} thread={threadId}>
+      {(ends) => (
+        <ThreadActions route={ROUTE} threadId={threadId} q={undefined} ends={ends.threadActs} />
+      )}
+    </PageWriteEnds>
+  );
+}
+
 /** Render the actions under a full (admin) projection, so both destructive doors show. The
  *  ordinary thread's transcript names no person; the person thread's names `p-123`. */
 function renderActions(threadId: string, client: StubApiClient = {}) {
-  return renderWithProviders(<ThreadActions route={ROUTE} threadId={threadId} q={undefined} />, {
+  return renderWithProviders(actionsOnThread(threadId), {
     client: {
       readConversationTranscript:
         threadId === PERSON_THREAD ? personTranscript : transcriptOf(null),
@@ -323,13 +337,10 @@ describe('ThreadActions — write gating (projection ⊆ gate)', () => {
     // Passing `projection` seeds the session key that makes `CapabilityProvider` fetch;
     // the client's own `getMe` (this spy) then overrides the harness default.
     const getMe = vi.fn().mockResolvedValue(scopedProjection());
-    const rendered = renderWithProviders(
-      <ThreadActions route={ROUTE} threadId={threadId} q={undefined} />,
-      {
-        client: { getMe, readConversationTranscript: personTranscript },
-        projection: scopedProjection(),
-      },
-    );
+    const rendered = renderWithProviders(actionsOnThread(threadId), {
+      client: { getMe, readConversationTranscript: personTranscript },
+      projection: scopedProjection(),
+    });
     await waitFor(() => {
       expect(getMe).toHaveBeenCalledTimes(1);
     });

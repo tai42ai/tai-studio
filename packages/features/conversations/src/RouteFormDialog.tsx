@@ -25,7 +25,11 @@
  * `channel` write carries no secret and closes straight away. Submit/error house
  * style follows the hooks `RegisterHookForm`.
  */
-import { type ConversationRouteView, refusedFieldFromError } from '@tai42/api-client';
+import {
+  type ConversationRouteCreate,
+  type ConversationRouteView,
+  refusedFieldFromError,
+} from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
@@ -60,6 +64,14 @@ export interface RouteFormDialogProps {
   readonly initial?: ConversationRouteView;
   /** Called on Cancel, any close gesture, and after a successful save is acknowledged. */
   readonly onClose: () => void;
+  /** Told a refused save; the dialog shows it itself while it is open. */
+  readonly onFailed: (failure: RouteSaveFailure) => void;
+}
+
+/** A save the server refused: the route it wrote, and how. */
+export interface RouteSaveFailure {
+  readonly error: unknown;
+  readonly routeName: string;
 }
 
 /** The form field of the target picker; which picker it is follows the target kind. */
@@ -96,7 +108,7 @@ function placeSaveRefusal(
     : { errors: { ...shown, [field]: errorMessage(error) }, general: null };
 }
 
-export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): ReactNode {
+export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
@@ -115,8 +127,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
   const [secret, setSecret] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (submitted: RouteFormValue) =>
-      api.createOrReplaceConversationRoute(formValueToBody(submitted)),
+    mutationFn: (body: ConversationRouteCreate) => api.createOrReplaceConversationRoute(body),
     onSuccess: (written) => {
       void queryClient.invalidateQueries({ queryKey: conversationRoutesKey });
       if (written.callback_secret !== null) {
@@ -125,6 +136,9 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
         return;
       }
       onClose();
+    },
+    onError: (error, body) => {
+      onFailed({ error, routeName: body.route_name });
     },
   });
 
@@ -140,7 +154,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
     setErrors(found);
     setSubmittedKind(submitted.target?.target_kind);
     if (Object.keys(found).length > 0) return;
-    mutation.mutate(submitted);
+    mutation.mutate(formValueToBody(submitted));
   };
 
   const placed = placeSaveRefusal(
@@ -155,6 +169,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
   return (
     <Dialog
       title={title}
+      refreshNoun="this form"
       open
       // During the shown-once callback-secret reveal the secret cannot be
       // re-read, so light dismissal is disabled there — only the explicit Done

@@ -5,6 +5,8 @@
  * document by its `kind` (a missing kind is a loud alert; a name clash prompts Replace).
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,6 +50,22 @@ function listClient(rows: readonly unknown[], over: Partial<StubApiClient> = {})
 }
 
 describe('StatesList', () => {
+  it("keeps the rows over a failed re-read, said on the screen's line", async () => {
+    renderWithProviders(<StatesList selected={undefined} />, {
+      client: listClient([], {
+        listStates: vi
+          .fn()
+          .mockResolvedValueOnce([stateRow()])
+          .mockRejectedValue(new ApiError('states down', 502)),
+      }),
+    });
+    expect(await screen.findByTestId('state-row-profile')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText(/^Could not refresh states: .*states down/)).toBeInTheDocument();
+    expect(screen.getByTestId('state-row-profile')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
   it('renders every column, with person as a primary badge and the lazy consumers count', async () => {
     renderWithProviders(<StatesList selected={undefined} />, { client: listClient([stateRow()]) });
 

@@ -58,18 +58,20 @@ export function useStateBindingSources(base: string | null, outputSchema: JsonSc
     input: fieldPathsFromSchema(baseSchemaQuery.data?.input),
     output: fieldPathsFromSchema(outputSchema ?? baseSchemaQuery.data?.output),
     loading: base !== null && base !== '' && baseSchemaQuery.isPending,
-    error: baseSchemaQuery.isError ? "Couldn't load the tool's fields." : undefined,
+    error: baseSchemaQuery.isLoadingError ? "Couldn't load the tool's fields." : undefined,
   };
 
   return {
+    /** The reads behind the sources, for the hosting dialog's line of a failed re-read. */
+    reads: [statesQuery, templatesQuery, storageQuery, authoredTemplatesQuery, baseSchemaQuery],
     statesCatalog: statesCatalogFromList(statesQuery.data ?? []),
     templatesCatalog: templatesCatalogFromList(templatesQuery.data ?? []),
     templatedTextTemplates: templatedTextCatalog(storageQuery, authoredTemplatesQuery),
     sources,
     loading: statesQuery.isPending || templatesQuery.isPending,
     error:
-      statesQuery.isError || templatesQuery.isError
-        ? errorMessage(statesQuery.error ?? templatesQuery.error)
+      statesQuery.isLoadingError || templatesQuery.isLoadingError
+        ? errorMessage(statesQuery.isLoadingError ? statesQuery.error : templatesQuery.error)
         : undefined,
   };
 }

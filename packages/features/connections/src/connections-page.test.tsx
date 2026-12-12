@@ -8,6 +8,8 @@
 import type { ConnectionView } from '@tai42/api-client';
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +41,7 @@ import { part, renderPage, renderRoutedPage, theirs } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
+  focusManager.setFocused(undefined);
   window.history.replaceState(null, '', '/');
 });
 
@@ -296,6 +299,47 @@ describe('a row before the Services read says its connector is carried', () => {
       expect(within(shared).queryByText(NO_SERVICE_CARRIES)).not.toBeInTheDocument();
     },
   );
+});
+
+describe('a failed re-read', () => {
+  it("keeps the services and the connections, said on the screen's line", async () => {
+    const listConnections = vi
+      .fn()
+      .mockResolvedValueOnce(connectionsAnswer([theirs]))
+      .mockRejectedValue(new ApiError('connections down', 502));
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections,
+    });
+    const shared = part('Shared connections');
+    expect(await within(shared).findByText('bob@acme.example')).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh connections: connections down'),
+    ).toBeInTheDocument();
+    expect(within(shared).getByText('bob@acme.example')).toBeInTheDocument();
+  });
+
+  it("keeps the connection's detail, said on the screen's line", async () => {
+    const getConnection = vi
+      .fn()
+      .mockResolvedValueOnce(theirs)
+      .mockRejectedValue(new ApiError('record down', 502));
+    renderPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([theirs])),
+        getConnection,
+      },
+      { search: { connection: 'theirs' } },
+    );
+    expect(await screen.findByText('bob@acme.example')).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh connections: record down'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('bob@acme.example')).toBeInTheDocument();
+  });
 });
 
 describe("the owner's shared connection", () => {
@@ -1055,6 +1099,37 @@ describe('the line a finished act leaves', () => {
     expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
   });
 
+  it("of a disconnect cancelled, then left for the list, then refused shows the failure under the list's header", async () => {
+    const other = connection({ connection_id: 'conn-2' });
+    const refusal = deferred<never>();
+    renderRoutedPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), other])),
+        getConnection: byId(connection(), other),
+        disconnect: vi.fn(() => refusal.promise),
+      },
+      { connection: 'conn-1' },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    await confirmDisconnect();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
+
+    refusal.reject(new ApiError('the vendor is unreachable', 503));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not disconnect Acme Files: the vendor is unreachable',
+    );
+    const [, another] = await within(part('Your connections')).findAllByRole('link', {
+      name: 'Acme Files',
+    });
+    if (another === undefined) throw new Error('no second connection of Acme Files');
+    fireEvent.click(another);
+    expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('of a disconnect the vendor did not revoke does not return after a detail is visited', async () => {
     const other = connection({ connection_id: 'conn-2' });
     renderRoutedPage(
@@ -1077,7 +1152,7 @@ describe('the line a finished act leaves', () => {
     expect(screen.queryByText(VENDOR_GRANT_LIVE)).not.toBeInTheDocument();
   });
 
-  it('of a sign-in owing a share lands on the list it returned to, never on a detail opened before the share finished', async () => {
+  it('of a sign-in owing a share lands on the detail the person is on when the share finishes, gone on return to the list', async () => {
     stashOwedShare('/connections');
     window.history.replaceState(
       null,
@@ -1102,17 +1177,17 @@ describe('the line a finished act leaves', () => {
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('c-new');
     });
-    const listed = listConnections.mock.calls.length;
     share.resolve({ name: 'c-new', shared_with: '*', visibility: 'shared' });
-    await waitFor(() => {
-      expect(listConnections.mock.calls.length).toBeGreaterThan(listed);
-    });
-    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    expect(screen.getByText('boom')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(
+      await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
   });
 
-  it("of a connect page's sign-in finishing after a detail was opened leaves the person on that detail", async () => {
+  it("of a connect page's sign-in finishing after a detail was opened leaves the person on that detail, its line there", async () => {
     window.history.replaceState(
       null,
       '',
@@ -1140,9 +1215,12 @@ describe('the line a finished act leaves', () => {
       expect(listConnections.mock.calls.length).toBeGreaterThan(listed);
     });
     expect(screen.getByRole('heading', { name: 'Acme Files' })).toBeInTheDocument();
-    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(
+      await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
   });
 
   it("of a sign-in that ended without a connection stands under the list's header until a connect finished after it replaces it", async () => {
@@ -1329,7 +1407,7 @@ describe('the line a finished act leaves', () => {
       },
     );
 
-    it('that the server refused while a detail was open lands on the list, never on that detail', async () => {
+    it('that the server refused while a detail was open lands on that detail, gone on return to the list', async () => {
       const share = deferred<unknown>();
       renderRoutedPage({
         shareConnection: vi.fn().mockReturnValue(share.promise),
@@ -1346,9 +1424,14 @@ describe('the line a finished act leaves', () => {
         share.reject(REFUSED);
         await share.promise.catch(() => undefined);
       });
-      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+      expect(
+        await screen.findByText(/^Could not share Acme Files: .*share refused/),
+      ).toBeInTheDocument();
       fireEvent.click(screen.getByRole('link', { name: 'Back' }));
-      expect(await screen.findByText(/share refused/)).toBeInTheDocument();
+      expect(
+        await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
     });
 
     it('that the server refused is replaced by the line of a connect finished on the list after it', async () => {

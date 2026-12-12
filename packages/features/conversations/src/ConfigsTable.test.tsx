@@ -4,6 +4,8 @@
  * create / edit / delete behind the confirm — mirroring the route table's coverage.
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,21 +14,58 @@ import { ConfigsTable } from './ConfigsTable';
 import {
   fullProjection,
   makeConfig,
+  PageWriteEnds,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
 } from './test-utils';
 
 function renderTable(client: StubApiClient) {
-  return renderWithProviders(<ConfigsTable />, { client });
+  return renderWithProviders(
+    <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+    { client },
+  );
 }
 
 /** Render the table under a full (admin) projection, so its write affordances show. */
 function renderCrud(client: StubApiClient) {
-  return renderWithProviders(<ConfigsTable />, { client, projection: fullProjection() });
+  return renderWithProviders(
+    <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+    { client, projection: fullProjection() },
+  );
 }
 
 describe('ConfigsTable', () => {
+  it("keeps the configs over a failed re-read, said on the screen's line", async () => {
+    renderTable({
+      listConversationConfigs: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [makeConfig()], total: 1 })
+        .mockRejectedValue(new ApiError('configs down', 502)),
+    });
+    const table = await screen.findByTestId('conversation-configs-table');
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: configs down'),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('agent: assistant')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
+  it('reads a 403 on a re-read as the capability boundary, never the line', async () => {
+    renderTable({
+      listConversationConfigs: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [makeConfig()], total: 1 })
+        .mockRejectedValue(new ApiError('forbidden', 403)),
+    });
+    await screen.findByTestId('conversation-configs-table');
+    refocusWindow();
+    expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    focusManager.setFocused(undefined);
+  });
+
   it('shows a skeleton while the configs load', () => {
     renderTable({ listConversationConfigs: vi.fn().mockReturnValue(new Promise(() => undefined)) });
     expect(document.querySelector('.tai-skeleton')).not.toBeNull();
@@ -314,12 +353,15 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
   it('withdraws create, edit and delete for a read-only projection', async () => {
     // A scoped, non-admin projection reaches no config write door, so every control that
     // could only 403 on submit is withdrawn — the read table itself stays visible.
-    renderWithProviders(<ConfigsTable />, {
-      client: {
-        listConversationConfigs: vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 }),
+    renderWithProviders(
+      <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+      {
+        client: {
+          listConversationConfigs: vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 }),
+        },
+        projection: scopedProjection(),
       },
-      projection: scopedProjection(),
-    });
+    );
 
     // The row (a read surface) renders…
     expect(await screen.findByTestId('conversation-configs-table')).toBeInTheDocument();
@@ -358,7 +400,12 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
     });
 
     it('marks the named row and no other', async () => {
-      renderWithProviders(<ConfigsTable highlight="tool:relay" />, { client: configs() });
+      renderWithProviders(
+        <PageWriteEnds>
+          {(ends) => <ConfigsTable highlight="tool:relay" line={ends.line} />}
+        </PageWriteEnds>,
+        { client: configs() },
+      );
       const cell = await screen.findByText('tool: relay');
       expect(cell.closest('tr')).toHaveAttribute('aria-current', 'true');
       expect(screen.getByText('agent: assistant').closest('tr')).not.toHaveAttribute(
@@ -368,7 +415,12 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
     });
 
     it('says so when no config has that name', async () => {
-      renderWithProviders(<ConfigsTable highlight="agent:gone" />, { client: configs() });
+      renderWithProviders(
+        <PageWriteEnds>
+          {(ends) => <ConfigsTable highlight="agent:gone" line={ends.line} />}
+        </PageWriteEnds>,
+        { client: configs() },
+      );
       expect(await screen.findByText("No config named 'agent:gone'.")).toBeInTheDocument();
       expect(document.querySelector('tr[aria-current]')).toBeNull();
     });

@@ -23,7 +23,14 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import type { AddUrlToScopeBody } from '@tai42/api-client';
-import { Card, errorMessage, ErrorState, Spinner, useApi } from '@tai42/studio-sdk';
+import {
+  Card,
+  errorMessage,
+  ErrorState,
+  Spinner,
+  useApi,
+  useRegisterRefreshableRead,
+} from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
@@ -175,8 +182,17 @@ export function ScopesMapper({
     },
   });
 
-  if (routesQuery.isError || publicQuery.isError || subMcpQuery.isError) {
-    const error = routesQuery.error ?? publicQuery.error ?? subMcpQuery.error;
+  useRegisterRefreshableRead(routesQuery);
+  useRegisterRefreshableRead(publicQuery);
+  useRegisterRefreshableRead(subMcpQuery);
+
+  // A failed re-read keeps the mapper and its pending edits; the screen's line says it.
+  if (routesQuery.isLoadingError || publicQuery.isLoadingError || subMcpQuery.isLoadingError) {
+    const error = routesQuery.isLoadingError
+      ? routesQuery.error
+      : publicQuery.isLoadingError
+        ? publicQuery.error
+        : subMcpQuery.error;
     return (
       <Card>
         <div style={cardHeaderStyle}>

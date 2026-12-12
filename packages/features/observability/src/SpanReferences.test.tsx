@@ -4,6 +4,7 @@
  * missing-reference (502) and other-error states, and the not-recorded note.
  */
 import { ApiError, type ResolvedSpanValue, type RunSpan } from '@tai42/api-client';
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -212,6 +213,27 @@ describe('SpanValueSection', () => {
     await user.click(within(panel).getByRole('button', { name: 'Show as recorded' }));
     expect(screen.getByRole('radio', { name: 'As recorded' })).toBeChecked();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it("keeps the resolved tree over a failed re-read, said on the page's line", async () => {
+    const user = userEvent.setup();
+    const getResolvedSpanValue = vi
+      .fn()
+      .mockResolvedValueOnce(resolved({ question: 'q', context: 'the context' }))
+      .mockRejectedValue(new ApiError('reader exploded', 500));
+    renderSection({ getResolvedSpanValue });
+
+    await user.click(screen.getByRole('radio', { name: 'Resolved' }));
+    expect(await screen.findByText(/the context/)).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await screen.findByText('Could not refresh dashboard: reader exploded'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/the context/)).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('offers a retry on any other failure', async () => {

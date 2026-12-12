@@ -42,6 +42,7 @@ import {
   THead,
   TR,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -295,6 +296,15 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
     queryFn: ({ signal }) => api.getStateTemplate(name, signal),
   });
 
+  // An OFF store and a missing one keep their own states; any other failed re-read is the
+  // page's line.
+  const notFound = query.error instanceof ApiError && query.error.status === 404;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !notFound && !isFeatureDisabled(query.error),
+    error: query.error,
+    refetch: query.refetch,
+  });
+
   if (query.isError && isFeatureDisabled(query.error)) {
     return (
       <Card>
@@ -302,7 +312,7 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
       </Card>
     );
   }
-  if (query.isError && query.error instanceof ApiError && query.error.status === 404) {
+  if (notFound) {
     return (
       <Card>
         <EmptyState
@@ -319,7 +329,7 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
       </Card>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return (
       <Card>
         <ErrorState message="Couldn't load this template." onRetry={() => void query.refetch()} />

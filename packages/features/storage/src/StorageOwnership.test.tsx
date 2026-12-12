@@ -4,6 +4,7 @@
  * neither), and the share it sends.
  */
 import { ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -159,5 +160,31 @@ describe('Storage — ownership', () => {
     await waitFor(() => {
       expect(listStorageResources).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('Storage — a share refused after its dialog is gone', () => {
+  it("a share cancelled then refused shows the refusal under the page's header", async () => {
+    const refused = deferred<never>();
+    renderStorage(
+      {
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile('mine.md')] }),
+        readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        shareRecord: vi.fn(() => refused.promise),
+      },
+      'mine.md',
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Share mine.md' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine.md' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Share mine.md' })).toBeNull();
+
+    refused.reject(new ApiError('sharing is off', 403));
+    expect(
+      await screen.findByText('Could not share file mine.md: sharing is off'),
+    ).toBeInTheDocument();
   });
 });

@@ -21,7 +21,7 @@
 import type { ApiClient } from '@tai42/api-client';
 // Only `JqField` is stubbed (below); the props type comes from the real module.
 import type { JqFieldProps } from '@tai42/jq-studio';
-import { ApiProvider } from '@tai42/studio-sdk';
+import { ApiProvider, FailedRefreshBoundary } from '@tai42/studio-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -64,7 +64,9 @@ function renderPolicySection(client: ApiClient): void {
   function Wrapper({ children }: { children: ReactNode }): ReactNode {
     return (
       <QueryClientProvider client={queryClient}>
-        <ApiProvider value={client}>{children}</ApiProvider>
+        <ApiProvider value={client}>
+          <FailedRefreshBoundary noun="settings">{children}</FailedRefreshBoundary>
+        </ApiProvider>
       </QueryClientProvider>
     );
   }

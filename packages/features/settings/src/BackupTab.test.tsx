@@ -1,4 +1,6 @@
-import { type ApiClient, type BackupImportReport, schemas } from '@tai42/api-client';
+import { type ApiClient, ApiError, type BackupImportReport, schemas } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -51,9 +53,32 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  focusManager.setFocused(undefined);
 });
 
 describe('BackupTab', () => {
+  it("keeps the sections and the chosen ones over a failed re-read, said on the screen's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    renderWithProviders(<BackupTab readOnly={false} />, {
+      client: baseStub({
+        listBackupSections: vi.fn(() =>
+          down
+            ? Promise.reject(new ApiError('sections down', 502))
+            : Promise.resolve(sectionsFixture()),
+        ),
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'env' }));
+    down = true;
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh settings: sections down'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'env' })).toBeChecked();
+  });
+
   it('defaults secret sections unchecked and warns when one is checked', async () => {
     const user = userEvent.setup();
     renderWithProviders(<BackupTab readOnly={false} />, {

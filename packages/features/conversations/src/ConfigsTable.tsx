@@ -29,14 +29,16 @@ import {
   TR,
   useApi,
   useCanWrite,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
-import { ConfigFormDialog } from './ConfigFormDialog';
+import { ConfigFormDialog, type ConfigSaveFailure } from './ConfigFormDialog';
 import { ConfigRow, configRowKey } from './ConfigRow';
 import { conversationConfigsKey } from './keys';
-import { ReadFailure } from './read-states';
+import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
+import { failedOnPage, type WriteLineEnds } from './write-line';
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -46,13 +48,18 @@ const headerStyle: CSSProperties = {
   marginBottom: 'var(--tai-space-4)',
 };
 
-/** The confirm behind a row's Delete door, holding the delete write and its failure. */
+/**
+ * The confirm behind a row's Delete door, holding the delete write and its failure while it
+ * is open; every refusal is told to `onFailed`, for the host's seat once it is gone.
+ */
 function DeleteConfigDialog({
   config,
   onClose,
+  onFailed,
 }: {
   readonly config: TargetConversationConfig;
   readonly onClose: () => void;
+  readonly onFailed: (error: unknown) => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -61,6 +68,9 @@ function DeleteConfigDialog({
     onSuccess: () => {
       onClose();
       void queryClient.invalidateQueries({ queryKey: conversationConfigsKey });
+    },
+    onError: (error) => {
+      onFailed(error);
     },
   });
   return (
@@ -86,17 +96,78 @@ function DeleteConfigDialog({
   );
 }
 
+/** The dialog the configs table holds open. */
+type ConfigDialog =
+  | { readonly kind: 'create' }
+  | { readonly kind: 'edit'; readonly config: TargetConversationConfig }
+  | { readonly kind: 'delete'; readonly config: TargetConversationConfig };
+
+type ConfigDialogs = ReturnType<typeof useOpenDialog<ConfigDialog>>;
+
+/** The dialog the configs table holds open, and where a refusal of its write lands: in the
+ *  dialog while it is open, on the page's line once it is gone. */
+function OpenConfigDialog({
+  dialogs,
+  line,
+}: {
+  readonly dialogs: ConfigDialogs;
+  readonly line: WriteLineEnds;
+}): ReactNode {
+  const { dialog } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  if (dialog.kind === 'delete') {
+    const target = `${dialog.config.target_kind} ${dialog.config.target_name}`;
+    return (
+      <DeleteConfigDialog
+        key={dialogs.key}
+        config={dialog.config}
+        onClose={close}
+        onFailed={dialogs.failureOfDialogAct(
+          dialog,
+          failedOnPage(line, (error: unknown) => ({
+            scope: 'delete config',
+            about: `delete the config for ${target}`,
+            error,
+          })),
+        )}
+      />
+    );
+  }
+  return (
+    <ConfigFormDialog
+      key={dialogs.key}
+      {...(dialog.kind === 'edit' ? { initial: dialog.config } : {})}
+      onClose={close}
+      onFailed={dialogs.failureOfDialogAct(
+        dialog,
+        failedOnPage(line, ({ error, target }: ConfigSaveFailure) => ({
+          scope: 'save config',
+          about: `${dialog.kind === 'create' ? 'create' : 'save'} the config for ${target}`,
+          error,
+        })),
+      )}
+    />
+  );
+}
+
 export function ConfigsTable({
   highlight,
+  line,
 }: {
   /** The config a deep link points at (`<target_kind>:<target_name>`), if any. */
   readonly highlight?: string;
-} = {}): ReactNode {
+  /** The page's write line: a write that ends after its dialog is gone says so there. */
+  readonly line: WriteLineEnds;
+}): ReactNode {
   const api = useApi();
   const configs = useQuery({
     queryKey: conversationConfigsKey,
     queryFn: ({ signal }) => api.listConversationConfigs(signal),
   });
+  useRegisterConversationRead(configs);
 
   // Create and edit ride the one UPSERT door
   // (`PUT /api/conversation-configs/{target_kind}/{target_name}`); delete rides the
@@ -112,16 +183,16 @@ export function ConfigsTable({
     'DELETE',
   );
 
-  // `creating` opens the blank form; `editing` opens it prefilled from a row;
-  // `pendingDelete` names the row awaiting a destructive-delete confirm.
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<TargetConversationConfig | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<TargetConversationConfig | null>(null);
+  const dialogs = useOpenDialog<ConfigDialog>();
+  const open = (next: ConfigDialog): void => {
+    line.started();
+    dialogs.open(next);
+  };
 
   let body: ReactNode;
   if (configs.isPending) {
     body = <Skeleton height={160} />;
-  } else if (configs.isError) {
+  } else if (configs.isLoadingError || failedByKind(configs)) {
     body = (
       <ReadFailure
         error={configs.error}
@@ -158,10 +229,10 @@ export function ConfigsTable({
                 canDelete={canDelete}
                 highlighted={configRowKey(config) === highlight}
                 onEdit={() => {
-                  setEditing(config);
+                  open({ kind: 'edit', config });
                 }}
                 onDelete={() => {
-                  setPendingDelete(config);
+                  open({ kind: 'delete', config });
                 }}
               />
             ))}
@@ -172,7 +243,7 @@ export function ConfigsTable({
   }
   const highlightMissing =
     highlight !== undefined &&
-    configs.isSuccess &&
+    configs.data !== undefined &&
     !configs.data.items.some((config) => configRowKey(config) === highlight);
 
   return (
@@ -184,7 +255,7 @@ export function ConfigsTable({
             <Button
               variant="primary"
               onClick={() => {
-                setCreating(true);
+                open({ kind: 'create' });
               }}
             >
               Create config
@@ -198,29 +269,7 @@ export function ConfigsTable({
         ) : null}
         {body}
       </Card>
-      {creating ? (
-        <ConfigFormDialog
-          onClose={() => {
-            setCreating(false);
-          }}
-        />
-      ) : null}
-      {editing !== null ? (
-        <ConfigFormDialog
-          initial={editing}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      ) : null}
-      {pendingDelete !== null ? (
-        <DeleteConfigDialog
-          config={pendingDelete}
-          onClose={() => {
-            setPendingDelete(null);
-          }}
-        />
-      ) : null}
+      <OpenConfigDialog dialogs={dialogs} line={line} />
     </div>
   );
 }

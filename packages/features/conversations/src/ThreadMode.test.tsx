@@ -5,19 +5,44 @@
  * refusal, never a hidden control.
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { conversationThreadModeKey } from './keys';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { PageWriteEnds, renderWithProviders, type StubApiClient } from './test-utils';
 import { ThreadMode } from './ThreadMode';
 
 function renderMode(client: StubApiClient) {
-  return renderWithProviders(<ThreadMode route="chat" threadId="svc-chat/u1" />, { client });
+  return renderWithProviders(
+    <PageWriteEnds route="chat" thread="svc-chat/u1">
+      {(ends) => <ThreadMode route="chat" threadId="svc-chat/u1" line={ends.line} />}
+    </PageWriteEnds>,
+    { client },
+  );
 }
 
 describe('ThreadMode', () => {
+  it("keeps the mode over a failed re-read, said on the screen's line", async () => {
+    renderMode({
+      getConversationThreadMode: vi
+        .fn()
+        .mockResolvedValueOnce({ mode: 'agent', source: 'route' })
+        .mockRejectedValue(new ApiError('mode down', 502)),
+    });
+    expect(
+      await screen.findByRole('checkbox', { name: 'Agent replies automatically' }),
+    ).toBeChecked();
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: mode down'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Agent replies automatically' })).toBeChecked();
+    focusManager.setFocused(undefined);
+  });
+
   it('reads the mode on mount and checks the box for the agent mode', async () => {
     const getConversationThreadMode = vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' });
     renderMode({ getConversationThreadMode });

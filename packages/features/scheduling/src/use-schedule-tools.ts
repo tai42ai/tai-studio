@@ -56,5 +56,14 @@ export function useScheduleTools() {
     [tagsQuery.data],
   );
 
-  return { toolsQuery, excludeToolNames, badgesByTool, toolDescriptions, displayNames };
+  return {
+    toolsQuery,
+    excludeToolNames,
+    badgesByTool,
+    toolDescriptions,
+    displayNames,
+    /** The enrichment reads, for the dialog's line of a failed re-read; the picker says its
+     *  own tools read. */
+    reads: [tagsQuery, metaQuery],
+  };
 }

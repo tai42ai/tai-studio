@@ -32,6 +32,7 @@ import {
   OverlayDetailsFields,
   overlayDetailsPatch,
   RadioGroup,
+  type RefreshableRead,
   TagsInput,
   ToolMetaWriteError,
 } from '@tai42/studio-sdk';
@@ -64,6 +65,8 @@ function hiddenToVisibility(hidden: boolean | null): Visibility {
 export interface ToolMetaEditDialogProps {
   readonly tool: ToolView;
   readonly folders: readonly Folder[];
+  /** The catalog reads the tool and folders come from, said on the dialog's line. */
+  readonly catalogReads: readonly RefreshableRead[];
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** Create a folder inline; absent when the caller may not, so no create is offered. */
@@ -79,6 +82,7 @@ export interface ToolMetaEditDialogProps {
 export function ToolMetaEditDialog({
   tool,
   folders,
+  catalogReads,
   open,
   onOpenChange,
   onCreateFolder,
@@ -91,6 +95,7 @@ export function ToolMetaEditDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Edit ${tool.name}`}
+      refreshReads={catalogReads}
       description="Organize this tool: its display name, your tags, its folder, and its visibility."
     >
       {isFeatureDisabled(writeError) ? (

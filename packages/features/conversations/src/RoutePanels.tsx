@@ -18,6 +18,7 @@ import {
   ErrorState,
   useApi,
   useCapabilities,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { contributionCovered, usePluginContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
@@ -33,11 +34,13 @@ export function RoutePanels({ route }: { readonly route: string }): ReactNode {
     queryKey: conversationRoutesKey,
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
   });
+  useRegisterRefreshableRead(routes);
 
   // On the drill-in this slot is the only consumer of the route catalogue — the route
   // picker that otherwise surfaces this read's failure is unmounted here — so its error
-  // is surfaced rather than swallowed.
-  if (routes.isError) {
+  // is surfaced rather than swallowed: walling the slot when nothing was read, and on the
+  // screen's line over a catalogue already read.
+  if (routes.isLoadingError) {
     return (
       <Card>
         <ErrorState message={errorMessage(routes.error)} onRetry={() => void routes.refetch()} />

@@ -22,12 +22,17 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   PageHeader,
   type PageProps,
+  type RefreshableRead,
+  type ShareEnds,
   Skeleton,
   Spinner,
   useApi,
   useBreakpoint,
+  useShareLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -70,11 +75,14 @@ function StorageBody({
   doors,
   search,
   onIdsLoaded,
+  shareEnds,
 }: {
   readonly info: StorageInfo;
   readonly doors: StorageDoors;
   readonly search: PageProps<'storage'>['search'];
   readonly onIdsLoaded: (ids: readonly string[]) => void;
+  /** The page's ends of a share, whose refusal outlives the share dialog. */
+  readonly shareEnds: ShareEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const selected = search.id;
@@ -121,6 +129,7 @@ function StorageBody({
               doors={doors}
               filter={filter}
               headingRef={setDetailHeading}
+              shareEnds={shareEnds}
             />
           ) : (
             <Card>
@@ -206,17 +215,32 @@ function StorageHeader({
 
 function PresentStorage({
   info,
+  infoRead,
   search,
 }: {
   readonly info: StorageInfo;
+  /** The info read, said on the page's line when its re-read fails. */
+  readonly infoRead: RefreshableRead;
   readonly search: PageProps<'storage'>['search'];
 }): ReactNode {
   const doors = useStorageDoors(info.surfaces);
   const [existingIds, setExistingIds] = useState<readonly string[]>([]);
+  // A share the server refused once its dialog is gone stands under the header, on the
+  // resource the person is on when it lands.
+  const { ends: shareEnds, line: shareLine } = useShareLine(search.id);
   return (
     <>
       <StorageHeader doors={doors} existingIds={existingIds} />
-      <StorageBody info={info} doors={doors} search={search} onIdsLoaded={setExistingIds} />
+      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      <FailedRefreshBoundary noun="storage" reads={[infoRead]}>
+        <StorageBody
+          info={info}
+          doors={doors}
+          search={search}
+          onIdsLoaded={setExistingIds}
+          shareEnds={shareEnds}
+        />
+      </FailedRefreshBoundary>
     </>
   );
 }
@@ -236,7 +260,7 @@ export function StoragePage({ search }: PageProps<'storage'>): ReactNode {
         <Skeleton height={96} />
       </>
     );
-  } else if (info.isError) {
+  } else if (info.isLoadingError) {
     body = (
       <>
         <StorageTitle />
@@ -247,25 +271,27 @@ export function StoragePage({ search }: PageProps<'storage'>): ReactNode {
     body = (
       <>
         <StorageTitle />
-        <Card>
-          <EmptyState
-            title="Storage needs a storage-provider plugin"
-            description="No installed plugin exposes a storage provider. Install one to browse, upload, and manage stored objects."
-            action={
-              <AppLink
-                to="marketplace"
-                search={{ kind: 'storage' }}
-                className="tai-btn tai-btn-secondary"
-              >
-                Browse marketplace
-              </AppLink>
-            }
-          />
-        </Card>
+        <FailedRefreshBoundary noun="storage" reads={[info]}>
+          <Card>
+            <EmptyState
+              title="Storage needs a storage-provider plugin"
+              description="No installed plugin exposes a storage provider. Install one to browse, upload, and manage stored objects."
+              action={
+                <AppLink
+                  to="marketplace"
+                  search={{ kind: 'storage' }}
+                  className="tai-btn tai-btn-secondary"
+                >
+                  Browse marketplace
+                </AppLink>
+              }
+            />
+          </Card>
+        </FailedRefreshBoundary>
       </>
     );
   } else {
-    body = <PresentStorage info={info.data} search={search} />;
+    body = <PresentStorage info={info.data} infoRead={info} search={search} />;
   }
 
   return (

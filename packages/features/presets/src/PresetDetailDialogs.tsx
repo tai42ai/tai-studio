@@ -4,6 +4,7 @@
  * one host rather than five inline conditional mounts.
  */
 import type { PresetDetail } from '@tai42/api-client';
+import type { ShareRefusal } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { DeletePresetDialog } from './DeletePresetDialog';
@@ -20,8 +21,7 @@ export function PresetDetailDialogs({
   renameOpen,
   editOpen,
   deleteOpen,
-  shareOpen,
-  onCloseShare,
+  share,
   onCloseSave,
   onCloseRename,
   onCloseEdit,
@@ -36,8 +36,12 @@ export function PresetDetailDialogs({
   readonly renameOpen: boolean;
   readonly editOpen: boolean;
   readonly deleteOpen: boolean;
-  readonly shareOpen: boolean;
-  readonly onCloseShare: () => void;
+  /** The open share dialog's identity and ends, or `null` while it is closed. */
+  readonly share: {
+    readonly key: number;
+    readonly onFailed: (refusal: ShareRefusal) => void;
+    readonly onClose: () => void;
+  } | null;
   readonly onCloseSave: () => void;
   readonly onCloseRename: () => void;
   readonly onCloseEdit: () => void;
@@ -72,7 +76,14 @@ export function PresetDetailDialogs({
 
       {saveOpen ? <SaveVersionDialog detail={preset} onClose={onCloseSave} /> : null}
 
-      {shareOpen ? <PresetShareDialog preset={preset} onClose={onCloseShare} /> : null}
+      {share !== null ? (
+        <PresetShareDialog
+          key={share.key}
+          preset={preset}
+          onFailed={share.onFailed}
+          onClose={share.onClose}
+        />
+      ) : null}
     </>
   );
 }

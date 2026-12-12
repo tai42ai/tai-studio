@@ -13,6 +13,7 @@ import {
   Select,
   type SelectOption,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -52,8 +53,9 @@ export function KeyOwnerPicker({
   const api = useApi();
   const principals = useQuery(principalsQuery(api));
   const [showCreate, setShowCreate] = useState(false);
+  useRegisterRefreshableRead(principals);
 
-  if (principals.isError) {
+  if (principals.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(principals.error)}

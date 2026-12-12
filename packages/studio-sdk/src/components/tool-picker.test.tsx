@@ -1,24 +1,55 @@
-import { render, screen } from '@testing-library/react';
+import { render as renderBare, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, type Mock, vi } from 'vitest';
 
+import { FailedRefreshBoundary } from './failed-refresh-notice';
 import { type ToolListQuery, ToolPicker, toolSearchShown } from './tool-picker';
+
+/** Renders inside the line every picker host draws. */
+function render(ui: ReactNode) {
+  return renderBare(ui, {
+    wrapper: ({ children }) => (
+      <FailedRefreshBoundary noun="this form">{children}</FailedRefreshBoundary>
+    ),
+  });
+}
 
 const TOOLS = ['alpha', 'beta', 'gamma'];
 const EMPTY = 'No tools are registered on this deployment.';
 
 function loaded(data: readonly string[]): ToolListQuery {
-  return { data, isPending: false, isError: false, isSuccess: true, error: null, refetch: vi.fn() };
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isLoadingError: false,
+    isRefetchError: false,
+    error: null,
+    refetch: vi.fn(() => Promise.resolve()),
+  };
 }
 
-function failed(error: unknown): ToolListQuery & { refetch: Mock<() => void> } {
+function failed(error: unknown): ToolListQuery & { refetch: Mock<() => Promise<unknown>> } {
   return {
     data: undefined,
     isPending: false,
     isError: true,
-    isSuccess: false,
+    isLoadingError: true,
+    isRefetchError: false,
     error,
-    refetch: vi.fn<() => void>(),
+    refetch: vi.fn(() => Promise.resolve()),
+  };
+}
+
+/** A list read whose re-read failed over `data`. */
+function refetchFailed(data: readonly string[], error: unknown) {
+  return {
+    ...loaded(data),
+    isError: true,
+    isRefetchError: true,
+    error,
+    refetch: vi.fn(() => Promise.resolve()),
   };
 }
 
@@ -26,9 +57,10 @@ const PENDING: ToolListQuery = {
   data: undefined,
   isPending: true,
   isError: false,
-  isSuccess: false,
+  isLoadingError: false,
+  isRefetchError: false,
   error: null,
-  refetch: () => undefined,
+  refetch: () => Promise.resolve(),
 };
 
 /**
@@ -47,6 +79,29 @@ function toolCombobox(): HTMLElement {
 }
 
 describe('ToolPicker', () => {
+  it("keeps the list over a failed re-read and says it on its host's line", async () => {
+    const query = refetchFailed(TOOLS, new Error('tools down'));
+    render(<ToolPicker query={query} emptyNote={EMPTY} value="beta" onChange={vi.fn()} />);
+    expect(screen.getByRole('combobox')).toHaveTextContent('beta');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh this form: tools down');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(query.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a failed re-read to a host that draws the read itself', () => {
+    render(
+      <ToolPicker
+        query={refetchFailed(TOOLS, new Error('tools down'))}
+        emptyNote={EMPTY}
+        errorNote="The tool list could not be read."
+        value="beta"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('combobox')).toHaveTextContent('beta');
+  });
+
   it('renders a combobox showing the placeholder when nothing is selected', () => {
     render(
       <ToolPicker

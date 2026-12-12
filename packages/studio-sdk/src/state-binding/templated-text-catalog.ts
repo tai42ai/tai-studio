@@ -10,7 +10,7 @@
  * storage is absent it exposes no templates and marks the field absent (the field
  * then offers no stored source); when present it exposes the fetched names. A
  * presence-fetch failure surfaces ahead of a template-fetch failure, since presence
- * is the prerequisite.
+ * is the prerequisite. A failed re-read of either keeps what it read; its host says it.
  *
  * It takes the query RESULTS structurally (the fields it reads), so this module adds
  * no data-layer dependency to the SDK.
@@ -32,6 +32,8 @@ export interface TemplateNamesQueryLike {
   readonly data?: readonly string[];
   readonly isPending: boolean;
   readonly isError: boolean;
+  /** The opening read failed: no names are known. */
+  readonly isLoadingError: boolean;
   readonly error: unknown;
   readonly refetch: () => unknown;
 }
@@ -55,7 +57,7 @@ export function templatedTextCatalog(
     loading: present && templates.isPending,
     error: presenceFailed
       ? errorMessage(storage.error)
-      : templates.isError
+      : templates.isLoadingError
         ? errorMessage(templates.error)
         : undefined,
     onRetry: () => {

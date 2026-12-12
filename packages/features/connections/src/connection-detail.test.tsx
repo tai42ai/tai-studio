@@ -539,7 +539,7 @@ describe('the connection detail', () => {
       });
     });
 
-    it('shows a save refused after the detail was left in the lines seat on return, nothing under the card', async () => {
+    it("shows a save refused after the detail was left under the list's header, gone on return to the detail", async () => {
       const done = deferred<unknown>();
       const { visitList, visitFirst } = await onFirstAfterOther({
         setSubServices: vi.fn().mockReturnValue(done.promise),
@@ -550,13 +550,14 @@ describe('the connection detail', () => {
         done.reject(new Error('save refused'));
         await done.promise.catch(() => undefined);
       });
+      expect(
+        await screen.findByText('Could not save the sub-services of Acme Files: save refused'),
+      ).toBeInTheDocument();
       await visitFirst();
-      const failure = await screen.findByText(/save refused/);
-      expect(screen.getAllByText(/save refused/)).toHaveLength(1);
-      expect(inLinesSeat(failure)).toBe(true);
+      expect(screen.queryByText(/save refused/)).not.toBeInTheDocument();
     });
 
-    it('shows a consent needed with no sign-in link, answered after the detail was left, in the lines seat on return', async () => {
+    it("shows a consent needed with no sign-in link, answered after the detail was left, under the list's header, gone on return to the detail", async () => {
       const done = deferred<unknown>();
       const { visitList, visitFirst } = await onFirstAfterOther({
         setSubServices: vi.fn().mockReturnValue(done.promise),
@@ -567,14 +568,13 @@ describe('the connection detail', () => {
         done.resolve(noConsentLink);
         await done.promise;
       });
-      await visitFirst();
       const warning = await screen.findByRole('alert');
       expect(within(warning).getByText('Consent required')).toBeInTheDocument();
-      expect(screen.getAllByText('Consent required')).toHaveLength(1);
-      expect(inLinesSeat(warning)).toBe(true);
+      await visitFirst();
+      expect(screen.queryByText('Consent required')).not.toBeInTheDocument();
     });
 
-    it('completes a consent sign-in whose detail was left when its popup answers, its line on the record on return', async () => {
+    it('completes a consent sign-in whose detail was left when its popup answers, its line on the list, gone on return to the record', async () => {
       const popup = makeFakePopup();
       const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
       const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
@@ -593,11 +593,12 @@ describe('the connection detail', () => {
         expect(popup.close).toHaveBeenCalledTimes(1);
       });
       expect(completeOAuth).toHaveBeenCalledTimes(1);
-      await visitFirst();
       expect(await screen.findByText('Connected.')).toBeInTheDocument();
+      await visitFirst();
+      expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
     });
 
-    it('leaves the notice of a consent sign-in that fails after its detail was left on the record', async () => {
+    it('leaves the notice of a consent sign-in that fails after its detail was left on the list, gone on return to the record', async () => {
       const popup = makeFakePopup();
       const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
       const completed = deferred<unknown>();
@@ -615,10 +616,9 @@ describe('the connection detail', () => {
         completed.resolve({ kind: 'failed', reason: 'denied' });
         await completed.promise;
       });
-      expect(screen.queryByText('denied')).not.toBeInTheDocument();
+      expect(await screen.findByText('denied')).toBeInTheDocument();
       await visitFirst();
-      const notice = await screen.findByText('denied');
-      expect(inLinesSeat(notice)).toBe(true);
+      expect(screen.queryByText('denied')).not.toBeInTheDocument();
     });
 
     it("ends its sign-in as cancelled when a Reconnect's sign-in starts, the popup's callback completing once", async () => {

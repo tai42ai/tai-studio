@@ -1,5 +1,6 @@
 import { type ApiClient, ApiError, type AuthRoute } from '@tai42/api-client';
-import { QueryClient } from '@tanstack/react-query';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager, QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -262,6 +263,28 @@ describe('ScopesMapper create-scope', () => {
         '“open” is the reserved public marker, not a scope. Use the Public zone.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it("keeps a pending scope over a failed re-read of the routes, said on the screen's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    renderMapper({
+      listAuthRoutes: vi.fn(() =>
+        down
+          ? Promise.reject(new ApiError('routes down', 502))
+          : Promise.resolve(routes({ path: '/a', methods: ['GET'], mapped: 's1' })),
+      ),
+    });
+    await screen.findByText('/a');
+    await user.type(screen.getByLabelText('New scope name'), 'ops');
+    await user.click(screen.getByRole('button', { name: 'Add scope' }));
+    expect(await screen.findByText('Saved when the first item is assigned.')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(await screen.findByText('Could not refresh settings: routes down')).toBeInTheDocument();
+    expect(screen.getByText('Saved when the first item is assigned.')).toBeInTheDocument();
+    expect(screen.getByText('/a')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('rejects a duplicate scope name', async () => {

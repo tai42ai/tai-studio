@@ -21,6 +21,7 @@ import {
   TOOL_SEARCH_NAMES_ONLY_NOTE,
   ToolPicker,
   toolSearchShown,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -56,11 +57,11 @@ const IDENTITY_FALLBACK = 'The address on this channel that clients message.';
 const TOOL_UNLISTED_LABEL = 'not registered';
 
 /**
- * The tool field's description: a failed read of the tools' declarations, and, while
- * the picker draws its search, that the search matches tool names only.
+ * The tool field's description: a failed opening read of the tools' declarations, and,
+ * while the picker draws its search, that the search matches tool names only.
  */
 function toolFieldDescription(pickers: RoutePickers, name: string): string | undefined {
-  if (!pickers.toolTags.isError) return undefined;
+  if (!pickers.toolTags.isLoadingError) return undefined;
   const failure = `Could not load tool descriptions: ${errorMessage(pickers.toolTags.error)}.`;
   return toolSearchShown({ query: pickers.tools, value: name, unlistedLabel: TOOL_UNLISTED_LABEL })
     ? `${failure} ${TOOL_SEARCH_NAMES_ONLY_NOTE}`
@@ -73,11 +74,11 @@ export function ourIdentityDescription(
   channel: string,
 ): string {
   if (channel === '') return 'Pick a channel to see what to enter here.';
-  if (channels.isError) {
-    return isForbiddenError(channels.error)
-      ? `${IDENTITY_FALLBACK} This session cannot read the channel list, so no hint is shown.`
-      : `${IDENTITY_FALLBACK} The channel's hint could not be loaded.`;
+  if (channels.isError && isForbiddenError(channels.error)) {
+    return `${IDENTITY_FALLBACK} This session cannot read the channel list, so no hint is shown.`;
   }
+  if (channels.isLoadingError)
+    return `${IDENTITY_FALLBACK} The channel's hint could not be loaded.`;
   if (channels.data === undefined) return "Loading this channel's hint…";
   const hint = channelIdentityHint(channels.data, channel);
   if (hint === undefined)
@@ -245,6 +246,12 @@ function DoorFields({
 
 export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
   const { value, onChange, errors, pickers } = props;
+  useRegisterRefreshableRead(pickers.toolTags);
+  useRegisterRefreshableRead({
+    isRefetchError: pickers.channels.isRefetchError && !isForbiddenError(pickers.channels.error),
+    error: pickers.channels.error,
+    refetch: pickers.channels.refetch,
+  });
   return (
     <>
       <RouteNameField

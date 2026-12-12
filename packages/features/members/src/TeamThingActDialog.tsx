@@ -37,6 +37,7 @@ export function TeamThingActDialog({
   return (
     <ConfirmDialog
       title={`${words.verb} ${row.name}`}
+      refreshNoun="people"
       confirmLabel={words.verb}
       pendingLabel={words.pending}
       confirmVariant={act === 'disable' ? 'danger' : 'primary'}

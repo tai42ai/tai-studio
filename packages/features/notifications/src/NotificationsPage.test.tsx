@@ -7,7 +7,7 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
@@ -158,6 +158,27 @@ describe('NotificationsPage', () => {
     expect(within(list).getByText('Backup completed')).toBeInTheDocument();
     expect(within(list).getByText('Disk low')).toBeInTheDocument();
     expect(within(list).getByText('Recipient: ops')).toBeInTheDocument();
+  });
+
+  it("keeps the cards over a failed re-read, said on the page's line under its header", async () => {
+    const client = stubClient(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ notifications: [record] })
+        .mockRejectedValue(new Error('feed down')),
+    );
+    renderWithProviders(<NotificationsPage search={{}} />, { client });
+    const list = await screen.findByTestId('notifications-list');
+    expect(within(list).getByText('Backup completed')).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    const line = await screen.findByText('Could not refresh notifications: feed down');
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Backup completed')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('renders the full rich shape: an inline image, a link, options and audience', async () => {

@@ -25,7 +25,7 @@ export function PresetBaseToolField({
 
   // The base-tool exclusion list depends on the preset list — a failed load is
   // surfaced loudly, never a silently-empty exclusion.
-  if (presetsQuery.isError && !toolsQuery.isError) {
+  if (presetsQuery.isLoadingError && !toolsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(presetsQuery.error)}

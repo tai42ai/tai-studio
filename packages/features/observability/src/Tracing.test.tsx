@@ -278,7 +278,7 @@ describe('TracingTab — runs table', () => {
     expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
-  it('keeps the loaded table when a BACKGROUND REFETCH fails, and says so above it', async () => {
+  it("keeps the loaded table when a BACKGROUND REFETCH fails, said on the page's line", async () => {
     let call = 0;
     const listRuns = vi.fn().mockImplementation(() => {
       call += 1;
@@ -296,7 +296,9 @@ describe('TracingTab — runs table', () => {
     });
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Could not refresh runs: refresh exploded');
+    expect(alert).toHaveTextContent('Could not refresh dashboard: refresh exploded');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Dashboard' });
+    expect(heading.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('run-row-r1')).toBeInTheDocument();
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
   });

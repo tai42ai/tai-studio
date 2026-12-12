@@ -5,7 +5,8 @@
  * side; and a 409 renders verbatim.
  */
 import { toolsListKey } from '@tai42/studio-sdk';
-import { fireEvent, screen } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -114,6 +115,31 @@ describe('SaveVersionDialog', () => {
     expect(savePresetVersion).toHaveBeenCalledWith('paris_weather', {
       fixed_kwargs: { api_token: '!ENV ${API_TOKEN}' },
     });
+  });
+
+  it("keeps the typed draft over a failed re-read, said on the dialog's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
+      client: client({
+        listPresetVersions: vi
+          .fn()
+          .mockResolvedValueOnce([currentVersion(null)])
+          .mockRejectedValue(new Error('versions down')),
+      }),
+    });
+    const description = screen.getByLabelText('Description');
+    await user.clear(description);
+    await user.type(description, 'Updated');
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await screen.findByText('Could not refresh save version — paris_weather: versions down'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toHaveValue('Updated');
+    expect(screen.getByRole('button', { name: 'Save as new version' })).toBeEnabled();
+    focusManager.setFocused(undefined);
   });
 
   it('sends ONLY the changed description field (untouched fields carry forward)', async () => {

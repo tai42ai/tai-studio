@@ -4,8 +4,8 @@
  * its error state immediately), the SDK's `ApiProvider` fed a stub client, the
  * auth + capability contexts (so a unit's write-gated affordances resolve), the
  * theme, and a `NavigationProvider` whose `navigate` is a spy so URL writes can
- * be asserted. Only test dependencies are imported; no production module is
- * stubbed.
+ * be asserted, and the Conversations screen's line of a failed re-read every unit renders
+ * under. Only test dependencies are imported; no production module is stubbed.
  *
  * The write affordances (route/config create-edit-delete, thread delete, person
  * erasure) gate on the caller's capability projection. A test that exercises one
@@ -36,6 +36,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -46,7 +47,10 @@ import type userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { expect, type Mock, vi } from 'vitest';
 
+import { type BulkResetEnds, useBulkResetResult } from './BulkThreadReset';
 import type { ConversationsSearch } from './search';
+import { type ThreadActEnds, useThreadActEnds } from './thread-act-ends';
+import { PageWriteLine, useWriteLine, type WriteLineEnds } from './write-line';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -144,7 +148,9 @@ export function renderWithProviders(
         <ApiProvider value={apiClient}>
           <CapabilityProvider>
             <ThemeProvider>
-              <NavigationProvider value={navigation}>{children}</NavigationProvider>
+              <NavigationProvider value={navigation}>
+                <FailedRefreshBoundary noun="conversations">{children}</FailedRefreshBoundary>
+              </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
         </ApiProvider>
@@ -518,4 +524,37 @@ export async function pickOption(
 ): Promise<void> {
   await openSelect(user, name);
   await user.click(await screen.findByRole('option', { name: option }));
+}
+
+/** The page's ends of every write, as {@link PageWriteEnds} hands them to its child. */
+export interface PageEnds {
+  readonly line: WriteLineEnds;
+  readonly threadActs: ThreadActEnds;
+  readonly bulk: BulkResetEnds;
+}
+
+/**
+ * Hosts a component under the Conversations page's write ends for the view `route` and
+ * `thread` name, with the page's line above it, as the page does; for a test that renders
+ * one of the page's writers alone.
+ */
+export function PageWriteEnds({
+  route,
+  thread,
+  children,
+}: {
+  readonly route?: string;
+  readonly thread?: string;
+  readonly children: (ends: PageEnds) => ReactNode;
+}): ReactNode {
+  const view = useMemo(() => ({ route, thread }), [route, thread]);
+  const line = useWriteLine(view);
+  const threadActs = useThreadActEnds(view, line);
+  const bulk = useBulkResetResult(route, line);
+  return (
+    <>
+      <PageWriteLine line={line.line} view={view} />
+      {children({ line, threadActs, bulk })}
+    </>
+  );
 }

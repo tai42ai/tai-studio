@@ -5,24 +5,30 @@ import { vi } from 'vitest';
 
 import { NavigationProvider } from '../navigation/context';
 import type { NavigationContextValue, RouteSearch, RouteToken } from '../navigation/types';
+import { FailedRefreshBoundary } from './failed-refresh-notice';
 
 export interface StubQuery<T> {
   readonly data: T | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
-  readonly isSuccess: boolean;
+  readonly isLoadingError: boolean;
+  readonly isRefetchError: boolean;
   readonly error: unknown;
-  readonly refetch: () => void;
+  readonly refetch: () => Promise<unknown>;
 }
 
+/** A read in the state `overrides` give; an error over no data is the opening read's, else a re-read's. */
 export function stubQuery<T>(overrides: Partial<StubQuery<T>>): StubQuery<T> {
+  const data = overrides.data;
+  const isError = overrides.isError ?? false;
   return {
-    data: undefined,
+    data,
     isPending: false,
-    isError: false,
-    isSuccess: false,
+    isError,
+    isLoadingError: isError && data === undefined,
+    isRefetchError: isError && data !== undefined,
     error: null,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
 }
@@ -43,5 +49,9 @@ function navigation(): NavigationContextValue {
 }
 
 export function renderWithNavigation(ui: ReactNode): ReturnType<typeof render> {
-  return render(<NavigationProvider value={navigation()}>{ui}</NavigationProvider>);
+  return render(
+    <NavigationProvider value={navigation()}>
+      <FailedRefreshBoundary noun="this form">{ui}</FailedRefreshBoundary>
+    </NavigationProvider>,
+  );
 }

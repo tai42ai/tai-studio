@@ -20,10 +20,12 @@ import {
   featureDisabledMessage,
   isFeatureDisabled,
   OwnershipBadges,
+  type ShareEnds,
   Skeleton,
   Spinner,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useId, useState } from 'react';
@@ -114,6 +116,16 @@ function EntryRead({
       door === 'storage' ? api.readStorageResource(id, signal) : api.getTemplate(id),
     enabled: door !== null,
   });
+  // An OFF loader and a missing object keep their own states; any other failed re-read is the
+  // page's line.
+  const kinded =
+    isFeatureDisabled(entry.error) ||
+    (entry.error instanceof ApiError && entry.error.status === 404);
+  useRegisterRefreshableRead({
+    isRefetchError: entry.isRefetchError && !kinded,
+    error: entry.error,
+    refetch: entry.refetch,
+  });
   if (door === null) {
     return (
       <p role="status" className="tai-muted" style={{ margin: 0 }}>
@@ -122,7 +134,7 @@ function EntryRead({
     );
   }
   if (entry.isPending) return <Skeleton height={160} />;
-  if (entry.isError) {
+  if (entry.isLoadingError || kinded) {
     const error = entry.error;
     if (isFeatureDisabled(error)) {
       return <FeatureDisabled feature="File loading" message={featureDisabledMessage(error)} />;
@@ -152,8 +164,11 @@ export function StorageDetail({
   doors,
   filter,
   headingRef,
+  shareEnds,
 }: {
   readonly id: string;
+  /** The page's ends of a share, whose refusal outlives the share dialog. */
+  readonly shareEnds: ShareEnds;
   readonly doors: StorageDoors;
   /** The active `?q=`, kept by the links that clear the selection. */
   readonly filter: string | undefined;
@@ -212,7 +227,7 @@ export function StorageDetail({
               </Button>
             ) : null}
             {ownership.kind === 'known' && ownership.owned ? (
-              <StoredFileShareAction row={ownership.row} />
+              <StoredFileShareAction row={ownership.row} ends={shareEnds} />
             ) : null}
             {deleteDoor !== null ? (
               <Button

@@ -1,7 +1,8 @@
 import { type ApiClient, ApiError, type TeamThing } from '@tai42/api-client';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TeamThingsDialog } from './TeamThingsDialog';
 import { adminProjection, wrapper } from './test-utils';
@@ -54,6 +55,47 @@ async function openRowAct(rowName: string, act: string): Promise<void> {
 }
 
 describe('TeamThingsDialog', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it("keeps the rows over a failed re-read, said on the dialog's line", async () => {
+    renderDialog({
+      listTeamThings: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [PRIVATE], next: null })
+        .mockRejectedValue(new Error('view down')),
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Team things of alice@example.com' });
+    expect(await within(dialog).findByText('digest')).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await within(dialog).findByText(
+        'Could not refresh team things of alice@example.com: view down',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('digest')).toBeInTheDocument();
+  });
+
+  it('keeps the rows when Show more fails, its error and Retry under them', async () => {
+    const listTeamThings = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [PRIVATE], next: { kind: 'presets', name: 'digest' } })
+      .mockRejectedValueOnce(new Error('page down'))
+      .mockResolvedValueOnce({ items: [DISABLED], next: null });
+    renderDialog({ listTeamThings });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('page down')).toBeInTheDocument();
+    expect(screen.getByText('digest')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('nightly')).toBeInTheDocument();
+  });
+
   it("lists the view's rows over the person's principals with their state", async () => {
     const client = renderDialog();
     const dialog = await screen.findByRole('dialog', { name: 'Team things of alice@example.com' });

@@ -66,9 +66,15 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
   // The execution key + the four door-contract jqs a parkable-driving schedule carries.
   const contract = useScheduleContract();
 
-  const { toolsQuery, excludeToolNames, badgesByTool, toolDescriptions, displayNames } =
-    useScheduleTools();
-  const { bindingProps, templatedTextTemplates } = useScheduleBinding(tool);
+  const {
+    toolsQuery,
+    excludeToolNames,
+    badgesByTool,
+    toolDescriptions,
+    displayNames,
+    reads: toolReads,
+  } = useScheduleTools();
+  const { bindingProps, templatedTextTemplates, reads: bindingReads } = useScheduleBinding(tool);
   const binding = useExecutionKeyBinding();
   const keysQuery = useScheduleExecutionKeys(binding.mode === 'checked');
   const subject = useScheduleSubject();
@@ -127,6 +133,8 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
     <Dialog
       title="Add schedule"
       description="Create a new scheduled task."
+      refreshNoun="this form"
+      refreshReads={[...toolReads, ...bindingReads, subject.read]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();

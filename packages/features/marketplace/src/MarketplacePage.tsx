@@ -12,6 +12,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   PageHeader,
   type PageProps,
   Skeleton,
@@ -19,6 +20,7 @@ import {
   Tabs,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
   useViewMode,
   ViewToggle,
 } from '@tai42/studio-sdk';
@@ -51,6 +53,7 @@ function BrowseSection({ search }: { readonly search: MarketplaceSearch }): Reac
     getNextPageParam: (last) =>
       last.page * last.page_size < last.total ? last.page + 1 : undefined,
   });
+  useRegisterRefreshableRead(query);
 
   const [viewMode, setViewMode] = useViewMode(BROWSE_VIEW_SURFACE, 'cards');
 
@@ -116,23 +119,11 @@ function BrowseSection({ search }: { readonly search: MarketplaceSearch }): Reac
         </div>
       ) : query.isLoadingError ? (
         // Only the initial-load failure (no pages loaded) blanks the list. Once
-        // pages are loaded, failures are surfaced inline without discarding the
-        // retained results: a background-refetch failure above the list and a
-        // failed Load-more near the Load-more control.
+        // pages are loaded, the retained results stay: a failed re-read is the
+        // page's line, a failed Load-more sits by the Load-more control.
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <div className="tai-stack tai-stack-3">
-          {query.isError && !query.isFetchNextPageError ? (
-            // A background refetch (e.g. window-focus) failed while pages are
-            // retained. A Load-more failure is also an error with data present,
-            // so it is excluded here and handled by its own inline retry below.
-            <div role="alert" className="tai-row">
-              <span className="tai-status tai-status-err">
-                Could not refresh results: {errorMessage(query.error)}
-              </span>
-              <Button onClick={() => void query.refetch()}>Retry</Button>
-            </div>
-          ) : null}
           {rows.length === 0 ? (
             <EmptyState
               title="No plugins match"
@@ -195,19 +186,21 @@ export function MarketplacePage({ search }: PageProps<'marketplace'>): ReactNode
     <Stack gap={6}>
       <PageHeader eyebrow="Administration" title="Marketplace" />
 
-      <Tabs
-        value={tab}
-        onValueChange={(next) => {
-          navigate(
-            'marketplace',
-            mergeSearch(search, { tab: next === 'browse' ? undefined : (next as 'installed') }),
-          );
-        }}
-        items={[
-          { value: 'browse', label: 'Browse', content: <BrowseSection search={search} /> },
-          { value: 'installed', label: 'Installed', content: <InstalledTab search={search} /> },
-        ]}
-      />
+      <FailedRefreshBoundary noun="marketplace">
+        <Tabs
+          value={tab}
+          onValueChange={(next) => {
+            navigate(
+              'marketplace',
+              mergeSearch(search, { tab: next === 'browse' ? undefined : (next as 'installed') }),
+            );
+          }}
+          items={[
+            { value: 'browse', label: 'Browse', content: <BrowseSection search={search} /> },
+            { value: 'installed', label: 'Installed', content: <InstalledTab search={search} /> },
+          ]}
+        />
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

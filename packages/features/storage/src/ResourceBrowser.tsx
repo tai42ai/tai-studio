@@ -10,6 +10,7 @@ import {
   storedFilesQuery,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
   useSearchCommit,
   useSearchDraft,
 } from '@tai42/studio-sdk';
@@ -46,6 +47,7 @@ export function ResourceBrowser({
     enabled: door === 'templates',
   });
   const resources = door === 'storage' ? files : templates;
+  useRegisterRefreshableRead(resources);
   const fileRows = useMemo(
     () => (files.data === undefined ? undefined : new Map(files.data.map((row) => [row.id, row]))),
     [files.data],
@@ -82,7 +84,7 @@ export function ResourceBrowser({
   const preserveQuery = query.trim() === '' ? undefined : query.trim();
 
   let body: ReactNode;
-  if (resources.isError) {
+  if (resources.isLoadingError) {
     body = (
       <ErrorState
         message={errorMessage(resources.error)}

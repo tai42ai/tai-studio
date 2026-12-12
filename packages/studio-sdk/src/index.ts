@@ -94,8 +94,11 @@ export {
   useExecutionKeyBinding,
 } from './hooks/useCapabilities';
 export { useFollowCopy } from './hooks/useFollowCopy';
+export { useLandedOn } from './hooks/useLandedOn';
+export { useLeaveWhereStillOn } from './hooks/useLeaveWhereStillOn';
 export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
 export { useOpenDialog } from './hooks/useOpenDialog';
+export { useShareLine } from './hooks/useShareLine';
 export type {
   InteractionsStreamOptions,
   InteractionsStreamState,

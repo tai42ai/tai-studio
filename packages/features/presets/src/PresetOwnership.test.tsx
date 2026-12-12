@@ -17,11 +17,12 @@ import {
   record,
   renderWithProviders,
   type StubApiClient,
+  unheldShareEnds,
   versions,
 } from './test-utils';
 
 function renderDetail(over: Partial<PresetDetailView>, client: StubApiClient = {}) {
-  return renderWithProviders(<PresetDetail name={detail.name} />, {
+  return renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name={detail.name} />, {
     client: {
       getPreset: vi.fn().mockResolvedValue({ ...detail, ...over }),
       listPresetVersions: vi.fn().mockResolvedValue(versions),

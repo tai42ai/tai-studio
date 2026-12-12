@@ -10,7 +10,13 @@
  * shared UI conventions; the monitoring "read not supported" 501 gets its own
  * dedicated state, rendered by the stats tab and the trace view.
  */
-import { PageHeader, type PageProps, Tabs, useAppNavigate } from '@tai42/studio-sdk';
+import {
+  FailedRefreshBoundary,
+  PageHeader,
+  type PageProps,
+  Tabs,
+  useAppNavigate,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { activeTab, mergeSearch, type TabId } from './filters';
@@ -25,16 +31,18 @@ export function ObservabilityPage({ search }: PageProps<'observability'>): React
     <div data-testid="observability-page" className="tai-stack tai-stack-6">
       <PageHeader eyebrow="Observability" title="Dashboard" />
 
-      <Tabs
-        value={current}
-        onValueChange={(value) => {
-          navigate('observability', mergeSearch(search, { tab: value as TabId }));
-        }}
-        items={[
-          { value: 'dashboard', label: 'Dashboard', content: <StatsTab search={search} /> },
-          { value: 'tracing', label: 'Tracing', content: <TracingTab search={search} /> },
-        ]}
-      />
+      <FailedRefreshBoundary noun="dashboard">
+        <Tabs
+          value={current}
+          onValueChange={(value) => {
+            navigate('observability', mergeSearch(search, { tab: value as TabId }));
+          }}
+          items={[
+            { value: 'dashboard', label: 'Dashboard', content: <StatsTab search={search} /> },
+            { value: 'tracing', label: 'Tracing', content: <TracingTab search={search} /> },
+          ]}
+        />
+      </FailedRefreshBoundary>
     </div>
   );
 }

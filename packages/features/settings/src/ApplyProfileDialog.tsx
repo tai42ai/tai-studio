@@ -185,12 +185,15 @@ export function ApplyProfileDialog({
   });
 
   const refusedByDiff = diffQuery.data !== undefined && diffQuery.data.refused_keys.length > 0;
+  // A destructive apply waits for a diff read that holds now: a failed re-read disables it,
+  // the dialog's line above saying why.
   const canApply = diffQuery.isSuccess && !refusedByDiff && !apply.isPending;
 
   return (
     <Dialog
       title={title}
       description={intro}
+      refreshReads={apply.isSuccess ? [] : [diffQuery]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();
@@ -210,13 +213,13 @@ export function ApplyProfileDialog({
             </p>
 
             {diffQuery.isPending ? <Spinner label="Computing diff" /> : null}
-            {diffQuery.isError ? (
+            {diffQuery.isLoadingError ? (
               <ErrorState
                 message={errorMessage(diffQuery.error)}
                 onRetry={() => void diffQuery.refetch()}
               />
             ) : null}
-            {diffQuery.isSuccess ? <DiffCallouts diff={diffQuery.data} /> : null}
+            {diffQuery.data !== undefined ? <DiffCallouts diff={diffQuery.data} /> : null}
 
             {apply.isPending ? (
               <p role="status" style={pendingStyle}>

@@ -5,7 +5,7 @@
  * as an optional JSON object; a bad value is a loud field error that blocks submit.
  */
 import type { HookList, TopicVerifierBody } from '@tai42/api-client';
-import { errorMessage, useApi } from '@tai42/studio-sdk';
+import { errorMessage, useApi, useRegisterRefreshableRead } from '@tai42/studio-sdk';
 import {
   useMutation,
   type UseMutationResult,
@@ -56,6 +56,8 @@ export function useTopicVerifierForm(): TopicVerifierFormState {
     queryKey: hooksListKey(''),
     queryFn: ({ signal }) => api.listHooks(undefined, signal),
   });
+  useRegisterRefreshableRead(verifiersQuery);
+  useRegisterRefreshableRead(hooksQuery);
 
   const mutation = useMutation({
     mutationFn: (body: TopicVerifierBody) => api.setTopicVerifier(topic.trim(), body),
@@ -69,7 +71,7 @@ export function useTopicVerifierForm(): TopicVerifierFormState {
     },
   });
 
-  const catalogEmpty = verifiersQuery.isSuccess && verifiersQuery.data.length === 0;
+  const catalogEmpty = verifiersQuery.data?.length === 0;
   const topicMissing = topic.trim() === '';
   const verifierMissing = verifier.trim() === '';
 

@@ -23,11 +23,14 @@ import {
   FailedRefreshBoundary,
   ownsRecord,
   PageHeader,
+  type ShareEnds,
   Skeleton,
   Stack,
   useAppNavigate,
   useCapabilities,
   useRegisterRefreshableRead,
+  useShareLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -79,10 +82,12 @@ function ExistingAgentEditor({
   name,
   isOwner,
   defaults,
+  shareEnds,
 }: {
   readonly name: string;
   readonly isOwner: boolean;
   readonly defaults: AgentDefaults;
+  readonly shareEnds: ShareEnds;
 }): ReactNode {
   const queryClient = useQueryClient();
   const template = useAgentTemplate(name);
@@ -139,7 +144,7 @@ function ExistingAgentEditor({
             canRollBack={isOwner}
             onRolledBack={() => void reopen()}
           />
-          <AgentSharingRail template={template.data} canShare={isOwner} />
+          <AgentSharingRail template={template.data} canShare={isOwner} ends={shareEnds} />
         </>
       }
     />
@@ -154,6 +159,8 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const isOwner = template.data !== undefined && ownsRecord(state, template.data.owner);
+  // A share the server refused once its dialog is gone stands under the header on this agent.
+  const { ends: shareEnds, line: shareLine } = useShareLine(name);
 
   let body: ReactNode;
   if (deleted) {
@@ -170,7 +177,14 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   } else if (name === null) {
     body = <NewAgentEditor defaults={defaults.data} />;
   } else {
-    body = <ExistingAgentEditor name={name} isOwner={isOwner} defaults={defaults.data} />;
+    body = (
+      <ExistingAgentEditor
+        name={name}
+        isOwner={isOwner}
+        defaults={defaults.data}
+        shareEnds={shareEnds}
+      />
+    );
   }
 
   return (
@@ -193,7 +207,10 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
             ) : undefined
           }
         />
-        <FailedRefreshBoundary reads={[defaults]}>{body}</FailedRefreshBoundary>
+        {shareLine === null ? null : <WriteFailure {...shareLine} />}
+        <FailedRefreshBoundary noun={name ?? 'the agent defaults'} reads={[defaults]}>
+          {body}
+        </FailedRefreshBoundary>
       </Stack>
       {deleting && name !== null ? (
         <DeleteAgentDialog

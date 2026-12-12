@@ -7,14 +7,15 @@
  * selected must NOT steal focus on load. The detail record loads async, so the
  * heading takes focus as soon as it mounts, not only on the selection tick.
  */
-import type { PresetRecord } from '@tai42/api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { ApiError, type MeProjection, type PresetRecord } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PresetsPage } from './PresetsPage';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -65,7 +66,11 @@ interface PresetsSearch {
  * search param it receives — exactly how the shell router drives it — so a click
  * (or Back) actually changes the selection and fires the focus effect.
  */
-function renderPresetsHarness(client: StubApiClient, initial: PresetsSearch = {}) {
+function renderPresetsHarness(
+  client: StubApiClient,
+  initial: PresetsSearch = {},
+  projection?: MeProjection,
+) {
   let setSearch: ((next: PresetsSearch) => void) | undefined;
   function Harness(): ReactNode {
     const [search, setSearchState] = useState<PresetsSearch>(initial);
@@ -75,7 +80,11 @@ function renderPresetsHarness(client: StubApiClient, initial: PresetsSearch = {}
   const navigate = vi.fn((_token: string, next?: PresetsSearch) => {
     setSearch?.({ preset: next?.preset });
   });
-  return renderWithProviders(<Harness />, { client, navigate });
+  return renderWithProviders(<Harness />, {
+    client,
+    navigate,
+    ...(projection === undefined ? {} : { projection }),
+  });
 }
 
 /** Force `useBreakpoint` into the single-pane band (below 1024, not phone). */
@@ -130,5 +139,31 @@ describe('PresetsPage — responsive master/detail focus', () => {
     await waitFor(() => {
       expect(screen.getByRole('link', { name: 'Open preset paris' })).toHaveFocus();
     });
+  });
+});
+
+describe('PresetsPage — a share refused after its dialog is gone', () => {
+  it("shows the refusal under the page's header", async () => {
+    const refused = deferred<never>();
+    renderPresetsHarness(
+      {
+        ...detailClient(['paris']),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        shareRecord: vi.fn(() => refused.promise),
+      },
+      { preset: 'paris' },
+      fullProjection(),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Share preset paris' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share paris' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Share paris' })).toBeNull();
+
+    refused.reject(new ApiError('sharing is off', 403));
+    expect(
+      await screen.findByText('Could not share preset paris: sharing is off'),
+    ).toBeInTheDocument();
   });
 });

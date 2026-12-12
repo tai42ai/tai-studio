@@ -17,6 +17,9 @@ import {
   ErrorState,
   ownsRecord,
   ScrollRegion,
+  type ShareEnds,
+  type ShareRefusal,
+  shareRefusalLine,
   Skeleton,
   Table,
   TBody,
@@ -25,6 +28,8 @@ import {
   TR,
   useApi,
   useCapabilities,
+  useOpenDialog,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -44,16 +49,20 @@ function topicDoor(doors: HookList['trigger_auth'], topic: string): TriggerAuth 
 export function HooksList({
   topic,
   highlight,
+  shareEnds,
 }: {
   readonly topic: string;
   /** The hook a deep link points at, if any. */
   readonly highlight?: string;
+  /** The page's ends of a share, whose refusal outlives the share dialog. */
+  readonly shareEnds: ShareEnds;
 }): ReactNode {
   const api = useApi();
 
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingEdit, setPendingEdit] = useState<HookParams | null>(null);
-  const [sharing, setSharing] = useState<HookParams | null>(null);
+  const sharing = useOpenDialog<{ readonly hook: HookParams }>();
+  const { dialog: shareDialog } = sharing;
   const { state } = useCapabilities();
 
   const trimmedTopic = topic.trim();
@@ -61,6 +70,7 @@ export function HooksList({
     queryKey: hooksListKey(trimmedTopic),
     queryFn: ({ signal }) => api.listHooks(trimmedTopic === '' ? undefined : trimmedTopic, signal),
   });
+  useRegisterRefreshableRead(query);
 
   let body: ReactNode;
   if (query.isPending) {
@@ -71,7 +81,7 @@ export function HooksList({
         <Skeleton height={40} />
       </div>
     );
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
     body = <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   } else if (query.data.items.length === 0) {
     body = (
@@ -107,7 +117,10 @@ export function HooksList({
                 door={topicDoor(doors, hook.topic)}
                 owned={ownsRecord(state, hook.owner)}
                 onEdit={setPendingEdit}
-                onShare={setSharing}
+                onShare={(shared) => {
+                  shareEnds.opened();
+                  sharing.open({ hook: shared });
+                }}
                 onDelete={setPendingDelete}
                 highlighted={hook.name === highlight}
               />
@@ -121,7 +134,7 @@ export function HooksList({
   const highlightMissing =
     highlight !== undefined &&
     trimmedTopic === '' &&
-    query.isSuccess &&
+    query.data !== undefined &&
     !query.data.items.some((hook) => hook.name === highlight);
 
   return (
@@ -144,13 +157,17 @@ export function HooksList({
           }}
         />
       ) : null}
-      {sharing !== null ? (
+      {shareDialog !== null ? (
         <HooksShareDialog
+          key={sharing.key}
           kind="hook"
-          name={sharing.name}
-          sharedWith={sharing.shared_with}
+          name={shareDialog.hook.name}
+          sharedWith={shareDialog.hook.shared_with}
+          onFailed={sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
+            shareEnds.failed(shareRefusalLine(refusal, `hook ${shareDialog.hook.name}`));
+          })}
           onClose={() => {
-            setSharing(null);
+            sharing.close(shareDialog);
           }}
         />
       ) : null}

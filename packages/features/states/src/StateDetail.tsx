@@ -24,6 +24,7 @@ import {
   Tabs,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -55,6 +56,15 @@ export function StateDetail({
     queryFn: ({ signal }) => api.getState(name, signal),
   });
 
+  // An OFF store and a missing one keep their own states; any other failed re-read is the
+  // page's line.
+  const notFound = query.error instanceof ApiError && query.error.status === 404;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !notFound && !isFeatureDisabled(query.error),
+    error: query.error,
+    refetch: query.refetch,
+  });
+
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteState(name),
     onSuccess: () => {
@@ -70,7 +80,7 @@ export function StateDetail({
       </Card>
     );
   }
-  if (query.isError && query.error instanceof ApiError && query.error.status === 404) {
+  if (notFound) {
     return (
       <Card>
         <EmptyState
@@ -87,7 +97,7 @@ export function StateDetail({
       </Card>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return (
       <Card>
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />

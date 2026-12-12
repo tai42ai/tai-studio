@@ -7,6 +7,8 @@
  * controls are present.
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,6 +19,7 @@ import {
   renderWithProviders,
   type StubApiClient,
   triggerLink,
+  unheldShareEnds,
 } from './test-utils';
 import { TriggerLinksList } from './TriggerLinksList';
 
@@ -32,7 +35,10 @@ describe('TriggerLinksList — table', () => {
         total: 3,
       }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     const withParams = (await screen.findByText('with-params')).closest('tr');
     // Every table is inside a `ScrollRegion`: a bare table on a 320 px page
@@ -61,7 +67,10 @@ describe('TriggerLinksList — table', () => {
         total: 1,
       }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     const row = (await screen.findByText('plain-token')).closest('tr');
     expect(within(row as HTMLElement).getAllByRole('cell')[2]).toHaveTextContent('deployment');
@@ -85,7 +94,10 @@ describe('TriggerLinksList — table', () => {
         total: 3,
       }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     const plain = (await screen.findByText('plain-token')).closest('tr');
     expect(within(plain as HTMLElement).getByText('svc-events')).toBeInTheDocument();
@@ -124,17 +136,40 @@ describe('TriggerLinksList — table', () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockRejectedValue(new Error('boom: links failed')),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('boom: links failed');
+  });
+
+  it("keeps the links over a failed re-read, said on the screen's line", async () => {
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client: {
+        listTriggerLinks: vi
+          .fn()
+          .mockResolvedValueOnce({ items: [triggerLink({ name: 'qr-door' })], total: 1 })
+          .mockRejectedValue(new ApiError('links down', 502)),
+      },
+      projection: fullProjection(),
+    });
+    expect(await screen.findByText('qr-door')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('Could not refresh hooks: links down')).toBeInTheDocument();
+    expect(screen.getByText('qr-door')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('shows the empty state when there are no links', async () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
     expect(await screen.findByText('No trigger links')).toBeInTheDocument();
   });
 });
@@ -147,7 +182,10 @@ describe('TriggerLinksList — revoke', () => {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await user.click(
       await screen.findByRole('button', { name: 'Revoke trigger link wall-poster' }),
@@ -164,7 +202,10 @@ describe('TriggerLinksList — revoke', () => {
     const listTriggerLinks = vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 });
     const deleteTriggerLink = vi.fn().mockResolvedValue({ removed: true, name: 'wall-poster' });
     const client: StubApiClient = { listTriggerLinks, deleteTriggerLink };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await user.click(
       await screen.findByRole('button', { name: 'Revoke trigger link wall-poster' }),
@@ -188,7 +229,10 @@ describe('TriggerLinksList — revoke', () => {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await user.click(
       await screen.findByRole('button', { name: 'Revoke trigger link wall-poster' }),
@@ -214,7 +258,10 @@ describe('TriggerLinksList — revoke', () => {
       }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     // Row A: open the confirm, revoke, and it fails loudly — the row survives.
     await user.click(await screen.findByRole('button', { name: 'Revoke trigger link link-a' }));
@@ -246,7 +293,10 @@ describe('TriggerLinksList — low-emphasis row destructive control', () => {
         total: 1,
       }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     // The kill switch is a routine row action: low-emphasis in the table, with the danger
     // emphasis reserved for the confirm dialog's Revoke button.

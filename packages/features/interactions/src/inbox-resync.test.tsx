@@ -245,4 +245,6 @@ it("the badge's count waits on the page's read where that read replaced its own"
   const badge = screen.getByTestId('interactions-badge');
   expect(badge).toHaveAttribute('data-degraded', 'true');
   expect(badge).toHaveTextContent('1');
+  // The page keeps its cards and says the failed read on its one line.
+  expect(await screen.findByText(/^Could not refresh interactions: /)).toBeInTheDocument();
 });

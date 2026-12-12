@@ -75,6 +75,7 @@ export function ShareDialog({
   return (
     <Dialog
       title={`Share ${name}`}
+      refreshNoun="people"
       description={
         lead === undefined ? SHARE_NEVER_SHARED_NOTE : `${lead} ${SHARE_NEVER_SHARED_NOTE}`
       }

@@ -11,6 +11,7 @@ import {
   CopyField,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   routeItemsOf,
   Skeleton,
   Stack,
@@ -60,7 +61,7 @@ export function PluginDetail({
       </Stack>
     );
   }
-  if (detailQuery.isError) {
+  if (detailQuery.isLoadingError) {
     return (
       <Stack>
         <BackButton onBack={onBack} />
@@ -93,47 +94,49 @@ export function PluginDetail({
         </h1>
       </div>
 
-      <InfoCard detail={plugin} />
+      <FailedRefreshBoundary noun={refValue} reads={[detailQuery, installedQuery, advisoriesQuery]}>
+        <InfoCard detail={plugin} />
 
-      <ActionsCard
-        detail={plugin}
-        installedQuery={installedQuery}
-        storeRefusalMessage={detail.storeRefusalMessage}
-        onOpen={detail.openAction}
-      />
+        <ActionsCard
+          detail={plugin}
+          installedQuery={installedQuery}
+          storeRefusalMessage={detail.storeRefusalMessage}
+          onOpen={detail.openAction}
+        />
 
-      {/* A descriptor listing names no package, so there is nothing to copy. */}
-      {plugin.package !== null ? (
-        <Card>
-          <CopyField label="Package" value={plugin.package} idPrefix="install-package" />
-        </Card>
-      ) : null}
+        {/* A descriptor listing names no package, so there is nothing to copy. */}
+        {plugin.package !== null ? (
+          <Card>
+            <CopyField label="Package" value={plugin.package} idPrefix="install-package" />
+          </Card>
+        ) : null}
 
-      {detail.result !== null ? <ActionResultCard result={detail.result} /> : null}
+        {detail.result !== null ? <ActionResultCard result={detail.result} /> : null}
 
-      <AdvisoriesStrip
-        isError={advisoriesQuery.isError}
-        error={advisoriesQuery.error}
-        onRetry={() => void advisoriesQuery.refetch()}
-        advisories={advisoriesQuery.data?.advisories}
-        refValue={refValue}
-      />
+        <AdvisoriesStrip
+          isLoadingError={advisoriesQuery.isLoadingError}
+          error={advisoriesQuery.error}
+          onRetry={() => void advisoriesQuery.refetch()}
+          advisories={advisoriesQuery.data?.advisories}
+          refValue={refValue}
+        />
 
-      <ItemsCard detail={plugin} />
-      <RoutesCard routeItems={routeItems} mounts={installedMounts} />
-      <VersionsCard versions={plugin.versions} />
+        <ItemsCard detail={plugin} />
+        <RoutesCard routeItems={routeItems} mounts={installedMounts} />
+        <VersionsCard versions={plugin.versions} />
 
-      <PluginDetailDialogs
-        activeAction={detail.activeAction}
-        refValue={refValue}
-        detail={plugin}
-        routeItems={routeItems}
-        version={version}
-        installedMounts={installedMounts}
-        callbacks={detail.actions}
-        uninstallMutation={detail.actions.uninstallMutation}
-        onClose={detail.closeAction}
-      />
+        <PluginDetailDialogs
+          activeAction={detail.activeAction}
+          refValue={refValue}
+          detail={plugin}
+          routeItems={routeItems}
+          version={version}
+          installedMounts={installedMounts}
+          callbacks={detail.actions}
+          uninstallMutation={detail.actions.uninstallMutation}
+          onClose={detail.closeAction}
+        />
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

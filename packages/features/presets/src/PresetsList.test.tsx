@@ -3,7 +3,8 @@
  * badge + delete-to-resolve note, selecting a row navigates `?preset=`, and the
  * four-state render (loading skeleton / loud error / empty / data) holds.
  */
-import { screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -80,6 +81,25 @@ describe('PresetsList', () => {
   // The list/card choice persists per screen; each test starts on the list view.
   afterEach(() => {
     localStorage.clear();
+  });
+
+  it("keeps the rows over a failed re-read, said on the screen's line", async () => {
+    const client: StubApiClient = {
+      ...listClient([normal]),
+      listPresets: vi
+        .fn()
+        .mockResolvedValueOnce([normal])
+        .mockRejectedValue(new Error('presets down')),
+    };
+    renderWithProviders(<PresetsList search={{}} />, { projection: fullProjection(), client });
+    await findPresetRow('paris_weather');
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText('Could not refresh presets: presets down')).toBeInTheDocument();
+    expect(await findPresetRow('paris_weather')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('renders every column for a row, with OVERLAY tags + display name', async () => {

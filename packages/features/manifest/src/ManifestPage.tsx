@@ -5,7 +5,7 @@
  * own TanStack Query; this component owns no data of its own.
  */
 import type { PageProps } from '@tai42/studio-sdk';
-import { PageHeader, Stack } from '@tai42/studio-sdk';
+import { FailedRefreshBoundary, PageHeader, Stack } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { McpServersSection } from './mcp/mcp-servers';
@@ -20,10 +20,12 @@ export function ManifestPage(_props: PageProps<'manifest'>): ReactNode {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Administration" title="Manifest" />
-      <ManifestTab />
-      <McpServersSection />
-      <ManifestExtensionsCard />
-      <ManifestSectionsCard />
+      <FailedRefreshBoundary noun="manifest">
+        <ManifestTab />
+        <McpServersSection />
+        <ManifestExtensionsCard />
+        <ManifestSectionsCard />
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

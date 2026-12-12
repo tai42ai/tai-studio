@@ -23,6 +23,8 @@ import {
   ownsRecord,
   RecordShareDialog,
   ScrollRegion,
+  type ShareRefusal,
+  shareRefusalLine,
   Skeleton,
   Table,
   TBody,
@@ -32,16 +34,18 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, type RefObject, useState } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 
 import { DeleteRouteDialog } from './DeleteRouteDialog';
 import { conversationRoutesKey } from './keys';
-import { ReadFailure } from './read-states';
-import { RouteFormDialog } from './RouteFormDialog';
+import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
+import { RouteFormDialog, type RouteSaveFailure } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
 import { useRouteSessionTargets } from './use-route-session-targets';
+import { failedOnPage, type WriteLine, type WriteLineEnds } from './write-line';
 
 export { routeRowLabel } from './RouteRow';
 
@@ -55,9 +59,11 @@ const headerStyle: CSSProperties = {
 
 function RouteShareDialog({
   route,
+  onFailed,
   onClose,
 }: {
   readonly route: ConversationRouteView;
+  readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
@@ -67,21 +73,93 @@ function RouteShareDialog({
       name={route.route_name}
       sharedWith={route.shared_with}
       onLanded={() => queryClient.invalidateQueries({ queryKey: conversationRoutesKey })}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
 }
 
+/** The dialog the routes table holds open. */
+type RouteDialog =
+  | { readonly kind: 'create' }
+  | { readonly kind: 'edit'; readonly route: ConversationRouteView }
+  | { readonly kind: 'share'; readonly route: ConversationRouteView }
+  | { readonly kind: 'delete'; readonly name: string };
+
+type RouteDialogs = ReturnType<typeof useOpenDialog<RouteDialog>>;
+
+/** The dialog the routes table holds open, and where a refusal of its write lands: in the
+ *  dialog while it is open, on the page's line once it is gone. */
+function OpenRouteDialog({
+  dialogs,
+  line,
+}: {
+  readonly dialogs: RouteDialogs;
+  readonly line: WriteLineEnds;
+}): ReactNode {
+  const { dialog } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const failedAfterClose = <F,>(lineOf: (failure: F) => Omit<WriteLine, 'seat'>) =>
+    dialogs.failureOfDialogAct(dialog, failedOnPage(line, lineOf));
+  switch (dialog.kind) {
+    case 'create':
+    case 'edit':
+      return (
+        <RouteFormDialog
+          key={dialogs.key}
+          {...(dialog.kind === 'edit' ? { initial: dialog.route } : {})}
+          onClose={close}
+          onFailed={failedAfterClose(({ error, routeName }: RouteSaveFailure) => ({
+            scope: 'save route',
+            about: `${dialog.kind === 'create' ? 'create' : 'save'} route ${routeName}`,
+            error,
+          }))}
+        />
+      );
+    case 'share':
+      return (
+        <RouteShareDialog
+          key={dialogs.key}
+          route={dialog.route}
+          onFailed={failedAfterClose((refusal: ShareRefusal) =>
+            shareRefusalLine(refusal, `route ${dialog.route.route_name}`),
+          )}
+          onClose={close}
+        />
+      );
+    case 'delete':
+      return (
+        <DeleteRouteDialog
+          key={dialogs.key}
+          routeName={dialog.name}
+          onClose={close}
+          onFailed={failedAfterClose((error: unknown) => ({
+            scope: 'delete route',
+            about: `delete route ${dialog.name}`,
+            error,
+          }))}
+        />
+      );
+  }
+}
+
 export function RoutesTable({
   listRef,
+  line,
 }: {
   readonly listRef: RefObject<HTMLDivElement | null>;
+  /** The page's write line: a write that ends after its dialog is gone says so there. */
+  readonly line: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const routes = useQuery({
     queryKey: conversationRoutesKey,
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
   });
+  useRegisterConversationRead(routes);
 
   // Create and edit ride the one UPSERT door (`POST /api/conversations/{route_name}`);
   // delete rides the `DELETE` on the same path. Both gate on the template path with
@@ -94,17 +172,16 @@ export function RoutesTable({
   const canWrite = useCanWrite(apiRoutes.post_api_conversations_route_name.path, 'POST');
   const canDelete = useCanWrite(apiRoutes.delete_api_conversations_route_name.path, 'DELETE');
 
-  // `creating` opens the blank form; `editing` opens it prefilled from a row;
-  // `pendingDelete` names the row awaiting a destructive-delete confirm.
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<ConversationRouteView | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<ConversationRouteView | null>(null);
+  const dialogs = useOpenDialog<RouteDialog>();
+  const open = (next: RouteDialog): void => {
+    line.started();
+    dialogs.open(next);
+  };
 
   let body: ReactNode;
   if (routes.isPending) {
     body = <Skeleton height={160} />;
-  } else if (routes.isError) {
+  } else if (routes.isLoadingError || failedByKind(routes)) {
     body = (
       <ReadFailure
         error={routes.error}
@@ -152,13 +229,13 @@ export function RoutesTable({
                   canWrite={canWrite}
                   canDelete={canDelete}
                   onEdit={() => {
-                    setEditing(route);
+                    open({ kind: 'edit', route });
                   }}
                   onShare={() => {
-                    setSharing(route);
+                    open({ kind: 'share', route });
                   }}
                   onDelete={() => {
-                    setPendingDelete(route.route_name);
+                    open({ kind: 'delete', name: route.route_name });
                   }}
                 />
               ))}
@@ -180,7 +257,7 @@ export function RoutesTable({
             <Button
               variant="primary"
               onClick={() => {
-                setCreating(true);
+                open({ kind: 'create' });
               }}
             >
               Create route
@@ -189,37 +266,7 @@ export function RoutesTable({
         </div>
         {body}
       </Card>
-      {creating ? (
-        <RouteFormDialog
-          onClose={() => {
-            setCreating(false);
-          }}
-        />
-      ) : null}
-      {editing !== null ? (
-        <RouteFormDialog
-          initial={editing}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      ) : null}
-      {sharing !== null ? (
-        <RouteShareDialog
-          route={sharing}
-          onClose={() => {
-            setSharing(null);
-          }}
-        />
-      ) : null}
-      {pendingDelete !== null ? (
-        <DeleteRouteDialog
-          routeName={pendingDelete}
-          onClose={() => {
-            setPendingDelete(null);
-          }}
-        />
-      ) : null}
+      <OpenRouteDialog dialogs={dialogs} line={line} />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -86,7 +87,7 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {children}
+                  <FailedRefreshBoundary noun="interactions">{children}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>

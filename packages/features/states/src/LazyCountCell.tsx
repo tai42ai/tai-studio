@@ -4,7 +4,7 @@
  * slow or failing per-row read never walls the list. The caller supplies the query and a
  * selector that derives the count from its data.
  */
-import { errorMessage, Skeleton, useApi } from '@tai42/studio-sdk';
+import { errorMessage, Skeleton, useApi, useRegisterRefreshableRead } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -20,8 +20,9 @@ export function LazyCountCell<T>({ queryKey, queryFn, count }: LazyCountCellProp
     queryKey,
     queryFn: ({ signal }) => queryFn(api, signal),
   });
+  useRegisterRefreshableRead(query);
   if (query.isPending) return <Skeleton height={16} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <span title={errorMessage(query.error)}>—</span>;
   }
   return <>{count(query.data)}</>;

@@ -8,6 +8,7 @@ import {
   TextInput,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -99,8 +100,9 @@ export function CategoryFacet({ search }: { readonly search: MarketplaceSearch }
     queryKey: marketplaceCategoriesKey,
     queryFn: ({ signal }) => api.listMarketplaceCategories(signal),
   });
+  useRegisterRefreshableRead(categoriesQuery);
 
-  if (categoriesQuery.isError) {
+  if (categoriesQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(categoriesQuery.error)}
@@ -149,8 +151,9 @@ export function KindFacet({ search }: { readonly search: MarketplaceSearch }): R
     queryKey: marketplaceKindsKey,
     queryFn: ({ signal }) => api.listMarketplaceKinds(signal),
   });
+  useRegisterRefreshableRead(kindsQuery);
 
-  if (kindsQuery.isError) {
+  if (kindsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(kindsQuery.error)}

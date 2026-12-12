@@ -21,6 +21,7 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -44,6 +45,7 @@ export function WorkersCard(): ReactNode {
     queryFn: ({ signal }) => api.listFleetWorkers(signal),
     refetchInterval: FLEET_POLL_MS,
   });
+  useRegisterRefreshableRead(workers);
 
   const { state } = useCapabilities();
   const canReloadFleet = useCanWrite(FLEET_RELOAD_ROUTE, 'POST');
@@ -69,7 +71,7 @@ export function WorkersCard(): ReactNode {
         <Skeleton height={32} />
       </div>
     );
-  } else if (workers.isError) {
+  } else if (workers.isLoadingError) {
     body = (
       <ErrorState message={errorMessage(workers.error)} onRetry={() => void workers.refetch()} />
     );

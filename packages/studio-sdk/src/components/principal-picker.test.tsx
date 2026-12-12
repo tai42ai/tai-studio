@@ -1,19 +1,33 @@
-import { render, screen } from '@testing-library/react';
+import { render as renderBare, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { FailedRefreshBoundary } from './failed-refresh-notice';
 import { type PrincipalListQuery, PrincipalPicker } from './principal-picker';
 
+/** A read in the state `overrides` give; an error over no data is the opening read's. */
 function query(overrides: Partial<PrincipalListQuery>): PrincipalListQuery {
+  const isError = overrides.isError ?? false;
   return {
     data: undefined,
     isPending: false,
-    isError: false,
-    isSuccess: false,
+    isError,
+    isLoadingError: isError && overrides.data === undefined,
+    isRefetchError: isError && overrides.data !== undefined,
     error: null,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
+}
+
+/** Renders inside the line every picker host draws. */
+function render(ui: ReactNode) {
+  return renderBare(ui, {
+    wrapper: ({ children }) => (
+      <FailedRefreshBoundary noun="people">{children}</FailedRefreshBoundary>
+    ),
+  });
 }
 
 describe('PrincipalPicker', () => {
@@ -25,7 +39,7 @@ describe('PrincipalPicker', () => {
   });
 
   it('a failed read shows its error with Retry', async () => {
-    const refetch = vi.fn();
+    const refetch = vi.fn(() => Promise.resolve());
     render(
       <PrincipalPicker
         query={query({ isError: true, error: new Error('store down'), refetch })}
@@ -38,14 +52,24 @@ describe('PrincipalPicker', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    { when: 'at opening', data: undefined, shown: 'u-bob' },
-    {
-      when: 'on a later re-read',
-      data: [{ user_id: 'u-bob', display_name: 'Bob' }],
-      shown: 'Bob',
-    },
-  ])(
+  it("a re-read that fails keeps the list and the chosen people, said on its host's line", () => {
+    render(
+      <PrincipalPicker
+        query={query({
+          data: [{ user_id: 'u-bob', display_name: 'Bob' }],
+          isError: true,
+          error: new Error('store down'),
+        })}
+        value={['u-bob']}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('listitem')).toHaveTextContent('Bob');
+    expect(screen.getByRole('combobox', { name: 'Add a person' })).toBeEnabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh people: store down');
+  });
+
+  it.each([{ when: 'at opening', data: undefined, shown: 'u-bob' }])(
     'a read that fails $when keeps the chosen people removable, its error in place of the add control',
     async ({ data, shown }) => {
       const onChange = vi.fn();
@@ -76,7 +100,6 @@ describe('PrincipalPicker', () => {
     render(
       <PrincipalPicker
         query={query({
-          isSuccess: true,
           data: [
             { user_id: 'u-alice', display_name: 'Alice' },
             { user_id: 'u-bob', display_name: 'Bob' },
@@ -96,13 +119,7 @@ describe('PrincipalPicker', () => {
   });
 
   it('a chosen id the list does not hold shows as the id', () => {
-    render(
-      <PrincipalPicker
-        query={query({ isSuccess: true, data: [] })}
-        value={['u-gone']}
-        onChange={vi.fn()}
-      />,
-    );
+    render(<PrincipalPicker query={query({ data: [] })} value={['u-gone']} onChange={vi.fn()} />);
     expect(screen.getByRole('listitem')).toHaveTextContent('u-gone');
   });
 });

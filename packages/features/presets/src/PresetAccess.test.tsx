@@ -21,6 +21,7 @@ import {
   record,
   renderWithProviders,
   type StubApiClient,
+  unheldShareEnds,
   versions,
 } from './test-utils';
 
@@ -92,7 +93,7 @@ describe('PresetsList access', () => {
 
 describe('PresetDetail access', () => {
   it('a viewer reads the body and history with no write control', async () => {
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
     });
@@ -112,7 +113,7 @@ describe('PresetDetail access', () => {
   });
 
   it('an editor gets every control under its template path, with no status line', async () => {
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: scoped([...EDITOR_ROUTES, META_ROUTE]),
     });
@@ -130,7 +131,7 @@ describe('PresetDetail access', () => {
   });
 
   it('a presets editor without PATCH on the overlay gets no Edit details and no line', async () => {
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: scoped(EDITOR_ROUTES),
     });
@@ -142,17 +143,20 @@ describe('PresetDetail access', () => {
   });
 
   it('draws the input schema, input map and output map cards when the body sets them', async () => {
-    const { container } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      client: detailClient({
-        getPreset: vi.fn().mockResolvedValue({
-          ...detail,
-          input_schema: { type: 'object', properties: { town: { type: 'string' } } },
-          input_map: '{city: .town}',
-          output_map: { id: 'shape-result' },
+    const { container } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      {
+        client: detailClient({
+          getPreset: vi.fn().mockResolvedValue({
+            ...detail,
+            input_schema: { type: 'object', properties: { town: { type: 'string' } } },
+            input_map: '{city: .town}',
+            output_map: { id: 'shape-result' },
+          }),
         }),
-      }),
-      projection: fullProjection(),
-    });
+        projection: fullProjection(),
+      },
+    );
     expect(await screen.findByRole('heading', { name: 'Input schema' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Input map' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Output map' })).toBeInTheDocument();
@@ -162,7 +166,7 @@ describe('PresetDetail access', () => {
   });
 
   it('draws no schema or map card when the body sets none', async () => {
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: fullProjection(),
     });
@@ -192,16 +196,19 @@ describe('the stored-preset fault view', () => {
   it('deletes the row, rereads the presets and leaves the selection it named', async () => {
     const user = userEvent.setup({ delay: null });
     const deletePreset = vi.fn().mockResolvedValue({ name: 'broken', deleted: true });
-    const { navigate, queryClient } = renderWithProviders(<PresetDetail name="broken" />, {
-      client: {
-        getPreset: vi.fn().mockRejectedValue(faultError('broken')),
-        listPresetVersions: vi.fn().mockResolvedValue([]),
-        listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
-        getPresetReferees: vi.fn().mockResolvedValue({ action: 'delete', holders: [] }),
-        deletePreset,
+    const { navigate, queryClient } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="broken" />,
+      {
+        client: {
+          getPreset: vi.fn().mockRejectedValue(faultError('broken')),
+          listPresetVersions: vi.fn().mockResolvedValue([]),
+          listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
+          getPresetReferees: vi.fn().mockResolvedValue({ action: 'delete', holders: [] }),
+          deletePreset,
+        },
+        projection: fullProjection(),
       },
-      projection: fullProjection(),
-    });
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await user.click(await screen.findByRole('button', { name: "Delete preset 'broken'" }));

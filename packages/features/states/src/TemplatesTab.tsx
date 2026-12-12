@@ -20,6 +20,7 @@ import { AttachTemplateDialog } from './AttachTemplateDialog';
 import { EditDeclarationsDialog } from './EditDeclarationsDialog';
 import { stateAttachmentsKey, stateDetailKey, statesListKey, stateTemplatesKey } from './keys';
 import { TemplateCatalog } from './TemplateCatalog';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactNode {
   const api = useApi();
@@ -29,6 +30,7 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
     queryKey: stateTemplatesKey,
     queryFn: ({ signal }) => api.listStateTemplates(signal),
   });
+  useRegisterStatesRead(templatesQuery);
 
   const [attachOpen, setAttachOpen] = useState(false);
   const [editAttachment, setEditAttachment] = useState<StateAttachment | null>(null);
@@ -64,7 +66,8 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
       <TemplateCatalog
         templates={templates}
         loading={templatesQuery.isPending}
-        error={templatesQuery.error}
+        error={templatesQuery.isLoadingError ? templatesQuery.error : null}
+        onRetry={() => void templatesQuery.refetch()}
       />
 
       {attachOpen ? (
@@ -73,6 +76,7 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
           schema={state.effective_schema ?? {}}
           attachedTemplates={state.attachments.map((a) => a.template)}
           templates={templates}
+          templatesRead={templatesQuery}
           onClose={() => {
             setAttachOpen(false);
           }}
@@ -88,6 +92,7 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
           stateName={state.name}
           attachment={editAttachment}
           template={templates.find((t) => t.name === editAttachment.template)}
+          templatesRead={templatesQuery}
           onClose={() => {
             setEditAttachment(null);
           }}

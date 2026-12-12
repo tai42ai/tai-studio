@@ -27,6 +27,7 @@ import {
   Spinner,
   Textarea,
   useApi,
+  useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
@@ -384,34 +385,40 @@ export function McpConfigSection(): ReactNode {
     queryFn: ({ signal }) => api.getMcpEnvRefs(signal),
   });
 
+  useRegisterRefreshableRead(manifest);
+  useRegisterRefreshableRead(schema);
+  useRegisterRefreshableRead(status);
+  useRegisterRefreshableRead(extensions);
+  useRegisterRefreshableRead(envConfig);
+  useRegisterRefreshableRead(installed);
+  useRegisterRefreshableRead(envRefs);
+
   // A FAILED REFETCH NEVER TEARS THE EDITOR DOWN. The editor below holds the operator's
   // unsaved draft and the paste provenance the save-time orphan sweep reads, so replacing
   // it on a transient read failure (the reload gate answers 503 while the fleet reloads,
   // and these queries do not retry) would silently discard both. Only a read that has NO
-  // data at all walls the section; a failure over last-good data is a banner above the
-  // live editor.
-  const readError = manifest.error ?? schema.error;
-  const retryReads = (): void => {
-    void manifest.refetch();
-    void schema.refetch();
-  };
+  // data at all walls the section; a failure over last-good data is the page's line.
   if (manifest.data === undefined || schema.data === undefined) {
-    if (readError !== null)
-      return <ErrorState message={errorMessage(readError)} onRetry={retryReads} />;
+    const failed = manifest.isLoadingError ? manifest : schema.isLoadingError ? schema : null;
+    if (failed !== null) {
+      return (
+        <ErrorState
+          message={errorMessage(failed.error)}
+          onRetry={() => {
+            void manifest.refetch();
+            void schema.refetch();
+          }}
+        />
+      );
+    }
     return <Skeleton height={220} />;
   }
 
-  const extensionsError = extensions.isError ? errorMessage(extensions.error) : undefined;
+  const extensionsError = extensions.isLoadingError ? errorMessage(extensions.error) : undefined;
   const initialEntries = manifest.data.mcp;
 
   return (
     <>
-      {readError === null ? null : (
-        <ErrorState
-          message={`${errorMessage(readError)}\nThe form below shows the last configuration read successfully.`}
-          onRetry={retryReads}
-        />
-      )}
       <McpConfigEditor
         initialEntries={initialEntries}
         schema={schema.data}
@@ -419,7 +426,7 @@ export function McpConfigSection(): ReactNode {
         extensions={extensions.data ?? []}
         extensionsError={extensionsError}
         availableSecretKeys={envConfig.data?.secret_keys ?? []}
-        keyPickingAvailable={envConfig.isSuccess}
+        keyPickingAvailable={envConfig.data !== undefined}
         installedMcpRefs={buildInstalledMcpRefs(installed.data)}
         refsByTitle={buildRefsByTitle(envRefs.data, initialEntries)}
       />

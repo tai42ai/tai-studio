@@ -11,6 +11,7 @@ import {
   Field,
   SearchableSelect,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -38,7 +39,8 @@ export function SessionTargetPicker({
     queryKey: callerSessionsKey,
     queryFn: ({ signal }) => api.listSessions(signal),
   });
-  if (sessions.isError) {
+  useRegisterRefreshableRead(sessions);
+  if (sessions.isLoadingError) {
     return (
       <Field label="Session" description={SESSION_LINE} group>
         <ErrorState
@@ -50,7 +52,7 @@ export function SessionTargetPicker({
   }
   const now = Date.now();
   const open = (sessions.data?.items ?? []).filter((session) => !sessionHasEnded(session, now));
-  if (sessions.isSuccess && open.length === 0) {
+  if (sessions.data !== undefined && open.length === 0) {
     return (
       <Field label="Session" description={SESSION_LINE} error={error} group>
         <p className="tai-muted" style={{ margin: 0 }}>

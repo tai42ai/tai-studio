@@ -5,16 +5,26 @@
  *
  * The read tells the checkbox its state; flipping it PUTs the new mode and, on
  * success, invalidates the read so the control re-settles from the server's own
- * answer. A read failure and a flip failure each surface LOUDLY here rather than
- * hiding the control — a read-only session may set neither, and the refusal is
- * shown, never swallowed.
+ * answer. A read failure and a flip failure each surface LOUDLY rather than hiding the
+ * control — a read-only session may set neither, and the refusal shows under the control
+ * while the person is on this thread and on the page's line once they are not.
  */
 import type { ConversationThreadMode } from '@tai42/api-client';
-import { Card, Checkbox, errorMessage, ErrorState, Skeleton, useApi } from '@tai42/studio-sdk';
+import {
+  Card,
+  Checkbox,
+  errorMessage,
+  ErrorState,
+  Skeleton,
+  useApi,
+  useRegisterRefreshableRead,
+  WriteFailure,
+} from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode } from 'react';
 
 import { conversationThreadModeKey } from './keys';
+import { shownUnder, type WriteLineEnds } from './write-line';
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -25,9 +35,12 @@ const headerStyle: CSSProperties = {
 export function ThreadMode({
   route,
   threadId,
+  line,
 }: {
   readonly route: string;
   readonly threadId: string;
+  /** The page's write line, which outlives this thread's pane. */
+  readonly line: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -37,6 +50,7 @@ export function ThreadMode({
     queryKey,
     queryFn: ({ signal }) => api.getConversationThreadMode(route, threadId, signal),
   });
+  useRegisterRefreshableRead(mode);
 
   const mutation = useMutation({
     mutationFn: (next: ConversationThreadMode) =>
@@ -44,12 +58,21 @@ export function ThreadMode({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
     },
+    onError: (error, next) => {
+      line.failed({
+        seat: { place: { route, thread: threadId }, control: 'mode' },
+        scope: 'set thread mode',
+        about: `set thread ${threadId} to ${next === 'agent' ? 'agent' : 'manual'} replies`,
+        error,
+      });
+    },
   });
+  const failure = shownUnder(line.line, { route, thread: threadId }, 'mode') ? line.line : null;
 
   let body: ReactNode;
   if (mode.isPending) {
     body = <Skeleton height={40} />;
-  } else if (mode.isError) {
+  } else if (mode.isLoadingError) {
     body = <ErrorState message={errorMessage(mode.error)} onRetry={() => void mode.refetch()} />;
   } else {
     body = (
@@ -59,7 +82,7 @@ export function ThreadMode({
           checked={mode.data.mode === 'agent'}
           disabled={mutation.isPending}
           onCheckedChange={(next) => {
-            mutation.reset();
+            line.started();
             mutation.mutate(next ? 'agent' : 'manual');
           }}
         />
@@ -68,7 +91,7 @@ export function ThreadMode({
             ? 'The agent answers new messages in this thread.'
             : 'New messages wait for a human reply.'}
         </span>
-        {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
+        {failure !== null ? <WriteFailure error={failure.error} scope={failure.scope} /> : null}
       </div>
     );
   }

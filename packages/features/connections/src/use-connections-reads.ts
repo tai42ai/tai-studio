@@ -2,7 +2,9 @@
  * The Connections screen's reads. Each runs as its own query and reports its own
  * state: `loading`, `ready`, `refused` (the session's projection does not reach the
  * route, or the route answered 403) or `failed`. A read is not sent until the
- * capabilities are ready, and a refused route is never sent.
+ * capabilities are ready, and a refused route is never sent. A re-read that fails over a
+ * read already landed keeps it `ready`; each read's {@link RefreshableRead} hands that
+ * failure to the line of the screen or dialog showing it.
  *
  * The marketplace reads (the installed plugins and the listings) run for a session
  * that may install alone: the uninstalled listings are an administrator's. The
@@ -16,6 +18,7 @@ import {
   installedMarketplacePluginsKey,
   isForbiddenError,
   isFullProjection,
+  type RefreshableRead,
   useApi,
   useCanWrite,
   useCapabilities,
@@ -48,16 +51,19 @@ function useRouteReach(path: string): Reach {
 interface QueryLike<T> {
   readonly isPending: boolean;
   readonly isError: boolean;
+  /** The read failed with nothing landed to show. */
+  readonly isLoadingError: boolean;
+  readonly isRefetchError: boolean;
   readonly error: unknown;
   readonly data: T | undefined;
-  readonly refetch: () => unknown;
+  readonly refetch: () => Promise<unknown>;
 }
 
 function stateOf<T>(reach: Reach, query: QueryLike<T>): ReadState<T> {
   if (reach === 'refused') return { status: 'refused' };
   if (reach === 'pending' || query.isPending) return { status: 'loading' };
-  if (query.isError) {
-    if (isForbiddenError(query.error)) return { status: 'refused' };
+  if (query.isError && isForbiddenError(query.error)) return { status: 'refused' };
+  if (query.isLoadingError) {
     return {
       status: 'failed',
       error: query.error,
@@ -67,6 +73,15 @@ function stateOf<T>(reach: Reach, query: QueryLike<T>): ReadState<T> {
     };
   }
   return { status: 'ready', data: query.data as T };
+}
+
+/** A read's failed re-read for a line to say; a refusal is a state of its own. */
+function rereadOf(query: QueryLike<unknown>): RefreshableRead {
+  return {
+    isRefetchError: query.isRefetchError && !isForbiddenError(query.error),
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 function mapped<S, T>(state: ReadState<S>, map: (data: S) => T): ReadState<T> {
@@ -105,6 +120,12 @@ export interface ConnectionsReads {
   readonly connections: ReadState<readonly ConnectionView[]>;
   /** The uninstalled listings that ship a connector; `refused` for a session that may not install. */
   readonly listings: ReadState<ReturnType<typeof connectableListings>>;
+  /** Each read's failed re-read: the services (the connectors), the connections, the listings. */
+  readonly rereads: {
+    readonly services: RefreshableRead;
+    readonly connections: RefreshableRead;
+    readonly listings: readonly RefreshableRead[];
+  };
 }
 
 /** Runs the screen's reads, each gated on the route it calls. */
@@ -141,10 +162,14 @@ export function useConnectionsReads(): ConnectionsReads {
 
   const installedState = stateOf(listingsReach, installed);
   const listingsLoading = listings.hasNextPage || listings.isFetchingNextPage;
-  const pagesState = stateOf(listingsReach, {
+  // A page after the first that fails ends the walk short of the last listing: the list is
+  // not whole, so it fails as the opening read does.
+  const pages = {
     ...listings,
     isPending: listings.isPending || (listingsLoading && !listings.isError),
-  });
+    isLoadingError: listings.isLoadingError || listings.isFetchNextPageError,
+  };
+  const pagesState = stateOf(listingsReach, pages);
   let listingsState: ConnectionsReads['listings'];
   if (installedState.status !== 'ready') listingsState = installedState;
   else
@@ -159,5 +184,10 @@ export function useConnectionsReads(): ConnectionsReads {
     connectors: mapped(stateOf(connectorsReach, connectors), (data) => data.connectors),
     connections: mapped(stateOf(connectionsReach, connections), (data) => data.items),
     listings: listingsState,
+    rereads: {
+      services: rereadOf(connectors),
+      connections: rereadOf(connections),
+      listings: [rereadOf(installed), rereadOf(pages)],
+    },
   };
 }

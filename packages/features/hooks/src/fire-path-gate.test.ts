@@ -14,9 +14,10 @@ function query(overrides: Partial<ExecutionKeyQuery>): ExecutionKeyQuery {
     data: undefined,
     isPending: false,
     isError: false,
-    isSuccess: false,
+    isLoadingError: false,
+    isRefetchError: false,
     error: null,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
 }
@@ -24,9 +25,9 @@ function query(overrides: Partial<ExecutionKeyQuery>): ExecutionKeyQuery {
 const KEYS = [{ user_id: 'svc' }] as unknown as TokensPayload;
 const QUERIES: [string, ExecutionKeyQuery][] = [
   ['pending', query({ isPending: true })],
-  ['refused', query({ isError: true, error: { status: 403 } })],
-  ['loaded', query({ isSuccess: true, data: KEYS })],
-  ['loaded empty', query({ isSuccess: true, data: [] })],
+  ['refused', query({ isError: true, isLoadingError: true, error: { status: 403 } })],
+  ['loaded', query({ data: KEYS })],
+  ['loaded empty', query({ data: [] })],
 ];
 const BINDINGS: [string, ExecutionKeyBinding][] = [
   ['pending', { mode: 'pending' }],

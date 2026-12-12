@@ -5,6 +5,7 @@
  * the way sent as the body's `way` only where the connector declares several, the
  * lines under the title, and the flow's answer handed on.
  */
+import type { RefreshableRead } from '@tai42/studio-sdk';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,12 +30,24 @@ const formAnswer = {
   ask_closed: null,
 };
 
-function open(subject: ConnectSubject, client = makeClient({}), ask: string | null = null) {
+const SERVICES_READ: RefreshableRead = {
+  isRefetchError: false,
+  error: null,
+  refetch: () => Promise.resolve(),
+};
+
+function open(
+  subject: ConnectSubject,
+  client = makeClient({}),
+  ask: string | null = null,
+  servicesRead = SERVICES_READ,
+) {
   const onConnected = vi.fn();
   const onClose = vi.fn();
   const utils = renderWithProviders(
     <ConnectDialog
       subject={subject}
+      servicesRead={servicesRead}
       ask={ask}
       settled={null}
       onConnected={onConnected}
@@ -48,6 +61,26 @@ function open(subject: ConnectSubject, client = makeClient({}), ask: string | nu
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("the services read's failed re-read", () => {
+  it("keeps the ways and says it on the dialog's line, named by the service", () => {
+    const refetch = vi.fn(() => Promise.resolve());
+    open({ mode: 'connect', connector: twoWayConnector() }, makeClient({}), null, {
+      isRefetchError: true,
+      error: new Error('services down'),
+      refetch,
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText('Could not refresh Acme Files: services down'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('radiogroup', { name: 'How do you want to connect?' }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('the chooser', () => {

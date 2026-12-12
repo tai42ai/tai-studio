@@ -57,10 +57,21 @@ describe('AgentPicker', () => {
     expect(screen.getByRole('group', { name: 'Agent' })).toBeInTheDocument();
   });
 
+  it("a failed re-read keeps the list and is said on its host's line, its Retry re-reading", async () => {
+    const query = stubQuery<AgentListing>({
+      data: listing(['alpha', 'beta']),
+      isError: true,
+      error: new Error('agents boom'),
+    });
+    renderPicker(query, 'alpha');
+    expect(screen.getByRole('combobox', { name: 'Agent' })).toHaveTextContent('alpha');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh this form: agents boom');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(query.refetch).toHaveBeenCalledOnce();
+  });
+
   it('loaded: the names as options; picking one reports it', async () => {
-    const { onValueChange } = renderPicker(
-      stubQuery({ data: listing(['alpha', 'beta']), isSuccess: true }),
-    );
+    const { onValueChange } = renderPicker(stubQuery({ data: listing(['alpha', 'beta']) }));
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Agent' }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -73,7 +84,7 @@ describe('AgentPicker', () => {
 
   it('loaded: the search box narrows the agents, ignoring case, and Enter picks', async () => {
     const { onValueChange } = renderPicker(
-      stubQuery({ data: listing(['alpha', 'beta', 'alphabet']), isSuccess: true }),
+      stubQuery({ data: listing(['alpha', 'beta', 'alphabet']) }),
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Agent' }));
@@ -87,7 +98,7 @@ describe('AgentPicker', () => {
   });
 
   it('empty: the note and the link to the Agents screen in place of the control', () => {
-    renderPicker(stubQuery({ data: listing([]), isSuccess: true }), '', REQUIRED);
+    renderPicker(stubQuery({ data: listing([]) }), '', REQUIRED);
     expect(screen.getByRole('status')).toHaveTextContent(
       'No agents are registered on this deployment.',
     );
@@ -128,7 +139,7 @@ describe('AgentPicker', () => {
   });
 
   it('unlisted: the stored value flagged "not registered", described by the warning line', () => {
-    renderPicker(stubQuery({ data: listing(['alpha']), isSuccess: true }), 'ghost');
+    renderPicker(stubQuery({ data: listing(['alpha']) }), 'ghost');
     const combobox = screen.getByRole('combobox', { name: 'Agent' });
     expect(combobox).toHaveTextContent('ghost (not registered)');
     const line = screen.getByText(/ghost is not registered\. Pick another, or saving is refused\./);
@@ -144,7 +155,7 @@ describe('AgentPicker', () => {
   });
 
   it('an empty list with an unlisted stored value: the flagged sole option and the empty line', async () => {
-    renderPicker(stubQuery({ data: listing([]), isSuccess: true }), 'ghost');
+    renderPicker(stubQuery({ data: listing([]) }), 'ghost');
     expect(screen.getByRole('status')).toHaveTextContent(
       'No agents are registered on this deployment.',
     );

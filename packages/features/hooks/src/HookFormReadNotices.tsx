@@ -1,6 +1,7 @@
 /**
- * The register form's notices for a failed side read: the form stays usable without
- * the read, so the failure is stated above the fields with what it costs. A failed
+ * The register form's notices for a failed opening side read: the form stays usable
+ * without the read, so the failure is stated above the fields with what it costs; a
+ * failed re-read keeps what was read and is said on the line above the form. A failed
  * hooks list costs overwrite detection; a failed tool-declarations read costs the
  * description search, so while the Tool picker draws its search the notice says it
  * matches tool names only.
@@ -29,13 +30,13 @@ export function HookFormReadNotices({
   });
   return (
     <>
-      {hooksQuery.isError ? (
+      {hooksQuery.isLoadingError ? (
         <p role="alert" style={noticeStyle}>
           Could not load existing hooks: {errorMessage(hooksQuery.error)}. Overwrite detection is
           unavailable; a register still replaces any existing hook with the same name.
         </p>
       ) : null}
-      {toolTagsQuery.isError ? (
+      {toolTagsQuery.isLoadingError ? (
         <p role="alert" style={noticeStyle}>
           Could not load tool descriptions: {errorMessage(toolTagsQuery.error)}.
           {searchShown ? ` ${TOOL_SEARCH_NAMES_ONLY_NOTE}` : null}

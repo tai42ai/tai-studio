@@ -10,6 +10,8 @@
  * `AuthProvider` is authenticated and `CapabilityProvider` fetches a stubbed
  * `getMe`. With no projection the context stays `loading`: the gated section stays
  * hidden (fail closed), the execution-key field is pending and the forms cannot submit.
+ *
+ * Every unit renders under the Hooks screen's line of a failed re-read, as in the shell.
  */
 import type {
   ApiClient,
@@ -23,7 +25,9 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
+  type ShareEnds,
   ThemeProvider,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
@@ -108,7 +112,7 @@ export function renderWithProviders(
                   resolvePluginPath: () => '/x',
                 }}
               >
-                {children}
+                <FailedRefreshBoundary noun="hooks">{children}</FailedRefreshBoundary>
               </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
@@ -311,3 +315,9 @@ export async function clickWhenInteractable(
   });
   await user.click(element);
 }
+
+/** A share host's page ends for a test that renders the host without its page. */
+export const unheldShareEnds: ShareEnds = {
+  opened: () => undefined,
+  failed: () => undefined,
+};

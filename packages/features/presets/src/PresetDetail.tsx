@@ -15,10 +15,15 @@ import {
   Card,
   errorMessage,
   ErrorState,
+  type ShareEnds,
+  type ShareRefusal,
+  shareRefusalLine,
   Skeleton,
   toolMetaKey,
   useApi,
   useAppNavigate,
+  useOpenDialog,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useState } from 'react';
@@ -36,8 +41,11 @@ export function PresetDetail({
   name,
   version,
   headingRef,
+  shareEnds,
 }: {
   readonly name: string;
+  /** The page's ends of a share, whose refusal outlives the share dialog. */
+  readonly shareEnds: ShareEnds;
   /** The version a deep link points at, marked in the version history. */
   readonly version?: number;
   // Focus target for the page's master/detail focus management: the parent moves
@@ -55,11 +63,20 @@ export function PresetDetail({
   // load-bearing for the record — but the Edit affordance stays disabled until it
   // lands, since a merge-patch built on unread tags would clear them.
   const metaQuery = useQuery({ queryKey: toolMetaKey, queryFn: () => api.listToolMeta() });
+  // A stored row the server cannot read fails every presets read until it is gone.
+  const faulted = query.isError ? api.storedPresetFaultFromError(query.error) : null;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && faulted === null,
+    error: query.error,
+    refetch: query.refetch,
+  });
+  useRegisterRefreshableRead(metaQuery);
   const [saveOpen, setSaveOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
+  const sharing = useOpenDialog<{ readonly kind: 'share' }>();
+  const { dialog: shareDialog } = sharing;
 
   if (query.isPending) {
     return (
@@ -71,9 +88,7 @@ export function PresetDetail({
       </Card>
     );
   }
-  if (query.isError) {
-    // A stored row the server cannot read fails every presets read until it is gone.
-    const faulted = api.storedPresetFaultFromError(query.error);
+  if (query.isLoadingError || faulted !== null) {
     return (
       <Card>
         {faulted !== null ? (
@@ -107,7 +122,8 @@ export function PresetDetail({
               setRenameOpen(true);
             }}
             onShare={() => {
-              setShareOpen(true);
+              shareEnds.opened();
+              sharing.open({ kind: 'share' });
             }}
             onDelete={() => {
               setDeleteOpen(true);
@@ -127,7 +143,7 @@ export function PresetDetail({
             overlayTags={overlay.tags}
           />
 
-          {metaQuery.isError ? (
+          {metaQuery.isLoadingError ? (
             // The display name + overlay tags come from a SECONDARY read; its failure
             // degrades those two rows to their empty state rather than walling the
             // detail, but it is stated (never a silent "no tags") and it is why Edit
@@ -155,10 +171,19 @@ export function PresetDetail({
         renameOpen={renameOpen}
         editOpen={editOpen}
         deleteOpen={deleteOpen}
-        shareOpen={shareOpen}
-        onCloseShare={() => {
-          setShareOpen(false);
-        }}
+        share={
+          shareDialog === null
+            ? null
+            : {
+                key: sharing.key,
+                onFailed: sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
+                  shareEnds.failed(shareRefusalLine(refusal, `preset ${preset.name}`));
+                }),
+                onClose: () => {
+                  sharing.close(shareDialog);
+                },
+              }
+        }
         onCloseSave={() => {
           setSaveOpen(false);
         }}

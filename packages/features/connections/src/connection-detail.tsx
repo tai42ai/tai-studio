@@ -9,6 +9,7 @@ import {
   AppLink,
   ArrowLeftIcon,
   ErrorState,
+  FailedRefreshBoundary,
   ownsRecord,
   Skeleton,
   Stack,
@@ -24,6 +25,7 @@ import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detai
 import { ConnectionSubServices, type SubServicesEnds } from './connection-sub-services';
 import { connectionKey } from './keys';
 import { carriageOf, connectorsById, serviceNameOf, wayLabelOf } from './services';
+import type { ConnectionActFailure } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 
 /** The sub-services the connector declares, by label; none until an installed service is known to carry it. */
@@ -50,7 +52,7 @@ export interface DetailLines extends SubServicesEnds {
   readonly line: ActLine | null;
   readonly onDismiss: () => void;
   /** How this record's disconnect ended. */
-  readonly disconnect: ActEnd<DisconnectResult>;
+  readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
 }
 
 function DetailBody({
@@ -99,6 +101,7 @@ function DetailBody({
           connection={connection}
           connector={connector}
           service={service}
+          servicesRead={reads.rereads.services}
           onLine={lines.connected}
           onNotConnected={lines.notConnected}
           disconnected={lines.disconnect}
@@ -122,16 +125,16 @@ export function ConnectionDetail({
     queryKey: connectionKey(connectionId),
     queryFn: ({ signal }) => api.getConnection(connectionId, signal),
   });
+  let view: ReactNode;
   if (query.isPending) {
-    return (
+    view = (
       <div className="tai-stack">
         <Skeleton height={24} width="40%" />
         <Skeleton height={120} />
       </div>
     );
-  }
-  if (query.isError) {
-    return (
+  } else if (query.isLoadingError) {
+    view = (
       <ErrorState
         message={query.error.message}
         onRetry={() => {
@@ -139,6 +142,16 @@ export function ConnectionDetail({
         }}
       />
     );
+  } else {
+    view = <DetailBody connection={query.data} reads={reads} lines={lines} />;
   }
-  return <DetailBody connection={query.data} reads={reads} lines={lines} />;
+  // The detail is a view of the Connections screen: its line is the screen's.
+  return (
+    <FailedRefreshBoundary
+      noun="connections"
+      reads={[query, reads.rereads.services, reads.rereads.connections]}
+    >
+      {view}
+    </FailedRefreshBoundary>
+  );
 }

@@ -15,7 +15,8 @@
 // assertion depends on typing cadence.
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { deferred, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -204,6 +205,36 @@ describe(
   },
   SUBMIT_FLOW_TIMEOUT_MS,
 );
+
+describe('AddScheduleDialog — a failed re-read', () => {
+  it("keeps the typed name and says it on the form's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    let down = false;
+    const client = makeClient({
+      listToolTags: vi.fn(() =>
+        down
+          ? Promise.reject(new ApiError('tags down', 502))
+          : Promise.resolve(schedulableTags('run_report')),
+      ),
+    });
+    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: 'Tool' })).toBeEnabled();
+    });
+    await user.type(within(dialog).getByLabelText('Name'), 'nightly');
+    down = true;
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await within(dialog).findByText(/^Could not refresh this form: tags down/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('nightly');
+    focusManager.setFocused(undefined);
+  });
+});
 
 describe('AddScheduleDialog — kwargs validation', () => {
   it('blocks malformed JSON kwargs with a message and never calls addSchedule', async () => {

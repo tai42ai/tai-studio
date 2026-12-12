@@ -68,6 +68,7 @@ function renderDialog({
     <RouteFormDialog
       initial={boundTo === undefined ? undefined : makeRoute({ runs_as: boundTo })}
       onClose={onClose}
+      onFailed={vi.fn()}
     />,
     {
       client: {

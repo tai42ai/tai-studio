@@ -30,6 +30,7 @@ import {
   Skeleton,
   useApi,
   useCanWrite,
+  useRegisterRefreshableRead,
   useViewMode,
   ViewToggle,
   WriteFailure,
@@ -134,6 +135,8 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
     queryKey: marketplaceAdvisoriesKey,
     queryFn: ({ signal }) => api.getMarketplaceAdvisories(signal),
   });
+  useRegisterRefreshableRead(installedQuery);
+  useRegisterRefreshableRead(advisoriesQuery);
   const upgradeAllMutation = useMutation({
     mutationFn: () => api.upgradeAllMarketplacePlugins(),
     onSuccess: () => {
@@ -153,7 +156,7 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
       </div>
     );
   }
-  if (installedQuery.isError) {
+  if (installedQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(installedQuery.error)}
@@ -187,7 +190,7 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
 
   return (
     <div className="tai-stack">
-      {advisoriesQuery.isError ? (
+      {advisoriesQuery.isLoadingError ? (
         <ErrorState
           message={errorMessage(advisoriesQuery.error)}
           onRetry={() => void advisoriesQuery.refetch()}

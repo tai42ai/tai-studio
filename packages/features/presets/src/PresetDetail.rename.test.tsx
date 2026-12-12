@@ -20,6 +20,7 @@ import {
   fullProjection,
   renderWithProviders,
   type StubApiClient,
+  unheldShareEnds,
   versions,
 } from './test-utils';
 
@@ -34,7 +35,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       renamePreset: vi.fn().mockRejectedValue(new Error(serverMessage)),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -58,7 +59,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -90,7 +91,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -116,7 +117,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -157,10 +158,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees,
       renamePreset,
     };
-    const { queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    const { queryClient } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
     const remove = vi.spyOn(queryClient, 'removeQueries');
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
@@ -186,10 +190,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset,
     };
-    const { navigate, queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    const { navigate, queryClient } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
@@ -215,7 +222,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockRejectedValue(new Error('referees door 503')),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -246,7 +253,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees,
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client,
       // The rename write is admitted; the referees read is not.
       projection: fullProjection({
@@ -281,7 +288,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset: vi.fn().mockRejectedValue(refusal),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -312,7 +319,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       deletePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -337,10 +344,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       deletePreset,
     };
-    const { navigate, queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { navigate, queryClient } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const remove = vi.spyOn(queryClient, 'removeQueries');
 

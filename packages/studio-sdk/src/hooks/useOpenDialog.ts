@@ -5,8 +5,8 @@ export interface ActFailure<F> {
   readonly onFailed: (failure: F) => void;
 }
 
-/** Told how an act ended: it went through with `result`, or it was refused with `error`. */
-export interface ActEnd<R> extends ActFailure<unknown> {
+/** Told how an act ended: it went through with `result`, or it was refused, `failure` saying how. */
+export interface ActEnd<R, F = unknown> extends ActFailure<F> {
   readonly onDone: (result: R) => void;
 }
 
@@ -16,7 +16,8 @@ export interface ActEnd<R> extends ActFailure<unknown> {
  * open dialog mounts a new one; a close names the dialog it closes, so an act that ends
  * after its dialog left leaves the dialog opened since open. A failure of an act a
  * dialog started has one seat at a time: the dialog while it is still the one open, the
- * view's once it is not — closed, replaced, or left with its view.
+ * view's once it is not — closed, replaced, or left with its view. The view's `onFailed`
+ * needs a seat that outlives the component rendering the dialog: the screen's.
  */
 export function useOpenDialog<D extends object>(): {
   readonly dialog: D | null;
@@ -31,7 +32,7 @@ export function useOpenDialog<D extends object>(): {
     onFailed: (failure: F) => void,
   ) => (failure: F) => void;
   /** The view's `end` of an act `dialog` started, its failure held back as {@link failureOfDialogAct} holds it. */
-  readonly endOfDialogAct: <R>(dialog: D, end: ActEnd<R>) => ActEnd<R>;
+  readonly endOfDialogAct: <R, F = unknown>(dialog: D, end: ActEnd<R, F>) => ActEnd<R, F>;
 } {
   const [opened, setOpened] = useState<{ readonly key: number; readonly dialog: D } | null>(null);
   const openNow = useRef<D | null>(null);
@@ -61,7 +62,7 @@ export function useOpenDialog<D extends object>(): {
     [],
   );
   const endOfDialogAct = useCallback(
-    <R>(which: D, end: ActEnd<R>): ActEnd<R> => ({
+    <R, F>(which: D, end: ActEnd<R, F>): ActEnd<R, F> => ({
       onDone: end.onDone,
       onFailed: failureOfDialogAct(which, end.onFailed),
     }),

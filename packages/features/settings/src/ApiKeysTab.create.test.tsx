@@ -3,7 +3,9 @@
 // without its inter-key delay, and correctness stays gated by real assertions and
 // awaited signals.
 import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -434,6 +436,41 @@ describe('ApiKeysTab — create key', () => {
         expect.objectContaining({ user_id: 'bob', owner_user_id: 'svc-1' }),
       );
     });
+  });
+
+  it("keeps the principals and the roles over a failed re-read, said on the create dialog's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    let down = false;
+    renderTab(<ApiKeysTab publicId="public" />, {
+      client: baseStub({
+        listPrincipals: vi.fn(() =>
+          down
+            ? Promise.reject(new ApiError('principals down', 502))
+            : Promise.resolve([servicePrincipal({ user_id: 'svc-1', display_name: 'Bot' })]),
+        ),
+        listRoles: vi.fn(() =>
+          down
+            ? Promise.reject(new ApiError('roles down', 502))
+            : Promise.resolve([role('editor')]),
+        ),
+      }),
+    });
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Create API key' });
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Principal' }));
+    await user.click(await screen.findByRole('option', { name: 'Create a service principal…' }));
+    await user.type(within(dialog).getByLabelText('Display name'), 'New Bot');
+    down = true;
+    refocusWindow();
+    const line = await within(dialog).findByText(/^Could not refresh create API key: /);
+    await waitFor(() => {
+      expect(line).toHaveTextContent('principals down');
+    });
+    expect(line).toHaveTextContent('roles down');
+    expect(within(dialog).getByLabelText('Display name')).toHaveValue('New Bot');
+    expect(within(dialog).getByRole('combobox', { name: 'Role' })).toBeEnabled();
+    focusManager.setFocused(undefined);
   });
 
   it('creates a service principal inline, selects it, and mints the key owned by it', async () => {

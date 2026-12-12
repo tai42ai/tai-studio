@@ -1,20 +1,24 @@
 /**
  * A stored file's ownership on its detail: its row from the caller's stored files
  * (owner, sharing, enabled), whether the caller owns it, and its owner's "Share…"
- * with the share dialog it opens.
+ * with the share dialog it opens, whose refusal goes to the page's `ends` once it is gone.
  */
 import type { StoredFileRow } from '@tai42/api-client';
 import {
   Button,
   ownsRecord,
   RecordShareDialog,
+  type ShareEnds,
+  type ShareRefusal,
+  shareRefusalLine,
   storedFilesKey,
   storedFilesQuery,
   useApi,
   useCapabilities,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 /**
  * The stored file's ownership: none on a door that holds no stored files; unknown while
@@ -42,9 +46,11 @@ export function useStoredFileOwnership(id: string, onStorageDoor: boolean): Stor
 
 function StoredFileShareDialog({
   row,
+  onFailed,
   onClose,
 }: {
   readonly row: StoredFileRow;
+  readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
@@ -54,28 +60,41 @@ function StoredFileShareDialog({
       name={row.id}
       sharedWith={row.shared_with}
       onLanded={() => queryClient.invalidateQueries({ queryKey: storedFilesKey })}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
 }
 
-export function StoredFileShareAction({ row }: { readonly row: StoredFileRow }): ReactNode {
-  const [open, setOpen] = useState(false);
+export function StoredFileShareAction({
+  row,
+  ends,
+}: {
+  readonly row: StoredFileRow;
+  readonly ends: ShareEnds;
+}): ReactNode {
+  const dialogs = useOpenDialog<{ readonly kind: 'share' }>();
+  const { dialog } = dialogs;
   return (
     <>
       <Button
         aria-label={`Share ${row.id}`}
         onClick={() => {
-          setOpen(true);
+          ends.opened();
+          dialogs.open({ kind: 'share' });
         }}
       >
         Share…
       </Button>
-      {open ? (
+      {dialog !== null ? (
         <StoredFileShareDialog
+          key={dialogs.key}
           row={row}
+          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
+            ends.failed(shareRefusalLine(refusal, `file ${row.id}`));
+          })}
           onClose={() => {
-            setOpen(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

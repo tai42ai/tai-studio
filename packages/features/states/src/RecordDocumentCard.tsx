@@ -64,7 +64,7 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
 
           {recordQuery.isPending || detailQuery.isPending ? (
             <Skeleton height={160} />
-          ) : recordQuery.isError ? (
+          ) : recordQuery.isLoadingError ? (
             <ErrorState
               message={errorMessage(recordQuery.error)}
               onRetry={() => void recordQuery.refetch()}

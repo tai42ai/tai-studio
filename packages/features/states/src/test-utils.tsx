@@ -8,12 +8,15 @@
  *
  * A `projection` seeds the capability context to `ready` (a session key is set and
  * `getMe` answers it); with none `getMe` never settles, so the context stays `loading`.
+ *
+ * Every unit renders under the States screen's line of a failed re-read, as in the shell.
  */
 import type { ApiClient, KindStatus, MeProjection } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   SystemKindsProvider,
   ThemeProvider,
@@ -94,7 +97,7 @@ export function renderWithProviders(
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {ui}
+                  <FailedRefreshBoundary noun="states">{ui}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>

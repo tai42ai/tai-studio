@@ -13,6 +13,7 @@ import {
   hook,
   renderWithProviders,
   triggerLink,
+  unheldShareEnds,
 } from './test-utils';
 import { TriggerLinksList } from './TriggerLinksList';
 
@@ -27,7 +28,7 @@ const hookListing = (...items: ReturnType<typeof hook>[]) =>
 
 describe('HooksList — ownership', () => {
   it("badges visibility and Disabled, and offers the owner's acts on their hook alone", async () => {
-    renderWithProviders(<HooksList topic="" />, {
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
       client: {
         listHooks: hookListing(
           hook({ name: 'mine' }),
@@ -52,7 +53,7 @@ describe('HooksList — ownership', () => {
     const user = userEvent.setup();
     const shareRecord = vi.fn().mockResolvedValue({});
     const listHooks = hookListing(hook({ name: 'mine' }));
-    renderWithProviders(<HooksList topic="" />, {
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
       client: { listHooks, shareRecord, listPrincipals: vi.fn().mockResolvedValue([]) },
       projection: accountSessionProjection(),
     });
@@ -72,7 +73,7 @@ describe('HooksList — ownership', () => {
 
 describe('TriggerLinksList — ownership', () => {
   it("offers Share… and Revoke on the caller's link and none on another person's", async () => {
-    renderWithProviders(<TriggerLinksList />, {
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
       client: {
         listTriggerLinks: vi.fn().mockResolvedValue({
           items: [
@@ -101,7 +102,7 @@ describe('TriggerLinksList — ownership', () => {
   it('shares a trigger link with everyone through its share door', async () => {
     const user = userEvent.setup();
     const shareRecord = vi.fn().mockResolvedValue({});
-    renderWithProviders(<TriggerLinksList />, {
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
       client: {
         listTriggerLinks: vi
           .fn()

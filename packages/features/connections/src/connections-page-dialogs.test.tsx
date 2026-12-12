@@ -53,7 +53,7 @@ async function confirmListDisconnect(): Promise<void> {
 }
 
 describe('a dialog left with its view', () => {
-  it("whose Disconnect the server refuses while a detail is open shows the refusal under the list's header on return, and no dialog", async () => {
+  it('whose Disconnect the server refuses while a detail is open shows the refusal on that detail, gone on return to the list, and no dialog', async () => {
     const refused = deferred<unknown>();
     const { visit } = renderRoutedPage(
       twoRecords({ disconnect: vi.fn().mockReturnValue(refused.promise) }),
@@ -65,14 +65,17 @@ describe('a dialog left with its view', () => {
       refused.reject(new Error('disconnect refused'));
       await refused.promise.catch(() => undefined);
     });
-    visit({});
-    const failure = await screen.findByText(/disconnect refused/);
-    expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
-    expect(follows(failure, part('Services'))).toBe(true);
+    expect(
+      await screen.findByText('Could not disconnect Acme Files: disconnect refused'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Other' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    visit({});
+    await screen.findByRole('region', { name: 'Your connections' });
+    expect(screen.queryByText(/disconnect refused/)).not.toBeInTheDocument();
   });
 
-  it('whose Disconnect goes through while a detail is open leaves its line on the list, and no dialog', async () => {
+  it('whose Disconnect goes through while a detail is open leaves its line on that detail, and no dialog', async () => {
     const done = deferred<unknown>();
     const { visit } = renderRoutedPage(
       twoRecords({ disconnect: vi.fn().mockReturnValue(done.promise) }),
@@ -88,12 +91,12 @@ describe('a dialog left with its view', () => {
       });
       await done.promise;
     });
-    visit({});
     expect(await screen.findByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Other' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it("whose detail's Disconnect the server refuses while the list is open shows the refusal on that detail on return, and no dialog", async () => {
+  it("whose detail's Disconnect the server refuses while the list is open shows the refusal under the list's header, gone on return to that detail, and no dialog", async () => {
     const refused = deferred<unknown>();
     const { visit } = renderRoutedPage(
       twoRecords({ disconnect: vi.fn().mockReturnValue(refused.promise) }),
@@ -109,10 +112,13 @@ describe('a dialog left with its view', () => {
       refused.reject(new Error('disconnect refused'));
       await refused.promise.catch(() => undefined);
     });
+    const failure = await screen.findByText('Could not disconnect Acme Files: disconnect refused');
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
+    expect(follows(failure, part('Services'))).toBe(true);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     visit({ connection: 'conn-1' });
     await screen.findByRole('heading', { name: 'Acme Files' });
-    expect(await screen.findByText(/disconnect refused/)).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/disconnect refused/)).not.toBeInTheDocument();
   });
 });
 

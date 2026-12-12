@@ -19,6 +19,7 @@ import {
   THead,
   TR,
   useAppNavigate,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -49,19 +50,6 @@ function LoadedRuns({
   const { query, items } = runs;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      {query.isError && !query.isFetchNextPageError ? (
-        // A background refetch failed while pages are retained (a Load-more failure
-        // gets its own retry in RunsPagination, so it is excluded here).
-        <div
-          role="alert"
-          style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}
-        >
-          <span style={{ color: 'var(--tai-color-err-text)' }}>
-            Could not refresh runs: {errorMessage(query.error)}
-          </span>
-          <Button onClick={() => void query.refetch()}>Retry</Button>
-        </div>
-      ) : null}
       {items.length === 0 ? (
         // Every read carries a window, the default one included, so an empty page is
         // always a filtered one.
@@ -109,7 +97,8 @@ function RunsResult({
   const { query } = runs;
   if (query.isPending) return <LoadingRows />;
   if (query.isLoadingError) {
-    // Only the INITIAL-load failure (no pages retained) blanks the table.
+    // Only the INITIAL-load failure (no pages retained) blanks the table; a failed
+    // re-read is the page's line and a failed Load-more RunsPagination's retry.
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   return <LoadedRuns runs={runs} onOpen={onOpen} />;
@@ -120,6 +109,7 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
   const runs = useRunsListing(search);
   const { query, filter } = runs;
   const { failureText, exportCsv } = useRunsExport(filter);
+  useRegisterRefreshableRead(query);
 
   const openTrace = (traceId: string): void => {
     navigate('observability', mergeSearch(search, { trace: traceId }));

@@ -4,6 +4,8 @@
  * the 403 capability boundary a scoped session hits.
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -29,6 +31,22 @@ const failedRecord = makeMessage({
 });
 
 describe('FailedMessages', () => {
+  it("keeps the failed deliveries over a failed re-read, said on the screen's line", async () => {
+    renderView(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ items: [failedRecord], total: 1 })
+        .mockRejectedValue(new ApiError('listing down', 502)),
+    );
+    expect(await screen.findByText('support')).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: listing down'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('support')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
   it('shows a skeleton while the listing loads', () => {
     renderView(vi.fn().mockReturnValue(new Promise(() => undefined)));
     expect(document.querySelector('.tai-skeleton')).not.toBeNull();

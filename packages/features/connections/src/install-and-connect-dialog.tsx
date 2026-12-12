@@ -29,6 +29,7 @@ import { InstallStep } from './install-step';
 import type { OAuthNotice } from './oauth';
 import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
+import type { ConnectionActFailure } from './use-connection-acts';
 
 export const WHO_LABEL = 'Who uses it';
 export const ONLY_ME = 'Only me';
@@ -116,7 +117,7 @@ export function InstallAndConnectDialog({
   /** The flow's answer, once the connection is made (and shared, where "Everyone" was chosen). */
   readonly onConnected: (answer: FlowAnswer) => void;
   /** The share's refusal; this dialog shows it itself while it is open. */
-  readonly onShareFailed: (error: unknown) => void;
+  readonly onShareFailed: (failure: ConnectionActFailure) => void;
   /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
   readonly onNotConnected: (notice: OAuthNotice) => void;
   /** The install's refusal; this dialog shows it itself while it is open. */
@@ -185,6 +186,7 @@ export function InstallAndConnectDialog({
   return (
     <Dialog
       title={`Install and connect ${listingName(listing)}`}
+      refreshNoun={listingName(listing)}
       open
       onOpenChange={(open) => {
         if (!open) onClose();

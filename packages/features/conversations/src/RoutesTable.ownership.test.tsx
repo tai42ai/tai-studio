@@ -14,15 +14,21 @@ import {
   fullProjection,
   makeRoute,
   makeSession,
+  PageWriteEnds,
   renderWithProviders,
   type StubApiClient,
 } from './test-utils';
 
 function renderRoutes(client: StubApiClient) {
-  return renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
-    client,
-    projection: fullProjection(),
-  });
+  return renderWithProviders(
+    <PageWriteEnds>
+      {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+    </PageWriteEnds>,
+    {
+      client,
+      projection: fullProjection(),
+    },
+  );
 }
 
 const listing = (...items: ReturnType<typeof makeRoute>[]) =>

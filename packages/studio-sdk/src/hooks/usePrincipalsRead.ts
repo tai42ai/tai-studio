@@ -2,7 +2,8 @@
  * `usePrincipalsRead` — the deployment's principals (`GET /api/auth/principals`, an
  * administrator's read), fetched once per mount as a plain fetch state, so an SDK
  * surface reads them without a query context. A refusal is a state the reader shows
- * (a non-administrator's `403` among them); `refetch` reads again.
+ * (a non-administrator's `403` among them); `refetch` reads again from the pending state, so
+ * the read has no re-read that fails over a list still shown.
  */
 import { useCallback, useEffect, useState } from 'react';
 
@@ -37,13 +38,15 @@ export function usePrincipalsRead(): PrincipalListQuery {
 
   const refetch = useCallback(() => {
     setAttempt((n) => n + 1);
+    return Promise.resolve();
   }, []);
 
   return {
     data: state.status === 'ready' ? state.data : undefined,
     isPending: state.status === 'pending',
     isError: state.status === 'failed',
-    isSuccess: state.status === 'ready',
+    isLoadingError: state.status === 'failed',
+    isRefetchError: false,
     error: state.status === 'failed' ? state.error : null,
     refetch,
   };

@@ -20,6 +20,7 @@ import {
   THead,
   TR,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -41,6 +42,7 @@ export function KindsCard(): ReactNode {
     queryKey: systemKindsKey,
     queryFn: ({ signal }) => api.getSystemKinds(signal),
   });
+  useRegisterRefreshableRead(kinds);
 
   let body: ReactNode;
   if (kinds.isPending) {
@@ -51,7 +53,7 @@ export function KindsCard(): ReactNode {
         <Skeleton height={32} />
       </div>
     );
-  } else if (kinds.isError) {
+  } else if (kinds.isLoadingError) {
     body = <ErrorState message={errorMessage(kinds.error)} onRetry={() => void kinds.refetch()} />;
   } else if (kinds.data.length === 0) {
     body = (

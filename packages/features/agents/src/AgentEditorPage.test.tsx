@@ -10,6 +10,7 @@ import {
   ApiConflictError,
   ApiError,
 } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow, settleReads } from '@tai42/test-support';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -77,7 +78,7 @@ async function pickOption(label: string, option: string, scope: HTMLElement = do
 const asOwner = { projection: fullProjection() };
 
 /** The block above the editor that says a failed re-read. */
-const REFRESH_NOTICE = /^Could not refresh; this screen shows its last read\./;
+const REFRESH_NOTICE = /^Could not refresh writer: /;
 
 describe('the new agent editor', () => {
   it('draws the sections in order behind the section nav, Kind settings absent for an empty schema', async () => {
@@ -674,6 +675,27 @@ describe('the editor of an existing agent', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Share writer' })).toBeNull();
     });
+  });
+
+  it("a share cancelled then refused shows the refusal under the page's header", async () => {
+    const refused = deferred<never>();
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ shareRecord: vi.fn(() => refused.promise) }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    expect(await screen.findByTestId('agent-sharing')).toHaveTextContent('Private');
+    await user.click(screen.getByRole('button', { name: 'Share…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Share writer' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Share writer' })).toBeNull();
+
+    refused.reject(new ApiError('sharing is off', 403));
+    expect(
+      await screen.findByText('Could not share agent writer: sharing is off'),
+    ).toBeInTheDocument();
   });
 
   it("delete: the confirm shows the server's refusal with open sessions", async () => {

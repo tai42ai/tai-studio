@@ -1,10 +1,10 @@
 /**
  * The route rows' session targets: the caller's sessions, read only while a route the
  * caller owns targets a session, each such row's target read against them, and the
- * read's failure.
+ * opening read's failure; a failed re-read keeps the targets and is the screen's line's.
  */
 import type { ConversationRouteView } from '@tai42/api-client';
-import { useApi } from '@tai42/studio-sdk';
+import { useApi, useRegisterRefreshableRead } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 
 import { callerSessionsKey } from './keys';
@@ -15,7 +15,7 @@ export type RouteSessionTarget = (route: ConversationRouteView) => SessionTarget
 
 export interface RouteSessionTargets {
   readonly targetOf: RouteSessionTarget;
-  /** The sessions read's failure and its retry; `null` while it has not failed. */
+  /** The sessions read's opening failure and its retry; `null` while it has not failed so. */
   readonly failure: { readonly error: unknown; readonly retry: () => void } | null;
 }
 
@@ -31,13 +31,14 @@ export function useRouteSessionTargets(
     queryFn: ({ signal }) => api.listSessions(signal),
     enabled: routes.some(targetsOwnSession),
   });
+  useRegisterRefreshableRead(sessions);
   const now = Date.now();
   return {
     targetOf: (route) =>
       targetsOwnSession(route) && sessions.data !== undefined
         ? sessionTargetView(route, sessions.data.items, now)
         : null,
-    failure: sessions.isError
+    failure: sessions.isLoadingError
       ? {
           error: sessions.error,
           retry: () => {

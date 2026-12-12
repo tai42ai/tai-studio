@@ -20,7 +20,8 @@ import { useQuery } from '@tanstack/react-query';
 interface ListQueryLike<T> {
   readonly data: readonly T[] | undefined;
   readonly isPending: boolean;
-  readonly isError: boolean;
+  /** The opening read failed: nothing is known. */
+  readonly isLoadingError: boolean;
   readonly error: unknown;
 }
 
@@ -28,7 +29,8 @@ interface ListQueryLike<T> {
 interface SchemaQueryLike {
   readonly data: { readonly input?: unknown; readonly output?: unknown } | undefined;
   readonly isPending: boolean;
-  readonly isError: boolean;
+  /** The opening read failed: no fields are known. */
+  readonly isLoadingError: boolean;
 }
 
 /** Assemble the `StateBindingSection` props from the resolved binding queries. */
@@ -51,12 +53,14 @@ function bindingSectionProps(args: {
       input: fieldPathsFromSchema(args.schemaQuery.data?.input),
       output: fieldPathsFromSchema(args.schemaQuery.data?.output),
       loading: toolReady && args.schemaQuery.isPending,
-      error: args.schemaQuery.isError ? "Couldn't load the tool's fields." : undefined,
+      error: args.schemaQuery.isLoadingError ? "Couldn't load the tool's fields." : undefined,
     },
     loading: args.statesQuery.isPending || args.templatesQuery.isPending,
     error:
-      args.statesQuery.isError || args.templatesQuery.isError
-        ? errorMessage(args.statesQuery.error ?? args.templatesQuery.error)
+      args.statesQuery.isLoadingError || args.templatesQuery.isLoadingError
+        ? errorMessage(
+            args.statesQuery.isLoadingError ? args.statesQuery.error : args.templatesQuery.error,
+          )
         : undefined,
   };
 }
@@ -120,5 +124,18 @@ export function useScheduleBinding(tool: string | null) {
 
   // The door-contract jq fields author templated text too, so they reuse the same
   // stored-template catalog the binding editor already resolved.
-  return { bindingProps, templatedTextTemplates: bindingProps.templatedTextTemplates };
+  return {
+    bindingProps,
+    templatedTextTemplates: bindingProps.templatedTextTemplates,
+    /** The binding's reads, for the dialog's line of a failed re-read. */
+    reads: [
+      bindingStatesQuery,
+      bindingTemplatesQuery,
+      storageQuery,
+      authoredTemplatesQuery,
+      toolSchemaQuery,
+      bindingPresetsQuery,
+      toolVersionsQuery,
+    ],
+  };
 }

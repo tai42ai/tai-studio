@@ -21,6 +21,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -99,7 +100,9 @@ export function renderWithProviders(
         <ApiProvider value={merged as ApiClient}>
           <CapabilityProvider>
             <ThemeProvider>
-              <NavigationProvider value={navigation}>{ui}</NavigationProvider>
+              <NavigationProvider value={navigation}>
+                <FailedRefreshBoundary noun="manifest">{ui}</FailedRefreshBoundary>
+              </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
         </ApiProvider>

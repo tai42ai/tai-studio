@@ -11,6 +11,8 @@
 import { ApiError, type MeProjection, type ToolTagEntry } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
 import { __resetContributions, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -120,6 +122,32 @@ describe('ToolsPage — master list', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Tools' });
     expect(heading).toBeInTheDocument();
     expect(screen.getByText('Capabilities')).toBeInTheDocument();
+  });
+
+  it("keeps the tools over a failed re-read, said on the page's one line under its header", async () => {
+    const client: StubApiClient = {
+      ...emptyTags,
+      listTools: vi
+        .fn()
+        .mockResolvedValueOnce(['echo'])
+        .mockRejectedValue(new ApiError('tools down', 502)),
+      listToolTags: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockRejectedValue(new ApiError('tags down', 502)),
+    };
+    renderWithProviders(<ToolsPage search={{}} />, { client });
+    expect(await screen.findByText('echo')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText(/^Could not refresh tools: /);
+    await waitFor(() => {
+      expect(line).toHaveTextContent('tools down; tags down');
+    });
+    const heading = screen.getByRole('heading', { level: 1, name: 'Tools' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    expect(screen.getByText('echo')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('shows the empty state when there are no tools', async () => {

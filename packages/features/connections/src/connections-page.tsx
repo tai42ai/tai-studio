@@ -15,8 +15,9 @@
  * it opens carries the notice, and the page shows nothing of it until that dialog opens
  * or is ruled out.
  *
- * The last finished act's line stands on the view it lands on until the person
- * leaves that view, dismisses it, or finishes another act; a share or unshare that
+ * The last finished act's line stands on the view the person is on when it lands, or the
+ * one the ending moves them to, until the person leaves that view, dismisses it, or
+ * finishes another act; a refusal names its act and the connection's service; a share or unshare that
  * goes through leaves none; an act the server refused leaves its failure, and a sign-in
  * that ended without a connection its notice, unless the dialog that started it is
  * still open and shows it; a sub-services change that needs the vendor's consent and got
@@ -24,20 +25,26 @@
  * the person is still on that record.
  */
 import type { DisconnectResult } from '@tai42/api-client';
-import type { ActEnd, PageProps } from '@tai42/studio-sdk';
+import {
+  type ActEnd,
+  type PageProps,
+  useAppNavigate,
+  useLandedOn,
+  useLeaveWhereStillOn,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
-import { useActLine } from './act-line';
+import type { ActLine } from './act-line';
 import { outcomeLine } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
 import type { SubServicesSaved } from './connection-sub-services';
 import { ConnectionsScreen } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
-import type { ConnectionActEnds, ViewAct } from './use-connection-acts';
+import { connectorsById, serviceNameOf } from './services';
+import type { ConnectionAct, ConnectionActEnds, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
-import { useLeaveForList } from './use-leave-for-list';
 
 export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode {
   const reads = useConnectionsReads();
@@ -45,73 +52,103 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const pageAsk = search.ask ?? null;
   const selected = search.connection;
   const detailId = selected !== undefined && selected !== '' ? selected : null;
-  const leaveConnectPage = useLeaveForList(pageConnector, { replace: true });
-  const leaveDetail = useLeaveForList(detailId, { replace: false });
-  const { line, leave: leaveLine, dismiss: dismissLine } = useActLine(detailId);
-  const connected = (at: string | null, text: string): void => {
-    leaveLine({ at, kind: 'connected', text });
-  };
-  const failedAt =
-    (at: string | null, act: ViewAct) =>
-    (error: unknown): void => {
-      leaveLine({ at, kind: 'write-failed', scope: act, error });
-    };
-  const notConnectedAt =
-    (at: string | null) =>
-    (notice: OAuthNotice): void => {
-      leaveLine({ at, kind: 'not-connected', notice });
-    };
+  const navigate = useAppNavigate();
+  const toListReplacing = useCallback(() => {
+    navigate('connections', {}, { replace: true });
+  }, [navigate]);
+  const toList = useCallback(() => {
+    navigate('connections', {});
+  }, [navigate]);
+  const leaveConnectPage = useLeaveWhereStillOn(pageConnector, toListReplacing);
+  const leaveDetail = useLeaveWhereStillOn(detailId, toList);
+  const line = useLandedOn<string | null, ActLine>(detailId);
   const lineEnded = (): void => {
-    leaveLine(null);
+    line.land(null);
   };
-  const disconnectOn = (at: string | null): ActEnd<DisconnectResult> => ({
+  const connected = (text: string): void => {
+    line.land({ kind: 'connected', text });
+  };
+  const notConnected = (notice: OAuthNotice): void => {
+    line.land({ kind: 'not-connected', notice });
+  };
+  // The act and the connection's service, as the act's own confirm names it; the id where the
+  // reads no longer list that connection.
+  const serviceOf = (id: string): string => {
+    const listed =
+      reads.connections.status === 'ready'
+        ? reads.connections.data.find((connection) => connection.connection_id === id)
+        : undefined;
+    if (listed === undefined) return id;
+    return serviceNameOf(
+      listed,
+      connectorsById(reads.connectors.status === 'ready' ? reads.connectors.data : []),
+    );
+  };
+  const failed =
+    (act: ConnectionAct) =>
+    ({ id, error }: ConnectionActFailure): void => {
+      line.land({ kind: 'write-failed', scope: act, about: `${act} ${serviceOf(id)}`, error });
+    };
+  const disconnectOn = (at: string | null): ActEnd<DisconnectResult, ConnectionActFailure> => ({
     onDone: (result) => {
-      leaveLine(
-        result.upstream_revoke_outcome === 'failed'
-          ? { at: null, kind: 'vendor-grant-live' }
-          : null,
-      );
-      leaveDetail(at);
+      const left = leaveDetail(at);
+      const said: ActLine | null =
+        result.upstream_revoke_outcome === 'failed' ? { kind: 'vendor-grant-live' } : null;
+      if (left && said !== null) line.landOn(null, said);
+      else line.land(said);
     },
-    onFailed: failedAt(at, 'disconnect'),
+    onFailed: failed('disconnect'),
   });
-  const subServicesOn = (at: string): ActEnd<SubServicesSaved> => ({
+  const subServicesOn = (id: string): ActEnd<SubServicesSaved> => ({
     onDone: (result) => {
-      leaveLine(
+      line.land(
         result.consent_required && result.authorize_url === null
-          ? { at, kind: 'consent-required' }
+          ? { kind: 'consent-required' }
           : null,
       );
     },
-    onFailed: failedAt(at, 'sub-services'),
+    onFailed: (error) => {
+      line.land({
+        kind: 'write-failed',
+        scope: 'sub-services',
+        about: `save the sub-services of ${serviceOf(id)}`,
+        error,
+      });
+    },
   });
   const listEnds: ConnectionActEnds = {
-    share: { onDone: lineEnded, onFailed: failedAt(null, 'share') },
-    unshare: { onDone: lineEnded, onFailed: failedAt(null, 'unshare') },
+    share: { onDone: lineEnded, onFailed: failed('share') },
+    unshare: { onDone: lineEnded, onFailed: failed('unshare') },
     disconnect: disconnectOn(null),
-    signIn: { onFailed: notConnectedAt(null) },
-    install: { onFailed: failedAt(null, 'install') },
+    signIn: { onFailed: notConnected },
+    install: {
+      onFailed: (error) => {
+        line.land({ kind: 'write-failed', scope: 'install', error });
+      },
+    },
   };
 
   // The view the sign-in returned to, read once as the redirect resume reads its result.
-  const [returnedTo] = useState(() => ({ detailId, connector: pageConnector, ask: pageAsk }));
+  const [returnedTo] = useState(() => ({ connector: pageConnector, ask: pageAsk }));
   const resumed = useFinishFlow(
     (answer) => {
-      connected(returnedTo.detailId, outcomeLine(answer, returnedTo.ask !== null));
+      connected(outcomeLine(answer, returnedTo.ask !== null));
       leaveConnectPage(returnedTo.connector);
     },
-    (error) => {
-      failedAt(returnedTo.detailId, 'share')(error);
+    (failure) => {
+      failed('share')(failure);
       leaveConnectPage(returnedTo.connector);
     },
   );
   const resume = useOAuthRedirectResume({
     onSuccess: resumed.finish,
-    onFailure: notConnectedAt(returnedTo.detailId),
+    onFailure: notConnected,
   });
   // The connect page's dialog carries the notice of the sign-in that returned to it.
   const carried =
-    pageConnector === returnedTo.connector && line?.kind === 'not-connected' ? line.notice : null;
+    pageConnector === returnedTo.connector && line.on?.kind === 'not-connected'
+      ? line.on.notice
+      : null;
 
   // One record's detail is one view: nothing of it, its dialogs among them, carries to another's.
   return detailId !== null ? (
@@ -120,13 +157,11 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       connectionId={detailId}
       reads={reads}
       lines={{
-        line,
-        onDismiss: dismissLine,
+        line: line.on,
+        onDismiss: lineEnded,
         lineEnded,
-        connected: (text) => {
-          connected(detailId, text);
-        },
-        notConnected: notConnectedAt(detailId),
+        connected,
+        notConnected,
         subServices: subServicesOn(detailId),
         disconnect: disconnectOn(detailId),
       }}
@@ -142,10 +177,10 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
         leave: leaveConnectPage,
       }}
       onConnected={(answer, ask) => {
-        connected(detailId, outcomeLine(answer, ask !== null));
+        connected(outcomeLine(answer, ask !== null));
       }}
-      line={line}
-      onDismissLine={dismissLine}
+      line={line.on}
+      onDismissLine={lineEnded}
       ends={listEnds}
     />
   );

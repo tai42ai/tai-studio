@@ -13,50 +13,39 @@
  *   shows; a transcript that reads 404 (every record pruned) names no one, so the action
  *   is not offered there — erasure stays reachable through its API door and the CLI.
  *
- * Both are guarded by a confirm with plainly truthful copy that runs its act itself, and
- * both leave the (now-forgotten) thread on success — the transcript it named no longer
- * exists — by navigating back to the route's thread list. A failure shows in its confirm
- * while that is open, and under the actions once it is not.
+ * Both are guarded by a confirm with plainly truthful copy that runs its act itself; the
+ * acts' ends are the page's (`thread-act-ends.ts`), so an act that ends after the person
+ * left this thread still lands. A failure shows in its confirm while that is open; under
+ * the actions while the person is on this thread; on the page's line once they are not.
  */
 import { apiRoutes } from '@tai42/api-client';
-import {
-  Button,
-  Card,
-  useApi,
-  useAppNavigate,
-  useCanWrite,
-  useOpenDialog,
-  WriteFailure,
-} from '@tai42/studio-sdk';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { Button, Card, useApi, useCanWrite, useOpenDialog, WriteFailure } from '@tai42/studio-sdk';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
 import { DeleteThreadDialog } from './DeleteThreadDialog';
 import { ErasePersonDialog } from './ErasePersonDialog';
+import type { ThreadActEnds, ThreadActFailure } from './thread-act-ends';
 import { transcriptQueryOptions } from './Transcript';
+import { shownUnder } from './write-line';
 
 type ActionDialog =
   { readonly kind: 'thread' } | { readonly kind: 'person'; readonly personId: string };
-
-/** A failure of an act whose confirm was no longer open when it ended. */
-interface ActionFailure {
-  readonly error: unknown;
-  readonly scope: 'delete thread' | 'erase person';
-}
 
 export function ThreadActions({
   route,
   threadId,
   q,
+  ends,
 }: {
   readonly route: string;
   readonly threadId: string;
   /** The transcript filter the pane reads with, so this read shares its cache entry. */
   readonly q: string | undefined;
+  /** The page's ends of the acts, which outlive this pane. */
+  readonly ends: ThreadActEnds;
 }): ReactNode {
   const api = useApi();
-  const navigate = useAppNavigate();
-  const queryClient = useQueryClient();
 
   const transcript = useInfiniteQuery(transcriptQueryOptions(api, route, threadId, q));
   const personId = transcript.data?.pages[0]?.person_id ?? null;
@@ -77,44 +66,23 @@ export function ThreadActions({
 
   const dialogs = useOpenDialog<ActionDialog>();
   const { dialog } = dialogs;
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const at = { route, thread: threadId };
+  const failure = shownUnder(ends.line, at, 'actions') ? ends.line : null;
 
   const open = (next: ActionDialog): void => {
-    setFailure(null);
+    ends.opened();
     dialogs.open(next);
   };
 
-  // On success the thread this pane reads is gone: leave it for the route's list,
-  // then let the invalidations refill that list without this thread.
-  const leaveToList = (): void => {
-    navigate('conversations', { route });
-  };
-
-  const threadDeleted = (which: ActionDialog): void => {
-    dialogs.close(which);
-    leaveToList();
-    void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads', route] });
-    void queryClient.invalidateQueries({
-      queryKey: ['conversations', 'transcript', route, threadId],
-    });
-    void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
-  };
-
-  const personErased = (which: ActionDialog): void => {
-    dialogs.close(which);
-    leaveToList();
-    // A person spans routes: every thread listing and transcript may have changed,
-    // so invalidate the whole thread/transcript space, not just this route's.
-    void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads'] });
-    void queryClient.invalidateQueries({ queryKey: ['conversations', 'transcript'] });
-    void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
-  };
-
-  // A failure while its confirm is open shows there; once the confirm is gone, under the
-  // actions.
-  const failureAfterClose = (which: ActionDialog, scope: ActionFailure['scope']) =>
+  // A failure while its confirm is open shows there; once the confirm is gone, it is the
+  // page's, which places it.
+  const failureAfterClose = (
+    which: ActionDialog,
+    scope: ThreadActFailure['scope'],
+    about: string,
+  ) =>
     dialogs.failureOfDialogAct(which, (error: unknown) => {
-      setFailure({ error, scope });
+      ends.failed({ at, scope, about, error });
     });
 
   // Erase-person is reachable only when the transcript names a person AND its door is
@@ -165,9 +133,10 @@ export function ThreadActions({
           route={route}
           threadId={threadId}
           onDeleted={() => {
-            threadDeleted(dialog);
+            dialogs.close(dialog);
+            ends.deleted(at);
           }}
-          onFailed={failureAfterClose(dialog, 'delete thread')}
+          onFailed={failureAfterClose(dialog, 'delete thread', `delete thread ${threadId}`)}
           onClose={() => {
             dialogs.close(dialog);
           }}
@@ -179,9 +148,10 @@ export function ThreadActions({
           key={dialogs.key}
           personId={dialog.personId}
           onErased={() => {
-            personErased(dialog);
+            dialogs.close(dialog);
+            ends.erased(at);
           }}
-          onFailed={failureAfterClose(dialog, 'erase person')}
+          onFailed={failureAfterClose(dialog, 'erase person', `erase person ${dialog.personId}`)}
           onClose={() => {
             dialogs.close(dialog);
           }}

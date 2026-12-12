@@ -1,6 +1,7 @@
 /**
  * The route delete's confirm: deleting a route drops its routing row and reclaims the
- * thread indexes it owned, so it asks first and shows a refusal in the dialog.
+ * thread indexes it owned, so it asks first and shows a refusal in the dialog; every
+ * refusal is told to `onFailed`, for the host's seat once the dialog is gone.
  */
 import { ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,9 +12,11 @@ import { conversationRoutesKey } from './keys';
 export function DeleteRouteDialog({
   routeName,
   onClose,
+  onFailed,
 }: {
   readonly routeName: string;
   readonly onClose: () => void;
+  readonly onFailed: (error: unknown) => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -22,6 +25,9 @@ export function DeleteRouteDialog({
     onSuccess: () => {
       onClose();
       void queryClient.invalidateQueries({ queryKey: conversationRoutesKey });
+    },
+    onError: (error) => {
+      onFailed(error);
     },
   });
   return (

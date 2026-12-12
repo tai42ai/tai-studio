@@ -28,6 +28,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   isFullProjection,
   PageHeader,
   type PageProps,
@@ -203,7 +204,7 @@ export const NotificationsPage: (props: PageProps<'notifications'>) => ReactNode
         <Skeleton height={160} />
       </Card>
     );
-  } else if (feed.isError) {
+  } else if (feed.isLoadingError) {
     body = (
       <Card>
         <ErrorState message={errorMessage(feed.error)} onRetry={() => void feed.refetch()} />
@@ -250,7 +251,9 @@ export const NotificationsPage: (props: PageProps<'notifications'>) => ReactNode
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Activity" title="Notifications" />
-      {body}
+      <FailedRefreshBoundary noun="notifications" reads={[feed]}>
+        {body}
+      </FailedRefreshBoundary>
     </Stack>
   );
 };

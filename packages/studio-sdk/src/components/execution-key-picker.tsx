@@ -19,6 +19,7 @@ import { type ReactNode, useId } from 'react';
 import { errorMessage, isForbiddenError } from '../errors';
 import type { ExecutionKeyBinding, OwnIdentity } from '../hooks/useCapabilities';
 import { Badge } from './badge';
+import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import { Select, type SelectOption } from './select';
@@ -32,9 +33,12 @@ export interface ExecutionKeyQuery {
   readonly data: TokensPayload | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
-  readonly isSuccess: boolean;
+  /** The opening read failed: no list is known. */
+  readonly isLoadingError: boolean;
+  /** A re-read failed over a list still known. */
+  readonly isRefetchError: boolean;
   readonly error: unknown;
-  readonly refetch: () => void;
+  readonly refetch: () => Promise<unknown>;
 }
 
 /** A string claim of a key's `policy_data`, or undefined where it holds none. */
@@ -64,7 +68,7 @@ function keyLabel(key: TokensPayload[number]): string {
 /** The keys of `principal` the read answered, one per `user_id` (what a binding names), first occurrence wins. */
 function ownKeys(query: ExecutionKeyQuery, principal: string): TokensPayload {
   const seen = new Set<string>();
-  return (query.isSuccess ? (query.data ?? []) : []).filter((key) => {
+  return (query.data ?? []).filter((key) => {
     if (keyOwner(key) !== principal || seen.has(key.user_id)) return false;
     seen.add(key.user_id);
     return true;
@@ -73,7 +77,7 @@ function ownKeys(query: ExecutionKeyQuery, principal: string): TokensPayload {
 
 /** Resolved, and holding no key of `principal`. */
 function holdsNoOwnKey(query: ExecutionKeyQuery, principal: string): boolean {
-  return query.isSuccess && ownKeys(query, principal).length === 0;
+  return query.data !== undefined && ownKeys(query, principal).length === 0;
 }
 
 /**
@@ -91,9 +95,9 @@ export function canHoldExecutionKey(
   if (binding.mode === 'unchecked') return true;
   if (binding.mode === 'pending') return false;
   return (
-    (query.isSuccess || isForbiddenError(query.error)) &&
+    (query.data !== undefined || isForbiddenError(query.error)) &&
     (value !== '' ||
-      (query.isSuccess && !holdsNoOwnKey(query, binding.own.principal)) ||
+      (query.data !== undefined && !holdsNoOwnKey(query, binding.own.principal)) ||
       binding.own.kind === 'key')
   );
 }
@@ -217,12 +221,12 @@ function checkedNote(query: ExecutionKeyQuery, own: OwnIdentity): string | undef
 function checkedView(query: ExecutionKeyQuery, own: OwnIdentity, value: string): CheckedView {
   const forbidden = isForbiddenError(query.error);
   const listed = ownKeys(query, own.principal);
-  const answered = query.isSuccess || forbidden;
+  const answered = query.data !== undefined || forbidden;
   const ownOffered =
     own.kind === 'key' && answered && !listed.some((key) => key.user_id === own.userId);
   const stored = value !== '' && !(ownOffered && value === own.userId) ? value : null;
   const unlisted =
-    query.isSuccess && stored !== null && !listed.some((key) => key.user_id === stored);
+    query.data !== undefined && stored !== null && !listed.some((key) => key.user_id === stored);
   const options = checkedOptions(
     stored,
     unlisted,
@@ -231,8 +235,7 @@ function checkedView(query: ExecutionKeyQuery, own: OwnIdentity, value: string):
     listed,
   );
   const selectRenders =
-    (query.isPending && !query.isError) ||
-    canHoldExecutionKey(query, { mode: 'checked', own }, value);
+    query.isPending || canHoldExecutionKey(query, { mode: 'checked', own }, value);
   return { options, selectRenders, note: checkedNote(query, own), unlisted, ownOffered };
 }
 
@@ -301,16 +304,17 @@ export function ExecutionKeyPicker({
   const description = runsAsDescription(recordKind);
   const hintId = useId();
   const noteId = useId();
+  const forbidden = isForbiddenError(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: binding.mode === 'checked' && query.isRefetchError && !forbidden,
+    error: query.error,
+    refetch: query.refetch,
+  });
   if (binding.mode === 'unchecked') return null;
-  if (binding.mode === 'checked' && query.isError && !isForbiddenError(query.error)) {
+  if (binding.mode === 'checked' && query.isLoadingError && !forbidden) {
     return (
       <Field label={RUNS_AS_LABEL} description={description} error={error} group>
-        <ErrorState
-          message={errorMessage(query.error)}
-          onRetry={() => {
-            query.refetch();
-          }}
-        />
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       </Field>
     );
   }

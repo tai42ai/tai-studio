@@ -32,6 +32,7 @@ import {
   ErrorState,
   Spinner,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -177,9 +178,12 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
   const [createOpen, setCreateOpen] = useState(false);
   const [versionsRole, setVersionsRole] = useState<RoleBody | null>(null);
   const [deleteName, setDeleteName] = useState<string | null>(null);
+  useRegisterRefreshableRead(rolesQuery);
+  useRegisterRefreshableRead(routesQuery);
 
-  if (rolesQuery.isError || routesQuery.isError) {
-    const error = rolesQuery.error ?? routesQuery.error;
+  // A failed re-read keeps the tab, its open dialogs and their drafts; the screen's line says it.
+  if (rolesQuery.isLoadingError || routesQuery.isLoadingError) {
+    const error = rolesQuery.isLoadingError ? rolesQuery.error : routesQuery.error;
     return (
       <ErrorState
         message={errorMessage(error)}

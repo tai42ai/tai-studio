@@ -69,6 +69,7 @@ export function RenamePresetDialog({
   return (
     <Dialog
       title={`Rename preset — ${name}`}
+      refreshReads={[preview.read]}
       description="A preset's name is its live tool name, so renaming rebinds the tool."
       open
       onOpenChange={(next) => {

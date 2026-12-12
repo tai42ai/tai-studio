@@ -137,7 +137,7 @@ export function TeamThingsDialog({ subject, onClose }: TeamThingsDialogProps): R
   let body: ReactNode;
   if (view.isPending) {
     body = <Skeleton height={160} />;
-  } else if (view.isError) {
+  } else if (view.isLoadingError) {
     body = <ErrorState message={errorMessage(view.error)} onRetry={() => void view.refetch()} />;
   } else {
     const rows = view.data.pages.flatMap((page) => page.items);
@@ -160,6 +160,7 @@ export function TeamThingsDialog({ subject, onClose }: TeamThingsDialogProps): R
     <Dialog
       title={`Team things of ${subject.name}`}
       description={teamThingsLine(subject)}
+      refreshReads={[view]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();
@@ -174,6 +175,9 @@ export function TeamThingsDialog({ subject, onClose }: TeamThingsDialogProps): R
         >
           Show more
         </Button>
+      ) : null}
+      {view.isFetchNextPageError ? (
+        <ErrorState message={errorMessage(view.error)} onRetry={() => void view.fetchNextPage()} />
       ) : null}
       {act.error === null ? null : <WriteFailure error={act.error} scope="Team things" />}
       <div className="tai-dialog-actions">

@@ -23,6 +23,7 @@ import {
   toolTagsKey,
   useApi,
   useExecutionKeyBinding,
+  useRegisterRefreshableRead,
   useToolDisplayNames,
 } from '@tai42/studio-sdk';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
@@ -64,10 +65,12 @@ function useTemplatedTextTemplates(): TemplatedTextTemplates {
     queryFn: ({ signal }) => api.listTemplates(signal),
     enabled: storageQuery.data?.present === true,
   });
+  useRegisterRefreshableRead(storageQuery);
+  useRegisterRefreshableRead(templatesQuery);
   return templatedTextCatalog(storageQuery, templatesQuery);
 }
 
-type QueryLike<T> = Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isError' | 'error'>;
+type QueryLike<T> = Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isLoadingError' | 'error'>;
 
 /** The tool-schema field sources a binding picker offers when a schema is known. */
 function bindingSources(
@@ -78,7 +81,7 @@ function bindingSources(
     input: fieldPathsFromSchema(schemaQuery.data?.input),
     output: fieldPathsFromSchema(schemaQuery.data?.output),
     loading: trimmedTool !== '' && schemaQuery.isPending,
-    error: schemaQuery.isError ? "Couldn't load the tool's fields." : undefined,
+    error: schemaQuery.isLoadingError ? "Couldn't load the tool's fields." : undefined,
   };
 }
 
@@ -87,8 +90,8 @@ function catalogError(
   states: QueryLike<unknown>,
   templates: QueryLike<unknown>,
 ): string | undefined {
-  if (!states.isError && !templates.isError) return undefined;
-  return errorMessage(states.error ?? templates.error);
+  if (!states.isLoadingError && !templates.isLoadingError) return undefined;
+  return errorMessage(states.isLoadingError ? states.error : templates.error);
 }
 
 /** The state-binding editor's catalogs, inherited binding and tool-schema sources. */
@@ -121,6 +124,11 @@ function useStateBindingProps(
     queryFn: ({ signal }) => api.listPresetVersions(trimmedTool, signal),
     enabled: toolIsPreset && trimmedTool !== '',
   });
+  useRegisterRefreshableRead(statesQuery);
+  useRegisterRefreshableRead(templatesQuery);
+  useRegisterRefreshableRead(schemaQuery);
+  useRegisterRefreshableRead(presetsQuery);
+  useRegisterRefreshableRead(versionsQuery);
 
   return {
     statesCatalog: statesCatalogFromList(statesQuery.data ?? []),
@@ -143,6 +151,7 @@ function useConversationTargets(
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
     enabled: subjectOpen,
   });
+  useRegisterRefreshableRead(targetsQuery);
   return (targetsQuery.data?.items ?? []).map((route) => ({
     value: `${route.target_kind}:${route.target_name}`,
     label: `${route.target_kind} · ${route.target_name}`,
@@ -175,6 +184,8 @@ export function useHookFormData({
     queryKey: toolTagsKey,
     queryFn: ({ signal }) => api.listToolTags(signal),
   });
+  useRegisterRefreshableRead(hooksQuery);
+  useRegisterRefreshableRead(toolTagsQuery);
   const toolDescriptions = useMemo(
     () => toolDescriptionsByName(toolTagsQuery.data ?? []),
     [toolTagsQuery.data],

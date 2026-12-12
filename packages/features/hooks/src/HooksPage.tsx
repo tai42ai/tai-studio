@@ -11,6 +11,7 @@ import { apiRoutes } from '@tai42/api-client';
 import {
   Card,
   coversAnyRoute,
+  FailedRefreshBoundary,
   Field,
   isFullProjection,
   PageHeader,
@@ -18,6 +19,8 @@ import {
   Stack,
   TextInput,
   useCapabilities,
+  useShareLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useEffect, useState } from 'react';
 
@@ -40,6 +43,8 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
     if (linkedHook !== undefined) setTopic('');
   }, [linkedHook]);
   const { state } = useCapabilities();
+  // A share the server refused once its dialog is gone stands under the header.
+  const { ends: shareEnds, line: shareLine } = useShareLine(null);
 
   const triggerLinksVisible =
     state.status === 'ready' &&
@@ -48,26 +53,28 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Doors" title="Hooks" />
+      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      <FailedRefreshBoundary noun="hooks">
+        <Card>
+          <Field
+            label="Filter by topic"
+            description="Show only hooks on this topic. Blank lists every hook."
+          >
+            <TextInput
+              value={topic}
+              placeholder="e.g. events.created"
+              onChange={(event) => {
+                setTopic(event.target.value);
+              }}
+            />
+          </Field>
+        </Card>
 
-      <Card>
-        <Field
-          label="Filter by topic"
-          description="Show only hooks on this topic. Blank lists every hook."
-        >
-          <TextInput
-            value={topic}
-            placeholder="e.g. events.created"
-            onChange={(event) => {
-              setTopic(event.target.value);
-            }}
-          />
-        </Field>
-      </Card>
-
-      <HooksList topic={topic} highlight={linkedHook} />
-      {triggerLinksVisible ? <TriggerLinksList /> : null}
-      <TopicVerifierForm />
-      <RegisterHookForm />
+        <HooksList topic={topic} highlight={linkedHook} shareEnds={shareEnds} />
+        {triggerLinksVisible ? <TriggerLinksList shareEnds={shareEnds} /> : null}
+        <TopicVerifierForm />
+        <RegisterHookForm />
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

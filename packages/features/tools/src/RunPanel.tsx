@@ -26,6 +26,7 @@ import {
   SubjectSection,
   type ToolPanelProps,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { getContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
@@ -203,6 +204,7 @@ export function RunPanel({ toolName }: { readonly toolName: string }): ReactNode
     queryKey: toolSchemaKey(toolName),
     queryFn: () => api.getToolSchema(toolName),
   });
+  useRegisterRefreshableRead(query);
 
   if (query.isPending) {
     return (
@@ -212,7 +214,7 @@ export function RunPanel({ toolName }: { readonly toolName: string }): ReactNode
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 

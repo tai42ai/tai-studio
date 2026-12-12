@@ -36,6 +36,7 @@ import {
   useAppNavigate,
   useCanWrite,
   useFeatureOffMessage,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
@@ -135,6 +136,12 @@ function PresetsListBody({
   const selected = search.preset;
   const api = useApi();
   const faulted = query.isError ? api.storedPresetFaultFromError(query.error) : null;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && faulted === null,
+    error: query.error,
+    refetch: query.refetch,
+  });
+  useRegisterRefreshableRead(metaQuery);
   const active = useMemo(
     () => (query.data ?? []).filter((preset) => !preset.conflicted),
     [query.data],
@@ -157,7 +164,7 @@ function PresetsListBody({
       <Skeleton height={32} />
       <Skeleton height={32} />
     </div>
-  ) : query.isError ? (
+  ) : query.isLoadingError || faulted !== null ? (
     faulted !== null ? (
       <StoredPresetFault error={query.error} name={faulted} selected={selected} />
     ) : (
@@ -167,7 +174,7 @@ function PresetsListBody({
     <>
       <Card>
         <div className="tai-stack">
-          {metaQuery.isError ? (
+          {metaQuery.isLoadingError ? (
             // Without the overlay the folders, display names and tags are unknown, so
             // every preset shows at the root — said loudly, with a retry.
             <ErrorState
@@ -181,7 +188,7 @@ function PresetsListBody({
             overlay={metaQuery.data}
             overlayByTool={overlayByTool}
             search={search}
-            tagsAvailable={metaQuery.isSuccess}
+            tagsAvailable={metaQuery.data !== undefined}
             onFoldersChanged={onFoldersChanged}
             overlayLoaded={metaQuery.isSuccess}
           />

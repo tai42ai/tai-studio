@@ -9,7 +9,8 @@
 // no timer-scheduled keystroke can outlive its test to leak into the next. No
 // assertion depends on typing cadence.
 import { ApiError, ApiSchemaError } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -154,6 +155,30 @@ describe('SchedulingPage — table', () => {
     await waitFor(() => {
       expect(screen.getByText('Server time unavailable.')).toBeInTheDocument();
     });
+  });
+});
+
+describe('SchedulingPage — a failed re-read', () => {
+  it("keeps the schedules and says it on the page's one line, under its header", async () => {
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValueOnce([schedule({ name: 'nightly-report' })])
+        .mockRejectedValue(new ApiError('schedules down', 502)),
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    expect(await screen.findByText('nightly-report')).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    const line = await screen.findByText('Could not refresh scheduling: schedules down');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Scheduling' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    expect(screen.getByText('nightly-report')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 });
 

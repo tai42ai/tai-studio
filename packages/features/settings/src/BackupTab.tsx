@@ -47,6 +47,7 @@ import {
   TR,
   useApi,
   useCanWrite,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
@@ -364,7 +365,9 @@ export function BackupTab({ readOnly }: BackupTabProps): ReactNode {
     queryFn: ({ signal }) => api.listBackupSections(signal),
   });
 
-  if (sectionsQuery.isError) {
+  useRegisterRefreshableRead(sectionsQuery);
+
+  if (sectionsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(sectionsQuery.error)}

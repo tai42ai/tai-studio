@@ -32,6 +32,7 @@ import {
   templatedTextCatalog,
   TextInput,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -250,6 +251,8 @@ function DeclarationEditorBody({
     queryFn: ({ signal }) => api.listTemplates(signal),
     enabled: storageQuery.data?.present === true,
   });
+  useRegisterRefreshableRead(storageQuery);
+  useRegisterRefreshableRead(templatesQuery);
   const catalog = templatedTextCatalog(storageQuery, templatesQuery);
 
   const onSchema = (change: SchemaFieldChange): void => {

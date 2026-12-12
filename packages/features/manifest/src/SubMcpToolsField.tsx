@@ -15,6 +15,7 @@ import {
   Skeleton,
   TextInput,
   toolDisplayLabel,
+  useRegisterRefreshableRead,
   useToolDisplayNames,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
@@ -23,9 +24,12 @@ import { type ReactNode, useState } from 'react';
 interface ToolsQueryLike {
   readonly data: readonly string[] | undefined;
   readonly isPending: boolean;
-  readonly isError: boolean;
+  /** The opening read failed: no tools are known. */
+  readonly isLoadingError: boolean;
+  /** A re-read failed over tools still known; the screen's line says it. */
+  readonly isRefetchError: boolean;
   readonly error: unknown;
-  readonly refetch: () => unknown;
+  readonly refetch: () => Promise<unknown>;
 }
 
 export function SubMcpToolsField({
@@ -39,6 +43,7 @@ export function SubMcpToolsField({
   readonly toolsError: string | undefined;
   readonly onToggle: (tool: string, checked: boolean) => void;
 }): ReactNode {
+  useRegisterRefreshableRead(toolsQuery);
   return (
     <fieldset
       style={{
@@ -62,7 +67,7 @@ export function SubMcpToolsField({
       </p>
       {toolsQuery.isPending ? (
         <Skeleton height={80} />
-      ) : toolsQuery.isError ? (
+      ) : toolsQuery.isLoadingError ? (
         <ErrorState
           message={errorMessage(toolsQuery.error)}
           onRetry={() => void toolsQuery.refetch()}

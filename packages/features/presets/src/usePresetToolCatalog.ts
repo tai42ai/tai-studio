@@ -2,8 +2,9 @@
  * The create-preset base-picker's enrichment layer: the tool / preset / tag / overlay
  * / base-schema reads and the memos derived from them (grouping tags, declared badges
  * and descriptions, the base-exclusion list, the kwargs hint).
- * None is load-bearing, so a failure surfaces loudly (`enrichmentFailed`) but keeps
- * the form usable — never a silently ungrouped, unlabelled picker.
+ * None is load-bearing, so an opening failure surfaces loudly (`enrichmentFailed`) but
+ * keeps the form usable — never a silently ungrouped, unlabelled picker; a failed
+ * re-read keeps what was read and is said on the form's line.
  *
  * The tag / overlay reads run unconditionally: the picker's grouping, labels and
  * operator-hidden filter come from them on the empty form, before any base is picked.
@@ -93,14 +94,18 @@ export function usePresetToolCatalog(base: string | null) {
     [tagsQuery.data],
   );
 
-  const enrichmentFailed = tagsQuery.isError || toolMetaQuery.isError || schemaQuery.isError;
+  const enrichmentFailed =
+    tagsQuery.isLoadingError || toolMetaQuery.isLoadingError || schemaQuery.isLoadingError;
   const retryEnrichment = (): void => {
-    if (tagsQuery.isError) void tagsQuery.refetch();
-    if (toolMetaQuery.isError) void toolMetaQuery.refetch();
-    if (schemaQuery.isError) void schemaQuery.refetch();
+    if (tagsQuery.isLoadingError) void tagsQuery.refetch();
+    if (toolMetaQuery.isLoadingError) void toolMetaQuery.refetch();
+    if (schemaQuery.isLoadingError) void schemaQuery.refetch();
   };
 
   return {
+    /** The enrichment reads, for the hosting dialog's line of a failed re-read; the picker
+     *  says its own tools read. */
+    reads: [presetsQuery, tagsQuery, toolMetaQuery, schemaQuery],
     toolsQuery,
     presetsQuery,
     tagsQuery,

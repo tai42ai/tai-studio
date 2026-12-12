@@ -19,6 +19,7 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  FailedRefreshBoundary,
   FeatureDisabled,
   featureDisabledMessage,
   PageHeader,
@@ -95,21 +96,23 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   return (
     <Stack gap={4}>
       <PageHeader eyebrow="Activity" title="Interactions" />
-      <ChannelsCard />
-      {inbox.disabled ? (
-        // The interactions store is unconfigured (terminal 501): render the muted
-        // OFF note carrying the server's remediation message, never the loud red
-        // stream error.
-        <FeatureDisabled
-          feature="Interactions"
-          message={featureDisabledMessage(inbox.streamError)}
-        />
-      ) : (
-        <>
-          {errorMessage !== null ? <ErrorState message={errorMessage} /> : null}
-          {body}
-        </>
-      )}
+      <FailedRefreshBoundary noun="interactions" reads={[inbox.reread]}>
+        <ChannelsCard />
+        {inbox.disabled ? (
+          // The interactions store is unconfigured (terminal 501): render the muted
+          // OFF note carrying the server's remediation message, never the loud red
+          // stream error.
+          <FeatureDisabled
+            feature="Interactions"
+            message={featureDisabledMessage(inbox.streamError)}
+          />
+        ) : (
+          <>
+            {errorMessage !== null ? <ErrorState message={errorMessage} /> : null}
+            {body}
+          </>
+        )}
+      </FailedRefreshBoundary>
       {pendingCancel !== null ? (
         <ConfirmDialog
           title="Cancel question"

@@ -13,6 +13,7 @@
 import { type ReactNode, useMemo } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
+import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { CloseIcon } from './icons';
 import type { ListReadFlags } from './named-list-picker';
 import { ErrorState } from './primitives';
@@ -88,15 +89,8 @@ function AddPerson({
   onChange,
   disabled,
 }: Required<PrincipalPickerProps>): ReactNode {
-  if (query.isError) {
-    return (
-      <ErrorState
-        message={errorMessage(query.error)}
-        onRetry={() => {
-          query.refetch();
-        }}
-      />
-    );
+  if (query.isLoadingError) {
+    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   const options = (query.data ?? [])
     .filter((principal) => !value.includes(principal.user_id))
@@ -131,6 +125,11 @@ export function PrincipalPicker({
     [listed],
   );
   const refused = query.isError && isForbiddenError(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !refused,
+    error: query.error,
+    refetch: query.refetch,
+  });
 
   if (refused) {
     return (

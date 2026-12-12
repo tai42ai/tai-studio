@@ -20,6 +20,7 @@ import {
   THead,
   TR,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -46,6 +47,7 @@ export function WritesCard({ stateName, subject }: WritesCardProps): ReactNode {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
+  useRegisterRefreshableRead(query);
 
   // The pages are disjoint keyset slices (each strictly older than the last row before it), so
   // no row repeats. A row carries no unique field (`seq` is shared, e.g. every erase row reads
@@ -58,7 +60,7 @@ export function WritesCard({ stateName, subject }: WritesCardProps): ReactNode {
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Writes</h3>
         {query.isPending ? (
           <Skeleton height={120} />
-        ) : query.isError ? (
+        ) : query.isLoadingError ? (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState title="No writes yet" description="No door has written this document." />
@@ -128,7 +130,12 @@ export function WritesCard({ stateName, subject }: WritesCardProps): ReactNode {
                 ))}
               </TBody>
             </Table>
-            {query.hasNextPage ? (
+            {query.isFetchNextPageError ? (
+              <ErrorState
+                message={errorMessage(query.error)}
+                onRetry={() => void query.fetchNextPage()}
+              />
+            ) : query.hasNextPage ? (
               <div>
                 <Button
                   type="button"

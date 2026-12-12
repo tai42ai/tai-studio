@@ -14,7 +14,15 @@ const PEOPLE = [
 ];
 
 function listed(data = PEOPLE): PrincipalListQuery {
-  return { data, isPending: false, isError: false, isSuccess: true, error: null, refetch: vi.fn() };
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isLoadingError: false,
+    isRefetchError: false,
+    error: null,
+    refetch: vi.fn(() => Promise.resolve()),
+  };
 }
 
 function refused(): PrincipalListQuery {
@@ -22,9 +30,10 @@ function refused(): PrincipalListQuery {
     data: undefined,
     isPending: false,
     isError: true,
-    isSuccess: false,
+    isLoadingError: true,
+    isRefetchError: false,
     error: Object.assign(new Error('admin only'), { status: 403 }),
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
   };
 }
 
@@ -33,9 +42,10 @@ function failed(data?: typeof PEOPLE): PrincipalListQuery {
     data,
     isPending: false,
     isError: true,
-    isSuccess: false,
+    isLoadingError: data === undefined,
+    isRefetchError: data !== undefined,
     error: new Error('bad gateway'),
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
   };
 }
 
@@ -122,7 +132,7 @@ describe('ShareDialog', () => {
     async ({ principals, alice, bob }) => {
       const user = userEvent.setup();
       const { onShare, dialog } = renderShare({ sharedWith: ['u-alice', 'u-bob'], principals });
-      expect(within(dialog).getByText('bad gateway')).toBeInTheDocument();
+      expect(within(dialog).getByText(/bad gateway/)).toBeInTheDocument();
       const shown = () => within(dialog).queryAllByRole('listitem');
       expect(shown().map((person) => person.textContent)).toEqual([alice, bob]);
       await user.click(within(dialog).getByRole('button', { name: `Remove ${alice}` }));
@@ -134,6 +144,11 @@ describe('ShareDialog', () => {
       expect(share).toBeDisabled();
     },
   );
+
+  it('says a failed re-read of the people on the dialog\'s line, named "people"', () => {
+    const { dialog } = renderShare({ sharedWith: ['u-alice'], principals: failed(PEOPLE) });
+    expect(within(dialog).getByText('Could not refresh people: bad gateway')).toBeInTheDocument();
+  });
 
   it("shows the route's refusal text in the dialog", () => {
     const { dialog } = renderShare({

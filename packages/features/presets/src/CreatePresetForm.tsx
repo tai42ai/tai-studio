@@ -87,7 +87,7 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
   // The secret-reference key list: an enrichment read gated on a picked base (like the
   // catalog's reads), fed to the kwargs editor; it fails closed to a bare variable input.
   const envKeys = usePresetEnvKeys(base !== null && base !== '');
-  const binding = useStateBindingSources(base, outputSchema.schema);
+  const { reads: bindingReads, ...binding } = useStateBindingSources(base, outputSchema.schema);
   const {
     create,
     validate,
@@ -125,6 +125,7 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
   return (
     <Dialog
       title="Create preset"
+      refreshReads={[...catalog.reads, envKeys.read, ...bindingReads]}
       description="Bind a base tool with fixed kwargs into a new named preset tool."
       open
       onOpenChange={(next) => {

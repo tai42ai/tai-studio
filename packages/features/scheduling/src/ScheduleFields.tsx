@@ -39,7 +39,7 @@ export function ScheduleFields({
   readonly badgesByTool: Readonly<Record<string, readonly string[]>>;
 }): ReactNode {
   // The read serves no schedulable tool at all, versus every one it serves is hidden.
-  const nothingSchedulable = toolsQuery.isSuccess && (toolsQuery.data?.length ?? 0) === 0;
+  const nothingSchedulable = toolsQuery.data?.length === 0;
   return (
     <>
       <Field label="Name" error={submitted && nameMissing ? 'A name is required.' : undefined}>

@@ -24,6 +24,7 @@ import {
   THead,
   TR,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -91,6 +92,7 @@ export function PendingSavesCard(): ReactNode {
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     refetchInterval: REFRESH_MS,
   });
+  useRegisterRefreshableRead(query);
 
   const firstPage = query.data?.pages[0];
   const noneFailed = firstPage?.failed === 0 && firstPage.outstanding > 0;
@@ -102,7 +104,7 @@ export function PendingSavesCard(): ReactNode {
   let body: ReactNode;
   if (query.isPending) {
     body = <Skeleton height={72} />;
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
     body = <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   } else if (firstPage === undefined || firstPage.outstanding === 0) {
     body = <p style={MUTED}>No pending saves. Every state write has been applied.</p>;
@@ -111,7 +113,12 @@ export function PendingSavesCard(): ReactNode {
     const list = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
         <PendingSavesTable rows={rows} filter={filter} />
-        {query.hasNextPage ? (
+        {query.isFetchNextPageError ? (
+          <ErrorState
+            message={errorMessage(query.error)}
+            onRetry={() => void query.fetchNextPage()}
+          />
+        ) : query.hasNextPage ? (
           <div>
             <Button
               type="button"

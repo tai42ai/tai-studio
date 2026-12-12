@@ -4,7 +4,7 @@ import type {
   StateAttachmentBody,
   StateTemplateListItem,
 } from '@tai42/api-client';
-import { FormDialog, SchemaForm } from '@tai42/studio-sdk';
+import { FormDialog, type RefreshableRead, SchemaForm } from '@tai42/studio-sdk';
 import { useApi } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
@@ -16,6 +16,8 @@ export interface EditDeclarationsDialogProps {
   readonly stateName: string;
   readonly attachment: StateAttachment;
   readonly template: StateTemplateListItem | undefined;
+  /** The catalog read the template comes from, said on the dialog's line when its re-read fails. */
+  readonly templatesRead: RefreshableRead;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }
@@ -24,6 +26,7 @@ export function EditDeclarationsDialog({
   stateName,
   attachment,
   template,
+  templatesRead,
   onClose,
   onSaved,
 }: EditDeclarationsDialogProps): ReactNode {
@@ -58,6 +61,7 @@ export function EditDeclarationsDialog({
   return (
     <FormDialog
       title={`Edit declarations of '${attachment.template}'`}
+      refreshReads={[templatesRead]}
       submitLabel={orphans !== null ? 'Close orphans and save' : 'Save changes'}
       pendingLabel="Saving"
       errorScope="edit declarations"

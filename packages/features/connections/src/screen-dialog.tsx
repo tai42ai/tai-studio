@@ -8,7 +8,7 @@ import type {
   DisconnectResult,
   MarketplaceSearchRow,
 } from '@tai42/api-client';
-import type { ActEnd, ActFailure } from '@tai42/studio-sdk';
+import type { ActEnd, ActFailure, RefreshableRead } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { ConnectDialog } from './connect-dialog';
@@ -18,6 +18,7 @@ import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
 import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
+import type { ConnectionActFailure } from './use-connection-acts';
 
 export type ScreenDialog =
   | {
@@ -38,6 +39,7 @@ export type ScreenDialog =
 export function ScreenDialogView({
   dialog,
   connectors,
+  servicesRead,
   yours,
   shared,
   ends,
@@ -46,12 +48,14 @@ export function ScreenDialogView({
 }: {
   readonly dialog: ScreenDialog;
   readonly connectors: ReadonlyMap<string, ConnectorView>;
+  /** The services read the connect dialog's ways come from. */
+  readonly servicesRead: RefreshableRead;
   readonly yours: readonly ConnectionView[];
   readonly shared: readonly ConnectionView[];
   /** The ends of this dialog's acts, a failure held back while this dialog is the one open. */
   readonly ends: {
-    readonly share: ActEnd<void>;
-    readonly disconnect: ActEnd<DisconnectResult>;
+    readonly share: ActEnd<void, ConnectionActFailure>;
+    readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
     readonly signIn: ActFailure<OAuthNotice>;
     readonly install: ActFailure<unknown>;
   };
@@ -65,6 +69,7 @@ export function ScreenDialogView({
       return (
         <ConnectDialog
           subject={dialog.subject}
+          servicesRead={servicesRead}
           ask={dialog.ask}
           settled={dialog.settled}
           onConnected={(answer) => {

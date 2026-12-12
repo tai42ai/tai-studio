@@ -12,16 +12,19 @@ import type { ConversationDeliveryStatus } from '@tai42/api-client';
 import { AppLink, ArrowLeftIcon, Card, EmptyState, useBreakpoint } from '@tai42/studio-sdk';
 import type { ReactNode, RefObject } from 'react';
 
+import type { BulkResetEnds } from './BulkThreadReset';
 import { ComposeMessage } from './ComposeMessage';
 import { ConversationFilters } from './ConversationFilters';
 import { useSelectionFocus } from './focus';
 import { MessageSearch } from './MessageSearch';
 import { RoutePanels } from './RoutePanels';
 import type { ConversationsSearch } from './search';
+import type { ThreadActEnds } from './thread-act-ends';
 import { ThreadActions } from './ThreadActions';
 import { ThreadList, threadRowLabel } from './ThreadList';
 import { ThreadMode } from './ThreadMode';
 import { Transcript } from './Transcript';
+import type { WriteLineEnds } from './write-line';
 
 export function RouteThreads({
   route,
@@ -31,6 +34,7 @@ export function RouteThreads({
   q,
   search,
   headingRef,
+  ends,
 }: {
   readonly route: string;
   readonly thread: string | undefined;
@@ -41,6 +45,12 @@ export function RouteThreads({
   readonly search: ConversationsSearch;
   /** The threads pane's heading — the route drill's focus target. */
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  /** The page's ends of every write here, which outlive the list and the thread's pane. */
+  readonly ends: {
+    readonly line: WriteLineEnds;
+    readonly threadActs: ThreadActEnds;
+    readonly bulk: BulkResetEnds;
+  };
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const focus = useSelectionFocus(thread, threadRowLabel);
@@ -70,8 +80,9 @@ export function RouteThreads({
         <div className="tai-split-list">
           <Card>
             {/* Keyed like the transcript beside it: another route is another list,
-                never this one re-rendered — what a list has paged in and what it
-                has left to say belong to the route it was reading. */}
+                never this one re-rendered — what a list has paged in belongs to the
+                route it was reading; its reset's result and every write's ending are
+                the page's. */}
             <ThreadList
               key={route}
               route={route}
@@ -80,6 +91,7 @@ export function RouteThreads({
               address={address}
               listRef={focus.listRef}
               headingRef={headingRef}
+              bulk={ends.bulk}
             />
           </Card>
         </div>
@@ -113,13 +125,13 @@ export function RouteThreads({
             )
           ) : (
             /* Keyed by thread so a switch resets each control's own state — the
-               mode read, the compose text and any in-flight write belong to the
-               thread they were opened on. */
+               mode read and the compose text belong to the thread they were opened
+               on; every write's ending is the page's. */
             <div key={thread} className="tai-stack tai-stack-3">
-              <ThreadMode route={route} threadId={thread} />
+              <ThreadMode route={route} threadId={thread} line={ends.line} />
               <Transcript route={route} threadId={thread} q={q} headingRef={focus.headingRef} />
-              <ComposeMessage route={route} threadId={thread} />
-              <ThreadActions route={route} threadId={thread} q={q} />
+              <ComposeMessage route={route} threadId={thread} line={ends.line} />
+              <ThreadActions route={route} threadId={thread} q={q} ends={ends.threadActs} />
             </div>
           )}
         </div>

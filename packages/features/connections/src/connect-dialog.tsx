@@ -5,7 +5,7 @@
  * caller's own, or, over a record of Shared connections, the deployment's shared
  * fallback.
  */
-import { Dialog } from '@tai42/studio-sdk';
+import { Dialog, type RefreshableRead } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { ConnectBody } from './connect-body';
@@ -29,6 +29,7 @@ export function SubjectState({ subject }: { readonly subject: ConnectSubject }):
 
 export function ConnectDialog({
   subject,
+  servicesRead,
   ask,
   settled,
   onConnected,
@@ -36,6 +37,8 @@ export function ConnectDialog({
   onClose,
 }: {
   readonly subject: ConnectSubject;
+  /** The services read the dialog's ways come from; its failed re-read is the dialog's line. */
+  readonly servicesRead: RefreshableRead;
   readonly ask: string | null;
   /** The outcome of the subject's sign-in that settled before the dialog opened. */
   readonly settled: OAuthNotice | null;
@@ -49,6 +52,8 @@ export function ConnectDialog({
   return (
     <Dialog
       title={title}
+      refreshNoun={service}
+      refreshReads={[servicesRead]}
       open
       onOpenChange={(open) => {
         if (!open) onClose();

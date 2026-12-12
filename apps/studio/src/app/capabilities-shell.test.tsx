@@ -7,13 +7,15 @@
 import type { PluginContext } from '@tai42/studio-sdk';
 import { STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FEATURE_TOKENS } from './routes';
 import { landAuthed, meHandler, okChannels, okPlugins, scoped } from './test-capabilities-support';
+import { CORE_DOOR_REGISTRY } from './test-door-registry';
 import { FULL_PROJECTION, installServer, renderStudio, server } from './test-harness';
 import { contributionCovered, TOKEN_REQUIREMENTS, tokenCovered } from './token-requirements';
 
@@ -266,12 +268,14 @@ describe('the Doors group', () => {
   });
 
   it('says the registry could not be loaded, and reads it again on Retry', async () => {
+    // Down until Retry: a remount of the group re-reads a failed registry on its own.
+    let down = true;
     let attempts = 0;
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get('*/api/doors', () => {
         attempts += 1;
-        return attempts === 1
+        return down
           ? HttpResponse.json({ error: 'registry down' }, { status: 500 })
           : HttpResponse.json({ data: { doors: [] } });
       }),
@@ -281,12 +285,38 @@ describe('the Doors group', () => {
     // The nav lands first; the group's line follows the registry read.
     await screen.findByRole('link', { name: 'Tools' });
     expect(await within(doorsList()).findByText('Doors could not be loaded.')).toBeInTheDocument();
+    const failedReads = attempts;
+    down = false;
     await user.click(within(doorsList()).getByRole('button', { name: 'Retry' }));
     await waitFor(() => {
       expect(within(doorsList()).queryByText('Doors could not be loaded.')).toBeNull();
     });
-    expect(attempts).toBe(2);
+    expect(attempts).toBeGreaterThan(failedReads);
     spy.mockRestore();
+  });
+
+  it("keeps the group's pages over a failed re-read of the registry, and says it on the group's line", async () => {
+    let attempts = 0;
+    server.use(
+      http.get('*/api/doors', () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json({ data: CORE_DOOR_REGISTRY })
+          : HttpResponse.json({ error: 'registry down' }, { status: 500 });
+      }),
+    );
+    landAuthed();
+    const group = await screen.findByRole('list', { name: 'Doors' });
+    expect(await within(group).findByText('sessions (no page)')).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await within(doorsList()).findByText(/Could not refresh doors: /)).toBeInTheDocument();
+    expect(within(doorsList()).getByText('sessions (no page)')).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(undefined);
+    });
   });
 
   it('reads the registry for a session the Doors page is not open to, and lists its pages', async () => {

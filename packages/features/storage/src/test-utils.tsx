@@ -3,7 +3,8 @@
  * runtime — a retry-disabled TanStack Query client, an authenticated session, the
  * capability projection (`getMe`, a full projection unless a test passes one),
  * `ApiProvider` with a stub client, `ThemeProvider`, and a `NavigationProvider`
- * whose `navigate` is a spy unless a test passes its own.
+ * whose `navigate` is a spy unless a test passes its own. Every unit renders under the
+ * Storage screen's line of a failed re-read, as in the shell.
  */
 import {
   type ApiClient,
@@ -15,6 +16,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   type NavigationContextValue,
   NavigationProvider,
   ThemeProvider,
@@ -25,9 +27,22 @@ import { type ReactElement, type ReactNode, useMemo } from 'react';
 import { type Mock, vi } from 'vitest';
 
 /** The real refusal readers of a client: a stub client carries them so a refused write
- * reads its holders and its stored-preset fault exactly as the served client does. */
-const { holdersFromError, storedPresetFaultFromError } = createApiClient({ getToken: () => null });
-const refusalReaders = { holdersFromError, storedPresetFaultFromError };
+ * reads its holders, its stored-preset fault and its failure line exactly as the served
+ * client does. */
+const {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+} = createApiClient({ getToken: () => null });
+const refusalReaders = {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+};
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -139,7 +154,9 @@ export function StorageProviders({
         <ApiProvider value={apiClient}>
           <CapabilityProvider>
             <ThemeProvider>
-              <NavigationProvider value={navigation}>{children}</NavigationProvider>
+              <NavigationProvider value={navigation}>
+                <FailedRefreshBoundary noun="storage">{children}</FailedRefreshBoundary>
+              </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
         </ApiProvider>

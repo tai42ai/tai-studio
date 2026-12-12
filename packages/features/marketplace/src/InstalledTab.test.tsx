@@ -16,10 +16,12 @@ import {
 import { flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/testing';
 import {
   failureWithRoll,
+  refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -230,6 +232,31 @@ describe('InstalledTab — advisories banner', () => {
     expect(await screen.findByRole('table')).toBeInTheDocument();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('boom: advisories');
+  });
+});
+
+describe('InstalledTab — a failed re-read', () => {
+  it("keeps the table and the advisories banner, said on the screen's line", async () => {
+    const client: StubApiClient = {
+      listInstalledMarketplacePlugins: vi
+        .fn()
+        .mockResolvedValueOnce(installedList([installedRow({})]))
+        .mockRejectedValue(new Error('installed down')),
+      getMarketplaceAdvisories: vi
+        .fn()
+        .mockResolvedValueOnce({ ...noAdvisories, advisories: [advisory({})] })
+        .mockRejectedValue(new Error('advisories down')),
+    };
+    renderWithProviders(<InstalledTab search={{}} />, { client });
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText(/^Could not refresh marketplace: /);
+    await waitFor(() => {
+      expect(line).toHaveTextContent('installed down; advisories down');
+    });
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByText(/security advisory affects installed plugins/)).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 });
 

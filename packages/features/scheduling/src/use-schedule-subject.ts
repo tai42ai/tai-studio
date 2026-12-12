@@ -20,5 +20,10 @@ export function useScheduleSubject() {
     enabled: fields.open,
   });
 
-  return { ...fields, targetOptions: toSubjectTargetOptions(targetsQuery.data?.items ?? []) };
+  return {
+    ...fields,
+    targetOptions: toSubjectTargetOptions(targetsQuery.data?.items ?? []),
+    /** The targets read, for the dialog's line of a failed re-read. */
+    read: targetsQuery,
+  };
 }

@@ -14,6 +14,7 @@
 import {
   Card,
   EmptyState,
+  FailedRefreshBoundary,
   FeatureDisabled,
   PageHeader,
   type PageProps,
@@ -47,40 +48,42 @@ export function StatesPage({ search }: PageProps<'states'>): ReactNode {
         description="A state is a declared JSON document kept per subject and checked against its schema on every write. A preset, conversation route, hook or schedule that binds a state reads the record into the run's input before the run and writes the result back after it; plugins and the API write records too, and you can edit one here. Each state's Consumers tab lists what binds it."
       />
 
-      {off && offMessage !== null ? null : <PendingSavesCard />}
+      <FailedRefreshBoundary noun="states">
+        {off && offMessage !== null ? null : <PendingSavesCard />}
 
-      {off && offMessage !== null ? (
-        <Card>
-          <FeatureDisabled feature="States" message={offMessage} />
-        </Card>
-      ) : templateName !== undefined ? (
-        <StateTemplateDetail key={templateName} name={templateName} />
-      ) : recordMode ? (
-        <RecordPage
-          stateName={selected}
-          subjectParam={search.subject}
-          targetParam={search.target}
-        />
-      ) : (
-        <div className="tai-split" data-pane={pane}>
-          <div className="tai-split-list">
-            <StatesList selected={selected} />
-          </div>
+        {off && offMessage !== null ? (
+          <Card>
+            <FeatureDisabled feature="States" message={offMessage} />
+          </Card>
+        ) : templateName !== undefined ? (
+          <StateTemplateDetail key={templateName} name={templateName} />
+        ) : recordMode ? (
+          <RecordPage
+            stateName={selected}
+            subjectParam={search.subject}
+            targetParam={search.target}
+          />
+        ) : (
+          <div className="tai-split" data-pane={pane}>
+            <div className="tai-split-list">
+              <StatesList selected={selected} />
+            </div>
 
-          <div className="tai-split-detail">
-            {selected !== undefined ? (
-              <StateDetail key={selected} name={selected} tab={search.tab} />
-            ) : (
-              <Card>
-                <EmptyState
-                  title="No state selected"
-                  description="Choose a state from the list to view its declaration, templates, records and consumers."
-                />
-              </Card>
-            )}
+            <div className="tai-split-detail">
+              {selected !== undefined ? (
+                <StateDetail key={selected} name={selected} tab={search.tab} />
+              ) : (
+                <Card>
+                  <EmptyState
+                    title="No state selected"
+                    description="Choose a state from the list to view its declaration, templates, records and consumers."
+                  />
+                </Card>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </FailedRefreshBoundary>
     </div>
   );
 }

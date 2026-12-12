@@ -69,6 +69,19 @@ describe('FormDialog', () => {
     expect(submit).toHaveAttribute('type', 'submit');
   });
 
+  it('says a failed re-read of the reads it shows on its own line, under the title', () => {
+    const refetch = vi.fn(() => Promise.resolve());
+    renderFormDialog({
+      refreshNoun: 'this form',
+      refreshReads: [{ isRefetchError: true, error: new Error('names down'), refetch }],
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Could not refresh this form: names down',
+    );
+    expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
+  });
+
   it('submits on Enter in a field (HTML implicit submission), then closes on success', async () => {
     const user = userEvent.setup();
     const { onSubmit, onClose } = renderFormDialog();

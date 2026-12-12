@@ -16,6 +16,7 @@ import {
   type SelectOption,
   useApi,
   useCapabilities,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect } from 'react';
@@ -85,11 +86,14 @@ export function PersonPicker({ value, onChange, disabled = false }: PersonPicker
     if (value === '' && preselected !== undefined) onChange(preselected);
   }, [value, preselected, onChange]);
 
-  if (members.isError || principals.isError) {
+  useRegisterRefreshableRead(members);
+  useRegisterRefreshableRead(principals);
+
+  if (members.isLoadingError || principals.isLoadingError) {
     return (
       <Field label="New owner" group>
         <ErrorState
-          message={errorMessage(members.error ?? principals.error)}
+          message={errorMessage(members.isLoadingError ? members.error : principals.error)}
           onRetry={() => {
             void members.refetch();
             void principals.refetch();

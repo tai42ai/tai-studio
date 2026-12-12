@@ -66,7 +66,7 @@ export function ProfileVersionsDialog({
   });
 
   const bodiesPending = bodyQueries.some((query) => query.isPending);
-  const bodyError = bodyQueries.find((query) => query.isError)?.error;
+  const bodyError = bodyQueries.find((query) => query.isLoadingError)?.error;
 
   let body: ReactNode;
   if (
@@ -79,7 +79,7 @@ export function ProfileVersionsDialog({
         <Skeleton height={32} />
       </div>
     );
-  } else if (versionsQuery.isError) {
+  } else if (versionsQuery.isLoadingError) {
     body = (
       <ErrorState
         message={errorMessage(versionsQuery.error)}
@@ -126,6 +126,7 @@ export function ProfileVersionsDialog({
   return (
     <Dialog
       title={`Profile versions — ${name}`}
+      refreshReads={[versionsQuery, ...bodyQueries]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();

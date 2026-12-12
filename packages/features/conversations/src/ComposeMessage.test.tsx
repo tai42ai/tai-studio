@@ -11,10 +11,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ComposeMessage } from './ComposeMessage';
 import { conversationTranscriptPrefix } from './keys';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { PageWriteEnds, renderWithProviders, type StubApiClient } from './test-utils';
 
 function renderCompose(client: StubApiClient) {
-  return renderWithProviders(<ComposeMessage route="chat" threadId="svc-chat/u1" />, { client });
+  return renderWithProviders(
+    <PageWriteEnds route="chat" thread="svc-chat/u1">
+      {(ends) => <ComposeMessage route="chat" threadId="svc-chat/u1" line={ends.line} />}
+    </PageWriteEnds>,
+    { client },
+  );
 }
 
 describe('ComposeMessage', () => {

@@ -4,6 +4,8 @@
  * channel identity.
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -13,26 +15,53 @@ import { RoutesTable } from './RoutesTable';
 import {
   fullProjection,
   makeRoute,
+  PageWriteEnds,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
 } from './test-utils';
 
 function renderTable(listConversationRoutes: unknown) {
-  return renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
-    client: { listConversationRoutes } as never,
-  });
+  return renderWithProviders(
+    <PageWriteEnds>
+      {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+    </PageWriteEnds>,
+    {
+      client: { listConversationRoutes } as never,
+    },
+  );
 }
 
 /** Render the table under a full (admin) projection, so its write affordances show. */
 function renderCrud(client: StubApiClient) {
-  return renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
-    client,
-    projection: fullProjection(),
-  });
+  return renderWithProviders(
+    <PageWriteEnds>
+      {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+    </PageWriteEnds>,
+    {
+      client,
+      projection: fullProjection(),
+    },
+  );
 }
 
 describe('RoutesTable', () => {
+  it("keeps the routes over a failed re-read, said on the screen's line", async () => {
+    renderTable(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ items: [makeRoute()], total: 1 })
+        .mockRejectedValue(new ApiError('routes down', 502)),
+    );
+    const table = await screen.findByTestId('conversation-routes-table');
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: routes down'),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('whatsapp')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
   it('shows a skeleton while the catalogue loads', () => {
     renderTable(vi.fn().mockReturnValue(new Promise(() => undefined)));
     expect(document.querySelector('.tai-skeleton')).not.toBeNull();
@@ -275,12 +304,17 @@ describe('RoutesTable — write gating (projection ⊆ gate)', () => {
   it('withdraws create, edit and delete for a read-only projection', async () => {
     // A scoped, non-admin projection reaches no route write door, so every control that
     // could only 403 on submit is withdrawn — the read table itself stays visible.
-    renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
-      client: {
-        listConversationRoutes: vi.fn().mockResolvedValue({ items: [makeRoute()], total: 1 }),
+    renderWithProviders(
+      <PageWriteEnds>
+        {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+      </PageWriteEnds>,
+      {
+        client: {
+          listConversationRoutes: vi.fn().mockResolvedValue({ items: [makeRoute()], total: 1 }),
+        },
+        projection: scopedProjection(),
       },
-      projection: scopedProjection(),
-    });
+    );
 
     // The row (a read surface) renders…
     expect(await screen.findByRole('link', { name: 'Open route chat' })).toBeInTheDocument();

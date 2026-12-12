@@ -71,7 +71,7 @@ import { ToolMetaRecord } from '@tai42/api-client';
 import { ToolTagEntry } from '@tai42/api-client';
 
 // @public
-export interface ActEnd<R> extends ActFailure<unknown> {
+export interface ActEnd<R, F = unknown> extends ActFailure<F> {
     // (undocumented)
     readonly onDone: (result: R) => void;
 }
@@ -568,6 +568,8 @@ export interface ConfirmDialogProps {
     // (undocumented)
     readonly onConfirm: () => void;
     readonly pendingLabel: string;
+    readonly refreshNoun?: DialogProps['refreshNoun'];
+    readonly refreshReads?: DialogProps['refreshReads'];
     // (undocumented)
     readonly title: string;
 }
@@ -727,6 +729,8 @@ export interface DialogProps {
     readonly onOpenChange?: (open: boolean) => void;
     // (undocumented)
     readonly open?: boolean;
+    readonly refreshNoun?: string;
+    readonly refreshReads?: readonly RefreshableRead[];
     // (undocumented)
     readonly title: string;
     readonly trigger?: ReactElement;
@@ -918,12 +922,12 @@ export interface ExecutionKeyQuery {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
+    readonly isLoadingError: boolean;
     // (undocumented)
     readonly isPending: boolean;
+    readonly isRefetchError: boolean;
     // (undocumented)
-    readonly isSuccess: boolean;
-    // (undocumented)
-    readonly refetch: () => void;
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -1134,7 +1138,8 @@ export function FailedRefreshBoundary(input: FailedRefreshBoundaryProps): ReactN
 // @public (undocumented)
 export interface FailedRefreshBoundaryProps {
     // (undocumented)
-    readonly children: ReactNode;
+    readonly children?: ReactNode;
+    readonly noun: string;
     readonly reads?: readonly RefreshableRead[];
 }
 
@@ -1379,6 +1384,8 @@ export interface FormDialogProps extends DialogFormProps {
     // (undocumented)
     readonly description?: string;
     readonly onClose: () => void;
+    readonly refreshNoun?: DialogProps['refreshNoun'];
+    readonly refreshReads?: DialogProps['refreshReads'];
     // (undocumented)
     readonly title: string;
 }
@@ -1767,12 +1774,11 @@ export interface ListReadFlags {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
-    // (undocumented)
+    readonly isLoadingError: boolean;
     readonly isPending: boolean;
+    readonly isRefetchError: boolean;
     // (undocumented)
-    readonly isSuccess: boolean;
-    // (undocumented)
-    readonly refetch: () => void;
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -2478,6 +2484,8 @@ export interface RecordShareDialogProps {
     readonly name: string;
     // (undocumented)
     readonly onClose: () => void;
+    // (undocumented)
+    readonly onFailed: (refusal: ShareRefusal) => void;
     readonly onLanded: () => Promise<unknown>;
     // (undocumented)
     readonly sharedWith: SharedWith;
@@ -2504,6 +2512,9 @@ export interface RefreshableRead {
     // (undocumented)
     readonly refetch: () => Promise<unknown>;
 }
+
+// @public
+export function refreshNounOfTitle(title: string): string;
 
 // @public
 export interface RegisteredHolderLink extends HolderLinkContribution {
@@ -3064,6 +3075,25 @@ export interface ShareDialogProps {
 export type SharedWith = readonly string[] | '*' | null;
 
 // @public
+export interface ShareEnds {
+    // (undocumented)
+    readonly failed: (line: WriteFailureProps) => void;
+    // (undocumented)
+    readonly opened: () => void;
+}
+
+// @public
+export interface ShareRefusal {
+    // (undocumented)
+    readonly error: unknown;
+    // (undocumented)
+    readonly write: 'share' | 'unshare';
+}
+
+// @public
+export function shareRefusalLine(refusal: ShareRefusal, record: string): Required<WriteFailureProps>;
+
+// @public
 export interface ShareWriteState {
     readonly failure: unknown;
     readonly isPending: boolean;
@@ -3572,6 +3602,7 @@ export interface TemplateNamesQueryLike {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
+    readonly isLoadingError: boolean;
     // (undocumented)
     readonly isPending: boolean;
     // (undocumented)
@@ -3683,12 +3714,12 @@ export interface ToolListQuery {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
+    readonly isLoadingError: boolean;
     // (undocumented)
     readonly isPending: boolean;
+    readonly isRefetchError: boolean;
     // (undocumented)
-    readonly isSuccess: boolean;
-    // (undocumented)
-    readonly refetch: () => void;
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -3878,6 +3909,17 @@ export function useInstallAction(refValue: string, verb: 'Install' | 'Update'): 
 export function useInteractionsStream(options: InteractionsStreamOptions): InteractionsStreamState;
 
 // @public
+export function useLandedOn<V, S>(view: V, same?: (a: V, b: V) => boolean): {
+    readonly on: S | null;
+    readonly land: (state: S | null) => void;
+    readonly landOn: (at: V, state: S) => void;
+    readonly isOn: (at: V) => boolean;
+};
+
+// @public
+export function useLeaveWhereStillOn<T>(now: T | null, leave: (named: T) => void, same?: (now: T, named: T) => boolean): (named: T | null) => boolean;
+
+// @public
 export function useNavigationGate(): (href: string) => Promise<boolean>;
 
 // @public
@@ -3893,7 +3935,7 @@ export function useOpenDialog<D extends object>(): {
     readonly open: (dialog: D) => void;
     readonly close: (dialog: D) => boolean;
     readonly failureOfDialogAct: <F>(dialog: D, onFailed: (failure: F) => void) => (failure: F) => void;
-    readonly endOfDialogAct: <R>(dialog: D, end: ActEnd<R>) => ActEnd<R>;
+    readonly endOfDialogAct: <R, F = unknown>(dialog: D, end: ActEnd<R, F>) => ActEnd<R, F>;
 };
 
 // @public
@@ -3934,6 +3976,12 @@ export function useSearchCommit<T extends RouteToken>(input: SearchCommitParams<
 
 // @public
 export function useSearchDraft(committedValue: string): readonly [string, (value: string) => void];
+
+// @public
+export function useShareLine(view: unknown): {
+    readonly ends: ShareEnds;
+    readonly line: WriteFailureProps | null;
+};
 
 // @public
 export function useSubjectFields(): {
@@ -4059,6 +4107,7 @@ export function WriteFailure(input: WriteFailureProps): ReactNode;
 
 // @public (undocumented)
 export interface WriteFailureProps {
+    readonly about?: string;
     readonly error: unknown;
     readonly scope: string;
 }

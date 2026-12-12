@@ -27,6 +27,7 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -206,11 +207,19 @@ export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
   const [editPayload, setEditPayload] = useState<KeyPayload | null>(null);
   const [revokeUser, setRevokeUser] = useState<string | null>(null);
   const [policyUser, setPolicyUser] = useState<string | null>(null);
+  useRegisterRefreshableRead(keysQuery);
+  useRegisterRefreshableRead(scopesQuery);
+  useRegisterRefreshableRead(capabilitiesQuery);
 
   // The capabilities query is disabled (perpetually pending, never failed) without
-  // the mint grant, so it only joins the whole-tab gates with the grant.
-  if (keysQuery.isError || scopesQuery.isError || (canWriteKeys && capabilitiesQuery.isError)) {
-    const error = keysQuery.error ?? scopesQuery.error ?? capabilitiesQuery.error;
+  // the mint grant, so it only joins the whole-tab gates with the grant. A failed re-read
+  // keeps the tab, its open dialogs and their drafts; the screen's line says it.
+  if (keysQuery.isLoadingError || scopesQuery.isLoadingError || capabilitiesQuery.isLoadingError) {
+    const error = keysQuery.isLoadingError
+      ? keysQuery.error
+      : scopesQuery.isLoadingError
+        ? scopesQuery.error
+        : capabilitiesQuery.error;
     return (
       <ErrorState
         message={errorMessage(error)}

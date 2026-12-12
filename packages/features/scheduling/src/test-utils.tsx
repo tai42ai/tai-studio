@@ -8,13 +8,16 @@
  * `AuthProvider` is authenticated and `CapabilityProvider` fetches a stubbed `getMe`.
  * With no projection the context stays `loading`, so the execution-key field is
  * pending and its list is not read.
+ *
+ * Every unit renders under the Scheduling screen's line of a failed re-read, as in the shell.
  */
 import type { ApiClient, MeProjection, ScheduleListRow, ToolTagEntry } from '@tai42/api-client';
-import { servedConstants } from '@tai42/api-client';
+import { createApiClient, servedConstants } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -58,7 +61,7 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {children}
+                  <FailedRefreshBoundary noun="scheduling">{children}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>
@@ -70,6 +73,12 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
 
   return render(ui as ReactElement, { wrapper: Wrapper, ...renderOptions });
 }
+
+/** The real readers a refused write's line reads its error with, as the served client does. */
+const { isMcpStartingError, isMcpNotLoadedError, failedReplyRoll } = createApiClient({
+  getToken: () => null,
+});
+const failureReaders = { isMcpStartingError, isMcpNotLoadedError, failedReplyRoll };
 
 /**
  * Build a mock `ApiClient` from a partial set of methods; the feature only ever
@@ -84,6 +93,7 @@ export function makeClient(overrides: Partial<ApiClient>): ApiClient {
   return {
     // The served platform constants the injected client carries (the SDK reads them).
     constants: servedConstants,
+    ...failureReaders,
     listToolTags: vi.fn(() => Promise.resolve([])),
     listToolMeta: vi.fn(() => Promise.resolve({ folders: [], meta: [] })),
     // The add-schedule dialog reads the key list under a checked binding; default it to

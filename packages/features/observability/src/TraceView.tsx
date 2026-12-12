@@ -25,6 +25,7 @@ import {
   ErrorState,
   Skeleton,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
@@ -235,6 +236,14 @@ export function TraceView({
     queryKey: traceKey(traceId),
     queryFn: ({ signal }) => api.getRunTrace(traceId, signal),
   });
+  // A refusal by kind keeps its own state; any other failed re-read is the page's line.
+  const kinded =
+    isReadNotSupported(query.error) || isReadNotServed(query.error) || isNotFound(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !kinded,
+    error: query.error,
+    refetch: query.refetch,
+  });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
@@ -246,7 +255,7 @@ export function TraceView({
       </div>
       {query.isPending ? (
         <Skeleton height={320} />
-      ) : query.isError ? (
+      ) : query.isLoadingError || kinded ? (
         isReadNotSupported(query.error) ? (
           <ReadNotSupported />
         ) : isReadNotServed(query.error) ? (

@@ -10,9 +10,12 @@ import {
   ArrowLeftIcon,
   Card,
   EmptyState,
+  FailedRefreshBoundary,
   PageHeader,
   type PageProps,
   useBreakpoint,
+  useShareLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useCallback, useEffect, useRef } from 'react';
 
@@ -25,6 +28,9 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
   // `list` shows the list full width; `detail` shows the split. Below 1024 it
   // collapses to the one pane the selection names.
   const pane = selected !== undefined ? 'detail' : 'list';
+  // A share the server refused once its dialog is gone stands under the header, on the
+  // preset the person is on when it lands.
+  const { ends: shareEnds, line: shareLine } = useShareLine(selected);
 
   // FOCUS MANAGEMENT (WCAG 2.4.3). Single-pane, selecting a row hides the list pane
   // that held the just-activated link, so focus must be moved deliberately or it drops
@@ -77,40 +83,44 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
         eyebrow="Capabilities"
         description="Named, versioned tool presets — a base tool with fixed kwargs baked in."
       />
+      {shareLine === null ? null : <WriteFailure {...shareLine} />}
 
-      <div className="tai-split" data-pane={pane}>
-        <div className="tai-split-list" ref={listRef}>
-          <PresetsList search={search} />
-        </div>
+      <FailedRefreshBoundary noun="presets">
+        <div className="tai-split" data-pane={pane}>
+          <div className="tai-split-list" ref={listRef}>
+            <PresetsList search={search} />
+          </div>
 
-        <div className="tai-split-detail">
-          {isSinglePane && selected !== undefined ? (
-            <AppLink
-              to="presets"
-              search={{ tags: search.tags, q: search.q }}
-              className="tai-btn tai-btn-ghost"
-            >
-              <ArrowLeftIcon />
-              Back
-            </AppLink>
-          ) : null}
-          {selected !== undefined ? (
-            <PresetDetail
-              key={selected}
-              name={selected}
-              version={search.version}
-              headingRef={setDetailHeading}
-            />
-          ) : (
-            <Card>
-              <EmptyState
-                title="No preset selected"
-                description="Choose a preset from the list to view its versions and manage it."
+          <div className="tai-split-detail">
+            {isSinglePane && selected !== undefined ? (
+              <AppLink
+                to="presets"
+                search={{ tags: search.tags, q: search.q }}
+                className="tai-btn tai-btn-ghost"
+              >
+                <ArrowLeftIcon />
+                Back
+              </AppLink>
+            ) : null}
+            {selected !== undefined ? (
+              <PresetDetail
+                key={selected}
+                name={selected}
+                version={search.version}
+                headingRef={setDetailHeading}
+                shareEnds={shareEnds}
               />
-            </Card>
-          )}
+            ) : (
+              <Card>
+                <EmptyState
+                  title="No preset selected"
+                  description="Choose a preset from the list to view its versions and manage it."
+                />
+              </Card>
+            )}
+          </div>
         </div>
-      </div>
+      </FailedRefreshBoundary>
     </div>
   );
 }

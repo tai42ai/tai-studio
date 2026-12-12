@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithRefusalReaders } from '../test-listing-refusals';
-import { RecordShareDialog, type RecordShareDialogProps } from './record-share-dialog';
+import {
+  RecordShareDialog,
+  type RecordShareDialogProps,
+  shareRefusalLine,
+} from './record-share-dialog';
 
 function renderDialog(
   overrides: Partial<RecordShareDialogProps> = {},
@@ -21,6 +25,7 @@ function renderDialog(
     name: 'nightly',
     sharedWith: null,
     onLanded: vi.fn(() => Promise.resolve()),
+    onFailed: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
@@ -74,6 +79,15 @@ describe('RecordShareDialog', () => {
     expect(props.onClose).not.toHaveBeenCalled();
   });
 
+  it('tells the host a refused write, for its seat once the dialog is gone', async () => {
+    const refusal = new Error('the share store is unavailable');
+    const { props } = renderDialog({}, { shareRecord: vi.fn(() => Promise.reject(refusal)) });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Share' }));
+    await waitFor(() => {
+      expect(props.onFailed).toHaveBeenCalledExactlyOnceWith({ write: 'share', error: refusal });
+    });
+  });
+
   it("unshares a shared record through its kind's unshare act and closes", async () => {
     const { props, api } = renderDialog({ kind: 'agent', name: 'writer', sharedWith: '*' });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Unshare' }));
@@ -81,5 +95,16 @@ describe('RecordShareDialog', () => {
       expect(props.onClose).toHaveBeenCalledTimes(1);
     });
     expect(api.unshareRecord).toHaveBeenCalledWith('agent', 'writer');
+  });
+});
+
+describe('shareRefusalLine', () => {
+  it('names the refused write and the record on the page line', () => {
+    const error = new Error('denied');
+    expect(shareRefusalLine({ write: 'unshare', error }, 'schedule nightly')).toEqual({
+      error,
+      scope: 'unshare',
+      about: 'unshare schedule nightly',
+    });
   });
 });

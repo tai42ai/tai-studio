@@ -10,6 +10,8 @@
  * projection. A session key is seeded and `getMe` answers the given projection —
  * an administrator's by default, so every write control is admitted; a test of a
  * missing grant passes a scoped one.
+ *
+ * Every unit renders under the Marketplace screen's line of a failed re-read, as in the shell.
  */
 import type {
   ApiClient,
@@ -28,6 +30,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -115,7 +118,7 @@ export function renderWithProviders(
                   resolvePluginPath: () => '/x',
                 }}
               >
-                {children}
+                <FailedRefreshBoundary noun="marketplace">{children}</FailedRefreshBoundary>
               </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>

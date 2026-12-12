@@ -5,7 +5,12 @@
  * sub-form (`useSubjectFields` / `toSubjectTargetOptions` / `buildSubject`); this hook
  * owns only the panel's targets query, so a plain run (collapsed section) mounts none.
  */
-import { toSubjectTargetOptions, useApi, useSubjectFields } from '@tai42/studio-sdk';
+import {
+  toSubjectTargetOptions,
+  useApi,
+  useRegisterRefreshableRead,
+  useSubjectFields,
+} from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 
 /** Subject field state + setters + the target options; the targets read is gated on
@@ -19,6 +24,7 @@ export function useRunSubject() {
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
     enabled: fields.open,
   });
+  useRegisterRefreshableRead(targetsQuery);
 
   return { ...fields, targetOptions: toSubjectTargetOptions(targetsQuery.data?.items ?? []) };
 }

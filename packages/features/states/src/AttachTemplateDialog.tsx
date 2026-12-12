@@ -10,6 +10,7 @@ import {
   Field,
   FormDialog,
   NoFiniteValueError,
+  type RefreshableRead,
   SchemaForm,
   Select,
   useApi,
@@ -56,6 +57,8 @@ export interface AttachTemplateDialogProps {
   readonly schema: JsonSchema;
   readonly attachedTemplates: readonly string[];
   readonly templates: readonly StateTemplateListItem[];
+  /** The catalog read the templates come from, said on the dialog's line when its re-read fails. */
+  readonly templatesRead: RefreshableRead;
   readonly onClose: () => void;
   readonly onAttached: () => void;
 }
@@ -65,6 +68,7 @@ export function AttachTemplateDialog({
   schema: stateSchema,
   attachedTemplates,
   templates,
+  templatesRead,
   onClose,
   onAttached,
 }: AttachTemplateDialogProps): ReactNode {
@@ -97,6 +101,7 @@ export function AttachTemplateDialog({
   return (
     <FormDialog
       title={`Attach template to '${stateName}'`}
+      refreshReads={[templatesRead]}
       submitLabel="Attach"
       pendingLabel="Attaching"
       errorScope="attach template"

@@ -2,7 +2,7 @@
  * The searchable single-select both `AgentPicker` and `ChannelPicker` render: one list
  * read of names, drawn in its own `Field` with the read's states (pending, error with Retry,
  * loaded and empty) and a stored value the loaded list does not hold flagged with the
- * picker's unlisted label. Each picker hands in its own copy. On a 403 the session may
+ * picker's unlisted label; a failed re-read keeps the list and is said on its host's line. Each picker hands in its own copy. On a 403 the session may
  * not list the names, and the server checks a named reference on save, so the picker
  * draws a typed entry in place of the select, with the picker's no-list note under it.
  * The host's `error` shows, and the `Field` claims its control id, exactly while a
@@ -12,6 +12,7 @@ import { type ReactNode, useId } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
 import { Badge } from './badge';
+import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import { SearchableSelect } from './searchable-select';
@@ -22,11 +23,15 @@ const MUTED_LINE = { margin: 0, color: 'var(--tai-color-text-muted)' } as const;
 
 /** The flags of a list read; `data` is each picker's own. */
 export interface ListReadFlags {
+  /** No list is known yet. */
   readonly isPending: boolean;
   readonly isError: boolean;
-  readonly isSuccess: boolean;
+  /** The opening read failed: no list is known. */
+  readonly isLoadingError: boolean;
+  /** A re-read failed over a list still known. */
+  readonly isRefetchError: boolean;
   readonly error: unknown;
-  readonly refetch: () => void;
+  readonly refetch: () => Promise<unknown>;
 }
 
 /** The picker's own copy. */
@@ -89,9 +94,9 @@ function namedListView(
   unlistedLabel: string,
 ): NamedListView {
   const refused = query.isError && isForbiddenError(query.error);
-  const failed = query.isError && !refused;
-  const loaded = query.isSuccess && !query.isError;
-  const pending = !loaded && !query.isError;
+  const failed = query.isLoadingError && !refused;
+  const loaded = !query.isPending && !query.isLoadingError && !refused;
+  const pending = query.isPending;
   const stored = value !== '' ? value : null;
   const unlisted = loaded && stored !== null && !names.includes(stored);
   const empty = loaded && names.length === 0;
@@ -100,7 +105,7 @@ function namedListView(
     stored === null
       ? listedOptions(loaded, names)
       : [...storedOptions(stored, unlisted, unlistedLabel), ...listedOptions(loaded, names)];
-  const selectRenders = pending || (!query.isError && (!empty || unlisted));
+  const selectRenders = pending || (loaded && (!empty || unlisted));
   return { refused, failed, pending, unlisted, empty, options, selectRenders };
 }
 
@@ -155,6 +160,11 @@ export function NamedListPicker({
   copy,
 }: NamedListPickerProps): ReactNode {
   const view = namedListView(query, names, value, copy.unlistedLabel);
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !view.refused,
+    error: query.error,
+    refetch: query.refetch,
+  });
   const controlRenders = view.selectRenders || view.refused;
   return (
     <Field
@@ -166,12 +176,7 @@ export function NamedListPicker({
       group={!controlRenders}
     >
       {view.failed ? (
-        <ErrorState
-          message={errorMessage(query.error)}
-          onRetry={() => {
-            query.refetch();
-          }}
-        />
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : view.refused ? (
         <TypedNameEntry
           value={value === '' ? null : value}

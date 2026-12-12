@@ -7,6 +7,9 @@
  * choices and the server's typed bind refusals, and delete behind a confirm dialog.
  */
 import { ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -172,6 +175,32 @@ describe('HooksPage — list', () => {
       'div',
     ) as HTMLElement;
     expect(await within(list).findByRole('alert')).toHaveTextContent('boom: list failed');
+  });
+});
+
+describe('HooksPage — a failed re-read', () => {
+  it("keeps the hooks and says it on the page's one line, under its header", async () => {
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHookVerifiers: vi.fn().mockResolvedValue([]),
+      listHooks: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [hook({ name: 'greet' })], total: 1 })
+        .mockRejectedValue(new ApiError('hooks down', 502)),
+    };
+    renderWithProviders(<HooksPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+    expect(await screen.findByText('greet')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText('Could not refresh hooks: hooks down');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Hooks' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    expect(screen.getByText('greet')).toBeInTheDocument();
+    expect(screen.queryByText(/Overwrite detection is/)).toBeNull();
+    focusManager.setFocused(undefined);
   });
 });
 
@@ -1174,5 +1203,32 @@ describe('HooksPage — delete', () => {
     await waitFor(() => {
       expect(unregisterHook).toHaveBeenCalledWith('notify-event');
     });
+  });
+});
+
+describe('HooksPage — a share refused after its dialog is gone', () => {
+  it("a hook's share cancelled then refused shows the refusal under the page's header", async () => {
+    const refused = deferred<never>();
+    renderWithProviders(<HooksPage search={{}} />, {
+      client: {
+        listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+        listHookVerifiers: vi.fn().mockResolvedValue([]),
+        listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'mine' })], total: 1 }),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        shareRecord: vi.fn(() => refused.promise),
+      },
+      projection: accountSessionProjection(),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Share hook mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Share mine' })).toBeNull();
+
+    refused.reject(new ApiError('sharing is off', 403));
+    expect(
+      await screen.findByText('Could not share hook mine: sharing is off'),
+    ).toBeInTheDocument();
   });
 });

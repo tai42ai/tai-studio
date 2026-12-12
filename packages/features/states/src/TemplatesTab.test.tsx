@@ -5,7 +5,13 @@
  * template attached elsewhere cannot be deleted; a 501 shows FeatureDisabled.
  */
 import { ApiError, apiRoutes, type StateDetail } from '@tai42/api-client';
-import { failureWithRoll, reportHeading, ROLL_FAILURE_HEADING } from '@tai42/test-support';
+import {
+  failureWithRoll,
+  refocusWindow,
+  reportHeading,
+  ROLL_FAILURE_HEADING,
+} from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -70,6 +76,29 @@ describe('TemplatesTab', () => {
     expect(await screen.findByText('Attachments')).toBeInTheDocument();
     expect(screen.getAllByText('notes').length).toBeGreaterThan(0);
     expect(screen.getByText('State templates')).toBeInTheDocument();
+  });
+
+  it("keeps the catalog over a failed re-read, said on the attach dialog's line too", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValueOnce([templateDoc()])
+          .mockRejectedValue(new ApiError('catalog down', 502)),
+      }),
+    });
+    const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
+    if (attachBtn === undefined) throw new Error('no Attach template button');
+    await user.click(attachBtn);
+    const dialog = await screen.findByRole('dialog');
+    refocusWindow();
+    expect(
+      await within(dialog).findByText(
+        "Could not refresh attach template to 'profile': catalog down",
+      ),
+    ).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('the attachment action icons keep their accessible names', async () => {

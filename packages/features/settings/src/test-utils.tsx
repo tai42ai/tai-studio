@@ -2,13 +2,15 @@
  * Shared test harness: render a feature tree inside the exact provider stack the
  * shell supplies at runtime — a fresh QueryClient (retries off so a rejected query
  * surfaces the error state immediately), the typed API client carrying the served
- * client's refusal readers, the theme, and a stub navigation context.
+ * client's refusal readers, the theme, a stub navigation context, and the Settings screen's
+ * line of a failed re-read that every tab and its dialogs render under.
  */
-import type { ApiClient, MeProjection } from '@tai42/api-client';
+import type { ApiClient, MeProjection, StorageInfo } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -36,13 +38,16 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
 
   // Storage present by default (the warm-cache path the shell gives at runtime), so a
   // field gating on the storage-presence signal — the templated-text condition control —
-  // renders its editor synchronously rather than the presence-loading placeholder. A
-  // test needing the absent path overrides `getStorageInfo` on its client.
-  queryClient.setQueryData(['storage', 'info'], {
+  // renders its editor synchronously rather than the presence-loading placeholder, and its
+  // re-read answers the same. A test needing the absent path overrides `getStorageInfo` on
+  // its client.
+  const storagePresent: StorageInfo = {
     present: true,
     provider: 'test',
     module: 'test',
-  });
+    surfaces: [],
+  };
+  queryClient.setQueryData(['storage', 'info'], storagePresent);
 
   // A projection drives the capability context to `ready`: seed a session key so
   // `AuthProvider` is authenticated and `CapabilityProvider` fetches `getMe`. With
@@ -54,7 +59,13 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
   } else {
     globalThis.sessionStorage.removeItem(SESSION_KEY);
   }
-  const readingClient = { ...refusalReaders, ...client };
+  // Test clients are partial stubs typed as the whole client.
+  const given: Partial<ApiClient> = client;
+  const readingClient = {
+    ...refusalReaders,
+    ...client,
+    getStorageInfo: given.getStorageInfo ?? (() => Promise.resolve(storagePresent)),
+  };
   const apiClient =
     projection !== undefined
       ? { ...readingClient, getMe: () => Promise.resolve(projection) }
@@ -75,7 +86,7 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {children}
+                  <FailedRefreshBoundary noun="settings">{children}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>

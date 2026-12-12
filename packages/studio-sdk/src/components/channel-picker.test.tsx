@@ -49,7 +49,7 @@ describe('ChannelPicker', () => {
 
   it('loaded: the names as options; the field error shows under the select', async () => {
     const { onValueChange } = renderPicker(
-      stubQuery({ data: listing(['web', 'slack']), isSuccess: true }),
+      stubQuery({ data: listing(['web', 'slack']) }),
       '',
       REQUIRED,
     );
@@ -65,7 +65,7 @@ describe('ChannelPicker', () => {
   });
 
   it('loaded: the search box narrows the channels', async () => {
-    renderPicker(stubQuery({ data: listing(['web', 'slack', 'webhook']), isSuccess: true }));
+    renderPicker(stubQuery({ data: listing(['web', 'slack', 'webhook']) }));
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Channel' }));
     await user.type(screen.getByRole('combobox', { name: 'Search channels' }), 'web');
@@ -76,7 +76,7 @@ describe('ChannelPicker', () => {
   });
 
   it('empty: the note and the link to the channel plugins', () => {
-    renderPicker(stubQuery({ data: listing([]), isSuccess: true }));
+    renderPicker(stubQuery({ data: listing([]) }));
     expect(screen.getByRole('status')).toHaveTextContent(
       'No channels are installed on this deployment.',
     );
@@ -119,7 +119,7 @@ describe('ChannelPicker', () => {
   });
 
   it('unlisted: the stored channel flagged "not installed", described by the warning line', () => {
-    renderPicker(stubQuery({ data: listing(['web']), isSuccess: true }), 'sms');
+    renderPicker(stubQuery({ data: listing(['web']) }), 'sms');
     const combobox = screen.getByRole('combobox', { name: 'Channel' });
     expect(combobox).toHaveTextContent('sms (not installed)');
     const line = screen.getByText(/sms is not installed\. Pick another, or saving is refused\./);
@@ -130,7 +130,7 @@ describe('ChannelPicker', () => {
   });
 
   it('an empty list with an unlisted stored value: the flagged sole option and the empty line', async () => {
-    renderPicker(stubQuery({ data: listing([]), isSuccess: true }), 'sms');
+    renderPicker(stubQuery({ data: listing([]) }), 'sms');
     expect(screen.getByRole('status')).toHaveTextContent(
       'No channels are installed on this deployment.',
     );

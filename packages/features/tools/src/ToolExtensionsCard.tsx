@@ -26,6 +26,7 @@ import {
   FleetOutcomeReport,
   Skeleton,
   Spinner,
+  useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -98,17 +99,16 @@ function EditExtensionsDialog({
   tool,
   ext,
   available,
-  availableReady,
 }: {
   readonly tool: string;
   readonly ext: ToolExtensionsController;
   readonly available: Parameters<typeof ExtensionComboBuilder>[0]['available'];
-  readonly availableReady: boolean;
 }): ReactNode {
   const { save } = ext;
   return (
     <Dialog
       title={`Edit extension sets — ${tool}`}
+      refreshReads={[ext.extensionsQuery]}
       description="Author the full list of extension sets for this tool. Each extension set composes a branch tool; saving replaces the whole list."
       open={ext.open}
       onOpenChange={(next) => {
@@ -126,7 +126,6 @@ function EditExtensionsDialog({
           }}
           disabled={save.isPending}
           idPrefix="tool-extensions-combo-builder"
-          availableReady={availableReady}
         />
 
         {save.isError ? <WriteFailure error={save.error} scope="extensions" /> : null}
@@ -161,10 +160,12 @@ function EditExtensionsDialog({
 export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNode {
   const ext = useToolExtensions(tool);
   const { extensionsQuery, presetsQuery, save } = ext;
+  useRegisterRefreshableRead(extensionsQuery);
+  useRegisterRefreshableRead(presetsQuery);
 
   // The extensions read is this card's own data: a rejected load surfaces LOUDLY before
   // the pending skeleton, so an error is never masked while presets is still in flight.
-  if (extensionsQuery.isError) {
+  if (extensionsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(extensionsQuery.error)}
@@ -212,7 +213,7 @@ export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNo
       {/* The presets read is not load-bearing, so its failure does not wall the card —
           but with no preset info a PRESET tool looks like a manifest tool, so state the
           failure and offer the retry that restores the distinction. */}
-      {presetsQuery.isError ? (
+      {presetsQuery.isLoadingError ? (
         <ErrorState
           message={`Preset tools cannot be identified: ${errorMessage(presetsQuery.error)}`}
           onRetry={() => void presetsQuery.refetch()}
@@ -234,12 +235,7 @@ export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNo
 
       <CombosView tool={tool} isPresetTool={ext.isPresetTool} combos={combos} />
 
-      <EditExtensionsDialog
-        tool={tool}
-        ext={ext}
-        available={available}
-        availableReady={extensionsQuery.isSuccess}
-      />
+      <EditExtensionsDialog tool={tool} ext={ext} available={available} />
     </section>
   );
 }

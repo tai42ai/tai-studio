@@ -26,6 +26,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   Field,
   PageHeader,
   RadioGroup,
@@ -41,6 +42,7 @@ import {
   THead,
   TR,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -273,9 +275,10 @@ function SubMcpListSection(): ReactNode {
     mutationFn: (slug: string) => api.deleteSubMcp(slug),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: subMcpKey }),
   });
+  useRegisterRefreshableRead(query);
 
   if (query.isPending) return <Skeleton height={72} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
@@ -310,20 +313,22 @@ export function ServedEndpointsPage(_props: PageProps<'servedEndpoints'>): React
   return (
     <Stack>
       <PageHeader eyebrow="Doors" title="Served endpoints" />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-6)' }}>
-        <Card>
-          <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
-            Sub-MCP servers
-          </h2>
-          <SubMcpListSection />
-        </Card>
-        <Card>
-          <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
-            Create a sub-MCP
-          </h2>
-          <CreateSubMcpForm />
-        </Card>
-      </div>
+      <FailedRefreshBoundary noun="served endpoints">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-6)' }}>
+          <Card>
+            <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
+              Sub-MCP servers
+            </h2>
+            <SubMcpListSection />
+          </Card>
+          <Card>
+            <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
+              Create a sub-MCP
+            </h2>
+            <CreateSubMcpForm />
+          </Card>
+        </div>
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

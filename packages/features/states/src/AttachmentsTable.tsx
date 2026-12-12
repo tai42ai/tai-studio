@@ -21,6 +21,7 @@ import {
   type HolderPreviewState,
   isFullProjection,
   previewHolders,
+  type RefreshableRead,
   stateTemplateRefereesKey,
   Table,
   TBody,
@@ -40,8 +41,14 @@ const DETACH_PREVIEW_ROUTE = apiRoutes.get_api_states_name_attachments_template_
 const DETACH_PREVIEW_NO_GRANT =
   'Checking what still uses this is outside your access — it needs read access to states.';
 
-/** The holders that would refuse detaching `template` from `state`, read while the confirm is open. */
-function useDetachHolders(state: string, template: string | null): HolderPreviewState {
+/**
+ * The holders that would refuse detaching `template` from `state`, read while the confirm is
+ * open, with the read itself for the confirm's line of a failed re-read.
+ */
+function useDetachHolders(
+  state: string,
+  template: string | null,
+): { readonly preview: HolderPreviewState; readonly read: RefreshableRead } {
   const api = useApi();
   const { state: capabilities } = useCapabilities();
   const granted =
@@ -53,12 +60,16 @@ function useDetachHolders(state: string, template: string | null): HolderPreview
     queryFn: ({ signal }) => api.getStateTemplateReferees(state, template ?? '', signal),
     enabled: granted && template !== null,
   });
-  if (capabilities.status === 'loading') return { status: 'loading' };
-  if (capabilities.status === 'failed') return { status: 'error', error: capabilities.error };
-  if (!granted) return { status: 'no-grant', message: DETACH_PREVIEW_NO_GRANT };
-  if (query.isError) return { status: 'error', error: query.error };
-  if (query.data === undefined) return { status: 'loading' };
-  return { status: 'ready', holders: query.data.holders };
+  return { preview: detachPreview(), read: query };
+
+  function detachPreview(): HolderPreviewState {
+    if (capabilities.status === 'loading') return { status: 'loading' };
+    if (capabilities.status === 'failed') return { status: 'error', error: capabilities.error };
+    if (!granted) return { status: 'no-grant', message: DETACH_PREVIEW_NO_GRANT };
+    if (query.isLoadingError) return { status: 'error', error: query.error };
+    if (query.data === undefined) return { status: 'loading' };
+    return { status: 'ready', holders: query.data.holders };
+  }
 }
 
 export interface AttachmentsTableProps {
@@ -150,7 +161,7 @@ export function AttachmentsTable({
   const api = useApi();
   const queryClient = useQueryClient();
   const [detach, setDetach] = useState<string | null>(null);
-  const preview = useDetachHolders(state.name, detach);
+  const { preview, read: previewRead } = useDetachHolders(state.name, detach);
 
   const detachMutation = useMutation({
     mutationFn: (template: string) => api.detachStateTemplate(state.name, template),
@@ -219,6 +230,7 @@ export function AttachmentsTable({
       {detach !== null ? (
         <ConfirmDialog
           title={`Detach '${detach}' from '${state.name}'?`}
+          refreshReads={[previewRead]}
           confirmLabel="Detach"
           pendingLabel="Detaching"
           confirmVariant="danger"

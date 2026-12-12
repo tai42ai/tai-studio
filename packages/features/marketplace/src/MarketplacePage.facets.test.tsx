@@ -250,10 +250,11 @@ describe('MarketplacePage — background refetch', () => {
 
     // the already-loaded rows are NOT blanked by the failed refetch
     expect(screen.getByText('A box of tools.')).toBeInTheDocument();
-    // the failure surfaces inline as a loud refresh notice with a retry
+    // the failure is the page's one line, under its header, with a retry
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Could not refresh results');
-    expect(alert).toHaveTextContent('boom: refetch');
+    expect(alert).toHaveTextContent('Could not refresh marketplace: boom: refetch');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Marketplace' });
+    expect(heading.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const retry = within(alert).getByRole('button', { name: 'Retry' });
 
     // retry re-calls refetch and recovers: the rows stay and the notice clears

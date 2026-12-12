@@ -8,7 +8,8 @@
  * downloads.
  */
 import { ApiError, type RunSpan, type RunTrace } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -107,6 +108,24 @@ describe('TraceView', () => {
     // `←`/`→` are in NO shipped font subset; the icon set carries the mark instead.
     expect(document.body.textContent).not.toMatch(/[←→]/u);
     expect(screen.queryByText('root-chain')).not.toBeInTheDocument();
+  });
+
+  it("keeps the trace over a failed re-read, said on the page's line", async () => {
+    const client: StubApiClient = {
+      getRunTrace: vi
+        .fn()
+        .mockResolvedValueOnce(traceFixture())
+        .mockRejectedValue(new ApiError('trace down', 500)),
+    };
+    renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });
+    expect(await screen.findByText('root-chain')).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText('Could not refresh dashboard: trace down')).toBeInTheDocument();
+    expect(screen.getByText('root-chain')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 
   it('calls onBack when the back button is clicked', async () => {

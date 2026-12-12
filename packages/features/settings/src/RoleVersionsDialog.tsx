@@ -72,7 +72,7 @@ export function RoleVersionsDialog({
         <Skeleton height={32} />
       </div>
     );
-  } else if (versionsQuery.isError) {
+  } else if (versionsQuery.isLoadingError) {
     body = (
       <ErrorState
         message={errorMessage(versionsQuery.error)}
@@ -106,6 +106,7 @@ export function RoleVersionsDialog({
   return (
     <Dialog
       title={`Role versions — ${name}`}
+      refreshReads={[versionsQuery]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();

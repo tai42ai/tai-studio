@@ -73,6 +73,7 @@ export function DeletePresetDialog({
   return (
     <Dialog
       title={`Delete preset — ${name}`}
+      refreshReads={[preview.read]}
       description={consequence}
       open
       onOpenChange={(next) => {

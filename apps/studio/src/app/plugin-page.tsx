@@ -17,7 +17,13 @@
  * registry/plugin-error checks and the page's own contribution gate.
  */
 import type { RegisteredPage } from '@tai42/studio-sdk';
-import { EmptyState, ErrorState, useCapabilities } from '@tai42/studio-sdk';
+import {
+  EmptyState,
+  ErrorState,
+  FailedRefreshBoundary,
+  refreshNounOfTitle,
+  useCapabilities,
+} from '@tai42/studio-sdk';
 import { getContributions } from '@tai42/studio-sdk/host';
 import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useMemo } from 'react';
@@ -127,13 +133,16 @@ export function PluginPage({
   // Forward the validated sub-path `params` and `search` (present only when the page
   // declared a schema; a schemaless page receives neither, unchanged), plus this
   // plugin's own `entryState` slot (undefined when the channel was never used).
+  // Every plugin page is a screen whose reads' failed re-reads its one line says.
   const PageComponent = match.component;
   return (
-    <PageComponent
-      pluginId={pluginId}
-      params={resolution.params}
-      search={resolution.search}
-      entryState={entryState}
-    />
+    <FailedRefreshBoundary noun={refreshNounOfTitle(match.title)}>
+      <PageComponent
+        pluginId={pluginId}
+        params={resolution.params}
+        search={resolution.search}
+        entryState={entryState}
+      />
+    </FailedRefreshBoundary>
   );
 }

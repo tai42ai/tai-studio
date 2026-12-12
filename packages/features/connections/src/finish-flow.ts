@@ -9,6 +9,7 @@ import { useCallback } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
 import { refreshConnection } from './refresh-connection';
+import type { ConnectionActFailure } from './use-connection-acts';
 
 /** The act a flow owes after its connection is made. */
 export interface PendingAct {
@@ -24,13 +25,13 @@ export function isPendingAct(value: unknown): value is PendingAct {
 
 /**
  * Finish a flow: make its pending act, then hand the answer to `onFinished`; with
- * none, hand it on at once. A share that fails is handed to `onShareFailed` with its
- * rejected value, whatever became of the caller. `pending` is whether the act is still
+ * none, hand it on at once. A share that fails is handed to `onShareFailed` with the
+ * connection and its rejected value, whatever became of the caller. `pending` is whether the act is still
  * running and `error` its last refusal, while the caller is mounted.
  */
 export function useFinishFlow(
   onFinished: (answer: FlowAnswer) => void,
-  onShareFailed: (error: unknown) => void,
+  onShareFailed: (failure: ConnectionActFailure) => void,
 ) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -40,8 +41,8 @@ export function useFinishFlow(
       refreshConnection(queryClient, answer.connectionId);
       onFinished(answer);
     },
-    onError: (error) => {
-      onShareFailed(error);
+    onError: (error, answer) => {
+      onShareFailed({ id: answer.connectionId, error });
     },
   });
   const { mutate } = share;

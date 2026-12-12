@@ -20,6 +20,9 @@ import {
   ErrorState,
   ownsRecord,
   ScrollRegion,
+  type ShareEnds,
+  type ShareRefusal,
+  shareRefusalLine,
   Skeleton,
   Table,
   TBody,
@@ -29,6 +32,8 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useOpenDialog,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -51,20 +56,27 @@ const headerStyle: CSSProperties = {
   margin: '0 0 var(--tai-space-4)',
 };
 
-export function TriggerLinksList(): ReactNode {
+export function TriggerLinksList({
+  shareEnds,
+}: {
+  /** The page's ends of a share, whose refusal outlives the share dialog. */
+  readonly shareEnds: ShareEnds;
+}): ReactNode {
   const api = useApi();
   const canCreate = useCanWrite(CREATE_ROUTE.path, CREATE_ROUTE.method);
   const canRevoke = useCanWrite(REVOKE_ROUTE.path, REVOKE_ROUTE.method);
 
   const [creating, setCreating] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<TriggerLinkRecord | null>(null);
+  const sharing = useOpenDialog<{ readonly link: TriggerLinkRecord }>();
+  const { dialog: shareDialog } = sharing;
   const { state } = useCapabilities();
 
   const query = useQuery({
     queryKey: triggerLinksListKey(),
     queryFn: ({ signal }) => api.listTriggerLinks(signal),
   });
+  useRegisterRefreshableRead(query);
 
   let body: ReactNode;
   if (query.isPending) {
@@ -75,7 +87,7 @@ export function TriggerLinksList(): ReactNode {
         <Skeleton height={40} />
       </div>
     );
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
     body = <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   } else if (query.data.items.length === 0) {
     body = (
@@ -108,7 +120,10 @@ export function TriggerLinksList(): ReactNode {
                 record={record}
                 canRevoke={canRevoke}
                 owned={ownsRecord(state, record.owner)}
-                onShare={setSharing}
+                onShare={(shared) => {
+                  shareEnds.opened();
+                  sharing.open({ link: shared });
+                }}
                 onRevoke={setPendingRevoke}
               />
             ))}
@@ -141,13 +156,17 @@ export function TriggerLinksList(): ReactNode {
           }}
         />
       ) : null}
-      {sharing !== null ? (
+      {shareDialog !== null ? (
         <HooksShareDialog
+          key={sharing.key}
           kind="trigger_link"
-          name={sharing.name}
-          sharedWith={sharing.shared_with}
+          name={shareDialog.link.name}
+          sharedWith={shareDialog.link.shared_with}
+          onFailed={sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
+            shareEnds.failed(shareRefusalLine(refusal, `trigger link ${shareDialog.link.name}`));
+          })}
           onClose={() => {
-            setSharing(null);
+            sharing.close(shareDialog);
           }}
         />
       ) : null}

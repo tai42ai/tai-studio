@@ -18,6 +18,7 @@ import {
   fullProjection,
   makeThread,
   page,
+  PageWriteEnds,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
@@ -85,14 +86,19 @@ function server(refusal: () => ApiConflictError = inFlight, forced?: Promise<nev
 
 function renderList(client: StubApiClient, admin = true) {
   return renderWithProviders(
-    <ThreadList
-      route={ROUTE}
-      selected={undefined}
-      status={undefined}
-      address={undefined}
-      listRef={createRef<HTMLDivElement>()}
-      headingRef={createRef<HTMLHeadingElement>()}
-    />,
+    <PageWriteEnds route={ROUTE}>
+      {(ends) => (
+        <ThreadList
+          route={ROUTE}
+          selected={undefined}
+          status={undefined}
+          address={undefined}
+          listRef={createRef<HTMLDivElement>()}
+          headingRef={createRef<HTMLHeadingElement>()}
+          bulk={ends.bulk}
+        />
+      )}
+    </PageWriteEnds>,
     { client, projection: admin ? fullProjection() : scopedProjection() },
   );
 }

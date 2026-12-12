@@ -20,7 +20,7 @@
  */
 import type { ReactNode } from 'react';
 
-import { Dialog } from './dialog';
+import { Dialog, type DialogProps } from './dialog';
 import { Button, Spinner } from './primitives';
 import { WriteFailure } from './write-failure';
 
@@ -55,6 +55,10 @@ export interface ConfirmDialogProps {
    * stay readable; `scope` is what the failure's report names as its scope.
    */
   readonly failure?: { readonly error: unknown; readonly scope: string };
+  /** The dialog's line noun for a failed re-read; see `Dialog`. */
+  readonly refreshNoun?: DialogProps['refreshNoun'];
+  /** The reads whose content the confirm shows; see `Dialog`. */
+  readonly refreshReads?: DialogProps['refreshReads'];
 }
 
 export function ConfirmDialog({
@@ -70,10 +74,14 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   children,
   failure,
+  refreshNoun,
+  refreshReads,
 }: ConfirmDialogProps): ReactNode {
   return (
     <Dialog
       title={title}
+      refreshNoun={refreshNoun}
+      refreshReads={refreshReads}
       open
       onOpenChange={(next) => {
         if (!next) onClose();

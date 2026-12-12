@@ -21,7 +21,7 @@ import { RELATIVE_TICK_MS, useNow } from './clock';
 import { Exchange } from './Exchange';
 import { countOf } from './format';
 import { conversationFailedMessagesKey } from './keys';
-import { ReadFailure } from './read-states';
+import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
 
 /** How often the failed listing re-reads the door. */
 export const FAILED_REFRESH_MS = 30_000;
@@ -51,11 +51,12 @@ export function FailedMessages(): ReactNode {
     queryFn: ({ signal }) => api.listFailedConversationMessages(signal),
     refetchInterval: FAILED_REFRESH_MS,
   });
+  useRegisterConversationRead(failed);
 
   let body: ReactNode;
   if (failed.isPending) {
     body = <Skeleton height={160} />;
-  } else if (failed.isError) {
+  } else if (failed.isLoadingError || failedByKind(failed)) {
     body = (
       <ReadFailure
         error={failed.error}
@@ -102,7 +103,7 @@ export function FailedMessages(): ReactNode {
       <Card>
         <h2 style={{ margin: '0 0 var(--tai-space-4)', fontSize: 'var(--tai-text-lg)' }}>
           Failed deliveries
-          {failed.isSuccess && failed.data.items.length > 0 ? (
+          {failed.data !== undefined && !failedByKind(failed) && failed.data.items.length > 0 ? (
             <span
               className="tai-muted"
               style={{ fontSize: 'var(--tai-text-sm)', marginInlineStart: 'var(--tai-space-2)' }}

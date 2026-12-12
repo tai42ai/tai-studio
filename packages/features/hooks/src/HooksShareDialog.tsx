@@ -2,7 +2,7 @@
  * The share dialog of a hook or a trigger link, over its share and unshare acts; a
  * landed write reloads that kind's lists.
  */
-import type { SharedWith } from '@tai42/studio-sdk';
+import type { SharedWith, ShareRefusal } from '@tai42/studio-sdk';
 import { RecordShareDialog } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -15,6 +15,7 @@ export interface HooksShareDialogProps {
   readonly kind: 'hook' | 'trigger_link';
   readonly name: string;
   readonly sharedWith: SharedWith;
+  readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }
 
@@ -22,6 +23,7 @@ export function HooksShareDialog({
   kind,
   name,
   sharedWith,
+  onFailed,
   onClose,
 }: HooksShareDialogProps): ReactNode {
   const queryClient = useQueryClient();
@@ -31,6 +33,7 @@ export function HooksShareDialog({
       name={name}
       sharedWith={sharedWith}
       onLanded={() => queryClient.invalidateQueries({ queryKey: [LIST_KEY_ROOT[kind]] })}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );

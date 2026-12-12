@@ -1,9 +1,11 @@
 // The edit dialog mounts the full policy editor plus the template and condition
 // seams, so its flows are a heavy render chain; userEvent runs without its inter-key delay.
 import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiKeysTab } from './ApiKeysTab';
 import { clickWhenInteractable, fullProjection, renderWithProviders } from './test-utils';
@@ -71,6 +73,28 @@ function renderTab(
 }
 
 describe('ApiKeysTab — edit key', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it("keeps the open edit dialog and its draft over a failed re-read of the keys, said on the screen's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    let down = false;
+    const listTokensPayload = vi.fn(() =>
+      down ? Promise.reject(new ApiError('keys down', 502)) : Promise.resolve(tokens()),
+    );
+    renderTab(<ApiKeysTab publicId="public" />, { client: baseStub({ listTokensPayload }) });
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
+    const desc = screen.getByLabelText('Description');
+    await user.clear(desc);
+    await user.type(desc, 'Alice v2');
+    down = true;
+    refocusWindow();
+    expect(await screen.findByText('Could not refresh settings: keys down')).toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toHaveValue('Alice v2');
+  });
+
   it('pre-fills the edit dialog from the stored policy fields', async () => {
     const user = userEvent.setup({ delay: null });
     const withPolicy: TokensPayload = [

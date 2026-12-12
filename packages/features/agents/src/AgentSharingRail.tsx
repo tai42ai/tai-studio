@@ -1,12 +1,22 @@
 /**
  * The editor rail's *Sharing*: how the agent is shared now and, for its owner, "Share…"
  * opening the share dialog. A share or an unshare that lands reloads the template and the
- * list; one the route refuses keeps the dialog open with the route's text.
+ * list; one the route refuses keeps the dialog open with the route's text, and once the dialog
+ * is gone goes to the page's `ends`.
  */
 import type { AgentTemplate } from '@tai42/api-client';
-import { Button, Card, RecordShareDialog, visibilityLabel } from '@tai42/studio-sdk';
+import {
+  Button,
+  Card,
+  RecordShareDialog,
+  type ShareEnds,
+  type ShareRefusal,
+  shareRefusalLine,
+  useOpenDialog,
+  visibilityLabel,
+} from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { agentsListKey, agentTemplateKey } from './keys';
 
@@ -16,9 +26,11 @@ export const AGENT_SHARE_LEAD =
 
 function AgentShareDialog({
   template,
+  onFailed,
   onClose,
 }: {
   readonly template: AgentTemplate;
+  readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
@@ -34,6 +46,7 @@ function AgentShareDialog({
           queryClient.invalidateQueries({ queryKey: agentsListKey }),
         ])
       }
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
@@ -42,12 +55,15 @@ function AgentShareDialog({
 export function AgentSharingRail({
   template,
   canShare,
+  ends,
 }: {
   readonly template: AgentTemplate;
   /** The session owns the template, so "Share…" is offered. */
   readonly canShare: boolean;
+  readonly ends: ShareEnds;
 }): ReactNode {
-  const [open, setOpen] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'share' }>();
+  const { dialog } = dialogs;
   return (
     <Card>
       <div className="tai-stack">
@@ -60,7 +76,8 @@ export function AgentSharingRail({
               <Button
                 type="button"
                 onClick={() => {
-                  setOpen(true);
+                  ends.opened();
+                  dialogs.open({ kind: 'share' });
                 }}
               >
                 Share…
@@ -69,11 +86,15 @@ export function AgentSharingRail({
           ) : null}
         </div>
       </div>
-      {open && canShare ? (
+      {dialog !== null && canShare ? (
         <AgentShareDialog
+          key={dialogs.key}
           template={template}
+          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
+            ends.failed(shareRefusalLine(refusal, `agent ${template.name}`));
+          })}
           onClose={() => {
-            setOpen(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

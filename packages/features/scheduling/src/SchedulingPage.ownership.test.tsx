@@ -4,6 +4,7 @@
  * offers none), and the share it sends.
  */
 import { ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -80,5 +81,27 @@ describe('SchedulingPage — ownership', () => {
     await waitFor(() => {
       expect(listSchedules).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('SchedulingPage — a share refused after its dialog is gone', () => {
+  it("a share cancelled then refused shows the refusal under the page's header", async () => {
+    const refused = deferred<never>();
+    renderPage({
+      listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'mine' })]),
+      listPrincipals: vi.fn().mockResolvedValue([]),
+      shareRecord: vi.fn(() => refused.promise),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Share schedule mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Share mine' })).toBeNull();
+
+    refused.reject(new ApiError('sharing is off', 403));
+    expect(
+      await screen.findByText('Could not share schedule mine: sharing is off'),
+    ).toBeInTheDocument();
   });
 });

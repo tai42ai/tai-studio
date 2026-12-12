@@ -45,6 +45,7 @@ function renderDialog(tool: ToolView) {
   );
   render(
     <ToolMetaEditDialog
+      catalogReads={[]}
       tool={tool}
       folders={NO_FOLDERS}
       open
@@ -193,6 +194,7 @@ describe('ToolMetaEditDialog — store not configured', () => {
   it('replaces the form with the muted OFF note when the overlay store is disabled', () => {
     render(
       <ToolMetaEditDialog
+        catalogReads={[]}
         tool={toolView()}
         folders={NO_FOLDERS}
         open
@@ -224,6 +226,7 @@ describe('ToolMetaEditDialog — a failed save', () => {
   it('shows the server error above a still-usable form', () => {
     render(
       <ToolMetaEditDialog
+        catalogReads={[]}
         tool={toolView()}
         folders={NO_FOLDERS}
         open

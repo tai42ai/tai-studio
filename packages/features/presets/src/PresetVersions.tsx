@@ -27,6 +27,7 @@ import {
   toolsListKey,
   useApi,
   useCanWrite,
+  useRegisterRefreshableRead,
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from '@tai42/studio-sdk';
@@ -75,6 +76,7 @@ export function PresetVersions({
     },
   });
 
+  useRegisterRefreshableRead(versionsQuery);
   if (versionsQuery.isPending) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
@@ -83,7 +85,7 @@ export function PresetVersions({
       </div>
     );
   }
-  if (versionsQuery.isError) {
+  if (versionsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(versionsQuery.error)}

@@ -90,7 +90,7 @@ export function PolicyVersionsDialog({
         />
       </Card>
     );
-  } else if (versionsQuery.isError) {
+  } else if (versionsQuery.isLoadingError) {
     body = (
       <ErrorState message={errorMessage(error)} onRetry={() => void versionsQuery.refetch()} />
     );
@@ -121,6 +121,7 @@ export function PolicyVersionsDialog({
   return (
     <Dialog
       title={`Policy versions — ${userId}`}
+      refreshReads={noHistory ? [] : [versionsQuery]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();

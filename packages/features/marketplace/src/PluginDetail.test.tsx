@@ -1,4 +1,6 @@
 import { type MarketplacePluginDetail } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,6 +55,27 @@ describe('PluginDetail — gating', () => {
     renderWithProviders(<PluginDetail refValue="noslash" onBack={onBack} />, { client: {} });
     await user.click(screen.getByRole('button', { name: 'Back to marketplace' }));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PluginDetail — a failed re-read', () => {
+  it("keeps the listing and says it on the detail's line, named by the listing", async () => {
+    const client: StubApiClient = {
+      ...reads(detailFixture(), []),
+      getMarketplacePlugin: vi
+        .fn()
+        .mockResolvedValueOnce(detailFixture())
+        .mockRejectedValue(new Error('detail down')),
+    };
+    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    expect(await screen.findByText('Toolbox')).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh tai42/toolbox: detail down'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Toolbox')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    focusManager.setFocused(undefined);
   });
 });
 

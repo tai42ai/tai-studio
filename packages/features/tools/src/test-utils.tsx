@@ -6,12 +6,15 @@
  * `ThemeProvider`, and a `NavigationProvider` whose
  * `navigate` is a spy so navigation can be asserted. Only test dependencies are
  * imported here; no production module is stubbed.
+ *
+ * Every unit renders under the Tools screen's line of a failed re-read, as in the shell.
  */
 import type { ApiClient, MeProjection } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   SystemKindsProvider,
   ThemeProvider,
@@ -82,7 +85,7 @@ export function renderWithProviders(
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {ui}
+                  <FailedRefreshBoundary noun="tools">{ui}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </SystemKindsProvider>

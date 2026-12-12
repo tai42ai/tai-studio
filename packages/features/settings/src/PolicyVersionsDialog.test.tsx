@@ -5,7 +5,8 @@
  * both the policy-versions and tokens-payload queries on success.
  */
 import { type ApiClient, ApiError, ApiSchemaError, type PolicyVersion } from '@tai42/api-client';
-import { QueryClient } from '@tanstack/react-query';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager, QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -55,6 +56,26 @@ function baseStub(overrides: Stub = {}): ApiClient {
 }
 
 describe('PolicyVersionsDialog', () => {
+  it("keeps the versions over a failed re-read, said on the dialog's line", async () => {
+    let down = false;
+    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+      client: baseStub({
+        listPolicyVersions: vi.fn(() =>
+          down ? Promise.reject(new ApiError('history down', 502)) : Promise.resolve(VERSIONS),
+        ),
+      }),
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('version-row-1')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh policy versions — u1: history down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('version-row-2')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
   it('renders the policy version history with a current badge', async () => {
     renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
       client: baseStub(),

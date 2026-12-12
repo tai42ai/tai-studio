@@ -37,6 +37,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   FolderActionsMenu,
   type FoldersChanged,
   isFullProjection,
@@ -308,52 +309,55 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
     <Stack gap={6}>
       <PageHeader eyebrow="Capabilities" title="Tools" />
 
-      <div className="tai-split" data-pane={pane}>
-        <Card className="tai-split-list" ref={listRef}>
-          <Stack>
-            <h2 className="tai-card-title">All tools</h2>
-            <ToolList
-              catalog={catalog}
-              onFoldersChanged={onFoldersChanged}
-              selected={selected}
-              selectedTags={selectedTags}
-              committedQuery={search.q ?? ''}
-              onEdit={setEditing}
-            />
-          </Stack>
-        </Card>
+      <FailedRefreshBoundary noun="tools" reads={catalog.reads}>
+        <div className="tai-split" data-pane={pane}>
+          <Card className="tai-split-list" ref={listRef}>
+            <Stack>
+              <h2 className="tai-card-title">All tools</h2>
+              <ToolList
+                catalog={catalog}
+                onFoldersChanged={onFoldersChanged}
+                selected={selected}
+                selectedTags={selectedTags}
+                committedQuery={search.q ?? ''}
+                onEdit={setEditing}
+              />
+            </Stack>
+          </Card>
 
-        <ToolDetailPane
-          selected={selected}
-          selectionAvailable={selectionAvailable}
-          showBack={showBack}
-          onBack={clearSelection}
-          detailHeadingRef={detailHeadingRef}
-        />
-      </div>
+          <ToolDetailPane
+            selected={selected}
+            selectionAvailable={selectionAvailable}
+            showBack={showBack}
+            onBack={clearSelection}
+            detailHeadingRef={detailHeadingRef}
+          />
+        </div>
 
-      <ToolAdminCard />
+        <ToolAdminCard />
 
-      {editing !== null ? (
-        <ToolMetaEditDialog
-          tool={editing}
-          folders={catalog.folders}
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setEditing(null);
-              // A failed save belongs to the dialog that made it; the next one opens clean.
-              upsert.reset();
-            }
-          }}
-          onCreateFolder={createFolder}
-          onSubmit={(patch) => {
-            upsert.mutate({ name: editing.name, patch });
-          }}
-          saving={upsert.isPending}
-          writeError={upsert.error}
-        />
-      ) : null}
+        {editing !== null ? (
+          <ToolMetaEditDialog
+            tool={editing}
+            folders={catalog.folders}
+            catalogReads={catalog.reads}
+            open
+            onOpenChange={(open) => {
+              if (!open) {
+                setEditing(null);
+                // A failed save belongs to the dialog that made it; the next one opens clean.
+                upsert.reset();
+              }
+            }}
+            onCreateFolder={createFolder}
+            onSubmit={(patch) => {
+              upsert.mutate({ name: editing.name, patch });
+            }}
+            saving={upsert.isPending}
+            writeError={upsert.error}
+          />
+        ) : null}
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

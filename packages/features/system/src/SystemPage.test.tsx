@@ -12,14 +12,14 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { refusalReaders } from '@tai42/test-support';
+import { refocusWindow, refusalReaders } from '@tai42/test-support';
 import {
   failureWithRoll,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
@@ -207,6 +207,37 @@ const PRESENT_BACKEND = {
 };
 
 describe('SystemPage', () => {
+  it("keeps every card over a failed re-read, said once on the page's line", async () => {
+    const client = stubClient({
+      getHealth: vi.fn().mockResolvedValueOnce('OK').mockRejectedValue(new Error('probe down')),
+      getBackendInfo: vi
+        .fn()
+        .mockResolvedValueOnce(PRESENT_BACKEND)
+        .mockRejectedValue(new Error('probe down')),
+      listFleetWorkers: vi
+        .fn()
+        .mockResolvedValueOnce(fleet('w1'))
+        .mockRejectedValue(new Error('census down')),
+      getSystemKinds: vi
+        .fn()
+        .mockResolvedValueOnce(DEFAULT_KINDS)
+        .mockRejectedValue(new Error('probe down')),
+    });
+    renderWithProviders(<SystemPage search={{}} />, { client });
+    expect(await screen.findByText('Healthy')).toBeInTheDocument();
+    expect(await screen.findByText('w1')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText(/^Could not refresh system: /);
+    await waitFor(() => {
+      expect(line).toHaveTextContent('census down');
+    });
+    expect(line.textContent.match(/probe down/g)).toHaveLength(1);
+    expect(screen.getByText('Healthy')).toBeInTheDocument();
+    expect(screen.getByText('CeleryBackend')).toBeInTheDocument();
+    expect(screen.getByText('w1')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
   it('shows a healthy badge when /health returns "OK"', async () => {
     renderWithProviders(<SystemPage search={{}} />, { client: stubClient() });
 

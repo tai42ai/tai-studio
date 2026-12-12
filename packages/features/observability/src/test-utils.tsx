@@ -4,10 +4,16 @@
  * its error state immediately), the SDK's `ApiProvider` fed a stub client, the
  * theme, and a `NavigationProvider` whose `navigate` is a spy so URL writes can be
  * asserted. Only test dependencies are imported; no production module is stubbed.
+ * Every unit renders under the dashboard's line of a failed re-read, as in the shell.
  */
 import type { ApiClient } from '@tai42/api-client';
 import type { NavigationContextValue, RouteSearch, RouteToken } from '@tai42/studio-sdk';
-import { ApiProvider, NavigationProvider, ThemeProvider } from '@tai42/studio-sdk';
+import {
+  ApiProvider,
+  FailedRefreshBoundary,
+  NavigationProvider,
+  ThemeProvider,
+} from '@tai42/studio-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
@@ -46,7 +52,7 @@ export function renderWithProviders(
               resolvePluginPath: () => '/x',
             }}
           >
-            {children}
+            <FailedRefreshBoundary noun="dashboard">{children}</FailedRefreshBoundary>
           </NavigationProvider>
         </ThemeProvider>
       </ApiProvider>

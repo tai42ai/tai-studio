@@ -33,6 +33,7 @@ import {
   TR,
   useApi,
   useCanWrite,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -165,8 +166,9 @@ export function McpStatusSection(): ReactNode {
     queryFn: ({ signal }) => api.getMcpStatus(signal),
   });
 
+  useRegisterRefreshableRead(query);
   if (query.isPending) return <Skeleton height={72} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
@@ -419,8 +421,9 @@ export function UnboundServersSection(): ReactNode {
     },
   });
 
+  useRegisterRefreshableRead(query);
   if (query.isPending) return <Skeleton height={72} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 

@@ -13,9 +13,11 @@ import {
   type RoleBody,
   type RoleGrants,
 } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { baseTierLabel, effectiveLevelsOf, featureGroupsOf } from './role-grants';
 import { RolesTab } from './RolesTab';
@@ -206,6 +208,37 @@ describe('RolesTab helpers', () => {
 // -- rendered surface --------------------------------------------------------
 
 describe('RolesTab', () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  it("keeps the tab, the open create dialog and its draft over a failed re-read, said on the screen's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    const listRoles = vi.fn(() =>
+      down ? Promise.reject(new ApiError('roles down', 502)) : Promise.resolve([role()]),
+    );
+    renderWithProviders(<RolesTab readOnly={false} />, { client: baseStub([], { listRoles }) });
+    await user.click(await screen.findByRole('button', { name: 'Create role' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Role name'), 'auditor');
+    down = true;
+    refocusWindow();
+    expect(await screen.findByText('Could not refresh settings: roles down')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Role name')).toHaveValue('auditor');
+  });
+
+  it('walls the tab with the server text when its opening read fails', async () => {
+    renderWithProviders(<RolesTab readOnly={false} />, {
+      client: baseStub([], {
+        listRoles: vi.fn(() => Promise.reject(new ApiError('roles down', 502))),
+      }),
+    });
+    expect(await screen.findByText('roles down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
   it('renders one tri-state selector per grantable group, none for a group no level governs', async () => {
     const user = userEvent.setup();
     renderWithProviders(<RolesTab readOnly={false} />, {
@@ -369,6 +402,40 @@ describe('RolesTab', () => {
     expect(
       screen.getByText(/reaches every feature group — full access, un-lockable/),
     ).toBeInTheDocument();
+  });
+
+  it("keeps a role's versions over a failed re-read, said on the history dialog's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    const listRoleVersions = vi.fn(() =>
+      down
+        ? Promise.reject(new ApiError('history down', 502))
+        : Promise.resolve({
+            versions: [
+              {
+                version: 1,
+                body: role(),
+                tags: [],
+                created_at: '2026-07-21T00:00:01Z',
+                is_current: true,
+              },
+            ],
+            audit: [],
+          }),
+    );
+    renderWithProviders(<RolesTab readOnly={false} />, {
+      client: baseStub([role()], { listRoleVersions }),
+    });
+    await selectRole(user, 'editor');
+    await user.click(screen.getByRole('button', { name: 'Version history for editor' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('version-row-1')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh role versions — editor: history down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('version-row-1')).toBeInTheDocument();
   });
 
   it('re-seeds the grant editor after an external rollback (never re-PUTs the stale map)', async () => {

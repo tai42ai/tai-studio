@@ -72,7 +72,11 @@ export { ExtensionPicker } from './extension-picker';
 export type { ExternalLinkButtonProps } from './external-link';
 export { ExternalLinkButton, isSafeHttpUrl } from './external-link';
 export type { FailedRefreshBoundaryProps, RefreshableRead } from './failed-refresh-notice';
-export { FailedRefreshBoundary, useRegisterRefreshableRead } from './failed-refresh-notice';
+export {
+  FailedRefreshBoundary,
+  refreshNounOfTitle,
+  useRegisterRefreshableRead,
+} from './failed-refresh-notice';
 export type { FailedReplyOutcomeProps } from './failed-reply-outcome';
 export { FailedReplyOutcome } from './failed-reply-outcome';
 export type { FieldControlProps, FieldProps } from './field';
@@ -136,8 +140,8 @@ export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from '
 export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
 export type { RadioGroupProps, RadioOption } from './radio-group';
 export { RadioGroup } from './radio-group';
-export type { RecordShareDialogProps } from './record-share-dialog';
-export { RecordShareDialog } from './record-share-dialog';
+export type { RecordShareDialogProps, ShareEnds, ShareRefusal } from './record-share-dialog';
+export { RecordShareDialog, shareRefusalLine } from './record-share-dialog';
 export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
 export type { RevealInputProps } from './reveal-input';

@@ -1,6 +1,6 @@
 /** The share dialog of a preset, over its share and unshare acts; a landed write reloads the preset and the list. */
 import type { PresetDetail } from '@tai42/api-client';
-import { RecordShareDialog } from '@tai42/studio-sdk';
+import { RecordShareDialog, type ShareRefusal } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -8,9 +8,11 @@ import { presetDetailKey, presetsListKey } from './keys';
 
 export function PresetShareDialog({
   preset,
+  onFailed,
   onClose,
 }: {
   readonly preset: PresetDetail;
+  readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
@@ -25,6 +27,7 @@ export function PresetShareDialog({
           queryClient.invalidateQueries({ queryKey: presetsListKey }),
         ])
       }
+      onFailed={onFailed}
       onClose={onClose}
     />
   );

@@ -12,7 +12,13 @@ import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RELATIVE_TICK_MS } from './clock';
-import { makeThread, page, pageNumberAfter, renderWithProviders } from './test-utils';
+import {
+  makeThread,
+  page,
+  pageNumberAfter,
+  PageWriteEnds,
+  renderWithProviders,
+} from './test-utils';
 import { ThreadList, THREADS_MAX_PAGES, THREADS_PAGE_SIZE, THREADS_REFRESH_MS } from './ThreadList';
 
 function renderList(
@@ -21,14 +27,19 @@ function renderList(
   filters?: { status?: ConversationDeliveryStatus; address?: string },
 ) {
   return renderWithProviders(
-    <ThreadList
-      route="chat"
-      selected={selected}
-      status={filters?.status}
-      address={filters?.address}
-      listRef={createRef<HTMLDivElement>()}
-      headingRef={createRef<HTMLHeadingElement>()}
-    />,
+    <PageWriteEnds route="chat" thread={selected}>
+      {(ends) => (
+        <ThreadList
+          route="chat"
+          selected={selected}
+          status={filters?.status}
+          address={filters?.address}
+          listRef={createRef<HTMLDivElement>()}
+          headingRef={createRef<HTMLHeadingElement>()}
+          bulk={ends.bulk}
+        />
+      )}
+    </PageWriteEnds>,
     { client: { listConversationThreads } as never },
   );
 }

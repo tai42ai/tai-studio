@@ -5,8 +5,9 @@
  * under the field whatever it renders).
  */
 import type { TokensPayload } from '@tai42/api-client';
-import { render, screen, within } from '@testing-library/react';
+import { render as renderBare, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ExecutionKeyBinding, OwnIdentity } from '../hooks/useCapabilities';
@@ -16,6 +17,16 @@ import {
   type ExecutionKeyQuery,
   type RunsAsRecordKind,
 } from './execution-key-picker';
+import { FailedRefreshBoundary } from './failed-refresh-notice';
+
+/** Renders inside the line every picker host draws. */
+function render(ui: ReactNode) {
+  return renderBare(ui, {
+    wrapper: ({ children }) => (
+      <FailedRefreshBoundary noun="this form">{children}</FailedRefreshBoundary>
+    ),
+  });
+}
 
 const KEY_ERROR = 'a route needs a key to run as: set runs_as';
 const FORBIDDEN_NOTE =
@@ -38,19 +49,22 @@ function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPayload[n
   };
 }
 
+/** A read in the state `overrides` give; an error over no data is the opening read's. */
 function query(overrides: Partial<ExecutionKeyQuery>): ExecutionKeyQuery {
+  const isError = overrides.isError ?? false;
   return {
     data: undefined,
     isPending: false,
-    isError: false,
-    isSuccess: false,
+    isError,
+    isLoadingError: isError && overrides.data === undefined,
+    isRefetchError: isError && overrides.data !== undefined,
     error: null,
-    refetch: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
 }
 
-const loaded = (keys: TokensPayload): ExecutionKeyQuery => query({ data: keys, isSuccess: true });
+const loaded = (keys: TokensPayload): ExecutionKeyQuery => query({ data: keys });
 const pending = (): ExecutionKeyQuery => query({ isPending: true });
 const forbidden = (): ExecutionKeyQuery => query({ isError: true, error: { status: 403 } });
 const failed = (): ExecutionKeyQuery =>
@@ -97,6 +111,21 @@ function describedTexts(element: HTMLElement): string[] {
     .filter((id) => id !== '')
     .map((id) => document.getElementById(id)?.textContent ?? '');
 }
+
+describe('ExecutionKeyPicker — a failed re-read', () => {
+  it("keeps the keys listed and says it on its host's line", () => {
+    renderPicker(
+      query({
+        data: [apiKey()],
+        isError: true,
+        error: Object.assign(new Error('keys boom'), { status: 500 }),
+      }),
+      ACCOUNT,
+    );
+    expect(screen.getByRole('combobox', { name: /Runs as/ })).toBeEnabled();
+    expect(screen.getByText('Could not refresh this form: keys boom')).toBeInTheDocument();
+  });
+});
 
 describe('ExecutionKeyPicker — binding', () => {
   it('unchecked renders nothing over any query', () => {

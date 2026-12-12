@@ -14,7 +14,7 @@
  */
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 
-import { Dialog } from './dialog';
+import { Dialog, type DialogProps } from './dialog';
 import { Button, Spinner } from './primitives';
 import { WriteFailure } from './write-failure';
 
@@ -55,6 +55,10 @@ export interface FormDialogProps extends DialogFormProps {
    * the later resolution does not fire a second `onClose`.
    */
   readonly onClose: () => void;
+  /** The dialog's line noun for a failed re-read; see `Dialog`. */
+  readonly refreshNoun?: DialogProps['refreshNoun'];
+  /** The reads whose content the form shows; see `Dialog`. */
+  readonly refreshReads?: DialogProps['refreshReads'];
 }
 
 /**
@@ -137,12 +141,21 @@ export function DialogForm({
 }
 
 /** A modal that is one form: {@link Dialog} around {@link DialogForm}, closing at most once. */
-export function FormDialog({ title, description, onClose, ...form }: FormDialogProps): ReactNode {
+export function FormDialog({
+  title,
+  description,
+  onClose,
+  refreshNoun,
+  refreshReads,
+  ...form
+}: FormDialogProps): ReactNode {
   const close = useCloseOnce(onClose);
   return (
     <Dialog
       title={title}
       description={description}
+      refreshNoun={refreshNoun}
+      refreshReads={refreshReads}
       open
       onOpenChange={(next) => {
         if (!next) close();

@@ -23,6 +23,7 @@ import {
   PluginInstallPanel,
   Spinner,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import {
   type QueryFunction,
@@ -128,7 +129,10 @@ function WaitView({
   settle: Settle;
   onClose: () => void;
 }): ReactNode {
-  const readFailure = query.isError ? <ErrorState message={errorMessage(query.error)} /> : null;
+  useRegisterRefreshableRead(query);
+  const readFailure = query.isLoadingError ? (
+    <ErrorState message={errorMessage(query.error)} />
+  ) : null;
   if (settle.gaveUp) {
     return (
       <>
@@ -215,9 +219,10 @@ export function InstallStep({
   });
   const [installed, setInstalled] = useState<MarketplaceInstallResult | null>(null);
   const connectorId = listing.connectors[0]?.connector ?? null;
+  useRegisterRefreshableRead(detail);
 
   if (installed === null) {
-    if (detail.isError) {
+    if (detail.isLoadingError) {
       return (
         <ErrorState
           message={errorMessage(detail.error)}

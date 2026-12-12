@@ -24,7 +24,7 @@ import { useApi, useCanWrite } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
 
-import { BulkThreadReset } from './BulkThreadReset';
+import { type BulkResetEnds, BulkThreadReset } from './BulkThreadReset';
 import { RELATIVE_TICK_MS, useNow } from './clock';
 import { useFocusHandoff } from './focus';
 import { countOf } from './format';
@@ -62,6 +62,7 @@ export function ThreadList({
   address,
   listRef,
   headingRef,
+  bulk,
 }: {
   readonly route: string;
   readonly selected: string | undefined;
@@ -71,6 +72,8 @@ export function ThreadList({
   readonly address: string | undefined;
   readonly listRef: RefObject<HTMLDivElement | null>;
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  /** The page's ends of this list's bulk reset. */
+  readonly bulk: BulkResetEnds;
 }): ReactNode {
   const api = useApi();
   const now = useNow(RELATIVE_TICK_MS);
@@ -138,6 +141,7 @@ export function ThreadList({
           route={route}
           selectedIds={selection.selectedIds}
           onReset={selection.deselect}
+          ends={bulk}
         />
       ) : null}
       <ThreadListBody

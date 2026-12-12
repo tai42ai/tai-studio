@@ -22,7 +22,6 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  FailedRefreshBoundary,
   isFailedRead,
   isSettledRead,
   Skeleton,
@@ -261,19 +260,17 @@ function ProfileFormBody({
       onSubmit={submit}
       onClose={onClose}
     >
-      <FailedRefreshBoundary reads={read === null ? [] : [read]}>
-        <ProfileFormFields
-          editing={editing}
-          draftName={draftName}
-          onDraftNameChange={setDraftName}
-          description={description}
-          descriptionRef={descriptionRef}
-          onDescriptionChange={setDescription}
-          editor={editor}
-          isSecret={isSecret}
-          isOwned={isOwned}
-        />
-      </FailedRefreshBoundary>
+      <ProfileFormFields
+        editing={editing}
+        draftName={draftName}
+        onDraftNameChange={setDraftName}
+        description={description}
+        descriptionRef={descriptionRef}
+        onDescriptionChange={setDescription}
+        editor={editor}
+        isSecret={isSecret}
+        isOwned={isOwned}
+      />
     </DialogForm>
   );
 }
@@ -344,6 +341,7 @@ export function ProfileFormDialog({
   return (
     <Dialog
       title={editing ? `Edit profile — ${name}` : 'Create profile'}
+      refreshReads={editing && opened ? [bodyQuery] : []}
       open
       onOpenChange={(next) => {
         if (!next) close();

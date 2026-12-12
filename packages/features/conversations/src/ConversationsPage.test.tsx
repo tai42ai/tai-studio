@@ -3,13 +3,17 @@
  * between them, the URL self-repair, and the WCAG 2.4.3 focus choreography that
  * makes those moves keyboard-usable.
  */
-import { ApiError } from '@tai42/api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { ApiConflictError, ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationsPage } from './ConversationsPage';
 import {
+  fullProjection,
   installViewportBand,
   makeConfig,
   makeMessage,
@@ -42,6 +46,26 @@ afterEach(() => {
 });
 
 describe('drill levels', () => {
+  it("says a failed re-read on the page's one line, under its header", async () => {
+    renderWithProviders(<ConversationsPage search={{}} />, {
+      client: {
+        ...fullClient(),
+        listConversationRoutes: vi
+          .fn()
+          .mockResolvedValueOnce({ items: [makeRoute()], total: 1 })
+          .mockRejectedValue(new ApiError('routes down', 502)),
+      },
+    });
+    expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText('Could not refresh conversations: routes down');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Conversations' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    expect(screen.getByTestId('conversation-routes-table')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
   it('level 1: a bare page is the route picker', async () => {
     renderWithProviders(<ConversationsPage search={{}} />, { client: fullClient() });
 
@@ -475,4 +499,591 @@ describe('the admin-cluster tabs', () => {
       expect(client.listFailedConversationMessages).toHaveBeenCalled();
     });
   });
+});
+
+const THREAD_A = 'bridge:@person:p-123';
+const THREAD_B = 'svc-chat/+15550000002';
+
+/** Route `chat` with a person thread A (its transcript names `p-123`) and an ordinary thread B. */
+function twoThreadClient(acts: Record<string, unknown>) {
+  return {
+    ...fullClient(),
+    listConversationThreads: vi
+      .fn()
+      .mockResolvedValue(
+        page([
+          makeThread({ thread_id: THREAD_A, client_address: 'p-123' }),
+          makeThread({ thread_id: THREAD_B, client_address: '+15550000002' }),
+        ]),
+      ),
+    readConversationTranscript: vi.fn(({ threadId }: { threadId: string }) =>
+      Promise.resolve(
+        transcriptPage([makeMessage()], { personId: threadId === THREAD_A ? 'p-123' : null }),
+      ),
+    ),
+    ...acts,
+  };
+}
+
+/** Open the act's confirm on thread A, confirm it, then Cancel while it is still in flight. */
+async function startThenCancel(
+  user: ReturnType<typeof userEvent.setup>,
+  button: string,
+  confirm: string,
+): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: button }));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: confirm }));
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+}
+
+/** The actions card of the thread on screen, found by its delete button. */
+function actionsOf(thread: string): HTMLElement {
+  const card = screen.getByRole('button', { name: `Delete thread ${thread}` }).closest('.tai-card');
+  if (!(card instanceof HTMLElement)) throw new Error(`no actions card for ${thread}`);
+  return card;
+}
+
+describe('thread acts that end after the person left the thread', () => {
+  it("a cancelled erase that the server then rejects after the person opened another thread shows the failure on the page's line", async () => {
+    const user = userEvent.setup();
+    const erase = deferred<unknown>();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: twoThreadClient({ deleteConversationPerson: () => erase.promise }),
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await startThenCancel(user, 'Erase person p-123', 'Erase person');
+    await user.click(await screen.findByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+
+    erase.reject(new ApiError('person has a turn in flight', 409));
+    const line = await screen.findByText(
+      'Could not erase person p-123: person has a turn in flight',
+    );
+    expect(actionsOf(THREAD_B)).not.toContainElement(line);
+    expect(screen.getByTestId('conversation-transcript')).toBeInTheDocument();
+  });
+
+  it('a cancelled delete that the server then completes after the person opened another thread leaves them there', async () => {
+    const user = userEvent.setup();
+    const remove = deferred<unknown>();
+    const client = twoThreadClient({ deleteConversationThread: () => remove.promise });
+    const { history } = renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client,
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await startThenCancel(user, `Delete thread ${THREAD_A}`, 'Delete thread');
+    await user.click(await screen.findByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+    const listReads = client.listConversationThreads.mock.calls.length;
+
+    remove.resolve({ deleted: true });
+    await waitFor(() => {
+      expect(client.listConversationThreads.mock.calls.length).toBeGreaterThan(listReads);
+    });
+    expect(history.at(-1)).toEqual(expect.objectContaining({ route: 'chat', thread: THREAD_B }));
+    expect(screen.getByRole('button', { name: `Delete thread ${THREAD_B}` })).toBeInTheDocument();
+  });
+
+  it("a cancelled delete that the server then rejects after the person went back to all routes shows the failure on the page's line", async () => {
+    const user = userEvent.setup();
+    const remove = deferred<unknown>();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: twoThreadClient({ deleteConversationThread: () => remove.promise }),
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await startThenCancel(user, `Delete thread ${THREAD_A}`, 'Delete thread');
+    await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+    expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+
+    remove.reject(new ApiError('the thread store is unavailable', 503));
+    expect(
+      await screen.findByText(
+        `Could not delete thread ${THREAD_A}: the thread store is unavailable`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('a failure shown under the actions is gone once the person opens another thread, and not back when they return', async () => {
+    const user = userEvent.setup();
+    const erase = deferred<unknown>();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: twoThreadClient({ deleteConversationPerson: () => erase.promise }),
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await startThenCancel(user, 'Erase person p-123', 'Erase person');
+    erase.reject(new ApiError('person has a turn in flight', 409));
+    const under = await within(actionsOf(THREAD_A)).findByRole('alert');
+    expect(under).toHaveTextContent('person has a turn in flight');
+    expect(under).not.toHaveTextContent('Could not erase person');
+
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/person has a turn in flight/)).toBeNull();
+
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_A}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_A}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/person has a turn in flight/)).toBeNull();
+  });
+});
+
+const THREAD_C = 'svc-chat/+15550000003';
+
+/** Route `chat` with threads A, B and C, each with a transcript, a mode, and `acts` stubbed. */
+function threeThreadClient(acts: Record<string, unknown> = {}) {
+  return {
+    ...fullClient(),
+    listConversationThreads: vi
+      .fn()
+      .mockResolvedValue(
+        page([
+          makeThread({ thread_id: THREAD_A, client_address: 'p-123' }),
+          makeThread({ thread_id: THREAD_B, client_address: '+15550000002' }),
+          makeThread({ thread_id: THREAD_C, client_address: '+15550000003' }),
+        ]),
+      ),
+    ...acts,
+  };
+}
+
+/** Type a reply on the thread on screen and send it. */
+async function send(user: ReturnType<typeof userEvent.setup>, text: string): Promise<void> {
+  await user.type(await screen.findByRole('textbox', { name: 'Message' }), text);
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+}
+
+describe('a thread write that ends after the person left the thread', () => {
+  it("a send refused after the person opened another thread shows on the page's line, and leaves with that thread", async () => {
+    const user = userEvent.setup();
+    const sent = deferred<unknown>();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: threeThreadClient({ sendConversationThreadMessage: () => sent.promise }),
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await send(user, 'On it.');
+    await user.click(await screen.findByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+
+    sent.reject(new ApiError('send denied', 403));
+    const line = await screen.findByText(
+      `Could not send a message to thread ${THREAD_A}: send denied`,
+    );
+    const compose = screen.getByRole('form', { name: 'Send a message' });
+    expect(compose).not.toContainElement(line);
+
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_C}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_C}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/send denied/)).toBeNull();
+  });
+
+  it("a mode flip refused after the person opened another thread shows on the page's line", async () => {
+    const user = userEvent.setup();
+    const flipped = deferred<unknown>();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: threeThreadClient({ setConversationThreadMode: () => flipped.promise }),
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'Agent replies automatically' }));
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+
+    flipped.reject(new ApiError('mode locked', 409));
+    expect(
+      await screen.findByText(`Could not set thread ${THREAD_A} to manual replies: mode locked`),
+    ).toBeInTheDocument();
+  });
+
+  it('a send refused while the person stays shows under the compose box, and is gone once they open another thread, not back on return', async () => {
+    const user = userEvent.setup();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: threeThreadClient({
+        sendConversationThreadMessage: () => Promise.reject(new ApiError('send denied', 403)),
+      }),
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await send(user, 'On it.');
+    const compose = screen.getByRole('form', { name: 'Send a message' });
+    const under = await within(compose).findByRole('alert');
+    expect(under).toHaveTextContent('send denied');
+    expect(under).not.toHaveTextContent('Could not');
+
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/send denied/)).toBeNull();
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_A}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_A}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/send denied/)).toBeNull();
+  });
+
+  it("a send's start ends the page's line", async () => {
+    const user = userEvent.setup();
+    const flipped = deferred<unknown>();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: threeThreadClient({
+        setConversationThreadMode: () => flipped.promise,
+        sendConversationThreadMessage: () => new Promise(() => undefined),
+      }),
+      initialSearch: { route: 'chat', thread: THREAD_A },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'Agent replies automatically' }));
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+    flipped.reject(new ApiError('mode locked', 409));
+    expect(await screen.findByText(/mode locked/)).toBeInTheDocument();
+
+    await send(user, 'On it.');
+    expect(screen.queryByText(/mode locked/)).toBeNull();
+  });
+});
+
+/** Select every listed thread and start their reset, then Cancel its confirm while it runs. */
+async function resetAllThenCancel(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+  await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Reset 3 threads' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+}
+
+describe('a bulk reset that ends after the person left the route', () => {
+  it("a run whose one refusal lands on the landing shows on the page's line; the threads reset leave the list", async () => {
+    const user = userEvent.setup();
+    const second = deferred<unknown>();
+    const deleteConversationThread = vi.fn((_route: string, threadId: string) =>
+      threadId === THREAD_B ? second.promise : Promise.resolve({ deleted: true }),
+    );
+    const client = threeThreadClient({ deleteConversationThread });
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client,
+      initialSearch: { route: 'chat' },
+      projection: fullProjection(),
+    });
+    await resetAllThenCancel(user);
+    await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+    expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+    const listReads = client.listConversationThreads.mock.calls.length;
+
+    second.reject(new ApiError('thread busy', 409));
+    expect(
+      await screen.findByText(`Could not reset thread ${THREAD_B}: thread busy`),
+    ).toBeInTheDocument();
+    client.listConversationThreads.mockResolvedValue(
+      page([makeThread({ thread_id: THREAD_B, client_address: '+15550000002' })]),
+    );
+    await user.click(screen.getByRole('link', { name: 'Open route chat' }));
+    expect(
+      await screen.findByRole('link', { name: `Open thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+    expect(client.listConversationThreads.mock.calls.length).toBeGreaterThan(listReads);
+    expect(screen.queryByRole('link', { name: `Open thread ${THREAD_A}` })).toBeNull();
+  });
+
+  it("a run with two refusals that lands on the landing names both on the page's line", async () => {
+    const user = userEvent.setup();
+    const last = deferred<unknown>();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: threeThreadClient({
+        deleteConversationThread: vi.fn((_route: string, threadId: string) => {
+          if (threadId === THREAD_A) return Promise.resolve({ deleted: true });
+          if (threadId === THREAD_B) return Promise.reject(new ApiError('thread busy', 409));
+          return last.promise;
+        }),
+      }),
+      initialSearch: { route: 'chat' },
+      projection: fullProjection(),
+    });
+    await resetAllThenCancel(user);
+    await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+    expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+
+    last.reject(new ApiError('store down', 503));
+    expect(
+      await screen.findByText(
+        `Could not reset 2 threads: Thread ${THREAD_B}: thread busy; Thread ${THREAD_C}: store down`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("a retry refused after the person left the route shows on the page's line", async () => {
+    const user = userEvent.setup();
+    const retried = deferred<unknown>();
+    let tries = 0;
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: threeThreadClient({
+        deleteConversationThread: vi.fn((_route: string, threadId: string) => {
+          if (threadId !== THREAD_B) return Promise.resolve({ deleted: true });
+          tries += 1;
+          return tries === 1 ? Promise.reject(new ApiError('thread busy', 409)) : retried.promise;
+        }),
+      }),
+      initialSearch: { route: 'chat' },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+    const result = await screen.findByTestId('conversation-bulk-reset-result');
+    await user.click(within(result).getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+    expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+
+    retried.reject(new ApiError('still busy', 409));
+    expect(
+      await screen.findByText(`Could not reset thread ${THREAD_B}: still busy`),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['went back to all routes', false],
+    ['came back to the route', true],
+  ] as const)(
+    "a forced close refused after the person %s shows on the page's line",
+    async (_name, returned) => {
+      const user = userEvent.setup();
+      const forced = deferred<unknown>();
+      renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+        client: threeThreadClient({
+          deleteConversationThread: vi.fn((_route: string, threadId: string, force?: boolean) => {
+            if (threadId !== THREAD_B) return Promise.resolve({ deleted: true });
+            if (force === true) return forced.promise;
+            return Promise.reject(
+              new ApiConflictError(
+                'a turn is running',
+                { error: 'a turn is running', code: 'close_refused' },
+                'close_refused',
+              ),
+            );
+          }),
+        }),
+        initialSearch: { route: 'chat' },
+        projection: fullProjection(),
+      });
+      await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+      await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+      await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+      const result = await screen.findByTestId('conversation-bulk-reset-result');
+      await user.click(
+        await within(result).findByRole('button', { name: `Close thread ${THREAD_B} with force` }),
+      );
+      const confirm = await screen.findByRole('dialog', { name: 'Delete thread' });
+      await user.click(within(confirm).getByRole('button', { name: 'Close with force' }));
+      await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+      await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+      expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+      if (returned) {
+        await user.click(screen.getByRole('link', { name: 'Open route chat' }));
+        expect(await screen.findByTestId('conversation-threads-table')).toBeInTheDocument();
+      }
+
+      forced.reject(new ApiError('store down', 503));
+      expect(
+        await screen.findByText(`Could not close thread ${THREAD_B} with force: store down`),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId('conversation-bulk-reset-result')).toBeNull();
+    },
+  );
+
+  it('the result stands while a thread is opened beside the list, and is gone on another route', async () => {
+    const user = userEvent.setup();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: {
+        ...threeThreadClient({
+          deleteConversationThread: vi.fn((_route: string, threadId: string) =>
+            threadId === THREAD_B
+              ? Promise.reject(new ApiError('thread busy', 409))
+              : Promise.resolve({ deleted: true }),
+          ),
+        }),
+        listConversationRoutes: vi.fn().mockResolvedValue({
+          items: [makeRoute(), makeRoute({ route_name: 'other' })],
+          total: 2,
+        }),
+      },
+      initialSearch: { route: 'chat' },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+    expect(await screen.findByTestId('conversation-bulk-reset-result')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: `Open thread ${THREAD_B}` }));
+    expect(
+      await screen.findByRole('button', { name: `Delete thread ${THREAD_B}` }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('conversation-bulk-reset-result')).toHaveTextContent('thread busy');
+
+    await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+    await user.click(await screen.findByRole('link', { name: 'Open route other' }));
+    expect(await screen.findByTestId('conversation-threads-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('conversation-bulk-reset-result')).toBeNull();
+  });
+});
+
+describe('a landing write that ends after its dialog is gone', () => {
+  function landingClient(acts: Record<string, unknown>) {
+    return {
+      ...fullClient(),
+      listConversationRoutes: vi.fn().mockResolvedValue({ items: [makeRoute()], total: 1 }),
+      listConversationConfigs: vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 }),
+      ...acts,
+    };
+  }
+
+  it("a route delete cancelled then refused shows on the page's line", async () => {
+    const user = userEvent.setup();
+    const removed = deferred<unknown>();
+    renderWithProviders(<ConversationsPage search={{}} />, {
+      client: landingClient({ deleteConversationRoute: () => removed.promise }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Delete route chat' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete route' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    removed.reject(new ApiError('route in use', 409));
+    expect(
+      await screen.findByText('Could not delete route chat: route in use'),
+    ).toBeInTheDocument();
+  });
+
+  it("a route delete refused while its confirm is open stays in the confirm, and opening a dialog ends the page's line", async () => {
+    const user = userEvent.setup();
+    const removed = deferred<unknown>();
+    let calls = 0;
+    renderWithProviders(<ConversationsPage search={{}} />, {
+      client: landingClient({
+        deleteConversationRoute: () => {
+          calls += 1;
+          return calls === 1 ? removed.promise : Promise.reject(new ApiError('route in use', 409));
+        },
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Delete route chat' }));
+    let dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete route' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    removed.reject(new ApiError('route in use', 409));
+    expect(
+      await screen.findByText('Could not delete route chat: route in use'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Delete route chat' }));
+    expect(screen.queryByText(/^Could not delete route chat/)).toBeNull();
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete route' }));
+    expect(await within(dialog).findByText(/route in use/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not delete route chat/)).toBeNull();
+  });
+
+  it("a route save closed with Escape then refused shows on the page's line", async () => {
+    const user = userEvent.setup();
+    const saved = deferred<unknown>();
+    const createOrReplaceConversationRoute = vi.fn(() => saved.promise);
+    renderWithProviders(<ConversationsPage search={{}} />, {
+      client: landingClient({ createOrReplaceConversationRoute }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit route chat' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(createOrReplaceConversationRoute).toHaveBeenCalled();
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    saved.reject(new ApiError('target missing', 422));
+    expect(
+      await screen.findByText('Could not save route chat: target missing'),
+    ).toBeInTheDocument();
+  });
+
+  it("a route share cancelled then refused shows on the page's line", async () => {
+    const user = userEvent.setup();
+    const shared = deferred<unknown>();
+    renderWithProviders(<ConversationsPage search={{}} />, {
+      client: landingClient({
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        shareRecord: () => shared.promise,
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Share route chat' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    shared.reject(new ApiError('sharing is off', 403));
+    expect(
+      await screen.findByText('Could not share route chat: sharing is off'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'delete',
+      'Delete config agent:assistant',
+      'Delete config',
+      'delete the config for agent assistant',
+    ],
+    ['save', 'Edit config agent:assistant', 'Save changes', 'save the config for agent assistant'],
+  ] as const)(
+    "a config %s whose dialog left then refused shows on the page's line",
+    async (_name, open, confirm, about) => {
+      const user = userEvent.setup();
+      const write = deferred<unknown>();
+      renderWithProviders(<ConversationsPage search={{ config: 'agent:assistant' }} />, {
+        client: landingClient({
+          deleteConversationConfig: () => write.promise,
+          setConversationConfig: () => write.promise,
+        }),
+        projection: fullProjection(),
+      });
+      await user.click(await screen.findByRole('button', { name: open }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: confirm }));
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      write.reject(new ApiError('config locked', 409));
+      expect(await screen.findByText(`Could not ${about}: config locked`)).toBeInTheDocument();
+    },
+  );
 });

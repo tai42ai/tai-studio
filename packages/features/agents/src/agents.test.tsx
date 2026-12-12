@@ -208,7 +208,7 @@ function failing<T>(down: () => boolean, value: () => T) {
 
 /** The refresh notice's message, once it shows. */
 function findRefreshNotice(): Promise<HTMLElement> {
-  return screen.findByText(/^Could not refresh; this screen shows its last read\./);
+  return screen.findByText(/^Could not refresh agents: /);
 }
 
 describe('AgentsPage through a re-read', () => {

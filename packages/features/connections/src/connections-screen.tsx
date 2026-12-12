@@ -4,7 +4,14 @@
  * leaves.
  */
 import { apiRoutes } from '@tai42/api-client';
-import { ErrorState, PageHeader, Stack, useCanWrite, useOpenDialog } from '@tai42/studio-sdk';
+import {
+  ErrorState,
+  FailedRefreshBoundary,
+  PageHeader,
+  Stack,
+  useCanWrite,
+  useOpenDialog,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 
@@ -101,61 +108,67 @@ export function ConnectionsScreen({
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Connections" title="Connections" />
-      <ActLineNotice line={page.dialogAwaited ? null : line} onDismiss={onDismissLine} />
-      {page.notInstalled !== null ? (
-        <ErrorState message={notInstalledLine(page.notInstalled)} />
-      ) : null}
-      <ServicesPanel
-        reads={reads}
-        canConnect={canConnect}
-        onConnect={(connector) => {
-          openDialog({
-            kind: 'connect',
-            subject: connectSubjectOf(connector, yours),
-            ask: null,
-            settled: null,
-          });
-        }}
-        onInstall={(listing) => {
-          openDialog({ kind: 'install', listing });
-        }}
-      />
-      <ConnectionsPart
-        title="Your connections"
-        state={reads.connections}
-        connections={yours}
-        connectors={connectors}
-        offerOf={offers.yours}
-        empty={YOURS_EMPTY}
-      />
-      <ConnectionsPart
-        title="Shared connections"
-        state={reads.connections}
-        connections={shared}
-        connectors={connectors}
-        offerOf={offers.shared}
-        empty={SHARED_EMPTY}
-        {...sharedLineOf(isAdmin, reads, shared.length)}
-      />
-      {dialog !== null ? (
-        <ScreenDialogView
-          key={dialogs.key}
-          dialog={dialog}
-          connectors={connectors}
-          yours={yours}
-          shared={shared}
-          ends={{
-            share: dialogs.endOfDialogAct(dialog, ends.share),
-            disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
-            signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
-            install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
+      <FailedRefreshBoundary
+        noun="connections"
+        reads={[reads.rereads.services, reads.rereads.connections, ...reads.rereads.listings]}
+      >
+        <ActLineNotice line={page.dialogAwaited ? null : line} onDismiss={onDismissLine} />
+        {page.notInstalled !== null ? (
+          <ErrorState message={notInstalledLine(page.notInstalled)} />
+        ) : null}
+        <ServicesPanel
+          reads={reads}
+          canConnect={canConnect}
+          onConnect={(connector) => {
+            openDialog({
+              kind: 'connect',
+              subject: connectSubjectOf(connector, yours),
+              ask: null,
+              settled: null,
+            });
           }}
-          onConnected={onConnected}
-          onClose={() => {
-            if (dialogs.close(dialog)) connectPage.leave(connectPage.connector);
+          onInstall={(listing) => {
+            openDialog({ kind: 'install', listing });
           }}
         />
-      ) : null}
+        <ConnectionsPart
+          title="Your connections"
+          state={reads.connections}
+          connections={yours}
+          connectors={connectors}
+          offerOf={offers.yours}
+          empty={YOURS_EMPTY}
+        />
+        <ConnectionsPart
+          title="Shared connections"
+          state={reads.connections}
+          connections={shared}
+          connectors={connectors}
+          offerOf={offers.shared}
+          empty={SHARED_EMPTY}
+          {...sharedLineOf(isAdmin, reads, shared.length)}
+        />
+        {dialog !== null ? (
+          <ScreenDialogView
+            key={dialogs.key}
+            dialog={dialog}
+            connectors={connectors}
+            servicesRead={reads.rereads.services}
+            yours={yours}
+            shared={shared}
+            ends={{
+              share: dialogs.endOfDialogAct(dialog, ends.share),
+              disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
+              signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
+              install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
+            }}
+            onConnected={onConnected}
+            onClose={() => {
+              if (dialogs.close(dialog)) connectPage.leave(connectPage.connector);
+            }}
+          />
+        ) : null}
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

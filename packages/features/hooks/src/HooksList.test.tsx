@@ -4,6 +4,8 @@
  * dialog, and a save posts through `registerHook` and closes on success.
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,6 +19,7 @@ import {
   keySessionProjection,
   renderWithProviders,
   type StubApiClient,
+  unheldShareEnds,
 } from './test-utils';
 
 describe('HooksList — row doors', () => {
@@ -28,7 +31,10 @@ describe('HooksList — row doors', () => {
         trigger_auth: {},
       }),
     };
-    renderWithProviders(<HooksList topic="" />, { client, projection: accountSessionProjection() });
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     expect(
       await screen.findByRole('button', { name: 'Edit hook notify-event' }),
@@ -44,10 +50,43 @@ describe('HooksList — row doors', () => {
         trigger_auth: {},
       }),
     };
-    renderWithProviders(<HooksList topic="" />, { client, projection: accountSessionProjection() });
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     const row = (await screen.findByText('notify-event')).closest('tr');
     expect(within(row as HTMLElement).getAllByRole('cell')[3]).toHaveTextContent('deployment');
+  });
+
+  it("keeps the edit form over a failed re-read of its keys, said on the form's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    const client: StubApiClient = {
+      listTokensPayload: vi
+        .fn()
+        .mockResolvedValueOnce([apiKey()])
+        .mockRejectedValue(new ApiError('keys down', 502)),
+      listHooks: vi.fn().mockResolvedValue({
+        items: [hook({ name: 'notify-event', runs_as: 'svc-events' })],
+        total: 1,
+        trigger_auth: {},
+      }),
+    };
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit hook notify-event' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit hook' });
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: /Runs as/ })).toBeEnabled();
+    });
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh this form: keys down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: /Runs as/ })).toBeEnabled();
+    focusManager.setFocused(undefined);
   });
 
   it('opens the Edit dialog prefilled from the row and saves it through registerHook', async () => {
@@ -69,7 +108,10 @@ describe('HooksList — row doors', () => {
       }),
       registerHook,
     };
-    renderWithProviders(<HooksList topic="" />, { client, projection: accountSessionProjection() });
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Edit hook notify-event' }));
 
@@ -109,7 +151,10 @@ describe('HooksList — low-emphasis row destructive controls', () => {
         },
       }),
     };
-    renderWithProviders(<HooksList topic="" />, { client, projection: accountSessionProjection() });
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     // Routine destructive controls in a persistent table/list stay low-emphasis; the
     // danger emphasis lives on the confirm dialog's confirm button, not the row control.
@@ -164,7 +209,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
       vi.fn().mockResolvedValue([apiKey({ user_id: 'svc-a' })]),
       registerHook,
     );
-    renderWithProviders(<HooksList topic="" />, {
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
       client,
       projection: keySessionProjection({ user_id: 'alice' }),
     });
@@ -201,7 +246,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
   it('an account session over no keys keeps the stored key as the sole flagged option', async () => {
     const user = userEvent.setup({ delay: null });
     const { client } = editClient(vi.fn().mockResolvedValue([]));
-    renderWithProviders(<HooksList topic="" />, {
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -227,7 +272,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
     const { client, registerHook } = editClient(
       vi.fn().mockRejectedValue(new ApiError('forbidden', 403)),
     );
-    renderWithProviders(<HooksList topic="" />, {
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
       client,
       projection: keySessionProjection({ user_id: 'alice' }),
     });

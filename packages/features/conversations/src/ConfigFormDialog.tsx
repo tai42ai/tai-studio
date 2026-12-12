@@ -34,14 +34,22 @@ import {
 } from './config-schema';
 import { conversationConfigsKey } from './keys';
 
+/** A save the server refused: the config it wrote, by its kind and name, and how. */
+export interface ConfigSaveFailure {
+  readonly error: unknown;
+  readonly target: string;
+}
+
 export interface ConfigFormDialogProps {
   /** A config to edit; absent renders the blank create form. */
   readonly initial?: TargetConversationConfig;
   /** Called on Cancel, any close gesture, and after a successful save. */
   readonly onClose: () => void;
+  /** Told a refused save; the dialog shows it itself while it is open. */
+  readonly onFailed: (failure: ConfigSaveFailure) => void;
 }
 
-export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): ReactNode {
+export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
@@ -65,10 +73,13 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
 
   const mutation = useMutation({
-    mutationFn: () => api.setConversationConfig(formValueToBody(value)),
+    mutationFn: (body: TargetConversationConfig) => api.setConversationConfig(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: conversationConfigsKey });
       onClose();
+    },
+    onError: (error, body) => {
+      onFailed({ error, target: `${body.target_kind} ${body.target_name}` });
     },
   });
 
@@ -82,7 +93,7 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
     };
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    mutation.mutate();
+    mutation.mutate(formValueToBody(value));
   };
 
   const title = editing

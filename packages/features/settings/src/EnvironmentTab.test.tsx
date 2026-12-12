@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
-import { FailedRefreshBoundary, GuardedTabs } from '@tai42/studio-sdk';
+import { GuardedTabs } from '@tai42/studio-sdk';
 import {
   failureWithRoll,
   refocusWindow,
@@ -157,7 +157,7 @@ describe('EnvironmentTab unsaved-changes guard', () => {
 
 /** The refresh notice's message, once it shows. */
 function findRefreshNotice(): Promise<HTMLElement> {
-  return screen.findByText(/^Could not refresh; this screen shows its last read\./);
+  return screen.findByText(/^Could not refresh settings: /);
 }
 
 describe('EnvironmentTab reads', () => {
@@ -174,12 +174,9 @@ describe('EnvironmentTab reads', () => {
     const getSettingsSchema = vi.fn(() =>
       down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(schemaFixture()),
     );
-    renderWithProviders(
-      <FailedRefreshBoundary>
-        <EnvironmentTab readOnly={false} />
-      </FailedRefreshBoundary>,
-      { client: stubClient({ getEnvConfig, getSettingsSchema }) },
-    );
+    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+      client: stubClient({ getEnvConfig, getSettingsSchema }),
+    });
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Value of variable FOO'), 'x');
     down = true;
@@ -204,18 +201,13 @@ describe('EnvironmentTab reads', () => {
       down = true;
       return saved();
     });
-    renderWithProviders(
-      <FailedRefreshBoundary>
-        <EnvironmentTab readOnly={false} />
-      </FailedRefreshBoundary>,
-      {
-        client: stubClient({
-          getEnvConfig,
-          getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
-          setEnvConfig,
-        }),
-      },
-    );
+    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig,
+        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+        setEnvConfig,
+      }),
+    });
     const user = userEvent.setup();
     await screen.findByLabelText('Value of variable FOO');
     await user.click(screen.getByRole('button', { name: 'Add variable' }));

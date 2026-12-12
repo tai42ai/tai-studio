@@ -9,6 +9,7 @@ import {
   coversAnyRoute,
   type HolderPreviewState,
   isFullProjection,
+  type RefreshableRead,
   useApi,
   useCapabilities,
 } from '@tai42/studio-sdk';
@@ -28,6 +29,8 @@ export interface PresetHolders {
   readonly afterRefusal: (error: unknown) => HolderPreviewState;
   /** Drop the read preview, so the next open reads afresh (called on a refusal). */
   readonly invalidate: () => void;
+  /** The preview read, for the hosting dialog's line of a failed re-read. */
+  readonly read: RefreshableRead;
 }
 
 export function usePresetHolders(name: string, action: PresetHolderAction): PresetHolders {
@@ -48,7 +51,7 @@ export function usePresetHolders(name: string, action: PresetHolderAction): Pres
   if (capabilities.status === 'loading') state = { status: 'loading' };
   else if (capabilities.status === 'failed') state = { status: 'error', error: capabilities.error };
   else if (!granted) state = { status: 'no-grant', message: PRESET_PREVIEW_NO_GRANT };
-  else if (query.isError) state = { status: 'error', error: query.error };
+  else if (query.isLoadingError) state = { status: 'error', error: query.error };
   else if (query.data === undefined) state = { status: 'loading' };
   else state = { status: 'ready', holders: query.data.holders };
 
@@ -59,7 +62,7 @@ export function usePresetHolders(name: string, action: PresetHolderAction): Pres
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: presetRefereesKey(name, action) });
   }, [queryClient, name, action]);
-  return { state, afterRefusal, invalidate };
+  return { state, afterRefusal, invalidate, read: query };
 }
 
 /** The first line of an error's message when the refusal names holders (they show in the

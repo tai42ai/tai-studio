@@ -40,7 +40,10 @@ export function SaveVersionDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const draft = useSaveVersionDraft(detail, onClose);
-  const binding = useStateBindingSources(detail.base_tool, draft.outputSchema.schema);
+  const { reads: bindingReads, ...binding } = useStateBindingSources(
+    detail.base_tool,
+    draft.outputSchema.schema,
+  );
   // The dialog only opens for an existing preset (a base is always in play), so the
   // env-key read runs immediately; it fails closed to a bare variable input.
   const envKeys = usePresetEnvKeys(true);
@@ -55,6 +58,7 @@ export function SaveVersionDialog({
   return (
     <Dialog
       title={`Save version — ${detail.name}`}
+      refreshReads={[versionsQuery, envKeys.read, ...bindingReads]}
       description="Author a new version. Only the fields you change are sent; the rest carry forward."
       open
       onOpenChange={(next) => {
@@ -115,7 +119,7 @@ export function SaveVersionDialog({
             leaves it unseedable, so the editor is withheld behind a loud error with
             retry rather than shown empty. The section mounts only once seeded, so its
             disclosure opens correctly when the active binding is non-empty. */}
-        {versionsQuery.isError ? (
+        {versionsQuery.isLoadingError ? (
           <ErrorState
             message={errorMessage(versionsQuery.error)}
             onRetry={() => void versionsQuery.refetch()}

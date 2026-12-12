@@ -266,7 +266,7 @@ export function LimitsDialog({ person, name, onSaved, onClose }: LimitsDialogPro
   let body: ReactNode;
   if (limits.isPending) {
     body = <Skeleton height={240} />;
-  } else if (limits.isError) {
+  } else if (limits.isLoadingError) {
     body = (
       <ErrorState message={errorMessage(limits.error)} onRetry={() => void limits.refetch()} />
     );
@@ -276,6 +276,7 @@ export function LimitsDialog({ person, name, onSaved, onClose }: LimitsDialogPro
   return (
     <Dialog
       title={`Limits for ${name}`}
+      refreshReads={[limits]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();

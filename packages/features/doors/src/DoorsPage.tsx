@@ -15,6 +15,7 @@ import {
   doorsListKey,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   isPageToken,
   noPageLabel,
   PageHeader,
@@ -120,7 +121,7 @@ export function DoorsPage(_props: PageProps<'doors'>): ReactNode {
   let body: ReactNode;
   if (doors.isPending) {
     body = <Skeleton height={240} />;
-  } else if (doors.isError) {
+  } else if (doors.isLoadingError) {
     body = <ErrorState message={errorMessage(doors.error)} onRetry={() => void doors.refetch()} />;
   } else {
     body = <DoorsTable doors={doors.data.doors} />;
@@ -129,7 +130,9 @@ export function DoorsPage(_props: PageProps<'doors'>): ReactNode {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Doors" title="Doors" description={DESCRIPTION} />
-      {body}
+      <FailedRefreshBoundary noun="doors" reads={[doors]}>
+        {body}
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

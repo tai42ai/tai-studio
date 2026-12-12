@@ -25,18 +25,24 @@ export type ConnectionAct = ShareAct | 'disconnect';
 /** An act a view runs whose refusal its line names. */
 export type ViewAct = ConnectionAct | 'sub-services' | 'install';
 
+/** An act on a listed connection the server refused: the connection it named, and how. */
+export interface ConnectionActFailure {
+  readonly id: string;
+  readonly error: unknown;
+}
+
 /** The ends of the acts a view runs on its listed connections. */
 export interface ConnectionActEnds {
-  readonly share: ActEnd<void>;
-  readonly unshare: ActEnd<void>;
-  readonly disconnect: ActEnd<DisconnectResult>;
+  readonly share: ActEnd<void, ConnectionActFailure>;
+  readonly unshare: ActEnd<void, ConnectionActFailure>;
+  readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
   /** A sign-in that ended without a connection. */
   readonly signIn: ActFailure<OAuthNotice>;
   /** An install the server refused; one that goes through carries on in its dialog. */
   readonly install: ActFailure<unknown>;
 }
 
-function useVisibilityAct(act: ShareAct, end: ActEnd<void>) {
+function useVisibilityAct(act: ShareAct, end: ActEnd<void, ConnectionActFailure>) {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
@@ -46,19 +52,19 @@ function useVisibilityAct(act: ShareAct, end: ActEnd<void>) {
       refreshConnection(queryClient, id);
       end.onDone();
     },
-    onError: (error) => {
-      end.onFailed(error);
+    onError: (error, id) => {
+      end.onFailed({ id, error });
     },
   });
 }
 
 /** The share with everyone, made from a row or from the replacement's confirmation. */
-export function useShareAct(end: ActEnd<void>) {
+export function useShareAct(end: ActEnd<void, ConnectionActFailure>) {
   return useVisibilityAct('share', end);
 }
 
 /** The disconnect, made from the list or from the record's detail. */
-export function useDisconnectAct(end: ActEnd<DisconnectResult>) {
+export function useDisconnectAct(end: ActEnd<DisconnectResult, ConnectionActFailure>) {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation<DisconnectResult, Error, string>({
@@ -67,8 +73,8 @@ export function useDisconnectAct(end: ActEnd<DisconnectResult>) {
       dropConnection(queryClient, id);
       end.onDone(result);
     },
-    onError: (error) => {
-      end.onFailed(error);
+    onError: (error, id) => {
+      end.onFailed({ id, error });
     },
   });
 }

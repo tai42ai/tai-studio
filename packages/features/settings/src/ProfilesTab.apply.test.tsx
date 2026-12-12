@@ -5,7 +5,8 @@ import {
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
-import { QueryClient } from '@tanstack/react-query';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager, QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -147,6 +148,55 @@ function stubClient(methods: Stub): ApiClient {
 }
 
 // -- diff --------------------------------------------------------------------
+
+describe('ProfilesTab — the diff through a re-read', () => {
+  it("keeps the diff over a failed re-read, said on the diff dialog's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        diffSettingsProfile: vi.fn(() =>
+          down ? Promise.reject(new ApiError('diff down', 502)) : Promise.resolve(cleanDiff()),
+        ),
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Diff profile prod' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('diff-row-API_TOKEN')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh diff — prod: diff down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('diff-recycle')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
+  it("keeps the reviewed diff over a failed re-read with Apply held, said on the apply dialog's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        diffSettingsProfile: vi.fn(() =>
+          down ? Promise.reject(new ApiError('diff down', 502)) : Promise.resolve(cleanDiff()),
+        ),
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('diff-recycle')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh apply profile — prod: diff down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('diff-recycle')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Apply profile' })).toBeDisabled();
+    focusManager.setFocused(undefined);
+  });
+});
 
 describe('ProfilesTab — diff preview', () => {
   it('masks changed values and calls out recycle keys', async () => {
@@ -517,6 +567,34 @@ describe('ProfilesTab — version history', () => {
       },
     };
   }
+
+  it("keeps the versions over a failed re-read, said on the history dialog's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({
+        listSettingsProfileVersions: vi.fn(() =>
+          down
+            ? Promise.reject(new ApiError('history down', 502))
+            : Promise.resolve(versionsMeta()),
+        ),
+        getSettingsProfileVersion: vi.fn((_name: string, version: number) =>
+          Promise.resolve(versionBody(version)),
+        ),
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Version history for prod' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('version-row-2')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh profile versions — prod: history down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('version-row-1')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
 
   it('lists versions with masked bodies and rolls back', async () => {
     const user = userEvent.setup();

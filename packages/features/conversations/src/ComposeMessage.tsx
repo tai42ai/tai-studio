@@ -5,23 +5,16 @@
  *
  * On success the input clears and the transcript read is invalidated, so the tail
  * shows the sent message at once rather than on its next poll. A send failure
- * surfaces LOUDLY inline and the typed text is kept — a read-only session may not
- * send, and the refusal is shown, never swallowed.
+ * surfaces LOUDLY and the typed text is kept — a read-only session may not send, and the
+ * refusal shows under the control while the person is on this thread and on the page's
+ * line once they are not.
  */
-import {
-  Button,
-  Card,
-  errorMessage,
-  ErrorState,
-  Field,
-  Spinner,
-  Textarea,
-  useApi,
-} from '@tai42/studio-sdk';
+import { Button, Card, Field, Spinner, Textarea, useApi, WriteFailure } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, type SyntheticEvent, useState } from 'react';
 
 import { conversationTranscriptPrefix } from './keys';
+import { shownUnder, type WriteLineEnds } from './write-line';
 
 const formStyle: CSSProperties = {
   display: 'flex',
@@ -32,9 +25,12 @@ const formStyle: CSSProperties = {
 export function ComposeMessage({
   route,
   threadId,
+  line,
 }: {
   readonly route: string;
   readonly threadId: string;
+  /** The page's write line, which outlives this thread's pane. */
+  readonly line: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -49,12 +45,22 @@ export function ComposeMessage({
         queryKey: conversationTranscriptPrefix(route, threadId),
       });
     },
+    onError: (error) => {
+      line.failed({
+        seat: { place: { route, thread: threadId }, control: 'send' },
+        scope: 'send message',
+        about: `send a message to thread ${threadId}`,
+        error,
+      });
+    },
   });
+  const failure = shownUnder(line.line, { route, thread: threadId }, 'send') ? line.line : null;
 
   const trimmed = text.trim();
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
     if (trimmed === '') return;
+    line.started();
     mutation.mutate(trimmed);
   };
 
@@ -71,7 +77,7 @@ export function ComposeMessage({
             }}
           />
         </Field>
-        {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
+        {failure !== null ? <WriteFailure error={failure.error} scope={failure.scope} /> : null}
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button type="submit" variant="primary" disabled={mutation.isPending || trimmed === ''}>
             {mutation.isPending ? <Spinner label="Sending" /> : null}

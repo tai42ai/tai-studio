@@ -41,23 +41,23 @@ export function WarningBlock({ children }: { readonly children: ReactNode }): Re
 
 /**
  * The advisories that currently apply to a listing on its detail page: a loud read
- * error with retry, or the matching non-withdrawn advisories in a warning block, or
- * nothing. The advisory read never blanks the page — its failure surfaces only here.
+ * error with retry when the opening read failed, or the matching non-withdrawn advisories
+ * in a warning block, or nothing. The advisory read never blanks the page.
  */
 export function AdvisoriesStrip({
-  isError,
+  isLoadingError,
   error,
   onRetry,
   advisories,
   refValue,
 }: {
-  readonly isError: boolean;
+  readonly isLoadingError: boolean;
   readonly error: unknown;
   readonly onRetry: () => void;
   readonly advisories: readonly MarketplaceAdvisory[] | undefined;
   readonly refValue: string;
 }): ReactNode {
-  if (isError) {
+  if (isLoadingError) {
     return <ErrorState message={errorMessage(error)} onRetry={onRetry} />;
   }
   const matching = advisories !== undefined ? advisoriesForListing(advisories, refValue) : [];

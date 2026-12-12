@@ -4,7 +4,8 @@
  * retry-disabled TanStack Query client, the SDK's raw `ApiProvider` (a stub
  * client, passed via `value=`), `ThemeProvider`, and a `NavigationProvider` whose
  * `navigate` is a spy. Only test dependencies are imported here; no production
- * module is stubbed.
+ * module is stubbed. Every unit renders under the Presets screen's line of a failed
+ * re-read, as in the shell.
  *
  * A `projection` seeds the capability context to `ready` (a session key is set and
  * `getMe` answers it); an `Error` makes `getMe` reject, so the context settles
@@ -20,7 +21,9 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
+  type ShareEnds,
   SystemKindsProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -31,9 +34,22 @@ import type { ReactElement } from 'react';
 import { expect, type Mock, vi } from 'vitest';
 
 /** The real refusal readers of a client: a stub client carries them so a refused write
- * reads its holders and its stored-preset fault exactly as the served client does. */
-const { holdersFromError, storedPresetFaultFromError } = createApiClient({ getToken: () => null });
-const refusalReaders = { holdersFromError, storedPresetFaultFromError };
+ * reads its holders, its stored-preset fault and its failure line exactly as the served
+ * client does. */
+const {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+} = createApiClient({ getToken: () => null });
+const refusalReaders = {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+};
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -106,7 +122,7 @@ export function renderWithProviders(
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {ui}
+                  <FailedRefreshBoundary noun="presets">{ui}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>
@@ -308,3 +324,9 @@ export const versions = [
     is_current: true,
   },
 ];
+
+/** A share host's page ends for a test that renders the host without its page. */
+export const unheldShareEnds: ShareEnds = {
+  opened: () => undefined,
+  failed: () => undefined,
+};

@@ -43,7 +43,7 @@ function AgentExplorerPage({ search }: PageProps<'agents'>): ReactNode {
         description={limitsLine(limits)}
         actions={<NewAgentButton />}
       />
-      <FailedRefreshBoundary reads={[catalog.agentsQuery, catalog.metaQuery, limits]}>
+      <FailedRefreshBoundary noun="agents" reads={[catalog.agentsQuery, catalog.metaQuery, limits]}>
         <AgentExplorer catalog={catalog} search={search} />
       </FailedRefreshBoundary>
     </Stack>

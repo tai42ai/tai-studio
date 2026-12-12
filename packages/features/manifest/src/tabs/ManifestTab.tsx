@@ -12,6 +12,7 @@ import {
   JsonTree,
   Skeleton,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -24,6 +25,7 @@ export function ManifestTab(): ReactNode {
     queryKey: manifestKey,
     queryFn: ({ signal }) => api.getManifest(signal),
   });
+  useRegisterRefreshableRead(query);
 
   if (query.isPending) {
     return (
@@ -35,7 +37,7 @@ export function ManifestTab(): ReactNode {
     );
   }
 
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 

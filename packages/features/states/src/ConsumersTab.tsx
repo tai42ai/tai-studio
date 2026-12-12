@@ -34,6 +34,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 
 import { stateConsumersKey } from './keys';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 /** The feature tokens a consumer link may target in-shell (hooks / scheduling / agents,
  * plus presets for a preset whose fixed tool names include a `state_*` builtin). */
@@ -56,6 +57,7 @@ export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactN
     queryKey: stateConsumersKey(state.name),
     queryFn: ({ signal }) => api.stateConsumers(state.name, signal),
   });
+  useRegisterStatesRead(query);
 
   if (query.isError && isFeatureDisabled(query.error)) {
     return <FeatureDisabled feature="States" message={featureDisabledMessage(query.error)} />;
@@ -84,7 +86,7 @@ export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactN
   };
 
   if (query.isPending) return <Skeleton height={160} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 

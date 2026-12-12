@@ -120,7 +120,7 @@ function ToolAddRow({
   }
   const query = serverTools.query;
   // A server that advertises no tool is a server state, not an exhausted list.
-  if (query.isSuccess && (query.data ?? []).length === 0) {
+  if (query.data?.length === 0) {
     return (
       <p style={MUTED_TEXT}>
         This server advertises no tools. Existing entries above stay editable.

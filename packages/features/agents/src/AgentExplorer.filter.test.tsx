@@ -128,7 +128,7 @@ describe('AgentsPage filter through a re-read', () => {
     expect(await findAgentNames()).toEqual(['writer']);
     down = true;
     refocusWindow();
-    const notice = await screen.findByText(/^Could not refresh; this screen shows its last read\./);
+    const notice = await screen.findByText(/^Could not refresh agents: /);
     expect(notice).toHaveTextContent('bad gateway');
     expect(screen.getByRole('group', { name: 'Filter agents by tag' })).toBeInTheDocument();
     expect(await findAgentNames()).toEqual(['writer']);

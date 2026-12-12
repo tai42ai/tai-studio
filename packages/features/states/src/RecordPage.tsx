@@ -26,6 +26,7 @@ import { type ReactNode, useMemo } from 'react';
 import { FoldCard } from './FoldCard';
 import { parseSubjectRef } from './record-subject';
 import { RecordDocumentCard } from './RecordDocumentCard';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 import { useStateRecord } from './useStateRecord';
 import { WritesCard } from './WritesCard';
 
@@ -91,6 +92,8 @@ function RecordPageBody({
 }): ReactNode {
   const rec = useStateRecord({ stateName, subject });
   const { detailQuery, recordQuery } = rec;
+  useRegisterStatesRead(detailQuery);
+  useRegisterStatesRead(recordQuery);
 
   if (recordQuery.isError && isFeatureDisabled(recordQuery.error)) {
     return <FeatureDisabled feature="States" message={featureDisabledMessage(recordQuery.error)} />;
@@ -100,7 +103,7 @@ function RecordPageBody({
   }
   // The declaration read drives the editor's schema AND the fold's kinds. A failure that
   // is not the OFF state must surface loudly — never a silent fall to the raw JSON editor.
-  if (detailQuery.isError) {
+  if (detailQuery.isLoadingError) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
         <div>

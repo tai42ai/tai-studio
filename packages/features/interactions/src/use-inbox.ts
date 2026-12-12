@@ -4,7 +4,7 @@
  * always-mounted badge consume it.
  */
 import type { Interaction } from '@tai42/api-client';
-import type { StreamInteraction } from '@tai42/studio-sdk';
+import type { RefreshableRead, StreamInteraction } from '@tai42/studio-sdk';
 import { readAgain, useApi, useInteractionsStream } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
@@ -31,6 +31,8 @@ interface Inbox {
    * freezing silently on the last value.
    */
   readonly refetchFailed: boolean;
+  /** The paged base's failed re-read for the screen's line to say. */
+  readonly reread: RefreshableRead;
   /** The query lifecycle: `pending` gates the loading skeleton. */
   readonly loading: boolean;
   readonly loadError: Error | null;
@@ -87,6 +89,7 @@ export function useInbox(): Inbox {
     // `isRefetchError` is a resync failure with pages retained (as opposed to
     // `isLoadingError`, the initial-load failure): the badge degrades on it.
     refetchFailed: query.isRefetchError,
+    reread: { isRefetchError: query.isRefetchError, error: query.error, refetch: query.refetch },
     // `isLoadingError` (not `isError`) is the INITIAL-load failure: query-core flags
     // `status:'error'` on any fetch error even with pages retained.
     loading: query.status === 'pending',

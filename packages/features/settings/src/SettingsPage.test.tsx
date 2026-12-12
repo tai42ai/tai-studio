@@ -181,7 +181,7 @@ function portSchema(): SettingsSchema {
 
 /** The refresh notices' messages in document order, once `count` of them show. */
 async function findRefreshNotices(count: number): Promise<HTMLElement[]> {
-  const pattern = /^Could not refresh; this screen shows its last read\./;
+  const pattern = /^Could not refresh settings: /;
   await waitFor(() => {
     expect(screen.getAllByText(pattern)).toHaveLength(count);
   });

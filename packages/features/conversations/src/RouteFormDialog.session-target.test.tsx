@@ -4,7 +4,9 @@
  * of a session that is not theirs shown under the picker.
  */
 import { ApiError } from '@tai42/api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { focusManager } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,7 +28,7 @@ const SESSION_LINE =
   'Every message on this route reaches this session; each reply goes back to whoever sent the message.';
 
 function renderDialog(client: StubApiClient) {
-  return renderWithProviders(<RouteFormDialog onClose={vi.fn()} />, {
+  return renderWithProviders(<RouteFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
     client: {
       listAgents: vi.fn().mockResolvedValue(agentListing(['assistant'])),
       listTools: vi.fn().mockResolvedValue([]),
@@ -82,6 +84,34 @@ describe('RouteFormDialog — Session target', () => {
       await screen.findByRole('option', { name: /^assistant v3 · idle · opened / }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /researcher/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps the sessions and the tool descriptions over a failed re-read, said on the form's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderDialog({
+      listSessions: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [makeSession()], total: 1 })
+        .mockRejectedValue(new ApiError('sessions down', 502)),
+      listToolTags: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockRejectedValue(new ApiError('tags down', 502)),
+    });
+    await pickOption(user, 'Target kind', 'Session');
+    await pickOption(user, 'Session', /^assistant v3/);
+    refocusWindow();
+    const dialog = screen.getByRole('dialog');
+    const line = await within(dialog).findByText(/^Could not refresh this form: /);
+    await waitFor(() => {
+      expect(line).toHaveTextContent('sessions down');
+    });
+    expect(line).toHaveTextContent('tags down');
+    expect(within(dialog).getByRole('combobox', { name: 'Session' })).toHaveTextContent(
+      /^assistant v3/,
+    );
+    expect(within(dialog).queryByText(/Could not load tool descriptions/)).toBeNull();
+    focusManager.setFocused(undefined);
   });
 
   it('says there is no open session and links to Agents', async () => {
@@ -226,6 +256,7 @@ describe('RouteFormDialog — Session target', () => {
       <RouteFormDialog
         initial={makeRoute({ target_kind: 'session', target_name: 'ses-1' })}
         onClose={vi.fn()}
+        onFailed={vi.fn()}
       />,
       {
         client: {

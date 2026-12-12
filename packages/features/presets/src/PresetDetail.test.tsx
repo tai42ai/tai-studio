@@ -21,6 +21,7 @@ import {
   fullProjection,
   renderWithProviders,
   type StubApiClient,
+  unheldShareEnds,
   versions,
 } from './test-utils';
 
@@ -31,7 +32,7 @@ describe('PresetDetail', () => {
       listPresetVersions: vi.fn().mockResolvedValue(versions),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -60,7 +61,7 @@ describe('PresetDetail', () => {
         ],
       }),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -96,10 +97,13 @@ describe('PresetDetail', () => {
       }),
       upsertToolMeta,
     };
-    const { queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { queryClient } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     // Edit stays disabled until the overlay read lands (its tags seed the editor).
@@ -162,7 +166,7 @@ describe('PresetDetail', () => {
     };
     renderWithProviders(
       <StaticToolDisplayNamesProvider names={{}} reload={reload}>
-        <PresetDetail name="paris_weather" />
+        <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />
       </StaticToolDisplayNamesProvider>,
       { projection: fullProjection(), client },
     );
@@ -201,7 +205,7 @@ describe('PresetDetail', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       upsertToolMeta,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -250,7 +254,7 @@ describe('PresetDetail', () => {
     renderWithProviders(
       <>
         <PresetsList search={{ preset: 'paris_weather' }} />
-        <PresetDetail name="paris_weather" />
+        <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />
       </>,
       { projection: fullProjection(), client },
     );
@@ -277,7 +281,7 @@ describe('PresetDetail', () => {
       listPresetVersions: vi.fn().mockResolvedValue(versions),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -301,7 +305,7 @@ describe('PresetDetail', () => {
       listPresetVersions: vi.fn().mockResolvedValue(versions),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -317,7 +321,7 @@ describe('PresetDetail', () => {
       getPreset: vi.fn().mockResolvedValue({ ...detail, conflicted: true }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -339,10 +343,13 @@ describe('PresetDetail', () => {
       listPresetVersions: vi.fn().mockResolvedValue(versions),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    const { unmount } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { unmount } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     expect(
       await screen.findByRole('button', { name: 'Rename preset paris_weather' }),
     ).toBeInTheDocument();
@@ -352,7 +359,7 @@ describe('PresetDetail', () => {
       getPreset: vi.fn().mockResolvedValue({ ...detail, conflicted: true }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client: conflictedClient,
     });
@@ -370,7 +377,7 @@ describe('PresetDetail', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -395,10 +402,13 @@ describe('PresetDetail', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       renamePreset,
     };
-    const { navigate, queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { navigate, queryClient } = renderWithProviders(
+      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const remove = vi.spyOn(queryClient, 'removeQueries');
 

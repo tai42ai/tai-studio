@@ -4,7 +4,15 @@
  * surfaces loudly.
  */
 import type { BackendInfo } from '@tai42/api-client';
-import { AppLink, Card, EmptyState, errorMessage, ErrorState, Skeleton } from '@tai42/studio-sdk';
+import {
+  AppLink,
+  Card,
+  EmptyState,
+  errorMessage,
+  ErrorState,
+  Skeleton,
+  useRegisterRefreshableRead,
+} from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -30,6 +38,7 @@ function noBackendState(): ReactNode {
 }
 
 export function BackendCard({ info }: { readonly info: UseQueryResult<BackendInfo> }): ReactNode {
+  useRegisterRefreshableRead(info);
   return (
     <Card>
       <div style={cardHeaderStyle}>
@@ -37,7 +46,7 @@ export function BackendCard({ info }: { readonly info: UseQueryResult<BackendInf
       </div>
       {info.isPending ? (
         <Skeleton height={72} />
-      ) : info.isError ? (
+      ) : info.isLoadingError ? (
         <ErrorState message={errorMessage(info.error)} onRetry={() => void info.refetch()} />
       ) : !info.data.present ? (
         noBackendState()

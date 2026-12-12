@@ -6,10 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   FailedRefreshBoundary,
   type RefreshableRead,
+  refreshNounOfTitle,
   useRegisterRefreshableRead,
 } from './failed-refresh-notice';
-
-const NOTICE = /^Could not refresh; this screen shows its last read\./;
 
 function read(over: Partial<RefreshableRead> = {}): RefreshableRead {
   return {
@@ -28,7 +27,7 @@ function Registered({ read: registered }: { readonly read: RefreshableRead }): R
 describe('FailedRefreshBoundary', () => {
   it('shows its content alone while no read has a failed re-read', () => {
     render(
-      <FailedRefreshBoundary reads={[read()]}>
+      <FailedRefreshBoundary noun="widgets" reads={[read()]}>
         <Registered read={read()} />
       </FailedRefreshBoundary>,
     );
@@ -36,9 +35,10 @@ describe('FailedRefreshBoundary', () => {
     expect(screen.getByText('content')).toBeInTheDocument();
   });
 
-  it('says its own and a registered failed re-read in one block, each distinct text once', () => {
+  it('says its own and a registered failed re-read in one line, each distinct text once', () => {
     render(
       <FailedRefreshBoundary
+        noun="widgets"
         reads={[
           read({ isRefetchError: true, error: new Error('bad gateway') }),
           read({ isRefetchError: true, error: new Error('timed out') }),
@@ -47,11 +47,12 @@ describe('FailedRefreshBoundary', () => {
         <Registered read={read({ isRefetchError: true, error: new Error('bad gateway') })} />
       </FailedRefreshBoundary>,
     );
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByText(NOTICE).textContent).toBe(
-      'Could not refresh; this screen shows its last read.\nbad gateway\ntimed out',
-    );
+    const line = screen.getByRole('alert');
+    expect(line).toHaveTextContent('Could not refresh widgets: bad gateway; timed out');
+    expect(line.querySelector('.tai-status-err')).not.toBeNull();
+    expect(line.querySelector('.tai-error-state')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+    expect(screen.getByText('content')).toBeInTheDocument();
   });
 
   it('retries every failed read of the screen, its own and the registered, and no other', async () => {
@@ -59,7 +60,7 @@ describe('FailedRefreshBoundary', () => {
     const registered = read({ isRefetchError: true, error: new Error('timed out') });
     const held = read();
     render(
-      <FailedRefreshBoundary reads={[own, held]}>
+      <FailedRefreshBoundary noun="widgets" reads={[own, held]}>
         <Registered read={registered} />
       </FailedRefreshBoundary>,
     );
@@ -72,18 +73,18 @@ describe('FailedRefreshBoundary', () => {
   it('follows a registered read as it changes, and drops it on unmount', () => {
     const failed = read({ isRefetchError: true, error: new Error('bad gateway') });
     const { rerender } = render(
-      <FailedRefreshBoundary>
+      <FailedRefreshBoundary noun="widgets">
         <Registered read={read()} />
       </FailedRefreshBoundary>,
     );
     expect(screen.queryByRole('alert')).toBeNull();
     rerender(
-      <FailedRefreshBoundary>
+      <FailedRefreshBoundary noun="widgets">
         <Registered read={failed} />
       </FailedRefreshBoundary>,
     );
-    expect(screen.getByText(NOTICE)).toHaveTextContent('bad gateway');
-    rerender(<FailedRefreshBoundary>{null}</FailedRefreshBoundary>);
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh widgets: bad gateway');
+    rerender(<FailedRefreshBoundary noun="widgets">{null}</FailedRefreshBoundary>);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -100,7 +101,7 @@ describe('FailedRefreshBoundary', () => {
       });
       return (
         <section aria-label="screen">
-          <FailedRefreshBoundary reads={[own]}>
+          <FailedRefreshBoundary noun="widgets" reads={[own]}>
             <p>content</p>
           </FailedRefreshBoundary>
         </section>
@@ -112,9 +113,31 @@ describe('FailedRefreshBoundary', () => {
     expect(screen.getByRole('region', { name: 'screen' })).toHaveFocus();
   });
 
-  it('a read registered outside a boundary says nothing', () => {
-    render(<Registered read={read({ isRefetchError: true, error: new Error('bad gateway') })} />);
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByText('content')).toBeInTheDocument();
+  it('says a registered read on the nearest boundary alone', () => {
+    render(
+      <FailedRefreshBoundary noun="widgets">
+        <p>screen</p>
+        <FailedRefreshBoundary noun="this form">
+          <Registered read={read({ isRefetchError: true, error: new Error('bad gateway') })} />
+        </FailedRefreshBoundary>
+      </FailedRefreshBoundary>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh this form: bad gateway');
+  });
+
+  it('refuses a read registered outside a boundary', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<Registered read={read()} />)).toThrow(/FailedRefreshBoundary/);
+  });
+});
+
+describe('refreshNounOfTitle', () => {
+  it('lower-cases the first letter of a title', () => {
+    expect(refreshNounOfTitle('Tool presets')).toBe('tool presets');
+  });
+
+  it('keeps a title that opens on a quoted value as it is', () => {
+    expect(refreshNounOfTitle('"main" versions')).toBe('"main" versions');
+    expect(refreshNounOfTitle('“main” versions')).toBe('“main” versions');
   });
 });

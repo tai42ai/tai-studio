@@ -51,6 +51,7 @@ import { type ReactNode, useId, useMemo, useState } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
 import { Badge } from './badge';
+import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import type { SelectOption } from './select';
@@ -76,9 +77,12 @@ export interface ToolListQuery {
   readonly data: readonly string[] | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
-  readonly isSuccess: boolean;
+  /** The opening read failed: no list is known. */
+  readonly isLoadingError: boolean;
+  /** A re-read failed over a list still known. */
+  readonly isRefetchError: boolean;
   readonly error: unknown;
-  readonly refetch: () => void;
+  readonly refetch: () => Promise<unknown>;
 }
 
 export interface ToolPickerProps {
@@ -179,14 +183,14 @@ function pickerState(
   errorNote: string | undefined,
 ): PickerState {
   const stored = value !== null && value !== '' ? value : null;
-  const loaded = query.isSuccess && !query.isError;
+  // A host with `errorNote` draws the read's failure itself, a 403 included.
+  const refused = errorNote === undefined && query.isError && isForbiddenError(query.error);
+  const loaded = query.data !== undefined && !refused;
   const unlisted =
     unlistedLabel !== undefined && loaded && stored !== null && !available.includes(stored);
   const empty = loaded && available.length === 0;
-  // A host with `errorNote` draws the read's failure itself, a 403 included.
-  const refused = errorNote === undefined && query.isError && isForbiddenError(query.error);
-  const phase = phaseOf(refused, query.isError, unlisted, empty);
-  return { phase, stored, pending: !loaded && !query.isError, unlisted, empty };
+  const phase = phaseOf(refused, query.isLoadingError, unlisted, empty);
+  return { phase, stored, pending: query.isPending, unlisted, empty };
 }
 
 /** The distinct tags across `names`, sorted, feeding the filter control. */
@@ -281,14 +285,7 @@ function MutedLine({ text }: { readonly text: string }): ReactNode {
 }
 
 function ReadError({ query }: { readonly query: ToolListQuery }): ReactNode {
-  return (
-    <ErrorState
-      message={errorMessage(query.error)}
-      onRetry={() => {
-        query.refetch();
-      }}
-    />
-  );
+  return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
 }
 
 export function ToolPicker({
@@ -322,6 +319,12 @@ export function ToolPicker({
   );
   const state = pickerState(query, available, value, unlistedLabel, errorNote);
   const { phase, stored } = state;
+  // A host with `errorNote` says the read's failures itself.
+  useRegisterRefreshableRead({
+    isRefetchError: errorNote === undefined && query.isRefetchError && phase !== 'refused',
+    error: query.error,
+    refetch: query.refetch,
+  });
   const view = selectView(state, disabled);
 
   const listed = !state.pending && phase !== 'error' && phase !== 'refused';

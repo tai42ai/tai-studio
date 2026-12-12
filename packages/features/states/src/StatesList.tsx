@@ -14,6 +14,7 @@ import {
   Skeleton,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -34,6 +35,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
     queryKey: statesListKey,
     queryFn: ({ signal }) => api.listStates(signal),
   });
+  useRegisterRefreshableRead(query);
 
   const [createOpen, setCreateOpen] = useState(false);
   const upload = useStateUpload({ onRefetch: () => query.refetch() });
@@ -59,7 +61,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
 
       {query.isPending ? (
         <Skeleton height={200} />
-      ) : query.isError ? (
+      ) : query.isLoadingError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : query.data.length === 0 ? (
         <Card>

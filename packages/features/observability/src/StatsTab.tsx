@@ -18,6 +18,7 @@ import {
   Skeleton,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -178,6 +179,13 @@ export function StatsTab({ search }: { readonly search: ObservabilitySearch }): 
     queryKey: metricsKey(params),
     queryFn: ({ signal }) => api.getObservabilityMetrics(params, signal),
   });
+  // A refusal by kind keeps its own state; any other failed re-read is the page's line.
+  const kinded = isReadNotSupported(query.error) || isReadNotServed(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !kinded,
+    error: query.error,
+    refetch: query.refetch,
+  });
 
   // The full-page marketplace pitch is only the right answer before metrics have
   // ever loaded; a 501 on a refetch of already-loaded data falls through to the
@@ -227,7 +235,7 @@ export function StatsTab({ search }: { readonly search: ObservabilitySearch }): 
         </div>
       ) : isReadNotServed(query.error) ? (
         <ReadNotServedNotice message={errorMessage(query.error)} />
-      ) : query.isError ? (
+      ) : query.isLoadingError || isReadNotSupported(query.error) ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <Populated metrics={query.data} />

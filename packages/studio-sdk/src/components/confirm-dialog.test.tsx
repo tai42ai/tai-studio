@@ -191,3 +191,17 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('region', { name: 'Worker recycle — remove entry' })).toBeVisible();
   });
 });
+
+describe('ConfirmDialog — the modal line of a failed re-read', () => {
+  it('says its own reads under the noun its caller gives, above its body', () => {
+    renderConfirm({
+      refreshNoun: 'people',
+      refreshReads: [
+        { isRefetchError: true, error: new Error('timed out'), refetch: () => Promise.resolve() },
+      ],
+    });
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(
+      'Could not refresh people: timed out',
+    );
+  });
+});

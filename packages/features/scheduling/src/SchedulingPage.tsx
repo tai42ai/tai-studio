@@ -31,11 +31,15 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   OwnershipBadges,
   ownsRecord,
   PageHeader,
   type PageProps,
   ScrollRegion,
+  type ShareEnds,
+  type ShareRefusal,
+  shareRefusalLine,
   Skeleton,
   Spinner,
   Table,
@@ -47,6 +51,10 @@ import {
   TR,
   useApi,
   useCapabilities,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  useShareLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -112,15 +120,22 @@ function ServerClock(): ReactNode {
   const api = useApi();
   const query = useQuery({ queryKey: serverDateTimeKey, queryFn: () => api.getServerDateTime() });
 
+  const unavailable = query.error instanceof ApiError && query.error.status === 501;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !unavailable,
+    error: query.error,
+    refetch: query.refetch,
+  });
+
   if (query.isPending) return <Skeleton height={20} width={220} />;
-  if (query.isError) {
-    if (query.error instanceof ApiError && query.error.status === 501) {
-      return (
-        <span style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}>
-          Server time unavailable.
-        </span>
-      );
-    }
+  if (unavailable) {
+    return (
+      <span style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}>
+        Server time unavailable.
+      </span>
+    );
+  }
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   return (
@@ -240,13 +255,17 @@ function ScheduleRow({
 function ScheduleTable({
   schedules,
   highlight,
+  shareEnds,
 }: {
   readonly schedules: readonly ScheduleListRow[];
   readonly highlight: string | undefined;
+  /** The page's ends of a share, whose refusal outlives the share dialog. */
+  readonly shareEnds: ShareEnds;
 }): ReactNode {
   const { state } = useCapabilities();
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<ScheduleListRow | null>(null);
+  const sharing = useOpenDialog<{ readonly schedule: ScheduleListRow }>();
+  const { dialog: shareDialog } = sharing;
 
   return (
     <Card>
@@ -268,18 +287,25 @@ function ScheduleTable({
                 item={item}
                 highlighted={item.name === highlight}
                 owned={ownsRecord(state, item.owner)}
-                onShare={setSharing}
+                onShare={(schedule) => {
+                  shareEnds.opened();
+                  sharing.open({ schedule });
+                }}
                 onDelete={setDeleting}
               />
             ))}
           </TBody>
         </Table>
       </ScrollRegion>
-      {sharing !== null ? (
+      {shareDialog !== null ? (
         <ScheduleShareDialog
-          schedule={sharing}
+          key={sharing.key}
+          schedule={shareDialog.schedule}
+          onFailed={sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
+            shareEnds.failed(shareRefusalLine(refusal, `schedule ${shareDialog.schedule.name}`));
+          })}
           onClose={() => {
-            setSharing(null);
+            sharing.close(shareDialog);
           }}
         />
       ) : null}
@@ -302,10 +328,12 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
   const linkedSchedule = search.schedule;
   const linkedMissing =
     linkedSchedule !== undefined &&
-    query.isSuccess &&
+    query.data !== undefined &&
     !query.data.some((item) => item.name === linkedSchedule);
 
   const noBackend = query.isError && query.error instanceof ApiError && query.error.status === 501;
+  // A share the server refused once its dialog is gone stands under the header.
+  const { ends: shareEnds, line: shareLine } = useShareLine(null);
 
   return (
     <div className="tai-stack tai-stack-6" data-testid="scheduling-page">
@@ -329,56 +357,68 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
           </>
         }
       />
-      <ServerClock />
+      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      <FailedRefreshBoundary
+        noun="scheduling"
+        reads={[
+          {
+            isRefetchError: query.isRefetchError && !noBackend,
+            error: query.error,
+            refetch: query.refetch,
+          },
+        ]}
+      >
+        <ServerClock />
 
-      {linkedMissing ? (
-        <p role="status" style={{ margin: 0 }}>
-          {`No schedule named '${linkedSchedule}'.`}
-        </p>
-      ) : null}
+        {linkedMissing ? (
+          <p role="status" style={{ margin: 0 }}>
+            {`No schedule named '${linkedSchedule}'.`}
+          </p>
+        ) : null}
 
-      {query.isPending ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-          <Skeleton height={32} />
-          <Skeleton height={32} />
-          <Skeleton height={32} />
-        </div>
-      ) : noBackend ? (
-        <Card>
-          <EmptyState
-            title="Scheduling needs a backend plugin"
-            description="No installed backend exposes scheduling tools. Install a scheduling backend plugin to create and manage schedules."
-            action={
-              <AppLink
-                to="marketplace"
-                search={{ kind: 'backend' }}
-                className="tai-btn tai-btn-secondary"
-              >
-                Browse marketplace
-              </AppLink>
-            }
+        {query.isPending ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
+            <Skeleton height={32} />
+            <Skeleton height={32} />
+            <Skeleton height={32} />
+          </div>
+        ) : noBackend ? (
+          <Card>
+            <EmptyState
+              title="Scheduling needs a backend plugin"
+              description="No installed backend exposes scheduling tools. Install a scheduling backend plugin to create and manage schedules."
+              action={
+                <AppLink
+                  to="marketplace"
+                  search={{ kind: 'backend' }}
+                  className="tai-btn tai-btn-secondary"
+                >
+                  Browse marketplace
+                </AppLink>
+              }
+            />
+          </Card>
+        ) : query.isLoadingError ? (
+          <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+        ) : query.data.length === 0 ? (
+          <Card>
+            <EmptyState
+              title="No schedules yet"
+              description="Add a schedule to run a tool on an interval or a cron expression."
+            />
+          </Card>
+        ) : (
+          <ScheduleTable schedules={query.data} highlight={linkedSchedule} shareEnds={shareEnds} />
+        )}
+
+        {addOpen ? (
+          <AddScheduleDialog
+            onClose={() => {
+              setAddOpen(false);
+            }}
           />
-        </Card>
-      ) : query.isError ? (
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : query.data.length === 0 ? (
-        <Card>
-          <EmptyState
-            title="No schedules yet"
-            description="Add a schedule to run a tool on an interval or a cron expression."
-          />
-        </Card>
-      ) : (
-        <ScheduleTable schedules={query.data} highlight={linkedSchedule} />
-      )}
-
-      {addOpen ? (
-        <AddScheduleDialog
-          onClose={() => {
-            setAddOpen(false);
-          }}
-        />
-      ) : null}
+        ) : null}
+      </FailedRefreshBoundary>
     </div>
   );
 }

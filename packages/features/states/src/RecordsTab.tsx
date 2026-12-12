@@ -39,6 +39,7 @@ import { HeldSubjectsLine } from './HeldSubjectsLine';
 import { conversationTargetsKey, stateSearchKey, stateSubjectsKey } from './keys';
 import { formatSubjectParam, formatTargetParam } from './record-subject';
 import { formatWhen, isoWhen } from './recordTime';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
 
@@ -62,6 +63,7 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
     queryKey: conversationTargetsKey,
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
   });
+  useRegisterStatesRead(targetsQuery);
   const targetOptions: TargetOption[] = (targetsQuery.data?.items ?? []).map((route) => ({
     targetKind: route.target_kind,
     targetName: route.target_name,
@@ -69,7 +71,7 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
   // A failed targets read is surfaced, never swallowed to `[]`: the picker drops out
   // with an inline note while the free-entry target field stays usable.
   const targetsError =
-    targetsQuery.isError && !isFeatureDisabled(targetsQuery.error)
+    targetsQuery.isLoadingError && !isFeatureDisabled(targetsQuery.error)
       ? errorMessage(targetsQuery.error)
       : null;
 
@@ -227,6 +229,7 @@ function SubjectsBrowser({
     queryFn: ({ signal }) => api.listStateSubjects(stateName, { kind, cursor }, signal),
     enabled: kind !== '',
   });
+  useRegisterStatesRead(query);
 
   const page = query.data;
   const merged =
@@ -274,7 +277,7 @@ function SubjectsBrowser({
         {page !== undefined ? <HeldSubjectsLine held={page.held} /> : null}
         {query.isPending && rows.length === 0 ? (
           <Skeleton height={120} />
-        ) : query.isError ? (
+        ) : query.isLoadingError ? (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         ) : merged.length === 0 ? (
           <EmptyState title="No subjects" description="No record exists for this kind yet." />
@@ -358,6 +361,7 @@ function RecordSearch({
     queryFn: ({ signal }) => api.searchStateRecords(stateName, { filters: filters ?? {} }, signal),
     enabled: filters !== null,
   });
+  useRegisterStatesRead(search);
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -410,7 +414,7 @@ function RecordSearch({
         </form>
         {filters === null ? null : search.isPending ? (
           <Skeleton height={80} />
-        ) : search.isError ? (
+        ) : search.isLoadingError ? (
           <ErrorState message={errorMessage(search.error)} onRetry={() => void search.refetch()} />
         ) : search.data.matches.length === 0 ? (
           <>

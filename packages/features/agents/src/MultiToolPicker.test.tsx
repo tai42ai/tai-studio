@@ -1,5 +1,5 @@
 import { ApiError } from '@tai42/api-client';
-import type { ToolListQuery } from '@tai42/studio-sdk';
+import { FailedRefreshBoundary, type ToolListQuery } from '@tai42/studio-sdk';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,9 +10,10 @@ const REFUSED: ToolListQuery = {
   data: undefined,
   isPending: false,
   isError: true,
-  isSuccess: false,
+  isLoadingError: true,
+  isRefetchError: false,
   error: new ApiError('forbidden', 403),
-  refetch: vi.fn(),
+  refetch: vi.fn(() => Promise.resolve()),
 };
 
 describe('MultiToolPicker', () => {
@@ -20,7 +21,9 @@ describe('MultiToolPicker', () => {
     const user = userEvent.setup({ delay: null });
     const onChange = vi.fn();
     render(
-      <MultiToolPicker query={REFUSED} value={['echo']} onChange={onChange} idPrefix="tools" />,
+      <FailedRefreshBoundary noun="the agent defaults">
+        <MultiToolPicker query={REFUSED} value={['echo']} onChange={onChange} idPrefix="tools" />
+      </FailedRefreshBoundary>,
     );
 
     const input = screen.getByRole('textbox', { name: 'Add a tool' });

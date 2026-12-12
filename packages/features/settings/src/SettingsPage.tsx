@@ -119,7 +119,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
       projection: capabilityState.projection,
     });
     body = (
-      <FailedRefreshBoundary reads={[modeQuery]}>
+      <>
         {mode !== null ? (
           <Card>
             <Stack gap={3}>
@@ -138,14 +138,16 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
         {/* GuardedTabs (not the bare SDK Tabs): switching away from a dirty env
             editor first confirms the discard, since the panel unmounts on switch. */}
         <GuardedTabs items={tabs} defaultValue={tabs[0]?.value} />
-      </FailedRefreshBoundary>
+      </>
     );
   }
 
   return (
     <Stack>
       <PageHeader eyebrow="Administration" title="Settings" id="settings-heading" />
-      {body}
+      <FailedRefreshBoundary noun="settings" reads={[modeQuery]}>
+        {body}
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

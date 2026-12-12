@@ -1,10 +1,11 @@
 /**
- * `FailedRefreshBoundary` — a screen's failed re-reads of reads whose data stays on screen,
- * said once above its content: one `ErrorState` with each failed read's distinct server text,
- * its Retry reading every failed read of the screen again. The screen passes the reads it
- * owns; a read owned further down registers through {@link useRegisterRefreshableRead}. It
- * shows nothing while no read's last re-read failed; a failed opening read is its screen's
- * wall, never this block.
+ * `FailedRefreshBoundary` — a screen's (or a modal's) failed re-reads of reads whose content
+ * stays on screen, said once above its content: one `role="alert"` row in the error tone,
+ * "Could not refresh <noun>: <each failed read's distinct server text, joined by "; ">", with
+ * one Retry reading every failed read again. The host passes the reads it owns; a read owned
+ * further down registers through {@link useRegisterRefreshableRead} with the nearest boundary.
+ * It shows nothing while no read's last re-read failed; a failed opening read is its host's
+ * wall, never this line.
  */
 import {
   createContext,
@@ -14,13 +15,13 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
 import { errorMessage } from '../errors';
-import { ErrorState } from './primitives';
-
-const REFRESH_FAILED = 'Could not refresh; this screen shows its last read.';
+import { useFocusReturnOnLeave } from './focus-return';
+import { Button } from './primitives';
 
 /** The flags of a read the boundary says; a TanStack query result satisfies it. */
 export interface RefreshableRead {
@@ -31,9 +32,11 @@ export interface RefreshableRead {
 }
 
 export interface FailedRefreshBoundaryProps {
-  /** The reads the screen itself owns. */
+  /** The noun of the content the line names, as the line reads it. */
+  readonly noun: string;
+  /** The reads the host itself owns. */
   readonly reads?: readonly RefreshableRead[];
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }
 
 interface RefreshRegistry {
@@ -43,19 +46,49 @@ interface RefreshRegistry {
 
 const RefreshRegistryContext = createContext<RefreshRegistry | null>(null);
 
-function FailedRefreshNotice({ reads }: { readonly reads: readonly RefreshableRead[] }): ReactNode {
+/**
+ * The noun a line takes from a title: its first letter in lower case, unless the title opens
+ * on a quoted value.
+ */
+export function refreshNounOfTitle(title: string): string {
+  if (title === '' || /^["'“‘`]/.test(title)) return title;
+  return title.charAt(0).toLowerCase() + title.slice(1);
+}
+
+function FailedRefreshLine({
+  noun,
+  reads,
+}: {
+  readonly noun: string;
+  readonly reads: readonly RefreshableRead[];
+}): ReactNode {
   const failed = reads.filter((read) => read.isRefetchError);
   if (failed.length === 0) return null;
-  const texts = new Set(failed.map((read) => errorMessage(read.error)));
+  return <FailedRefreshRow noun={noun} failed={failed} />;
+}
+
+function FailedRefreshRow({
+  noun,
+  failed,
+}: {
+  readonly noun: string;
+  readonly failed: readonly RefreshableRead[];
+}): ReactNode {
+  const root = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(root);
+  const texts = [...new Set(failed.map((read) => errorMessage(read.error)))];
   return (
-    <ErrorState
-      message={[REFRESH_FAILED, ...texts].join('\n')}
-      onRetry={() => void Promise.all(failed.map((read) => read.refetch()))}
-    />
+    <div ref={root} role="alert" className="tai-row">
+      <span className="tai-status tai-status-err">
+        Could not refresh {noun}: {texts.join('; ')}
+      </span>
+      <Button onClick={() => void Promise.all(failed.map((read) => read.refetch()))}>Retry</Button>
+    </div>
   );
 }
 
 export function FailedRefreshBoundary({
+  noun,
   reads = [],
   children,
 }: FailedRefreshBoundaryProps): ReactNode {
@@ -73,22 +106,32 @@ export function FailedRefreshBoundary({
   const registry = useMemo(() => ({ setRead }), [setRead]);
   return (
     <RefreshRegistryContext.Provider value={registry}>
-      <FailedRefreshNotice reads={[...reads, ...registered.values()]} />
+      <FailedRefreshLine noun={noun} reads={[...reads, ...registered.values()]} />
       {children}
     </RefreshRegistryContext.Provider>
   );
 }
 
 /**
- * Report one read to the enclosing {@link FailedRefreshBoundary}, dropped on unmount. A no-op
- * outside a boundary.
+ * Report one read to the nearest enclosing {@link FailedRefreshBoundary}, dropped on unmount.
+ * Throws outside a boundary: a read whose failed re-read no line says is a screen that hides it.
  */
 export function useRegisterRefreshableRead(read: RefreshableRead): void {
   const registry = useContext(RefreshRegistryContext);
+  if (registry === null) {
+    throw new Error(
+      'useRegisterRefreshableRead needs an enclosing FailedRefreshBoundary: a screen under its PageHeader, or a Dialog.',
+    );
+  }
   const id = useId();
   const { isRefetchError, error, refetch } = read;
   useEffect(() => {
-    registry?.setRead(id, { isRefetchError, error, refetch });
+    registry.setRead(id, { isRefetchError, error, refetch });
   }, [registry, id, isRefetchError, error, refetch]);
-  useEffect(() => () => registry?.setRead(id, null), [registry, id]);
+  useEffect(
+    () => () => {
+      registry.setRead(id, null);
+    },
+    [registry, id],
+  );
 }
