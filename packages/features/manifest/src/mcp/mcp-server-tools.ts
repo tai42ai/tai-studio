@@ -91,12 +91,20 @@ function statusQuery(status: McpStatusRead): ToolListQuery {
   };
 }
 
-/** The tools the server titled `title` advertises, checked against the MCP status. */
+/**
+ * The tools the server titled `title` advertises, checked against the MCP status. A failed
+ * re-read over a list still shown is said on the screen's refresh line.
+ */
 export function useServerTools(status: McpStatusRead, title: string | undefined): ServerTools {
   const api = useApi();
   const mounted = isMounted(status, title);
   const read = useQuery({ ...advertisedToolsQuery(api, title ?? ''), enabled: mounted });
   const unlisted = read.isError ? mcpListingRefusalOf(api, read.error) : null;
+  useRegisterRefreshableRead({
+    isRefetchError: mounted && read.isRefetchError && unlisted === null,
+    error: read.error,
+    refetch: read.refetch,
+  });
 
   if (!mounted || unlisted !== null) {
     return {

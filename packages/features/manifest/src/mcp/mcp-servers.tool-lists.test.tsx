@@ -4,7 +4,9 @@
  * tools in both the form and the raw JSON view.
  */
 import { ApiError } from '@tai42/api-client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { mcpAdvertisedToolsKey } from '@tai42/studio-sdk';
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -150,6 +152,39 @@ describe('McpServersSection — the include/exclude lists are checked against th
     const alert = failure.closest('[role="alert"]');
     expect(alert).not.toBeNull();
     expect(within(alert as HTMLElement).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it("says a failed re-read of the server's tools on the screen's line, keeping the list, and reads it again on Retry", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const listMcpAdvertisedTools = vi
+      .fn()
+      .mockImplementationOnce((title: string) =>
+        Promise.resolve(advertisedTools(title, [{ name: 'a' }, { name: 'b' }])),
+      )
+      .mockRejectedValueOnce(new Error('tools down'))
+      .mockImplementation((title: string) =>
+        Promise.resolve(advertisedTools(title, [{ name: 'a' }, { name: 'b' }])),
+      );
+    renderWithProviders(<McpServersSection />, {
+      client: { ...editorClient({ title: 'srv', include: ['a'] }, []), listMcpAdvertisedTools },
+      queryClient,
+    });
+    const picker = await screen.findByRole('combobox', { name: 'Included tools: choose a tool' });
+    await waitFor(() => {
+      expect(picker).toBeEnabled();
+    });
+
+    await act(() => queryClient.invalidateQueries({ queryKey: mcpAdvertisedToolsKey('srv') }));
+
+    const line = await screen.findByText('Could not refresh manifest: tools down');
+    expect(line.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Included tools: choose a tool' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Could not refresh manifest: tools down')).toBeNull();
+    });
+    expect(listMcpAdvertisedTools).toHaveBeenCalledTimes(3);
   });
 
   it('offers every advertised tool to include, found by its description too', async () => {
