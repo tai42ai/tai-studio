@@ -554,3 +554,176 @@ describe('McpServersSection — failed-mount detail', () => {
     expect(screen.getByText(heading('reload all unbound'))).toBeVisible();
   });
 });
+
+/** The table row holding `title`. */
+function rowOf(title: string): HTMLElement {
+  return screen.getByText(title).closest('tr') as HTMLElement;
+}
+
+/** The alert in the row directly after `row` — the row's reload verdict — or `null`. */
+function verdictAfter(row: HTMLElement): HTMLElement | null {
+  const next = row.nextElementSibling as HTMLElement | null;
+  return next === null ? null : within(next).queryByRole('alert');
+}
+
+/** Waits for the verdict in the row directly after `title`'s row. */
+async function findVerdictAfter(title: string): Promise<HTMLElement> {
+  return waitFor(() => {
+    const verdict = verdictAfter(rowOf(title));
+    if (verdict === null) throw new Error(`no verdict under ${title}`);
+    return verdict;
+  });
+}
+
+/** A reload that stays in flight until the test settles it. */
+function deferredReload() {
+  let resolve: (result: unknown) => void = () => undefined;
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise((resolveReload, rejectReload) => {
+    resolve = resolveReload;
+    reject = rejectReload;
+  });
+  return { promise, resolve, reject };
+}
+
+const UNCONVERGED_RELOAD = {
+  op: 'reload_mcp',
+  reachable: true,
+  local_only: false,
+  results: [
+    { name: 'serve-a', outcome: 'applied', payload: null, error: null, detail: null },
+    { name: 'serve-b', outcome: 'timed_out', payload: null, error: null, detail: null },
+  ],
+  error: null,
+};
+
+describe('McpServersSection — each row owns its reload', () => {
+  it('keeps a bound reload in flight while another row reloads', async () => {
+    const user = userEvent.setup();
+    const slow = deferredReload();
+    const other = deferredReload();
+    const reloadMcp = vi
+      .fn()
+      .mockImplementation((title: string) => (title === 'srv-a' ? slow.promise : other.promise));
+    const client = {
+      getMcpStatus: vi
+        .fn()
+        .mockResolvedValue({ bound: { 'srv-a': ['a'], 'srv-b': ['b'] }, failed: [] }),
+      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+      getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+      listExtensions: vi.fn().mockResolvedValue([]),
+      reloadMcp,
+    };
+    renderWithProviders(<McpServersSection />, { client });
+
+    await screen.findByText('srv-a');
+    const reloadOf = (title: string) =>
+      within(rowOf(title)).getByRole('button', { name: /Reload/ });
+
+    await user.click(reloadOf('srv-a'));
+    expect(reloadOf('srv-a')).toBeDisabled();
+    expect(screen.getByRole('status', { name: 'Reloading srv-a' })).toBeInTheDocument();
+
+    await user.click(reloadOf('srv-b'));
+    expect(reloadOf('srv-a')).toBeDisabled();
+    expect(screen.getByRole('status', { name: 'Reloading srv-a' })).toBeInTheDocument();
+    expect(reloadOf('srv-b')).toBeDisabled();
+
+    slow.reject(new Error('reload boom'));
+    other.resolve(fleetOk('reload_mcp'));
+    const verdict = await findVerdictAfter('srv-a');
+    await waitFor(() => {
+      expect(reloadOf('srv-b')).toBeEnabled();
+    });
+    expect(within(verdict).getByText('Something went wrong')).toBeInTheDocument();
+    expect(within(verdict).getByText('reload boom')).toBeInTheDocument();
+    expect(verdictAfter(rowOf('srv-b'))).toBeNull();
+    expect(reloadMcp).toHaveBeenCalledWith('srv-a');
+    expect(reloadMcp).toHaveBeenCalledWith('srv-b');
+  });
+
+  it('shows each bound reload verdict under its own row', async () => {
+    const user = userEvent.setup();
+    const reloadMcp = vi
+      .fn()
+      .mockImplementation((title: string) =>
+        title === 'srv-a'
+          ? Promise.resolve(UNCONVERGED_RELOAD)
+          : Promise.reject(new Error('boom-b')),
+      );
+    const client = {
+      getMcpStatus: vi
+        .fn()
+        .mockResolvedValue({ bound: { 'srv-a': ['a'], 'srv-b': ['b'] }, failed: [] }),
+      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+      getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+      listExtensions: vi.fn().mockResolvedValue([]),
+      reloadMcp,
+    };
+    renderWithProviders(<McpServersSection />, { client });
+
+    await screen.findByText('srv-a');
+    await user.click(within(rowOf('srv-a')).getByRole('button', { name: /Reload/ }));
+    await user.click(within(rowOf('srv-b')).getByRole('button', { name: /Reload/ }));
+
+    const verdictA = await findVerdictAfter('srv-a');
+    const verdictB = await findVerdictAfter('srv-b');
+    expect(within(verdictA).getByText(/1 worker did not converge/)).toBeInTheDocument();
+    expect(within(verdictA).getByText('serve-b')).toBeInTheDocument();
+    expect(within(verdictA).queryByText(/Change saved/)).not.toBeInTheDocument();
+    expect(within(verdictA).queryByText('boom-b')).not.toBeInTheDocument();
+    expect(within(verdictB).getByText('boom-b')).toBeInTheDocument();
+    expect(within(verdictB).queryByText(/1 worker did not converge/)).not.toBeInTheDocument();
+  });
+
+  it('keeps an unbound reload in flight while another row reloads', async () => {
+    const user = userEvent.setup();
+    const slow = deferredReload();
+    const other = deferredReload();
+    const reloadMcp = vi
+      .fn()
+      .mockImplementation((title: string) => (title === 'bad-a' ? slow.promise : other.promise));
+    const reloadFailedMcps = vi.fn().mockResolvedValue(fleetOk('reload_failed_mcps'));
+    const client = {
+      getMcpStatus: vi.fn().mockResolvedValue({ bound: {}, failed: [] }),
+      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+      getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+      listExtensions: vi.fn().mockResolvedValue([]),
+      listFailedMcps: vi.fn().mockResolvedValue(
+        failedReport([
+          { title: 'bad-a', status: 'timeout' },
+          { title: 'bad-b', status: 'timeout' },
+        ]),
+      ),
+      reloadMcp,
+      reloadFailedMcps,
+    };
+    renderWithProviders(<McpServersSection />, { client });
+
+    await screen.findByText('Unbound servers');
+    const reloadOf = (title: string) =>
+      within(rowOf(title)).getByRole('button', { name: /Reload/ });
+
+    await user.click(reloadOf('bad-a'));
+    expect(reloadOf('bad-a')).toBeDisabled();
+    expect(screen.getByRole('status', { name: 'Reloading bad-a' })).toBeInTheDocument();
+
+    await user.click(reloadOf('bad-b'));
+    expect(reloadOf('bad-a')).toBeDisabled();
+    expect(screen.getByRole('status', { name: 'Reloading bad-a' })).toBeInTheDocument();
+    expect(reloadOf('bad-b')).toBeDisabled();
+
+    slow.reject(new Error('reload boom'));
+    other.resolve(fleetOk('reload_mcp'));
+    const verdict = await findVerdictAfter('bad-a');
+    await waitFor(() => {
+      expect(reloadOf('bad-b')).toBeEnabled();
+    });
+    expect(within(verdict).getByText('Something went wrong')).toBeInTheDocument();
+    expect(within(verdict).getByText('reload boom')).toBeInTheDocument();
+    expect(verdictAfter(rowOf('bad-b'))).toBeNull();
+    expect(reloadMcp).toHaveBeenCalledWith('bad-a');
+    expect(reloadMcp).toHaveBeenCalledWith('bad-b');
+    expect(reloadFailedMcps).not.toHaveBeenCalled();
+  });
+});

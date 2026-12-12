@@ -3,7 +3,7 @@
  * per-server reload) and the dedicated unbound-server health section (reload one,
  * reload all, or deregister behind the house confirm).
  */
-import type { FailedMcpEntry, FleetReportSummary } from '@tai42/api-client';
+import type { FailedMcpEntry, FleetReportSummary, McpReloadResult } from '@tai42/api-client';
 import {
   apiRoutes,
   failedMcpsFromReport,
@@ -34,6 +34,7 @@ import {
   useApi,
   useCanWrite,
 } from '@tai42/studio-sdk';
+import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -44,78 +45,116 @@ interface ServerRow {
   readonly detail: string;
 }
 
-function ServerStatusTable({ rows }: { rows: readonly ServerRow[] }): ReactNode {
+/** Refreshes the unbound roster, then the mounted status: a re-attached or newly
+ *  failed server moves between the two views. */
+async function invalidateMcpStatus(queryClient: QueryClient): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: mcpFailedKey });
+  await queryClient.invalidateQueries({ queryKey: mcpStatusKey });
+}
+
+/** The full-width row under a server's row carrying its reload's verdict — the refused
+ *  request, or a broadcast that did not converge — and no row when there is nothing to
+ *  show. A single-MCP reload broadcasts to the fleet; any failed propagation surfaces
+ *  honestly (nothing on a converged reload). */
+function ReloadVerdictRow({
+  error,
+  result,
+  scope,
+  colSpan,
+}: {
+  readonly error: Error | null;
+  readonly result: McpReloadResult | undefined;
+  readonly scope: string;
+  readonly colSpan: number;
+}): ReactNode {
+  if (error !== null) {
+    return (
+      <TR>
+        <TD colSpan={colSpan}>
+          <ErrorState message={errorMessage(error)} />
+        </TD>
+      </TR>
+    );
+  }
+  if (result === undefined) return null;
+  const summary = summarizeFleetResult(result);
+  if (!isFleetReportFailure(summary)) return null;
+  return (
+    <TR>
+      <TD colSpan={colSpan}>
+        <FleetReport summary={summary} action="reload" scope={scope} />
+      </TD>
+    </TR>
+  );
+}
+
+/** One bound server's row; it owns that server's reload write — pending disables this
+ *  row's Reload alone, and its verdict shows under this row. */
+function BoundServerRow({ row }: { readonly row: ServerRow }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  // Every per-title reload rides the same templated route, so one check on its
-  // template path covers the table (a door that can only refuse is never offered).
+  // The per-title reload rides a templated route, so it gates on its template path
+  // (a door that can only refuse is never offered).
   const canReload = useCanWrite(apiRoutes.post_api_mcp_status_title_reload.path, 'POST');
   const reload = useMutation({
-    mutationFn: (title: string) => api.reloadMcp(title),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: mcpStatusKey }),
+    mutationFn: () => api.reloadMcp(row.title),
+    onSuccess: () => invalidateMcpStatus(queryClient),
   });
-
+  const pending = reload.isPending;
   return (
     <>
-      <ScrollRegion label="MCP servers">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Server</TH>
-              <TH>Status</TH>
-              <TH>Detail</TH>
-              <TH>
-                <span className="tai-visually-hidden">Actions</span>
-              </TH>
-            </TR>
-          </THead>
-          <TBody>
-            {rows.map((row) => {
-              const pending = reload.isPending && reload.variables === row.title;
-              return (
-                <TR key={row.title}>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{row.title}</TD>
-                  <TD>
-                    <Badge variant="success">bound</Badge>
-                  </TD>
-                  <TD>{row.detail}</TD>
-                  <TD>
-                    {canReload ? (
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          reload.mutate(row.title);
-                        }}
-                        disabled={pending}
-                      >
-                        {pending ? <Spinner label={`Reloading ${row.title}`} /> : null}
-                        Reload
-                      </Button>
-                    ) : null}
-                  </TD>
-                </TR>
-              );
-            })}
-          </TBody>
-        </Table>
-      </ScrollRegion>
-      {reload.isError ? (
-        <div style={{ marginTop: 'var(--tai-space-3)' }}>
-          <ErrorState message={errorMessage(reload.error)} />
-        </div>
-      ) : null}
-      {/* A single-MCP reload broadcasts to the fleet; surface any failed propagation
-          honestly (nothing on a converged reload). */}
-      {reload.isSuccess ? (
-        <div style={{ marginTop: 'var(--tai-space-3)' }}>
-          <FleetReport
-            summary={summarizeFleetResult(reload.data)}
-            action="reload"
-            scope="reload bound server"
-          />
-        </div>
-      ) : null}
+      <TR>
+        <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{row.title}</TD>
+        <TD>
+          <Badge variant="success">bound</Badge>
+        </TD>
+        <TD>{row.detail}</TD>
+        <TD>
+          {canReload ? (
+            <Button
+              type="button"
+              onClick={() => {
+                reload.mutate();
+              }}
+              disabled={pending}
+            >
+              {pending ? <Spinner label={`Reloading ${row.title}`} /> : null}
+              Reload
+            </Button>
+          ) : null}
+        </TD>
+      </TR>
+      <ReloadVerdictRow
+        error={reload.error}
+        result={reload.data}
+        scope="reload bound server"
+        colSpan={4}
+      />
     </>
+  );
+}
+
+function ServerStatusTable({ rows }: { rows: readonly ServerRow[] }): ReactNode {
+  return (
+    <ScrollRegion label="MCP servers">
+      <Table>
+        <THead>
+          <TR>
+            <TH>Server</TH>
+            <TH>Status</TH>
+            <TH>Detail</TH>
+            <TH>
+              <span className="tai-visually-hidden">Actions</span>
+            </TH>
+          </TR>
+        </THead>
+        <TBody>
+          {rows.map((row) => (
+            <BoundServerRow key={row.title} row={row} />
+          ))}
+        </TBody>
+      </Table>
+    </ScrollRegion>
   );
 }
 
@@ -178,86 +217,93 @@ const unboundServerCellStyle = { width: '100%', maxWidth: 0 } as const;
  *  Each affordance is gated on its OWN door: a caller whose projection cannot reach
  *  `<verb> path` is never shown a control that can only 403 on submit (projection ⊆
  *  gate). The per-server routes are templated (`/api/mcp-status/{title}/…`) and gate on
- *  their template paths with their methods. */
+ *  their template paths with their methods. The row owns its reload write and shows the
+ *  reload's verdict under the row; Deregister goes back to the section's confirm. */
 function UnboundServerRow({
   entry,
-  onReload,
-  reloadPending,
   onDeregister,
 }: {
   readonly entry: FailedMcpEntry;
-  readonly onReload: (title: string) => void;
-  readonly reloadPending: boolean;
   readonly onDeregister: (title: string) => void;
 }): ReactNode {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const reload = useMutation({
+    mutationFn: () => api.reloadMcp(entry.title),
+    onSuccess: () => invalidateMcpStatus(queryClient),
+  });
   const canReload = useCanWrite(apiRoutes.post_api_mcp_status_title_reload.path, 'POST');
   const canDeregister = useCanWrite(apiRoutes.post_api_mcp_status_title_deregister.path, 'POST');
   const tint = isMcpStarting(entry) ? 'neutral' : 'danger';
   return (
-    <TR>
-      <TD style={unboundServerCellStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}>
-          <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{entry.title}</span>
-          {/* The coarse, credential-free category (`preset_store` / `auth` /
+    <>
+      <TR>
+        <TD style={unboundServerCellStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}>
+            <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{entry.title}</span>
+            {/* The coarse, credential-free category (`preset_store` / `auth` /
               `unreachable` / `starting` / `error`) in the row's tint; absent on a server
               that omits it, which leaves the row unchanged. */}
-          {entry.category !== undefined ? <Badge variant={tint}>{entry.category}</Badge> : null}
-        </div>
-        {/* The record's redacted message (a failure's cause, or a start's progress) as a
+            {entry.category !== undefined ? <Badge variant={tint}>{entry.category}</Badge> : null}
+          </div>
+          {/* The record's redacted message (a failure's cause, or a start's progress) as a
             single muted, ellipsised secondary line (full text in the `title` tooltip); no
             line when the server omits it. */}
-        {entry.message !== undefined ? (
-          <div className="tai-muted" style={unboundMessageStyle} title={entry.message}>
-            {entry.message}
+          {entry.message !== undefined ? (
+            <div className="tai-muted" style={unboundMessageStyle} title={entry.message}>
+              {entry.message}
+            </div>
+          ) : null}
+        </TD>
+        <TD>
+          <Badge variant={tint}>{entry.status}</Badge>
+        </TD>
+        <TD>
+          <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
+            {canReload ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  reload.mutate();
+                }}
+                disabled={reload.isPending}
+              >
+                {reload.isPending ? <Spinner label={`Reloading ${entry.title}`} /> : null}
+                Reload
+              </Button>
+            ) : null}
+            {canDeregister ? (
+              <Button
+                type="button"
+                variant="danger"
+                aria-label={`Deregister ${entry.title}`}
+                onClick={() => {
+                  onDeregister(entry.title);
+                }}
+              >
+                Deregister
+              </Button>
+            ) : null}
           </div>
-        ) : null}
-      </TD>
-      <TD>
-        <Badge variant={tint}>{entry.status}</Badge>
-      </TD>
-      <TD>
-        <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-          {canReload ? (
-            <Button
-              type="button"
-              onClick={() => {
-                onReload(entry.title);
-              }}
-              disabled={reloadPending}
-            >
-              {reloadPending ? <Spinner label={`Reloading ${entry.title}`} /> : null}
-              Reload
-            </Button>
-          ) : null}
-          {canDeregister ? (
-            <Button
-              type="button"
-              variant="danger"
-              aria-label={`Deregister ${entry.title}`}
-              onClick={() => {
-                onDeregister(entry.title);
-              }}
-            >
-              Deregister
-            </Button>
-          ) : null}
-        </div>
-      </TD>
-    </TR>
+        </TD>
+      </TR>
+      <ReloadVerdictRow
+        error={reload.error}
+        result={reload.data}
+        scope="reload unbound server"
+        colSpan={3}
+      />
+    </>
   );
 }
 
-/** The unbound-server table: one gated row per skipped server, driving Reload and
- *  Deregister back to the section that owns the mutations. */
+/** The unbound-server table: one gated row per skipped server, each owning its reload;
+ *  Deregister goes back to the section that owns the confirm. */
 function UnboundServersTable({
   unbound,
-  reloadingTitle,
-  onReload,
   onDeregister,
 }: {
   readonly unbound: readonly FailedMcpEntry[];
-  readonly reloadingTitle: string | undefined;
-  readonly onReload: (title: string) => void;
   readonly onDeregister: (title: string) => void;
 }): ReactNode {
   return (
@@ -274,13 +320,7 @@ function UnboundServersTable({
         </THead>
         <TBody>
           {unbound.map((entry) => (
-            <UnboundServerRow
-              key={entry.title}
-              entry={entry}
-              onReload={onReload}
-              reloadPending={reloadingTitle === entry.title}
-              onDeregister={onDeregister}
-            />
+            <UnboundServerRow key={entry.title} entry={entry} onDeregister={onDeregister} />
           ))}
         </TBody>
       </Table>
@@ -359,23 +399,14 @@ export function UnboundServersSection(): ReactNode {
     queryFn: ({ signal }) => api.listFailedMcps(signal),
   });
 
-  const invalidateStatus = async (): Promise<void> => {
-    await queryClient.invalidateQueries({ queryKey: mcpFailedKey });
-    await queryClient.invalidateQueries({ queryKey: mcpStatusKey });
-  };
-
-  const reload = useMutation({
-    mutationFn: (title: string) => api.reloadMcp(title),
-    onSuccess: invalidateStatus,
-  });
   const reloadAll = useMutation({
     mutationFn: () => api.reloadFailedMcps(),
-    onSuccess: invalidateStatus,
+    onSuccess: () => invalidateMcpStatus(queryClient),
   });
   const deregister = useMutation({
     mutationFn: (title: string) => api.deregisterMcp(title),
     onSuccess: async (result) => {
-      await invalidateStatus();
+      await invalidateMcpStatus(queryClient);
       const summary = summarizeFleetResult(result);
       if (isFleetReportFailure(summary)) {
         // Non-converged: keep the dialog open rendering the report in context.
@@ -429,33 +460,10 @@ export function UnboundServersSection(): ReactNode {
           </Button>
         ) : null}
       </div>
-      <UnboundServersTable
-        unbound={unbound}
-        reloadingTitle={reload.isPending ? reload.variables : undefined}
-        onReload={(title) => {
-          reload.mutate(title);
-        }}
-        onDeregister={openDeregister}
-      />
-      {reload.isError ? (
-        <div style={{ marginTop: 'var(--tai-space-3)' }}>
-          <ErrorState message={errorMessage(reload.error)} />
-        </div>
-      ) : null}
+      <UnboundServersTable unbound={unbound} onDeregister={openDeregister} />
       {reloadAll.isError ? (
         <div style={{ marginTop: 'var(--tai-space-3)' }}>
           <ErrorState message={errorMessage(reloadAll.error)} />
-        </div>
-      ) : null}
-      {/* Each remediation broadcasts to the fleet; surface any failed propagation
-          honestly (nothing on a converged / lone-worker op). */}
-      {reload.isSuccess ? (
-        <div style={{ marginTop: 'var(--tai-space-3)' }}>
-          <FleetReport
-            summary={summarizeFleetResult(reload.data)}
-            action="reload"
-            scope="reload unbound server"
-          />
         </div>
       ) : null}
       {reloadAll.isSuccess ? (
