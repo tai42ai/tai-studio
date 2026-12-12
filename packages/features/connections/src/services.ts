@@ -107,16 +107,3 @@ export function connectorsById(
 ): ReadonlyMap<string, ConnectorView> {
   return new Map(connectors.map((connector) => [connector.id, connector]));
 }
-
-/**
- * Who acts: where access control is on, the acting principal's id (`null` for a
- * session acting as no principal, or before the session is read); where it is off,
- * no identity is checked.
- */
-export type Acting =
-  { readonly checked: false } | { readonly checked: true; readonly principal: string | null };
-
-/** Whether the acting principal owns `connection`: every act on it but the read is the owner's. */
-export function ownsConnection(connection: ConnectionView, acting: Acting): boolean {
-  return !acting.checked || connection.owner === acting.principal;
-}

@@ -861,4 +861,16 @@ describe('the connection detail', () => {
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save sub-services' })).not.toBeInTheDocument();
   });
+
+  it("offers the owner's acts to a key with no principal row acting for its owner", async () => {
+    renderWithProviders(<ConnectionsPage search={{ connection: 'conn-1' }} />, {
+      client: makeClient({
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        getConnection: vi.fn().mockResolvedValue(connection({ owner: 'u-test' })),
+      }),
+      projection: fullProjection({ user_id: 'key-1', owner_user_id: 'u-test', principal: null }),
+    });
+    expect(await screen.findByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+  });
 });

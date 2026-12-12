@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   connectableListings,
   connectorsById,
-  ownsConnection,
   partitionConnections,
   reconnectTargetOf,
   replacedSharedOf,
@@ -112,14 +111,5 @@ describe("a row's names", () => {
   it("shows the way's label where the connector declares several ways", () => {
     expect(wayLabelOf(connection({ way: 'token' }), connectors)).toBe('Access token');
     expect(wayLabelOf(connection(), connectorsById([connector()]))).toBeNull();
-  });
-});
-
-describe('ownsConnection', () => {
-  it('is the owner alone, or anyone where no identity is checked', () => {
-    expect(ownsConnection(connection(), { checked: true, principal: 'u-test' })).toBe(true);
-    expect(ownsConnection(connection(), { checked: true, principal: 'u-other' })).toBe(false);
-    expect(ownsConnection(connection(), { checked: true, principal: null })).toBe(false);
-    expect(ownsConnection(connection(), { checked: false })).toBe(true);
   });
 });

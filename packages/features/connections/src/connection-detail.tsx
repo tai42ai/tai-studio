@@ -8,9 +8,11 @@ import {
   AppLink,
   ArrowLeftIcon,
   ErrorState,
+  ownsRecord,
   Skeleton,
   Stack,
   useApi,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -20,8 +22,8 @@ import { ConnectionDetailActs } from './connection-detail-acts';
 import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detail-cards';
 import { ConnectionSubServices, type SubServicesEnds } from './connection-sub-services';
 import { connectionKey } from './keys';
-import { connectorsById, ownsConnection, serviceNameOf, wayLabelOf } from './services';
-import { type ActEnd, useActing } from './use-connection-acts';
+import { connectorsById, serviceNameOf, wayLabelOf } from './services';
+import type { ActEnd } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 
 /** The sub-services a connection's owner may choose from: its connector's, else the record's own ids. */
@@ -65,13 +67,13 @@ function DetailBody({
   readonly reads: ConnectionsReads;
   readonly lines: DetailLines;
 }): ReactNode {
-  const acting = useActing();
+  const { state } = useCapabilities();
   const connectors = connectorsById(
     reads.connectors.status === 'ready' ? reads.connectors.data : [],
   );
   const connector = connectors.get(connection.connector_id);
   const service = serviceNameOf(connection, connectors);
-  const owned = ownsConnection(connection, acting);
+  const owned = ownsRecord(state, connection.owner);
   const choices = choicesOf(connection, connector);
   const unreachable = connection.unreachable_sub_services.map(
     (id) => choices.find((choice) => choice.id === id)?.label ?? id,

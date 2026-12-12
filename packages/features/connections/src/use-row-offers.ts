@@ -7,12 +7,12 @@
  * alone. Reconnect is offered where the record's connector is installed.
  */
 import type { ConnectionView, ConnectorView } from '@tai42/api-client';
-import type { ActionMenuItem } from '@tai42/studio-sdk';
+import { type ActionMenuItem, ownsRecord, useCapabilities } from '@tai42/studio-sdk';
 
 import type { RowOffer } from './connection-rows';
 import type { ScreenDialog } from './screen-dialog';
-import { ownsConnection, replacedSharedOf } from './services';
-import { useActing, useIsConnectionsAdmin, type useRowActs } from './use-connection-acts';
+import { replacedSharedOf } from './services';
+import { useIsConnectionsAdmin, type useRowActs } from './use-connection-acts';
 
 interface OfferInputs {
   readonly connectors: ReadonlyMap<string, ConnectorView>;
@@ -48,7 +48,7 @@ export function useRowOffers({ connectors, shared, acts, openDialog }: OfferInpu
   readonly shared: (connection: ConnectionView) => RowOffer;
 } {
   const isAdmin = useIsConnectionsAdmin();
-  const acting = useActing();
+  const { state } = useCapabilities();
 
   const ownerItems = (connection: ConnectionView): ActionMenuItem[] => {
     const connector = connectors.get(connection.connector_id);
@@ -97,7 +97,7 @@ export function useRowOffers({ connectors, shared, acts, openDialog }: OfferInpu
       vendorLine: true,
     }),
     shared: (connection) =>
-      ownsConnection(connection, acting)
+      ownsRecord(state, connection.owner)
         ? {
             items: [
               ...ownerItems(connection),

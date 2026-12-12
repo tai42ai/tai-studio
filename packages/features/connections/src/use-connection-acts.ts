@@ -1,25 +1,15 @@
 /**
  * The owner's acts on a listed connection — share with everyone, unshare, disconnect —
- * and who acts. Each act tells its view's end how it ended from the act itself, so the
- * end runs whatever became of the dialog that started it.
+ * and the fence on sharing. Each act tells its view's end how it ended from the act
+ * itself, so the end runs whatever became of the dialog that started it.
  */
 import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
-import { useApi, useCanWrite, useCapabilities } from '@tai42/studio-sdk';
+import { useApi, useCanWrite } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { OAuthNotice } from './oauth';
 import { dropConnection, refreshConnection } from './refresh-connection';
-import type { Acting } from './services';
-
-/** Who acts in this session (see {@link Acting}). */
-export function useActing(): Acting {
-  const { state } = useCapabilities();
-  if (state.status !== 'ready') return { checked: true, principal: null };
-  if (!state.projection.access_control_enabled) return { checked: false };
-  return { checked: true, principal: state.projection.principal?.user_id ?? null };
-}
-
 /** Whether the session is an administrator: the share act is fenced. */
 export function useIsConnectionsAdmin(): boolean {
   return useCanWrite(apiRoutes.post_api_connections_connection_id_share.path);
