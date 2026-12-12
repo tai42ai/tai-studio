@@ -383,13 +383,17 @@ function stateTemplateMethods(t: Transport) {
 /**
  * Pending saves: the writes and deferred calls a run saved before its reply and that apply after
  * it. A failed one holds its subjects until it is retried (after its cause is repaired) or
- * discarded. `status` `failed` lists the failed ones only; `outstanding` (or none) every one.
+ * discarded. `status` `failed` lists the failed ones only; `awaiting_outcome` the ones a
+ * conversation turn holds until its reply reaches its first announced delivery status; `parked`
+ * the ones a parked turn held; `outstanding` (or none) every one.
  */
 function statePendingSaveMethods(t: Transport) {
   const { req } = t;
   return {
     listPendingSaves: (
-      params: { status?: 'outstanding' | 'failed' } & StatePageQuery,
+      params: {
+        status?: 'outstanding' | 'failed' | 'awaiting_outcome' | 'parked';
+      } & StatePageQuery,
       signal?: AbortSignal,
     ) =>
       req(apiRoutes.get_api_state_pending_saves.path, s.pendingSavesPage, {

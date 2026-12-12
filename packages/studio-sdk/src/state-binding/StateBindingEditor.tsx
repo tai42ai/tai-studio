@@ -42,6 +42,12 @@ export interface StateBindingEditorProps {
   readonly error?: string;
   /** The stored templates a templated-text field's id picker offers, resolved by the door. */
   readonly templatedTextTemplates?: TemplatedTextCatalog;
+  /**
+   * A run of this door may start outside a conversation turn (a preset, a hook, a schedule),
+   * so an update set to apply on the reply's delivery outcome applies only when the run is
+   * part of a conversation turn or one resumes it.
+   */
+  readonly outcomeOnlyOnTurn: boolean;
 }
 
 function blankAttach(): StateAttach {
@@ -65,6 +71,7 @@ export function StateBindingEditor({
   loading = false,
   error,
   templatedTextTemplates,
+  outcomeOnlyOnTurn,
 }: StateBindingEditorProps): ReactNode {
   if (loading) {
     return (
@@ -118,6 +125,7 @@ export function StateBindingEditor({
                 templatesCatalog={templatesCatalog}
                 sources={sources}
                 templates={templatedTextTemplates}
+                outcomeOnlyOnTurn={outcomeOnlyOnTurn}
                 inherited={
                   inheritedAttach === undefined
                     ? undefined

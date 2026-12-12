@@ -2,10 +2,15 @@
  * The update list of one attached state. Each update applies AFTER the run: either
  * a template `update` jq (picked by name, whose declared input is authored through
  * the adapter mapping) or a custom jq over the tool output (its `.`, with the run input
- * bound as `$input` and the record as `$record`) that authors the whole op batch itself. An optional op-id expression carries idempotency.
+ * bound as `$input` and the record as `$record`) that authors the whole op batch itself.
+ * It applies on the run's result, or — for a template jq whose declared input is empty or
+ * names `status` — on the reply's delivery outcome, where the platform sets `status` and the
+ * adapter builds every other key. A binding with an outcome update applies only on a
+ * conversation turn: a run outside one, and not resumed by one, fails with none of the binding's
+ * updates applied. An optional op-id expression carries idempotency.
  */
 import type { StateUpdate } from '@tai42/api-client';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { Badge } from '../components/badge';
 import { Field } from '../components/field';
@@ -13,13 +18,47 @@ import { CloseIcon } from '../components/icons';
 import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import { TemplatedTextField } from '../components/templated-text-field';
-import { AdapterMapping } from './AdapterMapping';
+import { AdapterMapping, platformInputAdapterHelp, type PlatformSetInput } from './AdapterMapping';
 import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
 import type { BindingSourceSchemas, TemplatedTextCatalog } from './types';
 
 const CUSTOM = '__custom__';
+
+/** The input key the platform sets to the reply's delivery status on an outcome update. */
+const OUTCOME_STATUS: PlatformSetInput = {
+  key: 'status',
+  setTo: "the reply's delivery status",
+};
+
+/**
+ * Why an update cannot apply on the reply's delivery outcome, or `null` when it can. The
+ * platform waits on an outcome only for a template jq, and a program that declares input
+ * must declare the `status` it sets. An unresolved program is not refused here.
+ */
+type OutcomeRefusal = 'custom-jq' | 'no-status-param';
+
+function outcomeRefusal(
+  isCustom: boolean,
+  resolved: ResolvedTemplateJq | undefined,
+): OutcomeRefusal | null {
+  if (isCustom) return 'custom-jq';
+  const params = resolved?.params ?? [];
+  if (params.length > 0 && !params.includes(OUTCOME_STATUS.key)) return 'no-status-param';
+  return null;
+}
+
+function OutcomeRefusalText({ refusal }: { readonly refusal: OutcomeRefusal }): ReactNode {
+  if (refusal === 'custom-jq')
+    return <>Waiting for the reply&apos;s delivery outcome needs a template jq.</>;
+  return (
+    <>
+      Waiting for the reply&apos;s delivery outcome needs a program that declares{' '}
+      <code>{OUTCOME_STATUS.key}</code>.
+    </>
+  );
+}
 
 function optionLabel(entry: ResolvedTemplateJq): string {
   return entry.description !== undefined && entry.description !== ''
@@ -32,10 +71,112 @@ function writesLabel(entry: ResolvedTemplateJq | undefined): string | null {
   return entry.writes.map((path) => path.join('.')).join(', ');
 }
 
+/**
+ * When an update applies: on the run's result, or on the reply's delivery outcome. An update
+ * that cannot wait on the outcome offers the result alone and says why; an outcome update on a
+ * door whose runs may start outside a conversation turn says it applies only on one.
+ */
+function UpdateAppliesField({
+  on,
+  outcomeRefused,
+  outcomeOnlyOnTurn,
+  onChange,
+}: {
+  readonly on: StateUpdate['on'];
+  readonly outcomeRefused: OutcomeRefusal | null;
+  readonly outcomeOnlyOnTurn: boolean;
+  readonly onChange: (on: StateUpdate['on']) => void;
+}): ReactNode {
+  const hintId = useId();
+  const outcomeAllowed = outcomeRefused === null;
+  const turnHint = outcomeAllowed && on === 'outcome' && outcomeOnlyOnTurn;
+  const hinted = !outcomeAllowed || turnHint;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
+      <Field label="Applies">
+        <Select
+          value={on}
+          onValueChange={(next) => {
+            onChange(next === 'outcome' ? 'outcome' : 'result');
+          }}
+          aria-describedby={hinted ? hintId : undefined}
+          options={[
+            { value: 'result', label: "On the run's result" },
+            {
+              value: 'outcome',
+              label: "On the reply's delivery outcome",
+              disabled: !outcomeAllowed,
+            },
+          ]}
+        />
+      </Field>
+      {outcomeRefused === null ? null : (
+        <p id={hintId} className="tai-field-hint" style={{ margin: 0 }}>
+          <OutcomeRefusalText refusal={outcomeRefused} />
+        </p>
+      )}
+      {turnHint ? (
+        <p id={hintId} className="tai-field-hint" style={{ margin: 0 }}>
+          Applies only when this run is part of a conversation turn, or a conversation turn resumes
+          it. Otherwise the run fails and none of this binding&apos;s updates apply.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The update's source: a template jq picked by name, or a custom jq. A switch rebuilds the
+ * update for the new source (no adapter, no jq carried over, the op id kept) and keeps when it
+ * applies only where the new source can still wait on the reply's delivery outcome.
+ */
+function UpdateSourceSelect({
+  update,
+  index,
+  updateJq,
+  onChange,
+}: {
+  readonly update: StateUpdate;
+  readonly index: number;
+  readonly updateJq: readonly ResolvedTemplateJq[];
+  readonly onChange: (update: StateUpdate) => void;
+}): ReactNode {
+  const switchTo = (next: string): StateUpdate => {
+    const isCustom = next === CUSTOM;
+    const resolved = isCustom ? undefined : findByRef(next, updateJq);
+    return {
+      template_jq: isCustom ? null : next,
+      jq: isCustom ? { content: '' } : null,
+      adapter: null,
+      op_id: update.op_id,
+      on: outcomeRefusal(isCustom, resolved) === null ? update.on : 'result',
+    };
+  };
+  return (
+    <Field label={`Update source ${String(index + 1)}`} hideLabel>
+      <Select
+        placeholder="Choose a template jq"
+        value={update.jq !== null ? CUSTOM : (update.template_jq ?? '')}
+        onValueChange={(next) => {
+          onChange(switchTo(next));
+        }}
+        groups={[
+          {
+            label: 'Template jq',
+            options: updateJq.map((entry) => ({ value: entry.ref, label: optionLabel(entry) })),
+          },
+          { label: 'Custom', options: [{ value: CUSTOM, label: 'Custom jq' }] },
+        ]}
+      />
+    </Field>
+  );
+}
+
 function UpdateRowEditor({
   update,
   index,
   updateJq,
+  outcomeOnlyOnTurn,
   sources,
   suggestions,
   templates,
@@ -45,6 +186,7 @@ function UpdateRowEditor({
   readonly update: StateUpdate;
   readonly index: number;
   readonly updateJq: readonly ResolvedTemplateJq[];
+  readonly outcomeOnlyOnTurn: boolean;
   readonly sources?: BindingSourceSchemas;
   readonly suggestions?: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
@@ -52,10 +194,10 @@ function UpdateRowEditor({
   readonly onRemove: () => void;
 }): ReactNode {
   const isCustom = update.jq !== null;
-  const selectValue = isCustom ? CUSTOM : (update.template_jq ?? '');
   const resolved =
     update.template_jq !== null ? findByRef(update.template_jq, updateJq) : undefined;
   const writes = writesLabel(resolved);
+  const onOutcome = update.on === 'outcome';
 
   return (
     <div
@@ -77,29 +219,7 @@ function UpdateRowEditor({
           flexWrap: 'wrap',
         }}
       >
-        <Field label={`Update source ${String(index + 1)}`} hideLabel>
-          <Select
-            placeholder="Choose a template jq"
-            value={selectValue}
-            onValueChange={(next) => {
-              if (next === CUSTOM)
-                onChange({
-                  template_jq: null,
-                  jq: { content: '' },
-                  adapter: null,
-                  op_id: update.op_id,
-                });
-              else onChange({ template_jq: next, jq: null, adapter: null, op_id: update.op_id });
-            }}
-            groups={[
-              {
-                label: 'Template jq',
-                options: updateJq.map((entry) => ({ value: entry.ref, label: optionLabel(entry) })),
-              },
-              { label: 'Custom', options: [{ value: CUSTOM, label: 'Custom jq' }] },
-            ]}
-          />
-        </Field>
+        <UpdateSourceSelect update={update} index={index} updateJq={updateJq} onChange={onChange} />
         {writes !== null ? <Badge variant="neutral">{`writes: ${writes}`}</Badge> : null}
         <Button
           type="button"
@@ -125,15 +245,16 @@ function UpdateRowEditor({
         />
       ) : (
         <TemplatedTextField
-          // Remount on a template change so the mapping rebuilds from the newly
-          // declared input (and re-seeds its shown default) instead of stale rows.
-          key={resolved?.ref ?? '__none__'}
+          // Remount on a template or `on` change so the mapping rebuilds from the newly
+          // mapped input (and re-seeds its shown default) instead of stale rows.
+          key={`${resolved?.ref ?? '__none__'}:${update.on}`}
           label="Adapter"
           value={update.adapter}
           templates={templates?.templates}
           templatesLoading={templates?.loading}
           templatesError={templates?.error}
           onTemplatesRetry={templates?.onRetry}
+          storedDescription={onOutcome ? platformInputAdapterHelp(OUTCOME_STATUS) : undefined}
           storageAbsent={templates?.storageAbsent}
           storagePresenceLoading={templates?.storagePresenceLoading}
           onChange={(next) => {
@@ -142,6 +263,7 @@ function UpdateRowEditor({
           renderInline={({ value: inlineValue, onChange: onInline }) => (
             <AdapterMapping
               declaredInput={resolved?.params ?? []}
+              platformInput={onOutcome ? [OUTCOME_STATUS] : undefined}
               value={inlineValue}
               sources={sources}
               suggestions={suggestions}
@@ -152,6 +274,15 @@ function UpdateRowEditor({
           )}
         />
       )}
+
+      <UpdateAppliesField
+        on={update.on}
+        outcomeRefused={outcomeRefusal(isCustom, resolved)}
+        outcomeOnlyOnTurn={outcomeOnlyOnTurn}
+        onChange={(on) => {
+          onChange({ ...update, on });
+        }}
+      />
 
       <BindingTemplatedJqField
         label="Op id"
@@ -171,6 +302,12 @@ export interface UpdateListProps {
   readonly updates: readonly StateUpdate[];
   readonly onChange: (updates: readonly StateUpdate[]) => void;
   readonly updateJq: readonly ResolvedTemplateJq[];
+  /**
+   * A run of this door may start outside a conversation turn, so an update that applies on
+   * the reply's outcome applies only when the run is part of a conversation turn or one
+   * resumes it.
+   */
+  readonly outcomeOnlyOnTurn: boolean;
   readonly sources?: BindingSourceSchemas;
   readonly suggestions?: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
@@ -180,6 +317,7 @@ export function UpdateList({
   updates,
   onChange,
   updateJq,
+  outcomeOnlyOnTurn,
   sources,
   suggestions,
   templates,
@@ -188,8 +326,8 @@ export function UpdateList({
     const first = updateJq[0];
     const next: StateUpdate =
       first !== undefined
-        ? { template_jq: first.ref, jq: null, adapter: null, op_id: null }
-        : { template_jq: null, jq: { content: '' }, adapter: null, op_id: null };
+        ? { template_jq: first.ref, jq: null, adapter: null, op_id: null, on: 'result' }
+        : { template_jq: null, jq: { content: '' }, adapter: null, op_id: null, on: 'result' };
     onChange([...updates, next]);
   };
 
@@ -202,6 +340,7 @@ export function UpdateList({
           update={update}
           index={index}
           updateJq={updateJq}
+          outcomeOnlyOnTurn={outcomeOnlyOnTurn}
           sources={sources}
           suggestions={suggestions}
           templates={templates}

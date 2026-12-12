@@ -217,6 +217,7 @@ export type {
   LiteralSource,
   MappingRow,
   MappingSource,
+  PlatformSetInput,
   PresetVersionsQueryLike,
   QueryInvalidator,
   Read,

@@ -104,6 +104,7 @@ export function AdapterMapping(input: AdapterMappingProps): ReactNode;
 export interface AdapterMappingProps {
     readonly declaredInput: readonly string[];
     readonly onChange: (adapterJq: string | null) => void;
+    readonly platformInput?: readonly PlatformSetInput[];
     readonly sources?: BindingSourceSchemas;
     readonly suggestions?: readonly TemplateJqSuggestion[];
     readonly value: string;
@@ -2224,6 +2225,12 @@ export function parseTemplateCall(expr: string): {
 export const PendingIcon: IconComponent;
 
 // @public
+export interface PlatformSetInput {
+    readonly key: string;
+    readonly setTo: string;
+}
+
+// @public
 export interface PluginContext {
     registerHolderLink(contribution: HolderLinkContribution): void;
     registerNavEntry(contribution: NavEntryContribution): void;
@@ -3018,6 +3025,7 @@ export interface StateAttachRowProps {
     readonly onChange: (attach: StateAttach) => void;
     // (undocumented)
     readonly onRemove: () => void;
+    readonly outcomeOnlyOnTurn: boolean;
     // (undocumented)
     readonly sources?: BindingSourceSchemas;
     // (undocumented)
@@ -3033,7 +3041,7 @@ export { StateBinding }
 export function StateBindingEditor(input: StateBindingEditorProps): ReactNode;
 
 // @public
-export interface StateBindingEditorData extends Omit<StateBindingEditorProps, 'value' | 'onChange'> {
+export interface StateBindingEditorData extends Omit<StateBindingEditorProps, 'value' | 'onChange' | 'outcomeOnlyOnTurn'> {
     // (undocumented)
     readonly templatedTextTemplates: TemplatedTextCatalog;
 }
@@ -3059,6 +3067,7 @@ export interface StateBindingEditorProps {
     readonly loading?: boolean;
     // (undocumented)
     readonly onChange: (value: StateBinding | null) => void;
+    readonly outcomeOnlyOnTurn: boolean;
     readonly sources?: BindingSourceSchemas;
     readonly statesCatalog: readonly BindingStateOption[];
     readonly templatedTextTemplates?: TemplatedTextCatalog;
@@ -3441,6 +3450,7 @@ export interface TemplatedTextFieldProps {
     readonly resolveError?: string;
     readonly storageAbsent?: boolean;
     readonly storagePresenceLoading?: boolean;
+    readonly storedDescription?: string;
     readonly templates?: readonly TemplatedTextTemplateOption[];
     readonly templatesError?: string;
     readonly templatesLoading?: boolean;
@@ -3756,6 +3766,7 @@ export function UpdateList(input: UpdateListProps): ReactNode;
 export interface UpdateListProps {
     // (undocumented)
     readonly onChange: (updates: readonly StateUpdate[]) => void;
+    readonly outcomeOnlyOnTurn: boolean;
     // (undocumented)
     readonly sources?: BindingSourceSchemas;
     // (undocumented)

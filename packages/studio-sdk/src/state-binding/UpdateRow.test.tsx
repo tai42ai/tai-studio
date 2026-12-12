@@ -2,7 +2,7 @@ import type { StateUpdate } from '@tai42/api-client';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ResolvedTemplateJq } from './catalog';
 import type { BindingSourceSchemas } from './types';
@@ -15,18 +15,34 @@ const UPDATE_JQ: ResolvedTemplateJq[] = [
     template: 'tally',
     purpose: 'update',
     description: 'add to the tally',
+    params: ['total', 'status'],
+    writes: [['tally']],
+  },
+  {
+    name: 'note',
+    ref: 'note',
+    template: 'tally',
+    purpose: 'update',
+    description: 'note the tally',
     params: ['total'],
     writes: [['tally']],
   },
 ];
 const SOURCES: BindingSourceSchemas = { output: [{ path: ['total'], label: 'total' }] };
 
-function Harness({ updateJq = UPDATE_JQ }: { readonly updateJq?: ResolvedTemplateJq[] }) {
+function Harness({
+  updateJq = UPDATE_JQ,
+  outcomeOnlyOnTurn = false,
+}: {
+  readonly updateJq?: ResolvedTemplateJq[];
+  readonly outcomeOnlyOnTurn?: boolean;
+}) {
   const [updates, setUpdates] = useState<StateUpdate[]>([]);
   return (
     <UpdateList
       updates={updates}
       updateJq={updateJq}
+      outcomeOnlyOnTurn={outcomeOnlyOnTurn}
       sources={SOURCES}
       onChange={(next) => {
         setUpdates([...next]);
@@ -34,6 +50,47 @@ function Harness({ updateJq = UPDATE_JQ }: { readonly updateJq?: ResolvedTemplat
     />
   );
 }
+
+/** Renders `stored` and reports every change through `onLatest`. */
+function StoredList({
+  stored,
+  updateJq = UPDATE_JQ,
+  onLatest,
+}: {
+  readonly stored: readonly StateUpdate[];
+  readonly updateJq?: ResolvedTemplateJq[];
+  readonly onLatest: (next: readonly StateUpdate[]) => void;
+}) {
+  const [updates, setUpdates] = useState<readonly StateUpdate[]>(stored);
+  return (
+    <UpdateList
+      updates={updates}
+      updateJq={updateJq}
+      outcomeOnlyOnTurn={false}
+      onChange={(next) => {
+        onLatest(next);
+        setUpdates(next);
+      }}
+    />
+  );
+}
+
+const TEMPLATE_UPDATE: StateUpdate = {
+  template_jq: 'bump',
+  jq: null,
+  adapter: null,
+  op_id: null,
+  on: 'result',
+};
+
+const OUTCOME_NEEDS_TEMPLATE = "Waiting for the reply's delivery outcome needs a template jq.";
+const OUTCOME_NEEDS_STATUS =
+  "Waiting for the reply's delivery outcome needs a program that declares status.";
+const STATUS_LINE = "status — set by the platform to the reply's delivery status";
+const OUTCOME_ONLY_ON_TURN =
+  "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.";
+const LEAVE_STATUS_OUT =
+  "Leave status out of this adapter: the platform sets it to the reply's delivery status, and a run whose adapter writes it is refused.";
 
 describe('UpdateList', () => {
   it('adds a template update showing its declared writes and the adapter mapping', async () => {
@@ -54,6 +111,7 @@ describe('UpdateList', () => {
         <UpdateList
           updates={updates}
           updateJq={UPDATE_JQ}
+          outcomeOnlyOnTurn={false}
           sources={SOURCES}
           onChange={(next) => {
             calls.push([...next]);
@@ -104,25 +162,226 @@ describe('UpdateList', () => {
       jq: { content: '[]' },
       adapter: null,
       op_id: { content: '.id' },
+      on: 'result' as const,
       writes: [['tally', 'total']],
     };
     let latest: readonly StateUpdate[] = [stored];
-    function Stored() {
-      const [updates, setUpdates] = useState<readonly StateUpdate[]>([stored]);
-      return (
-        <UpdateList
-          updates={updates}
-          updateJq={UPDATE_JQ}
-          onChange={(next) => {
-            latest = next;
-            setUpdates(next);
-          }}
-        />
-      );
-    }
-    render(<Stored />);
+    render(
+      <StoredList
+        stored={[stored]}
+        onLatest={(next) => {
+          latest = next;
+        }}
+      />,
+    );
     await user.type(screen.getByRole('textbox', { name: 'Custom update jq 1' }), ' ');
     expect(latest).toEqual([{ ...stored, jq: { content: '[] ' } }]);
+  });
+
+  it('keeps when a stored update applies across a change of its template jq', async () => {
+    const user = userEvent.setup();
+    const updateJq: ResolvedTemplateJq[] = [
+      ...UPDATE_JQ,
+      {
+        name: 'reset',
+        ref: 'reset',
+        template: 'tally',
+        purpose: 'update',
+        description: 'clear the tally',
+        params: [],
+        writes: [['tally']],
+      },
+    ];
+    const stored: StateUpdate = { ...TEMPLATE_UPDATE, on: 'outcome' };
+    let latest: readonly StateUpdate[] = [stored];
+    render(
+      <StoredList
+        stored={[stored]}
+        updateJq={updateJq}
+        onLatest={(next) => {
+          latest = next;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Update source 1' }));
+    await user.click(await screen.findByRole('option', { name: 'reset — clear the tally' }));
+    expect(latest[0]).toMatchObject({ template_jq: 'reset', on: 'outcome' });
+  });
+
+  it('offers when a template update applies, on the result by default', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    const applies = screen.getByRole('combobox', { name: 'Applies' });
+    expect(applies).toHaveTextContent("On the run's result");
+    await user.click(applies);
+    expect(await screen.findByRole('option', { name: "On the run's result" })).toBeEnabled();
+    expect(screen.getByRole('option', { name: "On the reply's delivery outcome" })).toBeEnabled();
+    expect(screen.queryByText(OUTCOME_NEEDS_TEMPLATE)).not.toBeInTheDocument();
+  });
+
+  it('sets a template update to apply on the reply outcome', async () => {
+    const user = userEvent.setup();
+    let latest: readonly StateUpdate[] = [TEMPLATE_UPDATE];
+    render(
+      <StoredList
+        stored={[TEMPLATE_UPDATE]}
+        onLatest={(next) => {
+          latest = next;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Applies' }));
+    await user.click(
+      await screen.findByRole('option', { name: "On the reply's delivery outcome" }),
+    );
+    expect(latest[0]).toMatchObject({ template_jq: 'bump', jq: null, on: 'outcome' });
+    expect(screen.getByRole('combobox', { name: 'Applies' })).toHaveTextContent(
+      "On the reply's delivery outcome",
+    );
+  });
+
+  it('disables the outcome choice for a custom update and says why', async () => {
+    const user = userEvent.setup();
+    render(<Harness updateJq={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    const applies = screen.getByRole('combobox', { name: 'Applies' });
+    expect(applies).toHaveTextContent("On the run's result");
+    const helper = screen.getByText(OUTCOME_NEEDS_TEMPLATE);
+    expect(applies).toHaveAttribute('aria-describedby', expect.stringContaining(helper.id));
+    await user.click(applies);
+    expect(
+      await screen.findByRole('option', { name: "On the reply's delivery outcome" }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('applies on the result when an outcome update switches to custom jq', async () => {
+    const user = userEvent.setup();
+    const stored: StateUpdate = { ...TEMPLATE_UPDATE, on: 'outcome' };
+    let latest: readonly StateUpdate[] = [stored];
+    render(
+      <StoredList
+        stored={[stored]}
+        onLatest={(next) => {
+          latest = next;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Update source 1' }));
+    await user.click(await screen.findByRole('option', { name: 'Custom jq' }));
+    expect(latest[0]).toMatchObject({ template_jq: null, jq: { content: '' }, on: 'result' });
+    expect(screen.getByRole('combobox', { name: 'Applies' })).toHaveTextContent(
+      "On the run's result",
+    );
+    expect(screen.getByText(OUTCOME_NEEDS_TEMPLATE)).toBeInTheDocument();
+  });
+
+  it('leaves status out of the adapter of an outcome update and shows who sets it', async () => {
+    const user = userEvent.setup();
+    let latest: readonly StateUpdate[] = [TEMPLATE_UPDATE];
+    render(
+      <StoredList
+        stored={[TEMPLATE_UPDATE]}
+        onLatest={(next) => {
+          latest = next;
+        }}
+      />,
+    );
+    expect(screen.getByTestId('adapter-row-status')).toBeInTheDocument();
+    expect(screen.queryByTestId('adapter-platform-status')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Applies' }));
+    await user.click(
+      await screen.findByRole('option', { name: "On the reply's delivery outcome" }),
+    );
+    expect(screen.queryByTestId('adapter-row-status')).not.toBeInTheDocument();
+    expect(screen.getByTestId('adapter-row-total')).toBeInTheDocument();
+    expect(screen.getByTestId('adapter-platform-status')).toHaveTextContent(STATUS_LINE);
+    expect(latest[0]).toMatchObject({ on: 'outcome', adapter: { content: '{ total: (.) }' } });
+  });
+
+  it('disables the outcome choice for a program that does not declare status and says why', async () => {
+    const user = userEvent.setup();
+    const stored: StateUpdate = { ...TEMPLATE_UPDATE, template_jq: 'note' };
+    render(<StoredList stored={[stored]} onLatest={() => undefined} />);
+    const applies = screen.getByRole('combobox', { name: 'Applies' });
+    expect(applies).toHaveAccessibleDescription(OUTCOME_NEEDS_STATUS);
+    await user.click(applies);
+    expect(
+      await screen.findByRole('option', { name: "On the reply's delivery outcome" }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('applies on the result when an outcome update switches to a program without status', async () => {
+    const user = userEvent.setup();
+    const stored: StateUpdate = { ...TEMPLATE_UPDATE, on: 'outcome' };
+    let latest: readonly StateUpdate[] = [stored];
+    render(
+      <StoredList
+        stored={[stored]}
+        onLatest={(next) => {
+          latest = next;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Update source 1' }));
+    await user.click(await screen.findByRole('option', { name: 'note — note the tally' }));
+    expect(latest[0]).toMatchObject({ template_jq: 'note', on: 'result' });
+    expect(screen.getByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
+      OUTCOME_NEEDS_STATUS,
+    );
+  });
+
+  it('says an outcome update applies only on a conversation turn, on a door whose runs may start outside one', async () => {
+    const user = userEvent.setup();
+    render(<Harness outcomeOnlyOnTurn />);
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    expect(screen.queryByText(OUTCOME_ONLY_ON_TURN)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Applies' }));
+    await user.click(
+      await screen.findByRole('option', { name: "On the reply's delivery outcome" }),
+    );
+    expect(screen.getByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
+      OUTCOME_ONLY_ON_TURN,
+    );
+  });
+
+  it('adds no turn line to an outcome update on a door whose runs are conversation turns', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    await user.click(screen.getByRole('combobox', { name: 'Applies' }));
+    await user.click(
+      await screen.findByRole('option', { name: "On the reply's delivery outcome" }),
+    );
+    expect(screen.queryByText(OUTCOME_ONLY_ON_TURN)).not.toBeInTheDocument();
+  });
+
+  it('tells an outcome update with a stored adapter template to leave status out', () => {
+    render(
+      <UpdateList
+        updates={[{ ...TEMPLATE_UPDATE, adapter: { id: 'tally_adapter' }, on: 'outcome' }]}
+        updateJq={UPDATE_JQ}
+        outcomeOnlyOnTurn={false}
+        templates={{ templates: [{ id: 'tally_adapter' }] }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Adapter' })).toHaveAccessibleDescription(
+      LEAVE_STATUS_OUT,
+    );
+  });
+
+  it('adds no status line to a result update with a stored adapter template', () => {
+    render(
+      <UpdateList
+        updates={[{ ...TEMPLATE_UPDATE, adapter: { id: 'tally_adapter' }, on: 'result' }]}
+        updateJq={UPDATE_JQ}
+        outcomeOnlyOnTurn={false}
+        templates={{ templates: [{ id: 'tally_adapter' }] }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(LEAVE_STATUS_OUT)).not.toBeInTheDocument();
   });
 
   it('removes the row', async () => {

@@ -190,7 +190,12 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
           idPrefix="create-preset"
         />
 
-        <StateBindingSection value={stateBinding} onChange={setStateBinding} {...binding} />
+        <StateBindingSection
+          outcomeOnlyOnTurn
+          value={stateBinding}
+          onChange={setStateBinding}
+          {...binding}
+        />
 
         <PresetSubmitFeedback
           create={create}
