@@ -25,7 +25,7 @@ export {
   parseTemplateCall,
   rowValueJq,
 } from './adapter';
-export type { AdapterMappingProps } from './AdapterMapping';
+export type { AdapterMappingProps, PlatformSetInput } from './AdapterMapping';
 export { AdapterMapping } from './AdapterMapping';
 export type { QueryInvalidator } from './attachments-cache';
 export { invalidateBoundStateAttachments } from './attachments-cache';

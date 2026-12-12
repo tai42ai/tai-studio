@@ -47,6 +47,7 @@ function Harness({
   const [attach, setAttach] = useState<StateAttach>(blank());
   return (
     <StateAttachRow
+      outcomeOnlyOnTurn={false}
       attach={attach}
       statesCatalog={statesCatalog}
       templatesCatalog={TEMPLATES}
@@ -159,6 +160,7 @@ describe('StateAttachRow', () => {
   it('warns when it overrides an inherited subject, showing the preset subject/scope', () => {
     render(
       <StateAttachRow
+        outcomeOnlyOnTurn={false}
         attach={{
           state: 'counters',
           templates: [],
@@ -183,6 +185,7 @@ describe('StateAttachRow', () => {
   it('notes that an omitted subject takes the preset subject', () => {
     render(
       <StateAttachRow
+        outcomeOnlyOnTurn={false}
         attach={{
           state: 'counters',
           templates: [],
@@ -208,6 +211,7 @@ describe('StateAttachRow', () => {
   it('names a preset that omits its subject as taking it from the run context', () => {
     render(
       <StateAttachRow
+        outcomeOnlyOnTurn={false}
         attach={{
           state: 'counters',
           templates: [],
@@ -229,6 +233,7 @@ describe('StateAttachRow', () => {
   it('shows the "Template not attached." error with the raw jq when a bound template is absent', () => {
     render(
       <StateAttachRow
+        outcomeOnlyOnTurn={false}
         attach={{
           state: 'counters',
           templates: ['ghost'],
@@ -253,9 +258,45 @@ describe('StateAttachRow', () => {
     expect(screen.queryByRole('button', { name: 'Add input' })).not.toBeInTheDocument();
   });
 
+  it('marks an update that applies on the reply outcome in the raw jq fallback', () => {
+    render(
+      <StateAttachRow
+        outcomeOnlyOnTurn={false}
+        attach={{
+          state: 'counters',
+          templates: ['ghost'],
+          subject_expr: { content: '.a' },
+          scope_expr: null,
+          input_injections: [],
+          updates: [
+            {
+              template_jq: 'ghost.bump',
+              jq: null,
+              adapter: { content: '{n: .k}' },
+              op_id: null,
+              on: 'outcome',
+            },
+            { template_jq: 'ghost.mark', jq: null, adapter: null, op_id: null, on: 'result' },
+          ],
+        }}
+        statesCatalog={STATES}
+        templatesCatalog={TEMPLATES}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    const code = screen.getByText(/update ghost\.bump/).textContent;
+    const lines = code.split('\n');
+    expect(lines).toContain(
+      "update ghost.bump adapter {n: .k} applies on the reply's delivery outcome",
+    );
+    expect(lines).toContain('update ghost.mark');
+  });
+
   it('shows the error state when the bound state itself is absent on the server', () => {
     render(
       <StateAttachRow
+        outcomeOnlyOnTurn={false}
         attach={{
           state: 'vanished',
           templates: [],

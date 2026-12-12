@@ -193,7 +193,12 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
           templatedTextTemplates={templatedTextTemplates}
         />
 
-        <StateBindingSection value={stateBinding} onChange={setStateBinding} {...bindingProps} />
+        <StateBindingSection
+          outcomeOnlyOnTurn
+          value={stateBinding}
+          onChange={setStateBinding}
+          {...bindingProps}
+        />
 
         {add.isError ? <ErrorState message={errorMessage(add.error)} /> : null}
 

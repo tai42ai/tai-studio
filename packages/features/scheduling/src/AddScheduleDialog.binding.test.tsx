@@ -137,3 +137,52 @@ describe('AddScheduleDialog — state binding advisory + serialization', () => {
     SUBMIT_FLOW_TIMEOUT_MS,
   );
 });
+
+describe('AddScheduleDialog — when a bound update applies', () => {
+  it(
+    'says an outcome update applies only on a conversation turn, for a scheduled run',
+    async () => {
+      const user = userEvent.setup({ delay: null });
+      const client = makeClient({
+        listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
+        listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+        listStateAttachments: vi
+          .fn()
+          .mockResolvedValue([{ template: 'tally', path: [], parameters: {}, declarations: {} }]),
+        listStateTemplates: vi.fn().mockResolvedValue([
+          {
+            name: 'tally',
+            description: 'A running tally.',
+            template_jq: {
+              settle: {
+                description: 'add once the reply is delivered',
+                purpose: 'update',
+                params: ['total', 'status'],
+                reads: [],
+                writes: [['total']],
+                jq: { content: '[]' },
+              },
+            },
+          },
+        ]),
+        getToolSchema: vi.fn().mockResolvedValue({ input: {}, output: null, description: null }),
+      });
+      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Bind state (optional)' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Attach a state' }));
+      await user.click(within(dialog).getByRole('combobox', { name: 'State' }));
+      await user.click(await screen.findByRole('option', { name: 'counters' }));
+      await user.click(await within(dialog).findByRole('checkbox', { name: 'tally' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Add update' }));
+      await user.click(within(dialog).getByRole('combobox', { name: 'Applies' }));
+      await user.click(
+        await screen.findByRole('option', { name: "On the reply's delivery outcome" }),
+      );
+      expect(within(dialog).getByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
+        "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.",
+      );
+    },
+    SUBMIT_FLOW_TIMEOUT_MS,
+  );
+});

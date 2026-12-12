@@ -41,6 +41,7 @@ interface PresentStorageSourceProps {
   readonly inlineEditor: ReactNode;
   readonly error?: string;
   readonly storedDraft: string;
+  readonly storedDescription?: string;
   readonly templates: readonly TemplatedTextTemplateOption[];
   readonly templateOptions: readonly { value: string; label: string }[];
   readonly templatesLoading: boolean;
@@ -61,6 +62,7 @@ function PresentStorageSource({
   inlineEditor,
   error,
   storedDraft,
+  storedDescription,
   templates,
   templateOptions,
   templatesLoading,
@@ -94,7 +96,7 @@ function PresentStorageSource({
       ) : templatesLoading ? (
         <Skeleton height={36} />
       ) : (
-        <Field label={label} hideLabel error={error}>
+        <Field label={label} hideLabel description={storedDescription} error={error}>
           <Select
             placeholder={templates.length === 0 ? 'No templates available' : 'Select a template'}
             value={storedDraft}
@@ -123,6 +125,7 @@ export interface TemplatedTextSourceProps {
   readonly disabled: boolean;
   readonly placeholder?: string;
   readonly renderInline?: (props: TemplatedTextInlineProps) => ReactNode;
+  readonly storedDescription?: string;
   readonly templates: readonly TemplatedTextTemplateOption[];
   readonly templatesLoading: boolean;
   readonly templatesError?: string;
@@ -146,6 +149,7 @@ export function TemplatedTextSource({
   disabled,
   placeholder,
   renderInline,
+  storedDescription,
   templates,
   templatesLoading,
   templatesError,
@@ -212,6 +216,7 @@ export function TemplatedTextSource({
       inlineEditor={inlineEditor}
       error={error}
       storedDraft={storedDraft}
+      storedDescription={storedDescription}
       templates={templates}
       templateOptions={templateOptions}
       templatesLoading={templatesLoading}

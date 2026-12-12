@@ -63,7 +63,7 @@ export type HookSubject = z.infer<typeof hookSubject>;
 export const stateInjection = z.object({ "into": z.string().min(1), "jq": templatedText.nullable().default(null), "params": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateInjection = z.infer<typeof stateInjection>;
 
-export const stateUpdate = z.object({ "adapter": templatedText.nullable().default(null), "jq": templatedText.nullable().default(null), "op_id": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
+export const stateUpdate = z.object({ "adapter": templatedText.nullable().default(null), "jq": templatedText.nullable().default(null), "on": z.enum(["result","outcome"]).default("result"), "op_id": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateUpdate = z.infer<typeof stateUpdate>;
 
 export const stateAttach = z.object({ "input_injections": z.array(stateInjection).default([]), "scope_expr": templatedText.nullable().default(null), "state": z.string(), "subject_expr": templatedText.nullable().default(null), "templates": z.array(z.string()).default([]), "updates": z.array(stateUpdate).default([]) }).strict();
@@ -3158,7 +3158,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -3224,6 +3224,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -3762,7 +3771,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -3828,6 +3837,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -4401,7 +4419,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -4467,6 +4485,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -4933,7 +4960,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -4999,6 +5026,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -5670,7 +5706,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -5736,6 +5772,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -6457,7 +6502,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -6523,6 +6568,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -6845,7 +6899,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -6911,6 +6965,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -7806,7 +7869,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+    "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
     "properties": {
       "adapter": {
         "anyOf": [
@@ -7872,6 +7935,15 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "on": {
+        "default": "result",
+        "enum": [
+          "result",
+          "outcome"
+        ],
+        "title": "On",
+        "type": "string"
       },
       "op_id": {
         "anyOf": [
@@ -8097,7 +8169,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -8163,6 +8235,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [

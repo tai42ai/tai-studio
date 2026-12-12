@@ -22,13 +22,13 @@ import {
 import type { BindingSourceSchemas, BindingStateAttachments, TemplatedTextCatalog } from './types';
 
 /**
- * The props a door hands `StateBindingSection`, less the `value`/`onChange` it owns. The
- * stored-template catalog is always resolved, so a door's other templated-text fields
- * reuse it.
+ * The props a door hands `StateBindingSection`, less the `value`/`onChange` it owns and the
+ * `outcomeOnlyOnTurn` it decides. The stored-template catalog is always resolved, so a door's
+ * other templated-text fields reuse it.
  */
 export interface StateBindingEditorData extends Omit<
   StateBindingEditorProps,
-  'value' | 'onChange'
+  'value' | 'onChange' | 'outcomeOnlyOnTurn'
 > {
   readonly templatedTextTemplates: TemplatedTextCatalog;
 }

@@ -226,7 +226,10 @@ export const recordErased = openapi.eraseAck;
 export const stateRetentionPruned = openapi.pruneResult;
 export type StateRetentionPruned = z.infer<typeof stateRetentionPruned>;
 
-/** A pending save's lifecycle: records waiting, calls queued, a call running, or failed (held). */
+/**
+ * A pending save's lifecycle: held until its turn's reply outcome (`awaiting_outcome`), held by a
+ * parked turn (`parked`), records waiting, calls queued, a call running, or failed (held).
+ */
 export const pendingSaveStatus = openapi.statePendingSave.shape.status;
 export type PendingSaveStatus = z.infer<typeof pendingSaveStatus>;
 
@@ -238,8 +241,8 @@ export const pendingSave = openapi.statePendingSave;
 export type PendingSave = z.infer<typeof pendingSave>;
 
 /**
- * A page of pending saves, newest first, with the totals of every `outstanding` and every
- * `failed` save; `next_cursor` continues the page (`null` at the end).
+ * A page of pending saves, newest first, with the totals of every `outstanding`, `failed`,
+ * `awaiting_outcome` and `parked` save; `next_cursor` continues the page (`null` at the end).
  */
 export const pendingSavesPage = openapi.statePendingSavesPage;
 export type PendingSavesPage = z.infer<typeof pendingSavesPage>;

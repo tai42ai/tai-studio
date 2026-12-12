@@ -313,3 +313,32 @@ describe('ConfigFormDialog — target picked on create', () => {
     expect(screen.getByRole('combobox', { name: 'Agent' })).not.toHaveTextContent('lookup_record');
   });
 });
+
+describe('ConfigFormDialog — when a bound update applies', () => {
+  it('offers the Applies choice with no turn line: a conversation turn has a reply outcome', async () => {
+    const binding: StateBinding = {
+      states: [
+        {
+          state: 'counters',
+          templates: [],
+          subject_expr: { content: '.thread_id' },
+          scope_expr: null,
+          input_injections: [],
+          updates: [{ template_jq: 'settle', jq: null, adapter: null, op_id: null, on: 'outcome' }],
+        },
+      ],
+    };
+    renderWithProviders(
+      <ConfigFormDialog initial={makeConfig({ state_binding: binding })} onClose={vi.fn()} />,
+      { client: bindingClient() },
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByTestId('update-row-0')).toBeInTheDocument();
+    expect(dialog.getByRole('combobox', { name: 'Applies' })).toBeInTheDocument();
+    expect(
+      dialog.queryByText(
+        "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.",
+      ),
+    ).not.toBeInTheDocument();
+  });
+});

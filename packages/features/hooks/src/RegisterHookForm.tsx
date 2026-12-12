@@ -134,6 +134,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
         templatedTextTemplates={data.templatedTextTemplates}
       />
       <StateBindingSection
+        outcomeOnlyOnTurn
         value={fields.stateBinding}
         onChange={fields.setStateBinding}
         {...data.stateBinding}

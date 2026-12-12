@@ -125,6 +125,7 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
           idPrefix="config-form"
         />
         <StateBindingSection
+          outcomeOnlyOnTurn={false}
           value={value.state_binding ?? null}
           onChange={(next) => {
             setValue((current) => ({ ...current, state_binding: next }));

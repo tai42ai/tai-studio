@@ -52,9 +52,10 @@ function rawBindingLines(attach: StateAttach): string {
   }
   for (const update of attach.updates) {
     const ref = update.template_jq ?? templatedTextSummary(update.jq);
-    lines.push(
-      `update ${ref}${update.adapter !== null ? ` adapter ${templatedTextSummary(update.adapter)}` : ''}`,
-    );
+    const adapter =
+      update.adapter !== null ? ` adapter ${templatedTextSummary(update.adapter)}` : '';
+    const applies = update.on === 'outcome' ? " applies on the reply's delivery outcome" : '';
+    lines.push(`update ${ref}${adapter}${applies}`);
   }
   return lines.join('\n');
 }
@@ -70,6 +71,12 @@ export interface StateAttachRowProps {
   readonly inherited?: InheritedSubject;
   /** The stored templates a templated-text field's id picker offers. */
   readonly templates?: TemplatedTextCatalog;
+  /**
+   * A run of this door may start outside a conversation turn, so an update that applies on
+   * the reply's outcome applies only when the run is part of a conversation turn or one
+   * resumes it.
+   */
+  readonly outcomeOnlyOnTurn: boolean;
 }
 
 export function StateAttachRow({
@@ -81,6 +88,7 @@ export function StateAttachRow({
   sources,
   inherited,
   templates,
+  outcomeOnlyOnTurn,
 }: StateAttachRowProps): ReactNode {
   const stateOption = statesCatalog.find((option) => option.name === attach.state);
   // A bound state or template absent on the server cannot resolve its pickers: show
@@ -157,6 +165,7 @@ export function StateAttachRow({
           sources={sources}
           inputJq={inputJq}
           updateJq={updateJq}
+          outcomeOnlyOnTurn={outcomeOnlyOnTurn}
           onChange={onChange}
           onToggleTemplate={toggleTemplate}
         />
@@ -274,6 +283,7 @@ function ResolvedAttachBody({
   sources,
   inputJq,
   updateJq,
+  outcomeOnlyOnTurn,
   onChange,
   onToggleTemplate,
 }: {
@@ -286,6 +296,7 @@ function ResolvedAttachBody({
   readonly sources?: BindingSourceSchemas;
   readonly inputJq: ReturnType<typeof resolveTemplateJq>;
   readonly updateJq: ReturnType<typeof resolveTemplateJq>;
+  readonly outcomeOnlyOnTurn: boolean;
   readonly onChange: (attach: StateAttach) => void;
   readonly onToggleTemplate: (name: string, checked: boolean) => void;
 }): ReactNode {
@@ -378,6 +389,7 @@ function ResolvedAttachBody({
         <UpdateList
           updates={attach.updates}
           updateJq={updateJq}
+          outcomeOnlyOnTurn={outcomeOnlyOnTurn}
           sources={sources}
           suggestions={suggestions}
           templates={templates}

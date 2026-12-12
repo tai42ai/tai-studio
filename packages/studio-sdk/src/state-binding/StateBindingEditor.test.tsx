@@ -20,6 +20,7 @@ function Harness({
   const [value, setValue] = useState<StateBinding | null>(null);
   return (
     <StateBindingEditor
+      outcomeOnlyOnTurn={false}
       value={value}
       statesCatalog={STATES}
       templatesCatalog={TEMPLATES}
@@ -41,6 +42,7 @@ describe('StateBindingEditor', () => {
   it('renders a Skeleton while the catalog loads', () => {
     const { container } = render(
       <StateBindingEditor
+        outcomeOnlyOnTurn={false}
         value={null}
         statesCatalog={[]}
         templatesCatalog={[]}
@@ -54,6 +56,7 @@ describe('StateBindingEditor', () => {
   it('shows the catalog error state', () => {
     render(
       <StateBindingEditor
+        outcomeOnlyOnTurn={false}
         value={null}
         statesCatalog={[]}
         templatesCatalog={[]}
