@@ -6,6 +6,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { STUDIO_API_KEY } from '../playwright.config';
+import { actingAsSession, stubSession } from './session-stubs';
 
 /** The login key: the target's key on a `TAI_E2E_TARGET` run, else the seeded test-only
  * key (matches boot.sh's default). Resolved once in the config so every path agrees. */
@@ -207,19 +208,23 @@ export async function answerInteraction(
   expect(res.status()).toBe(200);
 }
 
-/** The preset the held-delete frame shows, and the route that holds it. */
+/** The preset the held-delete frame shows, the route that holds it, and its owner. */
 const HELD_PRESET = 'relay-echo';
 const HELD_ROUTE = 'chat-line';
+const HELD_PRESET_OWNER = 'p-e2e';
 
 /**
- * Open the delete confirm for a preset a conversation route still holds, its holder
- * list drawn. The preset list, its detail and its delete-holder read are served here, so
- * the frame needs no seeded preset and writes nothing; every other read falls through
- * to the live skeleton.
+ * Open the owner's delete confirm for a preset a conversation route still holds, its
+ * holder list drawn. The session acts as the preset's owner from here on; the preset
+ * list, its detail and its delete-holder read are served here, so the frame needs no
+ * seeded preset and writes nothing; every other read falls through to the live skeleton.
  */
 export async function openHeldPresetDelete(page: Page): Promise<Locator> {
   const record = {
     name: HELD_PRESET,
+    owner: HELD_PRESET_OWNER,
+    shared_with: null,
+    enabled: true,
     base_tool: 'studio_demo_echo',
     description: 'Echoes a fixed message.',
     active_version: 1,
@@ -260,6 +265,7 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
       await route.fulfill({ json: { data: served[pathname] } });
     },
   );
+  await stubSession(page, actingAsSession(HELD_PRESET_OWNER));
   await page.goto(`/presets?preset=${HELD_PRESET}`);
   await page.getByRole('button', { name: `Delete preset ${HELD_PRESET}` }).click();
   const dialog = page.getByRole('dialog', { name: `Delete preset — ${HELD_PRESET}` });

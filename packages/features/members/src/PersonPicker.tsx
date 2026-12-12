@@ -22,12 +22,18 @@ import { type ReactNode, useEffect } from 'react';
 
 import { membersKey } from './keys';
 
-/** The picker's options, the caller's own first; `ownsPrincipal` tells the caller's principal. */
+/** The picker's options, the caller's own first, and the caller's own option's value. */
+export interface PersonOptions {
+  readonly options: SelectOption[];
+  readonly own: string | undefined;
+}
+
+/** The picker's options; `ownsPrincipal` tells the caller's principal. */
 export function personOptions(
   directory: MemberDirectory,
   principals: readonly Principal[],
   ownsPrincipal: (userId: string) => boolean,
-): SelectOption[] {
+): PersonOptions {
   const byId = new Map(principals.map((principal) => [principal.user_id, principal]));
   const held = new Set<string>();
   const options: SelectOption[] = [];
@@ -48,7 +54,10 @@ export function personOptions(
   }
   const own = options.filter((option) => ownsPrincipal(option.value));
   const others = options.filter((option) => !ownsPrincipal(option.value));
-  return [...own.map((option) => ({ ...option, label: `${option.label} (you)` })), ...others];
+  return {
+    options: [...own.map((option) => ({ ...option, label: `${option.label} (you)` })), ...others],
+    own: own[0]?.value,
+  };
 }
 
 export interface PersonPickerProps {
@@ -65,11 +74,12 @@ export function PersonPicker({ value, onChange, disabled = false }: PersonPicker
     queryFn: ({ signal }) => api.listMembers(signal),
   });
   const principals = useQuery(principalsQuery(api));
-  const options =
+  const people =
     members.data === undefined || principals.data === undefined
       ? undefined
       : personOptions(members.data, principals.data, (userId) => ownsRecord(state, userId));
-  const preselected = options?.find((option) => option.label.endsWith(' (you)'))?.value;
+  const options = people?.options;
+  const preselected = people?.own;
 
   useEffect(() => {
     if (value === '' && preselected !== undefined) onChange(preselected);
