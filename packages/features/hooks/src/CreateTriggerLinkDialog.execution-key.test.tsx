@@ -5,7 +5,8 @@
  * keep the mint out of reach and surface loudly.
  */
 import { ApiError } from '@tai42/api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -223,6 +224,27 @@ describe('CreateTriggerLinkDialog — execution-key errors', () => {
     await waitFor(() => {
       expect(listTokensPayload.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
     });
+  });
+
+  it("keeps the form over a failed re-read of its keys, said on the form's line", async () => {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(vi.fn(), {
+        listTokensPayload: vi
+          .fn()
+          .mockResolvedValueOnce([apiKey()])
+          .mockRejectedValue(new ApiError('keys down', 502)),
+      }),
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Create trigger link' });
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
+    });
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh this form: keys down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
   });
 
   it('keeps the mint out of reach when the key list FAILED', async () => {

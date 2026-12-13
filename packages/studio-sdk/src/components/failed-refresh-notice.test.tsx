@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactNode, StrictMode, useState } from 'react';
+import { Profiler, type ReactNode, StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -175,6 +175,46 @@ describe('FailedRefreshBoundary', () => {
     );
     rerender(<FailedRefreshBoundary noun="widgets">{null}</FailedRefreshBoundary>);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says a read whose refetch and error are made anew on every render', () => {
+    function Inline(): ReactNode {
+      useRegisterRefreshableRead({
+        isRefetchError: true,
+        error: new Error('bad gateway'),
+        refetch: () => Promise.resolve(),
+      });
+      return <p>content</p>;
+    }
+    const ui = (): ReactNode => (
+      <FailedRefreshBoundary noun="widgets">
+        <Inline />
+      </FailedRefreshBoundary>
+    );
+    const { rerender } = render(ui());
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh widgets: bad gateway');
+    rerender(ui());
+    rerender(ui());
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh widgets: bad gateway');
+  });
+
+  it('commits nothing in the boundary when a registered read re-renders unchanged', () => {
+    const onRender = vi.fn();
+    const registered = read({ isRefetchError: true, error: new Error('bad gateway') });
+    function Host({ text }: { readonly text: string }): ReactNode {
+      return (
+        <Profiler id="boundary" onRender={onRender}>
+          <FailedRefreshBoundary noun="widgets">
+            <p>{text}</p>
+            <Registered read={registered} />
+          </FailedRefreshBoundary>
+        </Profiler>
+      );
+    }
+    const { rerender } = render(<Host text="first" />);
+    const settled = onRender.mock.calls.length;
+    rerender(<Host text="second" />);
+    expect(onRender).toHaveBeenCalledTimes(settled + 1);
   });
 
   it('says a registered read on the nearest boundary alone', () => {

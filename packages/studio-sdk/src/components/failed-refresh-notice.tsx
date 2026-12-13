@@ -88,36 +88,7 @@ function FailedRefreshRow({
   );
 }
 
-export function FailedRefreshBoundary({
-  noun,
-  reads = [],
-  children,
-}: FailedRefreshBoundaryProps): ReactNode {
-  const [registered, setRegistered] = useState<ReadonlyMap<string, readonly RefreshableRead[]>>(
-    () => new Map(),
-  );
-  const setReads = useCallback((id: string, next: readonly RefreshableRead[] | null): void => {
-    setRegistered((current) => {
-      const updated = new Map(current);
-      if (next === null) updated.delete(id);
-      else updated.set(id, next);
-      return updated;
-    });
-  }, []);
-  const registry = useMemo(() => ({ setReads }), [setReads]);
-  return (
-    <RefreshRegistryContext.Provider value={registry}>
-      <FailedRefreshLine noun={noun} reads={[...reads, ...[...registered.values()].flat()]} />
-      {children}
-    </RefreshRegistryContext.Provider>
-  );
-}
-
-/** The flags of each read as they stand, so a later change of a read is a new set. */
-function heldReads(reads: readonly RefreshableRead[]): readonly RefreshableRead[] {
-  return reads.map(({ isRefetchError, error, refetch }) => ({ isRefetchError, error, refetch }));
-}
-
+/** Whether two registrations say the same: each read's three flags, read by read. */
 function sameReads(a: readonly RefreshableRead[], b: readonly RefreshableRead[]): boolean {
   return (
     a.length === b.length &&
@@ -129,6 +100,36 @@ function sameReads(a: readonly RefreshableRead[], b: readonly RefreshableRead[])
         read.refetch === other.refetch
       );
     })
+  );
+}
+
+export function FailedRefreshBoundary({
+  noun,
+  reads = [],
+  children,
+}: FailedRefreshBoundaryProps): ReactNode {
+  const [registered, setRegistered] = useState<ReadonlyMap<string, readonly RefreshableRead[]>>(
+    () => new Map(),
+  );
+  const setReads = useCallback((id: string, next: readonly RefreshableRead[] | null): void => {
+    setRegistered((current) => {
+      const held = current.get(id);
+      if (next === null) {
+        if (held === undefined) return current;
+        const updated = new Map(current);
+        updated.delete(id);
+        return updated;
+      }
+      if (held !== undefined && sameReads(held, next)) return current;
+      return new Map(current).set(id, next);
+    });
+  }, []);
+  const registry = useMemo(() => ({ setReads }), [setReads]);
+  return (
+    <RefreshRegistryContext.Provider value={registry}>
+      <FailedRefreshLine noun={noun} reads={[...reads, ...[...registered.values()].flat()]} />
+      {children}
+    </RefreshRegistryContext.Provider>
   );
 }
 
@@ -145,19 +146,15 @@ export function useRegisterRefreshableReads(reads: readonly RefreshableRead[]): 
     );
   }
   const id = useId();
-  const [held, setHeld] = useState(() => heldReads(reads));
-  if (!sameReads(held, reads)) setHeld(heldReads(reads));
-  const latest = useRef(held);
   useEffect(() => {
-    registry.setReads(id, latest.current);
-    return () => {
+    registry.setReads(id, reads);
+  });
+  useEffect(
+    () => () => {
       registry.setReads(id, null);
-    };
-  }, [registry, id]);
-  useEffect(() => {
-    latest.current = held;
-    registry.setReads(id, held);
-  }, [registry, id, held]);
+    },
+    [registry, id],
+  );
 }
 
 /**

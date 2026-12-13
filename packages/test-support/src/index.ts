@@ -1,6 +1,6 @@
 /**
- * Helpers shared by the workspace's tests. A test-only package: ESLint lets a feature reach
- * it from test code alone, and it is never built or published.
+ * Helpers shared by the workspace's tests. A test-only package: ESLint lets a feature or the
+ * shell app reach it from test code alone, and it is never built or published.
  */
 import { type ApiClient, ApiError, createApiClient } from '@tai42/api-client';
 import { focusManager } from '@tanstack/react-query';
