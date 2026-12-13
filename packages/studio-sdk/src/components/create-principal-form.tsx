@@ -3,13 +3,14 @@
  * roles listing, and an optional user id, writing `POST /api/auth/principals` with the kind
  * its opener fixes. It is PRESENTATIONAL over its one read: the opener makes the roles listing
  * (`rolesQuery`) on its query client and hands it in; the create is the form's own over the
- * API client. On success the new principal is handed back. Every failure surfaces inline — a
- * duplicate id (409) gets its own line; anything else shows the server message.
+ * API client. On success the new principal is handed back, for the opener to read again what the
+ * create changes. Every failure surfaces inline — a duplicate id (409) gets its own line;
+ * anything else shows the server message.
  */
 import type { Principal } from '@tai42/api-client';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
-import { errorMessage } from '../errors';
+import { errorMessage, errorStatus } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
@@ -38,17 +39,10 @@ const actionsStyle: CSSProperties = {
   gap: 'var(--tai-space-2)',
 };
 
-/** The status of a rejected call, where it carries one. */
-function statusOf(error: unknown): unknown {
-  return typeof error === 'object' && error !== null
-    ? (error as { status?: unknown }).status
-    : undefined;
-}
-
 /** The inline copy for a rejected create: a duplicate id gets its own line; every other
  *  failure shows the server message verbatim. */
 function createErrorMessage(error: unknown): string {
-  if (statusOf(error) === 409) return 'A principal with that user ID already exists.';
+  if (errorStatus(error) === 409) return 'A principal with that user ID already exists.';
   return errorMessage(error);
 }
 

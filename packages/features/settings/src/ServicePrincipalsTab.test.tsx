@@ -1,4 +1,5 @@
 import { type ApiClient, ApiError, type ListedPrincipal } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -83,6 +84,26 @@ describe('ServicePrincipalsTab', () => {
     expect(await screen.findByText('principals down')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('rowheader', { name: 'Robot' })).toBeInTheDocument();
+  });
+
+  it('says a failed re-read of the listing over its rows in its own line, with Retry', async () => {
+    let down = false;
+    const listPrincipals = vi.fn(() =>
+      down ? Promise.reject(new ApiError('principals down', 502)) : Promise.resolve(LISTING),
+    );
+    renderTab({ listPrincipals });
+    await screen.findByRole('rowheader', { name: 'Robot' });
+    down = true;
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh service principals: principals down'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Robot' })).toBeInTheDocument();
+    down = false;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    });
   });
 
   it('creates a service principal and reads the listing again', async () => {

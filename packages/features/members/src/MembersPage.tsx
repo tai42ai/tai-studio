@@ -24,7 +24,7 @@
  * role is the one role every principal holds; principals holding different roles read
  * `Mixed roles` with each principal's own role.
  */
-import type { InviteRow, MemberActionDescriptor, MemberRow } from '@tai42/api-client';
+import type { InviteRow, MemberActionDescriptor, MemberRow, Principal } from '@tai42/api-client';
 import {
   Badge,
   badgeTriggerStyle,
@@ -42,6 +42,7 @@ import {
   OwedCompletionLine,
   PageHeader,
   type PageProps,
+  readAgainAfterPrincipalCreated,
   RoleBadge,
   rolesQuery,
   ScrollRegion,
@@ -344,17 +345,12 @@ function InvitesTable({
   );
 }
 
-/**
- * The members page. The `members` route carries no search parameters
- * ({@link PageProps}'s `search` is the empty object here), so the component declares
- * the shell's `PageProps<'members'>` contract for its call site but reads nothing from it.
- */
 /** The header's "Add a person": the create dialog over a `human`, with its roles read. */
 function AddPersonDialog({
   onCreated,
   onClose,
 }: {
-  readonly onCreated: () => void;
+  readonly onCreated: (principal: Principal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -371,6 +367,11 @@ function AddPersonDialog({
   );
 }
 
+/**
+ * The members page. The `members` route carries no search parameters
+ * ({@link PageProps}'s `search` is the empty object here), so the component declares
+ * the shell's `PageProps<'members'>` contract for its call site but reads nothing from it.
+ */
 export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -507,9 +508,9 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
       ) : null}
       {adding ? (
         <AddPersonDialog
-          onCreated={() => {
+          onCreated={(principal) => {
             setAdding(false);
-            void queryClient.invalidateQueries({ queryKey: membersKey });
+            void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onClose={() => {
             setAdding(false);

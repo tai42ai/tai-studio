@@ -1,11 +1,19 @@
 /**
  * Cross-feature reads: the key and the fetch of a read more than one feature makes, as the
- * options a TanStack query takes, so every feature fetches and caches it the same way. The
- * SDK holds no query client; a feature passes these to its own `useQuery`.
+ * options a TanStack query takes, so every feature fetches and caches it the same way, and
+ * which of them a shared write changes. The SDK holds no query client; a feature passes these
+ * to its own `useQuery`, and its query client to the read-again after a write.
  */
-import type { ApiClient, StoredFileRow, TeamThingCursor, TeamThingPage } from '@tai42/api-client';
+import type {
+  ApiClient,
+  Principal,
+  StoredFileRow,
+  TeamThingCursor,
+  TeamThingPage,
+} from '@tai42/api-client';
 
 import { membersKey, principalsKey, rolesKey, storedFilesKey, teamThingsKey } from './query-keys';
+import { type QueryReads, readAgain } from './read-again';
 
 /** The deployment's principals (`GET /api/auth/principals`, an administrator's read). */
 export function principalsQuery(api: ApiClient) {
@@ -13,6 +21,20 @@ export function principalsQuery(api: ApiClient) {
     queryKey: principalsKey,
     queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listPrincipals(signal),
   };
+}
+
+/**
+ * Read again what a landed principal create changes: the principals listing, and the directory
+ * where the created principal is a person.
+ */
+export async function readAgainAfterPrincipalCreated(
+  queryClient: QueryReads,
+  created: Pick<Principal, 'kind'>,
+): Promise<void> {
+  await Promise.all([
+    readAgain(queryClient, principalsKey),
+    ...(created.kind === 'human' ? [readAgain(queryClient, membersKey)] : []),
+  ]);
 }
 
 /** The directory of every person (`GET /api/auth/members`, an administrator's read). */

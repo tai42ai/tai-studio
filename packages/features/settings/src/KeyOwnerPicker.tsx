@@ -3,7 +3,8 @@
  * principal (first, marked "you") then every service principal, plus a "Create a
  * service principal…" entry that reveals the inline create sub-form. The chosen
  * principal is lifted to the caller as a {@link PrincipalRef} — the owner the mint
- * body names. The list is admin-only and fetched with {@link principalsQuery}.
+ * body names. The list is admin-only and fetched with {@link principalsQuery}; an inline
+ * create reads it again.
  */
 import type { Principal, PrincipalRef } from '@tai42/api-client';
 import {
@@ -11,13 +12,14 @@ import {
   errorMessage,
   ErrorState,
   principalsQuery,
+  readAgainAfterPrincipalCreated,
   rolesQuery,
   Select,
   type SelectOption,
   useApi,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 /** The sentinel option value that opens the inline create sub-form. */
@@ -51,6 +53,7 @@ export function KeyOwnerPicker({
   readonly onChange: (principal: PrincipalRef | null) => void;
 }): ReactNode {
   const api = useApi();
+  const queryClient = useQueryClient();
   const principals = useQuery(principalsQuery(api));
   const [showCreate, setShowCreate] = useState(false);
   useRegisterRefreshableRead(principals);
@@ -114,6 +117,7 @@ export function KeyOwnerPicker({
           onCreated={(principal) => {
             setShowCreate(false);
             onChange(toRef(principal));
+            void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onCancel={() => {
             setShowCreate(false);

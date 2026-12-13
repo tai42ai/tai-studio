@@ -50,7 +50,10 @@ function PersonTeamThings({
   );
 }
 
-/** A platform-held person's own acts, with the roles listing its "Change role…" shows. */
+/**
+ * A platform-held person's own acts, with the roles listing its "Change role…" shows. The row's
+ * `id` is its one principal's id.
+ */
 function PersonPrincipalActs({
   member,
   isOwn,
@@ -63,12 +66,10 @@ function PersonPrincipalActs({
   const api = useApi();
   const [rolesNeeded, setRolesNeeded] = useState(false);
   const roles = useQuery({ ...rolesQuery(api), enabled: rolesNeeded });
-  const [principal] = member.principals;
-  if (principal === undefined) return null;
   return (
     <PrincipalActionMenu
       subject={{
-        userId: principal.user_id,
+        userId: member.id,
         name: personName(member),
         disabled: member.disabled,
         role: member.role,

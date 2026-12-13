@@ -124,7 +124,7 @@ describe('PrincipalActionMenu', () => {
     ).toBeInTheDocument();
   });
 
-  it('enables a disabled principal', async () => {
+  it('enables a disabled principal with a confirm that is not destructive', async () => {
     const { api } = renderMenu({}, { ...SUBJECT, disabled: true });
     await choose('Enable');
     const dialog = screen.getByRole('dialog', { name: 'Enable Robot' });
@@ -133,7 +133,10 @@ describe('PrincipalActionMenu', () => {
         'API keys authenticate again and new sessions may open. What passed to an administrator when Robot was disabled stays where it went.',
       ),
     ).toBeInTheDocument();
-    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Enable' }));
+    const enable = within(dialog).getByRole('button', { name: 'Enable' });
+    expect(enable).toHaveClass('tai-btn-primary');
+    expect(enable).not.toHaveClass('tai-btn-danger');
+    await userEvent.setup().click(enable);
     await waitFor(() => {
       expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { disabled: false });
     });

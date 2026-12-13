@@ -170,6 +170,7 @@ export {
 export {
   membersQuery,
   principalsQuery,
+  readAgainAfterPrincipalCreated,
   rolesQuery,
   storedFileIds,
   storedFilesQuery,

@@ -10,7 +10,7 @@
  */
 import { type ReactNode, useState } from 'react';
 
-import { errorMessage } from '../errors';
+import { errorMessage, errorStatus } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { ActionMenu } from './action-menu';
 import { ConfirmDialog } from './confirm-dialog';
@@ -61,9 +61,7 @@ type PrincipalWrite =
 
 /** True where the route answered that the act landed and its completion is owed. */
 function landedWithCompletionOwed(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 503
-  );
+  return errorStatus(error) === 503;
 }
 
 export const disablePrincipalLine = (name: string, isOwn: boolean): string =>
@@ -346,6 +344,7 @@ export function PrincipalActionMenu({
           title={`Enable ${name}`}
           confirmLabel="Enable"
           pendingLabel="Enabling"
+          confirmVariant="primary"
           isPending={isPending}
           failure={{ error: failure, scope: `Enable ${name}` }}
           onConfirm={() => void write({ disabled: false })}

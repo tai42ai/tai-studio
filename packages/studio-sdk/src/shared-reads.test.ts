@@ -1,8 +1,13 @@
 import type { ApiClient } from '@tai42/api-client';
 import { describe, expect, it, vi } from 'vitest';
 
-import { principalsKey, storedFilesKey } from './query-keys';
-import { principalsQuery, storedFileIds, storedFilesQuery } from './shared-reads';
+import { membersKey, principalsKey, storedFilesKey } from './query-keys';
+import {
+  principalsQuery,
+  readAgainAfterPrincipalCreated,
+  storedFileIds,
+  storedFilesQuery,
+} from './shared-reads';
 
 const signal = new AbortController().signal;
 
@@ -29,5 +34,32 @@ describe('storedFilesQuery', () => {
     expect(read).toEqual(rows);
     expect(storedFileIds(read)).toEqual(['skills/a.md', 'notes/b.md']);
     expect(listStorageResources).toHaveBeenCalledWith(signal);
+  });
+});
+
+describe('readAgainAfterPrincipalCreated', () => {
+  /** A query client that records the key of every read it is asked to make again. */
+  function queryClient() {
+    const readAgainKeys: (readonly unknown[])[] = [];
+    return {
+      readAgainKeys,
+      cancelQueries: () => Promise.resolve(),
+      invalidateQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+        readAgainKeys.push(queryKey);
+        return Promise.resolve();
+      },
+    };
+  }
+
+  it('reads the principals listing again after a service principal is created', async () => {
+    const client = queryClient();
+    await readAgainAfterPrincipalCreated(client, { kind: 'service' });
+    expect(client.readAgainKeys).toEqual([principalsKey]);
+  });
+
+  it('reads the principals listing and the directory again after a person is created', async () => {
+    const client = queryClient();
+    await readAgainAfterPrincipalCreated(client, { kind: 'human' });
+    expect(client.readAgainKeys).toEqual([principalsKey, membersKey]);
   });
 });

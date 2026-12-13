@@ -759,12 +759,8 @@ describe('MembersPage person actions', () => {
       principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
     };
     const listMembers = vi.fn().mockResolvedValue({ members: [held], invites: [] });
-    renderPage(
-      stubClient({
-        listMembers,
-        updatePrincipal: vi.fn().mockRejectedValue(new ApiError(text, 503)),
-      }),
-    );
+    const updatePrincipal = vi.fn().mockRejectedValue(new ApiError(text, 503));
+    renderPage(stubClient({ listMembers, updatePrincipal }));
     const user = userEvent.setup();
     const group = await screen.findByRole('group', { name: 'Actions for Ada' });
     await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
@@ -775,6 +771,7 @@ describe('MembersPage person actions', () => {
       }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(updatePrincipal).toHaveBeenCalledWith('p-hand', { disabled: true });
     expect(listMembers).toHaveBeenCalledTimes(2);
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(text)).toBeNull();
@@ -782,15 +779,17 @@ describe('MembersPage person actions', () => {
 });
 
 describe('MembersPage add a person', () => {
+  const created = {
+    user_id: 'p-new',
+    display_name: 'Ada',
+    kind: 'human',
+    created_at: '2026-07-11T00:00:00Z',
+    created_by: 'p-admin',
+    disabled: false,
+  };
+
   it('adds a person by hand and reads the directory again', async () => {
-    const createPrincipal = vi.fn().mockResolvedValue({
-      user_id: 'p-new',
-      display_name: 'Ada',
-      kind: 'human',
-      created_at: '2026-07-11T00:00:00Z',
-      created_by: 'p-admin',
-      disabled: false,
-    });
+    const createPrincipal = vi.fn().mockResolvedValue(created);
     const listMembers = vi.fn().mockResolvedValue({ members: [], invites: [] });
     renderPage(
       stubClient({
@@ -831,7 +830,7 @@ describe('MembersPage add a person', () => {
     renderPage(
       stubClient({
         listMembers: listMembers as ApiClient['listMembers'],
-        createPrincipal: vi.fn().mockResolvedValue({}),
+        createPrincipal: vi.fn().mockResolvedValue(created),
         listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
       }),
     );

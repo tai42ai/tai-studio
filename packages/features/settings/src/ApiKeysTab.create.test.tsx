@@ -513,6 +513,42 @@ describe('ApiKeysTab — create key', () => {
     });
   });
 
+  it('reads the principals again after an inline create, so the new one stays offered after another pick', async () => {
+    const user = userEvent.setup({ delay: null });
+    const created = servicePrincipal({ user_id: 'svc-new', display_name: 'New Bot' });
+    let listed: unknown[] = [];
+    const listPrincipals = vi.fn(() => Promise.resolve(listed));
+    const createPrincipal = vi.fn(() => {
+      listed = [created];
+      return Promise.resolve(created);
+    });
+    renderTab(<ApiKeysTab publicId="public" />, {
+      client: baseStub({
+        listPrincipals,
+        createPrincipal,
+        listRoles: vi.fn(() => Promise.resolve([role('editor')])),
+      }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Principal' }));
+    await user.click(await screen.findByRole('option', { name: 'Create a service principal…' }));
+    await user.type(screen.getByLabelText('Display name'), 'New Bot');
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    await waitFor(() => {
+      expect(listPrincipals.mock.results.length).toBeGreaterThan(1);
+    });
+
+    await user.click(await screen.findByRole('combobox', { name: 'Principal' }));
+    await user.click(await screen.findByRole('option', { name: 'Test User (you)' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Principal' }));
+
+    expect(await screen.findByRole('option', { name: 'New Bot' })).toBeInTheDocument();
+  });
+
   it('a non-admin sees a fixed owner line, no picker, and mints without an owner_user_id', async () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockResolvedValue('sk-self');

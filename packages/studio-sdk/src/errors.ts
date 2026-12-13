@@ -12,11 +12,16 @@ export function errorMessage(error: unknown): string {
 }
 
 /**
- * True when `error` is a refusal for want of a grant: an object whose `status` is
- * `403`. Duck-typed, so it reads an `ApiError` and any error shaped like one.
+ * The HTTP status a rejected call carries: an object's numeric `status`, else `undefined`.
+ * Duck-typed, so it reads an `ApiError` and any error shaped like one.
  */
+export function errorStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { status } = error as { status?: unknown };
+  return typeof status === 'number' ? status : undefined;
+}
+
+/** True when `error` is a refusal for want of a grant: its {@link errorStatus} is `403`. */
 export function isForbiddenError(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 403
-  );
+  return errorStatus(error) === 403;
 }

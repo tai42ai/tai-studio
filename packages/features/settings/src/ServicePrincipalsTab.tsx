@@ -4,7 +4,7 @@
  * order. Each row opens its "Team things…" dialog and carries the principal's own acts; the
  * header creates one. A landed act or create reads the listing again.
  */
-import type { ListedPrincipal } from '@tai42/api-client';
+import type { ListedPrincipal, Principal } from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -13,12 +13,14 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   formatInstant,
   membersQuery,
   OwedCompletionLine,
   PrincipalActionMenu,
   principalsKey,
   principalsQuery,
+  readAgainAfterPrincipalCreated,
   RoleBadge,
   rolesQuery,
   ScrollRegion,
@@ -32,7 +34,6 @@ import {
   THead,
   TR,
   useApi,
-  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -164,7 +165,7 @@ function CreateServicePrincipal({
   onCreated,
   onClose,
 }: {
-  readonly onCreated: () => void;
+  readonly onCreated: (principal: Principal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -185,7 +186,6 @@ export function ServicePrincipalsTab(): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const listing = useQuery(principalsQuery(api));
-  useRegisterRefreshableRead(listing);
   const [creating, setCreating] = useState(false);
   const [owed, setOwed] = useState<string | null>(null);
 
@@ -249,7 +249,9 @@ export function ServicePrincipalsTab(): ReactNode {
         A service principal holds API keys and never signs in; its things are the deployment&apos;s,
         and its notices reach every administrator on the Notifications page.
       </p>
-      {body}
+      <FailedRefreshBoundary noun="service principals" reads={[listing]}>
+        {body}
+      </FailedRefreshBoundary>
       {owed === null ? null : (
         <OwedCompletionLine
           text={owed}
@@ -260,9 +262,9 @@ export function ServicePrincipalsTab(): ReactNode {
       )}
       {creating ? (
         <CreateServicePrincipal
-          onCreated={() => {
+          onCreated={(principal) => {
             setCreating(false);
-            void readAgain();
+            void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onClose={() => {
             setCreating(false);

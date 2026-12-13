@@ -2620,6 +2620,9 @@ export function readAgain(queryClient: QueryReads, queryKey: readonly unknown[],
 }): Promise<void>;
 
 // @public
+export function readAgainAfterPrincipalCreated(queryClient: QueryReads, created: Pick<Principal, 'kind'>): Promise<void>;
+
+// @public
 export interface ReadbackWords {
     // (undocumented)
     readonly falseLabel?: string | null;
