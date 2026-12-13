@@ -205,6 +205,40 @@ describe('ManifestSectionsCard', () => {
     expect(updateApiTools).toHaveBeenCalledWith({ include_add: ['weather'] });
   });
 
+  it('shows a remove in flight on Remove alone, with Add disabled', async () => {
+    const user = userEvent.setup();
+    const updateApiTools = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { updateApiTools },
+      projection: fullProjection(),
+    });
+
+    await screen.findByText('API tools');
+    await user.type(screen.getByLabelText('Operation name'), 'weather');
+    await user.click(screen.getByRole('button', { name: 'Remove name' }));
+
+    expect(await screen.findByRole('button', { name: 'Updating api_tools…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Remove name' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add name' })).toBeDisabled();
+  });
+
+  it('shows an add in flight on Add alone, with Remove disabled', async () => {
+    const user = userEvent.setup();
+    const updateApiTools = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { updateApiTools },
+      projection: fullProjection(),
+    });
+
+    await screen.findByText('API tools');
+    await user.type(screen.getByLabelText('Operation name'), 'weather');
+    await user.click(screen.getByRole('button', { name: 'Add name' }));
+
+    expect(await screen.findByRole('button', { name: 'Updating api_tools…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Add name' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove name' })).toBeDisabled();
+  });
+
   it('reports the recycle roll an entry add ran', async () => {
     const user = userEvent.setup();
     const addToolsEntries = vi.fn().mockResolvedValue(stoppedRollResult);

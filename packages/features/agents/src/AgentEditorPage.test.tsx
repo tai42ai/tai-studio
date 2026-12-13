@@ -26,6 +26,7 @@ import {
   renderWithProviders,
   sandbox,
   storedFile,
+  storedFolderKind,
   stubClient,
   template,
 } from './test-utils';
@@ -667,23 +668,7 @@ describe('the editor of an existing agent', () => {
           ),
         listAgentKinds: () =>
           Promise.resolve({
-            items: [
-              kind({
-                kind_settings_schema: {
-                  type: 'object',
-                  properties: { docs: { $ref: '#/$defs/StoredFolder' } },
-                  $defs: {
-                    StoredFolder: {
-                      type: 'object',
-                      additionalProperties: false,
-                      properties: { name: { type: 'string' }, source: { type: 'string' } },
-                      required: ['name', 'source'],
-                      'x-tai42-stored-folder': true,
-                    },
-                  },
-                },
-              }),
-            ],
+            items: [storedFolderKind({ folder: { additionalProperties: false } })],
             total: 1,
           }),
         saveAgentVersion,

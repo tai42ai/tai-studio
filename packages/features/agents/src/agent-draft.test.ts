@@ -4,7 +4,7 @@ import { agentBody, draftChanged, newAgentDraft, sameTools, templateDraft } from
 import { kindSettingsSchema } from './AgentKindSettingsSection';
 import { networkOptions } from './AgentNetworkSection';
 import { skillOfFolder, storedFolders } from './AgentSkillsSection';
-import { defaults, kind, template } from './test-utils';
+import { defaults, kind, storedFolderKind, template } from './test-utils';
 
 const imaged = kind({
   capabilities: { custom_image: true, images: false, structured_output: false },
@@ -42,20 +42,7 @@ describe('the agent draft', () => {
   });
 
   it("leaves out each stored folder's files in kind_settings, found by the kind's schema", () => {
-    const folderKind = kind({
-      kind_settings_schema: {
-        type: 'object',
-        properties: { docs: { $ref: '#/$defs/StoredFolder' }, model: { type: 'string' } },
-        $defs: {
-          StoredFolder: {
-            type: 'object',
-            properties: { name: { type: 'string' }, source: { type: 'string' } },
-            required: ['name', 'source'],
-            'x-tai42-stored-folder': true,
-          },
-        },
-      },
-    });
+    const folderKind = storedFolderKind({ properties: { model: { type: 'string' } } });
     const draft = {
       ...newAgentDraft(defaults()),
       kindSettings: {

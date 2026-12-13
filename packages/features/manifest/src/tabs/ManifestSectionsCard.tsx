@@ -217,6 +217,7 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
     if (trimmed === '') return;
     edit.mutate({ list, action, name: trimmed });
   };
+  const inFlight = edit.isPending ? edit.variables.action : undefined;
 
   return (
     <Stack>
@@ -252,11 +253,11 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
         <Button
           type="button"
           variant="primary"
-          disabled={trimmed === ''}
+          disabled={trimmed === '' || edit.isPending}
           onClick={() => {
             run('add');
           }}
-          pending={edit.isPending}
+          pending={inFlight === 'add'}
           pendingLabel="Updating api_tools"
         >
           Add name
@@ -268,6 +269,8 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
           onClick={() => {
             run('remove');
           }}
+          pending={inFlight === 'remove'}
+          pendingLabel="Updating api_tools"
         >
           Remove name
         </Button>
