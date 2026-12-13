@@ -11,13 +11,12 @@
 import {
   createContext,
   type ReactNode,
-  useCallback,
   useContext,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import { errorMessage } from '../errors';
@@ -88,7 +87,10 @@ function FailedRefreshRow({
   );
 }
 
-/** Whether two registrations say the same: each read's three flags, read by read. */
+/**
+ * Identity on `error` and `refetch` is enough: a query result keeps both until the read itself
+ * changes, so two reports with equal flags describe the same read.
+ */
 function sameReads(a: readonly RefreshableRead[], b: readonly RefreshableRead[]): boolean {
   return (
     a.length === b.length &&
@@ -103,30 +105,46 @@ function sameReads(a: readonly RefreshableRead[], b: readonly RefreshableRead[])
   );
 }
 
+type Registrations = ReadonlyMap<string, readonly RefreshableRead[]>;
+
+/** One boundary's registrations, published to its line only when a registration changes. */
+interface RefreshStore extends RefreshRegistry {
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly getSnapshot: () => Registrations;
+}
+
+function createRefreshStore(): RefreshStore {
+  let snapshot: Registrations = new Map();
+  const listeners = new Set<() => void>();
+  return {
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+    getSnapshot: () => snapshot,
+    setReads: (id, next) => {
+      const held = snapshot.get(id);
+      if (next !== null && held !== undefined && sameReads(held, next)) return;
+      const updated = new Map(snapshot);
+      if (next === null) updated.delete(id);
+      else updated.set(id, next);
+      snapshot = updated;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
 export function FailedRefreshBoundary({
   noun,
   reads = [],
   children,
 }: FailedRefreshBoundaryProps): ReactNode {
-  const [registered, setRegistered] = useState<ReadonlyMap<string, readonly RefreshableRead[]>>(
-    () => new Map(),
-  );
-  const setReads = useCallback((id: string, next: readonly RefreshableRead[] | null): void => {
-    setRegistered((current) => {
-      const held = current.get(id);
-      if (next === null) {
-        if (held === undefined) return current;
-        const updated = new Map(current);
-        updated.delete(id);
-        return updated;
-      }
-      if (held !== undefined && sameReads(held, next)) return current;
-      return new Map(current).set(id, next);
-    });
-  }, []);
-  const registry = useMemo(() => ({ setReads }), [setReads]);
+  const [store] = useState(createRefreshStore);
+  const registered = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return (
-    <RefreshRegistryContext.Provider value={registry}>
+    <RefreshRegistryContext.Provider value={store}>
       <FailedRefreshLine noun={noun} reads={[...reads, ...[...registered.values()].flat()]} />
       {children}
     </RefreshRegistryContext.Provider>

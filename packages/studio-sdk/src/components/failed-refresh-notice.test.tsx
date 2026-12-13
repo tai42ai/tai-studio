@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Profiler, type ReactNode, StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -129,6 +129,81 @@ describe('FailedRefreshBoundary', () => {
       </StrictMode>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh widgets: bad gateway');
+  });
+
+  it('follows two registered reads under StrictMode and unmounts with the line showing, quietly', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const refetch = vi.fn(() => Promise.resolve());
+    function Registrant({ failed }: { readonly failed: boolean }): ReactNode {
+      useRegisterRefreshableRead({
+        isRefetchError: failed,
+        error: failed ? new Error('bad gateway') : null,
+        refetch,
+      });
+      return <p>content</p>;
+    }
+    let setFailed: (failed: boolean) => void = () => undefined;
+    function Host(): ReactNode {
+      const [failed, set] = useState(false);
+      setFailed = set;
+      return (
+        <FailedRefreshBoundary noun="widgets">
+          <Registrant failed={failed} />
+          <Registrant failed={failed} />
+        </FailedRefreshBoundary>
+      );
+    }
+    const { unmount } = render(
+      <StrictMode>
+        <Host />
+      </StrictMode>,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => {
+      setFailed(true);
+    });
+    expect(screen.getByRole('alert').querySelector('.tai-status-err')?.textContent).toBe(
+      'Could not refresh widgets: bad gateway',
+    );
+    act(() => {
+      setFailed(false);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => {
+      setFailed(true);
+    });
+    unmount();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('says a read registered after the boundary mounted under StrictMode, and drops it on unmount', () => {
+    let show: (shown: boolean) => void = () => undefined;
+    function Host(): ReactNode {
+      const [shown, set] = useState(false);
+      show = set;
+      return (
+        <FailedRefreshBoundary noun="widgets">
+          {shown ? (
+            <Registered read={read({ isRefetchError: true, error: new Error('bad gateway') })} />
+          ) : null}
+        </FailedRefreshBoundary>
+      );
+    }
+    render(
+      <StrictMode>
+        <Host />
+      </StrictMode>,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => {
+      show(true);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh widgets: bad gateway');
+    act(() => {
+      show(false);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('keeps the order of the line when a read fails again with a new error', () => {
