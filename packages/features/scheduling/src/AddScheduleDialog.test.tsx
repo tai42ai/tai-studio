@@ -6,7 +6,7 @@
  * These cover: the initial render, a valid crontab submit and a valid interval
  * submit asserting the EXACT skeleton body, the client-side kwargs validation
  * (malformed JSON and non-object payloads), the per-field required-input guards,
- * the in-flight disabled/spinner state, the loud error surface when the mutation
+ * the in-flight disabled "Creating schedule…" state, the loud error surface when the mutation
  * rejects, the tools-list error branch, and both close paths (Cancel + Escape).
  */
 // These flows are typing-heavy; userEvent runs without its inter-key delay so a

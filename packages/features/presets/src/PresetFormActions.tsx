@@ -1,7 +1,8 @@
 /**
  * The create form's footer: Cancel, the dry-run Validate, and the primary Create
  * (a form submit). Validate and Create are both withdrawn when the versioning store
- * is off, and each shows a spinner while its request is in flight.
+ * is off. Validate shows a spinner while its dry run is in flight; Create reads
+ * "Creating preset…" while its write is.
  */
 import { Button, Spinner } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';

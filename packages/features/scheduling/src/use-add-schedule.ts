@@ -7,7 +7,7 @@
 import { runsAsRefusalOf } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
 import { schedulesKey } from './keys';
 import {
@@ -44,35 +44,32 @@ export function useAddSchedule(onClose: () => void) {
     },
   });
 
-  const submit = useCallback(
-    ({ kwargs, validation, body, setSubjectError }: AddScheduleRequest) => {
-      add.reset();
-      setSubmitted(true);
-      setKwargsError(null);
-      setSubjectError(null);
+  function submit({ kwargs, validation, body, setSubjectError }: AddScheduleRequest) {
+    add.reset();
+    setSubmitted(true);
+    setKwargsError(null);
+    setSubjectError(null);
 
-      const kwargsResult = parseKwargs(kwargs);
-      if (!kwargsResult.ok) {
-        setKwargsError(kwargsResult.message);
-        return;
-      }
-      const { tool } = body;
-      if (hasFieldError(validation) || tool === null) return;
+    const kwargsResult = parseKwargs(kwargs);
+    if (!kwargsResult.ok) {
+      setKwargsError(kwargsResult.message);
+      return;
+    }
+    const { tool } = body;
+    if (hasFieldError(validation) || tool === null) return;
 
-      const built = buildScheduleBody(
-        { ...body, tool, intervalValue: validation.intervalValue },
-        kwargsResult.value,
-      );
-      if (!built.ok) {
-        // A cron expression of the wrong length is a field error caught above, so only the
-        // subject reaches here.
-        setSubjectError(built.message);
-        return;
-      }
-      add.mutate(built.body);
-    },
-    [add],
-  );
+    const built = buildScheduleBody(
+      { ...body, tool, intervalValue: validation.intervalValue },
+      kwargsResult.value,
+    );
+    if (!built.ok) {
+      // A cron expression of the wrong length is a field error caught above, so only the
+      // subject reaches here.
+      setSubjectError(built.message);
+      return;
+    }
+    add.mutate(built.body);
+  }
 
   return { add, keyRefusal: runsAsRefusalOf(add.error), submitted, kwargsError, submit };
 }

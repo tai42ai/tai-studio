@@ -1,7 +1,7 @@
 /**
  * The states list header: Refresh, an Upload door (a hidden `.json` file input the
  * Upload button triggers), and Declare state. A spinner rides Refresh while the list
- * refetches and Upload while a document uploads.
+ * refetches; Upload reads "Uploading…" while a document uploads.
  */
 import { Button, Spinner } from '@tai42/studio-sdk';
 import { type ChangeEvent, type ReactNode, useRef } from 'react';
