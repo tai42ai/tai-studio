@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -118,6 +118,37 @@ describe('FailedRefreshBoundary', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('region', { name: 'screen' })).toHaveFocus();
+  });
+
+  it("says a read registered already failed through StrictMode's replay of its effects", () => {
+    render(
+      <StrictMode>
+        <FailedRefreshBoundary noun="widgets">
+          <Registered read={read({ isRefetchError: true, error: new Error('bad gateway') })} />
+        </FailedRefreshBoundary>
+      </StrictMode>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh widgets: bad gateway');
+  });
+
+  it('keeps the order of the line when a read fails again with a new error', () => {
+    const refetch = vi.fn(() => Promise.resolve());
+    const b = new Error('b');
+    const { rerender } = render(
+      <FailedRefreshBoundary noun="widgets">
+        <Registered read={{ isRefetchError: true, error: new Error('a'), refetch }} />
+        <Registered read={{ isRefetchError: true, error: b, refetch }} />
+      </FailedRefreshBoundary>,
+    );
+    const line = () => screen.getByRole('alert').querySelector('.tai-status-err')?.textContent;
+    expect(line()).toBe('Could not refresh widgets: a; b');
+    rerender(
+      <FailedRefreshBoundary noun="widgets">
+        <Registered read={{ isRefetchError: true, error: new Error('a'), refetch }} />
+        <Registered read={{ isRefetchError: true, error: b, refetch }} />
+      </FailedRefreshBoundary>,
+    );
+    expect(line()).toBe('Could not refresh widgets: a; b');
   });
 
   it('says each read of a registered set as its own, following the set as it changes', () => {

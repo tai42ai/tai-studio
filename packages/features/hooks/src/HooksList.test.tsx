@@ -82,7 +82,7 @@ describe('HooksList — row doors', () => {
     });
     refocusWindow();
     expect(
-      await within(dialog).findByText('Could not refresh edit hook: keys down'),
+      await within(dialog).findByText('Could not refresh this form: keys down'),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: /Runs as/ })).toBeEnabled();
   });

@@ -101,7 +101,7 @@ describe('RouteFormDialog — Session target', () => {
     await pickOption(user, 'Session', /^assistant v3/);
     refocusWindow();
     const dialog = screen.getByRole('dialog');
-    const line = await within(dialog).findByText(/^Could not refresh create route: /);
+    const line = await within(dialog).findByText(/^Could not refresh this form: /);
     await waitFor(() => {
       expect(line).toHaveTextContent('sessions down');
     });

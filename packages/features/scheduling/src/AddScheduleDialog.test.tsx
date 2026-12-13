@@ -226,7 +226,7 @@ describe('AddScheduleDialog — a failed re-read', () => {
     down = true;
     refocusWindow();
     expect(
-      await within(dialog).findByText(/^Could not refresh add schedule: tags down/),
+      await within(dialog).findByText(/^Could not refresh this form: tags down/),
     ).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Name')).toHaveValue('nightly');
   });

@@ -169,6 +169,7 @@ export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogP
   return (
     <Dialog
       title={title}
+      refreshNoun="this form"
       open
       // During the shown-once callback-secret reveal the secret cannot be
       // re-read, so light dismissal is disabled there — only the explicit Done

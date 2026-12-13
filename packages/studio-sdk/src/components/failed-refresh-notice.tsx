@@ -113,6 +113,11 @@ export function FailedRefreshBoundary({
   );
 }
 
+/** The flags of each read as they stand, so a later change of a read is a new set. */
+function heldReads(reads: readonly RefreshableRead[]): readonly RefreshableRead[] {
+  return reads.map(({ isRefetchError, error, refetch }) => ({ isRefetchError, error, refetch }));
+}
+
 function sameReads(a: readonly RefreshableRead[], b: readonly RefreshableRead[]): boolean {
   return (
     a.length === b.length &&
@@ -140,26 +145,19 @@ export function useRegisterRefreshableReads(reads: readonly RefreshableRead[]): 
     );
   }
   const id = useId();
-  const sent = useRef<{
-    readonly registry: RefreshRegistry;
-    readonly reads: readonly RefreshableRead[];
-  } | null>(null);
+  const [held, setHeld] = useState(() => heldReads(reads));
+  if (!sameReads(held, reads)) setHeld(heldReads(reads));
+  const latest = useRef(held);
   useEffect(() => {
-    if (sent.current?.registry === registry && sameReads(sent.current.reads, reads)) return;
-    const held = reads.map(({ isRefetchError, error, refetch }) => ({
-      isRefetchError,
-      error,
-      refetch,
-    }));
-    sent.current = { registry, reads: held };
-    registry.setReads(id, held);
-  });
-  useEffect(
-    () => () => {
+    registry.setReads(id, latest.current);
+    return () => {
       registry.setReads(id, null);
-    },
-    [registry, id],
-  );
+    };
+  }, [registry, id]);
+  useEffect(() => {
+    latest.current = held;
+    registry.setReads(id, held);
+  }, [registry, id, held]);
 }
 
 /**

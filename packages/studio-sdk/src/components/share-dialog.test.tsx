@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithRefusalReaders } from '../test-listing-refusals';
-import type { PrincipalListQuery } from './principal-picker';
 import { SHARE_NEVER_SHARED_NOTE, ShareDialog, type ShareDialogProps } from './share-dialog';
+import { forbiddenRead, stubQuery } from './test-picker-reads';
 
 const IDLE = { isPending: false, failure: null };
 
@@ -12,42 +12,6 @@ const PEOPLE = [
   { user_id: 'u-alice', display_name: 'Alice' },
   { user_id: 'u-bob', display_name: 'Bob' },
 ];
-
-function listed(data = PEOPLE): PrincipalListQuery {
-  return {
-    data,
-    isPending: false,
-    isError: false,
-    isLoadingError: false,
-    isRefetchError: false,
-    error: null,
-    refetch: vi.fn(() => Promise.resolve()),
-  };
-}
-
-function refused(): PrincipalListQuery {
-  return {
-    data: undefined,
-    isPending: false,
-    isError: true,
-    isLoadingError: true,
-    isRefetchError: false,
-    error: Object.assign(new Error('admin only'), { status: 403 }),
-    refetch: vi.fn(() => Promise.resolve()),
-  };
-}
-
-function failed(data?: typeof PEOPLE): PrincipalListQuery {
-  return {
-    data,
-    isPending: false,
-    isError: true,
-    isLoadingError: data === undefined,
-    isRefetchError: data !== undefined,
-    error: new Error('bad gateway'),
-    refetch: vi.fn(() => Promise.resolve()),
-  };
-}
 
 function renderShare(overrides: Partial<ShareDialogProps> = {}) {
   const onShare = vi.fn();
@@ -57,7 +21,7 @@ function renderShare(overrides: Partial<ShareDialogProps> = {}) {
     <ShareDialog
       name="planner"
       sharedWith={null}
-      principals={listed()}
+      principals={stubQuery({ data: PEOPLE })}
       onShare={onShare}
       onUnshare={onUnshare}
       shareWrite={IDLE}
@@ -116,7 +80,7 @@ describe('ShareDialog', () => {
 
   it('a session that cannot list people types each id, with the note saying why', async () => {
     const user = userEvent.setup();
-    const { onShare, dialog } = renderShare({ principals: refused() });
+    const { onShare, dialog } = renderShare({ principals: stubQuery(forbiddenRead) });
     await user.click(within(dialog).getByRole('radio', { name: 'Named people' }));
     expect(within(dialog).getByText(/cannot list people/)).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'Person id' }), 'u-carol{Enter}');
@@ -125,8 +89,18 @@ describe('ShareDialog', () => {
   });
 
   it.each([
-    { when: 'at opening', principals: failed(), alice: 'u-alice', bob: 'u-bob' },
-    { when: 'on a later re-read', principals: failed(PEOPLE), alice: 'Alice', bob: 'Bob' },
+    {
+      when: 'at opening',
+      principals: stubQuery<typeof PEOPLE>({ isError: true, error: new Error('bad gateway') }),
+      alice: 'u-alice',
+      bob: 'u-bob',
+    },
+    {
+      when: 'on a later re-read',
+      principals: stubQuery({ data: PEOPLE, isError: true, error: new Error('bad gateway') }),
+      alice: 'Alice',
+      bob: 'Bob',
+    },
   ])(
     'a people read that fails $when keeps the named people shown, and Share sends those left',
     async ({ principals, alice, bob }) => {
@@ -146,7 +120,10 @@ describe('ShareDialog', () => {
   );
 
   it('says a failed re-read of the people on the dialog\'s line, named "people"', () => {
-    const { dialog } = renderShare({ sharedWith: ['u-alice'], principals: failed(PEOPLE) });
+    const { dialog } = renderShare({
+      sharedWith: ['u-alice'],
+      principals: stubQuery({ data: PEOPLE, isError: true, error: new Error('bad gateway') }),
+    });
     expect(within(dialog).getByText('Could not refresh people: bad gateway')).toBeInTheDocument();
   });
 
@@ -198,7 +175,7 @@ describe('ShareDialog', () => {
       <ShareDialog
         name="planner"
         sharedWith="*"
-        principals={listed()}
+        principals={stubQuery({ data: PEOPLE })}
         onShare={vi.fn()}
         onUnshare={vi.fn()}
         shareWrite={IDLE}

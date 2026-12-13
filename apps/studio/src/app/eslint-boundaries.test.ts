@@ -351,9 +351,10 @@ describe('@tai42/jq-studio confinement', () => {
 });
 
 /**
- * The test support (`@tai42/test-support`): helpers shared by the features' tests, never
- * built. A feature reaches it from test code alone, so a test helper never lands in a built
- * feature; the package itself reaches only the API client and its own externals.
+ * The test support (`@tai42/test-support`): helpers shared by the features' and the shell
+ * app's tests, never built. A feature or the app reaches it from test code alone, so a test
+ * helper never lands in a built package; the package itself reaches only the API client and
+ * its own externals, the test runner among them.
  */
 describe('@tai42/test-support confinement', () => {
   const strictRule = boundariesDependenciesRule(false);
@@ -368,6 +369,17 @@ describe('@tai42/test-support confinement', () => {
 
   it('withholds the test support from feature production source', async () => {
     const errors = await boundaryErrorsAt(featureHooksFile, importTestSupport, strictRule);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.message).toContain('to elements of type "test-support"');
+  });
+
+  it('permits the test support in an app test', async () => {
+    const errors = await boundaryErrorsAt(appTestFile, importTestSupport, testRule);
+    expect(errors).toEqual([]);
+  });
+
+  it('withholds the test support from app production source', async () => {
+    const errors = await boundaryErrorsAt(appFile, importTestSupport, strictRule);
     expect(errors).toHaveLength(1);
     expect(errors[0]?.message).toContain('to elements of type "test-support"');
   });
@@ -388,13 +400,20 @@ describe('@tai42/test-support confinement', () => {
     expect(refused[0]?.message).toContain('to elements of type "sdk"');
   });
 
-  it('lets the test support import the query cache and the testing library, and no other external', async () => {
+  it('lets the test support import the query cache, the testing library and vitest, and no other runner or external', async () => {
     const allowed = await boundaryErrorsAt(
       testSupportFile,
-      "import '@tanstack/react-query';\nimport '@testing-library/react';\n",
+      "import '@tanstack/react-query';\nimport '@testing-library/react';\nimport 'vitest';\n",
       strictRule,
     );
     expect(allowed).toEqual([]);
+    const otherRunner = await boundaryErrorsAt(
+      testSupportFile,
+      "import '@jest/globals';\n",
+      strictRule,
+    );
+    expect(otherRunner).toHaveLength(1);
+    expect(otherRunner[0]?.message).toContain('@jest/globals');
     const refused = await boundaryErrorsAt(testSupportFile, "import 'zustand';\n", strictRule);
     expect(refused).toHaveLength(1);
     expect(refused[0]?.message).toContain('zustand');
