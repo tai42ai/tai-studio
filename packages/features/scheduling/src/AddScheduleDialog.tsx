@@ -15,7 +15,7 @@
  * cron builder; it is split into its five fields (a sixth leading seconds field is
  * dropped), and an expression of any other length is a field error.
  */
-import { runsAsRefusalOf, type StateBinding } from '@tai42/api-client';
+import type { StateBinding } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
@@ -24,24 +24,15 @@ import {
   ErrorState,
   StateBindingSection,
   SubjectSection,
-  useApi,
   useExecutionKeyBinding,
 } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
-import { schedulesKey } from './keys';
-import {
-  buildScheduleBody,
-  hasFieldError,
-  parseKwargs,
-  type ScheduleBody,
-  type ScheduleMode,
-  validateScheduleForm,
-} from './schedule-form';
+import { type ScheduleMode, validateScheduleForm } from './schedule-form';
 import { ScheduleContractSection } from './ScheduleContractSection';
 import { ScheduleFields } from './ScheduleFields';
 import { ScheduleSpecFields } from './ScheduleSpecFields';
+import { useAddSchedule } from './use-add-schedule';
 import { useScheduleBinding } from './use-schedule-binding';
 import { useScheduleContract } from './use-schedule-contract';
 import { useScheduleExecutionKeys } from './use-schedule-execution-key';
@@ -49,17 +40,12 @@ import { useScheduleSubject } from './use-schedule-subject';
 import { useScheduleTools } from './use-schedule-tools';
 
 export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
-
   const [name, setName] = useState('');
   const [tool, setTool] = useState<string | null>(null);
   const [kwargs, setKwargs] = useState('{}');
   const [mode, setMode] = useState<ScheduleMode>('crontab');
   const [interval, setInterval] = useState('');
   const [cron, setCron] = useState('');
-  const [submitted, setSubmitted] = useState(false);
-  const [kwargsError, setKwargsError] = useState<string | null>(null);
   // The optional door-layer state binding applied around every fire of this schedule.
   const [stateBinding, setStateBinding] = useState<StateBinding | null>(null);
   // The execution key + the four door-contract jqs a parkable-driving schedule carries.
@@ -78,38 +64,18 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
   const binding = useExecutionKeyBinding();
   const keysQuery = useScheduleExecutionKeys(binding.mode === 'checked');
   const subject = useScheduleSubject();
-
-  const add = useMutation({
-    mutationFn: (body: ScheduleBody) => api.addSchedule(body),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: schedulesKey });
-      onClose();
-    },
-  });
+  const { add, keyRefusal, submitted, kwargsError, submit } = useAddSchedule(onClose);
 
   const validation = validateScheduleForm({ name, tool, mode, interval, cron });
-  const keyRefusal = runsAsRefusalOf(add.error);
 
-  const handleSubmit = useCallback(() => {
-    // A submit starts with no verdict of an earlier save.
-    add.reset();
-    setSubmitted(true);
-    setKwargsError(null);
-    subject.setError(null);
-
-    const kwargsResult = parseKwargs(kwargs);
-    if (!kwargsResult.ok) {
-      setKwargsError(kwargsResult.message);
-      return;
-    }
-    if (hasFieldError(validation) || tool === null) return;
-
-    const built = buildScheduleBody(
-      {
+  const handleSubmit = (): void => {
+    submit({
+      kwargs,
+      validation,
+      body: {
         tool,
         name,
         mode,
-        intervalValue: validation.intervalValue,
         cron,
         subjectTarget: subject.target,
         subjectKind: subject.kind,
@@ -118,16 +84,9 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
         executionKey: boundExecutionKey(contract.executionKey, binding),
         contract: contract.contract,
       },
-      kwargsResult.value,
-    );
-    if (!built.ok) {
-      // A cron expression of the wrong length is a field error caught above, so only the
-      // subject reaches here.
-      subject.setError(built.message);
-      return;
-    }
-    add.mutate(built.body);
-  }, [add, binding, contract, cron, kwargs, mode, name, stateBinding, subject, tool, validation]);
+      setSubjectError: subject.setError,
+    });
+  };
 
   return (
     <Dialog
