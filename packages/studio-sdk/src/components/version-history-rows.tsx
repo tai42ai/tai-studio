@@ -218,7 +218,6 @@ export function RollbackConfirmDialog({
         <Button onClick={onCancel}>Cancel</Button>
         <Button
           variant="primary"
-
           onClick={() => {
             onConfirm(version);
           }}

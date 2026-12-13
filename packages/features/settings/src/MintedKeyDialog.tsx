@@ -125,7 +125,6 @@ export function MintedKeyDialog({
             <div style={dialogActionsStyle}>
               <Button
                 type="button"
-
                 onClick={() => {
                   mutation.mutate();
                 }}
@@ -139,7 +138,6 @@ export function MintedKeyDialog({
         ) : (
           <Button
             type="button"
-
             onClick={() => {
               mutation.mutate();
             }}
