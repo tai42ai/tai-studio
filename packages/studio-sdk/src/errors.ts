@@ -21,7 +21,10 @@ export function errorStatus(error: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
-/** True when `error` is a refusal for want of a grant: its {@link errorStatus} is `403`. */
+/**
+ * True when `error` is a refusal for want of a grant: it carries a numeric HTTP `status` of
+ * `403`, as an `ApiError` does.
+ */
 export function isForbiddenError(error: unknown): boolean {
   return errorStatus(error) === 403;
 }

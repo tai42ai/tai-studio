@@ -30,6 +30,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  rolesQuery,
   Spinner,
   useApi,
   useRegisterRefreshableRead,
@@ -165,10 +166,7 @@ export interface RolesTabProps {
 export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
   const api = useApi();
 
-  const rolesQuery = useQuery({
-    queryKey: rolesKey,
-    queryFn: ({ signal }) => api.listRoles(signal),
-  });
+  const rolesListing = useQuery(rolesQuery(api));
   const routesQuery = useQuery({
     queryKey: authRoutesKey,
     queryFn: ({ signal }) => api.listAuthRoutes(signal),
@@ -178,27 +176,27 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
   const [createOpen, setCreateOpen] = useState(false);
   const [versionsRole, setVersionsRole] = useState<RoleBody | null>(null);
   const [deleteName, setDeleteName] = useState<string | null>(null);
-  useRegisterRefreshableRead(rolesQuery);
+  useRegisterRefreshableRead(rolesListing);
   useRegisterRefreshableRead(routesQuery);
 
   // A failed re-read keeps the tab, its open dialogs and their drafts; the screen's line says it.
-  if (rolesQuery.isLoadingError || routesQuery.isLoadingError) {
-    const error = rolesQuery.isLoadingError ? rolesQuery.error : routesQuery.error;
+  if (rolesListing.isLoadingError || routesQuery.isLoadingError) {
+    const error = rolesListing.isLoadingError ? rolesListing.error : routesQuery.error;
     return (
       <ErrorState
         message={errorMessage(error)}
         onRetry={() => {
-          void rolesQuery.refetch();
+          void rolesListing.refetch();
           void routesQuery.refetch();
         }}
       />
     );
   }
-  if (rolesQuery.isPending || routesQuery.isPending) {
+  if (rolesListing.isPending || routesQuery.isPending) {
     return <Spinner label="Loading roles" />;
   }
 
-  const roles = [...rolesQuery.data].sort((a, b) => a.name.localeCompare(b.name));
+  const roles = [...rolesListing.data].sort((a, b) => a.name.localeCompare(b.name));
   const groups = featureGroupsOf(routesQuery.data);
   const grantableGroups = groups.filter((group) => group.grantable);
   const levelFreeGroups = groups.filter((group) => !group.grantable);
