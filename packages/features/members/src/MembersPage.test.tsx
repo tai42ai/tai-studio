@@ -806,6 +806,67 @@ describe('MembersPage person actions', () => {
     expect(deletePrincipal).toHaveBeenCalledWith('p-hand');
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
   });
+
+  it('places the owed-completion text under the People table, before Pending invitations, and with the empty state once the last person is gone', async () => {
+    const disabledText = 'the principal was disabled; its enforcement was not refreshed';
+    const removedText = 'the principal was removed; its enforcement was not refreshed';
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce({ members: [held], invites: [] })
+      .mockResolvedValueOnce({ members: [held], invites: [] })
+      .mockResolvedValue({ members: [], invites: [] });
+    const updatePrincipal = vi.fn().mockRejectedValue(new ApiError(disabledText, 503));
+    const deletePrincipal = vi.fn().mockRejectedValue(new ApiError(removedText, 503));
+    renderPage(stubClient({ listMembers, updatePrincipal, deletePrincipal }));
+    const user = userEvent.setup();
+    const openMenu = async (): Promise<void> => {
+      const group = await screen.findByRole('group', { name: 'Actions for Ada' });
+      await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    };
+
+    await openMenu();
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Disable Ada' })).getByRole('button', {
+        name: 'Disable',
+      }),
+    );
+    const underTable = await screen.findByRole('alert');
+    expect(underTable).toHaveTextContent(disabledText);
+    const peopleSection = screen.getByRole('heading', { name: 'People' }).parentElement;
+    expect(peopleSection).toContainElement(underTable);
+    expect(
+      screen.getByTestId('members-table').compareDocumentPosition(underTable) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      underTable.compareDocumentPosition(
+        screen.getByRole('heading', { name: 'Pending invitations' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await openMenu();
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Remove Ada' })).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
+    const empty = await screen.findByText('No people yet');
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(removedText);
+    });
+    const emptyCard = empty.closest('.tai-card');
+    expect(emptyCard).toContainElement(screen.getByRole('alert'));
+  });
 });
 
 describe('MembersPage add a person', () => {

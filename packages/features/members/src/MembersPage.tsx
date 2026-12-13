@@ -411,6 +411,15 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
       Add a person
     </Button>
   );
+  const owedLine =
+    owed === null ? null : (
+      <OwedCompletionLine
+        text={owed}
+        onDismiss={() => {
+          setOwed(null);
+        }}
+      />
+    );
   let headerActions: ReactNode = addPerson;
   let body: ReactNode;
   // Both reads gate the page together: the directory carries the rows, the catalog
@@ -451,10 +460,13 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
     if (listing.data.members.length === 0 && listing.data.invites.length === 0) {
       body = (
         <Card>
-          <EmptyState
-            title="No people yet"
-            description="People — an accounts provider's members and the persons added by hand — and outstanding invitations appear here."
-          />
+          <div style={sectionBodyStyle}>
+            <EmptyState
+              title="No people yet"
+              description="People — an accounts provider's members and the persons added by hand — and outstanding invitations appear here."
+            />
+            {owedLine}
+          </div>
         </Card>
       );
     } else {
@@ -469,6 +481,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
                 onInvoke={onInvoke}
                 onPrincipalActLanded={(text) => void onPrincipalActLanded(text)}
               />
+              {owedLine}
             </div>
           </Card>
           <Card>
@@ -488,14 +501,6 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
       <FailedRefreshBoundary noun="members" reads={[listing, catalog]}>
         {body}
       </FailedRefreshBoundary>
-      {owed === null ? null : (
-        <OwedCompletionLine
-          text={owed}
-          onDismiss={() => {
-            setOwed(null);
-          }}
-        />
-      )}
       {active !== null ? (
         <ActionDialog
           descriptor={active.descriptor}
