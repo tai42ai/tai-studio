@@ -469,14 +469,6 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
                 onInvoke={onInvoke}
                 onPrincipalActLanded={(text) => void onPrincipalActLanded(text)}
               />
-              {owed === null ? null : (
-                <OwedCompletionLine
-                  text={owed}
-                  onDismiss={() => {
-                    setOwed(null);
-                  }}
-                />
-              )}
             </div>
           </Card>
           <Card>
@@ -496,6 +488,14 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
       <FailedRefreshBoundary noun="members" reads={[listing, catalog]}>
         {body}
       </FailedRefreshBoundary>
+      {owed === null ? null : (
+        <OwedCompletionLine
+          text={owed}
+          onDismiss={() => {
+            setOwed(null);
+          }}
+        />
+      )}
       {active !== null ? (
         <ActionDialog
           descriptor={active.descriptor}

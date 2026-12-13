@@ -776,6 +776,36 @@ describe('MembersPage person actions', () => {
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(text)).toBeNull();
   });
+
+  it("shows the server's owed-completion text over the empty state when the last person's removal answers 503", async () => {
+    const text = 'the principal was removed; its enforcement was not refreshed';
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce({ members: [held], invites: [] })
+      .mockResolvedValue({ members: [], invites: [] });
+    const deletePrincipal = vi.fn().mockRejectedValue(new ApiError(text, 503));
+    renderPage(stubClient({ listMembers, deletePrincipal }));
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', { name: 'Actions for Ada' });
+    await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Remove Ada' })).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
+    expect(await screen.findByText('No people yet')).toBeInTheDocument();
+    expect(deletePrincipal).toHaveBeenCalledWith('p-hand');
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
 });
 
 describe('MembersPage add a person', () => {
