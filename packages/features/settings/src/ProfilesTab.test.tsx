@@ -1,10 +1,9 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import { GuardedTabs } from '@tai42/studio-sdk';
 import { refocusWindow, settleReads } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ProfilesTab } from './ProfilesTab';
 import {
@@ -89,10 +88,6 @@ function findRefreshNotice(
 }
 
 describe('ProfilesTab — the edit dialog through a re-read', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it('keeps unsaved edits through a failed background re-read, says it in the dialog and holds "Save profile"', async () => {
     let down = false;
     const read =

@@ -19,7 +19,7 @@ import {
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
@@ -235,7 +235,6 @@ describe('SystemPage', () => {
     expect(screen.getByText('Healthy')).toBeInTheDocument();
     expect(screen.getByText('CeleryBackend')).toBeInTheDocument();
     expect(screen.getByText('w1')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('shows a healthy badge when /health returns "OK"', async () => {

@@ -7,7 +7,8 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { refocusWindow } from '@tai42/test-support';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
@@ -170,15 +171,11 @@ describe('NotificationsPage', () => {
     renderWithProviders(<NotificationsPage search={{}} />, { client });
     const list = await screen.findByTestId('notifications-list');
     expect(within(list).getByText('Backup completed')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     const line = await screen.findByText('Could not refresh notifications: feed down');
     const heading = screen.getByRole('heading', { level: 1 });
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Backup completed')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('renders the full rich shape: an inline image, a link, options and audience', async () => {

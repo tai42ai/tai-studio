@@ -111,7 +111,7 @@ export function PresetDetail({
           <PresetDetailHeader
             preset={preset}
             headingRef={headingRef}
-            metaReady={metaQuery.isSuccess}
+            metaReady={metaQuery.data !== undefined}
             onNewVersion={() => {
               setSaveOpen(true);
             }}

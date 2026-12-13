@@ -21,7 +21,6 @@ import {
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -256,7 +255,6 @@ describe('InstalledTab — a failed re-read', () => {
     });
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByText(/security advisory affects installed plugins/)).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 });
 

@@ -2,10 +2,9 @@
 // seams, so its flows are a heavy render chain; userEvent runs without its inter-key delay.
 import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ApiKeysTab } from './ApiKeysTab';
 import { clickWhenInteractable, fullProjection, renderWithProviders } from './test-utils';
@@ -73,10 +72,6 @@ function renderTab(
 }
 
 describe('ApiKeysTab — edit key', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it("keeps the open edit dialog and its draft over a failed re-read of the keys, said on the screen's line", async () => {
     const user = userEvent.setup({ delay: null });
     let down = false;

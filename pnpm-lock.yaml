@@ -207,6 +207,9 @@ importers:
         specifier: ^5.0.2
         version: 5.0.14(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../packages/test-support
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.3.6(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
@@ -476,6 +479,9 @@ importers:
         specifier: workspace:*
         version: link:../../studio-sdk
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.103.1(react@19.3.1)
@@ -724,6 +730,9 @@ importers:
         specifier: workspace:*
         version: link:../../studio-sdk
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.103.1(react@19.3.1)
@@ -770,6 +779,9 @@ importers:
         specifier: workspace:*
         version: link:../../studio-sdk
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.103.1(react@19.3.1)
@@ -816,6 +828,9 @@ importers:
         specifier: workspace:*
         version: link:../../studio-sdk
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.103.1(react@19.3.1)
@@ -862,6 +877,9 @@ importers:
         specifier: workspace:*
         version: link:../../studio-sdk
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.103.1(react@19.3.1)
@@ -911,6 +929,9 @@ importers:
         specifier: workspace:*
         version: link:../../studio-sdk
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.103.1(react@19.3.1)
@@ -1064,6 +1085,9 @@ importers:
         specifier: workspace:*
         version: link:../../studio-sdk
     devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.103.1(react@19.3.1)
@@ -1289,6 +1313,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.5(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.3(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.3.6(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.3.6(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 

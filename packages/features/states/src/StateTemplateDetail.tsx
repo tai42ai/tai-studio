@@ -13,7 +13,6 @@
  * edits it.
  */
 import {
-  ApiError,
   schemas,
   type StateRegimeRule,
   type StateTemplateDocument,
@@ -42,13 +41,13 @@ import {
   THead,
   TR,
   useApi,
-  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { stateTemplateDetailKey } from './keys';
 import { storedSchemaRef } from './SchemaField';
+import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 /** The check a template declares, read from `declarations.check`; `null` when absent. */
 function checkBody(document: StateTemplateDocument): TemplatedText | null {
@@ -296,14 +295,8 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
     queryFn: ({ signal }) => api.getStateTemplate(name, signal),
   });
 
-  // An OFF store and a missing one keep their own states; any other failed re-read is the
-  // page's line.
-  const notFound = query.error instanceof ApiError && query.error.status === 404;
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && !notFound && !isFeatureDisabled(query.error),
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const notFound = isMissingStatesRecord(query.error);
+  useRegisterStatesRecordRead(query);
 
   if (query.isError && isFeatureDisabled(query.error)) {
     return (

@@ -3989,6 +3989,9 @@ export function useRegisterDirty(dirty: boolean): void;
 export function useRegisterRefreshableRead(read: RefreshableRead): void;
 
 // @public
+export function useRegisterRefreshableReads(reads: readonly RefreshableRead[]): void;
+
+// @public
 export function useReloadToolDisplayNames(): () => void;
 
 // @public

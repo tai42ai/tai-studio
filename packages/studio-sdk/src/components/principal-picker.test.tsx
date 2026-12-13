@@ -1,38 +1,17 @@
-import { render as renderBare, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FailedRefreshBoundary } from './failed-refresh-notice';
 import { type PrincipalListQuery, PrincipalPicker } from './principal-picker';
+import { renderInRefreshBoundary, stubQuery } from './test-picker-reads';
 
-/** A read in the state `overrides` give; an error over no data is the opening read's. */
-function query(overrides: Partial<PrincipalListQuery>): PrincipalListQuery {
-  const isError = overrides.isError ?? false;
-  return {
-    data: undefined,
-    isPending: false,
-    isError,
-    isLoadingError: isError && overrides.data === undefined,
-    isRefetchError: isError && overrides.data !== undefined,
-    error: null,
-    refetch: vi.fn(() => Promise.resolve()),
-    ...overrides,
-  };
-}
-
-/** Renders inside the line every picker host draws. */
-function render(ui: ReactNode) {
-  return renderBare(ui, {
-    wrapper: ({ children }) => (
-      <FailedRefreshBoundary noun="people">{children}</FailedRefreshBoundary>
-    ),
-  });
-}
+const query = (overrides: Partial<PrincipalListQuery>): PrincipalListQuery => stubQuery(overrides);
 
 describe('PrincipalPicker', () => {
   it('pending: a disabled add control reading the load', () => {
-    render(<PrincipalPicker query={query({ isPending: true })} value={[]} onChange={vi.fn()} />);
+    renderInRefreshBoundary(
+      <PrincipalPicker query={query({ isPending: true })} value={[]} onChange={vi.fn()} />,
+    );
     const add = screen.getByRole('combobox', { name: 'Add a person' });
     expect(add).toBeDisabled();
     expect(add).toHaveTextContent('Loading people…');
@@ -40,7 +19,7 @@ describe('PrincipalPicker', () => {
 
   it('a failed read shows its error with Retry', async () => {
     const refetch = vi.fn(() => Promise.resolve());
-    render(
+    renderInRefreshBoundary(
       <PrincipalPicker
         query={query({ isError: true, error: new Error('store down'), refetch })}
         value={[]}
@@ -53,7 +32,7 @@ describe('PrincipalPicker', () => {
   });
 
   it("a re-read that fails keeps the list and the chosen people, said on its host's line", () => {
-    render(
+    renderInRefreshBoundary(
       <PrincipalPicker
         query={query({
           data: [{ user_id: 'u-bob', display_name: 'Bob' }],
@@ -66,14 +45,14 @@ describe('PrincipalPicker', () => {
     );
     expect(screen.getByRole('listitem')).toHaveTextContent('Bob');
     expect(screen.getByRole('combobox', { name: 'Add a person' })).toBeEnabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh people: store down');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh this form: store down');
   });
 
   it.each([{ when: 'at opening', data: undefined, shown: 'u-bob' }])(
     'a read that fails $when keeps the chosen people removable, its error in place of the add control',
     async ({ data, shown }) => {
       const onChange = vi.fn();
-      render(
+      renderInRefreshBoundary(
         <PrincipalPicker
           query={query({ data, isError: true, error: new Error('store down') })}
           value={['u-bob']}
@@ -97,7 +76,7 @@ describe('PrincipalPicker', () => {
   it('offers only the people not yet chosen, and removes a chosen one', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <PrincipalPicker
         query={query({
           data: [
@@ -119,7 +98,9 @@ describe('PrincipalPicker', () => {
   });
 
   it('a chosen id the list does not hold shows as the id', () => {
-    render(<PrincipalPicker query={query({ data: [] })} value={['u-gone']} onChange={vi.fn()} />);
+    renderInRefreshBoundary(
+      <PrincipalPicker query={query({ data: [] })} value={['u-gone']} onChange={vi.fn()} />,
+    );
     expect(screen.getByRole('listitem')).toHaveTextContent('u-gone');
   });
 });

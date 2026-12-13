@@ -1,8 +1,8 @@
 import { type ApiClient, ApiError, type PersonLimits } from '@tai42/api-client';
-import { focusManager } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { LimitsDialog } from './LimitsDialog';
 import { adminProjection, wrapper } from './test-utils';
@@ -50,10 +50,6 @@ function renderDialog(overrides: Partial<ApiClient> = {}) {
 }
 
 describe('LimitsDialog', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it("keeps the form and its edits over a failed re-read, said on the dialog's line", async () => {
     renderDialog({
       getPersonLimits: vi
@@ -64,10 +60,7 @@ describe('LimitsDialog', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Limits for alice@example.com' });
     const user = userEvent.setup();
     await user.type(await within(dialog).findByRole('spinbutton', { name: 'Idle shutdown' }), '15');
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(
       await within(dialog).findByText(
         'Could not refresh limits for alice@example.com: limits down',

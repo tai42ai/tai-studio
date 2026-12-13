@@ -1,4 +1,9 @@
-import { failureWithRoll, reportHeading, ROLL_FAILURE_HEADING } from '@tai42/test-support';
+import {
+  cancelDialog,
+  failureWithRoll,
+  reportHeading,
+  ROLL_FAILURE_HEADING,
+} from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -208,10 +213,7 @@ describe('McpServersSection — mounted + failed status', () => {
     expect(within(alert).queryByText(/re-run the reload/)).not.toBeInTheDocument();
 
     // Explicit close: the operator dismisses the dialog, and the report goes with it.
-    await user.click(within(openDialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(openDialog);
   });
 
   it('reports a converged deregister calmly, with no fleet-failure alert', async () => {

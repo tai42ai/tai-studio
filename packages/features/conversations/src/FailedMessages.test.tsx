@@ -5,7 +5,6 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -44,7 +43,6 @@ describe('FailedMessages', () => {
       await screen.findByText('Could not refresh conversations: listing down'),
     ).toBeInTheDocument();
     expect(screen.getByText('support')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('shows a skeleton while the listing loads', () => {

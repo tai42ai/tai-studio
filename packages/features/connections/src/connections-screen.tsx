@@ -108,11 +108,11 @@ export function ConnectionsScreen({
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Connections" title="Connections" />
+      <ActLineNotice line={page.dialogAwaited ? null : line} onDismiss={onDismissLine} />
       <FailedRefreshBoundary
         noun="connections"
         reads={[reads.rereads.services, reads.rereads.connections, ...reads.rereads.listings]}
       >
-        <ActLineNotice line={page.dialogAwaited ? null : line} onDismiss={onDismissLine} />
         {page.notInstalled !== null ? (
           <ErrorState message={notInstalledLine(page.notInstalled)} />
         ) : null}

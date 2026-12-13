@@ -10,7 +10,6 @@ import type { RoutePanelProps } from '@tai42/studio-sdk';
 import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -179,7 +178,6 @@ describe('RoutePanels', () => {
       await screen.findByText('Could not refresh conversations: catalogue down'),
     ).toBeInTheDocument();
     expect(region).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('surfaces the route catalogue failure as an error card with a retry', async () => {

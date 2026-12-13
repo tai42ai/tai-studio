@@ -5,6 +5,7 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
+import { cancelDialog } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
@@ -12,7 +13,6 @@ import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
 import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import {
-  cancelDialog,
   connection,
   connectionsAnswer,
   connector,
@@ -199,10 +199,7 @@ describe('the connection detail', () => {
     const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
     fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reconnect' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     const opened = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
     await act(async () => {
@@ -314,10 +311,7 @@ describe('the connection detail', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
       const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
+      await cancelDialog(dialog);
     }
 
     it('and goes through after a Disconnect opened again returns to the list, which says the grant is still live', async () => {
@@ -363,10 +357,7 @@ describe('the connection detail', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
       const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
+      await cancelDialog(dialog);
       visitList();
       await visitOther();
       await act(async () => {
@@ -486,10 +477,7 @@ describe('the connection detail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     unmount();
     await act(async () => {
       done.resolve({

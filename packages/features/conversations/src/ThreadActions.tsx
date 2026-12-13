@@ -14,9 +14,9 @@
  *   is not offered there — erasure stays reachable through its API door and the CLI.
  *
  * Both are guarded by a confirm with plainly truthful copy that runs its act itself; the
- * acts' ends are the page's (`thread-act-ends.ts`), so an act that ends after the person
- * left this thread still lands. A failure shows in its confirm while that is open; under
- * the actions while the person is on this thread; on the page's line once they are not.
+ * acts' ends are the page's, so an act that ends after the person left this thread still
+ * lands. A failure shows in its confirm while that is open; under the actions while the
+ * person is on this thread; on the page's line once they are not.
  */
 import { apiRoutes } from '@tai42/api-client';
 import { Button, Card, useApi, useCanWrite, useOpenDialog, WriteFailure } from '@tai42/studio-sdk';

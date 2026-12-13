@@ -7,6 +7,7 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
+import { cancelDialog } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
@@ -256,10 +257,7 @@ describe('install and connect', () => {
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('mail-1');
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
     const opened = screen.getByRole('dialog', { name: 'Connect Acme Mail' });
     await act(async () => {
@@ -307,10 +305,7 @@ describe('install and connect', () => {
     const dialog = await connectEveryone();
     expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
     expect(screen.getAllByText(/share refused/)).toHaveLength(1);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
   });
 
@@ -322,10 +317,7 @@ describe('install and connect', () => {
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('mail-1');
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     await act(async () => {
       share.reject(new Error('share refused'));
       await share.promise.catch(() => undefined);
@@ -357,10 +349,7 @@ describe('install and connect', () => {
     await waitFor(() => {
       expect(opened).toHaveBeenCalledTimes(1);
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     return popup;
   }
 
@@ -390,10 +379,7 @@ describe('install and connect', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
     const dialog = await screen.findByRole('dialog', { name: 'Install and connect Acme Mail' });
     fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     await act(async () => {
       install.reject(error);
       await install.promise.catch(() => undefined);

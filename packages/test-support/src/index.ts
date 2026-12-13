@@ -4,7 +4,8 @@
  */
 import { type ApiClient, ApiError, createApiClient } from '@tai42/api-client';
 import { focusManager } from '@tanstack/react-query';
-import { act } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { expect, onTestFinished } from 'vitest';
 
 const {
   holdersFromError,
@@ -67,8 +68,22 @@ export const reportHeading =
   (_content: string, element: Element | null): boolean =>
     element?.tagName === 'STRONG' && element.textContent === text;
 
-/** The window loses and regains focus, so every stale read re-reads. */
+/** Clicks the dialog's Cancel and waits for it to close. */
+export async function cancelDialog(dialog: HTMLElement): Promise<void> {
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+}
+
+/**
+ * The window loses and regains focus, so every stale read re-reads. The focus it sets holds
+ * until the test ends, which hands it back to the document's own.
+ */
 export function refocusWindow(): void {
+  onTestFinished(() => {
+    focusManager.setFocused(undefined);
+  });
   act(() => {
     focusManager.setFocused(false);
   });

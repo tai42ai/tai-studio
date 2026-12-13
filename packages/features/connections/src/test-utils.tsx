@@ -32,9 +32,9 @@ import { deferred } from '@tai42/studio-sdk/testing';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { RenderResult } from '@testing-library/react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { expect, vi } from 'vitest';
+import { vi } from 'vitest';
 
 import { OAUTH_MESSAGE_TYPE } from './oauth';
 
@@ -173,14 +173,6 @@ export function signedIn(connectionId: string): OAuthCompleteResult {
 /** Whether `later` comes after `earlier` in the document. */
 export function follows(earlier: HTMLElement, later: HTMLElement): boolean {
   return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-}
-
-/** Clicks the dialog's Cancel and waits for it to close. */
-export async function cancelDialog(dialog: HTMLElement): Promise<void> {
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
 }
 
 /** A `one` connector of one `oauth` way, with two sub-services. */

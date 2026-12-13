@@ -2,8 +2,8 @@
  * navigation, and the in-memory filter with its URL commit. */
 import type { ApiClient } from '@tai42/api-client';
 import type { RouteSearch, RouteToken } from '@tai42/studio-sdk';
-import { focusManager } from '@tanstack/react-query';
-import { act, render, type RenderResult, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { render, type RenderResult, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useMemo, useState } from 'react';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -124,16 +124,12 @@ describe('StoragePage', () => {
     renderPage(<StoragePage search={{}} />, { client });
     const table = await screen.findByRole('table');
     expect(within(table).getByText('a.txt')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     const line = await screen.findByText('Could not refresh storage: listing down');
     const heading = screen.getByRole('heading', { level: 1, name: 'Storage' });
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
     expect(within(screen.getByRole('table')).getByText('a.txt')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('navigates into a virtual folder to its members', async () => {

@@ -7,8 +7,8 @@
 import type { PluginContext } from '@tai42/studio-sdk';
 import { STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { focusManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -308,15 +308,9 @@ describe('the Doors group', () => {
     landAuthed();
     const group = await screen.findByRole('list', { name: 'Doors' });
     expect(await within(group).findByText('sessions (no page)')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(await within(doorsList()).findByText(/Could not refresh doors: /)).toBeInTheDocument();
     expect(within(doorsList()).getByText('sessions (no page)')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(undefined);
-    });
   });
 
   it('reads the registry for a session the Doors page is not open to, and lists its pages', async () => {

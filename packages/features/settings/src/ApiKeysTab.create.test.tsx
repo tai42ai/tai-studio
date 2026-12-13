@@ -4,7 +4,6 @@
 // awaited signals.
 import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -470,7 +469,6 @@ describe('ApiKeysTab — create key', () => {
     expect(line).toHaveTextContent('roles down');
     expect(within(dialog).getByLabelText('Display name')).toHaveValue('New Bot');
     expect(within(dialog).getByRole('combobox', { name: 'Role' })).toBeEnabled();
-    focusManager.setFocused(undefined);
   });
 
   it('creates a service principal inline, selects it, and mints the key owned by it', async () => {

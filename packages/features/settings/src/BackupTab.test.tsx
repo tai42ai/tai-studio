@@ -1,6 +1,5 @@
 import { type ApiClient, ApiError, type BackupImportReport, schemas } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -53,7 +52,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  focusManager.setFocused(undefined);
 });
 
 describe('BackupTab', () => {

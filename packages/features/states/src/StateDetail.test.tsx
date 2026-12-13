@@ -5,7 +5,6 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -60,7 +59,36 @@ describe('StateDetail', () => {
     refocusWindow();
     expect(await screen.findByText(/^Could not refresh states: .*detail down/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
-    focusManager.setFocused(undefined);
+  });
+
+  it("says a store gone OFF on a re-read by its own state, never on the screen's line", async () => {
+    renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+      client: client({
+        getState: vi
+          .fn()
+          .mockResolvedValueOnce(detail())
+          .mockRejectedValue(new ApiError('no store', 501)),
+      }),
+    });
+    expect(await screen.findByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
+  it("says a state gone missing on a re-read by its own state, never on the screen's line", async () => {
+    renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+      client: client({
+        getState: vi
+          .fn()
+          .mockResolvedValueOnce(detail())
+          .mockRejectedValue(new ApiError('no such state', 404)),
+      }),
+    });
+    expect(await screen.findByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText("No state named 'profile'")).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
   it('switching a tab navigates ?tab=', async () => {

@@ -80,7 +80,7 @@ export interface PresetExplorerProps {
   readonly tagsAvailable: boolean;
   /** Re-read the overlay after a folder write. */
   readonly onFoldersChanged: FoldersChanged;
-  /** The overlay read succeeded, so the folder actions act on a known tree. */
+  /** The overlay has been read, so the folder actions act on a known tree. */
   readonly overlayLoaded: boolean;
 }
 

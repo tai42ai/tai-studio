@@ -14,10 +14,9 @@ import {
   type RoleGrants,
 } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { baseTierLabel, effectiveLevelsOf, featureGroupsOf } from './role-grants';
 import { RolesTab } from './RolesTab';
@@ -208,10 +207,6 @@ describe('RolesTab helpers', () => {
 // -- rendered surface --------------------------------------------------------
 
 describe('RolesTab', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it("keeps the tab, the open create dialog and its draft over a failed re-read, said on the screen's line", async () => {
     const user = userEvent.setup();
     let down = false;
@@ -225,7 +220,7 @@ describe('RolesTab', () => {
     down = true;
     refocusWindow();
     expect(await screen.findByText('Could not refresh settings: roles down')).toBeInTheDocument();
-    expect(dialog.getByLabelText('Role name')).toHaveValue('auditor');
+    expect(within(screen.getByRole('dialog')).getByLabelText('Role name')).toHaveValue('auditor');
   });
 
   it('walls the tab with the server text when its opening read fails', async () => {

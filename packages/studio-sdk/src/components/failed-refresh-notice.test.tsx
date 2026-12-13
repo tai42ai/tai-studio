@@ -8,6 +8,7 @@ import {
   type RefreshableRead,
   refreshNounOfTitle,
   useRegisterRefreshableRead,
+  useRegisterRefreshableReads,
 } from './failed-refresh-notice';
 
 function read(over: Partial<RefreshableRead> = {}): RefreshableRead {
@@ -21,6 +22,11 @@ function read(over: Partial<RefreshableRead> = {}): RefreshableRead {
 
 function Registered({ read: registered }: { readonly read: RefreshableRead }): ReactNode {
   useRegisterRefreshableRead(registered);
+  return <p>content</p>;
+}
+
+function RegisteredSet({ reads }: { readonly reads: readonly RefreshableRead[] }): ReactNode {
+  useRegisterRefreshableReads(reads);
   return <p>content</p>;
 }
 
@@ -48,8 +54,9 @@ describe('FailedRefreshBoundary', () => {
       </FailedRefreshBoundary>,
     );
     const line = screen.getByRole('alert');
-    expect(line).toHaveTextContent('Could not refresh widgets: bad gateway; timed out');
-    expect(line.querySelector('.tai-status-err')).not.toBeNull();
+    expect(line.querySelector('.tai-status-err')?.textContent).toBe(
+      'Could not refresh widgets: bad gateway; timed out',
+    );
     expect(line.querySelector('.tai-error-state')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.getByText('content')).toBeInTheDocument();
@@ -111,6 +118,32 @@ describe('FailedRefreshBoundary', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('region', { name: 'screen' })).toHaveFocus();
+  });
+
+  it('says each read of a registered set as its own, following the set as it changes', () => {
+    const { rerender } = render(
+      <FailedRefreshBoundary noun="widgets">
+        <RegisteredSet
+          reads={[
+            read({ isRefetchError: true, error: new Error('bad gateway') }),
+            read({ isRefetchError: true, error: new Error('timed out') }),
+          ]}
+        />
+      </FailedRefreshBoundary>,
+    );
+    expect(screen.getByRole('alert').querySelector('.tai-status-err')?.textContent).toBe(
+      'Could not refresh widgets: bad gateway; timed out',
+    );
+    rerender(
+      <FailedRefreshBoundary noun="widgets">
+        <RegisteredSet reads={[read({ isRefetchError: true, error: new Error('timed out') })]} />
+      </FailedRefreshBoundary>,
+    );
+    expect(screen.getByRole('alert').querySelector('.tai-status-err')?.textContent).toBe(
+      'Could not refresh widgets: timed out',
+    );
+    rerender(<FailedRefreshBoundary noun="widgets">{null}</FailedRefreshBoundary>);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says a registered read on the nearest boundary alone', () => {

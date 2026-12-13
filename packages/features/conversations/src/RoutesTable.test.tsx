@@ -5,7 +5,6 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -59,7 +58,6 @@ describe('RoutesTable', () => {
       await screen.findByText('Could not refresh conversations: routes down'),
     ).toBeInTheDocument();
     expect(within(table).getByText('whatsapp')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('shows a skeleton while the catalogue loads', () => {

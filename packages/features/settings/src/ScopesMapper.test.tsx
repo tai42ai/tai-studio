@@ -1,6 +1,6 @@
 import { type ApiClient, ApiError, type AuthRoute } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager, QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -284,7 +284,6 @@ describe('ScopesMapper create-scope', () => {
     expect(await screen.findByText('Could not refresh settings: routes down')).toBeInTheDocument();
     expect(screen.getByText('Saved when the first item is assigned.')).toBeInTheDocument();
     expect(screen.getByText('/a')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('rejects a duplicate scope name', async () => {

@@ -230,6 +230,7 @@ export function AttachmentsTable({
       {detach !== null ? (
         <ConfirmDialog
           title={`Detach '${detach}' from '${state.name}'?`}
+          refreshNoun={`the holders of '${detach}'`}
           refreshReads={[previewRead]}
           confirmLabel="Detach"
           pendingLabel="Detaching"

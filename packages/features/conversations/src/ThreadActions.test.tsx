@@ -10,7 +10,8 @@
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { cancelDialog } from '@tai42/test-support';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -202,7 +203,7 @@ describe('ThreadActions — ordinary thread', () => {
 
     await user.click(await screen.findByRole('button', { name: `Delete thread ${THREAD}` }));
     await user.click(screen.getByRole('button', { name: 'Delete thread' }));
-    await cancelConfirm(user);
+    await cancelDialog(screen.getByRole('dialog'));
 
     act(() => {
       answer.reject(new ApiError('the thread store is unavailable', 503));
@@ -210,15 +211,26 @@ describe('ThreadActions — ordinary thread', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('the thread store is unavailable');
   });
-});
 
-/** Cancel the open confirm while its act is still in flight. */
-async function cancelConfirm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  it('a cancelled delete that the server then refuses as a busy close shows the refusal under the actions', async () => {
+    const user = userEvent.setup();
+    const busy = 'a turn is running; close with force to stop it';
+    const answer = deferred<unknown>();
+    renderActions(THREAD, { deleteConversationThread: vi.fn().mockReturnValue(answer.promise) });
+
+    await user.click(await screen.findByRole('button', { name: `Delete thread ${THREAD}` }));
+    await user.click(screen.getByRole('button', { name: 'Delete thread' }));
+    await cancelDialog(screen.getByRole('dialog'));
+
+    act(() => {
+      answer.reject(
+        new ApiConflictError(busy, { error: busy, code: 'close_refused' }, 'close_refused'),
+      );
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(busy);
   });
-}
+});
 
 describe('ThreadActions — person thread', () => {
   it('offers both delete-thread and the GDPR erase-person action', async () => {
@@ -273,7 +285,7 @@ describe('ThreadActions — person thread', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Erase person p-123' }));
     await user.click(screen.getByRole('button', { name: 'Erase person' }));
-    await cancelConfirm(user);
+    await cancelDialog(screen.getByRole('dialog'));
 
     act(() => {
       answer.reject(new ApiError('person has a turn in flight', 409));
@@ -291,7 +303,7 @@ describe('ThreadActions — person thread', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Erase person p-123' }));
     await user.click(screen.getByRole('button', { name: 'Erase person' }));
-    await cancelConfirm(user);
+    await cancelDialog(screen.getByRole('dialog'));
     await user.click(screen.getByRole('button', { name: `Delete thread ${PERSON_THREAD}` }));
     expect(screen.getByText(/forgets its transcript/)).toBeInTheDocument();
 

@@ -8,8 +8,8 @@
  * downloads.
  */
 import { ApiError, type RunSpan, type RunTrace } from '@tai42/api-client';
-import { focusManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -119,13 +119,9 @@ describe('TraceView', () => {
     };
     renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });
     expect(await screen.findByText('root-chain')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(await screen.findByText('Could not refresh dashboard: trace down')).toBeInTheDocument();
     expect(screen.getByText('root-chain')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('calls onBack when the back button is clicked', async () => {

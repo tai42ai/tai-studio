@@ -8,7 +8,7 @@ import {
   ROLL_FAILURE_MESSAGE,
   settleReads,
 } from '@tai42/test-support';
-import { focusManager, onlineManager } from '@tanstack/react-query';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -162,7 +162,6 @@ function findRefreshNotice(): Promise<HTMLElement> {
 
 describe('EnvironmentTab reads', () => {
   afterEach(() => {
-    focusManager.setFocused(undefined);
     onlineManager.setOnline(true);
   });
 

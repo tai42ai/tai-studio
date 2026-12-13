@@ -47,10 +47,9 @@ import type userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { expect, type Mock, vi } from 'vitest';
 
-import { type BulkResetEnds, useBulkResetResult } from './BulkThreadReset';
+import { type PageEnds, usePageEnds } from './page-ends';
 import type { ConversationsSearch } from './search';
-import { type ThreadActEnds, useThreadActEnds } from './thread-act-ends';
-import { PageWriteLine, useWriteLine, type WriteLineEnds } from './write-line';
+import { PageWriteLine } from './write-line';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -526,13 +525,6 @@ export async function pickOption(
   await user.click(await screen.findByRole('option', { name: option }));
 }
 
-/** The page's ends of every write, as {@link PageWriteEnds} hands them to its child. */
-export interface PageEnds {
-  readonly line: WriteLineEnds;
-  readonly threadActs: ThreadActEnds;
-  readonly bulk: BulkResetEnds;
-}
-
 /**
  * Hosts a component under the Conversations page's write ends for the view `route` and
  * `thread` name, with the page's line above it, as the page does; for a test that renders
@@ -547,14 +539,11 @@ export function PageWriteEnds({
   readonly thread?: string;
   readonly children: (ends: PageEnds) => ReactNode;
 }): ReactNode {
-  const view = useMemo(() => ({ route, thread }), [route, thread]);
-  const line = useWriteLine(view);
-  const threadActs = useThreadActEnds(view, line);
-  const bulk = useBulkResetResult(route, line);
+  const { view, ends } = usePageEnds(route, thread);
   return (
     <>
-      <PageWriteLine line={line.line} view={view} />
-      {children({ line, threadActs, bulk })}
+      <PageWriteLine line={ends.line.line} view={view} />
+      {children(ends)}
     </>
   );
 }

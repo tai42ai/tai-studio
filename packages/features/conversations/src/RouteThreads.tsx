@@ -12,19 +12,17 @@ import type { ConversationDeliveryStatus } from '@tai42/api-client';
 import { AppLink, ArrowLeftIcon, Card, EmptyState, useBreakpoint } from '@tai42/studio-sdk';
 import type { ReactNode, RefObject } from 'react';
 
-import type { BulkResetEnds } from './BulkThreadReset';
 import { ComposeMessage } from './ComposeMessage';
 import { ConversationFilters } from './ConversationFilters';
 import { useSelectionFocus } from './focus';
 import { MessageSearch } from './MessageSearch';
+import type { PageEnds } from './page-ends';
 import { RoutePanels } from './RoutePanels';
 import type { ConversationsSearch } from './search';
-import type { ThreadActEnds } from './thread-act-ends';
 import { ThreadActions } from './ThreadActions';
 import { ThreadList, threadRowLabel } from './ThreadList';
 import { ThreadMode } from './ThreadMode';
 import { Transcript } from './Transcript';
-import type { WriteLineEnds } from './write-line';
 
 export function RouteThreads({
   route,
@@ -46,11 +44,7 @@ export function RouteThreads({
   /** The threads pane's heading — the route drill's focus target. */
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
   /** The page's ends of every write here, which outlive the list and the thread's pane. */
-  readonly ends: {
-    readonly line: WriteLineEnds;
-    readonly threadActs: ThreadActEnds;
-    readonly bulk: BulkResetEnds;
-  };
+  readonly ends: PageEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const focus = useSelectionFocus(thread, threadRowLabel);

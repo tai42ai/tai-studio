@@ -25,7 +25,7 @@ import tseslint from 'typescript-eslint';
  *   - the API client (`packages/api-client`) imports nothing internal;
  *   - the test support (`packages/test-support`, helpers shared by tests) imports
  *     only the API client and the packages in TEST_SUPPORT_EXTERNAL, and a feature
- *     reaches it from TEST code alone.
+ *     or the shell app reaches it from TEST code alone.
  *
  * The SDK's dependency on the API client must be TYPE-ONLY at runtime: the
  * `@typescript-eslint/no-restricted-imports` rule further below enforces that
@@ -101,9 +101,9 @@ const SDK_TEST_EXTERNAL = [
   '@tanstack/react-query',
 ];
 const API_CLIENT_TEST_EXTERNAL = ['vitest'];
-// The test support is test code throughout: its helpers drive the query cache and the
-// testing library the features' tests render with.
-const TEST_SUPPORT_EXTERNAL = ['@tanstack/react-query', '@testing-library/*'];
+// The test support is test code throughout: its helpers drive the query cache, the
+// testing library the tests render with, and the test runner's hooks.
+const TEST_SUPPORT_EXTERNAL = ['@tanstack/react-query', '@testing-library/*', 'vitest'];
 
 /** Test and test-support source files (e.g. `test-setup.ts`, `test-utils.tsx`). */
 export const TEST_GLOBS = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/test-*.{ts,tsx}'];
@@ -163,12 +163,12 @@ export function boundariesDependenciesRule(includeTestExternals) {
         },
       ]
     : [];
-  // The test support, a feature's in its TEST code alone: production feature source that
-  // imports it is rejected, so a test helper never reaches a built feature.
-  const featureTestSupport = includeTestExternals
+  // The test support, a feature's or the app's in its TEST code alone: production source
+  // that imports it is rejected, so a test helper never reaches a built package.
+  const testSupportInTests = includeTestExternals
     ? [
         {
-          from: { element: { type: 'feature' } },
+          from: { element: { type: ['feature', 'app'] } },
           allow: { to: { element: { type: ['test-support'] } } },
         },
       ]
@@ -190,7 +190,7 @@ export function boundariesDependenciesRule(includeTestExternals) {
           from: { element: { type: 'feature' } },
           allow: external(FEATURE_EXTERNAL, FEATURE_TEST_EXTERNAL),
         },
-        ...featureTestSupport,
+        ...testSupportInTests,
         // The visual jq editor, granted only to the features that render it — the
         // element's captured `feature` name selects them, so the rest of the feature
         // layer still cannot import it.

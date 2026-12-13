@@ -15,8 +15,8 @@
 // assertion depends on typing cadence.
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { deferred, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
-import { focusManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -224,15 +224,11 @@ describe('AddScheduleDialog — a failed re-read', () => {
     });
     await user.type(within(dialog).getByLabelText('Name'), 'nightly');
     down = true;
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(
-      await within(dialog).findByText(/^Could not refresh this form: tags down/),
+      await within(dialog).findByText(/^Could not refresh add schedule: tags down/),
     ).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Name')).toHaveValue('nightly');
-    focusManager.setFocused(undefined);
   });
 });
 

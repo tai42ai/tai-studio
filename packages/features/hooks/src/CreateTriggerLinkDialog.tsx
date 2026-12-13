@@ -17,7 +17,6 @@ export function CreateTriggerLinkDialog({ onClose }: { readonly onClose: () => v
   return (
     <Dialog
       title="Create trigger link"
-      refreshNoun="this form"
       open
       dismissable={form.link === null}
       onOpenChange={(next) => {

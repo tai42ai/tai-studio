@@ -190,7 +190,7 @@ function PresetsListBody({
             search={search}
             tagsAvailable={metaQuery.data !== undefined}
             onFoldersChanged={onFoldersChanged}
-            overlayLoaded={metaQuery.isSuccess}
+            overlayLoaded={metaQuery.data !== undefined}
           />
         </div>
       </Card>

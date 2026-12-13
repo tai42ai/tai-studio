@@ -27,6 +27,7 @@
   "dependencies": {
     "@tai42/api-client": "workspace:*",
     "@tanstack/react-query": "catalog:",
-    "@testing-library/react": "catalog:"
+    "@testing-library/react": "catalog:",
+    "vitest": "catalog:"
   }
 }

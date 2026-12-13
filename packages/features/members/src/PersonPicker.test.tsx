@@ -1,8 +1,8 @@
 import type { ApiClient, MemberDirectory, Principal } from '@tai42/api-client';
 import { FailedRefreshBoundary } from '@tai42/studio-sdk';
-import { focusManager } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { refocusWindow } from '@tai42/test-support';
+import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { personOptions, PersonPicker } from './PersonPicker';
 import { adminProjection, wrapper } from './test-utils';
@@ -81,10 +81,6 @@ function renderPicker(
 }
 
 describe('PersonPicker', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it("keeps the people over a failed re-read, said on its confirm's line", async () => {
     const members = [member('m-0', 'admin@example.com', ['p-admin'])];
     const listMembers = vi
@@ -95,10 +91,7 @@ describe('PersonPicker', () => {
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'New owner' })).toBeEnabled();
     });
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(await screen.findByText('Could not refresh people: directory down')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'New owner' })).toBeEnabled();
   });

@@ -5,7 +5,7 @@
  * every tab, so a feature that is OFF surfaces once here as the muted `FeatureDisabled`
  * note; a name that does not resolve shows a not-found empty state.
  */
-import { ApiError, servedConstants } from '@tai42/api-client';
+import { servedConstants } from '@tai42/api-client';
 import {
   AppLink,
   ArrowLeftIcon,
@@ -24,7 +24,6 @@ import {
   Tabs,
   useApi,
   useAppNavigate,
-  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -34,6 +33,7 @@ import { DeclarationTab } from './DeclarationTab';
 import { stateDetailKey, statesListKey } from './keys';
 import { RecordsTab } from './RecordsTab';
 import { TemplatesTab } from './TemplatesTab';
+import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
 
@@ -56,14 +56,8 @@ export function StateDetail({
     queryFn: ({ signal }) => api.getState(name, signal),
   });
 
-  // An OFF store and a missing one keep their own states; any other failed re-read is the
-  // page's line.
-  const notFound = query.error instanceof ApiError && query.error.status === 404;
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && !notFound && !isFeatureDisabled(query.error),
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const notFound = isMissingStatesRecord(query.error);
+  useRegisterStatesRecordRead(query);
 
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteState(name),

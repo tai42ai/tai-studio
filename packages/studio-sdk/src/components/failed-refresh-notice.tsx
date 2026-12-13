@@ -3,7 +3,8 @@
  * stays on screen, said once above its content: one `role="alert"` row in the error tone,
  * "Could not refresh <noun>: <each failed read's distinct server text, joined by "; ">", with
  * one Retry reading every failed read again. The host passes the reads it owns; a read owned
- * further down registers through {@link useRegisterRefreshableRead} with the nearest boundary.
+ * further down registers through {@link useRegisterRefreshableRead} with the nearest boundary,
+ * and a set of reads whose count varies through {@link useRegisterRefreshableReads}.
  * It shows nothing while no read's last re-read failed; a failed opening read is its host's
  * wall, never this line.
  */
@@ -40,8 +41,8 @@ export interface FailedRefreshBoundaryProps {
 }
 
 interface RefreshRegistry {
-  /** Set one registered read, keyed by a stable id; `null` drops it. */
-  readonly setRead: (id: string, read: RefreshableRead | null) => void;
+  /** Set one registration's reads, keyed by a stable id; `null` drops them. */
+  readonly setReads: (id: string, reads: readonly RefreshableRead[] | null) => void;
 }
 
 const RefreshRegistryContext = createContext<RefreshRegistry | null>(null);
@@ -92,23 +93,72 @@ export function FailedRefreshBoundary({
   reads = [],
   children,
 }: FailedRefreshBoundaryProps): ReactNode {
-  const [registered, setRegistered] = useState<ReadonlyMap<string, RefreshableRead>>(
+  const [registered, setRegistered] = useState<ReadonlyMap<string, readonly RefreshableRead[]>>(
     () => new Map(),
   );
-  const setRead = useCallback((id: string, read: RefreshableRead | null): void => {
+  const setReads = useCallback((id: string, next: readonly RefreshableRead[] | null): void => {
     setRegistered((current) => {
-      const next = new Map(current);
-      if (read === null) next.delete(id);
-      else next.set(id, read);
-      return next;
+      const updated = new Map(current);
+      if (next === null) updated.delete(id);
+      else updated.set(id, next);
+      return updated;
     });
   }, []);
-  const registry = useMemo(() => ({ setRead }), [setRead]);
+  const registry = useMemo(() => ({ setReads }), [setReads]);
   return (
     <RefreshRegistryContext.Provider value={registry}>
-      <FailedRefreshLine noun={noun} reads={[...reads, ...registered.values()]} />
+      <FailedRefreshLine noun={noun} reads={[...reads, ...[...registered.values()].flat()]} />
       {children}
     </RefreshRegistryContext.Provider>
+  );
+}
+
+function sameReads(a: readonly RefreshableRead[], b: readonly RefreshableRead[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((read, index) => {
+      const other = b[index];
+      return (
+        read.isRefetchError === other?.isRefetchError &&
+        read.error === other.error &&
+        read.refetch === other.refetch
+      );
+    })
+  );
+}
+
+/**
+ * Report a set of reads, however many, to the nearest enclosing {@link FailedRefreshBoundary},
+ * each said as its own read; dropped on unmount. Throws outside a boundary: a read whose failed
+ * re-read no line says is a screen that hides it.
+ */
+export function useRegisterRefreshableReads(reads: readonly RefreshableRead[]): void {
+  const registry = useContext(RefreshRegistryContext);
+  if (registry === null) {
+    throw new Error(
+      'A refreshable read needs an enclosing FailedRefreshBoundary: a screen under its PageHeader, or a Dialog.',
+    );
+  }
+  const id = useId();
+  const sent = useRef<{
+    readonly registry: RefreshRegistry;
+    readonly reads: readonly RefreshableRead[];
+  } | null>(null);
+  useEffect(() => {
+    if (sent.current?.registry === registry && sameReads(sent.current.reads, reads)) return;
+    const held = reads.map(({ isRefetchError, error, refetch }) => ({
+      isRefetchError,
+      error,
+      refetch,
+    }));
+    sent.current = { registry, reads: held };
+    registry.setReads(id, held);
+  });
+  useEffect(
+    () => () => {
+      registry.setReads(id, null);
+    },
+    [registry, id],
   );
 }
 
@@ -117,21 +167,5 @@ export function FailedRefreshBoundary({
  * Throws outside a boundary: a read whose failed re-read no line says is a screen that hides it.
  */
 export function useRegisterRefreshableRead(read: RefreshableRead): void {
-  const registry = useContext(RefreshRegistryContext);
-  if (registry === null) {
-    throw new Error(
-      'useRegisterRefreshableRead needs an enclosing FailedRefreshBoundary: a screen under its PageHeader, or a Dialog.',
-    );
-  }
-  const id = useId();
-  const { isRefetchError, error, refetch } = read;
-  useEffect(() => {
-    registry.setRead(id, { isRefetchError, error, refetch });
-  }, [registry, id, isRefetchError, error, refetch]);
-  useEffect(
-    () => () => {
-      registry.setRead(id, null);
-    },
-    [registry, id],
-  );
+  useRegisterRefreshableReads([read]);
 }

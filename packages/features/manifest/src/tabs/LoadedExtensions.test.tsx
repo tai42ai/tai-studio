@@ -1,4 +1,5 @@
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -50,6 +51,21 @@ describe('LoadedExtensions', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it("says a grant withdrawn on a re-read by the no-grant notice, never on the screen's line", async () => {
+    const listExtensions = vi
+      .fn()
+      .mockResolvedValueOnce(CATALOG)
+      .mockRejectedValue(new ApiError('forbidden', 403));
+    renderWithProviders(<LoadedExtensions />, { client: { listExtensions } });
+
+    await screen.findByRole('heading', { name: 'Kind: backend' });
+    refocusWindow();
+    expect(
+      await screen.findByText('Loaded extensions are not available to this session'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
   it('shows the empty copy when nothing is loaded', async () => {

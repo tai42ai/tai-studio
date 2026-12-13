@@ -5,8 +5,8 @@
  * the runs tab, the empty/loading states, and the 501 and loud-error paths.
  */
 import { ApiError, type DashboardMetrics } from '@tai42/api-client';
-import { focusManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -205,15 +205,25 @@ describe('StatsTab', () => {
     };
     renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
     expect(await screen.findByText('$12.40')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(
       await screen.findByText('Could not refresh dashboard: metrics down'),
     ).toBeInTheDocument();
     expect(screen.getByText('$12.40')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
+  });
+
+  it("says a read refused by kind on a re-read in its own state, never on the page's line", async () => {
+    const client: StubApiClient = {
+      getObservabilityMetrics: vi
+        .fn()
+        .mockResolvedValueOnce(metricsFixture())
+        .mockRejectedValue(new ApiError('reads not supported', 501)),
+    };
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    expect(await screen.findByText('$12.40')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('reads not supported')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
   it('surfaces a non-501 failure loudly and refetches on retry', async () => {

@@ -5,8 +5,9 @@
  */
 import { type ApiClient, ApiError, type DoorDeclaration } from '@tai42/api-client';
 import { ApiProvider, NavigationProvider, type RouteToken, ThemeProvider } from '@tai42/studio-sdk';
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -156,15 +157,11 @@ describe('DoorsPage', () => {
       .mockRejectedValue(new ApiError('the registry is unavailable', 503));
     renderPage(listDoors);
     expect(await screen.findByText('api:sessions')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     const line = await screen.findByText('Could not refresh doors: the registry is unavailable');
     const heading = screen.getByRole('heading', { level: 1, name: 'Doors' });
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('api:sessions')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it("shows the server's text and Retry on a failed read, and reads again on Retry", async () => {

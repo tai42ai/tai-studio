@@ -24,8 +24,8 @@ export interface ToolCatalog {
   readonly onRetryTools: () => void;
   readonly folders: Folder[];
   readonly allViews: ToolView[];
-  /** The overlay read has landed and is current. An overlay write is offered only then:
-   *  a merge-patch seeded from an unread overlay would overwrite its stored values. */
+  /** The overlay has been read. An overlay write is offered only then: a merge-patch
+   *  seeded from an unread overlay would overwrite its stored values. */
   readonly overlayLoaded: boolean;
   /** A tags/overlay side-read's opening failure, or `null` — browsing survives it. */
   readonly sideReadError: unknown;
@@ -55,7 +55,7 @@ export function useToolCatalog(): ToolCatalog {
     onRetryTools: () => void toolsQuery.refetch(),
     folders,
     allViews,
-    overlayLoaded: metaQuery.isSuccess,
+    overlayLoaded: metaQuery.data !== undefined,
     sideReadError,
     onRetrySideRead: () => {
       if (tagsQuery.isLoadingError) void tagsQuery.refetch();

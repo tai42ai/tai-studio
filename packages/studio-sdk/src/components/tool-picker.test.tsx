@@ -1,19 +1,9 @@
-import { render as renderBare, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { describe, expect, it, type Mock, vi } from 'vitest';
 
-import { FailedRefreshBoundary } from './failed-refresh-notice';
+import { renderInRefreshBoundary } from './test-picker-reads';
 import { type ToolListQuery, ToolPicker, toolSearchShown } from './tool-picker';
-
-/** Renders inside the line every picker host draws. */
-function render(ui: ReactNode) {
-  return renderBare(ui, {
-    wrapper: ({ children }) => (
-      <FailedRefreshBoundary noun="this form">{children}</FailedRefreshBoundary>
-    ),
-  });
-}
 
 const TOOLS = ['alpha', 'beta', 'gamma'];
 const EMPTY = 'No tools are registered on this deployment.';
@@ -81,7 +71,9 @@ function toolCombobox(): HTMLElement {
 describe('ToolPicker', () => {
   it("keeps the list over a failed re-read and says it on its host's line", async () => {
     const query = refetchFailed(TOOLS, new Error('tools down'));
-    render(<ToolPicker query={query} emptyNote={EMPTY} value="beta" onChange={vi.fn()} />);
+    renderInRefreshBoundary(
+      <ToolPicker query={query} emptyNote={EMPTY} value="beta" onChange={vi.fn()} />,
+    );
     expect(screen.getByRole('combobox')).toHaveTextContent('beta');
     expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh this form: tools down');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
@@ -89,7 +81,7 @@ describe('ToolPicker', () => {
   });
 
   it('leaves a failed re-read to a host that draws the read itself', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={refetchFailed(TOOLS, new Error('tools down'))}
         emptyNote={EMPTY}
@@ -103,7 +95,7 @@ describe('ToolPicker', () => {
   });
 
   it('renders a combobox showing the placeholder when nothing is selected', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -118,7 +110,9 @@ describe('ToolPicker', () => {
 
   it('renders one option per tool name', async () => {
     const user = userEvent.setup();
-    render(<ToolPicker query={loaded(TOOLS)} emptyNote={EMPTY} value={null} onChange={vi.fn()} />);
+    renderInRefreshBoundary(
+      <ToolPicker query={loaded(TOOLS)} emptyNote={EMPTY} value={null} onChange={vi.fn()} />,
+    );
 
     await user.click(screen.getByRole('combobox'));
     for (const name of TOOLS) {
@@ -129,7 +123,9 @@ describe('ToolPicker', () => {
   it('fires onChange with the chosen tool name', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<ToolPicker query={loaded(TOOLS)} emptyNote={EMPTY} value={null} onChange={onChange} />);
+    renderInRefreshBoundary(
+      <ToolPicker query={loaded(TOOLS)} emptyNote={EMPTY} value={null} onChange={onChange} />,
+    );
 
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'beta' }));
@@ -140,7 +136,7 @@ describe('ToolPicker', () => {
   it('does not open when disabled', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -159,7 +155,7 @@ describe('ToolPicker', () => {
   it('renders a tool name containing <script> as escaped TEXT, never an element (XSS pin)', async () => {
     const user = userEvent.setup();
     const payload = '<script>alert(1)</script>';
-    const { container } = render(
+    const { container } = renderInRefreshBoundary(
       <ToolPicker query={loaded([payload])} emptyNote={EMPTY} value={payload} onChange={vi.fn()} />,
     );
 
@@ -170,7 +166,7 @@ describe('ToolPicker', () => {
   });
 
   it('reads "Loading tools…" while pending over a host placeholder, which shows once loaded', () => {
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
         query={PENDING}
         value={null}
@@ -195,7 +191,7 @@ describe('ToolPicker', () => {
   });
 
   it('draws the empty note and action in place of the control for an empty list', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded([])}
         value={null}
@@ -210,7 +206,7 @@ describe('ToolPicker', () => {
   });
 
   it('draws the empty note when excludeNames removes every name', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         value={null}
@@ -226,7 +222,7 @@ describe('ToolPicker', () => {
   it('draws a failed read as an ErrorState with Retry inside the group Field, the error text hidden', async () => {
     const user = userEvent.setup();
     const query = failed(new Error('boom'));
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={query}
         value={null}
@@ -245,7 +241,7 @@ describe('ToolPicker', () => {
   });
 
   it('draws errorNote as a status line with no Retry, no ErrorState and no control', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={failed(new Error('boom'))}
         value={null}
@@ -265,7 +261,7 @@ describe('ToolPicker', () => {
 
   it('takes a typed tool name on a 403, labelled by its Field, with the reason and the host error shown', async () => {
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={failed({ status: 403 })}
         value={null}
@@ -286,7 +282,7 @@ describe('ToolPicker', () => {
   });
 
   it('draws the host errorNote on a 403, with no typed entry, where the host draws the failure', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={failed({ status: 403 })}
         value={null}
@@ -305,7 +301,7 @@ describe('ToolPicker', () => {
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
       event.preventDefault();
     });
-    render(
+    renderInRefreshBoundary(
       <form onSubmit={onSubmit}>
         <ToolPicker
           query={failed({ status: 403 })}
@@ -324,7 +320,7 @@ describe('ToolPicker', () => {
 
   it('shows the stored name in the typed entry and emits nothing for a blank or unchanged draft', async () => {
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={failed({ status: 403 })}
         value="kept"
@@ -346,7 +342,7 @@ describe('ToolPicker', () => {
   });
 
   it('hands label, description and error to its Field while the select renders', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         value={null}
@@ -362,7 +358,7 @@ describe('ToolPicker', () => {
   });
 
   it('renders every state bare without a label', () => {
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
         query={loaded([])}
         value={null}
@@ -388,7 +384,7 @@ describe('ToolPicker', () => {
 
   it('flags a stored value the loaded list does not carry, only once loaded', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
         query={PENDING}
         value="gone"
@@ -418,7 +414,7 @@ describe('ToolPicker', () => {
   });
 
   it('draws the flagged sole option beside the empty note over an empty list', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded([])}
         value="gone"
@@ -433,7 +429,7 @@ describe('ToolPicker', () => {
 
   it('excludes names in excludeNames from the options', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -451,7 +447,7 @@ describe('ToolPicker', () => {
 
   it('with tagsByTool, shows a tag filter that narrows the options to the chosen tag', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -477,7 +473,7 @@ describe('ToolPicker', () => {
 
   it('with tagsByTool, groups options under their tag labels', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -497,7 +493,7 @@ describe('ToolPicker', () => {
 
   it('labels a mapped option "Display Name (raw)" (flat rendering)', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -516,7 +512,7 @@ describe('ToolPicker', () => {
 
   it('labels a mapped option "Display Name (raw)" (grouped rendering)', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -535,7 +531,7 @@ describe('ToolPicker', () => {
 
   it('searches the display name and the raw name, ignoring case', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -557,7 +553,7 @@ describe('ToolPicker', () => {
 
   it('finds a tool by its description and draws the description under its option', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -578,7 +574,7 @@ describe('ToolPicker', () => {
 
   it('searches within the tag groups, dropping a group the search empties', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -595,7 +591,7 @@ describe('ToolPicker', () => {
 
   it('falls back to the bare raw name for an unmapped tool', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -612,7 +608,7 @@ describe('ToolPicker', () => {
 
   it('renders the bare raw name when the mapping equals the raw name', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -629,7 +625,7 @@ describe('ToolPicker', () => {
 
   it('renders the bare raw name when the mapping is an empty string', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -649,7 +645,7 @@ describe('ToolPicker', () => {
   it('fires onChange with the raw name when a display-labeled option is chosen', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -668,7 +664,7 @@ describe('ToolPicker', () => {
   it('renders a display name containing <script> as escaped TEXT, never an element (XSS pin)', async () => {
     const user = userEvent.setup();
     const payload = '<script>alert(1)</script>';
-    const { container } = render(
+    const { container } = renderInRefreshBoundary(
       <ToolPicker
         query={loaded(['beta'])}
         emptyNote={EMPTY}
@@ -685,7 +681,7 @@ describe('ToolPicker', () => {
   });
 
   it('lays the filter and the picker out on the design-system stack, not an inline style', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -702,7 +698,7 @@ describe('ToolPicker', () => {
 
   it('renders its options and keeps the filter accessible name', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -724,7 +720,7 @@ describe('ToolPicker', () => {
   });
 
   it("names the tag filter from its Field's visible label, with no aria-label over it", () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -744,7 +740,7 @@ describe('ToolPicker', () => {
   });
 
   it('names a bare picker from aria-label, and lets a label out-rank it', () => {
-    const { unmount } = render(
+    const { unmount } = renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -759,7 +755,7 @@ describe('ToolPicker', () => {
     expect(screen.getByRole('combobox')).toHaveAccessibleName('Base tool');
     unmount();
 
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -776,7 +772,7 @@ describe('ToolPicker', () => {
   });
 
   it('renders the SELECTED tool declared badges as read-only chips', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -791,7 +787,7 @@ describe('ToolPicker', () => {
   });
 
   it('shows no badge chips when nothing is selected or the tool declares none', () => {
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -816,7 +812,7 @@ describe('ToolPicker', () => {
 
   it('renders a badge containing <script> as escaped TEXT, never an element (XSS pin)', () => {
     const payload = '<script>alert(1)</script>';
-    const { container } = render(
+    const { container } = renderInRefreshBoundary(
       <ToolPicker
         query={loaded(TOOLS)}
         emptyNote={EMPTY}
@@ -870,7 +866,7 @@ describe('toolSearchShown', () => {
     'is $shown for $state, as the picker draws its search box',
     async ({ query, value = null, excludeNames, unlistedLabel, disabled, shown }) => {
       const user = userEvent.setup({ delay: null });
-      render(
+      renderInRefreshBoundary(
         <ToolPicker
           query={query}
           value={value}

@@ -7,6 +7,7 @@
 import { ApiError } from '@tai42/api-client';
 import { toolMetaKey, toolsListKey } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -235,6 +236,30 @@ describe('PresetDetail', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit details for paris_weather', hidden: true }),
     ).toBeNull();
+  });
+
+  it("keeps Edit details over a failed overlay re-read, said on the screen's line", async () => {
+    const client: StubApiClient = {
+      getPreset: vi.fn().mockResolvedValue(detail),
+      listPresetVersions: vi.fn().mockResolvedValue(versions),
+      listToolMeta: vi
+        .fn()
+        .mockResolvedValueOnce(emptyMeta)
+        .mockRejectedValue(new Error('overlay down')),
+    };
+    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+      projection: fullProjection(),
+      client,
+    });
+
+    const edit = await screen.findByRole('button', { name: 'Edit details for paris_weather' });
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+    refocusWindow();
+
+    expect(await screen.findByText('Could not refresh presets: overlay down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit details for paris_weather' })).toBeEnabled();
   });
 
   it('withdraws the folder actions of the list beside it after a tool_meta 501', async () => {

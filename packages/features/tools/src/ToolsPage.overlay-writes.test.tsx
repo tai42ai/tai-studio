@@ -2,7 +2,8 @@
  * The tools page's overlay writes against the overlay read they build on: the per-tool
  * Edit and the folder actions are offered only once the tool_meta read has loaded — a
  * merge-patch seeded from an unread overlay would overwrite the stored display name,
- * tags, badges, folder and visibility with blanks — and a failed save shows the
+ * tags, badges, folder and visibility with blanks — and stay over a failed re-read of a
+ * loaded overlay, whose values are still held; a failed save shows the
  * server's error in the open dialog, cleared when the dialog closes.
  */
 import { ApiError, type ToolMetaOverlay } from '@tai42/api-client';
@@ -75,7 +76,7 @@ describe('ToolsPage — overlay writes wait for the overlay read', () => {
     expect(screen.queryByRole('button', { name: 'Edit tool echo' })).toBeNull();
   });
 
-  it('withdraws the Edit and the folder actions when an overlay re-read fails', async () => {
+  it("keeps the Edit and the folder actions over a failed overlay re-read, said on the page's line", async () => {
     const listToolMeta = vi.fn().mockResolvedValue(FILED_OVERLAY);
     const { queryClient } = renderWithProviders(<ToolsPage search={{}} />, {
       client: client({ listToolMeta }),
@@ -90,11 +91,9 @@ describe('ToolsPage — overlay writes wait for the overlay read', () => {
     listToolMeta.mockRejectedValue(new ApiError('overlay down', 500, 'internal'));
     await queryClient.invalidateQueries({ queryKey: toolMetaKey });
 
-    expect(await screen.findByText(/overlay down/)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Rename folder Weather' })).toBeNull();
-    });
-    expect(screen.queryByRole('button', { name: 'Edit tool echo' })).toBeNull();
+    expect(await screen.findByText('Could not refresh tools: overlay down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rename folder Weather' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit tool echo' })).toBeInTheDocument();
   });
 });
 

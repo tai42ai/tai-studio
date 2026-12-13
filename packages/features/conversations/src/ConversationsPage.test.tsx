@@ -5,8 +5,7 @@
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
+import { cancelDialog, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -63,7 +62,6 @@ describe('drill levels', () => {
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
     expect(screen.getByTestId('conversation-routes-table')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('level 1: a bare page is the route picker', async () => {
@@ -534,10 +532,7 @@ async function startThenCancel(
   await user.click(await screen.findByRole('button', { name: button }));
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: confirm }));
-  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
+  await cancelDialog(dialog);
 }
 
 /** The actions card of the thread on screen, found by its delete button. */
@@ -773,10 +768,7 @@ async function resetAllThenCancel(user: ReturnType<typeof userEvent.setup>): Pro
   await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: 'Reset 3 threads' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => {
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
+  await cancelDialog(dialog);
 }
 
 describe('a bulk reset that ends after the person left the route', () => {

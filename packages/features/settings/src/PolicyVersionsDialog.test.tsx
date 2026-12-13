@@ -6,7 +6,7 @@
  */
 import { type ApiClient, ApiError, ApiSchemaError, type PolicyVersion } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager, QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -73,7 +73,6 @@ describe('PolicyVersionsDialog', () => {
       await within(dialog).findByText('Could not refresh policy versions — u1: history down'),
     ).toBeInTheDocument();
     expect(within(dialog).getByTestId('version-row-2')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('renders the policy version history with a current badge', async () => {

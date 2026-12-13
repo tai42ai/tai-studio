@@ -5,7 +5,7 @@
  * until the test lets it go, and a read's answer is fixed when it reaches the server.
  */
 import type { ApiClient, Interaction, InteractionsPage as InboxPage } from '@tai42/api-client';
-import { focusManager } from '@tanstack/react-query';
+import { refocusWindow } from '@tai42/test-support';
 import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -98,7 +98,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  focusManager.setFocused(undefined);
   vi.restoreAllMocks();
 });
 
@@ -149,10 +148,7 @@ it('a reconnect abandons the read in flight of a list that never loaded', async 
 
   // The window's focus starts a read, then a question is raised, then the tail reconnects.
   const beforeFocus = server.reads.length;
-  await flush(() => {
-    focusManager.setFocused(false);
-    focusManager.setFocused(true);
-  });
+  await flush(refocusWindow);
   expect(server.reads).toHaveLength(beforeFocus + 1);
   server.pending.push(pendingItem('a', { question: QUESTION }));
   await flush(() => {
@@ -186,10 +182,7 @@ it('a reconnect with a read in flight keeps the cards and reads every held page 
   await server.newestRead().answer();
   expect(screen.getByText('On page two?')).toBeInTheDocument();
 
-  await flush(() => {
-    focusManager.setFocused(false);
-    focusManager.setFocused(true);
-  });
+  await flush(refocusWindow);
   const inFlight = server.newestRead();
   server.pending.unshift(pendingItem('c', { question: QUESTION }));
   await flush(() => {

@@ -76,6 +76,7 @@ export {
   FailedRefreshBoundary,
   refreshNounOfTitle,
   useRegisterRefreshableRead,
+  useRegisterRefreshableReads,
 } from './failed-refresh-notice';
 export type { FailedReplyOutcomeProps } from './failed-reply-outcome';
 export { FailedReplyOutcome } from './failed-reply-outcome';

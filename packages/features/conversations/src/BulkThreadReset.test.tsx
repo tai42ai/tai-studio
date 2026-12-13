@@ -9,6 +9,7 @@
  */
 import { ApiConflictError, ApiError, type ConversationThread } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
+import { cancelDialog } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -255,10 +256,7 @@ describe('ThreadList — multi-select bulk reset', () => {
     await waitFor(() => {
       expect(api.delete).toHaveBeenLastCalledWith(ROUTE, 'chat/+3', true);
     });
-    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(confirm);
 
     act(() => {
       forced.reject(new ApiError('the thread store is unavailable', 503));

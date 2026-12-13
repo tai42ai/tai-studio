@@ -7,8 +7,7 @@
  * controls are present.
  */
 import { ApiError } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
+import { cancelDialog, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -159,7 +158,6 @@ describe('TriggerLinksList — table', () => {
     refocusWindow();
     expect(await screen.findByText('Could not refresh hooks: links down')).toBeInTheDocument();
     expect(screen.getByText('qr-door')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('shows the empty state when there are no links', async () => {
@@ -271,10 +269,7 @@ describe('TriggerLinksList — revoke', () => {
     expect(screen.getByText('link-a')).toBeInTheDocument();
 
     // Cancel A's dialog.
-    await user.click(within(dialogA).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialogA);
 
     // Row B: opening the confirm must reset the mutation — A's stale error must NOT
     // leak into the freshly-opened dialog before any action is taken.

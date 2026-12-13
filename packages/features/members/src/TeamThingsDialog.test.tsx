@@ -1,8 +1,8 @@
 import { type ApiClient, ApiError, type TeamThing } from '@tai42/api-client';
-import { focusManager } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TeamThingsDialog } from './TeamThingsDialog';
 import { adminProjection, wrapper } from './test-utils';
@@ -55,10 +55,6 @@ async function openRowAct(rowName: string, act: string): Promise<void> {
 }
 
 describe('TeamThingsDialog', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it("keeps the rows over a failed re-read, said on the dialog's line", async () => {
     renderDialog({
       listTeamThings: vi
@@ -68,10 +64,7 @@ describe('TeamThingsDialog', () => {
     });
     const dialog = await screen.findByRole('dialog', { name: 'Team things of alice@example.com' });
     expect(await within(dialog).findByText('digest')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(
       await within(dialog).findByText(
         'Could not refresh team things of alice@example.com: view down',

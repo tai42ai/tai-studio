@@ -23,6 +23,7 @@ import {
   type ToolListQuery,
   useApi,
   useRegisterRefreshableRead,
+  useRegisterRefreshableReads,
 } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
 
@@ -162,7 +163,7 @@ export type AdvertisedRead =
  * The advertised names of each of `titles` the MCP status carries, keyed by title: a read
  * refused because the worker that answered holds no listing is `unlisted` with its reason,
  * and any other refused read `failed`. A title the status does not carry is absent: it is
- * not read.
+ * not read. Each server's failed re-read is said on the screen's refresh line as its own.
  */
 export function useAdvertisedByTitle(
   status: McpStatusRead,
@@ -171,14 +172,13 @@ export function useAdvertisedByTitle(
   const api = useApi();
   const known = [...new Set(titles)].filter((title) => isMounted(status, title));
   const reads = useQueries({ queries: known.map((title) => advertisedToolsQuery(api, title)) });
-  const refetchFailed = reads.filter(
-    (read) => read.isRefetchError && mcpListingRefusalOf(api, read.error) === null,
+  useRegisterRefreshableReads(
+    reads.map((read) => ({
+      isRefetchError: read.isRefetchError && mcpListingRefusalOf(api, read.error) === null,
+      error: read.error,
+      refetch: read.refetch,
+    })),
   );
-  useRegisterRefreshableRead({
-    isRefetchError: refetchFailed.length > 0,
-    error: refetchFailed[0]?.error ?? null,
-    refetch: () => Promise.all(refetchFailed.map((read) => read.refetch())),
-  });
   const byTitle = new Map<string, AdvertisedRead>();
   known.forEach((title, index) => {
     const read = reads[index];

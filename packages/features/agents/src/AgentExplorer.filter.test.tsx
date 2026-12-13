@@ -5,10 +5,9 @@
  */
 import type { AgentSummary, ToolMetaRecord } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AgentsPage } from './agents';
 import {
@@ -103,10 +102,6 @@ describe('AgentsPage filter', () => {
 });
 
 describe('AgentsPage filter through a re-read', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it('keeps the ?tags= filter and its chips through a failed overlay re-read, and says the failure', async () => {
     let down = false;
     const listToolMeta = vi.fn(() =>

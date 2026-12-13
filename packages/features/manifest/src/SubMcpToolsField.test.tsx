@@ -1,11 +1,10 @@
-import { FailedRefreshBoundary } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
-import { render as renderBare, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SubMcpToolsField } from './SubMcpToolsField';
+import { renderWithProviders } from './test-utils';
 
 const TOOLS = ['chat.send', 'chat.read', 'files.list'];
 
@@ -20,21 +19,12 @@ function loaded(data: readonly string[]) {
   };
 }
 
-/** Renders inside the Served endpoints page's line, as the field's host draws it. */
-function render(ui: ReactNode) {
-  return renderBare(ui, {
-    wrapper: ({ children }) => (
-      <FailedRefreshBoundary noun="served endpoints">{children}</FailedRefreshBoundary>
-    ),
-  });
-}
-
 function renderField(
   selected: readonly string[] = [],
   onToggle = vi.fn(),
   toolsQuery: Parameters<typeof SubMcpToolsField>[0]['toolsQuery'] = loaded(TOOLS),
 ) {
-  render(
+  renderWithProviders(
     <StaticToolDisplayNamesProvider names={{ 'chat.send': 'Send Message' }}>
       <SubMcpToolsField
         toolsQuery={toolsQuery}
@@ -43,6 +33,7 @@ function renderField(
         onToggle={onToggle}
       />
     </StaticToolDisplayNamesProvider>,
+    { client: {} },
   );
   return onToggle;
 }
@@ -58,7 +49,7 @@ describe('SubMcpToolsField', () => {
     });
     expect(screen.getByRole('checkbox', { name: 'chat.read' })).toBeChecked();
     const line = screen.getByRole('alert');
-    expect(line).toHaveTextContent('Could not refresh served endpoints: tools down');
+    expect(line).toHaveTextContent('Could not refresh manifest: tools down');
     await userEvent.setup().click(within(line).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
@@ -101,7 +92,7 @@ describe('SubMcpToolsField', () => {
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
       event.preventDefault();
     });
-    render(
+    renderWithProviders(
       <form onSubmit={onSubmit}>
         <SubMcpToolsField
           toolsQuery={loaded(TOOLS)}
@@ -111,6 +102,7 @@ describe('SubMcpToolsField', () => {
         />
         <button type="submit">Create</button>
       </form>,
+      { client: {} },
     );
 
     await user.type(screen.getByRole('textbox', { name: 'Filter tools' }), 'chat{Enter}');

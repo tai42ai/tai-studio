@@ -5,13 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { channelIdentityHint, ChannelPicker } from './channel-picker';
-import {
-  forbiddenRead,
-  pendingRead,
-  renderWithNavigation,
-  type StubQuery,
-  stubQuery,
-} from './test-named-list-utils';
+import { renderWithNavigation } from './test-named-list-utils';
+import { forbiddenRead, pendingRead, type StubQuery, stubQuery } from './test-picker-reads';
 
 const REQUIRED = 'A channel is required.';
 

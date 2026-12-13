@@ -5,7 +5,6 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -83,10 +82,9 @@ describe('HooksList — row doors', () => {
     });
     refocusWindow();
     expect(
-      await within(dialog).findByText('Could not refresh this form: keys down'),
+      await within(dialog).findByText('Could not refresh edit hook: keys down'),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: /Runs as/ })).toBeEnabled();
-    focusManager.setFocused(undefined);
   });
 
   it('opens the Edit dialog prefilled from the row and saves it through registerHook', async () => {

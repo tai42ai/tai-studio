@@ -1,4 +1,5 @@
 import { ApiError, schemas, type StateTemplateDocument } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -151,6 +152,20 @@ describe('StateTemplateDetail', () => {
     await waitFor(() => {
       expect(screen.getByText("No template named 'ghost'")).toBeInTheDocument();
     });
+  });
+
+  it("says a template gone missing on a re-read by its own state, never on the screen's line", async () => {
+    const client: StubApiClient = {
+      getStateTemplate: vi
+        .fn()
+        .mockResolvedValueOnce(doc())
+        .mockRejectedValue(new ApiError('nope', 404)),
+    };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    await screen.findByTestId('state-template-detail');
+    refocusWindow();
+    expect(await screen.findByText("No template named 'tally'")).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
   it('shows the error state on a non-404 failure', async () => {

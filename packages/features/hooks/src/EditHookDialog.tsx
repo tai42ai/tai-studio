@@ -19,7 +19,6 @@ export function EditHookDialog({ hook, onClose }: EditHookDialogProps): ReactNod
     <Dialog
       open
       title="Edit hook"
-      refreshNoun="this form"
       description={`Save to replace the current registration for "${hook.name}".`}
       onOpenChange={(next) => {
         if (!next) onClose();

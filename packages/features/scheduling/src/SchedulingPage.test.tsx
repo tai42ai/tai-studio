@@ -9,8 +9,8 @@
 // no timer-scheduled keystroke can outlive its test to leak into the next. No
 // assertion depends on typing cadence.
 import { ApiError, ApiSchemaError } from '@tai42/api-client';
-import { focusManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -169,16 +169,41 @@ describe('SchedulingPage — a failed re-read', () => {
     });
     renderWithProviders(<SchedulingPage search={{}} />, { client });
     expect(await screen.findByText('nightly-report')).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     const line = await screen.findByText('Could not refresh scheduling: schedules down');
     const heading = screen.getByRole('heading', { level: 1, name: 'Scheduling' });
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
     expect(screen.getByText('nightly-report')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
+  });
+  it("says a backend gone on a re-read by its own empty state, never on the page's line", async () => {
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValueOnce([schedule({ name: 'nightly-report' })])
+        .mockRejectedValue(new ApiError('no backend', 501)),
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    expect(await screen.findByText('nightly-report')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('Scheduling needs a backend plugin')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
+  it("says the server clock gone on a re-read by its own note, never on the page's line", async () => {
+    const client = makeClient({
+      listSchedules: vi.fn().mockResolvedValue([]),
+      getServerDateTime: vi
+        .fn()
+        .mockResolvedValueOnce({ utc: { date: '2026-07-05', time: '12:00:00' } })
+        .mockRejectedValue(new ApiError('no server time', 501)),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    expect(await screen.findByText('2026-07-05 12:00:00')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('Server time unavailable.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 });
 

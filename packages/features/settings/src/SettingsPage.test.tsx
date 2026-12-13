@@ -3,7 +3,6 @@ import type { SettingsTabProps } from '@tai42/studio-sdk';
 import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { refocusWindow, reportHeading } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -189,10 +188,6 @@ async function findRefreshNotices(count: number): Promise<HTMLElement[]> {
 }
 
 describe('SettingsPage — a re-read', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it('says one outage once over the Environment tab, its edits kept; its one Retry clears it and frees Save', async () => {
     let down = false;
     const read =

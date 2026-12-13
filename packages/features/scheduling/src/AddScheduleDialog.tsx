@@ -134,7 +134,6 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
     <Dialog
       title="Add schedule"
       description="Create a new scheduled task."
-      refreshNoun="this form"
       refreshReads={[...toolReads, ...bindingReads, subject.targets]}
       open
       onOpenChange={(next) => {

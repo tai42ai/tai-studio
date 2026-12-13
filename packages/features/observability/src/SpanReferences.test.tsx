@@ -4,7 +4,7 @@
  * missing-reference (502) and other-error states, and the not-recorded note.
  */
 import { ApiError, type ResolvedSpanValue, type RunSpan } from '@tai42/api-client';
-import { focusManager } from '@tanstack/react-query';
+import { refocusWindow } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -225,15 +225,28 @@ describe('SpanValueSection', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Resolved' }));
     expect(await screen.findByText(/the context/)).toBeInTheDocument();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(
       await screen.findByText('Could not refresh dashboard: reader exploded'),
     ).toBeInTheDocument();
     expect(screen.getByText(/the context/)).toBeInTheDocument();
-    focusManager.setFocused(undefined);
+  });
+
+  it("names a referenced value gone missing on a re-read in its own panel, never on the page's line", async () => {
+    const user = userEvent.setup();
+    const getResolvedSpanValue = vi
+      .fn()
+      .mockResolvedValueOnce(resolved({ question: 'q', context: 'the context' }))
+      .mockRejectedValue(new ApiError('reference s2 not held (not yet available or lost)', 502));
+    renderSection({ getResolvedSpanValue });
+
+    await user.click(screen.getByRole('radio', { name: 'Resolved' }));
+    expect(await screen.findByText(/the context/)).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await screen.findByText(/^A referenced value is missing from the monitoring backend: /),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
   it('offers a retry on any other failure', async () => {

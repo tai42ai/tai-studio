@@ -11,7 +11,6 @@ import {
   reportHeading,
   ROLL_FAILURE_HEADING,
 } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -98,7 +97,6 @@ describe('TemplatesTab', () => {
         "Could not refresh attach template to 'profile': catalog down",
       ),
     ).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('the attachment action icons keep their accessible names', async () => {
@@ -293,6 +291,21 @@ describe('TemplatesTab', () => {
       }),
     });
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
+  });
+
+  it("says a store gone OFF on a catalog re-read by its own state, never on the screen's line", async () => {
+    renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValueOnce([templateDoc()])
+          .mockRejectedValue(new ApiError('no store', 501)),
+      }),
+    });
+    await screen.findAllByRole('button', { name: 'Attach template' });
+    refocusWindow();
+    expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
   it('says a failed opening catalog read in the attach dialog, and reads it again on Retry', async () => {
@@ -732,6 +745,31 @@ describe('TemplatesTab — orphan reconcile on a declarations edit', () => {
       ).toBeInTheDocument();
       expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
       expect(getStateTemplateReferees).toHaveBeenCalledWith('profile', 'notes', expect.anything());
+    });
+
+    it("says a failed re-read of the holders on the confirm's line, naming the holders", async () => {
+      const user = userEvent.setup({ delay: null });
+      const getStateTemplateReferees = vi
+        .fn()
+        .mockResolvedValueOnce({ holders: [presetHolder] })
+        .mockRejectedValue(new Error('holders down'));
+      renderWithProviders(<TemplatesTab state={attached()} />, {
+        client: client({ getStateTemplateReferees }),
+        projection: fullProjection(),
+      });
+      await user.click(await screen.findByRole('button', { name: 'Detach' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        await within(dialog).findByRole('link', { name: "preset 'welcome' version 1" }),
+      ).toBeInTheDocument();
+      refocusWindow();
+
+      expect(
+        await within(dialog).findByText("Could not refresh the holders of 'notes': holders down"),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
+      ).toBeInTheDocument();
     });
 
     it('says the check is outside the access and leaves Detach enabled without the grant', async () => {

@@ -5,7 +5,6 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -49,7 +48,6 @@ describe('ConfigsTable', () => {
       await screen.findByText('Could not refresh conversations: configs down'),
     ).toBeInTheDocument();
     expect(within(table).getByText('agent: assistant')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('reads a 403 on a re-read as the capability boundary, never the line', async () => {
@@ -63,7 +61,6 @@ describe('ConfigsTable', () => {
     refocusWindow();
     expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
     expect(screen.queryByText(/^Could not refresh/)).toBeNull();
-    focusManager.setFocused(undefined);
   });
 
   it('shows a skeleton while the configs load', () => {

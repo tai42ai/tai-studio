@@ -5,8 +5,8 @@
  * side; and a 409 renders verbatim.
  */
 import { toolsListKey } from '@tai42/studio-sdk';
-import { focusManager } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -130,16 +130,12 @@ describe('SaveVersionDialog', () => {
     const description = screen.getByLabelText('Description');
     await user.clear(description);
     await user.type(description, 'Updated');
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(
       await screen.findByText('Could not refresh save version — paris_weather: versions down'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Description')).toHaveValue('Updated');
     expect(screen.getByRole('button', { name: 'Save as new version' })).toBeEnabled();
-    focusManager.setFocused(undefined);
   });
 
   it('sends ONLY the changed description field (untouched fields carry forward)', async () => {

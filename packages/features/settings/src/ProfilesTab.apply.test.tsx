@@ -6,7 +6,7 @@ import {
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager, QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -170,7 +170,6 @@ describe('ProfilesTab — the diff through a re-read', () => {
       await within(dialog).findByText('Could not refresh diff — prod: diff down'),
     ).toBeInTheDocument();
     expect(within(dialog).getByTestId('diff-recycle')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it("keeps the reviewed diff over a failed re-read with Apply held, said on the apply dialog's line", async () => {
@@ -194,7 +193,6 @@ describe('ProfilesTab — the diff through a re-read', () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByTestId('diff-recycle')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Apply profile' })).toBeDisabled();
-    focusManager.setFocused(undefined);
   });
 });
 
@@ -593,7 +591,6 @@ describe('ProfilesTab — version history', () => {
       await within(dialog).findByText('Could not refresh profile versions — prod: history down'),
     ).toBeInTheDocument();
     expect(within(dialog).getByTestId('version-row-1')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('lists versions with masked bodies and rolls back', async () => {

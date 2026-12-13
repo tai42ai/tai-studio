@@ -8,8 +8,7 @@
 import type { ConnectionView } from '@tai42/api-client';
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
+import { cancelDialog, refocusWindow } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +22,6 @@ import { NO_SERVICE_CARRIES, VENDOR_GRANT_LIVE } from './connection-text';
 import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
-  cancelDialog,
   connection,
   connectionsAnswer,
   connector,
@@ -41,7 +39,6 @@ import { part, renderPage, renderRoutedPage, theirs } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  focusManager.setFocused(undefined);
   window.history.replaceState(null, '', '/');
 });
 
@@ -318,6 +315,24 @@ describe('a failed re-read', () => {
       await screen.findByText('Could not refresh connections: connections down'),
     ).toBeInTheDocument();
     expect(within(shared).getByText('bob@acme.example')).toBeInTheDocument();
+  });
+
+  it("says a grant withdrawn on a re-read by the part's own notice, never on the screen's line", async () => {
+    const listConnections = vi
+      .fn()
+      .mockResolvedValueOnce(connectionsAnswer([theirs]))
+      .mockRejectedValue(new ApiError('forbidden', 403));
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections,
+    });
+    const shared = part('Shared connections');
+    expect(await within(shared).findByText('bob@acme.example')).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await within(shared).findByText('Shared connections are not available'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
   it("keeps the connection's detail, said on the screen's line", async () => {
@@ -655,10 +670,7 @@ describe('the connect page', () => {
       { search: { connect: 'acme_files' } },
     );
     const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialog);
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
     expect(nav.navigate).toHaveBeenCalledWith('connections', {}, { replace: true });
   });
@@ -871,10 +883,7 @@ describe('the connect page', () => {
     async function cancelFirstConnectPage() {
       const page = renderRoutedPage({ listConnectors: bothServices() }, { connect: 'acme_files' });
       const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
+      await cancelDialog(dialog);
       return page;
     }
 
@@ -1479,10 +1488,7 @@ describe('the line a finished act leaves', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
       expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
       expect(screen.getAllByText(/share refused/)).toHaveLength(1);
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
+      await cancelDialog(dialog);
       expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
       expect(screen.getByText('Connected.')).toBeInTheDocument();
       await pickRowAct('Your connections', 'Share with everyone');
@@ -1525,10 +1531,7 @@ describe('the line a finished act leaves', () => {
       });
       const failure = await screen.findByText(/unshare refused/);
       expect(dialog.contains(failure)).toBe(false);
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
+      await cancelDialog(dialog);
       expect(screen.getByText(/unshare refused/)).toBeInTheDocument();
       expect(shareConnection).not.toHaveBeenCalled();
     });

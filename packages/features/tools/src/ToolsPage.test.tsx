@@ -12,7 +12,6 @@ import { ApiError, type MeProjection, type ToolTagEntry } from '@tai42/api-clien
 import { toolMetaKey } from '@tai42/studio-sdk';
 import { __resetContributions, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -147,7 +146,6 @@ describe('ToolsPage — master list', () => {
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
     expect(screen.getByText('echo')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('shows the empty state when there are no tools', async () => {

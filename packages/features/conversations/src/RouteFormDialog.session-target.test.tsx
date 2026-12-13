@@ -5,7 +5,6 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -102,7 +101,7 @@ describe('RouteFormDialog — Session target', () => {
     await pickOption(user, 'Session', /^assistant v3/);
     refocusWindow();
     const dialog = screen.getByRole('dialog');
-    const line = await within(dialog).findByText(/^Could not refresh this form: /);
+    const line = await within(dialog).findByText(/^Could not refresh create route: /);
     await waitFor(() => {
       expect(line).toHaveTextContent('sessions down');
     });
@@ -111,7 +110,6 @@ describe('RouteFormDialog — Session target', () => {
       /^assistant v3/,
     );
     expect(within(dialog).queryByText(/Could not load tool descriptions/)).toBeNull();
-    focusManager.setFocused(undefined);
   });
 
   it('says there is no open session and links to Agents', async () => {

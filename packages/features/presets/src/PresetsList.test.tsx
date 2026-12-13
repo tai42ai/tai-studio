@@ -3,8 +3,8 @@
  * badge + delete-to-resolve note, selecting a row navigates `?preset=`, and the
  * four-state render (loading skeleton / loud error / empty / data) holds.
  */
-import { focusManager } from '@tanstack/react-query';
-import { act, screen, within } from '@testing-library/react';
+import { refocusWindow } from '@tai42/test-support';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -93,13 +93,9 @@ describe('PresetsList', () => {
     };
     renderWithProviders(<PresetsList search={{}} />, { projection: fullProjection(), client });
     await findPresetRow('paris_weather');
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    refocusWindow();
     expect(await screen.findByText('Could not refresh presets: presets down')).toBeInTheDocument();
     expect(await findPresetRow('paris_weather')).toBeInTheDocument();
-    focusManager.setFocused(undefined);
   });
 
   it('renders every column for a row, with OVERLAY tags + display name', async () => {
@@ -377,20 +373,22 @@ describe('PresetsList', () => {
       parent_id: parentId,
     });
 
+    const folderOverlay = {
+      folders: [
+        folderRow('f-mine', 'Forecasts'),
+        folderRow('f-theirs', 'Other tools'),
+        folderRow('f-empty', 'Fresh'),
+      ],
+      meta: [
+        { ...metaRow('paris_weather'), folder_id: 'f-mine' },
+        { ...metaRow('http_get'), folder_id: 'f-theirs' },
+      ],
+    };
+
     function folderClient(): StubApiClient {
       return {
         listPresets: vi.fn().mockResolvedValue([normal]),
-        listToolMeta: vi.fn().mockResolvedValue({
-          folders: [
-            folderRow('f-mine', 'Forecasts'),
-            folderRow('f-theirs', 'Other tools'),
-            folderRow('f-empty', 'Fresh'),
-          ],
-          meta: [
-            { ...metaRow('paris_weather'), folder_id: 'f-mine' },
-            { ...metaRow('http_get'), folder_id: 'f-theirs' },
-          ],
-        }),
+        listToolMeta: vi.fn().mockResolvedValue(folderOverlay),
       };
     }
 
@@ -430,6 +428,29 @@ describe('PresetsList', () => {
       expect(
         await screen.findByRole('button', { name: 'Rename folder Forecasts' }),
       ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Move folder Forecasts' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Delete folder Fresh' })).toBeInTheDocument();
+    });
+
+    it("keeps the folder actions over a failed overlay re-read, said on the screen's line", async () => {
+      const client: StubApiClient = {
+        ...folderClient(),
+        listToolMeta: vi
+          .fn()
+          .mockResolvedValueOnce(folderOverlay)
+          .mockRejectedValue(new Error('overlay down')),
+      };
+      renderWithProviders(<PresetsList search={{}} />, { projection: fullProjection(), client });
+
+      expect(
+        await screen.findByRole('button', { name: 'Rename folder Forecasts' }),
+      ).toBeInTheDocument();
+      refocusWindow();
+
+      expect(
+        await screen.findByText('Could not refresh presets: overlay down'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rename folder Forecasts' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Move folder Forecasts' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Delete folder Fresh' })).toBeInTheDocument();
     });

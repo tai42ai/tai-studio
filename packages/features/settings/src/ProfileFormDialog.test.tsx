@@ -1,6 +1,6 @@
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { refocusWindow, settleReads } from '@tai42/test-support';
-import { focusManager, onlineManager, QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -95,7 +95,6 @@ function expectSkeleton(dialog: HTMLElement): void {
 const plainField = (): Promise<HTMLElement> => screen.findByLabelText('Value of variable PLAIN');
 
 afterEach(() => {
-  focusManager.setFocused(undefined);
   onlineManager.setOnline(true);
 });
 

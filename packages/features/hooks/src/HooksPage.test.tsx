@@ -8,8 +8,7 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
+import { cancelDialog, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -200,7 +199,6 @@ describe('HooksPage — a failed re-read', () => {
     expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
     expect(screen.getByText('greet')).toBeInTheDocument();
     expect(screen.queryByText(/Overwrite detection is/)).toBeNull();
-    focusManager.setFocused(undefined);
   });
 });
 
@@ -1162,10 +1160,7 @@ describe('HooksPage — unbind topic verifier', () => {
     expect(await screen.findByText('unbind of events.created is forbidden')).toBeInTheDocument();
 
     // Cancel A's dialog.
-    await user.click(within(dialogA).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialogA);
 
     // Topic B: opening the confirm must reset the mutation — A's stale error must NOT
     // leak into the freshly-opened dialog before any action is taken.

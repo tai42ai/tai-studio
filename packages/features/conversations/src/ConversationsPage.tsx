@@ -24,17 +24,16 @@ import {
   Tabs,
   useAppNavigate,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useEffect, useMemo } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
-import { useBulkResetResult } from './BulkThreadReset';
 import { ConfigsTable } from './ConfigsTable';
 import { FailedMessages } from './FailedMessages';
 import { useSelectionFocus } from './focus';
+import { usePageEnds } from './page-ends';
 import { routeRowLabel, RoutesTable } from './RoutesTable';
 import { RouteThreads } from './RouteThreads';
 import { sanitizeSearch } from './search';
-import { useThreadActEnds } from './thread-act-ends';
-import { PageWriteLine, useWriteLine } from './write-line';
+import { PageWriteLine } from './write-line';
 
 export function ConversationsPage({ search }: PageProps<'conversations'>): ReactNode {
   const navigate = useAppNavigate();
@@ -42,10 +41,7 @@ export function ConversationsPage({ search }: PageProps<'conversations'>): React
   const repaired = cleaned !== search;
   const { route, thread, status, address, q, config } = cleaned;
   const focus = useSelectionFocus(route, routeRowLabel);
-  const view = useMemo(() => ({ route, thread }), [route, thread]);
-  const line = useWriteLine(view);
-  const threadActs = useThreadActEnds(view, line);
-  const bulk = useBulkResetResult(route, line);
+  const { view, ends } = usePageEnds(route, thread);
 
   // An illegal pair can only arrive from the URL (a shared or hand-edited link).
   // While one is on screen `sanitizeSearch` is building a fresh object every
@@ -67,7 +63,7 @@ export function ConversationsPage({ search }: PageProps<'conversations'>): React
         title="Conversations"
         description="Threads and transcripts from every conversation route — the API door and each channel medium."
       />
-      <PageWriteLine line={line.line} view={view} />
+      <PageWriteLine line={ends.line.line} view={view} />
       <FailedRefreshBoundary noun="conversations">
         {route === undefined ? (
           // The monitor's landing: the route picker plus the two admin surfaces that
@@ -84,12 +80,12 @@ export function ConversationsPage({ search }: PageProps<'conversations'>): React
               {
                 value: 'routes',
                 label: 'Routes',
-                content: <RoutesTable listRef={focus.listRef} line={line} />,
+                content: <RoutesTable listRef={focus.listRef} line={ends.line} />,
               },
               {
                 value: 'configs',
                 label: 'Per-target configs',
-                content: <ConfigsTable highlight={config} line={line} />,
+                content: <ConfigsTable highlight={config} line={ends.line} />,
               },
               { value: 'failed', label: 'Failed deliveries', content: <FailedMessages /> },
             ]}
@@ -103,7 +99,7 @@ export function ConversationsPage({ search }: PageProps<'conversations'>): React
             q={q}
             search={cleaned}
             headingRef={focus.headingRef}
-            ends={{ line, threadActs, bulk }}
+            ends={ends}
           />
         )}
       </FailedRefreshBoundary>

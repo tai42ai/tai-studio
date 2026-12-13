@@ -12,10 +12,9 @@ import {
 } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow, settleReads } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AgentsPage } from './agents';
 import { DEFAULT_TOOLS_LINE } from './AgentToolsSection';
@@ -908,10 +907,6 @@ describe('the editor of an existing agent', () => {
 });
 
 describe('the editor through a re-read', () => {
-  afterEach(() => {
-    focusManager.setFocused(undefined);
-  });
-
   it('keeps the draft and every control through a failed background re-read of its reads, said once above the editor', async () => {
     let down = false;
     const read = <T,>(value: () => T) => {
@@ -1449,7 +1444,6 @@ describe('the editor through a re-read', () => {
     await waitFor(() => {
       expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
     });
-    focusManager.setFocused(undefined);
     await user.click(await enabledSave('Save as v4'));
     expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
     await waitFor(() => {
@@ -1511,7 +1505,6 @@ describe('the editor through a re-read', () => {
     await waitFor(() => {
       expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
     });
-    focusManager.setFocused(undefined);
     await user.click(await enabledSave('Save as v4'));
     expect(await screen.findByText(REFRESH_NOTICE)).toHaveTextContent('bad gateway');
     expect(await enabledSave('Save as v5')).toBeInTheDocument();

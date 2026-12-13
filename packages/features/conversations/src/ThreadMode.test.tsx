@@ -6,7 +6,6 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { focusManager } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,7 +39,6 @@ describe('ThreadMode', () => {
       await screen.findByText('Could not refresh conversations: mode down'),
     ).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Agent replies automatically' })).toBeChecked();
-    focusManager.setFocused(undefined);
   });
 
   it('reads the mode on mount and checks the box for the agent mode', async () => {
