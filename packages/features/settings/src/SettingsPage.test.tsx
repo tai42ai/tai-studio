@@ -165,7 +165,7 @@ function portSchema(): SettingsSchema {
             default: 8000,
             required: false,
             secret: false,
-            templated_text: false,
+            names_stored_refs: false,
             description: null,
             nested_group: null,
             default_namespace_var: null,

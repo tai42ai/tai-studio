@@ -29,7 +29,7 @@ function schemaFixture(): SettingsSchema {
             env_var: 'TAI_PORT',
             accepted_env_vars: ['TAI_PORT'],
             key_material: false,
-            templated_text: false,
+            names_stored_refs: false,
             reload_class: 'hot',
             type: 'integer',
             default: 8000,

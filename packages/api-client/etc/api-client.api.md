@@ -6022,11 +6022,11 @@ export function createApiClient(config: ApiConfig): {
                 env_var: string;
                 key_material: boolean;
                 name: string;
+                names_stored_refs: boolean;
                 nested_group: string | null;
                 reload_class: "recycle" | "hot" | "excluded";
                 required: boolean;
                 secret: boolean;
-                templated_text: boolean;
                 type: string;
                 value: unknown;
                 value_source: "deployment" | "stored" | "default_namespace" | "field_default" | null;
@@ -23513,6 +23513,7 @@ const settingsSchema: z.ZodObject<{
             env_var: z.ZodString;
             key_material: z.ZodDefault<z.ZodBoolean>;
             name: z.ZodString;
+            names_stored_refs: z.ZodDefault<z.ZodBoolean>;
             nested_group: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             reload_class: z.ZodDefault<z.ZodEnum<{
                 recycle: "recycle";
@@ -23521,7 +23522,6 @@ const settingsSchema: z.ZodObject<{
             }>>;
             required: z.ZodBoolean;
             secret: z.ZodBoolean;
-            templated_text: z.ZodDefault<z.ZodBoolean>;
             type: z.ZodString;
             value: z.ZodUnknown;
             value_source: z.ZodNullable<z.ZodEnum<{
