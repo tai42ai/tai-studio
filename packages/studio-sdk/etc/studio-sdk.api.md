@@ -1637,9 +1637,6 @@ export function isServedMediaUrl(url: string, grammar: ServedMediaGrammar): bool
 export function isSettledRead(read: ReadState): boolean;
 
 // @public
-export function isStoredFolder(schema: JsonSchema): boolean;
-
-// @public
 export function jqKey(key: string): string;
 
 // @public
@@ -4135,9 +4132,6 @@ export interface VisibleWhen {
 
 // @public
 export function withFoldedUpdate(schema: JsonSchema, value: unknown, update: FormValueUpdate): Record<string, unknown>;
-
-// @public
-export function withoutStoredFolderFiles<T>(value: T, schema: JsonSchema, root?: JsonSchema): T;
 
 // @public (undocumented)
 export function WriteFailure(input: WriteFailureProps): ReactNode;

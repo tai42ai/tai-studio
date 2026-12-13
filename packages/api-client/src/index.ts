@@ -15,7 +15,7 @@ export type {
   AgentTemplate,
   AgentTemplateBody,
   AgentTemplateDeleted,
-  AgentTemplateSkill,
+  AgentTemplateFolder,
   AgentTemplateTools,
   AgentTemplateVersion,
 } from './agents';

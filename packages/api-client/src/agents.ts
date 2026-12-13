@@ -34,10 +34,11 @@ export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
 export type AgentNetworkTier = NonNullable<AgentTemplate['network']>;
 
 /**
- * One skill as a body names it: its name under the kind's skills directory and the folder of
- * stored files it takes. A read adds `files`, the ids its version's save pinned.
+ * One stored folder as a body names it in `skills` or `kind_folders`: the name it is written
+ * under and the folder of stored files it takes. A read adds `files`, the ids its version's
+ * save pinned.
  */
-export type AgentTemplateSkill = NonNullable<AgentTemplateBody['skills']>[number];
+export type AgentTemplateFolder = NonNullable<AgentTemplateBody['skills']>[number];
 
 /** One version of a template (`GET /api/agents/{name}/versions`). */
 export const agentTemplateVersion = openapi.agentTemplateVersionView;

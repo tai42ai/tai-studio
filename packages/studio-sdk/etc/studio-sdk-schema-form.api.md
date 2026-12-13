@@ -163,9 +163,6 @@ export function isArraySchema(schema: JsonSchema): boolean;
 export function isFieldVisible(schema: JsonSchema, values: Record<string, unknown>): boolean;
 
 // @public
-export function isStoredFolder(schema: JsonSchema): boolean;
-
-// @public
 export interface JsonSchema {
     // (undocumented)
     readonly $defs?: Readonly<Record<string, JsonSchema>>;
@@ -383,9 +380,6 @@ export interface VisibleWhen {
 
 // @public
 export function withFoldedUpdate(schema: JsonSchema, value: unknown, update: FormValueUpdate): Record<string, unknown>;
-
-// @public
-export function withoutStoredFolderFiles<T>(value: T, schema: JsonSchema, root?: JsonSchema): T;
 
 // (No @packageDocumentation comment for this package)
 

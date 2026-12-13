@@ -1,7 +1,8 @@
 /**
  * The agent editor form's sections, in order, each wired to its part of the draft: a
  * refusal under the field it names, every control disabled while the form is. *Kind
- * settings* joins them only for a kind whose schema declares a setting.
+ * folders* shows for every kind; *Kind settings* joins them only for a kind whose schema
+ * declares a setting.
  */
 import type { AgentKind } from '@tai42/api-client';
 import type { FormPageSection, JsonSchema } from '@tai42/studio-sdk';
@@ -10,12 +11,12 @@ import type { ReactNode } from 'react';
 import { type AgentDraft, allowsCustomImage, keepsDefaultTools } from './agent-draft';
 import type { AgentField, SaveRefusal } from './agent-save-refusal';
 import { AgentEnvironmentSection } from './AgentEnvironmentSection';
+import { AgentFoldersSection, KIND_FOLDERS_WORDS, SKILLS_WORDS } from './AgentFoldersSection';
 import { AgentIdentitySection } from './AgentIdentitySection';
 import { AgentInstructionsSection } from './AgentInstructionsSection';
 import { AgentKindSettingsSection } from './AgentKindSettingsSection';
 import { AgentNetworkSection } from './AgentNetworkSection';
 import { AgentSessionsSection } from './AgentSessionsSection';
-import { AgentSkillsSection } from './AgentSkillsSection';
 import { AgentToolsSection } from './AgentToolsSection';
 
 /** The form's sections, in order, as the section nav links them. */
@@ -28,6 +29,7 @@ export function editorSections(showKindSettings: boolean): FormPageSection[] {
     { id: 'agent-tools', title: 'Tools' },
     { id: 'agent-network', title: 'Network' },
     { id: 'agent-sessions', title: 'Sessions' },
+    { id: 'agent-kind-folders', title: 'Kind folders' },
   ];
   if (showKindSettings) sections.push({ id: 'agent-kind-settings', title: 'Kind settings' });
   return sections;
@@ -95,8 +97,9 @@ export function AgentEditorSections({
         customImage={allowsCustomImage(kind)}
         disabled={disabled}
       />
-      <AgentSkillsSection
-        skills={draft.skills}
+      <AgentFoldersSection
+        words={SKILLS_WORDS}
+        folders={draft.skills}
         onChange={(skills) => {
           change({ skills });
         }}
@@ -125,6 +128,15 @@ export function AgentEditorSections({
         onChange={(keepRunning) => {
           change({ keepRunning });
         }}
+        disabled={disabled}
+      />
+      <AgentFoldersSection
+        words={KIND_FOLDERS_WORDS}
+        folders={draft.kindFolders}
+        onChange={(kindFolders) => {
+          change({ kindFolders });
+        }}
+        error={fieldError(refusal, 'kindFolders')}
         disabled={disabled}
       />
       {schema === null ? null : (

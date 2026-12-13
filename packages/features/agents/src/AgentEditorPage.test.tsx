@@ -26,7 +26,6 @@ import {
   renderWithProviders,
   sandbox,
   storedFile,
-  storedFolderKind,
   stubClient,
   template,
 } from './test-utils';
@@ -39,7 +38,24 @@ const SECTION_ORDER = [
   'Tools',
   'Network',
   'Sessions',
+  'Kind folders',
 ];
+
+/** The editor's two folder pickers: each section's title, its body member and its chip's noun. */
+const FOLDER_SECTIONS = [
+  {
+    title: 'Skills',
+    member: 'skills',
+    noun: 'skill',
+    empty: 'No skills. Add a folder from your storage.',
+  },
+  {
+    title: 'Kind folders',
+    member: 'kind_folders',
+    noun: 'kind folder',
+    empty: 'No kind folders. Add a folder from your storage.',
+  },
+] as const;
 
 /** One version of the template's history, as `GET /api/agents/{name}/versions` lists it. */
 function version(number: number, isCurrent: boolean): AgentTemplateVersion {
@@ -49,6 +65,7 @@ function version(number: number, isCurrent: boolean): AgentTemplateVersion {
       kind: 'claude-code',
       instructions: 'Write the notes.',
       skills: [],
+      kind_folders: [],
       tools: null,
       network: null,
       keep_running: false,
@@ -143,6 +160,7 @@ describe('the new agent editor', () => {
       instructions: DEFAULT_AGENT_FILE,
       environment: { image: null, packages: null },
       skills: [],
+      kind_folders: [],
       tools: null,
       network: null,
       keep_running: false,
@@ -216,8 +234,16 @@ describe('the new agent editor', () => {
     await screen.findByRole('textbox', { name: 'Agent file' });
     await pickOption('Kind', 'claude-code — A coding agent.');
     const nav = screen.getByRole('navigation', { name: 'Agent sections' });
-    expect(within(nav).getByRole('link', { name: 'Kind settings' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Kind settings' })).toBeInTheDocument();
+    // Kind settings joins the sections right after Kind folders.
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([...SECTION_ORDER, 'Kind settings']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      ...SECTION_ORDER,
+      'Kind settings',
+    ]);
   });
 
   it('offers Not set, then the tiers up to the ceiling, the ceiling marked', async () => {
@@ -242,130 +268,161 @@ describe('the new agent editor', () => {
     ]);
   });
 
-  it('adds a folder of stored files as a skill chip named by its last segment, and removes it', async () => {
-    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
-      Promise.resolve(template({ name })),
-    );
-    renderWithProviders(
-      <AgentsPage search={{ create: true }} />,
-      stubClient({
-        createAgent,
-        listStorageResources: () =>
-          Promise.resolve({
-            resources: [
-              storedFile('skills/review/SKILL.md'),
-              storedFile('skills/review/notes.md'),
-              storedFile('top.md'),
-              storedFile('docs/README.md'),
-            ],
-          }),
-      }),
-    );
-    const user = userEvent.setup();
-    expect(
-      await screen.findByText('No skills. Add a folder from your storage.'),
-    ).toBeInTheDocument();
-    const add = screen.getByRole('combobox', { name: 'Add a folder' });
-    await waitFor(() => {
-      expect(add).toBeEnabled();
+  describe.each(FOLDER_SECTIONS)('the $title section', ({ title, member, noun, empty }) => {
+    /** The section's region, where its picker and chips sit. */
+    const region = (): HTMLElement => screen.getByRole('region', { name: title });
+
+    it('adds a folder of stored files as a chip named by its last segment, and removes it', async () => {
+      const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+        Promise.resolve(template({ name })),
+      );
+      renderWithProviders(
+        <AgentsPage search={{ create: true }} />,
+        stubClient({
+          createAgent,
+          listStorageResources: () =>
+            Promise.resolve({
+              resources: [
+                storedFile('skills/review/SKILL.md'),
+                storedFile('skills/review/notes.md'),
+                storedFile('top.md'),
+                storedFile('docs/README.md'),
+              ],
+            }),
+        }),
+      );
+      const user = userEvent.setup();
+      expect(
+        await within(await screen.findByRole('region', { name: title })).findByText(empty),
+      ).toBeInTheDocument();
+      const add = within(region()).getByRole('combobox', { name: 'Add a folder' });
+      await waitFor(() => {
+        expect(add).toBeEnabled();
+      });
+      expect(add).toHaveTextContent('Add a folder from your storage…');
+      await user.click(add);
+      expect(screen.getByRole('combobox', { name: 'Search your folders' })).toBeInTheDocument();
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'skills/review',
+        'docs',
+      ]);
+      await user.click(screen.getByRole('option', { name: 'skills/review' }));
+      const chip = within(screen.getByRole('list', { name: title })).getByRole('listitem');
+      expect(chip).toHaveTextContent(/^reviewskills\/review$/);
+      await user.type(screen.getByRole('textbox', { name: 'Name' }), 'planner');
+      await pickOption('Kind', 'claude-code — A coding agent.');
+      await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+      await waitFor(() => {
+        expect(createAgent.mock.calls[0]?.[1]).toMatchObject({
+          [member]: [{ name: 'review', source: 'skills/review' }],
+        });
+      });
+      await user.click(screen.getByRole('button', { name: `Remove ${noun} skills/review` }));
+      expect(within(region()).getByText(empty)).toBeInTheDocument();
     });
-    expect(add).toHaveTextContent('Add a folder from your storage…');
-    await user.click(add);
-    expect(screen.getByRole('combobox', { name: 'Search your folders' })).toBeInTheDocument();
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'skills/review',
-      'docs',
-    ]);
-    await user.click(screen.getByRole('option', { name: 'skills/review' }));
-    const chip = within(screen.getByRole('list', { name: 'Skills' })).getByRole('listitem');
-    expect(chip).toHaveTextContent(/^reviewskills\/review$/);
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'planner');
-    await pickOption('Kind', 'claude-code — A coding agent.');
-    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
-    await waitFor(() => {
-      expect(createAgent.mock.calls[0]?.[1]).toMatchObject({
-        skills: [{ name: 'review', source: 'skills/review' }],
+
+    it.each([
+      {
+        state: 'while the files read loads',
+        files: () => new Promise<never>(() => undefined),
+        text: 'Loading folders…',
+      },
+      {
+        state: 'when no stored file sits in a folder',
+        files: () => Promise.resolve({ resources: [storedFile('top.md')] }),
+        text: 'No folders in your storage',
+      },
+    ])('the add control is disabled $state', async ({ files, text }) => {
+      renderWithProviders(
+        <AgentsPage search={{ create: true }} />,
+        stubClient({ listStorageResources: files }),
+      );
+      const add = within(await screen.findByRole('region', { name: title })).getByRole('combobox', {
+        name: 'Add a folder',
+      });
+      await waitFor(() => {
+        expect(add).toHaveTextContent(text);
+      });
+      expect(add).toBeDisabled();
+    });
+
+    it('the add control says every folder is added once none is left to choose', async () => {
+      renderWithProviders(
+        <AgentsPage search={{ create: true }} />,
+        stubClient({
+          listStorageResources: () =>
+            Promise.resolve({ resources: [storedFile('docs/README.md')] }),
+        }),
+      );
+      const add = within(await screen.findByRole('region', { name: title })).getByRole('combobox', {
+        name: 'Add a folder',
+      });
+      await waitFor(() => {
+        expect(add).toBeEnabled();
+      });
+      await pickOption('Add a folder', 'docs', region());
+      expect(add).toHaveTextContent('Every folder is added');
+    });
+
+    it("a failed files read shows the server's text with Retry, which reads them again", async () => {
+      let down = true;
+      renderWithProviders(
+        <AgentsPage search={{ create: true }} />,
+        stubClient({
+          listStorageResources: () =>
+            down
+              ? Promise.reject(new ApiError('storage offline', 503))
+              : Promise.resolve({ resources: [storedFile('docs/README.md')] }),
+        }),
+      );
+      const section = await screen.findByRole('region', { name: title });
+      expect(
+        await within(section).findByText('Your stored files could not be loaded: storage offline'),
+      ).toBeInTheDocument();
+      down = false;
+      await userEvent.setup().click(within(section).getByRole('button', { name: 'Retry' }));
+      await waitFor(() => {
+        expect(within(section).getByRole('combobox', { name: 'Add a folder' })).toBeEnabled();
       });
     });
-    await user.click(screen.getByRole('button', { name: 'Remove skill skills/review' }));
-    expect(screen.getByText('No skills. Add a folder from your storage.')).toBeInTheDocument();
-  });
 
-  it.each([
-    {
-      state: 'while the files read loads',
-      files: () => new Promise<never>(() => undefined),
-      text: 'Loading folders…',
-    },
-    {
-      state: 'when no stored file sits in a folder',
-      files: () => Promise.resolve({ resources: [storedFile('top.md')] }),
-      text: 'No folders in your storage',
-    },
-  ])('the add control is disabled $state', async ({ files, text }) => {
-    renderWithProviders(
-      <AgentsPage search={{ create: true }} />,
-      stubClient({ listStorageResources: files }),
-    );
-    const add = await screen.findByRole('combobox', { name: 'Add a folder' });
-    await waitFor(() => {
-      expect(add).toHaveTextContent(text);
-    });
-    expect(add).toBeDisabled();
-  });
-
-  it('the add control says every folder is added once none is left to choose', async () => {
-    renderWithProviders(
-      <AgentsPage search={{ create: true }} />,
-      stubClient({
-        listStorageResources: () => Promise.resolve({ resources: [storedFile('docs/README.md')] }),
-      }),
-    );
-    const add = await screen.findByRole('combobox', { name: 'Add a folder' });
-    await waitFor(() => {
-      expect(add).toBeEnabled();
-    });
-    await pickOption('Add a folder', 'docs');
-    expect(add).toHaveTextContent('Every folder is added');
-  });
-
-  it('two folders with one last segment are two chips with one name; a refusal naming skills sits under Skills', async () => {
-    renderWithProviders(
-      <AgentsPage search={{ create: true }} />,
-      stubClient({
-        listStorageResources: () =>
-          Promise.resolve({
-            resources: [storedFile('docs/guide/a.md'), storedFile('team/guide/b.md')],
-          }),
-        createAgent: () =>
-          Promise.reject(
-            new ApiError('skill guide is named twice', 400, undefined, undefined, {
-              error: 'skill guide is named twice',
-              field: 'skills',
+    it(`two folders with one last segment are two chips with one name; a refusal naming ${member} sits under ${title}`, async () => {
+      const message = `${noun} guide is named twice`;
+      renderWithProviders(
+        <AgentsPage search={{ create: true }} />,
+        stubClient({
+          listStorageResources: () =>
+            Promise.resolve({
+              resources: [storedFile('docs/guide/a.md'), storedFile('team/guide/b.md')],
             }),
-          ),
-      }),
-    );
-    const user = userEvent.setup();
-    await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Add a folder' })).toBeEnabled();
+          createAgent: () =>
+            Promise.reject(
+              new ApiError(message, 400, undefined, undefined, { error: message, field: member }),
+            ),
+        }),
+      );
+      const user = userEvent.setup();
+      const section = await screen.findByRole('region', { name: title });
+      await waitFor(() => {
+        expect(within(section).getByRole('combobox', { name: 'Add a folder' })).toBeEnabled();
+      });
+      await pickOption('Add a folder', 'docs/guide', section);
+      await pickOption('Add a folder', 'team/guide', section);
+      const chips = within(screen.getByRole('list', { name: title })).getAllByRole('listitem');
+      expect(chips.map((chip) => chip.textContent)).toEqual(['guidedocs/guide', 'guideteam/guide']);
+      await user.type(screen.getByRole('textbox', { name: 'Name' }), 'planner');
+      await pickOption('Kind', 'claude-code — A coding agent.');
+      await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+      const group = screen.getByRole('group', { name: title });
+      await waitFor(() => {
+        expect(group).toHaveAccessibleDescription(message);
+      });
+      expect(within(section).getByRole('combobox', { name: 'Add a folder' })).toHaveFocus();
+      // The text sits under its section alone, never under the footer.
+      expect(screen.getAllByRole('alert').map((alert) => alert.id)).toEqual([
+        group.getAttribute('aria-describedby'),
+      ]);
     });
-    await pickOption('Add a folder', 'docs/guide');
-    await pickOption('Add a folder', 'team/guide');
-    const chips = within(screen.getByRole('list', { name: 'Skills' })).getAllByRole('listitem');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['guidedocs/guide', 'guideteam/guide']);
-    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'planner');
-    await pickOption('Kind', 'claude-code — A coding agent.');
-    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
-    const group = screen.getByRole('group', { name: 'Skills' });
-    await waitFor(() => {
-      expect(group).toHaveAccessibleDescription('skill guide is named twice');
-    });
-    expect(screen.getByRole('combobox', { name: 'Add a folder' })).toHaveFocus();
-    // The text sits under Skills alone, never under the footer.
-    expect(screen.getAllByRole('alert').map((alert) => alert.id)).toEqual([
-      group.getAttribute('aria-describedby'),
-    ]);
   });
 
   it("shows a refusal naming a field under that field, with the server's text", async () => {
@@ -650,10 +707,11 @@ describe('the editor of an existing agent', () => {
     });
   });
 
-  it('re-saves an unchanged template whose kind settings hold a stored folder, sending it as {name, source}', async () => {
+  it('re-saves an unchanged template with its kind folders as {name, source} and its kind settings as stored', async () => {
     const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
       Promise.resolve(template({ name, version: 3 })),
     );
+    const stored = { model: 'large', guide: 'guide', limits: { turns: 3 } };
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({
@@ -661,27 +719,37 @@ describe('the editor of an existing agent', () => {
           Promise.resolve(
             template({
               name,
-              kind_settings: {
-                docs: { name: 'guide', source: 'docs/guide', files: ['docs/guide/a.md'] },
-              },
+              kind_folders: [{ name: 'guide', source: 'docs/guide', files: ['docs/guide/a.md'] }],
+              kind_settings: stored,
             }),
           ),
         listAgentKinds: () =>
           Promise.resolve({
-            items: [storedFolderKind({ folder: { additionalProperties: false } })],
+            items: [
+              kind({
+                kind_settings_schema: {
+                  type: 'object',
+                  properties: { model: { type: 'string', title: 'Model' } },
+                },
+              }),
+            ],
             total: 1,
           }),
         saveAgentVersion,
       }),
       asOwner,
     );
+    expect(await screen.findByRole('textbox', { name: 'Model' })).toHaveValue('large');
+    const chip = within(screen.getByRole('list', { name: 'Kind folders' })).getByRole('listitem');
+    expect(chip).toHaveTextContent(/^guidedocs\/guide$/);
     await userEvent.setup().click(await enabledSave('Save as v3'));
     await waitFor(() => {
       expect(saveAgentVersion).toHaveBeenCalledTimes(1);
     });
-    expect(saveAgentVersion.mock.calls[0]?.[1].kind_settings).toEqual({
-      docs: { name: 'guide', source: 'docs/guide' },
-    });
+    const body = saveAgentVersion.mock.calls[0]?.[1];
+    expect(body?.kind_folders).toEqual([{ name: 'guide', source: 'docs/guide' }]);
+    // The kind's values go back as stored, the members its schema does not name included.
+    expect(body?.kind_settings).toEqual(stored);
   });
 
   it('lists the versions newest first with their tags, and rolls back behind a confirm', async () => {
@@ -1016,9 +1084,9 @@ describe('the editor through a re-read', () => {
     );
     const file = await screen.findByRole('textbox', { name: 'Agent file' });
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Add a folder' })).toHaveTextContent(
-        'No folders in your storage',
-      );
+      for (const add of screen.getAllByRole('combobox', { name: 'Add a folder' })) {
+        expect(add).toHaveTextContent('No folders in your storage');
+      }
     });
     await userEvent.setup().type(file, ' EDITED');
     down = true;
@@ -1044,7 +1112,7 @@ describe('the editor through a re-read', () => {
       'claude-code — A coding agent.',
     );
     expect(screen.getByRole('combobox', { name: 'Network' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Add a folder' })).toBeInTheDocument();
+    expect(screen.getAllByRole('combobox', { name: 'Add a folder' })).toHaveLength(2);
     expect(screen.getAllByTestId('agent-version')).toHaveLength(2);
   });
 

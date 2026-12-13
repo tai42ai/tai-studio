@@ -126,6 +126,11 @@ export const agentTemplate: z.ZodObject<{
     instructions: z.ZodString;
     keep_running: z.ZodDefault<z.ZodBoolean>;
     kind: z.ZodString;
+    kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+        name: z.ZodString;
+        source: z.ZodString;
+    }, z.core.$strict>>>;
     kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     name: z.ZodString;
     network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
@@ -166,6 +171,10 @@ export const agentTemplateBody: z.ZodObject<{
     instructions: z.ZodString;
     keep_running: z.ZodDefault<z.ZodBoolean>;
     kind: z.ZodString;
+    kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        source: z.ZodString;
+    }, z.core.$strict>>>;
     kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
         none: "none";
@@ -188,7 +197,7 @@ export const agentTemplateDeleted: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public
-export type AgentTemplateSkill = NonNullable<AgentTemplateBody['skills']>[number];
+export type AgentTemplateFolder = NonNullable<AgentTemplateBody['skills']>[number];
 
 // @public
 export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
@@ -210,6 +219,11 @@ export const agentTemplateVersion: z.ZodObject<{
         instructions: z.ZodString;
         keep_running: z.ZodDefault<z.ZodBoolean>;
         kind: z.ZodString;
+        kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            name: z.ZodString;
+            source: z.ZodString;
+        }, z.core.$strict>>>;
         kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             none: "none";
@@ -243,6 +257,11 @@ export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
         instructions: z.ZodString;
         keep_running: z.ZodDefault<z.ZodBoolean>;
         kind: z.ZodString;
+        kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            name: z.ZodString;
+            source: z.ZodString;
+        }, z.core.$strict>>>;
         kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             none: "none";
@@ -6366,6 +6385,11 @@ export function createApiClient(config: ApiConfig): {
         instructions: string;
         keep_running: boolean;
         kind: string;
+        kind_folders: {
+            files: string[] | null;
+            name: string;
+            source: string;
+        }[];
         kind_settings: Record<string, unknown>;
         name: string;
         network: "none" | "internal" | "egress" | null;
@@ -6395,6 +6419,11 @@ export function createApiClient(config: ApiConfig): {
         instructions: string;
         keep_running: boolean;
         kind: string;
+        kind_folders: {
+            files: string[] | null;
+            name: string;
+            source: string;
+        }[];
         kind_settings: Record<string, unknown>;
         name: string;
         network: "none" | "internal" | "egress" | null;
@@ -6424,6 +6453,11 @@ export function createApiClient(config: ApiConfig): {
         instructions: string;
         keep_running: boolean;
         kind: string;
+        kind_folders: {
+            files: string[] | null;
+            name: string;
+            source: string;
+        }[];
         kind_settings: Record<string, unknown>;
         name: string;
         network: "none" | "internal" | "egress" | null;
@@ -6453,6 +6487,11 @@ export function createApiClient(config: ApiConfig): {
             instructions: string;
             keep_running: boolean;
             kind: string;
+            kind_folders: {
+                files: string[] | null;
+                name: string;
+                source: string;
+            }[];
             kind_settings: Record<string, unknown>;
             network: "none" | "internal" | "egress" | null;
             skills: {
@@ -6480,6 +6519,11 @@ export function createApiClient(config: ApiConfig): {
         instructions: string;
         keep_running: boolean;
         kind: string;
+        kind_folders: {
+            files: string[] | null;
+            name: string;
+            source: string;
+        }[];
         kind_settings: Record<string, unknown>;
         name: string;
         network: "none" | "internal" | "egress" | null;

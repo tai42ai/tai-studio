@@ -64,6 +64,7 @@ const TEMPLATE_VIEW = {
   instructions: 'Summarise the open alerts.',
   environment: { image: null, packages: null },
   skills: [],
+  kind_folders: [],
   tools: null,
   network: null,
   keep_running: false,
@@ -80,6 +81,7 @@ const SECTIONS = [
   'Tools',
   'Network',
   'Sessions',
+  'Kind folders',
 ];
 
 /** Answer the writes of `pathname` (any method but GET) with `status` and `body`. */

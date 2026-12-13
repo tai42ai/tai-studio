@@ -55,7 +55,6 @@ export type { CompletionProvider, SchemaFormProps } from './SchemaForm';
 export { SchemaForm } from './SchemaForm';
 export type { SecretRef, SecretRefFieldProps } from './SecretRefField';
 export { SecretRefField } from './SecretRefField';
-export { isStoredFolder, withoutStoredFolderFiles } from './stored-folder';
 export type {
   Discriminator,
   FieldWords,

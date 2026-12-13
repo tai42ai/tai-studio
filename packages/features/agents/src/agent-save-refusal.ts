@@ -13,7 +13,14 @@ import {
 import { errorMessage } from '@tai42/studio-sdk';
 
 export type AgentField =
-  'name' | 'kind' | 'instructions' | 'skills' | 'tools' | 'network' | 'kindSettings';
+  | 'name'
+  | 'kind'
+  | 'instructions'
+  | 'skills'
+  | 'tools'
+  | 'network'
+  | 'kindFolders'
+  | 'kindSettings';
 
 export interface SaveRefusal {
   readonly message: string;
@@ -32,6 +39,7 @@ const MEMBER_FIELDS: Readonly<Record<keyof AgentTemplateBody | 'name', AgentFiel
   tools: 'tools',
   network: 'network',
   keep_running: null,
+  kind_folders: 'kindFolders',
   kind_settings: 'kindSettings',
 };
 

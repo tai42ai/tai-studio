@@ -172,17 +172,6 @@ describe('a served body is a templated text, never a bare string (the marker gua
   });
 });
 
-describe('a stored folder carries its mark in the vendored artifact', () => {
-  it('marks both modes of StoredFolder, so a kind settings reader finds it by the mark', () => {
-    const components = (
-      spec as { components: { schemas: Record<string, Record<string, unknown>> } }
-    ).components.schemas;
-    for (const name of ['StoredFolder-Input', 'StoredFolder-Output']) {
-      expect(components[name]?.['x-tai42-stored-folder']).toBe(true);
-    }
-  });
-});
-
 describe('the freshness gate reds on a drifted bundle', () => {
   it('every committed generated file matches a fresh generation from the vendored artifacts', () => {
     for (const [name, source] of Object.entries(generate(bundle, spec).files)) {

@@ -1,6 +1,7 @@
 /**
- * The editor's *Kind settings* section: `SchemaForm` over the chosen kind's settings
- * schema. A kind whose schema declares no setting has no such section.
+ * The editor's *Kind settings* section: `SchemaForm` from the chosen kind's settings schema
+ * over the version's `kind_settings` as stored. A kind whose schema declares no setting has
+ * no such section.
  */
 import type { AgentKind } from '@tai42/api-client';
 import { Field, type JsonSchema, SchemaForm } from '@tai42/studio-sdk';

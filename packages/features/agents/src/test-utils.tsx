@@ -161,33 +161,6 @@ export function kind(overrides: Partial<AgentKind> = {}): AgentKind {
   };
 }
 
-/**
- * A kind whose settings hold one marked stored folder, `docs`, beside `properties`;
- * `folder` adds keywords to the folder's own schema.
- */
-export function storedFolderKind(
-  overrides: {
-    readonly properties?: Record<string, unknown>;
-    readonly folder?: Record<string, unknown>;
-  } = {},
-): AgentKind {
-  return kind({
-    kind_settings_schema: {
-      type: 'object',
-      properties: { docs: { $ref: '#/$defs/StoredFolder' }, ...overrides.properties },
-      $defs: {
-        StoredFolder: {
-          type: 'object',
-          ...overrides.folder,
-          properties: { name: { type: 'string' }, source: { type: 'string' } },
-          required: ['name', 'source'],
-          'x-tai42-stored-folder': true,
-        },
-      },
-    },
-  });
-}
-
 /** One template's active version as `GET /api/agents/{name}` returns it. */
 export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate {
   return {
@@ -197,6 +170,7 @@ export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate 
     instructions: 'Write the notes.',
     environment: { image: null, packages: null },
     skills: [],
+    kind_folders: [],
     tools: null,
     network: null,
     keep_running: false,

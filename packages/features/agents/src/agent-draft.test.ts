@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { agentBody, draftChanged, newAgentDraft, sameTools, templateDraft } from './agent-draft';
+import { folderOfPath, storedFolders } from './AgentFoldersSection';
 import { kindSettingsSchema } from './AgentKindSettingsSection';
 import { networkOptions } from './AgentNetworkSection';
-import { skillOfFolder, storedFolders } from './AgentSkillsSection';
-import { defaults, kind, storedFolderKind, template } from './test-utils';
+import { defaults, kind, template } from './test-utils';
 
 const imaged = kind({
   capabilities: { custom_image: true, images: false, structured_output: false },
@@ -28,35 +28,44 @@ describe('the agent draft', () => {
     expect(pinning.defaultTools).toBeNull();
   });
 
-  it("holds a skill's folder less the files its version pinned, and saves it as {name, source}", () => {
-    const draft = templateDraft(
-      template({
-        skills: [{ name: 'review', source: 'skills/review', files: ['skills/review/SKILL.md'] }],
-      }),
-      defaults(),
-    );
-    expect(draft.skills).toEqual([{ name: 'review', source: 'skills/review' }]);
-    expect(agentBody(draft, { kind: kind() }).skills).toEqual([
-      { name: 'review', source: 'skills/review' },
-    ]);
+  it.each([
+    { member: 'skills', field: 'skills' },
+    { member: 'kind_folders', field: 'kindFolders' },
+  ] as const)(
+    "holds each of $member's folders less the files its version pinned, and saves it as {name, source}",
+    ({ member, field }) => {
+      const draft = templateDraft(
+        template({
+          [member]: [
+            { name: 'review', source: 'skills/review', files: ['skills/review/SKILL.md'] },
+          ],
+        }),
+        defaults(),
+      );
+      expect(draft[field]).toEqual([{ name: 'review', source: 'skills/review' }]);
+      expect(agentBody(draft, { kind: kind() })[member]).toEqual([
+        { name: 'review', source: 'skills/review' },
+      ]);
+    },
+  );
+
+  it('opens a new agent on no kind folders and saves none', () => {
+    const draft = newAgentDraft(defaults());
+    expect(draft.kindFolders).toEqual([]);
+    expect(agentBody(draft, { kind: kind() }).kind_folders).toEqual([]);
   });
 
-  it("leaves out each stored folder's files in kind_settings, found by the kind's schema", () => {
-    const folderKind = storedFolderKind({ properties: { model: { type: 'string' } } });
-    const draft = {
-      ...newAgentDraft(defaults()),
-      kindSettings: {
-        docs: { name: 'guide', source: 'docs/guide', files: ['docs/guide/a.md'] },
-        model: 'large',
-      },
-    };
-    expect(agentBody(draft, { kind: folderKind }).kind_settings).toEqual({
-      docs: { name: 'guide', source: 'docs/guide' },
+  it('sends kind_settings back as held, whatever the kind declares', () => {
+    const stored = {
+      docs: { name: 'guide', source: 'docs/guide', files: ['docs/guide/a.md'] },
       model: 'large',
+    };
+    const draft = templateDraft(template({ kind_settings: stored }), defaults());
+    const settingsKind = kind({
+      kind_settings_schema: { type: 'object', properties: { model: { type: 'string' } } },
     });
-    // No installed kind, or a kind that declares no setting: the settings go as held.
-    for (const context of [{ kind: undefined }, { kind: kind() }]) {
-      expect(agentBody(draft, context).kind_settings).toEqual(draft.kindSettings);
+    for (const context of [{ kind: undefined }, { kind: kind() }, { kind: settingsKind }]) {
+      expect(agentBody(draft, context).kind_settings).toEqual(stored);
     }
   });
 
@@ -140,8 +149,8 @@ describe('the editor helpers', () => {
     ).toEqual(['skills/review', 'docs']);
   });
 
-  it("a skill takes its folder's last path segment as its name", () => {
-    expect(skillOfFolder('skills/review')).toEqual({ name: 'review', source: 'skills/review' });
-    expect(skillOfFolder('docs')).toEqual({ name: 'docs', source: 'docs' });
+  it('a chosen folder takes its last path segment as its name', () => {
+    expect(folderOfPath('skills/review')).toEqual({ name: 'review', source: 'skills/review' });
+    expect(folderOfPath('docs')).toEqual({ name: 'docs', source: 'docs' });
   });
 });
