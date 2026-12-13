@@ -5,7 +5,7 @@
  * same way.
  */
 import type { PluginContext } from '@tai42/studio-sdk';
-import { STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
+import { doorsListKey, STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -245,6 +245,21 @@ describe('grouped nav structure', () => {
 describe('the Doors group', () => {
   const doorsList = (): HTMLElement => screen.getByRole('list', { name: 'Doors' });
 
+  /** The registry answers its first read, and every read after it fails with "registry down". */
+  const serveRegistryThenFailReads = (): void => {
+    let attempts = 0;
+    server.use(
+      okPlugins,
+      okChannels,
+      http.get('*/api/doors', () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json({ data: CORE_DOOR_REGISTRY })
+          : HttpResponse.json({ error: 'registry down' }, { status: 500 });
+      }),
+    );
+  };
+
   it("shows a token the Studio has no page for as itself, disabled, after the registry's pages", async () => {
     landAuthed();
     await screen.findByRole('link', { name: 'Conversations' });
@@ -295,22 +310,32 @@ describe('the Doors group', () => {
     spy.mockRestore();
   });
 
-  it("keeps the group's pages over a failed re-read of the registry, and says it on the group's line", async () => {
-    let attempts = 0;
-    server.use(
-      http.get('*/api/doors', () => {
-        attempts += 1;
-        return attempts === 1
-          ? HttpResponse.json({ data: CORE_DOOR_REGISTRY })
-          : HttpResponse.json({ error: 'registry down' }, { status: 500 });
-      }),
-    );
-    landAuthed();
+  it("keeps the group's pages over a failed re-read of the registry", async () => {
+    serveRegistryThenFailReads();
+    const { studio } = renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
     const group = await screen.findByRole('list', { name: 'Doors' });
     expect(await within(group).findByText('sessions (no page)')).toBeInTheDocument();
     refocusWindow();
-    expect(await within(doorsList()).findByText(/Could not refresh doors: /)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(studio.queryClient.getQueryState(doorsListKey)?.status).toBe('error');
+    });
     expect(within(doorsList()).getByText('sessions (no page)')).toBeInTheDocument();
+  });
+
+  it("says a failed re-read of the registry once on the Doors screen, on the page's line under its header", async () => {
+    serveRegistryThenFailReads();
+    renderStudio({ initialPath: '/doors', sessionKey: 'k-cap' });
+    expect(await screen.findByText('door:sessions')).toBeInTheDocument();
+    expect(await within(doorsList()).findByText('sessions (no page)')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findAllByRole('alert')).toHaveLength(1);
+    const line = within(screen.getByRole('alert')).getByText(
+      'Could not refresh doors: registry down',
+    );
+    const heading = screen.getByRole('heading', { level: 1, name: 'Doors' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(doorsList()).getByText('sessions (no page)')).toBeInTheDocument();
+    expect(screen.getByText('door:sessions')).toBeInTheDocument();
   });
 
   it('reads the registry for a session the Doors page is not open to, and lists its pages', async () => {

@@ -3,16 +3,10 @@
  * (`GET /api/doors`): each page `doorsGroupPages` places, a page the session's projection
  * covers as a link and a token with no page as itself, disabled, with " (no page)". While
  * the registry loads the group holds the Doors page alone; a failed opening read shows the
- * group's error with Retry, and a failed re-read keeps the rows under the group's line.
+ * group's error with Retry; a failed re-read keeps the rows.
  */
 import type { MeProjection } from '@tai42/api-client';
-import {
-  doorsListKey,
-  ErrorState,
-  FailedRefreshBoundary,
-  noPageLabel,
-  useApi,
-} from '@tai42/studio-sdk';
+import { doorsListKey, ErrorState, noPageLabel, useApi } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -35,7 +29,7 @@ export function DoorsGroupRows({ projection }: { projection: MeProjection }): Re
       </li>
     );
   }
-  const rows = doorsGroupPages(doors.data.doors, LISTED_TOKENS).map((page) => {
+  return doorsGroupPages(doors.data.doors, LISTED_TOKENS).map((page) => {
     if (page.kind === 'no-page') {
       return (
         <li key={page.token}>
@@ -49,14 +43,4 @@ export function DoorsGroupRows({ projection }: { projection: MeProjection }): Re
       <NavItem key={page.token} token={page.token} />
     ) : null;
   });
-  return (
-    <>
-      {doors.isRefetchError ? (
-        <li>
-          <FailedRefreshBoundary noun="doors" reads={[doors]} />
-        </li>
-      ) : null}
-      {rows}
-    </>
-  );
 }
