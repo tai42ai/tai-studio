@@ -282,8 +282,8 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
   /**
    * The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required
    * when `pending`. A button carrying it holds a visually hidden `role="status"` region beside it
-   * from its first render, empty at rest: a live region announces a change within it, never
-   * the words it mounts with, so it is set before the write starts.
+   * from its first render, empty at rest: a live region announces a change within it, so it
+   * stands before the write starts.
    */
   readonly pendingLabel?: string;
 }
