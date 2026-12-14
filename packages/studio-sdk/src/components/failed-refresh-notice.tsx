@@ -48,11 +48,17 @@ const RefreshRegistryContext = createContext<RefreshRegistry | null>(null);
 
 /**
  * The noun a line takes from a title: its first letter in lower case, unless the title opens
- * on a quoted value.
+ * on a quoted value or on a word written in capitals.
  */
 export function refreshNounOfTitle(title: string): string {
-  if (title === '' || /^["'“‘`]/.test(title)) return title;
+  if (title === '' || /^["'“‘`]/.test(title) || opensOnCapitalsWord(title)) return title;
   return title.charAt(0).toLowerCase() + title.slice(1);
+}
+
+/** A lone capital is the sentence-case opening every title has, not a word written in capitals. */
+function opensOnCapitalsWord(title: string): boolean {
+  const letters = (title.split(/\s/u, 1)[0] ?? '').match(/\p{L}/gu) ?? [];
+  return letters.length >= 2 && letters.every((letter) => /\p{Lu}/u.test(letter));
 }
 
 function FailedRefreshLine({

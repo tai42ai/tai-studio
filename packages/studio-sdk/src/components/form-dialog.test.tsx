@@ -136,7 +136,7 @@ describe('FormDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('reads "<pending label>…" on the disabled submit while the action runs, its one name', async () => {
+  it('reads "<pending label>…" on the aria-disabled submit while the action runs, its one name', async () => {
     const user = userEvent.setup();
     const gate = deferred();
     const onSubmit = vi.fn(() => gate.promise);
@@ -144,7 +144,7 @@ describe('FormDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Create scope' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const submit = await screen.findByRole('button', { name: 'Creating…' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     expect(submit).toHaveTextContent(/^Creating…$/);
     expect(onClose).not.toHaveBeenCalled();
     gate.resolve();

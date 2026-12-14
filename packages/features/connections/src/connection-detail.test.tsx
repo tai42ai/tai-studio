@@ -523,7 +523,10 @@ describe('the connection detail', () => {
       });
       fireEvent.click(await screen.findByRole('button', { name: 'Save sub-services' }));
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        );
       });
     });
 

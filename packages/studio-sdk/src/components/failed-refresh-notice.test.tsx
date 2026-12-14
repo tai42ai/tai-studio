@@ -319,4 +319,15 @@ describe('refreshNounOfTitle', () => {
     expect(refreshNounOfTitle('"main" versions')).toBe('"main" versions');
     expect(refreshNounOfTitle('“main” versions')).toBe('“main” versions');
   });
+
+  it('keeps a title that opens on a word written in capitals as it is', () => {
+    expect(refreshNounOfTitle('API key created')).toBe('API key created');
+    expect(refreshNounOfTitle('MCP servers')).toBe('MCP servers');
+    expect(refreshNounOfTitle('A2A tasks')).toBe('A2A tasks');
+  });
+
+  it('lower-cases a title that opens on a one-letter or mixed-case word', () => {
+    expect(refreshNounOfTitle('A new key')).toBe('a new key');
+    expect(refreshNounOfTitle('Agents')).toBe('agents');
+  });
 });

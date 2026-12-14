@@ -48,29 +48,93 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('in flight reads "<pendingLabel>…" alone, disabled, with that one accessible name', async () => {
+  it('in flight keeps focus, is aria-disabled not disabled, and reads "<pendingLabel>…" alone', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
-    render(
+    const view = render(
+      <Button onClick={onClick} pendingLabel="Saving">
+        Save
+      </Button>,
+    );
+    screen.getByRole('button', { name: 'Save' }).focus();
+    view.rerender(
       <Button onClick={onClick} pending pendingLabel="Saving">
         Save
       </Button>,
     );
     const button = screen.getByRole('button', { name: 'Saving…' });
-    expect(button).toBeDisabled();
+    expect(button).toHaveFocus();
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveTextContent(/^Saving…$/);
-    expect(screen.queryByRole('status')).toBeNull();
+    await user.click(button);
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('in flight announces its word once through a hidden status beside the button, not inside it', () => {
+    render(
+      <Button pending pendingLabel="Saving">
+        Save
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Saving…' });
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(/^Saving…$/);
+    expect(status).toHaveClass('tai-visually-hidden');
+    expect(button.contains(status)).toBe(false);
+    expect(status.parentElement).toBe(button.parentElement);
+  });
+
+  it('in flight sends nothing on Enter in its form', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    const form = (pending: boolean) => (
+      <form onSubmit={onSubmit}>
+        <input aria-label="Name" />
+        <Button type="submit" pending={pending} pendingLabel="Saving">
+          Save
+        </Button>
+      </form>
+    );
+    const view = render(form(true));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'a{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    view.rerender(form(false));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), '{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('in flight wins over disabled: focusable, aria-disabled, announced', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Button onClick={onClick} disabled pending pendingLabel="Saving">
+        Save
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Saving…' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(/^Saving…$/);
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('at rest reads its own label, whatever its pending label', () => {
+  it('at rest reads its own label, whatever its pending label, and announces nothing', () => {
     render(
       <Button pending={false} pendingLabel="Saving">
         Save
       </Button>,
     );
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('refuses to render in flight with no pending label', () => {

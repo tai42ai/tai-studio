@@ -193,7 +193,7 @@ describe('PluginDetail — install flow', () => {
     expect(within(dialog).getByRole('button', { name: 'Install' })).toBeDisabled();
   });
 
-  it('disables the confirm button while the install is pending', async () => {
+  it('holds the confirm button while the install is pending', async () => {
     const user = userEvent.setup();
     const installMarketplacePlugin = vi.fn(() => pending<MarketplaceInstallResult>());
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
@@ -204,7 +204,10 @@ describe('PluginDetail — install flow', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Install' }));
 
     await waitFor(() => {
-      expect(within(dialog).getByRole('button', { name: /Install/ })).toBeDisabled();
+      expect(within(dialog).getByRole('button', { name: /Install/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
   });
 

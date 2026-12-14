@@ -403,7 +403,7 @@ async function expectOneReadOfEachViewPerReload(
 
   await waitFor(() => {
     expect(getMcpStatus).toHaveBeenCalledTimes(statusReads + 1);
-    expect(reload).toBeEnabled();
+    expect(reload).not.toHaveAttribute('aria-disabled');
   });
   expect(listFailedMcps).toHaveBeenCalledTimes(failedReads + 1);
 }
@@ -673,19 +673,19 @@ describe('McpServersSection — each row owns its reload', () => {
       within(rowOf(title)).getByRole('button', { name: /Reload/ });
 
     await user.click(reloadOf('srv-a'));
-    expect(reloadOf('srv-a')).toBeDisabled();
+    expect(reloadOf('srv-a')).toHaveAttribute('aria-disabled', 'true');
     expect(reloadOf('srv-a')).toHaveAccessibleName('Reloading srv-a…');
 
     await user.click(reloadOf('srv-b'));
-    expect(reloadOf('srv-a')).toBeDisabled();
+    expect(reloadOf('srv-a')).toHaveAttribute('aria-disabled', 'true');
     expect(reloadOf('srv-a')).toHaveAccessibleName('Reloading srv-a…');
-    expect(reloadOf('srv-b')).toBeDisabled();
+    expect(reloadOf('srv-b')).toHaveAttribute('aria-disabled', 'true');
 
     slow.reject(new Error('reload boom'));
     other.resolve(fleetOk('reload_mcp'));
     const verdict = await findVerdictAfter('srv-a');
     await waitFor(() => {
-      expect(reloadOf('srv-b')).toBeEnabled();
+      expect(reloadOf('srv-b')).not.toHaveAttribute('aria-disabled');
     });
     expect(within(verdict).getByText('Something went wrong')).toBeInTheDocument();
     expect(within(verdict).getByText('reload boom')).toBeInTheDocument();
@@ -757,19 +757,19 @@ describe('McpServersSection — each row owns its reload', () => {
       within(rowOf(title)).getByRole('button', { name: /Reload/ });
 
     await user.click(reloadOf('bad-a'));
-    expect(reloadOf('bad-a')).toBeDisabled();
+    expect(reloadOf('bad-a')).toHaveAttribute('aria-disabled', 'true');
     expect(reloadOf('bad-a')).toHaveAccessibleName('Reloading bad-a…');
 
     await user.click(reloadOf('bad-b'));
-    expect(reloadOf('bad-a')).toBeDisabled();
+    expect(reloadOf('bad-a')).toHaveAttribute('aria-disabled', 'true');
     expect(reloadOf('bad-a')).toHaveAccessibleName('Reloading bad-a…');
-    expect(reloadOf('bad-b')).toBeDisabled();
+    expect(reloadOf('bad-b')).toHaveAttribute('aria-disabled', 'true');
 
     slow.reject(new Error('reload boom'));
     other.resolve(fleetOk('reload_mcp'));
     const verdict = await findVerdictAfter('bad-a');
     await waitFor(() => {
-      expect(reloadOf('bad-b')).toBeEnabled();
+      expect(reloadOf('bad-b')).not.toHaveAttribute('aria-disabled');
     });
     expect(within(verdict).getByText('Something went wrong')).toBeInTheDocument();
     expect(within(verdict).getByText('reload boom')).toBeInTheDocument();

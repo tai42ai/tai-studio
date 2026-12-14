@@ -705,7 +705,10 @@ describe('the connect page', () => {
     expect(within(dialog).getByText('Sign-in failed')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
-    expect(await within(dialog).findByRole('button', { name: 'Connecting…' })).toBeDisabled();
+    expect(await within(dialog).findByRole('button', { name: 'Connecting…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
     start.reject(new Error('key refused'));
     expect(await within(dialog).findByText(/key refused/)).toBeInTheDocument();

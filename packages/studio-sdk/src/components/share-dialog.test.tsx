@@ -152,7 +152,7 @@ describe('ShareDialog', () => {
     });
     const share = within(dialog).getByRole('button', { name: 'Sharing…' });
     const unshare = within(dialog).getByRole('button', { name: 'Unshare' });
-    expect(share).toBeDisabled();
+    expect(share).toHaveAttribute('aria-disabled', 'true');
     expect(unshare).toBeDisabled();
   });
 

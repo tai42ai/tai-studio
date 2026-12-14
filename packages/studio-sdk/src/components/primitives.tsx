@@ -23,6 +23,7 @@ import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   CSSProperties,
+  MouseEvent,
   ReactNode,
   Ref,
 } from 'react';
@@ -272,7 +273,11 @@ export interface ButtonVariantProps {
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
   /** A consumer ref for the `<button>`; the prop spread forwards it. */
   readonly ref?: Ref<HTMLButtonElement>;
-  /** The write this button started is in flight: the button is disabled and reads `pendingLabel` alone. */
+  /**
+   * The write this button started is in flight: the button keeps focus and takes no press
+   * (`aria-disabled`, never `disabled`, even when `disabled` is also set), reads `pendingLabel`
+   * alone, and announces it once through a visually hidden status beside it.
+   */
   readonly pending?: boolean;
   /** The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required when `pending`. */
   readonly pendingLabel?: string;
@@ -331,6 +336,14 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
   return surfaceClass(VARIANT_CLASS[variant], className);
 }
 
+/**
+ * A press on a button whose write is in flight: cancelling the click also cancels the
+ * form submission it would start, `Enter` in the form's fields included.
+ */
+function refusePress(event: MouseEvent<HTMLButtonElement>): void {
+  event.preventDefault();
+}
+
 export function Button(props: ButtonActionProps | LinkButtonProps) {
   if (props.href === undefined) {
     const {
@@ -340,17 +353,30 @@ export function Button(props: ButtonActionProps | LinkButtonProps) {
       pending,
       pendingLabel,
       disabled,
+      onClick,
+      'aria-disabled': ariaDisabled,
       children,
       ...rest
     } = props;
+    const label = inFlightLabel(pending, pendingLabel, children);
+    const inFlight = pending === true;
     return (
-      <button
-        {...rest}
-        disabled={disabled === true || pending === true}
-        className={buttonClass(variant, className)}
-      >
-        {inFlightLabel(pending, pendingLabel, children)}
-      </button>
+      <>
+        <button
+          {...rest}
+          disabled={inFlight ? undefined : disabled}
+          aria-disabled={inFlight ? true : ariaDisabled}
+          onClick={inFlight ? refusePress : onClick}
+          className={buttonClass(variant, className)}
+        >
+          {label}
+        </button>
+        {inFlight ? (
+          <span role="status" className="tai-visually-hidden">
+            {label}
+          </span>
+        ) : null}
+      </>
     );
   }
 
