@@ -326,14 +326,19 @@ describe('refreshNounOfTitle', () => {
     expect(refreshNounOfTitle('A2A tasks')).toBe('A2A tasks');
   });
 
-  it('keeps a title whose opening capitals word runs on in lower case or past a hyphen', () => {
+  it('keeps a title whose opening capitals word is joined to more text', () => {
     expect(refreshNounOfTitle('APIs')).toBe('APIs');
     expect(refreshNounOfTitle('MCP-hosted servers')).toBe('MCP-hosted servers');
     expect(refreshNounOfTitle('URLs to check')).toBe('URLs to check');
+    expect(refreshNounOfTitle('I/O stats')).toBe('I/O stats');
+    expect(refreshNounOfTitle('A/B tests')).toBe('A/B tests');
+    expect(refreshNounOfTitle('Q&A threads')).toBe('Q&A threads');
+    expect(refreshNounOfTitle('U.S. regions')).toBe('U.S. regions');
   });
 
   it('lower-cases a title that opens on a one-letter or mixed-case word', () => {
     expect(refreshNounOfTitle('A new key')).toBe('a new key');
     expect(refreshNounOfTitle('Agents')).toBe('agents');
+    expect(refreshNounOfTitle('X-ray images')).toBe('x-ray images');
   });
 });
