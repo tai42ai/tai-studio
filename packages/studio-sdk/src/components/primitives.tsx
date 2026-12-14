@@ -292,7 +292,7 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
  * A write button's label: its own at rest, `<pendingLabel>…` alone while the
  * write is in flight, so the button keeps one accessible name.
  */
-export function inFlightLabel(
+function inFlightLabel(
   pending: boolean | undefined,
   pendingLabel: string | undefined,
   label: ReactNode,
@@ -349,40 +349,41 @@ function refusePress(event: MouseEvent<HTMLButtonElement>): void {
   event.preventDefault();
 }
 
+/** The action form of `Button`, painted by the caller's `className` alone. */
+export function ActionButton({
+  pending,
+  pendingLabel,
+  disabled,
+  onClick,
+  'aria-disabled': ariaDisabled,
+  children,
+  ...rest
+}: Omit<ButtonProps, 'variant'>): ReactNode {
+  const label = inFlightLabel(pending, pendingLabel, children);
+  const inFlight = pending === true;
+  return (
+    <>
+      <button
+        {...rest}
+        disabled={inFlight ? undefined : disabled}
+        aria-disabled={inFlight ? true : ariaDisabled}
+        onClick={inFlight ? refusePress : onClick}
+      >
+        {label}
+      </button>
+      {pendingLabel !== undefined ? (
+        <span role="status" className="tai-visually-hidden">
+          {inFlight ? label : null}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function Button(props: ButtonActionProps | LinkButtonProps) {
   if (props.href === undefined) {
-    const {
-      variant = DEFAULT_BUTTON_VARIANT,
-      className,
-      href: _href,
-      pending,
-      pendingLabel,
-      disabled,
-      onClick,
-      'aria-disabled': ariaDisabled,
-      children,
-      ...rest
-    } = props;
-    const label = inFlightLabel(pending, pendingLabel, children);
-    const inFlight = pending === true;
-    return (
-      <>
-        <button
-          {...rest}
-          disabled={inFlight ? undefined : disabled}
-          aria-disabled={inFlight ? true : ariaDisabled}
-          onClick={inFlight ? refusePress : onClick}
-          className={buttonClass(variant, className)}
-        >
-          {label}
-        </button>
-        {pendingLabel !== undefined ? (
-          <span role="status" className="tai-visually-hidden">
-            {inFlight ? label : null}
-          </span>
-        ) : null}
-      </>
-    );
+    const { variant = DEFAULT_BUTTON_VARIANT, className, href: _href, ...rest } = props;
+    return <ActionButton {...rest} className={buttonClass(variant, className)} />;
   }
 
   const { variant = DEFAULT_BUTTON_VARIANT, className, style, href, children, ...rest } = props;

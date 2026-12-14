@@ -5,7 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import * as barrel from '../index';
 import { AlertTriangleIcon, XCircleIcon } from './icons';
-import { Button, Card, EmptyState, ErrorState, Skeleton, Spinner } from './primitives';
+import {
+  ActionButton,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  Spinner,
+} from './primitives';
 
 describe('the link-safety pair on the published surface', () => {
   it('publishes BOTH halves, so a caller never re-parses to get the URL', () => {
@@ -159,6 +167,26 @@ describe('Button', () => {
   it('with no pending label holds no status region', () => {
     render(<Button>Run</Button>);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('ActionButton, painted by its className alone, holds the same status region from its first render', () => {
+    const button = (pending: boolean) => (
+      <ActionButton className="tai-link" pending={pending} pendingLabel="Unsharing">
+        Unshare
+      </ActionButton>
+    );
+    const view = render(button(false));
+    expect(screen.getByRole('button', { name: 'Unshare' })).toHaveAttribute('class', 'tai-link');
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    view.rerender(button(true));
+    expect(screen.getByRole('button', { name: 'Unsharing…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent(/^Unsharing…$/);
   });
 
   it('refuses to render in flight with no pending label', () => {

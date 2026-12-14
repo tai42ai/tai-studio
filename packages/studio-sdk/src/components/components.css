@@ -344,18 +344,19 @@
     cursor: pointer;
   }
 
-  .tai-link-button:hover:not(:disabled) {
+  .tai-link-button:hover:not(:disabled):not([aria-disabled='true']) {
     text-decoration-thickness: 2px;
   }
 
-  .tai-link-button:disabled {
+  .tai-link-button:disabled,
+  .tai-link-button[aria-disabled='true'] {
     color: var(--tai-color-text-disabled);
     cursor: not-allowed;
   }
 
   /* A link whose act removes or withdraws something. */
   .tai-link-danger,
-  .tai-link-danger:hover {
+  .tai-link-danger:hover:not(:disabled):not([aria-disabled='true']) {
     color: var(--tai-color-err-text);
   }
 

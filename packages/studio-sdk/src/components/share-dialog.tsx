@@ -15,7 +15,7 @@ import { type ReactNode, useState } from 'react';
 
 import { Dialog } from './dialog';
 import { Field } from './field';
-import { Button, inFlightLabel } from './primitives';
+import { ActionButton, Button } from './primitives';
 import { type PrincipalListQuery, PrincipalPicker } from './principal-picker';
 import { RadioGroup } from './radio-group';
 import { WriteFailure } from './write-failure';
@@ -112,14 +112,16 @@ export function ShareDialog({
       ) : null}
       <div className="tai-dialog-actions">
         {sharedWith !== null ? (
-          <button
+          <ActionButton
             type="button"
             className="tai-link tai-link-button tai-link-danger tai-dialog-actions-start"
             disabled={isPending}
+            pending={unshareWrite.isPending}
+            pendingLabel="Unsharing"
             onClick={onUnshare}
           >
-            {inFlightLabel(unshareWrite.isPending, 'Unsharing', 'Unshare')}
-          </button>
+            Unshare
+          </ActionButton>
         ) : null}
         <Button type="button" onClick={onClose}>
           Cancel
