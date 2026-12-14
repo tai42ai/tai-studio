@@ -418,7 +418,7 @@ describe('AutoFormRunPanel — client timeout', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
-    expect(screen.getByText('Running — the tool is executing on the server.')).toBeInTheDocument();
+    expect(screen.getByText('Running…', { selector: '[role="status"]' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Running…' })).toHaveAttribute(
       'aria-disabled',
       'true',
