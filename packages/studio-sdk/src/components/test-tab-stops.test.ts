@@ -119,6 +119,67 @@ export function Field() {
     expect(stops).toEqual([{ element: 'input', classes: ['.tai-field'] }]);
   });
 
+  it("reads an arrow const's body, not its parameter default", () => {
+    const stops = stopsOf({
+      'paint.tsx': `
+const paint = (base = 'tai-default') => base;
+
+export const Press = () => <button className={paint('tai-press')} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-press'] }]);
+  });
+
+  it("reads an arrow const's body, not its parameter type", () => {
+    const stops = stopsOf({
+      'pick.tsx': `
+const pick = (t: 'tai-a' | 'tai-b') => 'tai-c';
+
+export const Pick = () => <button className={pick('tai-a')} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-a', '.tai-c'] }]);
+  });
+
+  it('reads a spread tabIndex written as a shorthand property', () => {
+    const stops = stopsOf({
+      'region.tsx': `
+function useRegion() {
+  const tabIndex = 0;
+  return { tabIndex };
+}
+
+function useHidden() {
+  const tabIndex = -1;
+  return { tabIndex };
+}
+
+export const Region = () => {
+  const region = useRegion();
+  return <div {...region} className="tai-region" />;
+};
+
+export const Hidden = () => {
+  const hidden = useHidden();
+  return <div {...hidden} className="tai-hidden" />;
+};
+`,
+    });
+    expect(stops).toEqual([{ element: 'div', classes: ['.tai-region'] }]);
+  });
+
+  it('follows a member of a relative namespace import', () => {
+    const stops = stopsOf({
+      'classes.ts': `export const FIELD_CLASS = 'tai-field';\n`,
+      'field.tsx': `
+import * as classes from './classes';
+
+export const Field = () => <input className={classes.FIELD_CLASS} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'input', classes: ['.tai-field'] }]);
+  });
+
   it('lets an arrow parameter shadow a module const of its name', () => {
     const stops = stopsOf({
       'list.tsx': `

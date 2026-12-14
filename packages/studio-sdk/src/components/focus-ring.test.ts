@@ -10,7 +10,7 @@
  *
  * WHO bears the ring is DERIVED from two sources and reconciled against the rule
  * in both directions: the sheet's own `cursor: pointer` controls, and the
- * keyboard tab stops read out of the JSX by `tab-stops.ts`. A list of class names
+ * keyboard tab stops read out of the JSX. A list of class names
  * checked one way — every name is in the rule — closes only the harmless
  * direction: it cannot see a new focusable element the sheet has never heard of,
  * and a tab stop with no ring passed the whole suite. Residue on either side is

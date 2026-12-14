@@ -1,40 +1,11 @@
 /**
- * The KEYBOARD TAB STOPS this repository renders, and the design-system classes
- * each one wears, read out of the JSX.
+ * The keyboard tab stops the product JSX renders, and the `tai-*` classes each
+ * one wears.
  *
- * The visible-focus contract needs a set of ring bearers that is DERIVED. A hand
- * list of class names enforced in one direction goes stale the day someone adds
- * a focusable element: a scrolling pane given `tabIndex={0}` and a class of its
- * own is a real tab stop with no ring, and no assertion built from the sheet
- * alone can know it exists — `cursor: pointer` is a control's affordance, and a
- * scrollable pane declares none. The evidence for "this is keyboard-reachable"
- * is in the TSX, so that is where it is read from.
- *
- * A tab stop is an opening tag that is one of:
- *   - a natively focusable element (`<button>`, `<a href>`, `<input>`,
- *     `<textarea>`, `<select>`, `<summary>`);
- *   - an element carrying a NON-NEGATIVE `tabIndex`. `tabIndex={-1}` is left out:
- *     it takes the element OUT of the tab order and leaves it a programmatic
- *     focus target, which is the heading a route change moves focus to, not a
- *     surface a keyboard walks onto;
- *   - an element spreading a props object whose binding declares such a
- *     `tabIndex` — the shape a hook returns (`{...region}`), which is how the
- *     scrolling regions in this package become tab stops at all.
- *
- * The classes are read from `className`'s string and template text, and from the
- * declarations its names resolve to — through the TypeScript checker, so a name
- * means the binding in scope at the tag, across relative imports — because a
- * control names its class through a constant far more often than inline: `controlClassName(
- * TEXTAREA_CLASS, className)` puts `.tai-textarea` on a `<textarea>` with the
- * string nowhere near the tag. A parameter or a destructured name holds no value
- * of its own, so it contributes nothing.
- *
- * STATED LIMIT, because a blind spot that is named is bounded: focusability is
- * read off the tag in the file that writes it. A class handed to a COMPONENT
- * that renders the focusable element (`<AppLink className="tai-nav-link">`, a
- * Radix `Content` that stamps its own `tabIndex`) is not attributed to the
- * element that component renders, so such a bearer is not derived here and its
- * caller must account for it.
+ * Names resolve through the checker, across relative imports among the files
+ * read; a parameter or a destructured name holds no value, so contributes
+ * nothing. Focusability is read off the tag that is written: a class handed to a
+ * component that renders the focusable element is not attributed to it.
  */
 import { readdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -117,13 +88,17 @@ function isNegativeTabIndex(value: ts.Node): boolean {
   return ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken;
 }
 
-/** What a name's declaration contributes: a `const`'s value or a function's body. */
+/** What a name's declaration contributes: a function's body, else a `const`'s value. */
 function declaredValueOf(declaration: ts.Declaration): ts.Node | undefined {
-  if (ts.isVariableDeclaration(declaration) && ts.isIdentifier(declaration.name)) {
-    return declaration.initializer;
-  }
   if (ts.isFunctionDeclaration(declaration)) return declaration.body;
-  return undefined;
+  if (!ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name)) {
+    return undefined;
+  }
+  const value = declaration.initializer;
+  if (value !== undefined && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
+    return value.body;
+  }
+  return value;
 }
 
 /** The symbol the identifier refers to, through an import to the declaration it names. */
@@ -139,45 +114,14 @@ function referencedSymbol(
   return symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 }
 
-/**
- * Whether the identifier is a reference to follow: not a declaration's own name
- * and not a member after `.`, which its object's value already holds.
- */
-function isFollowedReference(identifier: ts.Identifier): boolean {
-  const parent = identifier.parent;
-  if (ts.isShorthandPropertyAssignment(parent)) return true;
-  if (ts.isPropertyAccessExpression(parent)) return parent.expression === identifier;
-  return !('name' in parent && parent.name === identifier);
-}
-
-/** Every identifier below `node` that is a reference to follow. */
-function referencesWithin(node: ts.Node): ts.Identifier[] {
-  const found: ts.Identifier[] = [];
-  const visit = (child: ts.Node): void => {
-    if (ts.isIdentifier(child) && isFollowedReference(child)) found.push(child);
-    ts.forEachChild(child, visit);
-  };
-  visit(node);
-  return found;
-}
-
-/** `node` and the declared values its references reach, to `DECLARATION_HOPS` hops. */
-function valuesReachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Node[] {
-  const reached = new Set<ts.Node>([node]);
-  let frontier: ts.Node[] = [node];
-  for (let hop = 0; hop < DECLARATION_HOPS; hop += 1) {
-    const next: ts.Node[] = [];
-    for (const identifier of frontier.flatMap(referencesWithin)) {
-      for (const declaration of referencedSymbol(identifier, checker)?.declarations ?? []) {
-        const value = declaredValueOf(declaration);
-        if (value === undefined || reached.has(value)) continue;
-        reached.add(value);
-        next.push(value);
-      }
-    }
-    frontier = next;
+/** Whether the node is an identifier to follow: a reference, not a declaration's own name. */
+function isFollowedReference(node: ts.Node): node is ts.Identifier {
+  if (!ts.isIdentifier(node)) return false;
+  const parent = node.parent;
+  if (ts.isShorthandPropertyAssignment(parent) || ts.isPropertyAccessExpression(parent)) {
+    return true;
   }
-  return [...reached];
+  return !('name' in parent && parent.name === node);
 }
 
 /** Every node below each of `roots`, the roots included. */
@@ -191,18 +135,45 @@ function nodesWithin(roots: readonly ts.Node[]): ts.Node[] {
   return found;
 }
 
+/** `node` and the declared values its references reach, to `DECLARATION_HOPS` hops. */
+function valuesReachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Node[] {
+  const reached = new Set<ts.Node>([node]);
+  let frontier: ts.Node[] = [node];
+  for (let hop = 0; hop < DECLARATION_HOPS; hop += 1) {
+    const next: ts.Node[] = [];
+    for (const identifier of nodesWithin(frontier).filter(isFollowedReference)) {
+      for (const declaration of referencedSymbol(identifier, checker)?.declarations ?? []) {
+        const value = declaredValueOf(declaration);
+        if (value === undefined || reached.has(value)) continue;
+        reached.add(value);
+        next.push(value);
+      }
+    }
+    frontier = next;
+  }
+  return [...reached];
+}
+
+/** The value an object-literal member gives `tabIndex`, `undefined` for any other member. */
+function tabIndexValueOf(node: ts.Node, checker: ts.TypeChecker): ts.Node | undefined {
+  if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
+    return node.name.text === 'tabIndex' ? node.initializer : undefined;
+  }
+  if (!ts.isShorthandPropertyAssignment(node) || node.name.text !== 'tabIndex') return undefined;
+  const declaration = referencedSymbol(node.name, checker)?.declarations?.[0];
+  const declared = declaration === undefined ? undefined : declaredValueOf(declaration);
+  return declared ?? node.name;
+}
+
 /** Whether a spread props object on the tag declares a non-negative `tabIndex`. */
 function spreadDeclaresTab(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecker): boolean {
   return tag.attributes.properties.some(
     (attribute) =>
       ts.isJsxSpreadAttribute(attribute) &&
-      nodesWithin(valuesReachedFrom(attribute.expression, checker)).some(
-        (node) =>
-          ts.isPropertyAssignment(node) &&
-          ts.isIdentifier(node.name) &&
-          node.name.text === 'tabIndex' &&
-          !isNegativeTabIndex(node.initializer),
-      ),
+      nodesWithin(valuesReachedFrom(attribute.expression, checker)).some((node) => {
+        const value = tabIndexValueOf(node, checker);
+        return value !== undefined && !isNegativeTabIndex(value);
+      }),
   );
 }
 
