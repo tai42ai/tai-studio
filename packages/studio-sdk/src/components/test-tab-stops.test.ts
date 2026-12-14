@@ -234,4 +234,61 @@ export function List({ tones }: { tones: string[] }) {
     });
     expect(stops).toEqual([]);
   });
+
+  it('reads a tag rendered by a destructured parameter default', () => {
+    const stops = stopsOf({
+      'menu.tsx': `
+export function Menu({ trigger = <button className="tai-trigger" /> }) {
+  return <div>{trigger}</div>;
+}
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-trigger'] }]);
+  });
+
+  it('reads a tag rendered by a render-prop default', () => {
+    const stops = stopsOf({
+      'list.tsx': `
+export function List({ render = (x: string) => <button className="tai-item">{x}</button> }) {
+  return render('a');
+}
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-item'] }]);
+  });
+
+  it('reads a tag rendered by an arrow parameter default', () => {
+    const stops = stopsOf({
+      'row.tsx': `
+export const Row = (x = <a href="#" className="tai-row-link" />) => <div>{x}</div>;
+`,
+    });
+    expect(stops).toEqual([{ element: 'a', classes: ['.tai-row-link'] }]);
+  });
+
+  it('follows an instantiation expression in value position', () => {
+    const stops = stopsOf({
+      'paint.tsx': `
+function paint<T>(b: T) {
+  return 'tai-x';
+}
+const p = paint<string>;
+
+export const B = () => <button className={p('')} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-x'] }]);
+  });
+
+  it('reads no value from a reassigned let', () => {
+    const stops = stopsOf({
+      'let.tsx': `
+let c = 'tai-a';
+c = 'tai-b';
+
+export const C = () => <button className={c} />;
+`,
+    });
+    expect(stops).toEqual([]);
+  });
 });

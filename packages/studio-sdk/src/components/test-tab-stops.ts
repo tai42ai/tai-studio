@@ -3,9 +3,10 @@
  * one wears.
  *
  * Names resolve through the checker, across relative imports among the files
- * read; a parameter or a destructured name holds no value, so contributes
- * nothing. Focusability is read off the tag that is written: a class handed to a
- * component that renders the focusable element is not attributed to it.
+ * read; a parameter, a destructured name, or a `let` or `var` holds no fixed
+ * value, so contributes nothing. Focusability is read off the tag that is
+ * written: a class handed to a component that renders the focusable element is
+ * not attributed to it.
  */
 import { readdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -94,7 +95,8 @@ function declaredValueOf(declaration: ts.Declaration): ts.Node | undefined {
   if (!ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name)) {
     return undefined;
   }
-  return declaration.initializer;
+  const scope: ts.NodeFlags = ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.BlockScoped;
+  return scope === ts.NodeFlags.Const ? declaration.initializer : undefined;
 }
 
 /** The symbol the identifier refers to, through an import to the declaration it names. */
@@ -121,18 +123,26 @@ function isFollowedReference(node: ts.Node): node is ts.Identifier {
 }
 
 /**
- * Every node below each of `roots`, the roots included, but for parameters and
- * types: neither is a value, so neither they nor what they hold are read.
+ * Every node below each of `roots`, the roots included, but for the subtrees
+ * `isSkipped` names: neither such a node nor what it holds is read.
  */
-function nodesWithin(roots: readonly ts.Node[]): ts.Node[] {
+function nodesWithin(roots: readonly ts.Node[], isSkipped: (node: ts.Node) => boolean): ts.Node[] {
   const found: ts.Node[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isParameter(node) || ts.isTypeNode(node)) return;
+    if (isSkipped(node)) return;
     found.push(node);
     ts.forEachChild(node, visit);
   };
   for (const root of roots) visit(root);
   return found;
+}
+
+/**
+ * Whether the node holds no value: a parameter, or a type. An instantiation
+ * expression is a value; its type arguments are still types.
+ */
+function isNoValue(node: ts.Node): boolean {
+  return ts.isParameter(node) || (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node));
 }
 
 /** `node` and the declared values its references reach, to `DECLARATION_HOPS` hops. */
@@ -141,7 +151,7 @@ function valuesReachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Node[] {
   let frontier: ts.Node[] = [node];
   for (let hop = 0; hop < DECLARATION_HOPS; hop += 1) {
     const next: ts.Node[] = [];
-    for (const identifier of nodesWithin(frontier).filter(isFollowedReference)) {
+    for (const identifier of nodesWithin(frontier, isNoValue).filter(isFollowedReference)) {
       for (const declaration of referencedSymbol(identifier, checker)?.declarations ?? []) {
         const value = declaredValueOf(declaration);
         if (value === undefined || reached.has(value)) continue;
@@ -172,7 +182,7 @@ function spreadDeclaresTab(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecke
   return tag.attributes.properties.some(
     (attribute) =>
       ts.isJsxSpreadAttribute(attribute) &&
-      nodesWithin(valuesReachedFrom(attribute.expression, checker)).some((node) => {
+      nodesWithin(valuesReachedFrom(attribute.expression, checker), isNoValue).some((node) => {
         const value = tabIndexValueOf(node);
         return value !== undefined && !isNegativeTabIndex(value);
       }),
@@ -199,7 +209,7 @@ function tagDeclaresTab(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecker):
 function taiClassesOf(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecker): string[] {
   const className = attributeOf(tag, 'className')?.initializer;
   if (className === undefined) return [];
-  const text = nodesWithin(valuesReachedFrom(className, checker))
+  const text = nodesWithin(valuesReachedFrom(className, checker), isNoValue)
     .filter(
       (node): node is ts.StringLiteral | ts.TemplateLiteralToken =>
         ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node),
@@ -239,7 +249,7 @@ export function tabStopsIn(files: readonly string[]): TabStop[] {
     if (extname(file) !== '.tsx') continue;
     const source = program.getSourceFile(file);
     if (source === undefined) throw new Error(`tabStopsIn: ${file} is not in the program`);
-    for (const node of nodesWithin([source])) {
+    for (const node of nodesWithin([source], () => false)) {
       if (
         (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
         tagDeclaresTab(node, checker)
