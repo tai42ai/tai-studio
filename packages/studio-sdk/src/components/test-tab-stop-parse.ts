@@ -1,10 +1,9 @@
 /**
  * The low-level parsing behind `tabStopsIn`: balanced-bracket and value scanning,
- * a tag's attribute value, the binding/import RESOLVER (name → its home file and
- * definition, expanded across hops), and the two per-tag predicates —
- * `tagDeclaresTab` (is this a tab stop?) and `taiClassesOf` (which `tai-*` classes
- * does it wear?).
+ * a tag's attribute value, and the two per-tag predicates — `tagDeclaresTab` (is
+ * this a tab stop?) and `taiClassesOf` (which `tai-*` classes does it wear?).
  */
+import type { SourceSpan, TabStopResolver } from './test-tab-stop-bindings';
 
 /**
  * The text from `start` to the character closing the bracket it opens, quotes
@@ -91,26 +90,28 @@ export function scanToTagClose(source: string, from: number): number {
 /** One opening JSX tag: its element name and everything between that and the `>`. */
 export interface OpeningTag {
   readonly name: string;
-  readonly attributes: string;
+  readonly attributes: SourceSpan;
 }
 
 /**
- * The value written for `attribute`, unquoted or unbraced; `undefined` when the
- * tag does not write it at all, which is the difference between "no `tabIndex`"
- * and "`tabIndex={-1}`".
+ * The value written for `attribute`, unquoted or unbraced, and where it starts in
+ * the file; `undefined` when the tag does not write it at all, which is the
+ * difference between "no `tabIndex`" and "`tabIndex={-1}`".
  */
-export function attributeValue(attributes: string, attribute: string): string | undefined {
-  const written = new RegExp(String.raw`(?<![\w-])${attribute}\s*=`).exec(attributes);
+export function attributeValue(attributes: SourceSpan, attribute: string): SourceSpan | undefined {
+  const text = attributes.text;
+  const written = new RegExp(String.raw`(?<![\w-])${attribute}\s*=`).exec(text);
   if (written === null) return undefined;
   let index = written.index + written[0].length;
-  while (/\s/.test(attributes[index] ?? '')) index += 1;
-  const opener = attributes[index];
+  while (/\s/.test(text[index] ?? '')) index += 1;
+  const opener = text[index];
+  const offset = attributes.offset + index + 1;
   if (opener === '"' || opener === "'") {
-    const close = attributes.indexOf(opener, index + 1);
-    return attributes.slice(index + 1, close === -1 ? attributes.length : close);
+    const close = text.indexOf(opener, index + 1);
+    return { text: text.slice(index + 1, close === -1 ? text.length : close), offset };
   }
-  if (opener === '{') return balancedFrom(attributes, index, '{', '}').slice(1, -1);
-  return '';
+  if (opener === '{') return { text: balancedFrom(text, index, '{', '}').slice(1, -1), offset };
+  return { text: '', offset };
 }
 
 /** The elements that are in the tab order with no `tabIndex` of their own. */
@@ -122,62 +123,14 @@ const NEGATIVE_TAB_INDEX = /^\s*-/;
 /** A props object that puts its target in the tab order. */
 const SPREADS_TAB_INDEX = /tabIndex\s*:\s*(?!\s*-)/;
 
-/** Resolves a referenced name to the file it is bound in and its definition text. */
-export interface TabStopResolver {
-  /** Where a name is bound: the file itself, or the file it is imported from. */
-  homeOf(file: string, name: string): string | undefined;
-  /** The definition text of `name` bound in `home`, if any. */
-  definitionOf(home: string, name: string): string | undefined;
-  /**
-   * `text` with the definition of every name it references appended, to `depth`
-   * hops — a class reaches its element through as many as three (the tag names a
-   * helper, the helper names a table, the table holds the literal).
-   */
-  expand(text: string, file: string, depth: number, seen: Set<string>): string;
-}
-
-/** A resolver over pre-scanned per-file binding and import maps. */
-export function createTabStopResolver(
-  bindings: ReadonlyMap<string, Map<string, string>>,
-  imports: ReadonlyMap<string, Map<string, string>>,
-): TabStopResolver {
-  function homeOf(file: string, name: string): string | undefined {
-    if (bindings.get(file)?.has(name) === true) return file;
-    return imports.get(file)?.get(name);
-  }
-
-  function definitionOf(home: string, name: string): string | undefined {
-    return bindings.get(home)?.get(name);
-  }
-
-  function expand(text: string, file: string, depth: number, seen: Set<string>): string {
-    if (depth === 0) return text;
-    let out = text;
-    for (const match of text.matchAll(/(?<![\w.$])([A-Za-z_$][\w$]*)/g)) {
-      const name = match[1] ?? '';
-      const home = homeOf(file, name);
-      if (home === undefined) continue;
-      const key = `${home}#${name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const definition = definitionOf(home, name);
-      if (definition !== undefined) out += `\n${expand(definition, home, depth - 1, seen)}`;
-    }
-    return out;
-  }
-
-  return { homeOf, definitionOf, expand };
-}
-
 /** Whether a spread props object on the tag declares a non-negative `tabIndex`. */
 function spreadDeclaresTab(tag: OpeningTag, file: string, resolver: TabStopResolver): boolean {
-  for (const spread of tag.attributes.matchAll(/\{\s*\.\.\.\s*([A-Za-z_$][\w$]*)/g)) {
-    const home = resolver.homeOf(file, spread[1] ?? '');
-    if (home === undefined) continue;
-    const definition = resolver.definitionOf(home, spread[1] ?? '');
+  for (const spread of tag.attributes.text.matchAll(/\{\s*\.\.\.\s*([A-Za-z_$][\w$]*)/g)) {
+    const position = tag.attributes.offset + spread.index + spread[0].length - 1;
+    const resolved = resolver.resolve(file, spread[1] ?? '', position);
     if (
-      definition !== undefined &&
-      SPREADS_TAB_INDEX.test(resolver.expand(definition, home, 2, new Set()))
+      resolved !== undefined &&
+      SPREADS_TAB_INDEX.test(resolver.expand(resolved.definition, resolved.home, 2, new Set()))
     ) {
       return true;
     }
@@ -192,10 +145,10 @@ function spreadDeclaresTab(tag: OpeningTag, file: string, resolver: TabStopResol
 export function tagDeclaresTab(tag: OpeningTag, file: string, resolver: TabStopResolver): boolean {
   const native =
     NATIVELY_FOCUSABLE.has(tag.name) &&
-    (tag.name !== 'a' || /(?<![\w-])href\s*=/.test(tag.attributes));
+    (tag.name !== 'a' || /(?<![\w-])href\s*=/.test(tag.attributes.text));
   if (native) return true;
   const written = attributeValue(tag.attributes, 'tabIndex');
-  if (written !== undefined && !NEGATIVE_TAB_INDEX.test(written)) return true;
+  if (written !== undefined && !NEGATIVE_TAB_INDEX.test(written.text)) return true;
   return spreadDeclaresTab(tag, file, resolver);
 }
 

@@ -21,9 +21,9 @@
  *     `tabIndex` — the shape a hook returns (`{...region}`), which is how the
  *     scrolling regions in this package become tab stops at all.
  *
- * The classes are read from `className` and expanded through the module-level
- * bindings of the file and of its relative imports, because a control names its
- * class through a constant far more often than inline: `controlClassName(
+ * The classes are read from `className` and expanded through the bindings in
+ * scope at the tag — the file's own and its relative imports' — because a
+ * control names its class through a constant far more often than inline: `controlClassName(
  * TEXTAREA_CLASS, className)` puts `.tai-textarea` on a `<textarea>` with the
  * string nowhere near the tag.
  *
@@ -37,17 +37,15 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 
+import { type Binding, bindingsIn, createTabStopResolver } from './test-tab-stop-bindings';
 import {
-  balancedFrom,
-  createTabStopResolver,
   type OpeningTag,
-  readAssignmentValue,
   scanToTagClose,
   tagDeclaresTab,
   taiClassesOf,
-} from './tab-stop-parse';
+} from './test-tab-stop-parse';
 
-export type { OpeningTag } from './tab-stop-parse';
+export type { OpeningTag } from './test-tab-stop-parse';
 
 /** Directories that hold no rendered source: build output and dependencies. */
 const SKIP_DIRECTORIES = new Set([
@@ -79,23 +77,6 @@ export function productSourcesWithin(directory: string): string[] {
     if (/test-utils|test-harness/.test(path)) continue;
     if (path.includes(join('src', 'testing'))) continue;
     found.push(path);
-  }
-  return found;
-}
-
-/** The text a `const`/`let`/`function` binding is defined as, keyed by its name. */
-function bindingsIn(source: string): Map<string, string> {
-  const found = new Map<string, string>();
-  for (const match of source.matchAll(
-    /(?:^|\n)\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*[<(]/g,
-  )) {
-    const brace = source.indexOf('{', match.index + match[0].length);
-    if (brace !== -1) found.set(match[1] ?? '', balancedFrom(source, brace, '{', '}'));
-  }
-  for (const match of source.matchAll(
-    /(?:^|\n)\s*(?:export\s+)?(?:const|let)\s+(\w+)\s*(?::[^=\n]+)?=\s*/g,
-  )) {
-    found.set(match[1] ?? '', readAssignmentValue(source, match.index + match[0].length));
   }
   return found;
 }
@@ -132,7 +113,10 @@ function openingTags(source: string): OpeningTag[] {
     if (opened === null) continue;
     const nameEnd = index + opened[0].length;
     const end = scanToTagClose(source, nameEnd);
-    tags.push({ name: opened[1] ?? '', attributes: source.slice(nameEnd, end) });
+    tags.push({
+      name: opened[1] ?? '',
+      attributes: { text: source.slice(nameEnd, end), offset: nameEnd },
+    });
     index = end;
   }
   return tags;
@@ -157,7 +141,7 @@ export interface TabStop {
 export function tabStopsIn(files: readonly string[]): TabStop[] {
   const known = new Set(files);
   const sources = new Map(files.map((file) => [file, readFileSync(file, 'utf8')]));
-  const bindings = new Map<string, Map<string, string>>();
+  const bindings = new Map<string, Binding[]>();
   const imports = new Map<string, Map<string, string>>();
   for (const [file, source] of sources) {
     bindings.set(file, bindingsIn(source));
