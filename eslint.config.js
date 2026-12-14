@@ -94,11 +94,13 @@ const APP_TEST_EXTERNAL = ['vitest', '@testing-library/*', 'msw'];
 // SDK source naming it would re-emit the editor, its worker, and its wasm into
 // every bundling consumer. `@tanstack/react-query` is test-only too: the SDK types the
 // query client it is handed by shape, and one test drives that shape with the real one.
+// `typescript` is test-only: the tab-stop reader reads the product's JSX through its compiler API.
 const SDK_TEST_EXTERNAL = [
   'vitest',
   '@testing-library/*',
   '@tai42/jq-studio',
   '@tanstack/react-query',
+  'typescript',
 ];
 const API_CLIENT_TEST_EXTERNAL = ['vitest'];
 // The test support is test code throughout: its helpers drive the query cache, the

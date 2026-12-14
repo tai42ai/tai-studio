@@ -25,6 +25,54 @@ function stopsOf(modules: Record<string, string>): { element: string; classes: s
 }
 
 describe('tabStopsIn', () => {
+  it('reads past a comment holding a quote, the parameter still shadowing', () => {
+    const stops = stopsOf({
+      'surface.tsx': `
+function paint(base: string): string {
+  // the caller's base wins
+  return base;
+}
+
+export function Panel() {
+  const base = 'tai-panel';
+  return <div className={paint(base)} />;
+}
+
+export function Press() {
+  return <button className={paint('tai-press')} />;
+}
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-press'] }]);
+  });
+
+  it('follows an arrow held by a const, the const visible outside the arrow', () => {
+    const stops = stopsOf({
+      'tab.tsx': `
+export const tabClass = (on: boolean) => (on ? 'tai-tab-on' : 'tai-tab');
+
+export function Tab() {
+  return <button className={tabClass(true)} />;
+}
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-tab-on', '.tai-tab'] }]);
+  });
+
+  it('lets a parameter of an arrow with a return type shadow a module const', () => {
+    const stops = stopsOf({
+      'tone.tsx': `
+const tone = 'tai-loud';
+const paint = (tone: string): string => tone;
+
+export function Quiet() {
+  return <button className={paint('tai-quiet')} />;
+}
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-quiet'] }]);
+  });
+
   it('reads a parameter as the parameter, not a same-named const of another function', () => {
     const stops = stopsOf({
       'surface.tsx': `
