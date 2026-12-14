@@ -88,17 +88,13 @@ function isNegativeTabIndex(value: ts.Node): boolean {
   return ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken;
 }
 
-/** What a name's declaration contributes: a function's body, else a `const`'s value. */
+/** What a name's declaration contributes: a function declaration or a `const`'s value, whole. */
 function declaredValueOf(declaration: ts.Declaration): ts.Node | undefined {
-  if (ts.isFunctionDeclaration(declaration)) return declaration.body;
+  if (ts.isFunctionDeclaration(declaration)) return declaration;
   if (!ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name)) {
     return undefined;
   }
-  const value = declaration.initializer;
-  if (value !== undefined && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
-    return value.body;
-  }
-  return value;
+  return declaration.initializer;
 }
 
 /** The symbol the identifier refers to, through an import to the declaration it names. */
@@ -124,10 +120,14 @@ function isFollowedReference(node: ts.Node): node is ts.Identifier {
   return !('name' in parent && parent.name === node);
 }
 
-/** Every node below each of `roots`, the roots included. */
+/**
+ * Every node below each of `roots`, the roots included, but for parameters and
+ * types: neither is a value, so neither they nor what they hold are read.
+ */
 function nodesWithin(roots: readonly ts.Node[]): ts.Node[] {
   const found: ts.Node[] = [];
   const visit = (node: ts.Node): void => {
+    if (ts.isParameter(node) || ts.isTypeNode(node)) return;
     found.push(node);
     ts.forEachChild(node, visit);
   };
@@ -154,15 +154,17 @@ function valuesReachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Node[] {
   return [...reached];
 }
 
-/** The value an object-literal member gives `tabIndex`, `undefined` for any other member. */
-function tabIndexValueOf(node: ts.Node, checker: ts.TypeChecker): ts.Node | undefined {
+/**
+ * The value an object-literal member gives `tabIndex` as written (a shorthand
+ * member's is its name), `undefined` for any other member.
+ */
+function tabIndexValueOf(node: ts.Node): ts.Node | undefined {
   if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
     return node.name.text === 'tabIndex' ? node.initializer : undefined;
   }
-  if (!ts.isShorthandPropertyAssignment(node) || node.name.text !== 'tabIndex') return undefined;
-  const declaration = referencedSymbol(node.name, checker)?.declarations?.[0];
-  const declared = declaration === undefined ? undefined : declaredValueOf(declaration);
-  return declared ?? node.name;
+  return ts.isShorthandPropertyAssignment(node) && node.name.text === 'tabIndex'
+    ? node.name
+    : undefined;
 }
 
 /** Whether a spread props object on the tag declares a non-negative `tabIndex`. */
@@ -171,7 +173,7 @@ function spreadDeclaresTab(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecke
     (attribute) =>
       ts.isJsxSpreadAttribute(attribute) &&
       nodesWithin(valuesReachedFrom(attribute.expression, checker)).some((node) => {
-        const value = tabIndexValueOf(node, checker);
+        const value = tabIndexValueOf(node);
         return value !== undefined && !isNegativeTabIndex(value);
       }),
   );
@@ -237,7 +239,7 @@ export function tabStopsIn(files: readonly string[]): TabStop[] {
     if (extname(file) !== '.tsx') continue;
     const source = program.getSourceFile(file);
     if (source === undefined) throw new Error(`tabStopsIn: ${file} is not in the program`);
-    const visit = (node: ts.Node): void => {
+    for (const node of nodesWithin([source])) {
       if (
         (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
         tagDeclaresTab(node, checker)
@@ -245,9 +247,7 @@ export function tabStopsIn(files: readonly string[]): TabStop[] {
         const classes = taiClassesOf(node, checker);
         if (classes.length > 0) stops.push({ file, element: node.tagName.getText(), classes });
       }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
+    }
   }
   return stops;
 }

@@ -25,6 +25,45 @@ function stopsOf(modules: Record<string, string>): { element: string; classes: s
 }
 
 describe('tabStopsIn', () => {
+  it('reads an arrow member of an object, not its parameter default', () => {
+    const stops = stopsOf({
+      'member.tsx': `
+const s = { p: (b = 'tai-def') => b };
+
+export const Press = () => <button className={s.p('tai-x')} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-x'] }]);
+  });
+
+  it('reads an arrow const of a function body, not its parameter default', () => {
+    const stops = stopsOf({
+      'inner.tsx': `
+function cls() {
+  const f = (b = 'tai-def') => b;
+  return f('tai-x');
+}
+
+export const Press = () => <button className={cls()} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-x'] }]);
+  });
+
+  it('reads the value of a reached const, not its type annotation or assertion', () => {
+    const stops = stopsOf({
+      'typed.tsx': `
+function cls() {
+  const v: 'tai-t' = 'tai-x' as 'tai-x';
+  return v;
+}
+
+export const Press = () => <button className={cls()} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-x'] }]);
+  });
+
   it('reads past a comment holding a quote, the parameter still shadowing', () => {
     const stops = stopsOf({
       'surface.tsx': `
@@ -141,7 +180,7 @@ export const Pick = () => <button className={pick('tai-a')} />;
     expect(stops).toEqual([{ element: 'button', classes: ['.tai-a', '.tai-c'] }]);
   });
 
-  it('reads a spread tabIndex written as a shorthand property', () => {
+  it('reads a shorthand tabIndex in a spread as written, so each is a stop', () => {
     const stops = stopsOf({
       'region.tsx': `
 function useRegion() {
@@ -165,7 +204,10 @@ export const Hidden = () => {
 };
 `,
     });
-    expect(stops).toEqual([{ element: 'div', classes: ['.tai-region'] }]);
+    expect(stops).toEqual([
+      { element: 'div', classes: ['.tai-region'] },
+      { element: 'div', classes: ['.tai-hidden'] },
+    ]);
   });
 
   it('follows a member of a relative namespace import', () => {
