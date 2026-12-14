@@ -326,6 +326,12 @@ describe('refreshNounOfTitle', () => {
     expect(refreshNounOfTitle('A2A tasks')).toBe('A2A tasks');
   });
 
+  it('keeps a title whose opening capitals word runs on in lower case or past a hyphen', () => {
+    expect(refreshNounOfTitle('APIs')).toBe('APIs');
+    expect(refreshNounOfTitle('MCP-hosted servers')).toBe('MCP-hosted servers');
+    expect(refreshNounOfTitle('URLs to check')).toBe('URLs to check');
+  });
+
   it('lower-cases a title that opens on a one-letter or mixed-case word', () => {
     expect(refreshNounOfTitle('A new key')).toBe('a new key');
     expect(refreshNounOfTitle('Agents')).toBe('agents');

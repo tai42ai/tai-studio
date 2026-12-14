@@ -55,10 +55,15 @@ export function refreshNounOfTitle(title: string): string {
   return title.charAt(0).toLowerCase() + title.slice(1);
 }
 
-/** A lone capital is the sentence-case opening every title has, not a word written in capitals. */
+/**
+ * The opening word is the title's leading run of letters and digits; it is written in capitals when
+ * its first two letters are, so a plural or a hyphen-joined part after them keeps it one. A lone
+ * capital is the sentence-case opening every title has.
+ */
 function opensOnCapitalsWord(title: string): boolean {
-  const letters = (title.split(/\s/u, 1)[0] ?? '').match(/\p{L}/gu) ?? [];
-  return letters.length >= 2 && letters.every((letter) => /\p{Lu}/u.test(letter));
+  const word = /^[\p{L}\p{N}]+/u.exec(title)?.[0] ?? '';
+  const letters = (word.match(/\p{L}/gu) ?? []).slice(0, 2);
+  return letters.length === 2 && letters.every((letter) => /\p{Lu}/u.test(letter));
 }
 
 function FailedRefreshLine({
