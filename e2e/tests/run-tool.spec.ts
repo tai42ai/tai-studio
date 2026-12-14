@@ -77,8 +77,8 @@ test('an interactive tool blocks; answering completes the run and the result lan
   await page.getByLabel(/^question/i).fill(question);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
 
-  // The panel enters the loud running state while the POST is held open.
-  await expect(page.getByText('Running — the tool is executing on the server.')).toBeVisible();
+  // The Run button holds its pending state while the POST is held open.
+  await expect(page.getByRole('button', { name: 'Running…' })).toBeVisible();
 
   // The blocked-server-side question is pending, so the list door (GET
   // /api/interactions) returns it — findInteractionId pages that door for its id.
