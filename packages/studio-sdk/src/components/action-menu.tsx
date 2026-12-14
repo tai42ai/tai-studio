@@ -11,7 +11,8 @@
  * from a settled trigger. A pointer press outside the menu closes it.
  *
  * While the write an item started is in flight the trigger is a `Button` in its pending
- * state, reading `pendingLabel` alone, and opens nothing.
+ * state, reading `pendingLabel` alone, and opens nothing; a menu whose items write carries
+ * its `pendingLabel` from its first render, as `Button` asks.
  *
  * The caller passes only the items the session may use; with none the menu is
  * not drawn at all (a hidden control takes no line).

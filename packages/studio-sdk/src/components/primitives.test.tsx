@@ -134,6 +134,30 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Save' });
     expect(button).toBeEnabled();
     expect(button).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('holds its status region before the write, so going in flight is a change within it', () => {
+    const button = (pending: boolean) => (
+      <Button pending={pending} pendingLabel="Saving">
+        Save
+      </Button>
+    );
+    const view = render(button(false));
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    view.rerender(button(true));
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent(/^Saving…$/);
+
+    view.rerender(button(false));
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it('with no pending label holds no status region', () => {
+    render(<Button>Run</Button>);
     expect(screen.queryByRole('status')).toBeNull();
   });
 

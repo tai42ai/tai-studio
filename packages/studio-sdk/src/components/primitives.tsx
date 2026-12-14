@@ -276,10 +276,15 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
   /**
    * The write this button started is in flight: the button keeps focus and takes no press
    * (`aria-disabled`, never `disabled`, even when `disabled` is also set), reads `pendingLabel`
-   * alone, and announces it once through a visually hidden status beside it.
+   * alone, and says it once in its status region.
    */
   readonly pending?: boolean;
-  /** The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required when `pending`. */
+  /**
+   * The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required
+   * when `pending`. A button carrying it holds a visually hidden `role="status"` region beside it
+   * from its first render, empty at rest: a live region announces a change within it, never
+   * the words it mounts with, so it is set before the write starts.
+   */
   readonly pendingLabel?: string;
 }
 
@@ -371,9 +376,9 @@ export function Button(props: ButtonActionProps | LinkButtonProps) {
         >
           {label}
         </button>
-        {inFlight ? (
+        {pendingLabel !== undefined ? (
           <span role="status" className="tai-visually-hidden">
-            {label}
+            {inFlight ? label : null}
           </span>
         ) : null}
       </>

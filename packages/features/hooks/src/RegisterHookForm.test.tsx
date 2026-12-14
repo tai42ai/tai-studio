@@ -878,9 +878,11 @@ describe('RegisterHookForm — execution-key binding', () => {
     renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
 
     await fillIdentity(user);
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.',
-    );
+    expect(
+      await screen.findByText(
+        'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.',
+      ),
+    ).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Runs as' })).not.toBeInTheDocument();
