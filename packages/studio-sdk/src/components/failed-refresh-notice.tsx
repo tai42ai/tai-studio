@@ -57,13 +57,13 @@ export function refreshNounOfTitle(title: string): string {
 
 /**
  * The opening word runs to the title's first whitespace; it is written in capitals when its first
- * two letters are, whatever joins or follows them. A lone capital is the sentence-case opening every
- * title has.
+ * two letters or digits hold no lower-case letter, whatever joins or follows them. A lone capital is
+ * the sentence-case opening every title has.
  */
 function opensOnCapitalsWord(title: string): boolean {
   const word = /^\S+/u.exec(title)?.[0] ?? '';
-  const letters = (word.match(/\p{L}/gu) ?? []).slice(0, 2);
-  return letters.length === 2 && letters.every((letter) => /\p{Lu}/u.test(letter));
+  const opening = (word.match(/[\p{L}\p{N}]/gu) ?? []).slice(0, 2);
+  return opening.length === 2 && opening.every((character) => !/\p{Ll}/u.test(character));
 }
 
 function FailedRefreshLine({

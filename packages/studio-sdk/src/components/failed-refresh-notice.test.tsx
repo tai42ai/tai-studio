@@ -324,6 +324,10 @@ describe('refreshNounOfTitle', () => {
     expect(refreshNounOfTitle('API key created')).toBe('API key created');
     expect(refreshNounOfTitle('MCP servers')).toBe('MCP servers');
     expect(refreshNounOfTitle('A2A tasks')).toBe('A2A tasks');
+    expect(refreshNounOfTitle('S3 buckets')).toBe('S3 buckets');
+    expect(refreshNounOfTitle('Q1 reports')).toBe('Q1 reports');
+    expect(refreshNounOfTitle('X11 sessions')).toBe('X11 sessions');
+    expect(refreshNounOfTitle('V2 endpoints')).toBe('V2 endpoints');
   });
 
   it('keeps a title whose opening capitals word is joined to more text', () => {
@@ -336,8 +340,9 @@ describe('refreshNounOfTitle', () => {
     expect(refreshNounOfTitle('U.S. regions')).toBe('U.S. regions');
   });
 
-  it('lower-cases a title that opens on a one-letter or mixed-case word', () => {
+  it('lower-cases a title that opens on a lone capital or a mixed-case word', () => {
     expect(refreshNounOfTitle('A new key')).toBe('a new key');
+    expect(refreshNounOfTitle('A 2nd key')).toBe('a 2nd key');
     expect(refreshNounOfTitle('Agents')).toBe('agents');
     expect(refreshNounOfTitle('X-ray images')).toBe('x-ray images');
   });
