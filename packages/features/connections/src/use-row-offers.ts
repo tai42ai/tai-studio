@@ -7,7 +7,8 @@
  * alone. Reconnect, Share and Unshare are offered only where the Services read says an
  * installed service carries the record's connector; Disconnect always. A row whose
  * connector the read answered without says so. While a share or unshare a row made at
- * once is in flight, that row's trigger reads "Sharing…" or "Unsharing…".
+ * once is in flight, that row's trigger reads "Sharing…" or "Unsharing…"; a row whose menu
+ * offers either carries that word from its first render.
  */
 import type { ConnectionView, ConnectorView } from '@tai42/api-client';
 import { type ActionMenuItem, ownsRecord, useCapabilities } from '@tai42/studio-sdk';
@@ -107,44 +108,43 @@ export function useRowOffers(inputs: OfferInputs): {
   const { carriage, openDialog } = inputs;
   const inFlight = useRowActsInFlight();
 
-  const ownerOffer = (
-    connection: ConnectionView,
-    extra: (connector: ConnectorView) => ActionMenuItem | null,
-  ): RowOffer => {
+  /** An owner's row, offering `write` beside Reconnect and Disconnect where its connector is carried. */
+  const ownerOffer = (connection: ConnectionView, write: ShareAct | null): RowOffer => {
     const carried = carriage(connection.connector_id);
     const disconnect = disconnectAct(connection, openDialog);
     const flying = inFlight(connection.connection_id);
-    const pendingLabel = flying === null ? null : IN_FLIGHT_WORD[flying];
     if (carried.status !== 'carried') {
       return {
         items: [disconnect],
         vendorLine: true,
         uncarried: carried.status === 'uncarried',
-        pendingLabel,
+        pending: flying !== null,
+        pendingLabel: flying === null ? null : IN_FLIGHT_WORD[flying],
       };
     }
     const items = [reconnectAct(connection, carried.connector, openDialog), disconnect];
-    const more = extra(carried.connector);
+    if (write === 'share') items.push(shareAct(connection, carried.connector, inputs));
+    if (write === 'unshare') items.push(unshareAct(connection, inputs));
+    const word = flying ?? write;
     return {
-      items: more === null ? items : [...items, more],
+      items,
       vendorLine: true,
       uncarried: false,
-      pendingLabel,
+      pending: flying !== null,
+      pendingLabel: word === null ? null : IN_FLIGHT_WORD[word],
     };
   };
 
   return {
-    yours: (connection) =>
-      ownerOffer(connection, (connector) =>
-        isAdmin ? shareAct(connection, connector, inputs) : null,
-      ),
+    yours: (connection) => ownerOffer(connection, isAdmin ? 'share' : null),
     shared: (connection) =>
       ownsRecord(state, connection.owner)
-        ? ownerOffer(connection, () => unshareAct(connection, inputs))
+        ? ownerOffer(connection, 'unshare')
         : {
             items: [],
             vendorLine: false,
             uncarried: carriage(connection.connector_id).status === 'uncarried',
+            pending: false,
             pendingLabel: null,
           },
   };

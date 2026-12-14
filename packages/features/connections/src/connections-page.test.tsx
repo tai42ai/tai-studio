@@ -101,6 +101,13 @@ function expectTriggerInFlight(region: HTMLElement, word: string): void {
   ).toHaveLength(1);
 }
 
+/** The status region beside a row's actions trigger, or null where it holds none. */
+function triggerStatus(trigger: HTMLElement): HTMLElement | null {
+  const menu = trigger.parentElement;
+  if (menu === null) throw new Error('A row trigger outside its menu');
+  return within(menu).queryByRole('status');
+}
+
 const REFUSED = new Error('share refused');
 const DISCONNECT_REFUSED = new Error('disconnect refused');
 
@@ -429,10 +436,15 @@ describe("the owner's shared connection", () => {
       unshareConnection: vi.fn().mockReturnValue(unshare.promise),
     });
     const shared = part('Shared connections');
-    fireEvent.click(await within(shared).findByRole('button', { name: 'Actions for Acme Files' }));
+    const trigger = await within(shared).findByRole('button', { name: 'Actions for Acme Files' });
+    const status = triggerStatus(trigger);
+    expect(status).toBeEmptyDOMElement();
+    fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Unshare' }));
     await within(shared).findByRole('button', { name: 'Unsharing…' });
     expectTriggerInFlight(shared, 'Unsharing…');
+    expect(triggerStatus(trigger)).toBe(status);
+    expect(status).toHaveTextContent(/^Unsharing…$/);
     await act(async () => {
       unshare.resolve({ name: 'conn-1', shared_with: null, visibility: 'private' });
       await unshare.promise;
@@ -529,12 +541,18 @@ describe('Share with everyone', () => {
         ),
       shareConnection: vi.fn().mockReturnValue(share.promise),
     });
-    await openShare();
     const yours = part('Your connections');
+    const trigger = await within(yours).findByRole('button', { name: 'Actions for Acme Files' });
+    const status = triggerStatus(trigger);
+    expect(status).toBeEmptyDOMElement();
+    await openShare();
     await within(yours).findByRole('button', { name: 'Sharing…' });
     expectTriggerInFlight(yours, 'Sharing…');
+    expect(triggerStatus(trigger)).toBe(status);
+    expect(status).toHaveTextContent(/^Sharing…$/);
     const rest = within(yours).getByRole('button', { name: 'Actions for Beta Docs' });
     expect(rest).not.toHaveAttribute('aria-disabled');
+    expect(triggerStatus(rest)).toBeEmptyDOMElement();
     fireEvent.click(rest);
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Reconnect',
@@ -606,11 +624,11 @@ describe('Share with everyone', () => {
       },
       { admin: false },
     );
-    fireEvent.click(
-      await within(part('Your connections')).findByRole('button', {
-        name: 'Actions for Acme Files',
-      }),
-    );
+    const trigger = await within(part('Your connections')).findByRole('button', {
+      name: 'Actions for Acme Files',
+    });
+    expect(triggerStatus(trigger)).toBeNull();
+    fireEvent.click(trigger);
     expect(screen.queryByRole('menuitem', { name: 'Share with everyone' })).not.toBeInTheDocument();
   });
 });
@@ -1562,8 +1580,11 @@ describe('the line a finished act leaves', () => {
           listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
           listConnections: vi.fn().mockResolvedValue(connectionsAnswer([record])),
         });
-        await pickRowAct(partName, item);
         const region = part(partName);
+        const status = triggerStatus(
+          await within(region).findByRole('button', { name: 'Actions for Acme Files' }),
+        );
+        await pickRowAct(partName, item);
         await within(region).findByRole('button', { name: word });
         expectTriggerInFlight(region, word);
         await act(async () => {
@@ -1574,7 +1595,8 @@ describe('the line a finished act leaves', () => {
         const trigger = within(region).getByRole('button', { name: 'Actions for Acme Files' });
         expect(trigger).not.toHaveAttribute('aria-disabled');
         expect(within(region).queryByRole('button', { name: word })).not.toBeInTheDocument();
-        expect(within(region).queryAllByRole('status')).toHaveLength(0);
+        expect(triggerStatus(trigger)).toBe(status);
+        expect(status).toBeEmptyDOMElement();
         fireEvent.click(trigger);
         expect(screen.getByRole('menuitem', { name: item })).toBeInTheDocument();
       },
