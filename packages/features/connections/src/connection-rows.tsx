@@ -40,12 +40,14 @@ export const SHARED_ADMIN_LINE_ROWS =
 
 /**
  * What a row offers and which lines it adds: its owner's acts, or none; the vendor
- * line; the line that no installed service carries its connector.
+ * line; the line that no installed service carries its connector; the word its trigger
+ * reads while an act it made at once is in flight, or null at rest.
  */
 export interface RowOffer {
   readonly items: readonly ActionMenuItem[];
   readonly vendorLine: boolean;
   readonly uncarried: boolean;
+  readonly pendingLabel: string | null;
 }
 
 function ConnectionsTable({
@@ -99,7 +101,12 @@ function ConnectionsTable({
               <TD numeric>{connection.enabled_sub_services.length}</TD>
               <TD>
                 {offer.items.length > 0 ? (
-                  <ActionMenu label={`Actions for ${service}`} items={offer.items} />
+                  <ActionMenu
+                    label={`Actions for ${service}`}
+                    items={offer.items}
+                    pending={offer.pendingLabel !== null}
+                    pendingLabel={offer.pendingLabel ?? undefined}
+                  />
                 ) : null}
               </TD>
             </TR>

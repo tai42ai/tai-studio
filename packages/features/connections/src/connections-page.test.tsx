@@ -84,6 +84,23 @@ function exposedNotice(title: string): HTMLElement {
   return found;
 }
 
+/**
+ * Asserts the row trigger in `region` is in flight: it reads `word` alone, holds
+ * `aria-disabled`, a press or ArrowDown opens nothing, and one status says the word.
+ */
+function expectTriggerInFlight(region: HTMLElement, word: string): void {
+  const trigger = within(region).getByRole('button', { name: word });
+  expect(trigger).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(trigger);
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  expect(
+    within(region)
+      .getAllByRole('status')
+      .filter((s) => s.textContent === word),
+  ).toHaveLength(1);
+}
+
 const REFUSED = new Error('share refused');
 const DISCONNECT_REFUSED = new Error('disconnect refused');
 
@@ -402,6 +419,28 @@ describe("the owner's shared connection", () => {
       expect(unshareConnection).toHaveBeenCalledWith('conn-1');
     });
   });
+  it('reads "Unsharing…" on its trigger while the unshare is in flight', async () => {
+    const unshare = deferred<unknown>();
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(connectionsAnswer([connection({ visibility: 'shared' })])),
+      unshareConnection: vi.fn().mockReturnValue(unshare.promise),
+    });
+    const shared = part('Shared connections');
+    fireEvent.click(await within(shared).findByRole('button', { name: 'Actions for Acme Files' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unshare' }));
+    await within(shared).findByRole('button', { name: 'Unsharing…' });
+    expectTriggerInFlight(shared, 'Unsharing…');
+    await act(async () => {
+      unshare.resolve({ name: 'conn-1', shared_with: null, visibility: 'private' });
+      await unshare.promise;
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Actions for Acme Files' }),
+    ).not.toHaveAttribute('aria-disabled');
+  });
 });
 
 describe('Share with everyone', () => {
@@ -473,6 +512,90 @@ describe('Share with everyone', () => {
       expect(shareConnection).toHaveBeenCalledWith('conn-1');
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('reads "Sharing…" on its trigger while a share with no dialog is in flight, other rows at rest', async () => {
+    const share = deferred<unknown>();
+    const other = connector({ id: 'beta_docs', item: 'beta-docs', display_name: 'Beta Docs' });
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector(), other])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(
+          connectionsAnswer([
+            connection(),
+            connection({ connection_id: 'conn-2', connector_id: 'beta_docs' }),
+          ]),
+        ),
+      shareConnection: vi.fn().mockReturnValue(share.promise),
+    });
+    await openShare();
+    const yours = part('Your connections');
+    await within(yours).findByRole('button', { name: 'Sharing…' });
+    expectTriggerInFlight(yours, 'Sharing…');
+    const rest = within(yours).getByRole('button', { name: 'Actions for Beta Docs' });
+    expect(rest).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(rest);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Reconnect',
+      'Disconnect',
+      'Share with everyone',
+    ]);
+    await act(async () => {
+      share.resolve({ name: 'conn-1', shared_with: '*', visibility: 'shared' });
+      await share.promise;
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Actions for Acme Files' }),
+    ).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('keeps "Sharing…" on each row whose share is in flight while another row shares', async () => {
+    const shareConnection = vi
+      .fn()
+      .mockReturnValueOnce(deferred<unknown>().promise)
+      .mockReturnValueOnce(deferred<unknown>().promise);
+    const other = connector({ id: 'beta_docs', item: 'beta-docs', display_name: 'Beta Docs' });
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector(), other])),
+      listConnections: vi
+        .fn()
+        .mockResolvedValue(
+          connectionsAnswer([
+            connection(),
+            connection({ connection_id: 'conn-2', connector_id: 'beta_docs' }),
+          ]),
+        ),
+      shareConnection,
+    });
+    await openShare();
+    const yours = part('Your connections');
+    fireEvent.click(within(yours).getByRole('button', { name: 'Actions for Beta Docs' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Share with everyone' }));
+    await waitFor(() => {
+      expect(within(yours).getAllByRole('button', { name: 'Sharing…' })).toHaveLength(2);
+    });
+    expect(shareConnection.mock.calls).toEqual([['conn-1'], ['conn-2']]);
+  });
+
+  it('reads "Replacing…" in its dialog, never "Sharing…" on the trigger, while a replacing share is in flight', async () => {
+    const share = deferred<unknown>();
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
+      shareConnection: vi.fn().mockReturnValue(share.promise),
+    });
+    await openShare();
+    const dialog = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    expect(await within(dialog).findByRole('button', { name: 'Replacing…' })).toBeInTheDocument();
+    // The modal hides the page behind it from the accessibility tree.
+    expect(
+      screen.queryByRole('button', { name: 'Sharing…', hidden: true }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Actions for Acme Files', hidden: true }),
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('is offered to an administrator alone', async () => {

@@ -6,7 +6,7 @@
 import type { DisconnectResult } from '@tai42/api-client';
 import { apiRoutes } from '@tai42/api-client';
 import { type ActEnd, type ActFailure, useApi, useCanWrite } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
 
 import type { OAuthNotice } from './oauth';
 import { dropConnection, refreshConnection } from './refresh-connection';
@@ -42,10 +42,23 @@ export interface ConnectionActEnds {
   readonly install: ActFailure<unknown>;
 }
 
-function useVisibilityAct(act: ShareAct, end: ActEnd<void, ConnectionActFailure>) {
+/**
+ * The key of a share or unshare a row makes at once. The replacement's confirmation
+ * makes its share unkeyed, so a key filter finds only the rows' own.
+ */
+function rowActKey(act: ShareAct): readonly ['connection-row-act', ShareAct] {
+  return ['connection-row-act', act];
+}
+
+function useVisibilityAct(
+  act: ShareAct,
+  end: ActEnd<void, ConnectionActFailure>,
+  mutationKey?: ReturnType<typeof rowActKey>,
+) {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey,
     mutationFn: (id: string) =>
       act === 'share' ? api.shareConnection(id) : api.unshareConnection(id),
     onSuccess: (_record, id) => {
@@ -58,7 +71,7 @@ function useVisibilityAct(act: ShareAct, end: ActEnd<void, ConnectionActFailure>
   });
 }
 
-/** The share with everyone, made from a row or from the replacement's confirmation. */
+/** The share with everyone the replacement's confirmation makes. */
 export function useShareAct(end: ActEnd<void, ConnectionActFailure>) {
   return useVisibilityAct('share', end);
 }
@@ -81,5 +94,28 @@ export function useDisconnectAct(end: ActEnd<DisconnectResult, ConnectionActFail
 
 /** The acts a row makes at once: the share with everyone and the unshare. */
 export function useRowActs(ends: ConnectionActEnds) {
-  return { share: useShareAct(ends.share), unshare: useVisibilityAct('unshare', ends.unshare) };
+  return {
+    share: useVisibilityAct('share', ends.share, rowActKey('share')),
+    unshare: useVisibilityAct('unshare', ends.unshare, rowActKey('unshare')),
+  };
+}
+
+/** The ids of the connections whose `act`, made at once from their row, is in flight. */
+function useRowActInFlight(act: ShareAct): ReadonlySet<string> {
+  const ids = useMutationState({
+    filters: { mutationKey: rowActKey(act), status: 'pending' },
+    select: (mutation) => mutation.state.variables as string,
+  });
+  return new Set(ids);
+}
+
+/** The act a row made at once that is in flight on a connection, or null. */
+export function useRowActsInFlight(): (id: string) => ShareAct | null {
+  const sharing = useRowActInFlight('share');
+  const unsharing = useRowActInFlight('unshare');
+  return (id) => {
+    if (sharing.has(id)) return 'share';
+    if (unsharing.has(id)) return 'unshare';
+    return null;
+  };
 }

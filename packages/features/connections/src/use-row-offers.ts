@@ -6,7 +6,8 @@
  * Unshare, and nothing for anyone else. The vendor line shows on the owner's rows
  * alone. Reconnect, Share and Unshare are offered only where the Services read says an
  * installed service carries the record's connector; Disconnect always. A row whose
- * connector the read answered without says so.
+ * connector the read answered without says so. While a share or unshare a row made at
+ * once is in flight, that row's trigger reads "Sharing…" or "Unsharing…".
  */
 import type { ConnectionView, ConnectorView } from '@tai42/api-client';
 import { type ActionMenuItem, ownsRecord, useCapabilities } from '@tai42/studio-sdk';
@@ -14,7 +15,12 @@ import { type ActionMenuItem, ownsRecord, useCapabilities } from '@tai42/studio-
 import type { RowOffer } from './connection-rows';
 import type { ScreenDialog } from './screen-dialog';
 import { type Carriage, replacedSharedOf } from './services';
-import { useIsConnectionsAdmin, type useRowActs } from './use-connection-acts';
+import {
+  type ShareAct,
+  useIsConnectionsAdmin,
+  type useRowActs,
+  useRowActsInFlight,
+} from './use-connection-acts';
 
 interface OfferInputs {
   readonly carriage: (connectorId: string) => Carriage;
@@ -86,6 +92,12 @@ function unshareAct(connection: ConnectionView, { acts }: OfferInputs): ActionMe
   };
 }
 
+/** The word a row's trigger reads while the act it made at once is in flight. */
+const IN_FLIGHT_WORD: Readonly<Record<ShareAct, string>> = {
+  share: 'Sharing',
+  unshare: 'Unsharing',
+};
+
 export function useRowOffers(inputs: OfferInputs): {
   readonly yours: (connection: ConnectionView) => RowOffer;
   readonly shared: (connection: ConnectionView) => RowOffer;
@@ -93,6 +105,7 @@ export function useRowOffers(inputs: OfferInputs): {
   const isAdmin = useIsConnectionsAdmin();
   const { state } = useCapabilities();
   const { carriage, openDialog } = inputs;
+  const inFlight = useRowActsInFlight();
 
   const ownerOffer = (
     connection: ConnectionView,
@@ -100,12 +113,24 @@ export function useRowOffers(inputs: OfferInputs): {
   ): RowOffer => {
     const carried = carriage(connection.connector_id);
     const disconnect = disconnectAct(connection, openDialog);
+    const flying = inFlight(connection.connection_id);
+    const pendingLabel = flying === null ? null : IN_FLIGHT_WORD[flying];
     if (carried.status !== 'carried') {
-      return { items: [disconnect], vendorLine: true, uncarried: carried.status === 'uncarried' };
+      return {
+        items: [disconnect],
+        vendorLine: true,
+        uncarried: carried.status === 'uncarried',
+        pendingLabel,
+      };
     }
     const items = [reconnectAct(connection, carried.connector, openDialog), disconnect];
     const more = extra(carried.connector);
-    return { items: more === null ? items : [...items, more], vendorLine: true, uncarried: false };
+    return {
+      items: more === null ? items : [...items, more],
+      vendorLine: true,
+      uncarried: false,
+      pendingLabel,
+    };
   };
 
   return {
@@ -120,6 +145,7 @@ export function useRowOffers(inputs: OfferInputs): {
             items: [],
             vendorLine: false,
             uncarried: carriage(connection.connector_id).status === 'uncarried',
+            pendingLabel: null,
           },
   };
 }
