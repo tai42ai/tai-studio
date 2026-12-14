@@ -27,6 +27,8 @@
  *                  `studio_demo_echo`'s plugin panel because core routes do not
  *                  wait on plugin load — the custom panel races the route mount —
  *                  whereas the auto-form always renders, keeping this reproducible.
+ *   - tool-run-in-flight — the same auto-form, filled + run, with the run's POST held
+ *                  unanswered: the Run button holds its pending state ("Running…").
  *   - settings   — the config workbench from `GET /api/config/*` (settings schema).
  *   - profiles   — the Settings page's Profiles tab: the seeded `production` profile
  *                  row (name + description) from `GET /api/config/profiles`. The action
@@ -1502,6 +1504,35 @@ const AUTHED_PAGES = [
       await page.getByLabel('name', { exact: true }).fill('Ada');
       await page.getByRole('button', { name: 'Run', exact: true }).click();
       await page.locator('text=Result').first().waitFor({ state: 'visible', timeout: 8000 });
+    },
+  },
+  {
+    // The same auto-form with its run in flight: the Run button holds its pending state,
+    // "Running…". The run's POST is held unanswered for the life of the page, so the
+    // frame never races the result.
+    name: 'tool-run-in-flight',
+    path: '/tools?tool=studio_demo_form',
+    wait: 'button:has-text("Run in background")',
+    setup: async (page) => {
+      await page.route(
+        (url) => url.pathname === '/api/run-tool',
+        async (route) => {
+          if (route.request().method() !== 'POST') {
+            await route.fallback();
+            return;
+          }
+          await new Promise((resolve) => page.once('close', resolve));
+        },
+      );
+    },
+    action: async (page) => {
+      await page.getByLabel('name', { exact: true }).fill('Ada');
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Running…', exact: true })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      // Move the pointer off the button so it wears no hover paint.
+      await page.mouse.move(0, 0);
     },
   },
   {
