@@ -1542,6 +1542,44 @@ describe('the line a finished act leaves', () => {
       },
     );
 
+    it.each([
+      ['share', 'Your connections', 'Share with everyone', 'Sharing…', connection()],
+      [
+        'unshare',
+        'Shared connections',
+        'Unshare',
+        'Unsharing…',
+        connection({ visibility: 'shared' }),
+      ],
+    ] as const)(
+      'that the server refused, the %s, returns its trigger to rest',
+      async (scope, partName, item, word, record) => {
+        const write = deferred<unknown>();
+        renderPage({
+          [scope === 'share' ? 'shareConnection' : 'unshareConnection']: vi
+            .fn()
+            .mockReturnValue(write.promise),
+          listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+          listConnections: vi.fn().mockResolvedValue(connectionsAnswer([record])),
+        });
+        await pickRowAct(partName, item);
+        const region = part(partName);
+        await within(region).findByRole('button', { name: word });
+        expectTriggerInFlight(region, word);
+        await act(async () => {
+          write.reject(REFUSED);
+          await write.promise.catch(() => undefined);
+        });
+        expect(await screen.findByText(/share refused/)).toBeInTheDocument();
+        const trigger = within(region).getByRole('button', { name: 'Actions for Acme Files' });
+        expect(trigger).not.toHaveAttribute('aria-disabled');
+        expect(within(region).queryByRole('button', { name: word })).not.toBeInTheDocument();
+        expect(within(region).queryAllByRole('status')).toHaveLength(0);
+        fireEvent.click(trigger);
+        expect(screen.getByRole('menuitem', { name: item })).toBeInTheDocument();
+      },
+    );
+
     it('that the server refused while a detail was open lands on that detail, gone on return to the list', async () => {
       const share = deferred<unknown>();
       renderRoutedPage({
