@@ -280,6 +280,57 @@ export const B = () => <button className={p('')} />;
     expect(stops).toEqual([{ element: 'button', classes: ['.tai-x'] }]);
   });
 
+  it('reads no value from an interface declared in a reached body', () => {
+    const stops = stopsOf({
+      'shape.tsx': `
+function cls() {
+  interface P {
+    'tai-ghost': string;
+  }
+  return 'tai-x';
+}
+
+export const B = () => <button className={cls()} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-x'] }]);
+  });
+
+  it('reads no value from an implements clause naming a merged const', () => {
+    const stops = stopsOf({
+      'merged.tsx': `
+interface Base {}
+const Base = 'tai-merged';
+
+function cls() {
+  class K implements Base {}
+  return 'tai-x';
+}
+
+export const B = () => <button className={cls()} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-x'] }]);
+  });
+
+  it('follows the base a class extends', () => {
+    const stops = stopsOf({
+      'extends.tsx': `
+const Base = class {
+  c = 'tai-base';
+};
+
+function cls() {
+  class K extends Base {}
+  return 'tai-x';
+}
+
+export const B = () => <button className={cls()} />;
+`,
+    });
+    expect(stops).toEqual([{ element: 'button', classes: ['.tai-x', '.tai-base'] }]);
+  });
+
   it('reads no value from a reassigned let', () => {
     const stops = stopsOf({
       'let.tsx': `

@@ -138,11 +138,16 @@ function nodesWithin(roots: readonly ts.Node[], isSkipped: (node: ts.Node) => bo
 }
 
 /**
- * Whether the node holds no value: a parameter, or a type. An instantiation
- * expression is a value; its type arguments are still types.
+ * Whether the node holds no value: a parameter, a type wherever TypeScript
+ * places one, or an interface or type alias whole.
  */
 function isNoValue(node: ts.Node): boolean {
-  return ts.isParameter(node) || (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node));
+  return (
+    ts.isParameter(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node) ||
+    ts.isPartOfTypeNode(node)
+  );
 }
 
 /** `node` and the declared values its references reach, to `DECLARATION_HOPS` hops. */
