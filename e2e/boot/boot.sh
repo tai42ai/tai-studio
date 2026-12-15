@@ -308,6 +308,11 @@ export ACCESS_CONTROL_REDIS_URL="${REDIS_URL}"
 # token validation finds the seeded key. Without this the provider's redis_url is unset
 # and the probe aborts the boot.
 export TAI_IDENTITY_REDIS_URL="${REDIS_URL}"
+# The ownership completer the skeleton runs every interval: its Redis holds only the
+# one-at-a-time lock every worker takes before a pass (the acts it completes are rows of
+# the skeleton's Postgres database), so any db every worker names serves; with none set
+# every tick fails. Point it at db 0 (REDIS_URL).
+export TAI_OWNERSHIP_COMPLETE_REDIS_URL="${REDIS_URL}"
 # The access-control policy store (policy bodies + route mappings), the versioned-document
 # store (the policy-version history every api-key mint/edit appends), and the tool-metadata
 # overlay store (the tools page's folder tree + per-tool overlay, read on every ToolsPage
