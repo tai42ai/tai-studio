@@ -1342,17 +1342,6 @@ async function stubConnectionsScene(page) {
   });
 }
 
-/** Leave the scene's `POST /api/connections/<id>/<act>` unanswered, so the write a row
- * makes stays in flight for the capture. */
-async function holdConnectionWrite(page, connectionId, act) {
-  await page.route(
-    (url) => url.pathname === `/api/connections/${connectionId}/${act}`,
-    async (route) => {
-      if (route.request().method() !== 'POST') await route.fallback();
-    },
-  );
-}
-
 /** Pick `item` from the `service` row's actions in the `part` section, then wait for the
  * row's trigger to read `word` while its write is held in flight. */
 async function makeHeldRowWrite(page, part, service, item, word) {
@@ -2636,7 +2625,7 @@ const AUTHED_PAGES = [
     wait: 'text=Shared connections',
     setup: async (page) => {
       await stubConnectionsScene(page);
-      await holdConnectionWrite(page, 'conn-files', 'share');
+      await holdPostForPageLife(page, '/api/connections/conn-files/share');
     },
     action: (page) =>
       makeHeldRowWrite(page, 'Your connections', 'Acme files', 'Share with everyone', 'Sharing…'),
@@ -2652,7 +2641,7 @@ const AUTHED_PAGES = [
     setup: async (page) => {
       await stubConnectionsScene(page);
       await stubSessionFields(page, { owner_user_id: 'bob' });
-      await holdConnectionWrite(page, 'conn-calendar-shared', 'unshare');
+      await holdPostForPageLife(page, '/api/connections/conn-calendar-shared/unshare');
     },
     action: (page) =>
       makeHeldRowWrite(page, 'Shared connections', 'Acme calendar', 'Unshare', 'Unsharing…'),
