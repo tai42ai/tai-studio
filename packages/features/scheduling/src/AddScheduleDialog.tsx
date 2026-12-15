@@ -194,6 +194,7 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
         />
 
         <StateBindingSection
+          inputInjections
           outcomeOnlyOnTurn
           value={stateBinding}
           onChange={setStateBinding}

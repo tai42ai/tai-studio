@@ -1,9 +1,9 @@
 /**
  * One attached state of a binding: the state selector, the templates it attaches
  * (attach-on-use — a not-yet-attached pick shows the "attached on save" hint), the subject
- * and scope expressions, the input injections, and the updates.
+ * and scope expressions, the input injections when the door offers them, and the updates.
  */
-import type { StateAttach, TemplatedText } from '@tai42/api-client';
+import type { StateInjection, TemplatedText } from '@tai42/api-client';
 import { type ReactNode, useMemo } from 'react';
 
 import { Checkbox } from '../components/checkbox';
@@ -13,6 +13,7 @@ import { AlertTriangleIcon, CloseIcon } from '../components/icons';
 import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import { templatedTextSummary } from '../components/templated-text-field';
+import type { StateAttachBase } from './binding-value';
 import type { TemplateJqSuggestion } from './BindingJqField';
 import { resolveTemplateJq } from './catalog';
 import { InjectionList } from './InputInjectionRow';
@@ -39,11 +40,20 @@ function subjectSummary(value: TemplatedText | null): string {
   return value === null ? 'from the run context' : templatedTextSummary(value);
 }
 
+/** The input injections of an attach on a door that offers them, and their setter. */
+export interface AttachInjections {
+  readonly value: readonly StateInjection[];
+  readonly onChange: (injections: readonly StateInjection[]) => void;
+}
+
 /** The stored binding's raw jq, for the unresolved-catalog read-only fallback. */
-function rawBindingLines(attach: StateAttach): string {
+function rawBindingLines(
+  attach: StateAttachBase,
+  injections: readonly StateInjection[] | undefined,
+): string {
   const lines = [`subject: ${subjectSummary(attach.subject_expr)}`];
   if (attach.scope_expr !== null) lines.push(`scope: ${templatedTextSummary(attach.scope_expr)}`);
-  for (const injection of attach.input_injections) {
+  for (const injection of injections ?? []) {
     const params =
       injection.params !== null ? ` params ${templatedTextSummary(injection.params)}` : '';
     lines.push(
@@ -61,9 +71,12 @@ function rawBindingLines(attach: StateAttach): string {
 }
 
 export interface StateAttachRowProps {
-  readonly attach: StateAttach;
-  readonly onChange: (attach: StateAttach) => void;
+  readonly attach: StateAttachBase;
+  readonly onChange: (attach: StateAttachBase) => void;
   readonly onRemove: () => void;
+  /** The attach's input injections, on a door that offers them; absent, the card has no
+   *  Inputs list. */
+  readonly injections?: AttachInjections;
   readonly statesCatalog: readonly BindingStateOption[];
   readonly templatesCatalog: readonly BindingTemplateOption[];
   readonly sources?: BindingSourceSchemas;
@@ -83,6 +96,7 @@ export function StateAttachRow({
   attach,
   onChange,
   onRemove,
+  injections,
   statesCatalog,
   templatesCatalog,
   sources,
@@ -153,11 +167,14 @@ export function StateAttachRow({
         <InheritedSubjectNote inherited={inherited} overrides={attach.subject_expr !== null} />
       ) : null}
 
-      {attach.state !== '' && unresolved ? <UnresolvedBinding attach={attach} /> : null}
+      {attach.state !== '' && unresolved ? (
+        <UnresolvedBinding attach={attach} injections={injections?.value} />
+      ) : null}
 
       {attach.state !== '' && !unresolved ? (
         <ResolvedAttachBody
           attach={attach}
+          injections={injections}
           templatesCatalog={templatesCatalog}
           attachments={stateOption?.attachments}
           suggestions={suggestions}
@@ -262,20 +279,28 @@ function InheritedSubjectNote({
 }
 
 /** The read-only fallback for a state/template the server no longer resolves: the raw jq. */
-function UnresolvedBinding({ attach }: { readonly attach: StateAttach }): ReactNode {
+function UnresolvedBinding({
+  attach,
+  injections,
+}: {
+  readonly attach: StateAttachBase;
+  readonly injections: readonly StateInjection[] | undefined;
+}): ReactNode {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
       <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
         Template not attached.
       </p>
-      <CodeBlock code={rawBindingLines(attach)} language="text" />
+      <CodeBlock code={rawBindingLines(attach, injections)} language="text" />
     </div>
   );
 }
 
-/** The resolved binding editor: the template checklist, subject/scope, inputs and updates. */
+/** The resolved binding editor: the template checklist, subject/scope, the inputs when the
+ *  door offers them, and updates. */
 function ResolvedAttachBody({
   attach,
+  injections,
   templatesCatalog,
   attachments,
   suggestions,
@@ -287,7 +312,8 @@ function ResolvedAttachBody({
   onChange,
   onToggleTemplate,
 }: {
-  readonly attach: StateAttach;
+  readonly attach: StateAttachBase;
+  readonly injections: AttachInjections | undefined;
   readonly templatesCatalog: readonly BindingTemplateOption[];
   /** Absent when the door read no attachments for this state: no hint is shown. */
   readonly attachments: BindingStateAttachments | undefined;
@@ -297,7 +323,7 @@ function ResolvedAttachBody({
   readonly inputJq: ReturnType<typeof resolveTemplateJq>;
   readonly updateJq: ReturnType<typeof resolveTemplateJq>;
   readonly outcomeOnlyOnTurn: boolean;
-  readonly onChange: (attach: StateAttach) => void;
+  readonly onChange: (attach: StateAttachBase) => void;
   readonly onToggleTemplate: (name: string, checked: boolean) => void;
 }): ReactNode {
   const attached = attachments?.status === 'ready' ? attachments.templates : undefined;
@@ -373,17 +399,17 @@ function ResolvedAttachBody({
         }}
       />
 
-      <Field label="Inputs" group>
-        <InjectionList
-          injections={attach.input_injections}
-          inputJq={inputJq}
-          suggestions={suggestions}
-          templates={templates}
-          onChange={(next) => {
-            onChange({ ...attach, input_injections: [...next] });
-          }}
-        />
-      </Field>
+      {injections !== undefined ? (
+        <Field label="Inputs" group>
+          <InjectionList
+            injections={injections.value}
+            inputJq={inputJq}
+            suggestions={suggestions}
+            templates={templates}
+            onChange={injections.onChange}
+          />
+        </Field>
+      ) : null}
 
       <Field label="Updates" group>
         <UpdateList

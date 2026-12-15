@@ -13,7 +13,7 @@ import {
   statesCatalogFromList,
   templatesCatalogFromList,
 } from './build-catalog';
-import type { StateBindingEditorProps } from './StateBindingEditor';
+import type { StateBindingEditorBaseProps } from './StateBindingEditor';
 import {
   type StoragePresenceQueryLike,
   templatedTextCatalog,
@@ -23,12 +23,12 @@ import type { BindingSourceSchemas, BindingStateAttachments, TemplatedTextCatalo
 
 /**
  * The props a door hands `StateBindingSection`, less the `value`/`onChange` it owns and the
- * `outcomeOnlyOnTurn` it decides. The stored-template catalog is always resolved, so a door's
- * other templated-text fields reuse it.
+ * `inputInjections`/`outcomeOnlyOnTurn` it decides. The stored-template catalog is always
+ * resolved, so a door's other templated-text fields reuse it.
  */
 export interface StateBindingEditorData extends Omit<
-  StateBindingEditorProps,
-  'value' | 'onChange' | 'outcomeOnlyOnTurn'
+  StateBindingEditorBaseProps,
+  'outcomeOnlyOnTurn'
 > {
   readonly templatedTextTemplates: TemplatedTextCatalog;
 }

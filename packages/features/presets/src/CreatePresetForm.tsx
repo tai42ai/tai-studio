@@ -191,6 +191,7 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
         />
 
         <StateBindingSection
+          inputInjections
           outcomeOnlyOnTurn
           value={stateBinding}
           onChange={setStateBinding}

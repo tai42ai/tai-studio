@@ -1,7 +1,9 @@
 /**
  * The catalog types the state-binding editor is fed.
  *
- * The VALUE it edits is the `StateBinding` document of `@tai42/api-client`. The
+ * The VALUE it edits is the `StateBinding` document of `@tai42/api-client` on a door
+ * that offers input injections, and `StateBindingBase` (`binding-value.ts`) on one that
+ * does not. The
  * CATALOGS are what the consumer resolves from the api-client and hands the editor:
  * the states it may bind, the templates each may attach, and — when a schema is
  * known — the fields a picker offers.

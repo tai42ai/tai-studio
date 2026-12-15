@@ -179,6 +179,14 @@ export const ArrowLeftIcon: IconComponent;
 // @public
 export const ArrowUpIcon: IconComponent;
 
+// @public
+export interface AttachInjections {
+    // (undocumented)
+    readonly onChange: (injections: readonly StateInjection[]) => void;
+    // (undocumented)
+    readonly value: readonly StateInjection[];
+}
+
 // @public (undocumented)
 export function AuthProvider(input: {
     children: ReactNode;
@@ -3006,6 +3014,9 @@ export interface StackProps extends LayoutElementProps {
 export { StateAttach }
 
 // @public
+export type StateAttachBase = Omit<StateAttach, 'input_injections'>;
+
+// @public
 export function stateAttachmentsKey(name: string): readonly ['states', 'attachments', string];
 
 // @public
@@ -3019,10 +3030,11 @@ export function StateAttachRow(input: StateAttachRowProps): ReactNode;
 // @public (undocumented)
 export interface StateAttachRowProps {
     // (undocumented)
-    readonly attach: StateAttach;
+    readonly attach: StateAttachBase;
     readonly inherited?: InheritedSubject;
+    readonly injections?: AttachInjections;
     // (undocumented)
-    readonly onChange: (attach: StateAttach) => void;
+    readonly onChange: (attach: StateAttachBase) => void;
     // (undocumented)
     readonly onRemove: () => void;
     readonly outcomeOnlyOnTurn: boolean;
@@ -3037,11 +3049,29 @@ export interface StateAttachRowProps {
 
 export { StateBinding }
 
+// @public
+export interface StateBindingBase {
+    // (undocumented)
+    states: StateAttachBase[];
+}
+
 // @public (undocumented)
-export function StateBindingEditor(input: StateBindingEditorProps): ReactNode;
+export function StateBindingEditor(props: StateBindingEditorProps): ReactNode;
 
 // @public
-export interface StateBindingEditorData extends Omit<StateBindingEditorProps, 'value' | 'onChange' | 'outcomeOnlyOnTurn'> {
+export interface StateBindingEditorBaseProps {
+    readonly error?: string;
+    readonly inherited?: StateBindingBase | null;
+    readonly loading?: boolean;
+    readonly outcomeOnlyOnTurn: boolean;
+    readonly sources?: BindingSourceSchemas;
+    readonly statesCatalog: readonly BindingStateOption[];
+    readonly templatedTextTemplates?: TemplatedTextCatalog;
+    readonly templatesCatalog: readonly BindingTemplateOption[];
+}
+
+// @public
+export interface StateBindingEditorData extends Omit<StateBindingEditorBaseProps, 'outcomeOnlyOnTurn'> {
     // (undocumented)
     readonly templatedTextTemplates: TemplatedTextCatalog;
 }
@@ -3060,19 +3090,25 @@ export function stateBindingEditorData(args: {
     readonly presetVersions?: PresetVersionsQueryLike;
 }): StateBindingEditorData;
 
-// @public (undocumented)
-export interface StateBindingEditorProps {
-    readonly error?: string;
-    readonly inherited?: StateBinding | null;
-    readonly loading?: boolean;
+// @public
+export type StateBindingEditorProps = StateBindingEditorWithInjectionsProps | StateBindingEditorWithoutInjectionsProps;
+
+// @public
+export interface StateBindingEditorWithInjectionsProps extends StateBindingEditorBaseProps {
+    // (undocumented)
+    readonly inputInjections: true;
     // (undocumented)
     readonly onChange: (value: StateBinding | null) => void;
-    readonly outcomeOnlyOnTurn: boolean;
-    readonly sources?: BindingSourceSchemas;
-    readonly statesCatalog: readonly BindingStateOption[];
-    readonly templatedTextTemplates?: TemplatedTextCatalog;
-    readonly templatesCatalog: readonly BindingTemplateOption[];
     readonly value: StateBinding | null;
+}
+
+// @public
+export interface StateBindingEditorWithoutInjectionsProps extends StateBindingEditorBaseProps {
+    // (undocumented)
+    readonly inputInjections: false;
+    // (undocumented)
+    readonly onChange: (value: StateBindingBase | null) => void;
+    readonly value: StateBindingBase | null;
 }
 
 // @public
@@ -3093,10 +3129,10 @@ export function stateBindingReads(api: ApiClient, tool: string): StateBindingRea
 // @public (undocumented)
 export function StateBindingSection(input: StateBindingSectionProps): ReactNode;
 
-// @public (undocumented)
-export interface StateBindingSectionProps extends StateBindingEditorProps {
+// @public
+export type StateBindingSectionProps = StateBindingEditorProps & {
     readonly label?: string;
-}
+};
 
 // @public
 export function stateDetailKey(name: string): readonly ['states', 'detail', string];
@@ -3185,7 +3221,7 @@ export interface StructuredOutputProps {
 }
 
 // @public
-export const STUDIO_PLUGIN_API_VERSION = 4;
+export const STUDIO_PLUGIN_API_VERSION = 5;
 
 // @public
 export const SUBJECT_INCOMPLETE_MESSAGE = "A subject needs a target, a kind, and a key.";
