@@ -217,7 +217,7 @@ function NavSections({
         // The Doors group's rows come from the door registry, read only by a session that reaches it.
         const doorsGroup =
           section.label === DOORS_SECTION_LABEL && tokenCovered(projection, DOORS_TOKEN);
-        if (!doorsGroup && tokens.length === 0 && entries.length === 0) return null;
+        if (tokens.length === 0 && entries.length === 0) return null;
         const headerId = sectionHeaderId(idPrefix, section.label);
         return (
           <div key={section.label}>
