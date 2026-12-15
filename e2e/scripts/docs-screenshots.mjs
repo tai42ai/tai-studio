@@ -129,6 +129,10 @@
  *                  of one way, and an uninstalled listing that ships one, with Install
  *                  and connect), a private connection, a replaced one with its reason,
  *                  and a connection shared with the deployment.
+ *   - connections-sharing — the same scene's Your connections section while a row's share
+ *                  with everyone is in flight, its actions trigger reading "Sharing…".
+ *   - connections-unsharing — the same scene's Shared connections section while its owner's
+ *                  unshare is in flight, its actions trigger reading "Unsharing…".
  *   - conversations — the conversation monitor at its deepest level: a seeded route's
  *                  thread list beside one thread's transcript, both populated by the
  *                  real turns the runner drives through the authed api door.
@@ -1336,6 +1340,29 @@ async function stubConnectionsScene(page) {
     total: CONNECTIONS_SCENE_CONNECTIONS.length,
     unhealthy: 1,
   });
+}
+
+/** Leave the scene's `POST /api/connections/<id>/<act>` unanswered, so the write a row
+ * makes stays in flight for the capture. */
+async function holdConnectionWrite(page, connectionId, act) {
+  await page.route(
+    (url) => url.pathname === `/api/connections/${connectionId}/${act}`,
+    async (route) => {
+      if (route.request().method() !== 'POST') await route.fallback();
+    },
+  );
+}
+
+/** Pick `item` from the `service` row's actions in the `part` section, then wait for the
+ * row's trigger to read `word` while its write is held in flight. */
+async function makeHeldRowWrite(page, part, service, item, word) {
+  const section = page.getByRole('region', { name: part });
+  await section.getByRole('button', { name: `Actions for ${service}` }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+  await section
+    .getByRole('button', { name: word })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await page.mouse.move(0, 0);
 }
 
 /** The stored environment the `settings-env-recycle` scene's tab reads (forced, so the
@@ -2600,6 +2627,36 @@ const AUTHED_PAGES = [
         .getByRole('button', { name: 'Install and connect Acme notes' })
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+  },
+  {
+    // The Your connections section while a row's share with everyone is in flight: the
+    // row's actions trigger reads "Sharing…". The share is held unanswered.
+    name: 'connections-sharing',
+    path: '/connections',
+    wait: 'text=Shared connections',
+    setup: async (page) => {
+      await stubConnectionsScene(page);
+      await holdConnectionWrite(page, 'conn-files', 'share');
+    },
+    action: (page) =>
+      makeHeldRowWrite(page, 'Your connections', 'Acme files', 'Share with everyone', 'Sharing…'),
+    frame: (page) => page.getByRole('region', { name: 'Your connections' }),
+  },
+  {
+    // The Shared connections section while its owner's unshare is in flight: the row's
+    // actions trigger reads "Unsharing…". The session acts as the shared row's owner (its
+    // live answer laid over with that owner) and the unshare is held unanswered.
+    name: 'connections-unsharing',
+    path: '/connections',
+    wait: 'text=Shared connections',
+    setup: async (page) => {
+      await stubConnectionsScene(page);
+      await stubSessionFields(page, { owner_user_id: 'bob' });
+      await holdConnectionWrite(page, 'conn-calendar-shared', 'unshare');
+    },
+    action: (page) =>
+      makeHeldRowWrite(page, 'Shared connections', 'Acme calendar', 'Unshare', 'Unsharing…'),
+    frame: (page) => page.getByRole('region', { name: 'Shared connections' }),
   },
   {
     // The conversation monitor at its deepest level — the master/detail split the docs
