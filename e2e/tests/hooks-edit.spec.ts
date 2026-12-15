@@ -5,8 +5,8 @@
  * Legs: the per-row Edit door opens the register form PREFILLED from that hook;
  * typing an already-registered name into the create form warns BEFORE the overwrite
  * (a register POST is a silent upsert, so the replace must be announced first). With
- * access control off the Edit door sends the stored key unchanged; a key session reads a
- * stored key that is neither listed nor its own identity flagged, and its refusal shown.
+ * access control off the Edit door sends no runs_as, the stored key included; a key session
+ * reads a stored key that is neither listed nor its own identity flagged, and its refusal shown.
  */
 import { expect, type Page } from '@playwright/test';
 
@@ -92,7 +92,7 @@ test('typing an existing name into the create form warns before the overwrite', 
 
 const isHooks = (pathname: string): boolean => pathname === '/api/hooks';
 
-test('with access control off the Edit door shows no key field and sends the stored key', async ({
+test('with access control off the Edit door shows no key field and sends no runs_as', async ({
   page,
 }) => {
   await stubHooks(page);
@@ -107,7 +107,7 @@ test('with access control off the Edit door shows no key field and sends the sto
   const write = nextRequest(page, 'POST', isHooks);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
 
-  expect(bodyOf(await write).runs_as).toBe(HOOK.runs_as);
+  expect(bodyOf(await write)).not.toHaveProperty('runs_as');
 });
 
 test("a stored key that is neither listed nor the session's identity is flagged, and its refusal shown", async ({

@@ -6,9 +6,9 @@
  * the real ones.
  *
  * Legs: the dialog carries the execution-key picker and the four door-contract jq fields
- * (Start / Cancel / Resume / Extras); a schedule created from the dialog drives the REAL
- * `POST /api/schedules` to a persisted schedule and reads it back from `GET /api/schedules`
- * with its cron cadence intact.
+ * (Start / Cancel / Resume / Extras); a schedule created from the dialog, bound to the
+ * session's own key, drives the REAL `POST /api/schedules` to a persisted schedule and reads
+ * it back from `GET /api/schedules` with its cron cadence intact.
  *
  * The boot gives `studio_demo_echo` and `studio_demo_form` the backend `schedule_task`
  * extension, so the server serves both as schedulable: the create door has a real target,
@@ -19,14 +19,10 @@
  * reading it back from the listing as a typed `ScheduleListRow` (name, tool, cadence,
  * enabled, next run — never the stored tool arguments).
  *
- * The dialog's execution-key picker and its wiring onto the create body are proven by the
- * first leg here (the picker renders) and by the scheduling feature's unit tests; the live
- * create leg does NOT bind one, because the skeleton's create door stamps a bound key as the
- * reserved `backend_schedule_runs_as` arguments and dispatches the schedule vehicle
- * with them, which a vehicle whose base tool declares no `**kwargs` rejects — so a
- * key-bound create cannot persist for such a tool on the installed backend. The session
- * cases therefore serve the create write through `page.route` (with `GET /api/auth/me` and
- * the api-key list) and read the execution key each session sends.
+ * With access control on, the create door refuses a schedule that names no key to run as,
+ * so the live create leg binds the session's own key. The session cases serve the create
+ * write through `page.route` (with `GET /api/auth/me` and the api-key list) and read the
+ * execution key each session sends.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -116,9 +112,11 @@ test('a schedule created from the dialog persists and reads back with its cadenc
   await dialog.getByLabel('Cron expression').fill(cron);
   // studio_demo_echo requires `message`; a schedule fires the tool with these stored kwargs.
   await dialog.getByLabel('Tool kwargs (JSON)').fill('{"message":"tick"}');
+  await pickExecutionKey(page, dialog);
 
   // Observe the REAL create request (never a stubbed response): it reaches the live
-  // `POST /api/schedules` naming the base tool, the typed cadence and the schedule name.
+  // `POST /api/schedules` naming the base tool, the typed cadence, the schedule name and the
+  // bound key.
   const createRequest = page.waitForRequest(
     (req) => req.url().includes('/api/schedules') && req.method() === 'POST',
   );
@@ -139,6 +137,7 @@ test('a schedule created from the dialog persists and reads back with its cadenc
   expect(body.tool_name).toBe(SCHEDULE_TOOL);
   expect(body.cadence).toEqual(cadence);
   expect(body.schedule_name).toBe(name);
+  expect(body.runs_as).toBe(EXECUTION_KEY_ID);
   expect('schedule_kwargs' in body).toBe(false);
   // The live door registered the schedule — a 2xx, never a 501/500 stub.
   expect((await createResponse).status()).toBe(200);

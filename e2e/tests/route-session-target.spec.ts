@@ -98,6 +98,9 @@ test('the Session target lists the open sessions and shows the server’s refusa
   await dialog.getByRole('combobox', { name: 'Session', exact: true }).click();
   await expect(page.getByRole('option', { name: /^assistant v2 · closed/ })).toHaveCount(0);
   await page.getByRole('option', { name: /^assistant v2 · idle · opened / }).click();
+  await dialog.getByRole('combobox', { name: 'Channel', exact: true }).click();
+  await page.getByRole('option', { name: 'synthetic', exact: true }).click();
+  await dialog.getByLabel('Our identity').fill('+10000000000');
   await dialog.getByRole('button', { name: 'Create route' }).click();
 
   await expect(dialog.getByText(refusal)).toBeVisible();
