@@ -47,6 +47,7 @@ import {
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
 import { API_KEY, seedCredential } from './helpers';
+import { actingAsSession, stubSession } from './session-stubs';
 
 needs('kind:states', 'mutable', 'setting:no-storage');
 
@@ -236,6 +237,18 @@ async function attachStateBinding(page: Page): Promise<void> {
   await page.getByRole('checkbox', { name: TEMPLATE }).click();
 }
 
+/** A stored hook whose condition names a stored template, served to the no-storage frame. */
+const ABSENT_STORED_HOOK = {
+  name: 'notify-events',
+  topic: 'events',
+  tool: 'echo',
+  owner: 'studio-e2e',
+  runs_as: 'studio-e2e',
+  runs_as_fingerprint: 'e2e00000000000000000000000000000',
+  tool_kwargs: {},
+  condition: { id: 'welcome', kwargs: { locale: 'en' } },
+};
+
 interface Frame {
   readonly name: string;
   readonly path: string;
@@ -248,6 +261,8 @@ interface Frame {
   readonly storage?: 'present' | 'absent' | 'loading';
   /** One existing hook to serve on `GET /api/hooks`, so its Edit door opens prefilled. */
   readonly hooksList?: readonly unknown[];
+  /** The session to lay over the live one; omit to run as the boot's own session. */
+  readonly session?: Parameters<typeof stubSession>[1];
   /** A real-shaped catalog to serve; omit to let the live (500-ing) door answer. */
   readonly catalog?: readonly string[];
   /** Drive the page into the state to capture. */
@@ -444,19 +459,8 @@ const FRAMES: readonly Frame[] = [
     name: 'condition-absent-stored',
     path: '/hooks',
     storage: 'absent',
-    hooksList: [
-      {
-        name: 'notify-events',
-        topic: 'events',
-        tool: 'echo',
-        owner: 'studio-e2e',
-        runs_as: 'studio-e2e',
-        runs_as_fingerprint: 'e2e00000000000000000000000000000',
-        tool_kwargs: {},
-        condition: { id: 'welcome', kwargs: { locale: 'en' } },
-        expr: null,
-      },
-    ],
+    hooksList: [ABSENT_STORED_HOOK],
+    session: actingAsSession(ABSENT_STORED_HOOK.owner),
     action: async (page) => {
       await page.getByRole('button', { name: 'Edit hook notify-events' }).click();
       await page.getByRole('dialog', { name: 'Edit hook' }).waitFor({ state: 'visible' });
@@ -509,6 +513,7 @@ for (const theme of ['light', 'dark'] as const) {
         await stubStorage(page, frame.storage ?? 'present');
         if (frame.hooksList !== undefined) await stubHooksList(page, frame.hooksList);
         if (frame.catalog !== undefined) await stubCatalog(page, frame.catalog);
+        if (frame.session !== undefined) await stubSession(page, frame.session);
         await page.goto(frame.path, { waitUntil: 'domcontentloaded' });
         await frame.action(page);
         await frame.ready(page).waitFor({ state: 'visible' });

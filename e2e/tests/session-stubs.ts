@@ -30,12 +30,7 @@ function ownerOf(live: LiveSession): string {
 
 /** An access-checked key session: the boot's key with an owner claim, that owner its principal. */
 export function keySession(live: LiveSession): SessionFields {
-  const owner = ownerOf(live);
-  return {
-    access_control_enabled: true,
-    owner_user_id: owner,
-    principal: { user_id: owner, display_name: owner, kind: 'human' },
-  };
+  return actingAsSession(ownerOf(live))();
 }
 
 /** An access-checked account session: no owner claim, the account itself the principal. */
@@ -70,12 +65,11 @@ export function scopedKeySession(
   reach: readonly RouteReach[],
   owner = `${userId}-owner`,
 ): (live: LiveSession) => SessionFields {
+  const acting = actingAsSession(owner);
   return (live) => ({
-    access_control_enabled: true,
+    ...acting(),
     admin: false,
     user_id: userId,
-    owner_user_id: owner,
-    principal: { user_id: owner, display_name: owner, kind: 'human' },
     routes: [...live.routes, ...reach],
   });
 }

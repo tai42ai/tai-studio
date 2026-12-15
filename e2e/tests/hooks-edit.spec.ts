@@ -13,6 +13,7 @@ import { expect, type Page } from '@playwright/test';
 import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import {
+  actingAsSession,
   bodyOf,
   gateOffSession,
   nextRequest,
@@ -57,6 +58,7 @@ async function stubHooks(page: Page): Promise<void> {
 
 test('the Edit door opens the register form prefilled from the hook', async ({ page }) => {
   await stubHooks(page);
+  await stubSession(page, actingAsSession(HOOK.owner));
   await page.goto('/hooks');
 
   await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();
@@ -115,10 +117,14 @@ test("a stored key that is neither listed nor the session's identity is flagged,
   await stubHooks(page);
   await stubSession(
     page,
-    scopedKeySession('alice', [
-      { path: '/api/hooks', methods: ['GET', 'POST'] },
-      { path: '/api/auth/tokens-payload', methods: ['GET'] },
-    ]),
+    scopedKeySession(
+      'alice',
+      [
+        { path: '/api/hooks', methods: ['GET', 'POST'] },
+        { path: '/api/auth/tokens-payload', methods: ['GET'] },
+      ],
+      HOOK.owner,
+    ),
   );
   await stubKeyList(page, { keys: [] });
   await serveWrite(page, 'POST', isHooks, { status: 403, error: refusal });
