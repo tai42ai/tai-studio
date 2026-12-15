@@ -207,9 +207,8 @@ describe('grouped nav structure', () => {
 
   it('hides a section whose items are all filtered out (no empty labelled header)', async () => {
     // Only `/api/tools` is reachable: Capabilities has a covered item (Tools), and
-    // Administration shows via always-on Settings — Connections and Activity have no
-    // covered item, and Dashboard's route is uncovered. The Doors group is the
-    // registry's: it holds no link, only the token the Studio has no page for.
+    // Administration shows via always-on Settings — Connections, Doors and Activity have
+    // no covered item, and Dashboard's route is uncovered.
     server.use(meHandler(scoped(['/api/tools'])), okPlugins, okChannels);
     renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
 
@@ -223,9 +222,7 @@ describe('grouped nav structure', () => {
     expect(screen.queryByText('Activity')).toBeNull();
     expect(screen.queryByRole('list', { name: 'Connections' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Activity' })).toBeNull();
-    const doors = await screen.findByRole('list', { name: 'Doors' });
-    expect(await within(doors).findByText('sessions (no page)')).toBeInTheDocument();
-    expect(within(doors).queryAllByRole('link')).toHaveLength(0);
+    expect(screen.queryByRole('list', { name: 'Doors' })).toBeNull();
 
     // The standalone Dashboard row respects the filter too.
     expect(screen.queryByRole('link', { name: 'Dashboard' })).toBeNull();
@@ -338,25 +335,31 @@ describe('the Doors group', () => {
     expect(screen.getByText('door:sessions')).toBeInTheDocument();
   });
 
-  it('reads the registry for a session the Doors page is not open to, and lists its pages', async () => {
-    server.use(meHandler(scoped(['/api/hooks'])));
+  it("lists the registry's pages a scoped session reaches", async () => {
+    server.use(meHandler(scoped(['/api/hooks', '/api/doors'])));
     landAuthed();
     const group = await screen.findByRole('list', { name: 'Doors' });
     expect(await within(group).findByRole('link', { name: 'Hooks' })).toBeInTheDocument();
-    expect(within(group).queryByRole('link', { name: 'Doors' })).toBeNull();
+    expect(within(group).queryByRole('link', { name: 'Scheduling' })).toBeNull();
   });
 
-  it('says the registry could not be loaded when the read is refused', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  it('reads no registry and shows no Doors group for a session the registry is not open to', async () => {
+    let reads = 0;
     server.use(
       meHandler(scoped(['/api/hooks'])),
-      http.get('*/api/doors', () => HttpResponse.json({ error: 'forbidden' }, { status: 403 })),
+      okPlugins,
+      okChannels,
+      http.get('*/api/doors', () => {
+        reads += 1;
+        return HttpResponse.json({ error: 'forbidden' }, { status: 403 });
+      }),
     );
-    landAuthed();
-    const group = await screen.findByRole('list', { name: 'Doors' });
-    expect(await within(group).findByText('Doors could not be loaded.')).toBeInTheDocument();
-    expect(within(group).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    spy.mockRestore();
+    const { studio } = renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
+    await screen.findByRole('link', { name: 'Settings' });
+    expect(studio.queryClient.getQueryState(doorsListKey)).toBeUndefined();
+    expect(screen.queryByRole('list', { name: 'Doors' })).toBeNull();
+    expect(screen.queryByText('Doors could not be loaded.')).toBeNull();
+    expect(reads).toBe(0);
   });
 });
 

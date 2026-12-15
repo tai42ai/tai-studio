@@ -4,8 +4,8 @@
  * {@link NAV_SECTIONS} groups (each carrying the plugin entries that target it; the Doors
  * group also the pages the door registry names, {@link DoorsGroupRows}) followed by the
  * single generic "Plugins" section. Core rows are capability-filtered; plugin entries
- * arrive already filtered. A section with no visible item renders nothing, but for the
- * Doors group, whose rows come from the registry read.
+ * arrive already filtered. A section with no visible item renders nothing; the Doors
+ * group of a session that reaches the registry renders its rows from the registry read.
  */
 import type { MeProjection } from '@tai42/api-client';
 import {
@@ -31,7 +31,7 @@ import {
   sortNavEntries,
 } from './nav-entries';
 import { NavItem, navListStyle } from './nav-item';
-import { DASHBOARD_TOKEN, DOORS_SECTION_LABEL, NAV_SECTIONS } from './routes';
+import { DASHBOARD_TOKEN, DOORS_SECTION_LABEL, DOORS_TOKEN, NAV_SECTIONS } from './routes';
 import { tokenCovered } from './token-requirements';
 
 /** Vertical rhythm between the Dashboard row and each labelled nav section. */
@@ -214,8 +214,9 @@ function NavSections({
         const entries = sortNavEntries(
           navEntries.filter((entry) => coreSectionOf(entry) === section.label),
         );
-        // Every session reads the door registry, so the Doors group always holds its rows.
-        const doorsGroup = section.label === DOORS_SECTION_LABEL;
+        // The Doors group's rows come from the door registry, read only by a session that reaches it.
+        const doorsGroup =
+          section.label === DOORS_SECTION_LABEL && tokenCovered(projection, DOORS_TOKEN);
         if (!doorsGroup && tokens.length === 0 && entries.length === 0) return null;
         const headerId = sectionHeaderId(idPrefix, section.label);
         return (
