@@ -23,9 +23,9 @@ const SANDBOX = {
   module: null,
   sessions: 0,
   policy: { egress: 'internal', isolation: 'container', scrub_transcript: true, durable: false },
-  network_tiers: ['none', 'internal', 'egress'],
+  tiers_enforced: ['none', 'internal', 'egress'],
   egress_allow_list: false,
-  prepared_environments: [],
+  prepared_environments: 0,
 };
 
 describe('sandbox client transport', () => {

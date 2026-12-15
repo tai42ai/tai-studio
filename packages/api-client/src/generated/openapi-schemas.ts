@@ -1117,10 +1117,7 @@ export type RunsPruneResult = z.infer<typeof runsPruneResult>;
 export const sandboxPolicy = z.object({ "durable": z.boolean(), "egress": z.string(), "isolation": z.string(), "scrub_transcript": z.boolean() });
 export type SandboxPolicy = z.infer<typeof sandboxPolicy>;
 
-export const sandboxPreparedEnvironment = z.object({ "cache_key": z.string(), "ref": z.string() });
-export type SandboxPreparedEnvironment = z.infer<typeof sandboxPreparedEnvironment>;
-
-export const sandboxInfo = z.object({ "egress_allow_list": z.boolean(), "module": z.string().nullable().default(null), "network_tiers": z.array(z.enum(["none","internal","egress"])), "policy": sandboxPolicy, "prepared_environments": z.array(sandboxPreparedEnvironment), "present": z.boolean(), "provider": z.string().nullable().default(null), "sessions": z.number().int() });
+export const sandboxInfo = z.object({ "egress_allow_list": z.boolean(), "module": z.string().nullable().default(null), "policy": sandboxPolicy, "prepared_environments": z.number().int(), "present": z.boolean(), "provider": z.string().nullable().default(null), "sessions": z.number().int(), "tiers_enforced": z.array(z.enum(["none","internal","egress"])) });
 export type SandboxInfo = z.infer<typeof sandboxInfo>;
 
 export const scheduleListResponse = z.array(scheduleListRow);

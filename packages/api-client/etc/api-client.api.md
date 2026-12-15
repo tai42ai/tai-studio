@@ -6214,20 +6214,17 @@ export function createApiClient(config: ApiConfig): {
     readonly getSandbox: (signal?: AbortSignal) => Promise<{
         egress_allow_list: boolean;
         module: string | null;
-        network_tiers: ("none" | "internal" | "egress")[];
         policy: {
             durable: boolean;
             egress: string;
             isolation: string;
             scrub_transcript: boolean;
         };
-        prepared_environments: {
-            cache_key: string;
-            ref: string;
-        }[];
+        prepared_environments: number;
         present: boolean;
         provider: string | null;
         sessions: number;
+        tiers_enforced: ("none" | "internal" | "egress")[];
     }>;
     readonly shareRecord: (kind: ShareableKind, name: string, audience: ShareAudience) => Promise<unknown>;
     readonly unshareRecord: (kind: ShareableKind, name: string) => Promise<unknown>;
@@ -15690,24 +15687,21 @@ export type SandboxInfo = z.infer<typeof sandboxInfo>;
 const sandboxInfo: z.ZodObject<{
     egress_allow_list: z.ZodBoolean;
     module: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    network_tiers: z.ZodArray<z.ZodEnum<{
-        none: "none";
-        internal: "internal";
-        egress: "egress";
-    }>>;
     policy: z.ZodObject<{
         durable: z.ZodBoolean;
         egress: z.ZodString;
         isolation: z.ZodString;
         scrub_transcript: z.ZodBoolean;
     }, z.core.$strip>;
-    prepared_environments: z.ZodArray<z.ZodObject<{
-        cache_key: z.ZodString;
-        ref: z.ZodString;
-    }, z.core.$strip>>;
+    prepared_environments: z.ZodNumber;
     present: z.ZodBoolean;
     provider: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     sessions: z.ZodNumber;
+    tiers_enforced: z.ZodArray<z.ZodEnum<{
+        none: "none";
+        internal: "internal";
+        egress: "egress";
+    }>>;
 }, z.core.$strip>;
 
 // @public

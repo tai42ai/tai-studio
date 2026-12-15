@@ -217,9 +217,9 @@ export function sandbox(ceiling: 'none' | 'internal' | 'egress' = 'internal'): S
     module: null,
     sessions: 0,
     policy: { egress: ceiling, isolation: 'container', scrub_transcript: true, durable: false },
-    network_tiers: ['none', 'internal', 'egress'],
+    tiers_enforced: ['none', 'internal', 'egress'],
     egress_allow_list: false,
-    prepared_environments: [],
+    prepared_environments: 0,
   };
 }
 
