@@ -66,7 +66,7 @@
  *   - states-{list,declaration,templates,records,consumers,record} — the platform state
  *                  store (`GET /api/states*`, `/api/state-templates`): the seeded `notes`
  *                  state's list row, its Declaration / Templates / Records / Consumers
- *                  tabs, and one subject's record page (document + `api` Writes audit).
+ *                  tabs, and one subject's record page (document + `api:states` Writes audit).
  *   - state-template-typed — the state-template screen for the seeded `display` template: its
  *                  fields, Write policies, Parameters (name, schema, default) and the Trace writes line.
  *   - states-pending-saves — the States page's Pending saves card on its All outstanding tab:
@@ -312,6 +312,15 @@ async function pickFirstExecutionKey(page, scope) {
 
 /** The fixed identity the session frames name in place of the minted key's own `user_id`. */
 const FRAMED_SESSION_USER = 'studio-docs-admin';
+
+/** The fixed owner the session frames lay over the minted key's own: the principal the
+ * framed session acts as, so a stub record it owns names this owner. */
+const FRAMED_SESSION_OWNER = 'docs-owner';
+const FRAMED_SESSION_FIELDS = {
+  user_id: FRAMED_SESSION_USER,
+  owner_user_id: FRAMED_SESSION_OWNER,
+  principal: { user_id: FRAMED_SESSION_OWNER, display_name: FRAMED_SESSION_OWNER, kind: 'human' },
+};
 
 /**
  * Serve `GET /api/auth/me` as the live projection with `fields` laid over it, so a frame
@@ -646,9 +655,17 @@ function withMixedRolesMember(directory) {
 }
 
 // The forced schedules listing the `scheduling-rows` frame renders: one interval, one cron and one
-// row carrying a backend scheduling failure, as typed `ScheduleListRow` rows with fixed values.
+// row carrying a backend scheduling failure, as typed `ScheduleListRow` rows with fixed values,
+// each a private schedule of the framed session's owner.
+const SCHEDULE_ROW_OWNERSHIP = {
+  owner: FRAMED_SESSION_OWNER,
+  visibility: 'private',
+  shared_with: null,
+  paused: false,
+};
 const SCHEDULE_ROWS = [
   {
+    ...SCHEDULE_ROW_OWNERSHIP,
     name: 'hourly-sync',
     tool: 'studio_demo_echo',
     cadence: { kind: 'interval', every: 3600, relative: false },
@@ -658,6 +675,7 @@ const SCHEDULE_ROWS = [
     error: null,
   },
   {
+    ...SCHEDULE_ROW_OWNERSHIP,
     name: 'nightly-refresh',
     tool: 'studio_demo_echo',
     cadence: {
@@ -674,6 +692,7 @@ const SCHEDULE_ROWS = [
     error: null,
   },
   {
+    ...SCHEDULE_ROW_OWNERSHIP,
     name: 'weekly-digest',
     tool: 'studio_demo_echo',
     cadence: {
@@ -917,15 +936,50 @@ async function stubGet(page, pathname, data) {
   );
 }
 
+/** Leave every `POST` on `pathname` unanswered until the page closes, so the write it
+ * carries stays in flight for the capture; other methods fall through to the live skeleton. */
+async function holdPostForPageLife(page, pathname) {
+  await page.route(
+    (url) => url.pathname === pathname,
+    async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      await new Promise((resolve) => page.once('close', resolve));
+    },
+  );
+}
+
 /** One open session of the caller's, the Session target frame's only option (forced). */
 const DOCS_SESSION = {
   id: 'ses-docs',
   agent: 'assistant',
   agent_version: 2,
+  built_version: 2,
+  kind: 'assistant',
   state: 'idle',
-  owner: 'docs-owner',
+  owner: FRAMED_SESSION_OWNER,
+  key: null,
+  holder: null,
   opened_at: '2026-12-01T09:00:00Z',
   expires_at: '2999-01-01T00:00:00Z',
+  expiry_cause: 'lifetime',
+  closed_at: null,
+  removal_at: null,
+  kind_state_until: null,
+  lease_until: null,
+  last_turn_at: null,
+  last_work_at: null,
+  last_files_at: null,
+  open_work: {},
+  compute: 'asleep',
+  network: 'none',
+  idle_shutdown_seconds: 900,
+  keep_running: false,
+  sandbox_session_id: null,
+  forked_from: null,
+  origin: null,
 };
 
 /** The picker row `DOCS_SESSION` reads as, in the browser's own date format. */
@@ -1081,7 +1135,6 @@ const STUB_CHANNEL_ROUTE = {
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
-  callback_secret: null,
   locale: null,
   overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
 };
@@ -1513,18 +1566,7 @@ const AUTHED_PAGES = [
     name: 'tool-run-in-flight',
     path: '/tools?tool=studio_demo_form',
     wait: 'button:has-text("Run in background")',
-    setup: async (page) => {
-      await page.route(
-        (url) => url.pathname === '/api/run-tool',
-        async (route) => {
-          if (route.request().method() !== 'POST') {
-            await route.fallback();
-            return;
-          }
-          await new Promise((resolve) => page.once('close', resolve));
-        },
-      );
-    },
+    setup: (page) => holdPostForPageLife(page, '/api/run-tool'),
     action: async (page) => {
       await page.getByLabel('name', { exact: true }).fill('Ada');
       await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -1643,7 +1685,8 @@ const AUTHED_PAGES = [
     // The route EDIT dialog framing its Runs as field for a session whose
     // stored route runs as another identity: the key is not a listed key of this session,
     // and the field says whose identity it is not. The routes list carries one stub route
-    // bound to `svc-other`; the session answer is the live one with a fixed `user_id`.
+    // the framed session's owner owns, bound to `svc-other`; the session answer is the live
+    // one laid over with a fixed key and owner, so the owner's Edit shows on the row.
     name: 'conversation-route-key-not-own',
     path: '/conversations',
     wait: `button[aria-label="Edit route ${STUB_CHANNEL_ROUTE.route_name}"]`,
@@ -1651,9 +1694,9 @@ const AUTHED_PAGES = [
       await stubGet(
         page,
         '/api/conversations',
-        pageOf([{ ...STUB_CHANNEL_ROUTE, runs_as: 'svc-other' }]),
+        pageOf([{ ...STUB_CHANNEL_ROUTE, owner: FRAMED_SESSION_OWNER, runs_as: 'svc-other' }]),
       );
-      await stubSessionFields(page, { user_id: FRAMED_SESSION_USER });
+      await stubSessionFields(page, FRAMED_SESSION_FIELDS);
     },
     action: async (page) => {
       await page
@@ -1680,11 +1723,7 @@ const AUTHED_PAGES = [
     wait: 'button:has-text("Create route")',
     setup: async (page) => {
       await stubGet(page, '/api/auth/tokens-payload', []);
-      await stubSessionFields(page, {
-        user_id: FRAMED_SESSION_USER,
-        owner_user_id: 'docs-owner',
-        principal: { user_id: 'docs-owner', display_name: 'docs-owner', kind: 'human' },
-      });
+      await stubSessionFields(page, FRAMED_SESSION_FIELDS);
     },
     action: async (page) => {
       const dialog = await openRouteDialog(page, 'Agent');
@@ -1788,11 +1827,13 @@ const AUTHED_PAGES = [
     // The schedules table with one row of each kind the page renders: an interval, a cron and a
     // row carrying the backend's last scheduling failure. The listing is FORCED (the demo backend
     // seeds no schedule and records no failure); the rows are fixed, so the frame is
-    // deterministic. The table's card is framed, leaving out the live server clock.
+    // deterministic. The session is laid over with the rows' owner, so each row shows its
+    // owner's actions. The table's card is framed, leaving out the live server clock.
     name: 'scheduling-rows',
     path: '/scheduling',
     wait: 'text=Every 3600s',
     setup: async (page) => {
+      await stubSessionFields(page, FRAMED_SESSION_FIELDS);
       await page.route(
         (url) => url.pathname === '/api/schedules',
         (route) =>
@@ -2197,15 +2238,16 @@ const AUTHED_PAGES = [
   },
   {
     // The record page for one subject: its document, the fold-into card, and the Writes
-    // audit. `t-002` was grown by a `set_by_key` delta, so the audit carries an `api`
-    // row. Waits on the loaded document (the Erase action shows only for a real record),
-    // then requires the `api` write badge so the audit table is framed populated.
+    // audit. `t-002` was grown by a `set_by_key` delta, so the audit carries an
+    // `api:states` row. Waits on the loaded document (the Erase action shows only for a
+    // real record), then requires the `api:states` write badge so the audit table is
+    // framed populated.
     name: 'states-record',
     path: '/states?state=notes&subject=thread:t-002&target=tool:studio_demo_echo',
     wait: 'button:has-text("Erase")',
     action: async (page) => {
       await page
-        .getByText('api', { exact: true })
+        .getByText('api:states', { exact: true })
         .first()
         .waitFor({ state: 'visible', timeout: 8000 });
     },
@@ -2407,8 +2449,8 @@ const AUTHED_PAGES = [
     wait: 'text=No sub-MCP servers',
   },
   {
-    // The Storage browser over the storage-local root the runner points at the seeded
-    // files, deep-linked to one: the list row and the detail's content both render.
+    // The Storage browser over the files the runner uploads through the storage door,
+    // deep-linked to one: the list row and the detail's content both render.
     name: 'storage',
     path: '/storage?id=welcome-email.md',
     wait: '[aria-label="Open welcome-email.md"]',
