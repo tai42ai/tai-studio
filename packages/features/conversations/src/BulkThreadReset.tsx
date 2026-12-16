@@ -347,8 +347,9 @@ export function BulkThreadReset({
         >
           <p style={{ margin: 0 }}>
             Reset {selectedIds.length} selected thread{plural(selectedIds.length)}? This forgets
-            each thread&rsquo;s transcript and the agent&rsquo;s memory of the conversation, so a
-            later message on the same address starts fresh. It cannot be undone.
+            each thread&rsquo;s transcript on every route it spans. Where a route targets an agent,
+            each thread&rsquo;s current session there is closed. Other sessions are not touched, and
+            any other memory of the conversations may stay. It cannot be undone.
           </p>
         </ConfirmDialog>
       ) : null}

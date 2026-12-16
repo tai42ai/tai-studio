@@ -11,13 +11,15 @@
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { cancelDialog } from '@tai42/test-support';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   fullProjection,
+  makeRoute,
+  page,
   PageWriteEnds,
   renderWithProviders,
   scopedProjection,
@@ -375,5 +377,60 @@ describe('ThreadActions — write gating (projection ⊆ gate)', () => {
     expect(screen.queryByRole('button', { name: `Delete thread ${PERSON_THREAD}` })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Erase person p-123' })).toBeNull();
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+const DELETE_LINE =
+  'Delete this thread? This forgets its transcript on every route it spans. Where a route targets an agent, the thread’s current session there is closed. Other sessions are not touched, and any other memory of the conversation may stay. It cannot be undone.';
+
+const ERASE_LINE =
+  'Erase this person entirely? This is a GDPR right-to-erasure action. It forgets the person’s aggregated conversation, deletes their person record, and removes every channel address linked to them — across every route they have ever written under. Where a route targets an agent, the current session of each of the person’s threads there is closed. Other sessions and threads someone else also wrote in are not touched and keep what the person wrote, and any other memory of the conversations may stay. It cannot be undone.';
+
+/** The routes list's read as the page would answer it: one route of each target kind, or a failure. */
+const ROUTES_READS: readonly (readonly [string, () => Promise<unknown>])[] = [
+  ['an agent-targeted route', () => Promise.resolve(page([makeRoute({ route_name: ROUTE })]))],
+  [
+    'a session-targeted route',
+    () =>
+      Promise.resolve(
+        page([makeRoute({ route_name: ROUTE, target_kind: 'session', target_name: 'ses-1' })]),
+      ),
+  ],
+  [
+    'a tool-targeted route',
+    () =>
+      Promise.resolve(
+        page([makeRoute({ route_name: ROUTE, target_kind: 'tool', target_name: 'relay' })]),
+      ),
+  ],
+  [
+    'a failed routes list',
+    () => Promise.reject(new ApiError('the route store is unavailable', 503)),
+  ],
+];
+
+describe.each(ROUTES_READS)('ThreadActions — the confirms’ one line on %s', (_, readRoutes) => {
+  it('shows the delete confirm’s one line, reading nothing to choose it', async () => {
+    const user = userEvent.setup();
+    const listConversationRoutes = vi.fn().mockImplementation(readRoutes);
+    renderActions(THREAD, { listConversationRoutes, deleteConversationThread: vi.fn() });
+
+    await user.click(await screen.findByRole('button', { name: `Delete thread ${THREAD}` }));
+
+    expect(within(screen.getByRole('dialog')).getByText(DELETE_LINE)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close with force' })).toBeNull();
+    expect(listConversationRoutes).not.toHaveBeenCalled();
+  });
+
+  it('shows the erase confirm’s one line, with no Close with force, reading nothing to choose it', async () => {
+    const user = userEvent.setup();
+    const listConversationRoutes = vi.fn().mockImplementation(readRoutes);
+    renderActions(PERSON_THREAD, { listConversationRoutes, deleteConversationPerson: vi.fn() });
+
+    await user.click(await screen.findByRole('button', { name: 'Erase person p-123' }));
+
+    expect(within(screen.getByRole('dialog')).getByText(ERASE_LINE)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close with force' })).toBeNull();
+    expect(listConversationRoutes).not.toHaveBeenCalled();
   });
 });

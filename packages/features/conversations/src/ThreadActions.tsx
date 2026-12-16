@@ -1,14 +1,13 @@
 /**
  * The destructive per-thread actions on the transcript surface.
  *
- * - DELETE THREAD (every thread): forget this one thread — its transcript records
- *   and the agent's checkpoint memory of it — so a later message on the same address
- *   starts fresh. Uses the route the thread is open under; the `thread_id` rides the
- *   query value the client encodes once.
+ * - DELETE THREAD (every thread): forget this one thread's transcript on every route it
+ *   spans, closing its current session on a route that targets an agent. Uses the route
+ *   the thread is open under; the `thread_id` rides the query value the client encodes once.
  * - ERASE PERSON (only a thread whose transcript names a person): the GDPR
  *   right-to-erasure action, with a WIDE blast radius — it erases the person ENTIRELY,
- *   forgetting their aggregated thread and checkpoint, their person row, and every
- *   address→person link, across EVERY route they ever wrote under. The person is the
+ *   forgetting their aggregated thread, their person row, and every address→person link,
+ *   across EVERY route they ever wrote under. The person is the
  *   transcript's served `person_id`, read off the same cached pages the transcript pane
  *   shows; a transcript that reads 404 (every record pruned) names no one, so the action
  *   is not offered there — erasure stays reachable through its API door and the CLI.

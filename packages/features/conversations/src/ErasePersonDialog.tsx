@@ -43,9 +43,12 @@ export function ErasePersonDialog({
     >
       <p style={{ margin: 0 }}>
         Erase this person entirely? This is a GDPR right-to-erasure action. It forgets the
-        person&rsquo;s aggregated conversation and the agent&rsquo;s memory of it, deletes their
-        person record, and removes every channel address linked to them &mdash; across{' '}
-        <strong>every route</strong> they have ever written under. It cannot be undone.
+        person&rsquo;s aggregated conversation, deletes their person record, and removes every
+        channel address linked to them &mdash; across every route they have ever written under.
+        Where a route targets an agent, the current session of each of the person&rsquo;s threads
+        there is closed. Other sessions and threads someone else also wrote in are not touched and
+        keep what the person wrote, and any other memory of the conversations may stay. It cannot be
+        undone.
       </p>
     </ConfirmDialog>
   );

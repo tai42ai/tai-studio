@@ -13,7 +13,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 const DELETE_LINE =
-  'Delete this thread? This forgets its transcript and the agent’s memory of the conversation, so a later message on the same address starts fresh. It cannot be undone.';
+  'Delete this thread? This forgets its transcript on every route it spans. Where a route targets an agent, the thread’s current session there is closed. Other sessions are not touched, and any other memory of the conversation may stay. It cannot be undone.';
 
 /** The plain delete's refused close, which the confirm turns into the forced close. */
 function refusedForForce(error: unknown, force: boolean | undefined): error is ApiError {

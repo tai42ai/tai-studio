@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   fullProjection,
+  makeRoute,
   makeThread,
   page,
   PageWriteEnds,
@@ -300,3 +301,56 @@ describe('ThreadList — multi-select bulk reset', () => {
     expect(deleteConversationThread).not.toHaveBeenCalled();
   });
 });
+
+/** The bulk reset confirm's one line for `count` selected threads. */
+function resetLine(count: number): string {
+  return `Reset ${String(count)} selected thread${count === 1 ? '' : 's'}? This forgets each thread’s transcript on every route it spans. Where a route targets an agent, each thread’s current session there is closed. Other sessions are not touched, and any other memory of the conversations may stay. It cannot be undone.`;
+}
+
+/** The routes list's read as the page would answer it: one route of each target kind, or a failure. */
+const ROUTES_READS: readonly (readonly [string, () => Promise<unknown>])[] = [
+  ['an agent-targeted route', () => Promise.resolve(page([makeRoute({ route_name: ROUTE })]))],
+  [
+    'a session-targeted route',
+    () =>
+      Promise.resolve(
+        page([makeRoute({ route_name: ROUTE, target_kind: 'session', target_name: 'ses-1' })]),
+      ),
+  ],
+  [
+    'a tool-targeted route',
+    () =>
+      Promise.resolve(
+        page([makeRoute({ route_name: ROUTE, target_kind: 'tool', target_name: 'relay' })]),
+      ),
+  ],
+  [
+    'a failed routes list',
+    () => Promise.reject(new ApiError('the route store is unavailable', 503)),
+  ],
+];
+
+describe.each(ROUTES_READS)(
+  'ThreadList — the bulk reset confirm’s one line on %s',
+  (_, readRoutes) => {
+    it.each([1, 2])(
+      'shows the one line for %i selected, reading nothing to choose it',
+      async (count) => {
+        const user = userEvent.setup();
+        const listConversationRoutes = vi.fn().mockImplementation(readRoutes);
+        renderList(
+          listClient({ listConversationRoutes, deleteConversationThread: vi.fn() as never }),
+        );
+
+        for (const id of ['chat/+1', 'chat/+2'].slice(0, count)) {
+          await user.click(await screen.findByRole('checkbox', { name: `Select thread ${id}` }));
+        }
+        await user.click(screen.getByRole('button', { name: `Reset selected (${String(count)})` }));
+
+        expect(within(screen.getByRole('dialog')).getByText(resetLine(count))).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Close with force' })).toBeNull();
+        expect(listConversationRoutes).not.toHaveBeenCalled();
+      },
+    );
+  },
+);
