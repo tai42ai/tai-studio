@@ -147,7 +147,7 @@ export { ApiClient }
 export const ApiProvider: Provider<ApiClient | null>;
 
 // @public
-export function appendTjq(current: string, ref: string): string;
+export function appendTjq(current: string, ref: string, callName?: string): string;
 
 // @public
 export function AppLink<T extends RouteToken>(input: AppLinkProps<T>): ReactNode;
@@ -1406,7 +1406,7 @@ export interface FormValueUpdate {
 }
 
 // @public
-export function generateTemplateCall(ref: string, rows: readonly MappingRow[]): string;
+export function generateTemplateCall(ref: string, rows: readonly MappingRow[], callName?: string): string;
 
 // @public
 export const GridIcon: IconComponent;
@@ -2516,6 +2516,12 @@ export interface ResolvedTemplateJq extends BindingTemplateJqOption {
 export function resolveMediaSrc(url: string, baseUrl: string, grammar: ServedMediaGrammar): string;
 
 // @public
+export function resolveNamedCall(callName: string, binding: StateBindingBase, catalog: readonly BindingTemplateOption[], naming: TemplateCallNaming): {
+    readonly state: string;
+    readonly ref: string;
+} | null;
+
+// @public
 export function resolveRef(schema: JsonSchema, root: JsonSchema): JsonSchema;
 
 // @public
@@ -3042,6 +3048,7 @@ export interface StateAttachRowProps {
     readonly sources?: BindingSourceSchemas;
     // (undocumented)
     readonly statesCatalog: readonly BindingStateOption[];
+    readonly templateCallName?: (target: TemplateJqTarget) => string;
     readonly templates?: TemplatedTextCatalog;
     // (undocumented)
     readonly templatesCatalog: readonly BindingTemplateOption[];
@@ -3066,6 +3073,7 @@ export interface StateBindingEditorBaseProps {
     readonly outcomeOnlyOnTurn: boolean;
     readonly sources?: BindingSourceSchemas;
     readonly statesCatalog: readonly BindingStateOption[];
+    readonly templateCallName?: TemplateCallNaming;
     readonly templatedTextTemplates?: TemplatedTextCatalog;
     readonly templatesCatalog: readonly BindingTemplateOption[];
 }
@@ -3444,6 +3452,9 @@ export interface TDProps extends TdHTMLAttributes<HTMLTableCellElement>, Numeric
     readonly ref?: Ref<HTMLTableCellElement>;
 }
 
+// @public
+export type TemplateCallNaming = (target: TemplateJqTarget, binding: StateBindingBase) => string;
+
 export { TemplatedText }
 
 // @public
@@ -3528,11 +3539,19 @@ export interface TemplatedTextTemplateOption {
 
 // @public
 export interface TemplateJqSuggestion {
+    readonly callName?: string;
     // (undocumented)
     readonly description?: string;
     // (undocumented)
     readonly purpose: 'input' | 'update';
     readonly ref: string;
+}
+
+// @public
+export interface TemplateJqTarget {
+    readonly name: string;
+    readonly state: string;
+    readonly template: string;
 }
 
 // @public

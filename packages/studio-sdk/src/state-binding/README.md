@@ -13,6 +13,16 @@ list. On a door that offers none the value is a `StateBindingBase`: its attaches
 (`StateAttachBase`) carry no `input_injections` key and the card has no Inputs list; the
 attached templates' `input` jq stay offered as `tjq_…` inserts in the card's jq fields.
 
+## Template call names
+
+A `tjq_…` insert is named, by default, as the platform's tool door names it: `tjq_<name>`,
+or `tjq_<enc(template)>__<name>` when two templates of the attach declare the name, where
+`enc` spells each `-` of the template name as `_`. A host whose runtime names template jq
+calls otherwise passes `templateCallName`, a `TemplateCallNaming` that maps the attached
+state, the template, the jq name and the whole binding to the call name; every insert then
+carries that name, and `resolveNamedCall` reads such a name back to its attached state and
+ref. A call name is made of `a-z`, `0-9` and `_`; a name outside that alphabet is refused.
+
 ## The canonical jq contracts
 
 - **template `input` jq** — input is the record (`.`), declared params bound as
@@ -50,7 +60,7 @@ row kind whose literal is already canonical JSON. A shape it does not recognise 
 `null`, and the editor opens the raw-jq escape hatch instead.
 
 A template update that must ride inside ONE jq field is written as the call
-`tjq_<name>(<adapter object>)` (`generateTemplateCall` / `parseTemplateCall`); a field
+`tjq_<callName>(<adapter object>)` (`generateTemplateCall` / `parseTemplateCall`); a field
 whose expression is exactly that call reopens as the mapping form, anything else as raw
 jq.
 

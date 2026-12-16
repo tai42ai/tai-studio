@@ -15,7 +15,7 @@ import { Select } from '../components/select';
 import { templatedTextSummary } from '../components/templated-text-field';
 import type { StateAttachBase } from './binding-value';
 import type { TemplateJqSuggestion } from './BindingJqField';
-import { resolveTemplateJq } from './catalog';
+import { resolveTemplateJq, type TemplateJqTarget } from './catalog';
 import { InjectionList } from './InputInjectionRow';
 import { SubjectScopeFields } from './SubjectScopeFields';
 import type {
@@ -90,6 +90,11 @@ export interface StateAttachRowProps {
    * resumes it.
    */
   readonly outcomeOnlyOnTurn: boolean;
+  /**
+   * The call name the host gives each attached `input` jq's `tjq_…` insert; absent, an
+   * insert is named by the platform naming of its ref.
+   */
+  readonly templateCallName?: (target: TemplateJqTarget) => string;
 }
 
 export function StateAttachRow({
@@ -103,6 +108,7 @@ export function StateAttachRow({
   inherited,
   templates,
   outcomeOnlyOnTurn,
+  templateCallName,
 }: StateAttachRowProps): ReactNode {
   const stateOption = statesCatalog.find((option) => option.name === attach.state);
   // A bound state or template absent on the server cannot resolve its pickers: show
@@ -130,8 +136,17 @@ export function StateAttachRow({
         ref: entry.ref,
         purpose: entry.purpose,
         description: entry.description,
+        ...(templateCallName === undefined
+          ? {}
+          : {
+              callName: templateCallName({
+                state: attach.state,
+                template: entry.template,
+                name: entry.name,
+              }),
+            }),
       })),
-    [inputJq],
+    [inputJq, templateCallName, attach.state],
   );
 
   const toggleTemplate = (name: string, checked: boolean): void => {

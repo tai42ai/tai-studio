@@ -53,7 +53,7 @@ export interface AdapterMappingProps {
   readonly onChange: (adapterJq: string | null) => void;
   /** The output / input field paths a picker offers. */
   readonly sources?: BindingSourceSchemas;
-  /** Template jq offered as `tjq_<name>({…})` inserts in the jq escape hatch. */
+  /** Template jq offered as `tjq_<callName>({…})` inserts in the jq escape hatch. */
   readonly suggestions?: readonly TemplateJqSuggestion[];
 }
 
