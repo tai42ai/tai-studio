@@ -194,6 +194,11 @@
  *                  identity hint and the empty-list note.
  *   - conversation-route-session-target — the CREATE dialog's Target group on a Session
  *                  target, one open session picked from a stubbed session list (forced).
+ *   - conversation-route-reply-legend — the CREATE dialog's Reply expression on a tool target
+ *                  in the visual jq editor, its Legend open: what `.` and `$turn` hold.
+ *   - conversation-config-refresh-failed — the per-target config CREATE dialog on a tool
+ *                  target after a failed re-read of the tool descriptions and the states
+ *                  catalog (forced 503s): the dialog's failed-refresh line with its Retry.
  *   - members-limits — a member's "Limits…" dialog over a stubbed person read: each
  *                  setting's default as its placeholder (forced).
  *   - members-team-things — a member's "Team things…" dialog over a stubbed view: one
@@ -1010,6 +1015,27 @@ async function stubGet(page, pathname, data) {
   );
 }
 
+/**
+ * Answer every later `GET` on `pathnames` with a 503 carrying `message`, then re-read every
+ * stale read on the page as its return to the foreground does: a read already on screen
+ * keeps its data and its re-read fails.
+ */
+async function failRereads(page, pathnames, message) {
+  await page.route(
+    (url) => pathnames.includes(url.pathname),
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({ status: 503, json: { error: message } });
+    },
+  );
+  await page.evaluate(() => {
+    globalThis.dispatchEvent(new globalThis.Event('visibilitychange'));
+  });
+}
+
 /** Leave every `POST` on `pathname` unanswered until the page closes, so the write it
  * carries stays in flight for the capture; other methods fall through to the live skeleton. */
 async function holdPostForPageLife(page, pathname) {
@@ -1052,6 +1078,7 @@ const DOCS_SESSION = {
   idle_shutdown_seconds: 900,
   keep_running: false,
   sandbox_session_id: null,
+  started_builds: [],
   forked_from: null,
   origin: null,
 };
@@ -1845,6 +1872,60 @@ const AUTHED_PAGES = [
       await page.mouse.move(0, 0);
     },
     frame: (page) => routeDialogField(page, 'Target', { group: true }),
+  },
+  {
+    // The route CREATE dialog's Reply expression on a tool target, opened in the visual jq
+    // editor with its Legend shown: the Data rows naming what `.` and `$turn` hold for a
+    // tool, an agent and a session target. Nothing is submitted.
+    name: 'conversation-route-reply-legend',
+    path: '/conversations',
+    wait: 'button:has-text("Create route")',
+    action: async (page) => {
+      const dialog = await openRouteDialog(page, 'Tool');
+      await pickRouteOption(page, dialog, 'Tool', 'studio_demo_echo');
+      await dialog
+        .getByRole('button', { name: 'Open the visual editor for Reply expression' })
+        .click();
+      await page.getByRole('button', { name: 'Legend', exact: true }).click();
+      await page
+        .getByRole('dialog', { name: 'Legend' })
+        .getByText('Data', { exact: true })
+        .waitFor({ state: 'visible', timeout: 8000 });
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => page.getByRole('dialog', { name: 'Legend' }),
+  },
+  {
+    // The per-target config CREATE dialog on a tool target once a re-read of the tool
+    // descriptions and of the states catalog failed: the dialog keeps the target and the
+    // binding it drew, and its line above the content says the failed re-read with a Retry.
+    // The re-reads are answered 503 (forced); nothing is submitted.
+    name: 'conversation-config-refresh-failed',
+    path: '/conversations',
+    wait: 'button:has-text("Create route")',
+    action: async (page) => {
+      await page.getByRole('tab', { name: 'Per-target configs' }).click();
+      const read = (pathname) =>
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === pathname &&
+            response.request().method() === 'GET' &&
+            response.ok(),
+          { timeout: WAIT_TIMEOUT },
+        );
+      const opened = Promise.all([read('/api/tools/tags'), read('/api/states')]);
+      await page.getByRole('button', { name: 'Create config' }).click();
+      const dialog = page.getByRole('dialog');
+      await pickRouteOption(page, dialog, 'Target kind', 'Tool');
+      await pickRouteOption(page, dialog, 'Tool', 'studio_demo_echo');
+      await opened;
+      await failRereads(page, ['/api/tools/tags', '/api/states'], 'The service is restarting.');
+      await dialog
+        .getByText('Could not refresh', { exact: false })
+        .waitFor({ state: 'visible', timeout: 8000 });
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => page.getByRole('dialog'),
   },
   {
     // A member's "Limits…" dialog: each setting with its deployment default as its

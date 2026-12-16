@@ -32,7 +32,7 @@ import {
 } from '@playwright/test';
 
 import { needs, test } from '../needs';
-import { BASE_URL } from '../playwright.config';
+import { BASE_URL, STUDIO_USER_ID } from '../playwright.config';
 import { API_KEY, gone, ok, seedCredential } from './helpers';
 
 needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable');
@@ -188,10 +188,12 @@ async function serveAgentList(page: Page): Promise<void> {
             items: [
               {
                 name: TARGETS.agent.name,
-                description: 'A general assistant.',
-                tool_name: `run_${TARGETS.agent.name}`,
-                input_schema: {},
-                spec_runnable: false,
+                kind: 'echo',
+                version: 1,
+                owner: STUDIO_USER_ID,
+                visibility: 'private',
+                shared_with: null,
+                enabled: true,
               },
             ],
             total: 1,

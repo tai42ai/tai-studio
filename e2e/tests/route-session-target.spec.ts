@@ -45,6 +45,7 @@ function session(overrides: Record<string, unknown> = {}): Record<string, unknow
     owner: OWNER,
     removal_at: null,
     sandbox_session_id: null,
+    started_builds: [],
     state: 'idle',
     ...overrides,
   };
