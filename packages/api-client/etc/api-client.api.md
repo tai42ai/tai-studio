@@ -2983,6 +2983,7 @@ const conversationFailedMessages: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
             status: z.ZodEnum<{
@@ -2996,8 +2997,8 @@ const conversationFailedMessages: z.ZodObject<{
         inbound_text: z.ZodString;
         memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
-                assistant: "assistant";
                 user: "user";
+                assistant: "assistant";
             }>>>;
             target_kind: z.ZodEnum<{
                 agent: "agent";
@@ -3322,6 +3323,7 @@ const conversationMessage: z.ZodObject<{
         name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         message_id: z.ZodString;
         status: z.ZodEnum<{
@@ -3335,8 +3337,8 @@ const conversationMessage: z.ZodObject<{
     inbound_text: z.ZodString;
     memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
-            assistant: "assistant";
             user: "user";
+            assistant: "assistant";
         }>>>;
         target_kind: z.ZodEnum<{
             agent: "agent";
@@ -3659,6 +3661,7 @@ const conversationMessageSearchPage: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
             status: z.ZodEnum<{
@@ -3672,8 +3675,8 @@ const conversationMessageSearchPage: z.ZodObject<{
         inbound_text: z.ZodString;
         memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
-                assistant: "assistant";
                 user: "user";
+                assistant: "assistant";
             }>>>;
             target_kind: z.ZodEnum<{
                 agent: "agent";
@@ -5012,6 +5015,7 @@ const conversationTranscriptPage: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
             status: z.ZodEnum<{
@@ -5025,8 +5029,8 @@ const conversationTranscriptPage: z.ZodObject<{
         inbound_text: z.ZodString;
         memory_appended: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             lines: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodEnum<{
-                assistant: "assistant";
                 user: "user";
+                assistant: "assistant";
             }>>>;
             target_kind: z.ZodEnum<{
                 agent: "agent";
@@ -7367,6 +7371,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
                 status: "found" | "not_found" | "sensitive" | "no_text";
@@ -7374,7 +7379,7 @@ export function createApiClient(config: ApiConfig): {
             } | null;
             inbound_text: string;
             memory_appended: {
-                lines: Record<string, ("assistant" | "user")[]>;
+                lines: Record<string, ("user" | "assistant")[]>;
                 target_kind: "agent" | "tool" | "session";
                 target_name: string;
             } | null;
@@ -7614,6 +7619,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
                 status: "found" | "not_found" | "sensitive" | "no_text";
@@ -7621,7 +7627,7 @@ export function createApiClient(config: ApiConfig): {
             } | null;
             inbound_text: string;
             memory_appended: {
-                lines: Record<string, ("assistant" | "user")[]>;
+                lines: Record<string, ("user" | "assistant")[]>;
                 target_kind: "agent" | "tool" | "session";
                 target_name: string;
             } | null;
@@ -8050,6 +8056,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
                 status: "found" | "not_found" | "sensitive" | "no_text";
@@ -8057,7 +8064,7 @@ export function createApiClient(config: ApiConfig): {
             } | null;
             inbound_text: string;
             memory_appended: {
-                lines: Record<string, ("assistant" | "user")[]>;
+                lines: Record<string, ("user" | "assistant")[]>;
                 target_kind: "agent" | "tool" | "session";
                 target_name: string;
             } | null;
@@ -17262,12 +17269,12 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing";
+                            readonly blurb: "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}";
                             readonly label: "reply expression";
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -17276,6 +17283,15 @@ export const servedDocumentsJson: {
                                         readonly kind: "message";
                                         readonly source: "chat-line";
                                     };
+                                    readonly lines: readonly [{
+                                        readonly attachments: readonly [];
+                                        readonly content: "show the status";
+                                        readonly role: "user";
+                                    }, {
+                                        readonly attachments: readonly [];
+                                        readonly content: "This line is not available right now.";
+                                        readonly role: "assistant";
+                                    }];
                                     readonly reply_window: {
                                         readonly closes_at: "2026-01-02T09:30:00Z";
                                         readonly state: "open";
@@ -17419,7 +17435,7 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs";
+                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target";
                             readonly keys: readonly [{
                                 readonly gloss: "the inbound message text";
                                 readonly name: "message";
@@ -17469,7 +17485,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -17477,7 +17493,7 @@ export const servedDocumentsJson: {
                             }];
                             readonly label: "start expression";
                             readonly language: "jq";
-                            readonly returns: "the JSON object dispatched as the started run's kwargs; null starts nothing";
+                            readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
                                 readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
                                 readonly name: "parked";
@@ -17663,12 +17679,12 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing";
+                            readonly blurb: "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}";
                             readonly label: "reply expression";
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -17677,6 +17693,15 @@ export const servedDocumentsJson: {
                                         readonly kind: "message";
                                         readonly source: "chat-line";
                                     };
+                                    readonly lines: readonly [{
+                                        readonly attachments: readonly [];
+                                        readonly content: "show the status";
+                                        readonly role: "user";
+                                    }, {
+                                        readonly attachments: readonly [];
+                                        readonly content: "This line is not available right now.";
+                                        readonly role: "assistant";
+                                    }];
                                     readonly reply_window: {
                                         readonly closes_at: "2026-01-02T09:30:00Z";
                                         readonly state: "open";
@@ -17820,7 +17845,7 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs";
+                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target";
                             readonly keys: readonly [{
                                 readonly gloss: "the inbound message text";
                                 readonly name: "message";
@@ -17870,7 +17895,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -17878,7 +17903,7 @@ export const servedDocumentsJson: {
                             }];
                             readonly label: "start expression";
                             readonly language: "jq";
-                            readonly returns: "the JSON object dispatched as the started run's kwargs; null starts nothing";
+                            readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
                                 readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
                                 readonly name: "parked";
@@ -18314,12 +18339,12 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing";
+                            readonly blurb: "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}";
                             readonly label: "reply expression";
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -18328,6 +18353,15 @@ export const servedDocumentsJson: {
                                         readonly kind: "message";
                                         readonly source: "chat-line";
                                     };
+                                    readonly lines: readonly [{
+                                        readonly attachments: readonly [];
+                                        readonly content: "show the status";
+                                        readonly role: "user";
+                                    }, {
+                                        readonly attachments: readonly [];
+                                        readonly content: "This line is not available right now.";
+                                        readonly role: "assistant";
+                                    }];
                                     readonly reply_window: {
                                         readonly closes_at: "2026-01-02T09:30:00Z";
                                         readonly state: "open";
@@ -18443,7 +18477,7 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs";
+                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target";
                             readonly keys: readonly [{
                                 readonly gloss: "the inbound message text";
                                 readonly name: "message";
@@ -18493,7 +18527,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -18501,7 +18535,7 @@ export const servedDocumentsJson: {
                             }];
                             readonly label: "start expression";
                             readonly language: "jq";
-                            readonly returns: "the JSON object dispatched as the started run's kwargs; null starts nothing";
+                            readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
                                 readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
                                 readonly name: "parked";
@@ -18646,12 +18680,12 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing";
+                            readonly blurb: "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}";
                             readonly label: "reply expression";
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
                                     readonly id: "m-1";
@@ -18660,6 +18694,15 @@ export const servedDocumentsJson: {
                                         readonly kind: "message";
                                         readonly source: "chat-line";
                                     };
+                                    readonly lines: readonly [{
+                                        readonly attachments: readonly [];
+                                        readonly content: "show the status";
+                                        readonly role: "user";
+                                    }, {
+                                        readonly attachments: readonly [];
+                                        readonly content: "This line is not available right now.";
+                                        readonly role: "assistant";
+                                    }];
                                     readonly reply_window: {
                                         readonly closes_at: "2026-01-02T09:30:00Z";
                                         readonly state: "open";
@@ -18775,7 +18818,7 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs";
+                            readonly blurb: "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target";
                             readonly keys: readonly [{
                                 readonly gloss: "the inbound message text";
                                 readonly name: "message";
@@ -18825,7 +18868,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -18833,7 +18876,7 @@ export const servedDocumentsJson: {
                             }];
                             readonly label: "start expression";
                             readonly language: "jq";
-                            readonly returns: "the JSON object dispatched as the started run's kwargs; null starts nothing";
+                            readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
                                 readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
                                 readonly name: "parked";

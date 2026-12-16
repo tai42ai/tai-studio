@@ -657,13 +657,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -672,6 +672,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -851,7 +863,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -918,7 +930,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -928,7 +940,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
@@ -1169,13 +1181,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -1184,6 +1196,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -1363,7 +1387,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -1430,7 +1454,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -1440,7 +1464,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
@@ -1995,13 +2019,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -2010,6 +2034,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -2154,7 +2190,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -2221,7 +2257,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -2231,7 +2267,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
@@ -2421,13 +2457,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -2436,6 +2472,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -2580,7 +2628,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -2647,7 +2695,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -2657,7 +2705,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
