@@ -136,7 +136,8 @@ function hookRecord(overrides: Record<string, unknown> = {}): Record<string, unk
   return {
     name: 'notify-on-event',
     topic: 'events.created',
-    tool: 'slack.post_message',
+    target_kind: 'tool',
+    target_name: 'slack.post_message',
     owner: 'alice',
     runs_as: 'svc-events',
     runs_as_fingerprint: 'fp-events',

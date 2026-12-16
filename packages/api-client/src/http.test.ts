@@ -277,7 +277,8 @@ describe('createApiClient', () => {
             {
               name: 'h',
               topic: 't',
-              tool: 'notify',
+              target_kind: 'tool',
+              target_name: 'notify',
               owner: 'alice',
               runs_as: 'svc-notify',
               runs_as_fingerprint: 'fp-notify',
@@ -326,7 +327,8 @@ describe('createApiClient', () => {
     const out = await client.registerHook({
       name: 'h',
       topic: 't',
-      tool: 'notify',
+      target_kind: 'tool',
+      target_name: 'notify',
       runs_as: 'svc-notify',
       tool_kwargs: { to: '#ops' },
       subject: null,
@@ -337,7 +339,8 @@ describe('createApiClient', () => {
     expect(out).toEqual({ registered: true, name: 'h' });
     expect(capturedBody).toMatchObject({
       name: 'h',
-      tool: 'notify',
+      target_kind: 'tool',
+      target_name: 'notify',
       runs_as: 'svc-notify',
     });
   });

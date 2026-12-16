@@ -1159,7 +1159,10 @@ export type ServedStateView = z.infer<typeof servedStateView>;
 export const sessionClose = z.object({ "force": z.boolean().default(false) }).strict();
 export type SessionClose = z.infer<typeof sessionClose>;
 
-export const sessionOrigin = z.object({ "address": z.string(), "route": z.string() }).strict();
+export const sessionOriginRecord = z.object({ "kind": z.enum(["route","schedule","hook"]), "name": z.string() }).strict();
+export type SessionOriginRecord = z.infer<typeof sessionOriginRecord>;
+
+export const sessionOrigin = z.object({ "key": z.string(), "record": sessionOriginRecord }).strict();
 export type SessionOrigin = z.infer<typeof sessionOrigin>;
 
 export const sessionUsage = z.object({ "cost_usd": z.number().nullable(), "input_tokens": z.number().int().nullable(), "output_tokens": z.number().int().nullable(), "turns": z.number().int() });

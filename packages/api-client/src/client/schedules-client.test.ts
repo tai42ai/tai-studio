@@ -46,7 +46,8 @@ function harness(responder: () => Response) {
 describe('schedules client transport', () => {
   const row = {
     name: 'nightly',
-    tool: 'backup',
+    target_kind: 'tool',
+    target_name: 'backup',
     cadence: { kind: 'interval', every: 60, relative: false },
     paused: false,
     enabled: true,
@@ -88,7 +89,8 @@ describe('schedules client transport', () => {
       jsonResponse({ data: { name: 'nightly', created: true } }),
     );
     const out = await client.addSchedule({
-      tool_name: 'backup',
+      target_kind: 'tool',
+      target_name: 'backup',
       tool_kwargs: { sections: ['presets'] },
       cadence: { kind: 'crontab', minute: '0', hour: '0' },
       schedule_name: 'nightly',
@@ -96,7 +98,8 @@ describe('schedules client transport', () => {
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/schedules');
     expect(captured[0]?.body).toEqual({
-      tool_name: 'backup',
+      target_kind: 'tool',
+      target_name: 'backup',
       tool_kwargs: { sections: ['presets'] },
       cadence: { kind: 'crontab', minute: '0', hour: '0' },
       schedule_name: 'nightly',
@@ -119,7 +122,7 @@ describe('schedules client transport', () => {
       jsonResponse({ error: 'scheduling is not supported', code: 'scheduling-not-supported' }, 501),
     );
     const err = await client
-      .addSchedule({ tool_name: 'x', tool_kwargs: {} })
+      .addSchedule({ target_kind: 'tool', target_name: 'x', tool_kwargs: {} })
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(501);

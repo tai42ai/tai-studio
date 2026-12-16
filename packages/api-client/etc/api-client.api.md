@@ -293,10 +293,10 @@ export type AnswerFormat = z.infer<typeof answerFormat>;
 
 // @public (undocumented)
 const answerFormat: z.ZodEnum<{
+    text: "text";
     free: "free";
     confirm: "confirm";
     form: "form";
-    text: "text";
     select: "select";
     external: "external";
 }>;
@@ -5726,7 +5726,8 @@ export function createApiClient(config: ApiConfig): {
         owner: string;
         paused: boolean;
         shared_with: string[] | "*" | null;
-        tool: string;
+        target_kind: "agent" | "tool" | "session";
+        target_name: string;
         transferred_at: string | null;
         transferred_by: string | null;
         visibility: "private" | "shared";
@@ -6246,6 +6247,10 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
+            input: {
+                attachments: string[];
+                text: string | null;
+            } | null;
             name: string;
             owner: string;
             resume_expr: {
@@ -6320,7 +6325,8 @@ export function createApiClient(config: ApiConfig): {
                 target_kind: "agent" | "tool" | "session";
                 target_name: string;
             } | null;
-            tool: string;
+            target_kind: "agent" | "tool" | "session";
+            target_name: string;
             tool_kwargs: Record<string, unknown>;
             topic: string;
             transferred_at: string | null;
@@ -6399,8 +6405,11 @@ export function createApiClient(config: ApiConfig): {
             open_work: Record<string, number>;
             opened_at: string;
             origin: {
-                address: string;
-                route: string;
+                key: string;
+                record: {
+                    kind: "route" | "hook" | "schedule";
+                    name: string;
+                };
             } | null;
             owner: string;
             removal_at: string | null;
@@ -8121,7 +8130,7 @@ export function createApiClient(config: ApiConfig): {
         total: number;
         truncated: boolean;
         items: {
-            answer_format: "free" | "confirm" | "form" | "text" | "select" | "external";
+            answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
             audience: string | null;
             channel: string | null;
             created_at: string;
@@ -11635,6 +11644,10 @@ const hookList: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            attachments: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        }, z.core.$strict>>>;
         name: z.ZodString;
         owner: z.ZodString;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -11716,7 +11729,12 @@ const hookList: z.ZodObject<{
             }>;
             target_name: z.ZodString;
         }, z.core.$strict>>>;
-        tool: z.ZodString;
+        target_kind: z.ZodEnum<{
+            agent: "agent";
+            tool: "tool";
+            session: "session";
+        }>;
+        target_name: z.ZodString;
         tool_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         topic: z.ZodString;
         transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -11760,6 +11778,10 @@ const hookParams: z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, z.core.$strict>>>;
+    input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        attachments: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     name: z.ZodString;
     owner: z.ZodString;
@@ -11842,7 +11864,12 @@ const hookParams: z.ZodObject<{
         }>;
         target_name: z.ZodString;
     }, z.core.$strict>>>;
-    tool: z.ZodString;
+    target_kind: z.ZodEnum<{
+        agent: "agent";
+        tool: "tool";
+        session: "session";
+    }>;
+    target_name: z.ZodString;
     tool_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     topic: z.ZodString;
     transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -11872,6 +11899,10 @@ const hookRegister: z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, z.core.$strict>>>;
+    input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        attachments: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     name: z.ZodString;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -11951,7 +11982,12 @@ const hookRegister: z.ZodObject<{
         }>;
         target_name: z.ZodString;
     }, z.core.$strict>>>;
-    tool: z.ZodString;
+    target_kind: z.ZodEnum<{
+        agent: "agent";
+        tool: "tool";
+        session: "session";
+    }>;
+    target_name: z.ZodString;
     tool_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     topic: z.ZodString;
 }, z.core.$strict>;
@@ -11996,10 +12032,10 @@ export type Interaction = z.infer<typeof interaction>;
 // @public (undocumented)
 const interaction: z.ZodObject<{
     answer_format: z.ZodEnum<{
+        text: "text";
         free: "free";
         confirm: "confirm";
         form: "form";
-        text: "text";
         select: "select";
         external: "external";
     }>;
@@ -12094,10 +12130,10 @@ const interactionsPage: z.ZodObject<{
     truncated: z.ZodBoolean;
     items: z.ZodArray<z.ZodObject<{
         answer_format: z.ZodEnum<{
+            text: "text";
             free: "free";
             confirm: "confirm";
             form: "form";
-            text: "text";
             select: "select";
             external: "external";
         }>;
@@ -16047,6 +16083,10 @@ const scheduleCreate: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        attachments: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -16121,8 +16161,13 @@ const scheduleCreate: z.ZodObject<{
         }>;
         target_name: z.ZodString;
     }, z.core.$strict>>>;
+    target_kind: z.ZodEnum<{
+        agent: "agent";
+        tool: "tool";
+        session: "session";
+    }>;
+    target_name: z.ZodString;
     tool_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-    tool_name: z.ZodString;
 }, z.core.$strict>;
 
 // @public (undocumented)
@@ -16150,7 +16195,12 @@ const scheduleList: z.ZodArray<z.ZodObject<{
     owner: z.ZodString;
     paused: z.ZodBoolean;
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
-    tool: z.ZodString;
+    target_kind: z.ZodEnum<{
+        agent: "agent";
+        tool: "tool";
+        session: "session";
+    }>;
+    target_name: z.ZodString;
     transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     transferred_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     visibility: z.ZodEnum<{
@@ -16187,7 +16237,12 @@ const scheduleListRow: z.ZodObject<{
     owner: z.ZodString;
     paused: z.ZodBoolean;
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
-    tool: z.ZodString;
+    target_kind: z.ZodEnum<{
+        agent: "agent";
+        tool: "tool";
+        session: "session";
+    }>;
+    target_name: z.ZodString;
     transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     transferred_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     visibility: z.ZodEnum<{
@@ -16228,7 +16283,12 @@ const scheduleRecord: z.ZodObject<{
         }>;
     }, z.core.$strict>;
     paused: z.ZodBoolean;
-    tool: z.ZodString;
+    target_kind: z.ZodEnum<{
+        agent: "agent";
+        tool: "tool";
+        session: "session";
+    }>;
+    target_name: z.ZodString;
 }, z.core.$strict>;
 
 declare namespace schemas {
@@ -19285,6 +19345,32 @@ export const servedDocumentsJson: {
                 readonly title: "HookSubject";
                 readonly type: "object";
             };
+            readonly SessionInput: {
+                readonly additionalProperties: false;
+                readonly description: "One input: its text and its attachments; the input seam refuses one that carries neither.";
+                readonly properties: {
+                    readonly attachments: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly minLength: 1;
+                            readonly type: "string";
+                        };
+                        readonly title: "Attachments";
+                        readonly type: "array";
+                    };
+                    readonly text: {
+                        readonly anyOf: readonly [{
+                            readonly type: "string";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
+                        readonly title: "Text";
+                    };
+                };
+                readonly title: "SessionInput";
+                readonly type: "object";
+            };
             readonly StateAttach: {
                 readonly additionalProperties: false;
                 readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
@@ -19649,6 +19735,14 @@ export const servedDocumentsJson: {
                     }];
                 };
             };
+            readonly input: {
+                readonly anyOf: readonly [{
+                    readonly $ref: "#/$defs/SessionInput";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+            };
             readonly name: {
                 readonly minLength: 1;
                 readonly title: "Name";
@@ -19768,9 +19862,14 @@ export const servedDocumentsJson: {
                 }];
                 readonly default: null;
             };
-            readonly tool: {
+            readonly target_kind: {
+                readonly enum: readonly ["agent", "tool", "session"];
+                readonly title: "Target Kind";
+                readonly type: "string";
+            };
+            readonly target_name: {
                 readonly minLength: 1;
-                readonly title: "Tool";
+                readonly title: "Target Name";
                 readonly type: "string";
             };
             readonly tool_kwargs: {
@@ -19811,7 +19910,7 @@ export const servedDocumentsJson: {
                 readonly type: "string";
             };
         };
-        readonly required: readonly ["owner", "name", "topic", "tool"];
+        readonly required: readonly ["owner", "name", "topic", "target_kind", "target_name"];
         readonly title: "HookParams";
         readonly type: "object";
     };
@@ -19848,6 +19947,32 @@ export const servedDocumentsJson: {
                 };
                 readonly required: readonly ["target_kind", "target_name", "kind", "key_expr"];
                 readonly title: "HookSubject";
+                readonly type: "object";
+            };
+            readonly SessionInput: {
+                readonly additionalProperties: false;
+                readonly description: "One input: its text and its attachments; the input seam refuses one that carries neither.";
+                readonly properties: {
+                    readonly attachments: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly minLength: 1;
+                            readonly type: "string";
+                        };
+                        readonly title: "Attachments";
+                        readonly type: "array";
+                    };
+                    readonly text: {
+                        readonly anyOf: readonly [{
+                            readonly type: "string";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
+                        readonly title: "Text";
+                    };
+                };
+                readonly title: "SessionInput";
                 readonly type: "object";
             };
             readonly StateAttach: {
@@ -20139,7 +20264,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "The client-facing register-a-hook request body: the fields a caller supplies.\n\nA hook is a parkable-driving door: it carries the four :class:`ParkableDoorMixin`\njqs (``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr``\nact on the run's parked interactions; ``extras_expr`` builds the started run's extras),\neach evaluated over the event payload with the run's parked interactions bound as\n``$parked``.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.";
+        readonly description: "The client-facing register-a-hook request body: the fields a caller supplies.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs`` and the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the\nrun's parked interactions; ``extras_expr`` builds the started run's extras), each evaluated\nover the event payload with the run's parked interactions bound as ``$parked``. A ``session``\nor ``agent`` target takes ``input``, the input each fire delivers where no program builds\none, optional, and ``start_expr`` alone.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.";
         readonly properties: {
             readonly cancel_expr: {
                 readonly anyOf: readonly [{
@@ -20208,6 +20333,14 @@ export const servedDocumentsJson: {
                         }];
                     }];
                 };
+            };
+            readonly input: {
+                readonly anyOf: readonly [{
+                    readonly $ref: "#/$defs/SessionInput";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
             };
             readonly name: {
                 readonly minLength: 1;
@@ -20295,9 +20428,14 @@ export const servedDocumentsJson: {
                 }];
                 readonly default: null;
             };
-            readonly tool: {
+            readonly target_kind: {
+                readonly enum: readonly ["agent", "tool", "session"];
+                readonly title: "Target Kind";
+                readonly type: "string";
+            };
+            readonly target_name: {
                 readonly minLength: 1;
-                readonly title: "Tool";
+                readonly title: "Target Name";
                 readonly type: "string";
             };
             readonly tool_kwargs: {
@@ -20312,7 +20450,7 @@ export const servedDocumentsJson: {
                 readonly type: "string";
             };
         };
-        readonly required: readonly ["name", "topic", "tool"];
+        readonly required: readonly ["name", "topic", "target_kind", "target_name"];
         readonly title: "HookRegister";
         readonly type: "object";
     };
@@ -21431,6 +21569,32 @@ export const servedDocumentsJson: {
                 readonly title: "IntervalCadence";
                 readonly type: "object";
             };
+            readonly SessionInput: {
+                readonly additionalProperties: false;
+                readonly description: "One input: its text and its attachments; the input seam refuses one that carries neither.";
+                readonly properties: {
+                    readonly attachments: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly minLength: 1;
+                            readonly type: "string";
+                        };
+                        readonly title: "Attachments";
+                        readonly type: "array";
+                    };
+                    readonly text: {
+                        readonly anyOf: readonly [{
+                            readonly type: "string";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
+                        readonly title: "Text";
+                    };
+                };
+                readonly title: "SessionInput";
+                readonly type: "object";
+            };
             readonly StateAttach: {
                 readonly additionalProperties: false;
                 readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
@@ -21747,7 +21911,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "Create a schedule that runs ``tool_name`` on ``cadence``, or once now when no cadence is given.\n\n``tool_kwargs`` are the arguments each fire passes to the tool, the tool's alone and forwarded\nuntouched — a tool whose OWN argument is named ``subject`` carries it here like any argument.\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the tool, its arguments and the cadence.\n\nA schedule is a parkable-driving door: it carries the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the run's\nparked interactions; ``extras_expr`` builds the started run's extras), each evaluated over the\nfired tool's arguments with the run's parked interactions bound as ``$parked``.";
+        readonly description: "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — and the four :class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's\nkwargs; ``cancel_expr`` / ``resume_expr`` act on the run's parked interactions; ``extras_expr``\nbuilds the started run's extras), each evaluated over the fired tool's arguments with the run's\nparked interactions bound as ``$parked``. A ``session`` or ``agent`` target takes ``input``, the\ninput each fire delivers, required, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments and the cadence.";
         readonly properties: {
             readonly cadence: {
                 readonly anyOf: readonly [{
@@ -21767,7 +21931,7 @@ export const servedDocumentsJson: {
                     readonly type: "null";
                 }];
                 readonly default: null;
-                readonly description: "The cadence; none runs the tool once now.";
+                readonly description: "The cadence; none fires the target once now.";
                 readonly title: "Cadence";
             };
             readonly cancel_expr: {
@@ -21823,6 +21987,15 @@ export const servedDocumentsJson: {
                         }];
                     }];
                 };
+            };
+            readonly input: {
+                readonly anyOf: readonly [{
+                    readonly $ref: "#/$defs/SessionInput";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly description: "The input each fire delivers to a session or agent.";
             };
             readonly resume_expr: {
                 readonly anyOf: readonly [{
@@ -21915,20 +22088,25 @@ export const servedDocumentsJson: {
                 }];
                 readonly default: null;
             };
+            readonly target_kind: {
+                readonly enum: readonly ["agent", "tool", "session"];
+                readonly title: "Target Kind";
+                readonly type: "string";
+            };
+            readonly target_name: {
+                readonly description: "The base tool, the session's id or the agent template's name.";
+                readonly minLength: 1;
+                readonly title: "Target Name";
+                readonly type: "string";
+            };
             readonly tool_kwargs: {
                 readonly additionalProperties: true;
                 readonly default: {};
                 readonly title: "Tool Kwargs";
                 readonly type: "object";
             };
-            readonly tool_name: {
-                readonly description: "The base tool to run.";
-                readonly minLength: 1;
-                readonly title: "Tool Name";
-                readonly type: "string";
-            };
         };
-        readonly required: readonly ["tool_name"];
+        readonly required: readonly ["target_kind", "target_name"];
         readonly title: "ScheduleCreate";
         readonly type: "object";
     };
@@ -22098,8 +22276,13 @@ export const servedDocumentsJson: {
                 }];
                 readonly title: "Shared With";
             };
-            readonly tool: {
-                readonly title: "Tool";
+            readonly target_kind: {
+                readonly enum: readonly ["agent", "tool", "session"];
+                readonly title: "Target Kind";
+                readonly type: "string";
+            };
+            readonly target_name: {
+                readonly title: "Target Name";
                 readonly type: "string";
             };
             readonly transferred_at: {
@@ -22128,7 +22311,7 @@ export const servedDocumentsJson: {
                 readonly type: "string";
             };
         };
-        readonly required: readonly ["name", "tool", "cadence", "paused", "enabled", "owner", "visibility", "shared_with"];
+        readonly required: readonly ["name", "target_kind", "target_name", "cadence", "paused", "enabled", "owner", "visibility", "shared_with"];
         readonly title: "ScheduleListRow";
         readonly type: "object";
     };
@@ -22302,14 +22485,19 @@ export const servedDocumentsJson: {
                 readonly title: "Paused";
                 readonly type: "boolean";
             };
-            readonly tool: {
-                readonly description: "The name of the tool the schedule fires.";
+            readonly target_kind: {
+                readonly enum: readonly ["agent", "tool", "session"];
+                readonly title: "Target Kind";
+                readonly type: "string";
+            };
+            readonly target_name: {
+                readonly description: "The tool, session or agent template the schedule fires.";
                 readonly minLength: 1;
-                readonly title: "Tool";
+                readonly title: "Target Name";
                 readonly type: "string";
             };
         };
-        readonly required: readonly ["name", "tool", "cadence", "paused", "ownership"];
+        readonly required: readonly ["name", "target_kind", "target_name", "cadence", "paused", "ownership"];
         readonly title: "ScheduleRecord";
         readonly type: "object";
     };
@@ -24103,8 +24291,15 @@ const sessionListing: z.ZodObject<{
         open_work: z.ZodRecord<z.ZodString, z.ZodNumber>;
         opened_at: z.ZodString;
         origin: z.ZodNullable<z.ZodObject<{
-            address: z.ZodString;
-            route: z.ZodString;
+            key: z.ZodString;
+            record: z.ZodObject<{
+                kind: z.ZodEnum<{
+                    route: "route";
+                    hook: "hook";
+                    schedule: "schedule";
+                }>;
+                name: z.ZodString;
+            }, z.core.$strict>;
         }, z.core.$strict>>;
         owner: z.ZodString;
         removal_at: z.ZodNullable<z.ZodString>;

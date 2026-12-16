@@ -60,6 +60,9 @@ export type FormReactionEvent = z.infer<typeof formReactionEvent>;
 export const hookSubject = z.object({ "key_expr": templatedText, "kind": z.string(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type HookSubject = z.infer<typeof hookSubject>;
 
+export const sessionInput = z.object({ "attachments": z.array(z.string().min(1)).default([]), "text": z.string().nullable().default(null) }).strict();
+export type SessionInput = z.infer<typeof sessionInput>;
+
 export const stateInjection = z.object({ "into": z.string().min(1), "jq": templatedText.nullable().default(null), "params": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateInjection = z.infer<typeof stateInjection>;
 
@@ -72,10 +75,10 @@ export type StateAttach = z.infer<typeof stateAttach>;
 export const stateBinding = z.object({ "states": z.array(stateAttach).min(1) }).strict();
 export type StateBinding = z.infer<typeof stateBinding>;
 
-export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "name": z.string().min(1), "owner": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "tool": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
+export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "owner": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
 export type HookParams = z.infer<typeof hookParams>;
 
-export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "tool": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) }).strict();
+export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) }).strict();
 export type HookRegister = z.infer<typeof hookRegister>;
 
 export const intervalCadence = z.object({ "every": z.number().gt(0), "kind": z.literal("interval").default("interval"), "relative": z.boolean().default(false) }).strict();
@@ -99,19 +102,19 @@ export type RoleDefinition = z.infer<typeof roleDefinition>;
 export const stateSubject = z.object({ "key": z.string(), "kind": z.string(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type StateSubject = z.infer<typeof stateSubject>;
 
-export const scheduleCreate = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "schedule_name": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": stateSubject.nullable().default(null), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "tool_name": z.string().min(1) }).strict();
+export const scheduleCreate = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "schedule_name": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": stateSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}) }).strict();
 export type ScheduleCreate = z.infer<typeof scheduleCreate>;
 
 export const scheduleRowError = z.object({ "at_iso": z.string().nullable().default(null), "message": z.string() }).strict();
 export type ScheduleRowError = z.infer<typeof scheduleRowError>;
 
-export const scheduleListRow = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "enabled": z.boolean(), "error": scheduleRowError.nullable().default(null), "name": z.string(), "next_run_at_iso": z.string().nullable().default(null), "next_run_at_ts": z.number().nullable().default(null), "owner": z.string().min(1), "paused": z.boolean(), "shared_with": z.union([z.array(z.string().min(1)), z.literal("*"), z.null()]), "tool": z.string(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
+export const scheduleListRow = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "enabled": z.boolean(), "error": scheduleRowError.nullable().default(null), "name": z.string(), "next_run_at_iso": z.string().nullable().default(null), "next_run_at_ts": z.number().nullable().default(null), "owner": z.string().min(1), "paused": z.boolean(), "shared_with": z.union([z.array(z.string().min(1)), z.literal("*"), z.null()]), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
 export type ScheduleListRow = z.infer<typeof scheduleListRow>;
 
 export const scheduleOwnership = z.object({ "enabled": z.boolean(), "owner": z.string().min(1), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
 export type ScheduleOwnership = z.infer<typeof scheduleOwnership>;
 
-export const scheduleRecord = z.object({ "args": z.array(z.unknown()).default([]), "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().min(1), "ownership": scheduleOwnership, "paused": z.boolean(), "tool": z.string().min(1) }).strict();
+export const scheduleRecord = z.object({ "args": z.array(z.unknown()).default([]), "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().min(1), "ownership": scheduleOwnership, "paused": z.boolean(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type ScheduleRecord = z.infer<typeof scheduleRecord>;
 
 export const settingsProfileName = z.string().regex(new RegExp("^[^@]")).min(1);
@@ -3212,6 +3215,35 @@ export const servedDocumentsJson = {
         "title": "HookSubject",
         "type": "object"
       },
+      "SessionInput": {
+        "additionalProperties": false,
+        "description": "One input: its text and its attachments; the input seam refuses one that carries neither.",
+        "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          }
+        },
+        "title": "SessionInput",
+        "type": "object"
+      },
       "StateAttach": {
         "additionalProperties": false,
         "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
@@ -3648,6 +3680,17 @@ export const servedDocumentsJson = {
           ]
         }
       },
+      "input": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SessionInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
       "name": {
         "minLength": 1,
         "title": "Name",
@@ -3801,9 +3844,18 @@ export const servedDocumentsJson = {
         ],
         "default": null
       },
-      "tool": {
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
         "minLength": 1,
-        "title": "Tool",
+        "title": "Target Name",
         "type": "string"
       },
       "tool_kwargs": {
@@ -3857,7 +3909,8 @@ export const servedDocumentsJson = {
       "owner",
       "name",
       "topic",
-      "tool"
+      "target_kind",
+      "target_name"
     ],
     "title": "HookParams",
     "type": "object"
@@ -3906,6 +3959,35 @@ export const servedDocumentsJson = {
           "key_expr"
         ],
         "title": "HookSubject",
+        "type": "object"
+      },
+      "SessionInput": {
+        "additionalProperties": false,
+        "description": "One input: its text and its attachments; the input seam refuses one that carries neither.",
+        "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          }
+        },
+        "title": "SessionInput",
         "type": "object"
       },
       "StateAttach": {
@@ -4248,7 +4330,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "The client-facing register-a-hook request body: the fields a caller supplies.\n\nA hook is a parkable-driving door: it carries the four :class:`ParkableDoorMixin`\njqs (``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr``\nact on the run's parked interactions; ``extras_expr`` builds the started run's extras),\neach evaluated over the event payload with the run's parked interactions bound as\n``$parked``.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.",
+    "description": "The client-facing register-a-hook request body: the fields a caller supplies.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs`` and the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the\nrun's parked interactions; ``extras_expr`` builds the started run's extras), each evaluated\nover the event payload with the run's parked interactions bound as ``$parked``. A ``session``\nor ``agent`` target takes ``input``, the input each fire delivers where no program builds\none, optional, and ``start_expr`` alone.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.",
     "properties": {
       "cancel_expr": {
         "anyOf": [
@@ -4338,6 +4420,17 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "input": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SessionInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "name": {
         "minLength": 1,
@@ -4452,9 +4545,18 @@ export const servedDocumentsJson = {
         ],
         "default": null
       },
-      "tool": {
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
         "minLength": 1,
-        "title": "Tool",
+        "title": "Target Name",
         "type": "string"
       },
       "tool_kwargs": {
@@ -4472,7 +4574,8 @@ export const servedDocumentsJson = {
     "required": [
       "name",
       "topic",
-      "tool"
+      "target_kind",
+      "target_name"
     ],
     "title": "HookRegister",
     "type": "object"
@@ -5817,6 +5920,35 @@ export const servedDocumentsJson = {
         "title": "IntervalCadence",
         "type": "object"
       },
+      "SessionInput": {
+        "additionalProperties": false,
+        "description": "One input: its text and its attachments; the input seam refuses one that carries neither.",
+        "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          }
+        },
+        "title": "SessionInput",
+        "type": "object"
+      },
       "StateAttach": {
         "additionalProperties": false,
         "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
@@ -6193,7 +6325,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "Create a schedule that runs ``tool_name`` on ``cadence``, or once now when no cadence is given.\n\n``tool_kwargs`` are the arguments each fire passes to the tool, the tool's alone and forwarded\nuntouched — a tool whose OWN argument is named ``subject`` carries it here like any argument.\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the tool, its arguments and the cadence.\n\nA schedule is a parkable-driving door: it carries the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the run's\nparked interactions; ``extras_expr`` builds the started run's extras), each evaluated over the\nfired tool's arguments with the run's parked interactions bound as ``$parked``.",
+    "description": "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — and the four :class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's\nkwargs; ``cancel_expr`` / ``resume_expr`` act on the run's parked interactions; ``extras_expr``\nbuilds the started run's extras), each evaluated over the fired tool's arguments with the run's\nparked interactions bound as ``$parked``. A ``session`` or ``agent`` target takes ``input``, the\ninput each fire delivers, required, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments and the cadence.",
     "properties": {
       "cadence": {
         "anyOf": [
@@ -6219,7 +6351,7 @@ export const servedDocumentsJson = {
           }
         ],
         "default": null,
-        "description": "The cadence; none runs the tool once now.",
+        "description": "The cadence; none fires the target once now.",
         "title": "Cadence"
       },
       "cancel_expr": {
@@ -6293,6 +6425,18 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "input": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SessionInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The input each fire delivers to a session or agent."
       },
       "resume_expr": {
         "anyOf": [
@@ -6415,21 +6559,31 @@ export const servedDocumentsJson = {
         ],
         "default": null
       },
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
+        "description": "The base tool, the session's id or the agent template's name.",
+        "minLength": 1,
+        "title": "Target Name",
+        "type": "string"
+      },
       "tool_kwargs": {
         "additionalProperties": true,
         "default": {},
         "title": "Tool Kwargs",
         "type": "object"
-      },
-      "tool_name": {
-        "description": "The base tool to run.",
-        "minLength": 1,
-        "title": "Tool Name",
-        "type": "string"
       }
     },
     "required": [
-      "tool_name"
+      "target_kind",
+      "target_name"
     ],
     "title": "ScheduleCreate",
     "type": "object"
@@ -6623,8 +6777,17 @@ export const servedDocumentsJson = {
         ],
         "title": "Shared With"
       },
-      "tool": {
-        "title": "Tool",
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
+        "title": "Target Name",
         "type": "string"
       },
       "transferred_at": {
@@ -6664,7 +6827,8 @@ export const servedDocumentsJson = {
     },
     "required": [
       "name",
-      "tool",
+      "target_kind",
+      "target_name",
       "cadence",
       "paused",
       "enabled",
@@ -6868,16 +7032,26 @@ export const servedDocumentsJson = {
         "title": "Paused",
         "type": "boolean"
       },
-      "tool": {
-        "description": "The name of the tool the schedule fires.",
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
+        "description": "The tool, session or agent template the schedule fires.",
         "minLength": 1,
-        "title": "Tool",
+        "title": "Target Name",
         "type": "string"
       }
     },
     "required": [
       "name",
-      "tool",
+      "target_kind",
+      "target_name",
       "cadence",
       "paused",
       "ownership"

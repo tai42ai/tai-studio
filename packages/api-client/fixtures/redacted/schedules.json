@@ -1,7 +1,8 @@
 [
   {
     "name": "nightly-report",
-    "tool": "run_report",
+    "target_kind": "tool",
+    "target_name": "run_report",
     "cadence": {
       "kind": "crontab",
       "minute": "0",
@@ -21,7 +22,8 @@
   },
   {
     "name": "hourly-sync",
-    "tool": "sync",
+    "target_kind": "tool",
+    "target_name": "sync",
     "cadence": {
       "kind": "interval",
       "every": 3600,
