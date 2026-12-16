@@ -35,9 +35,9 @@ export interface InheritedSubject {
   readonly scope_expr: TemplatedText | null;
 }
 
-/** An omitted subject is the record the run's context gives for the state's subject kind. */
+/** An omitted subject is the record the run's context supplies for the state's subject kind. */
 function subjectSummary(value: TemplatedText | null): string {
-  return value === null ? '(from context)' : templatedTextSummary(value);
+  return value === null ? 'from the run context' : templatedTextSummary(value);
 }
 
 /** The input injections of an attach on a door that offers them, and their setter. */

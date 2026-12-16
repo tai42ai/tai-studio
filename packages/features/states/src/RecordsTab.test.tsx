@@ -262,7 +262,7 @@ describe('RecordsTab', () => {
       });
       const line = await screen.findByTestId('held-subjects-line');
       expect(line).toHaveTextContent(
-        '2 subject(s) on this state are held by a pending save that failed or is awaiting its reply, and show their last applied data. See it under Pending saves.',
+        "2 subject(s) on this state are held by a pending save that has not applied (failed, or waiting for a reply's outcome) and show their last applied data. Under Pending saves, retry a failed save, or discard either kind.",
       );
       await user.click(within(line).getByRole('button', { name: 'Pending saves' }));
       expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth' });

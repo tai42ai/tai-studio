@@ -33,7 +33,7 @@ export function SubjectScopeFields({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
       <BindingTemplatedJqField
         label="Subject"
-        description="Optional. The record key this binding reads and updates: a key string, or a full subject object. Left blank, the run's context gives it (on a conversation route, the conversation); a run whose context gives none is refused."
+        description="Optional. The record key this binding reads and updates: a key string, or a full subject object. Left empty, the run's context supplies the record, such as a conversation turn's own conversation."
         value={subjectExpr}
         suggestions={suggestions}
         templates={templates}

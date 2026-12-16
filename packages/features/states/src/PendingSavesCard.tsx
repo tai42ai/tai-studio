@@ -45,27 +45,17 @@ interface PendingSavesTab {
   readonly filter: PendingSavesFilter;
   readonly label: string;
   readonly empty: string;
-  readonly help?: string;
 }
 
-/**
- * The tabs in order: the server filter each reads, its label, what it reads when empty, and, on a
- * held status, the line saying what its saves wait for.
- */
+/** The tabs in order: the server filter each reads, its label, and what it reads when empty. */
 const TABS: readonly PendingSavesTab[] = [
   { filter: 'failed', label: 'Failed', empty: 'No failed saves.' },
   {
     filter: 'awaiting_outcome',
     label: 'Awaiting reply',
-    empty: 'No saves awaiting a reply.',
-    help: 'These saves hold what a conversation turn put on its reply. Each applies once the reply reports its first delivery status, and is dropped unapplied if the turn ends without its reply. Other turns on the same subjects wait for it.',
+    empty: "No saves are waiting for a reply's outcome.",
   },
-  {
-    filter: 'parked',
-    label: 'Parked',
-    empty: 'No parked saves.',
-    help: "These saves hold what a parked turn put on its reply. They wait for the resumed turn's reply and hold nothing up meanwhile.",
-  },
+  { filter: 'parked', label: 'Parked', empty: 'No saves are held by a parked turn.' },
   {
     filter: 'outstanding',
     label: 'All outstanding',
@@ -79,23 +69,19 @@ function tabOf(filter: PendingSavesFilter): PendingSavesTab {
   return tab;
 }
 
-/** What discarding drops, per status the discard door takes: a failed save, or one held for its
- *  turn's reply. */
-const DISCARD_BODY: Partial<Record<PendingSave['status'], string>> = {
-  failed:
-    'Its record writes and deferred calls are dropped and will never be applied. The held subjects are released.',
-  awaiting_outcome:
-    "Its held writes and deferred calls are dropped and will never be applied, whatever the reply's outcome. Other turns waiting on its subjects go on.",
-  parked:
-    'Its held writes and deferred calls are dropped and will never be applied, even when the parked turn resumes.',
-};
+/** The statuses the discard door drops: a failed save, or one held for its turn's reply. */
+const DISCARDABLE: ReadonlySet<PendingSave['status']> = new Set([
+  'failed',
+  'awaiting_outcome',
+  'parked',
+]);
 
 const STATUS_BADGE: Record<
   PendingSave['status'],
   { readonly label: string; readonly variant: string }
 > = {
   awaiting_outcome: { label: 'Awaiting reply', variant: 'neutral' },
-  parked: { label: 'Parked', variant: 'warning' },
+  parked: { label: 'Parked', variant: 'neutral' },
   pending: { label: 'Pending', variant: 'neutral' },
   calls: { label: 'Calls queued', variant: 'primary' },
   running: { label: 'Calling', variant: 'warning' },
@@ -164,7 +150,6 @@ export function PendingSavesCard(): ReactNode {
     const tab = tabOf(filter);
     const list = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-        {tab.help === undefined ? null : <p style={MUTED}>{tab.help}</p>}
         <PendingSavesTable rows={rows} empty={tab.empty} />
         {query.isFetchNextPageError ? (
           <ErrorState
@@ -252,14 +237,16 @@ function PendingSavesTable({
   );
 }
 
-/** Discarding one save, behind a confirmation that says what is lost (`body`, by its status). */
+/**
+ * Discarding one save, behind a confirmation that says what is lost: a failed save's writes never
+ * apply and its subjects are released; a held save's writes no longer apply when its turn's reply
+ * arrives or the turn resumes.
+ */
 function DiscardPendingSave({
   row,
-  body,
   onDiscarded,
 }: {
   readonly row: PendingSave;
-  readonly body: string;
   readonly onDiscarded: () => Promise<void>;
 }): ReactNode {
   const api = useApi();
@@ -298,7 +285,9 @@ function DiscardPendingSave({
             setConfirming(false);
           }}
         >
-          {body}
+          {row.status === 'failed'
+            ? 'Its record writes and deferred calls are dropped and will never be applied. The held subjects are released.'
+            : 'Its record writes and deferred calls are dropped and will not apply when the reply arrives or the turn resumes.'}
         </ConfirmDialog>
       ) : null}
     </>
@@ -326,7 +315,6 @@ function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
   });
 
   const badge = STATUS_BADGE[row.status];
-  const discardBody = DISCARD_BODY[row.status];
   const [first, ...more] = row.subjects;
   const calls = row.calls.map((call) => call.target).join(', ');
   return (
@@ -335,11 +323,6 @@ function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
         <TD style={MONO}>{row.id}</TD>
         <TD>
           <Badge variant={badge.variant}>{badge.label}</Badge>
-          {row.landed_status === null ? null : (
-            <div style={{ ...MUTED, fontSize: 'var(--tai-text-sm)' }}>
-              Reply: {row.landed_status}
-            </div>
-          )}
         </TD>
         <TD title={row.subjects.map(subjectLabel).join('\n')}>
           {first === undefined ? '—' : subjectLabel(first)}
@@ -357,7 +340,7 @@ function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
           {row.last_error === null ? '—' : preview(row.last_error, ERROR_PREVIEW)}
         </TD>
         <TD>
-          {discardBody === undefined ? null : (
+          {DISCARDABLE.has(row.status) ? (
             <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
               {row.status === 'failed' ? (
                 <Button
@@ -373,9 +356,9 @@ function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
                   Retry
                 </Button>
               ) : null}
-              <DiscardPendingSave row={row} body={discardBody} onDiscarded={refresh} />
+              <DiscardPendingSave row={row} onDiscarded={refresh} />
             </div>
-          )}
+          ) : null}
         </TD>
       </TR>
       {line === null ? null : (
