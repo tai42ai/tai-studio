@@ -601,7 +601,10 @@ describe('the new agent editor', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
     await pickOption('Kind', 'claude-code — A coding agent.');
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
-    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('asks before Cancel discards unsaved edits', async () => {
@@ -845,7 +848,10 @@ describe('the editor of an existing agent', () => {
       within(confirm).getByText('Nobody can open a session from it afterwards.'),
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Delete agent' }));
-    expect(await within(confirm).findByRole('button', { name: 'Deleting…' })).toBeDisabled();
+    expect(await within(confirm).findByRole('button', { name: 'Deleting…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it("delete: the confirm shows the server's refusal with open sessions", async () => {
@@ -1530,12 +1536,18 @@ describe('the editor through a re-read', () => {
       asOwner,
     );
     await userEvent.setup().click(await enabledSave('Save as v3'));
-    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await waitFor(() => {
       expect(release).toBeDefined();
     });
     expect(saveAgentVersion).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     release?.([version(1, false), version(2, false), version(3, true)]);
     expect(await screen.findByRole('button', { name: 'Save as v4' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Save as v4' })).toHaveFocus();
@@ -1598,7 +1610,10 @@ describe('the editor through a re-read', () => {
       expect(screen.getAllByTestId('agent-version')).toHaveLength(3);
     });
     await user.click(await enabledSave('Save as v4'));
-    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await waitFor(() => {
       expect(reread).toBe(true);
     });
@@ -1606,7 +1621,10 @@ describe('the editor through a re-read', () => {
     expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
       'Write the notes. EDITED',
     );
-    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Saving…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     release?.();
     expect(await screen.findByRole('button', { name: 'Save as v5' })).toHaveFocus();
     expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(

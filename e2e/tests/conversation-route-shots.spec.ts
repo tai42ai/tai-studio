@@ -60,6 +60,7 @@ import { deleteRoute, holdersApi } from './holders-fixtures';
 import {
   ACCOUNT_EMPTY_NOTE,
   accountSession,
+  actingAsSession,
   bodyOf,
   gateOffSession,
   nextRequest,
@@ -98,7 +99,6 @@ const ROUTE_BASE = {
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
-  callback_secret: null,
   locale: null,
 } as const;
 
@@ -478,6 +478,7 @@ const FRAMES: readonly Frame[] = [
     // The edit dialog on a route with a non-default policy: all three overlap fields show.
     name: 'conversation-route-edit',
     setup: async (page) => {
+      await stubSession(page, actingAsSession(EDIT_ROUTE.owner));
       await stubGet(page, '/api/conversations', pageOf([EDIT_ROUTE]));
       await stubGet(page, '/api/storage', {
         present: true,
@@ -1040,13 +1041,13 @@ test.describe('route dialog pickers', () => {
   test("a stored key that is not the session's identity is flagged before save", async ({
     page,
   }) => {
-    const bound = { ...ROUTE_BASE, route_name: 'bound-line', channel: PICKED.channel };
+    const bound = { ...ROUTE_BASE, route_name: 'bound-line' };
     await stubGet(
       page,
       '/api/conversations',
       pageOf([{ ...bound, runs_as: 'svc-x', overlap: OVERLAP_DEFAULT }]),
     );
-    await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
+    await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH, bound.owner));
     await stubKeyList(page, { keys: [] });
     await page.goto('/conversations');
 

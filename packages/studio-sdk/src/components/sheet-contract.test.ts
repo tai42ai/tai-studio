@@ -502,8 +502,6 @@ describe('component sheet contract', () => {
      * about what identifies a component.
      */
     const DECORATIVE_BOUNDARY: Readonly<Record<string, string>> = {
-      '.tai-card':
-        'a grouping surface identified by its raised ground: the hairline separates it from the page rather than saying what it is',
       '.tai-code-block':
         'a preformatted block identified by its terminal ground and mono face, with the hairline only closing the box around them',
       '.tai-dialog':

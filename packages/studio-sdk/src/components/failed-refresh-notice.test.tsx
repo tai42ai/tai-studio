@@ -319,4 +319,31 @@ describe('refreshNounOfTitle', () => {
     expect(refreshNounOfTitle('"main" versions')).toBe('"main" versions');
     expect(refreshNounOfTitle('“main” versions')).toBe('“main” versions');
   });
+
+  it('keeps a title that opens on a word written in capitals as it is', () => {
+    expect(refreshNounOfTitle('API key created')).toBe('API key created');
+    expect(refreshNounOfTitle('MCP servers')).toBe('MCP servers');
+    expect(refreshNounOfTitle('A2A tasks')).toBe('A2A tasks');
+    expect(refreshNounOfTitle('S3 buckets')).toBe('S3 buckets');
+    expect(refreshNounOfTitle('Q1 reports')).toBe('Q1 reports');
+    expect(refreshNounOfTitle('X11 sessions')).toBe('X11 sessions');
+    expect(refreshNounOfTitle('V2 endpoints')).toBe('V2 endpoints');
+  });
+
+  it('keeps a title whose opening capitals word is joined to more text', () => {
+    expect(refreshNounOfTitle('APIs')).toBe('APIs');
+    expect(refreshNounOfTitle('MCP-hosted servers')).toBe('MCP-hosted servers');
+    expect(refreshNounOfTitle('URLs to check')).toBe('URLs to check');
+    expect(refreshNounOfTitle('I/O stats')).toBe('I/O stats');
+    expect(refreshNounOfTitle('A/B tests')).toBe('A/B tests');
+    expect(refreshNounOfTitle('Q&A threads')).toBe('Q&A threads');
+    expect(refreshNounOfTitle('U.S. regions')).toBe('U.S. regions');
+  });
+
+  it('lower-cases a title that opens on a lone capital or a mixed-case word', () => {
+    expect(refreshNounOfTitle('A new key')).toBe('a new key');
+    expect(refreshNounOfTitle('A 2nd key')).toBe('a 2nd key');
+    expect(refreshNounOfTitle('Agents')).toBe('agents');
+    expect(refreshNounOfTitle('X-ray images')).toBe('x-ray images');
+  });
 });

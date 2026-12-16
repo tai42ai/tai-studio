@@ -75,6 +75,9 @@ test('the Session target lists the open sessions and shows the server’s refusa
   page,
 }) => {
   await stubSession(page, actingAsSession(OWNER));
+  await stubRead(page, '/api/channels', {
+    data: { channels: [{ name: 'chat-line', identity_hint: 'The address visitors message.' }] },
+  });
   await stubRead(page, '/api/sessions', {
     data: { items: [session(), session({ id: 'ses-ended', state: 'closed' })], total: 2 },
   });
@@ -98,6 +101,9 @@ test('the Session target lists the open sessions and shows the server’s refusa
   await dialog.getByRole('combobox', { name: 'Session', exact: true }).click();
   await expect(page.getByRole('option', { name: /^assistant v2 · closed/ })).toHaveCount(0);
   await page.getByRole('option', { name: /^assistant v2 · idle · opened / }).click();
+  await dialog.getByRole('combobox', { name: 'Channel', exact: true }).click();
+  await page.getByRole('option', { name: 'chat-line', exact: true }).click();
+  await dialog.getByLabel('Our identity').fill('+10000000000');
   await dialog.getByRole('button', { name: 'Create route' }).click();
 
   await expect(dialog.getByText(refusal)).toBeVisible();

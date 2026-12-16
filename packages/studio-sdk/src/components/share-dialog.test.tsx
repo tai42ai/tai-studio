@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithRefusalReaders } from '../test-listing-refusals';
@@ -145,26 +146,60 @@ describe('ShareDialog', () => {
     ).toBeInTheDocument();
   });
 
-  it('a share in flight holds both writes and reads "Sharing…" on Share alone', () => {
+  it('a share in flight holds both writes and reads "Sharing…" on Share alone, announced once', () => {
     const { dialog } = renderShare({
       sharedWith: '*',
       shareWrite: { isPending: true, failure: null },
     });
     const share = within(dialog).getByRole('button', { name: 'Sharing…' });
     const unshare = within(dialog).getByRole('button', { name: 'Unshare' });
-    expect(share).toBeDisabled();
+    expect(share).toBeEnabled();
+    expect(share).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(dialog)
+        .getAllByRole('status')
+        .map((status) => status.textContent),
+    ).toEqual(['', 'Sharing…']);
     expect(unshare).toBeDisabled();
   });
 
-  it('an unshare in flight holds both writes and reads "Unsharing…" on Unshare alone', () => {
-    const { dialog } = renderShare({
-      sharedWith: '*',
-      unshareWrite: { isPending: true, failure: null },
-    });
-    const share = within(dialog).getByRole('button', { name: 'Share' });
+  it('an unshare in flight keeps focus on Unshare, aria-disabled, reading "Unsharing…" alone, announced once', async () => {
+    const user = userEvent.setup();
+    const onUnshare = vi.fn();
+    function UnshareInFlight(): ReactNode {
+      const [isPending, setPending] = useState(false);
+      return (
+        <ShareDialog
+          name="planner"
+          sharedWith="*"
+          principals={stubQuery({ data: PEOPLE })}
+          onShare={vi.fn()}
+          onUnshare={() => {
+            onUnshare();
+            setPending(true);
+          }}
+          shareWrite={IDLE}
+          unshareWrite={{ isPending, failure: null }}
+          onClose={vi.fn()}
+        />
+      );
+    }
+    renderWithRefusalReaders(<UnshareInFlight />);
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
     const unshare = within(dialog).getByRole('button', { name: 'Unsharing…' });
-    expect(share).toBeDisabled();
-    expect(unshare).toBeDisabled();
+    expect(unshare).toHaveFocus();
+    expect(unshare).toBeEnabled();
+    expect(unshare).toHaveAttribute('aria-disabled', 'true');
+    expect(unshare).toHaveTextContent(/^Unsharing…$/);
+    const statuses = within(dialog).getAllByRole('status');
+    expect(statuses.map((status) => status.textContent)).toEqual(['Unsharing…', '']);
+    expect(unshare.contains(statuses[0] ?? null)).toBe(false);
+    expect(within(dialog).getByRole('button', { name: 'Share' })).toBeDisabled();
+    await user.click(unshare);
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onUnshare).toHaveBeenCalledTimes(1);
   });
 
   it('names a failed unshare "Unshare <name>"', () => {

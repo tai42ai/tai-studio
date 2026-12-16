@@ -45,7 +45,7 @@ router plus the real plugins so no screen is empty:
 | agents                                        | forced agent templates (the demo seeds none)                                                             |
 | dashboard                                     | the seeded `docs_demo_monitoring` backend (real trend + by-model)                                        |
 | manifest                                      | a non-empty `user_tools` set, the loaded `ask_external` and the manifest's extension settings            |
-| storage                                       | `tai42-storage-local` + the seeded files in `templates/`                                                 |
+| storage                                       | `tai42-storage-local` + the files in `templates/`, uploaded through the storage door                     |
 | storage-delete-held                           | the seeded hook `gate-watch`, whose condition names `jq/gate`                                            |
 | system                                        | the `health` + `metrics` routers (loaded before the SPA catch-all)                                       |
 | system-kinds                                  | the `system_kinds` router's `/api/system/kinds` (Plugin-kinds table)                                     |
@@ -59,7 +59,7 @@ The runner builds the SPA, boots the docs-demo skeleton via a parametrized
 `e2e/boot/boot.sh` (`MANIFEST_PATH` + `EXTRA_PLUGINS`), warms up the Prometheus
 counters with real tool runs, seeds the demo accounts and the scoped surfaces (an
 owned key whose capability projection is jq-fenced to the tools / tool-runs /
-run-tool / interactions / channels / notifications / auth routes — every door the
+interactions / channels / notifications / auth routes — every door the
 scoped pages hit — plus a notification and a pending question the owned key writes
 itself), then
 runs `e2e/scripts/docs-screenshots.mjs`, which
@@ -83,5 +83,5 @@ fixture; the read path the dashboard renders from is production code. See
 ### Contents
 
 - `manifest.yml` — the docs-demo skeleton manifest.
-- `templates/` — seeded files for the Storage screen.
+- `templates/` — the files the runner uploads for the Storage screens.
 - `monitoring-plugin/` — the seeded, self-contained monitoring backend.

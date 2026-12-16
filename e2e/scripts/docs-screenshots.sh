@@ -20,7 +20,8 @@
 #      owned key plus the notification + pending question it writes itself), the
 #      named settings profile the Profiles tab lists, the conversation route
 #      whose threads the Conversations screen reads, two web routes whose entry
-#      gates the entry-gate panel reads, and the platform state store
+#      gates the entry-gate panel reads, the stored files the Storage screens list
+#      (uploaded from docs-demo/templates), and the platform state store
 #      (a declared state with an attached template, subject records and a consumer hook —
 #      its own dedicated database, created in §3b and migrated by boot.sh);
 #   3. captures every screen in both themes with e2e/scripts/docs-screenshots.mjs
@@ -160,10 +161,15 @@ export TAI_ACCOUNTS_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT:-6380}/8"
 # The web channel keeps its entry gates and codes in its own Redis store, and every gate
 # door answers 501 when none is configured. Point it at boot.sh's compose Redis on db 9.
 export CHANNEL_WEB_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT:-6380}/9"
-# Storage backend: the seeded template files. CREATE_DIRS=false so a missing dir
-# fails loudly rather than being papered over with an empty templates list.
-export STORAGE_LOCAL_ROOT_PATH="${E2E_DIR}/docs-demo/templates"
-export STORAGE_LOCAL_CREATE_DIRS="false"
+# Storage backend: an empty root of this run's own. A stored file is an object plus its
+# ownership record, and an object at a key with no record is no stored file (and blocks an
+# upload there), so the demo files in docs-demo/templates are uploaded through the storage
+# door (§7e3), never served from that folder. The store keeps its default of creating
+# directories, so a nested id (`jq/gate`) gets its parent.
+STORAGE_DIR="${TMPDIR:-/tmp}/tai-docs-demo-storage"
+rm -rf "${STORAGE_DIR}"
+mkdir -p "${STORAGE_DIR}"
+export STORAGE_LOCAL_ROOT_PATH="${STORAGE_DIR}"
 # Prometheus multiproc dir (absolute — the validator rejects relative paths).
 export PROMETHEUS_MULTIPROC_DIR="${PROM_DIR}"
 # Marketplace registry: point the skeleton's outbound RegistryClient at the minimal
@@ -439,17 +445,17 @@ OWNER_USER_ID="$(api "${BASE_URL}/api/auth/members" \
 # scoped pages hit: /api/tools* (tools list + tags) AND /api/tool-meta* (the tools
 # page's organizational overlay — display names / folders / tags — read on mount; the
 # path does NOT start with /api/tools, so it needs its own clause, else the scoped
-# tools page meets a loud overlay-read error), /api/run-tool (the door the owned key
-# raises its own pending question through, below), /api/tool-runs* (the background-runs
-# door — a NON-admin-fenced tool-run door, so reaching it makes the projection's
-# `tools` list the full registry rather than empty; without it a non-admin key
-# projects ZERO tools and the scoped tools page is empty), /api/interactions* (the
+# tools page meets a loud overlay-read error), /api/tool-runs* (the background-runs
+# door — the one tool-run door a non-admin key reaches, as /api/run-tool is admin-only —
+# so reaching it makes the projection's `tools` list the full registry rather than
+# empty, and the owned key raises its own pending question through it, below; without
+# it a non-admin key projects ZERO tools and the scoped tools page is empty), /api/interactions* (the
 # inbox SSE stream + answer door) AND /api/channels (the interactions ChannelsCard),
 # /api/notifications* (the notifications inbox), and /api/auth* (the shell's /me
 # projection + the settings self-service surfaces). The only non-public scope with a
 # route mapping in this boot is 'studio' (studio_authed → studio), so the key carries
 # THAT scope and the fence narrows it — '*' has no mapping and the mint door rejects it.
-OWNED_CONDITION='(.request.path | startswith("/api/tools")) or (.request.path | startswith("/api/tool-meta")) or (.request.path == "/api/run-tool") or (.request.path | startswith("/api/tool-runs")) or (.request.path | startswith("/api/interactions")) or (.request.path | startswith("/api/channels")) or (.request.path | startswith("/api/notifications")) or (.request.path | startswith("/api/auth"))'
+OWNED_CONDITION='(.request.path | startswith("/api/tools")) or (.request.path | startswith("/api/tool-meta")) or (.request.path | startswith("/api/tool-runs")) or (.request.path | startswith("/api/interactions")) or (.request.path | startswith("/api/channels")) or (.request.path | startswith("/api/notifications")) or (.request.path | startswith("/api/auth"))'
 
 # Mint is NOT idempotent (a duplicate user_id hits the door's duplicate guard) and a
 # raw key is returned ONLY at mint, so revoke any prior owned key first, then re-mint
@@ -508,10 +514,10 @@ esac
 
 # A PENDING question the owned key raises itself, so the ask carries the owned key as
 # its `key` (and, addressed to nobody, reaches the administrators the full-key shot reads
-# as). `ask` BLOCKS until answered/timeout, so fire it in the background (its own process
-# group) with a long timeout: the question persists to the interactions store
-# immediately, then the call parks there and the EXIT teardown reaps it. The interactions
-# and scoped-interactions shots wait on this text.
+# as). `ask` BLOCKS until answered/timeout, so it is submitted as a background run
+# (POST /api/tool-runs answers 202 at once) with a long timeout: the question persists to
+# the interactions store and the run parks there. The interactions and scoped-interactions
+# shots wait on this text.
 #
 # The question carries display-only media so the inbox shot shows the media gallery
 # honestly: one HERMETIC inline `data:image/png` item (a tiny 1×1 PNG — renders under
@@ -530,8 +536,11 @@ print(json.dumps({"tool_name": "ask", "arguments": {
         {"kind": "link", "url": os.environ["MEDIA_LINK"], "caption": "Release notes"},
     ],
 }}))')"
-spawn_group bash -c "curl -s -m 3600 -H 'x-api-key: ${OWNED_KEY}' -H 'content-type: application/json' \
-  -X POST '${BASE_URL}/api/run-tool' -d '${ask_body}'" >/dev/null 2>&1
+ask_resp="$(owned_api -H "content-type: application/json" -X POST "${BASE_URL}/api/tool-runs" -d "${ask_body}")"
+case "${ask_resp}" in
+  *'"run_id"'*) : ;;
+  *) die "submitting the owned key's question as a background run failed: ${ask_resp}" ;;
+esac
 
 # Confirm both inbox rows are readable AS the owned key before capture: page the authed
 # pending door (GET /api/interactions, following next_cursor) for the pending question, and
@@ -771,11 +780,37 @@ assert gate["enabled"] is False and gate["codes"] == [], gate' \
 export STUDIO_ENTRY_GATE_ROUTE="${GATE_ROUTE}"
 export STUDIO_ENTRY_GATE_OPEN_ROUTE="${GATE_OPEN_ROUTE}"
 
+# --- 7e3. Seed the stored files (the Storage screens) -------------------------
+# Every file under docs-demo/templates is uploaded as the admin DEMO_KEY through the REAL
+# upload door, keyed by its path under that folder, so each is a stored file the admin owns
+# (a create on a fresh store, the owner's edit on a rerun against the persisted records).
+# The Storage list then reads, as its post-condition, that every one is there.
+log "seeding the stored files (the Storage screens)"
+SEED_FILES_DIR="${E2E_DIR}/docs-demo/templates"
+mapfile -t SEED_FILE_IDS < <(cd "${SEED_FILES_DIR}" && find . -type f | sed 's:^\./::' | sort)
+[[ "${#SEED_FILE_IDS[@]}" -gt 0 ]] || die "no demo files under ${SEED_FILES_DIR} — the Storage screens would be empty"
+for file_id in "${SEED_FILE_IDS[@]}"; do
+  upload_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/storage/resources" \
+    -d "$(FILE_ID="${file_id}" FILE_PATH="${SEED_FILES_DIR}/${file_id}" python3 -c '
+import json, os
+with open(os.environ["FILE_PATH"], encoding="utf-8") as f:
+    print(json.dumps({"id": os.environ["FILE_ID"], "content_text": f.read()}))')")"
+  case "${upload_resp}" in
+    *'"data"'*) : ;;
+    *) die "uploading the stored file '${file_id}' failed: ${upload_resp}" ;;
+  esac
+done
+stored_ids="$(api "${BASE_URL}/api/storage/resources")"
+for file_id in "${SEED_FILE_IDS[@]}"; do
+  grep -qF "\"${file_id}\"" <<<"${stored_ids}" \
+    || die "the stored file '${file_id}' is not in the Storage list — the Storage screens would miss it"
+done
+
 # --- 7f. Seed the platform state store (the States screens) ------------------
 # One declared state, one uploaded template attached to it, a second typed template left
 # unattached (the state-template screen's frame), two subject records (one
 # written straight through the record door, one built by a `set_by_key` delta so the
-# record page's Writes audit carries an `api`-origin row), and one consumer (a hook
+# record page's Writes audit carries an `api:states`-door row), and one consumer (a hook
 # whose subject kind the state declares, so the Consumers tab lists it). Every body is
 # built with python3 for safe JSON quoting; each step's LIST read is the authoritative
 # post-condition, so a broken seed dies here rather than shipping an empty States shot.
@@ -883,7 +918,7 @@ esac
 
 # 3. Two subject records. `t-001` is written whole through the record door; `t-002` is
 #    seeded empty and then grown by a `set_by_key` delta, so its Writes audit shows both
-#    an `api` replace and an `api` delta row.
+#    an `api:states` replace and an `api:states` delta row.
 rec1_resp="$(api -H "content-type: application/json" -X PUT "${REC_BASE}/thread/t-001" \
   -d '{"items":[{"id":"n1","text":"Acme welcome note — captured for the docs demo."}]}')"
 case "${rec1_resp}" in
@@ -954,13 +989,13 @@ case "${gate_resp}" in
 esac
 
 # Post-conditions (each shot's own read): the state is listed, the consumer hook binds
-# it, and the delta subject's Writes audit carries an `api`-origin row.
+# it, and the delta subject's Writes audit carries an `api:states`-door row.
 api "${BASE_URL}/api/states" | grep -q "\"${STATE_NAME}\"" \
   || die "state '${STATE_NAME}' is not in the states list — the States screen would be empty"
 api "${BASE_URL}/api/states/${STATE_NAME}/consumers" | grep -q "notes-updater" \
   || die "the consumer hook is not in the state's consumers — the Consumers tab would be empty"
-api "${REC_BASE}/thread/t-002/writes" | grep -q '"api"' \
-  || die "record thread/t-002 has no api write — the record page's Writes audit would be empty"
+api "${REC_BASE}/thread/t-002/writes" | grep -q '"api:states"' \
+  || die "record thread/t-002 has no api:states write — the record page's Writes audit would be empty"
 api "${BASE_URL}/api/state-templates/display" | grep -q '"default_density"' \
   || die "state template 'display' carries no parameter — the typed state-template frame would show no Parameters"
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { InstallShell } from './install-shell';
 
 describe('InstallShell', () => {
-  it('reads "<pending label>…" on the disabled submit of the panel while the install runs, its one name', () => {
+  it('reads "<pending label>…" on the aria-disabled submit of the panel while the install runs, its one name', () => {
     render(
       <InstallShell
         layout="panel"
@@ -21,7 +21,7 @@ describe('InstallShell', () => {
       </InstallShell>,
     );
     const submit = screen.getByRole('button', { name: 'Installing…' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     expect(submit).toHaveTextContent(/^Installing…$/);
     expect(screen.queryByRole('button', { name: /^Install$/ })).toBeNull();
   });

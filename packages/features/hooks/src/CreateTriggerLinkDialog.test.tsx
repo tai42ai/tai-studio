@@ -138,7 +138,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
     expect(screen.getByTestId('trigger-link-qr').querySelector('svg')).toBe(svg);
   });
 
-  it('disables submit while the mint is IN FLIGHT, so a double click cannot mint twice', async () => {
+  it('holds submit while the mint is IN FLIGHT, so a double click cannot mint twice', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockReturnValue(new Promise(() => undefined));
     renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
@@ -151,7 +151,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
     const submit = screen.getByRole('button', { name: 'Create link' });
     await user.click(submit);
 
-    await waitFor(() => expect(submit).toBeDisabled());
+    await waitFor(() => expect(submit).toHaveAttribute('aria-disabled', 'true'));
     await user.click(submit);
     expect(createTriggerLink).toHaveBeenCalledTimes(1);
   });

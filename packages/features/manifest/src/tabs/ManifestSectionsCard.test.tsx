@@ -217,7 +217,10 @@ describe('ManifestSectionsCard', () => {
     await user.type(screen.getByLabelText('Operation name'), 'weather');
     await user.click(screen.getByRole('button', { name: 'Remove name' }));
 
-    expect(await screen.findByRole('button', { name: 'Updating api_tools…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Updating api_tools…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.queryByRole('button', { name: 'Remove name' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Add name' })).toBeDisabled();
   });
@@ -234,7 +237,10 @@ describe('ManifestSectionsCard', () => {
     await user.type(screen.getByLabelText('Operation name'), 'weather');
     await user.click(screen.getByRole('button', { name: 'Add name' }));
 
-    expect(await screen.findByRole('button', { name: 'Updating api_tools…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Updating api_tools…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.queryByRole('button', { name: 'Add name' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Remove name' })).toBeDisabled();
   });

@@ -27,18 +27,26 @@ const PRINCIPALS = '/api/auth/principals';
 const ROBOT_PATH = `${PRINCIPALS}/svc-robot`;
 const CREATED = '2026-07-11T00:00:00Z';
 
-function service(
-  userId: string,
-  name: string,
-  overrides: { disabled?: boolean; role?: string | null } = {},
-) {
+/** The service principal the principal writes answer. */
+function principal(userId: string, name: string, disabled = false) {
   return {
     user_id: userId,
     kind: 'service',
     display_name: name,
     created_at: CREATED,
     created_by: 'p-admin',
-    disabled: overrides.disabled ?? false,
+    disabled,
+  };
+}
+
+/** A listing row: the service principal with its role. */
+function service(
+  userId: string,
+  name: string,
+  overrides: { disabled?: boolean; role?: string | null } = {},
+) {
+  return {
+    ...principal(userId, name, overrides.disabled),
     role: overrides.role === undefined ? 'viewer' : overrides.role,
   };
 }
@@ -69,8 +77,8 @@ async function openTab(page: Page, listing: Listing): Promise<Locator> {
   await serveListing(page, listing);
   await stubRead(page, '/api/auth/roles', {
     data: [
-      { name: 'viewer', allow_all: false, grants: {} },
-      { name: 'editor', allow_all: false, grants: {} },
+      { name: 'viewer', description: 'Read-only.', allow_all: false, grants: {} },
+      { name: 'editor', description: 'Read and write.', allow_all: false, grants: {} },
     ],
   });
   await loginViaUi(page);
@@ -118,14 +126,7 @@ test.describe('Service principals', () => {
   test('creates a service principal through POST and shows the new row', async ({ page }) => {
     const listing = withRobot();
     await serveWrite(page, 'POST', (path) => path === PRINCIPALS, {
-      data: {
-        user_id: 'svc-bot',
-        kind: 'service',
-        display_name: 'Bot',
-        created_at: CREATED,
-        created_by: 'p-admin',
-        disabled: false,
-      },
+      data: principal('svc-bot', 'Bot'),
     });
     const panel = await openTab(page, listing);
     await panel.getByRole('button', { name: 'Create a service principal' }).click();
@@ -139,7 +140,7 @@ test.describe('Service principals', () => {
 
     expect(bodyOf(await sent)).toEqual({ kind: 'service', display_name: 'Bot', role: 'editor' });
     await expect(dialog).toBeHidden();
-    await expect(panel.getByRole('rowheader', { name: 'Bot' })).toBeVisible();
+    await expect(panel.getByRole('rowheader', { name: 'Bot', exact: true })).toBeVisible();
   });
 
   test("opens a principal's team things, its Transfer line telling the administrators", async ({
@@ -169,7 +170,9 @@ test.describe('Service principals', () => {
 
   test('Rename… sends the display name and the row reads the new name', async ({ page }) => {
     const listing = withRobot();
-    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, {
+      data: principal('svc-robot', 'Robot two'),
+    });
     const panel = await openTab(page, listing);
     await chooseAct(page, panel, 'Robot', 'Rename…');
     const dialog = page.getByRole('dialog', { name: 'Rename Robot' });
@@ -184,7 +187,9 @@ test.describe('Service principals', () => {
 
   test('Disable asks once with its line, and the row reads Disabled', async ({ page }) => {
     const listing = withRobot();
-    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, {
+      data: principal('svc-robot', 'Robot', true),
+    });
     const panel = await openTab(page, listing);
     await chooseAct(page, panel, 'Robot', 'Disable');
     const dialog = page.getByRole('dialog', { name: 'Disable Robot' });
@@ -203,7 +208,9 @@ test.describe('Service principals', () => {
 
   test('Enable asks once with its line, and the row reads Active', async ({ page }) => {
     const listing = withRobot(service('svc-robot', 'Robot', { disabled: true }));
-    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, {
+      data: principal('svc-robot', 'Robot'),
+    });
     const panel = await openTab(page, listing);
     await chooseAct(page, panel, 'Robot', 'Enable');
     const dialog = page.getByRole('dialog', { name: 'Enable Robot' });
@@ -222,7 +229,9 @@ test.describe('Service principals', () => {
 
   test('Change role… sends the role and the row reads it', async ({ page }) => {
     const listing = withRobot();
-    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === ROBOT_PATH, {
+      data: principal('svc-robot', 'Robot'),
+    });
     const panel = await openTab(page, listing);
     await chooseAct(page, panel, 'Robot', 'Change role…');
     const dialog = page.getByRole('dialog', { name: 'Change role of Robot' });

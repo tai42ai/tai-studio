@@ -288,7 +288,7 @@ describe('install and connect', () => {
       expect(shareConnection).toHaveBeenCalledWith('mail-1');
     });
     const submit = within(dialog).getByRole('button', { name: 'Connecting…' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(submit);
     await act(async () => {
       share.resolve(shared);

@@ -71,7 +71,7 @@ describe('CreatePresetForm', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: toolsListKey });
   });
 
-  it('reads "Creating preset…" on its disabled submit while the create runs', async () => {
+  it('reads "Creating preset…" on its held submit while the create runs', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockReturnValue(new Promise(() => undefined));
     renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
@@ -83,7 +83,7 @@ describe('CreatePresetForm', () => {
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
 
     const submit = await screen.findByRole('button', { name: 'Creating preset…' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     expect(submit).toHaveTextContent(/^Creating preset…$/);
   });
 

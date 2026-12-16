@@ -102,7 +102,7 @@ export interface ActionMenuItem {
 }
 
 // @public (undocumented)
-export interface ActionMenuProps {
+export interface ActionMenuProps extends Pick<ButtonProps, 'pending' | 'pendingLabel'> {
     // (undocumented)
     readonly items: readonly ActionMenuItem[];
     readonly label: string;

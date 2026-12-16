@@ -13,7 +13,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { pickExecutionKey, seedCredential } from './helpers';
-import { bodyOf, nextRequest, serveWrite, stubRead } from './session-stubs';
+import {
+  actingAsSession,
+  bodyOf,
+  nextRequest,
+  serveWrite,
+  stubRead,
+  stubSession,
+} from './session-stubs';
 
 needs('kind:studio_plugins:reference_plugin');
 
@@ -36,7 +43,6 @@ const ROUTE = {
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
-  callback_secret: null,
   locale: null,
   overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
 } as const;
@@ -133,6 +139,7 @@ test('the Edit door shows a stored-template subject key and saves it back unchan
   page,
 }) => {
   await stubSubjectReads(page, [HOOK]);
+  await stubSession(page, actingAsSession(HOOK.owner));
   await page.goto('/hooks');
 
   await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();

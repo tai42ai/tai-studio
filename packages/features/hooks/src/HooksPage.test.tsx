@@ -272,7 +272,7 @@ describe('HooksPage — register', () => {
     });
   });
 
-  it('disables Register while the POST is IN FLIGHT, so a double click cannot register twice', async () => {
+  it('holds Register while the POST is IN FLIGHT, so a double click cannot register twice', async () => {
     const user = userEvent.setup({ delay: null });
     const registerHook = vi.fn().mockReturnValue(new Promise(() => undefined));
     const client: StubApiClient = {
@@ -292,7 +292,7 @@ describe('HooksPage — register', () => {
     const submit = screen.getByRole('button', { name: 'Register' });
     await user.click(submit);
 
-    await waitFor(() => expect(submit).toBeDisabled());
+    await waitFor(() => expect(submit).toHaveAttribute('aria-disabled', 'true'));
     await user.click(submit);
     expect(registerHook).toHaveBeenCalledTimes(1);
   });

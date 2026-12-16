@@ -51,7 +51,6 @@ const ROUTE = {
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
-  callback_secret: null,
   locale: null,
   overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
 } as const;

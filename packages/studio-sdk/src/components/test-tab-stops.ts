@@ -1,53 +1,17 @@
 /**
- * The KEYBOARD TAB STOPS this repository renders, and the design-system classes
- * each one wears, read out of the JSX.
+ * The keyboard tab stops the product JSX renders, and the `tai-*` classes each
+ * one wears.
  *
- * The visible-focus contract needs a set of ring bearers that is DERIVED. A hand
- * list of class names enforced in one direction goes stale the day someone adds
- * a focusable element: a scrolling pane given `tabIndex={0}` and a class of its
- * own is a real tab stop with no ring, and no assertion built from the sheet
- * alone can know it exists — `cursor: pointer` is a control's affordance, and a
- * scrollable pane declares none. The evidence for "this is keyboard-reachable"
- * is in the TSX, so that is where it is read from.
- *
- * A tab stop is an opening tag that is one of:
- *   - a natively focusable element (`<button>`, `<a href>`, `<input>`,
- *     `<textarea>`, `<select>`, `<summary>`);
- *   - an element carrying a NON-NEGATIVE `tabIndex`. `tabIndex={-1}` is left out:
- *     it takes the element OUT of the tab order and leaves it a programmatic
- *     focus target, which is the heading a route change moves focus to, not a
- *     surface a keyboard walks onto;
- *   - an element spreading a props object whose binding declares such a
- *     `tabIndex` — the shape a hook returns (`{...region}`), which is how the
- *     scrolling regions in this package become tab stops at all.
- *
- * The classes are read from `className` and expanded through the module-level
- * bindings of the file and of its relative imports, because a control names its
- * class through a constant far more often than inline: `controlClassName(
- * TEXTAREA_CLASS, className)` puts `.tai-textarea` on a `<textarea>` with the
- * string nowhere near the tag.
- *
- * STATED LIMIT, because a blind spot that is named is bounded: focusability is
- * read off the tag in the file that writes it. A class handed to a COMPONENT
- * that renders the focusable element (`<AppLink className="tai-nav-link">`, a
- * Radix `Content` that stamps its own `tabIndex`) is not attributed to the
- * element that component renders, so such a bearer is not derived here and its
- * caller must account for it.
+ * Names resolve through the checker, across relative imports among the files
+ * read; a parameter, a destructured name, or a `let` or `var` holds no fixed
+ * value, so contributes nothing. Focusability is read off the tag that is
+ * written: a class handed to a component that renders the focusable element is
+ * not attributed to it.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { readdirSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
 
-import {
-  balancedFrom,
-  createTabStopResolver,
-  type OpeningTag,
-  readAssignmentValue,
-  scanToTagClose,
-  tagDeclaresTab,
-  taiClassesOf,
-} from './tab-stop-parse';
-
-export type { OpeningTag } from './tab-stop-parse';
+import ts from 'typescript';
 
 /** Directories that hold no rendered source: build output and dependencies. */
 const SKIP_DIRECTORIES = new Set([
@@ -83,59 +47,187 @@ export function productSourcesWithin(directory: string): string[] {
   return found;
 }
 
-/** The text a `const`/`let`/`function` binding is defined as, keyed by its name. */
-function bindingsIn(source: string): Map<string, string> {
-  const found = new Map<string, string>();
-  for (const match of source.matchAll(
-    /(?:^|\n)\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*[<(]/g,
-  )) {
-    const brace = source.indexOf('{', match.index + match[0].length);
-    if (brace !== -1) found.set(match[1] ?? '', balancedFrom(source, brace, '{', '}'));
+/** The elements that are in the tab order with no `tabIndex` of their own. */
+const NATIVELY_FOCUSABLE = new Set(['button', 'a', 'input', 'textarea', 'select', 'summary']);
+
+/**
+ * How many declarations an attribute is followed through: a class reaches its
+ * element through as many as three (the tag names a helper, the helper names a
+ * table, the table holds the literal), and a spread its `tabIndex` through the
+ * binding it names and two more.
+ */
+const DECLARATION_HOPS = 3;
+
+/** A `tai-*` class name in a string or template text. */
+const TAI_CLASS = /(?<![\w-])(tai-[a-z][\w-]*)(?![\w])/g;
+
+/** The program over `files`: JSX kept, relative imports resolved among `files` alone. */
+function programOver(files: readonly string[]): ts.Program {
+  return ts.createProgram(files, {
+    jsx: ts.JsxEmit.Preserve,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noResolve: true,
+    noLib: true,
+    types: [],
+  });
+}
+
+/** The attribute `name` the tag writes, `undefined` when it does not write it. */
+function attributeOf(tag: ts.JsxOpeningLikeElement, name: string): ts.JsxAttribute | undefined {
+  return tag.attributes.properties.find(
+    (attribute): attribute is ts.JsxAttribute =>
+      ts.isJsxAttribute(attribute) &&
+      ts.isIdentifier(attribute.name) &&
+      attribute.name.text === name,
+  );
+}
+
+/** Whether `value` takes its element OUT of the tab order: `-1`, `{-1}`, `"-1"`. */
+function isNegativeTabIndex(value: ts.Node): boolean {
+  if (ts.isStringLiteral(value)) return value.text.trim().startsWith('-');
+  return ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken;
+}
+
+/** What a name's declaration contributes: a function declaration or a `const`'s value, whole. */
+function declaredValueOf(declaration: ts.Declaration): ts.Node | undefined {
+  if (ts.isFunctionDeclaration(declaration)) return declaration;
+  if (!ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name)) {
+    return undefined;
   }
-  for (const match of source.matchAll(
-    /(?:^|\n)\s*(?:export\s+)?(?:const|let)\s+(\w+)\s*(?::[^=\n]+)?=\s*/g,
-  )) {
-    found.set(match[1] ?? '', readAssignmentValue(source, match.index + match[0].length));
+  const scope: ts.NodeFlags = ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.BlockScoped;
+  return scope === ts.NodeFlags.Const ? declaration.initializer : undefined;
+}
+
+/** The symbol the identifier refers to, through an import to the declaration it names. */
+function referencedSymbol(
+  identifier: ts.Identifier,
+  checker: ts.TypeChecker,
+): ts.Symbol | undefined {
+  const parent = identifier.parent;
+  const symbol = ts.isShorthandPropertyAssignment(parent)
+    ? checker.getShorthandAssignmentValueSymbol(parent)
+    : checker.getSymbolAtLocation(identifier);
+  if (symbol === undefined) return undefined;
+  return symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+}
+
+/** Whether the node is an identifier to follow: a reference, not a declaration's own name. */
+function isFollowedReference(node: ts.Node): node is ts.Identifier {
+  if (!ts.isIdentifier(node)) return false;
+  const parent = node.parent;
+  if (ts.isShorthandPropertyAssignment(parent) || ts.isPropertyAccessExpression(parent)) {
+    return true;
   }
+  return !('name' in parent && parent.name === node);
+}
+
+/**
+ * Every node below each of `roots`, the roots included, but for the subtrees
+ * `isSkipped` names: neither such a node nor what it holds is read.
+ */
+function nodesWithin(roots: readonly ts.Node[], isSkipped: (node: ts.Node) => boolean): ts.Node[] {
+  const found: ts.Node[] = [];
+  const visit = (node: ts.Node): void => {
+    if (isSkipped(node)) return;
+    found.push(node);
+    ts.forEachChild(node, visit);
+  };
+  for (const root of roots) visit(root);
   return found;
 }
 
-/** Each named import bound in `source`, mapped to the scanned file it comes from. */
-function importsIn(file: string, source: string, known: ReadonlySet<string>): Map<string, string> {
-  const found = new Map<string, string>();
-  for (const match of source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'(\.[^']*)'/g)) {
-    const specifier = match[2] ?? '';
-    const target = ['.ts', '.tsx', '/index.ts', '/index.tsx']
-      .map((extension) => resolve(dirname(file), specifier + extension))
-      .find((candidate) => known.has(candidate));
-    if (target === undefined) continue;
-    for (const specifiedName of (match[1] ?? '').split(',')) {
-      const name =
-        specifiedName
-          .trim()
-          .split(/\s+as\s+/)
-          .pop()
-          ?.trim() ?? '';
-      if (name !== '') found.set(name, target);
+/**
+ * Whether the node holds no value: a parameter, a type wherever TypeScript
+ * places one, or an interface or type alias whole.
+ */
+function isNoValue(node: ts.Node): boolean {
+  return (
+    ts.isParameter(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node) ||
+    ts.isPartOfTypeNode(node)
+  );
+}
+
+/** `node` and the declared values its references reach, to `DECLARATION_HOPS` hops. */
+function valuesReachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Node[] {
+  const reached = new Set<ts.Node>([node]);
+  let frontier: ts.Node[] = [node];
+  for (let hop = 0; hop < DECLARATION_HOPS; hop += 1) {
+    const next: ts.Node[] = [];
+    for (const identifier of nodesWithin(frontier, isNoValue).filter(isFollowedReference)) {
+      for (const declaration of referencedSymbol(identifier, checker)?.declarations ?? []) {
+        const value = declaredValueOf(declaration);
+        if (value === undefined || reached.has(value)) continue;
+        reached.add(value);
+        next.push(value);
+      }
     }
+    frontier = next;
   }
-  return found;
+  return [...reached];
 }
 
-/** Every opening tag in `source`, its attribute run walked so a `>` inside a
- *  `className` expression is not mistaken for the tag's close. */
-function openingTags(source: string): OpeningTag[] {
-  const tags: OpeningTag[] = [];
-  for (let index = 0; index < source.length; index += 1) {
-    if (source[index] !== '<') continue;
-    const opened = /^<([A-Za-z][\w.]*)/.exec(source.slice(index, index + 64));
-    if (opened === null) continue;
-    const nameEnd = index + opened[0].length;
-    const end = scanToTagClose(source, nameEnd);
-    tags.push({ name: opened[1] ?? '', attributes: source.slice(nameEnd, end) });
-    index = end;
+/**
+ * The value an object-literal member gives `tabIndex` as written (a shorthand
+ * member's is its name), `undefined` for any other member.
+ */
+function tabIndexValueOf(node: ts.Node): ts.Node | undefined {
+  if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
+    return node.name.text === 'tabIndex' ? node.initializer : undefined;
   }
-  return tags;
+  return ts.isShorthandPropertyAssignment(node) && node.name.text === 'tabIndex'
+    ? node.name
+    : undefined;
+}
+
+/** Whether a spread props object on the tag declares a non-negative `tabIndex`. */
+function spreadDeclaresTab(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecker): boolean {
+  return tag.attributes.properties.some(
+    (attribute) =>
+      ts.isJsxSpreadAttribute(attribute) &&
+      nodesWithin(valuesReachedFrom(attribute.expression, checker), isNoValue).some((node) => {
+        const value = tabIndexValueOf(node);
+        return value !== undefined && !isNegativeTabIndex(value);
+      }),
+  );
+}
+
+/**
+ * Whether the tag is a keyboard tab stop: a natively focusable element, an element
+ * with a non-negative `tabIndex`, or one spreading a props object that declares one.
+ */
+function tagDeclaresTab(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecker): boolean {
+  const name = tag.tagName.getText();
+  if (NATIVELY_FOCUSABLE.has(name) && (name !== 'a' || attributeOf(tag, 'href') !== undefined)) {
+    return true;
+  }
+  const tabIndex = attributeOf(tag, 'tabIndex')?.initializer;
+  const written =
+    tabIndex !== undefined && ts.isJsxExpression(tabIndex) ? tabIndex.expression : tabIndex;
+  if (written !== undefined && !isNegativeTabIndex(written)) return true;
+  return spreadDeclaresTab(tag, checker);
+}
+
+/** The `tai-*` classes the tag wears: `className`'s text and what its names reach. */
+function taiClassesOf(tag: ts.JsxOpeningLikeElement, checker: ts.TypeChecker): string[] {
+  const className = attributeOf(tag, 'className')?.initializer;
+  if (className === undefined) return [];
+  const text = nodesWithin(valuesReachedFrom(className, checker), isNoValue)
+    .filter(
+      (node): node is ts.StringLiteral | ts.TemplateLiteralToken =>
+        ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node),
+    )
+    .map((node) => node.text)
+    .join('\n');
+  return [
+    ...new Set(
+      [...text.matchAll(TAI_CLASS)]
+        .map((match) => `.${match[1] ?? ''}`)
+        .filter((name) => !name.endsWith('-')),
+    ),
+  ];
 }
 
 export interface TabStop {
@@ -143,7 +235,7 @@ export interface TabStop {
   readonly file: string;
   /** The element name as written: `button`, `div`, `RadixDialog.Content`. */
   readonly element: string;
-  /** The `tai-*` classes the tag wears, expanded through its bindings. */
+  /** The `tai-*` classes the tag wears, followed through its names' declarations. */
   readonly classes: string[];
 }
 
@@ -155,24 +247,21 @@ export interface TabStop {
  * ring. That is the one direction this derivation cannot speak to.
  */
 export function tabStopsIn(files: readonly string[]): TabStop[] {
-  const known = new Set(files);
-  const sources = new Map(files.map((file) => [file, readFileSync(file, 'utf8')]));
-  const bindings = new Map<string, Map<string, string>>();
-  const imports = new Map<string, Map<string, string>>();
-  for (const [file, source] of sources) {
-    bindings.set(file, bindingsIn(source));
-    imports.set(file, importsIn(file, source, known));
-  }
-  const resolver = createTabStopResolver(bindings, imports);
-
+  const program = programOver(files);
+  const checker = program.getTypeChecker();
   const stops: TabStop[] = [];
-  for (const [file, source] of sources) {
+  for (const file of files) {
     if (extname(file) !== '.tsx') continue;
-    for (const tag of openingTags(source)) {
-      if (!tagDeclaresTab(tag, file, resolver)) continue;
-      const classes = taiClassesOf(tag, file, resolver);
-      if (classes.length === 0) continue;
-      stops.push({ file, element: tag.name, classes });
+    const source = program.getSourceFile(file);
+    if (source === undefined) throw new Error(`tabStopsIn: ${file} is not in the program`);
+    for (const node of nodesWithin([source], () => false)) {
+      if (
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+        tagDeclaresTab(node, checker)
+      ) {
+        const classes = taiClassesOf(node, checker);
+        if (classes.length > 0) stops.push({ file, element: node.tagName.getText(), classes });
+      }
     }
   }
   return stops;

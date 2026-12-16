@@ -5,14 +5,15 @@
  * Legs: the per-row Edit door opens the register form PREFILLED from that hook;
  * typing an already-registered name into the create form warns BEFORE the overwrite
  * (a register POST is a silent upsert, so the replace must be announced first). With
- * access control off the Edit door sends the stored key unchanged; a key session reads a
- * stored key that is neither listed nor its own identity flagged, and its refusal shown.
+ * access control off the Edit door sends no runs_as, the stored key included; a key session
+ * reads a stored key that is neither listed nor its own identity flagged, and its refusal shown.
  */
 import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import {
+  actingAsSession,
   bodyOf,
   gateOffSession,
   nextRequest,
@@ -57,6 +58,7 @@ async function stubHooks(page: Page): Promise<void> {
 
 test('the Edit door opens the register form prefilled from the hook', async ({ page }) => {
   await stubHooks(page);
+  await stubSession(page, actingAsSession(HOOK.owner));
   await page.goto('/hooks');
 
   await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();
@@ -90,7 +92,7 @@ test('typing an existing name into the create form warns before the overwrite', 
 
 const isHooks = (pathname: string): boolean => pathname === '/api/hooks';
 
-test('with access control off the Edit door shows no key field and sends the stored key', async ({
+test('with access control off the Edit door shows no key field and sends no runs_as', async ({
   page,
 }) => {
   await stubHooks(page);
@@ -105,7 +107,7 @@ test('with access control off the Edit door shows no key field and sends the sto
   const write = nextRequest(page, 'POST', isHooks);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
 
-  expect(bodyOf(await write).runs_as).toBe(HOOK.runs_as);
+  expect(bodyOf(await write)).not.toHaveProperty('runs_as');
 });
 
 test("a stored key that is neither listed nor the session's identity is flagged, and its refusal shown", async ({
@@ -115,10 +117,14 @@ test("a stored key that is neither listed nor the session's identity is flagged,
   await stubHooks(page);
   await stubSession(
     page,
-    scopedKeySession('alice', [
-      { path: '/api/hooks', methods: ['GET', 'POST'] },
-      { path: '/api/auth/tokens-payload', methods: ['GET'] },
-    ]),
+    scopedKeySession(
+      'alice',
+      [
+        { path: '/api/hooks', methods: ['GET', 'POST'] },
+        { path: '/api/auth/tokens-payload', methods: ['GET'] },
+      ],
+      HOOK.owner,
+    ),
   );
   await stubKeyList(page, { keys: [] });
   await serveWrite(page, 'POST', isHooks, { status: 403, error: refusal });

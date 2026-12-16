@@ -23,6 +23,7 @@ import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   CSSProperties,
+  MouseEvent,
   ReactNode,
   Ref,
 } from 'react';
@@ -272,9 +273,18 @@ export interface ButtonVariantProps {
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
   /** A consumer ref for the `<button>`; the prop spread forwards it. */
   readonly ref?: Ref<HTMLButtonElement>;
-  /** The write this button started is in flight: the button is disabled and reads `pendingLabel` alone. */
+  /**
+   * The write this button started is in flight: the button keeps focus and takes no press
+   * (`aria-disabled`, never `disabled`, even when `disabled` is also set), reads `pendingLabel`
+   * alone, and says it once in its status region.
+   */
   readonly pending?: boolean;
-  /** The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required when `pending`. */
+  /**
+   * The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required
+   * when `pending`. A button carrying it holds a visually hidden `role="status"` region beside it
+   * from its first render, empty at rest: a live region announces a change within it, so it
+   * stands before the write starts.
+   */
   readonly pendingLabel?: string;
 }
 
@@ -282,7 +292,7 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
  * A write button's label: its own at rest, `<pendingLabel>…` alone while the
  * write is in flight, so the button keeps one accessible name.
  */
-export function inFlightLabel(
+function inFlightLabel(
   pending: boolean | undefined,
   pendingLabel: string | undefined,
   label: ReactNode,
@@ -331,27 +341,49 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
   return surfaceClass(VARIANT_CLASS[variant], className);
 }
 
-export function Button(props: ButtonActionProps | LinkButtonProps) {
-  if (props.href === undefined) {
-    const {
-      variant = DEFAULT_BUTTON_VARIANT,
-      className,
-      href: _href,
-      pending,
-      pendingLabel,
-      disabled,
-      children,
-      ...rest
-    } = props;
-    return (
+/**
+ * A press on a button whose write is in flight: cancelling the click also cancels the
+ * form submission it would start, `Enter` in the form's fields included.
+ */
+function refusePress(event: MouseEvent<HTMLButtonElement>): void {
+  event.preventDefault();
+}
+
+/** The action form of `Button`, painted by the caller's `className` alone. */
+export function ActionButton({
+  pending,
+  pendingLabel,
+  disabled,
+  onClick,
+  'aria-disabled': ariaDisabled,
+  children,
+  ...rest
+}: Omit<ButtonProps, 'variant'>): ReactNode {
+  const label = inFlightLabel(pending, pendingLabel, children);
+  const inFlight = pending === true;
+  return (
+    <>
       <button
         {...rest}
-        disabled={disabled === true || pending === true}
-        className={buttonClass(variant, className)}
+        disabled={inFlight ? undefined : disabled}
+        aria-disabled={inFlight ? true : ariaDisabled}
+        onClick={inFlight ? refusePress : onClick}
       >
-        {inFlightLabel(pending, pendingLabel, children)}
+        {label}
       </button>
-    );
+      {pendingLabel !== undefined ? (
+        <span role="status" className="tai-visually-hidden">
+          {inFlight ? label : null}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+export function Button(props: ButtonActionProps | LinkButtonProps) {
+  if (props.href === undefined) {
+    const { variant = DEFAULT_BUTTON_VARIANT, className, href: _href, ...rest } = props;
+    return <ActionButton {...rest} className={buttonClass(variant, className)} />;
   }
 
   const { variant = DEFAULT_BUTTON_VARIANT, className, style, href, children, ...rest } = props;

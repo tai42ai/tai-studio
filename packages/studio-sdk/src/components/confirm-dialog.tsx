@@ -1,7 +1,8 @@
 /**
  * `ConfirmDialog` — a modal that asks the operator to confirm an action and then
  * runs it. It owns the scaffolding every confirm shares: a Cancel button, the
- * confirm button (reading "<pending label>…" and disabled while the action runs), and
+ * confirm button (in the `Button`'s pending state while the action runs: it keeps focus,
+ * holds `aria-disabled`, takes no press and reads "<pending label>…"), and
  * the action's failure read as a `WriteFailure` (a refusal because an
  * MCP server holds no tool listing on the answering worker shows as that refusal, any
  * other failure in the loud `ErrorState`). The caller supplies

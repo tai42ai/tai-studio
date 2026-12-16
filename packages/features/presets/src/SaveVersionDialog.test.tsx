@@ -138,7 +138,7 @@ describe('SaveVersionDialog', () => {
     expect(screen.getByRole('button', { name: 'Save as new version' })).toBeEnabled();
   });
 
-  it('reads "Saving version…" on its disabled submit while the save runs', async () => {
+  it('reads "Saving version…" on its held submit while the save runs', async () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn().mockReturnValue(new Promise(() => undefined));
     renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
@@ -151,7 +151,7 @@ describe('SaveVersionDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Save as new version' }));
 
     const submit = await screen.findByRole('button', { name: 'Saving version…' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     expect(submit).toHaveTextContent(/^Saving version…$/);
   });
 

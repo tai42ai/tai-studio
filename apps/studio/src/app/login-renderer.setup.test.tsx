@@ -140,7 +140,7 @@ describe('login renderer setup mode', () => {
     expect(body).toEqual({ setup_token: 'tok', owner_display_name: 'Owner' });
   });
 
-  it('setup in flight reads "Creating…" on its disabled submit button', async () => {
+  it('setup in flight reads "Creating…" on its held submit button', async () => {
     const user = userEvent.setup();
     let answer: (() => void) | undefined;
     server.use(
@@ -174,7 +174,7 @@ describe('login renderer setup mode', () => {
     await user.click(screen.getByRole('button', { name: 'Create owner and key' }));
 
     const submit = await screen.findByRole('button', { name: 'Creating…' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     expect(submit).toHaveTextContent(/^Creating…$/);
     await waitFor(() => {
       expect(answer).toBeDefined();

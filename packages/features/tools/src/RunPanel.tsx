@@ -22,7 +22,6 @@ import {
   type JsonSchema,
   SchemaForm,
   Skeleton,
-  Spinner,
   SubjectSection,
   type ToolPanelProps,
   useApi,
@@ -100,9 +99,8 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
   );
 }
 
-/** The run outcome: a background-submit failure, the synchronous running state, a
- * timeout, an answer the api-client refused (the unreadable panel), a generic error, and
- * the typed result. */
+/** The run outcome: a background-submit failure, a timeout, an answer the api-client
+ * refused (the unreadable panel), a generic error, and the typed result. */
 function RunOutcome({ run }: { readonly run: AutoFormRun }): ReactNode {
   return (
     <>
@@ -115,13 +113,6 @@ function RunOutcome({ run }: { readonly run: AutoFormRun }): ReactNode {
         ) : (
           <ErrorState message={errorMessage(run.background.error)} />
         )
-      ) : null}
-
-      {run.run.isPending ? (
-        <div role="status" className="tai-row">
-          <Spinner label="Running" />
-          <span>Running — the tool is executing on the server.</span>
-        </div>
       ) : null}
 
       {run.timedOut ? (

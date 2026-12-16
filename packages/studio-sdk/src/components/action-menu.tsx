@@ -10,12 +10,17 @@
  * trigger, then runs the item's action, so a dialog the action opens takes focus
  * from a settled trigger. A pointer press outside the menu closes it.
  *
+ * While the write an item started is in flight the trigger is a `Button` in its pending
+ * state, reading `pendingLabel` alone, and opens nothing; a menu whose items write carries
+ * its `pendingLabel` from its first render, as `Button` asks.
+ *
  * The caller passes only the items the session may use; with none the menu is
  * not drawn at all (a hidden control takes no line).
  */
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { ChevronDownIcon } from './icons';
+import { Button, type ButtonProps } from './primitives';
 
 export interface ActionMenuItem {
   readonly id: string;
@@ -25,13 +30,13 @@ export interface ActionMenuItem {
   readonly danger?: boolean;
 }
 
-export interface ActionMenuProps {
+export interface ActionMenuProps extends Pick<ButtonProps, 'pending' | 'pendingLabel'> {
   /** The trigger's accessible name, e.g. "Actions for Acme". */
   readonly label: string;
   readonly items: readonly ActionMenuItem[];
 }
 
-export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
+export function ActionMenu({ label, items, pending, pendingLabel }: ActionMenuProps): ReactNode {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -100,11 +105,13 @@ export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
 
   return (
     <div className="tai-action-menu">
-      <button
+      <Button
         ref={triggerRef}
         type="button"
-        className="tai-btn tai-btn-ghost"
-        aria-label={label}
+        variant="ghost"
+        pending={pending}
+        pendingLabel={pendingLabel}
+        aria-label={pending === true ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -112,7 +119,7 @@ export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
           setOpen((was) => !was);
         }}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && !open) {
+          if (event.key === 'ArrowDown' && !open && pending !== true) {
             event.preventDefault();
             setOpen(true);
           }
@@ -120,7 +127,7 @@ export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
       >
         Actions
         <ChevronDownIcon />
-      </button>
+      </Button>
       {open ? (
         <div
           ref={menuRef}

@@ -68,10 +68,10 @@ describe('ConfirmDialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('reads "<pending label>…" on the disabled confirm while the action runs, its one name', () => {
+  it('reads "<pending label>…" on the aria-disabled confirm while the action runs, its one name', () => {
     renderConfirm({ isPending: true });
     const confirm = screen.getByRole('button', { name: 'Deleting…' });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
     expect(confirm).toHaveTextContent(/^Deleting…$/);
     expect(screen.queryByRole('button', { name: /Delete scope/ })).toBeNull();
   });
