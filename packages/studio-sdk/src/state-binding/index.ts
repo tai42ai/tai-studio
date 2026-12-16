@@ -31,6 +31,7 @@ export type { QueryInvalidator } from './attachments-cache';
 export { invalidateBoundStateAttachments } from './attachments-cache';
 export type { InheritedBindingReads, StateBindingReads } from './binding-reads';
 export { boundStateNames, inheritedBindingReads, stateBindingReads } from './binding-reads';
+export type { StateAttachBase, StateBindingBase } from './binding-value';
 export type { BindingJqFieldProps, TemplateJqSuggestion } from './BindingJqField';
 export { appendTjq, BindingJqField } from './BindingJqField';
 export type { BindingTemplatedJqFieldProps } from './BindingTemplatedJqField';
@@ -52,9 +53,14 @@ export type {
 export { stateBindingEditorData } from './editor-data';
 export type { InjectionListProps } from './InputInjectionRow';
 export { INJECTION_PARAMS_LABEL, InjectionList } from './InputInjectionRow';
-export type { InheritedSubject, StateAttachRowProps } from './StateAttachRow';
+export type { AttachInjections, InheritedSubject, StateAttachRowProps } from './StateAttachRow';
 export { StateAttachRow } from './StateAttachRow';
-export type { StateBindingEditorProps } from './StateBindingEditor';
+export type {
+  StateBindingEditorBaseProps,
+  StateBindingEditorProps,
+  StateBindingEditorWithInjectionsProps,
+  StateBindingEditorWithoutInjectionsProps,
+} from './StateBindingEditor';
 export { StateBindingEditor } from './StateBindingEditor';
 export type { StateBindingSectionProps } from './StateBindingSection';
 export { StateBindingSection } from './StateBindingSection';

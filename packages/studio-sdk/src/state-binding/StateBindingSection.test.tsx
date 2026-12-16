@@ -9,6 +9,7 @@ describe('StateBindingSection', () => {
     const user = userEvent.setup();
     render(
       <StateBindingSection
+        inputInjections
         outcomeOnlyOnTurn={false}
         value={null}
         onChange={vi.fn()}
@@ -27,6 +28,7 @@ describe('StateBindingSection', () => {
   it('opens expanded when a binding already exists', () => {
     render(
       <StateBindingSection
+        inputInjections
         outcomeOnlyOnTurn={false}
         value={{
           states: [

@@ -4,10 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { StateBindingBase } from './binding-value';
 import { StateBindingEditor } from './StateBindingEditor';
 import type { BindingStateOption, BindingTemplateOption } from './types';
 
-const STATES: BindingStateOption[] = [{ name: 'counters' }, { name: 'notes' }];
+const STATES: BindingStateOption[] = [
+  { name: 'counters', attachments: { status: 'ready', templates: ['tally'] } },
+  { name: 'notes' },
+];
 const TEMPLATES: BindingTemplateOption[] = [
   { name: 'tally', templateJq: [{ name: 'current', purpose: 'input' }] },
 ];
@@ -20,6 +24,7 @@ function Harness({
   const [value, setValue] = useState<StateBinding | null>(null);
   return (
     <StateBindingEditor
+      inputInjections
       outcomeOnlyOnTurn={false}
       value={value}
       statesCatalog={STATES}
@@ -42,6 +47,7 @@ describe('StateBindingEditor', () => {
   it('renders a Skeleton while the catalog loads', () => {
     const { container } = render(
       <StateBindingEditor
+        inputInjections
         outcomeOnlyOnTurn={false}
         value={null}
         statesCatalog={[]}
@@ -56,6 +62,7 @@ describe('StateBindingEditor', () => {
   it('shows the catalog error state', () => {
     render(
       <StateBindingEditor
+        inputInjections
         outcomeOnlyOnTurn={false}
         value={null}
         statesCatalog={[]}
@@ -104,5 +111,78 @@ describe('StateBindingEditor', () => {
     await user.click(screen.getByRole('button', { name: /Remove state/ }));
     expect(onChange).toHaveBeenLastCalledWith(null);
     expect(screen.getByText('No state bound')).toBeInTheDocument();
+  });
+
+  it('edits the input injections of an attach', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await user.click(screen.getByRole('button', { name: 'Attach a state' }));
+    await user.click(screen.getByRole('combobox', { name: 'State' }));
+    await user.click(await screen.findByRole('option', { name: 'counters' }));
+    await user.click(screen.getByRole('checkbox', { name: 'tally' }));
+    await user.click(screen.getByRole('button', { name: 'Add input' }));
+    const value = onChange.mock.calls.at(-1)?.[0] as StateBinding | null;
+    expect(value?.states[0]?.input_injections).toEqual([
+      { template_jq: 'current', jq: null, params: null, into: '' },
+    ]);
+  });
+});
+
+function HarnessWithoutInjections({
+  onChange,
+}: {
+  readonly onChange: (value: StateBindingBase | null) => void;
+}) {
+  const [value, setValue] = useState<StateBindingBase | null>(null);
+  return (
+    <StateBindingEditor
+      inputInjections={false}
+      outcomeOnlyOnTurn
+      value={value}
+      statesCatalog={STATES}
+      templatesCatalog={TEMPLATES}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
+describe('StateBindingEditor on a door without input injections', () => {
+  it('says what an attached state does on this door', () => {
+    render(<HarnessWithoutInjections onChange={vi.fn()} />);
+    expect(
+      screen.getByText(
+        "Attach a state to call its templates from the run's jq and update the record after it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('attaches and edits a state with subject, scope and updates and no inputs list', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<HarnessWithoutInjections onChange={onChange} />);
+    await user.click(screen.getByRole('button', { name: 'Attach a state' }));
+    await user.click(screen.getByRole('combobox', { name: 'State' }));
+    await user.click(await screen.findByRole('option', { name: 'counters' }));
+    await user.click(screen.getByRole('checkbox', { name: 'tally' }));
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Scope' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add update' })).toBeInTheDocument();
+    expect(screen.queryByText('Inputs')).not.toBeInTheDocument();
+    const value = onChange.mock.calls.at(-1)?.[0] as StateBindingBase | null;
+    expect(value).toEqual({
+      states: [
+        {
+          state: 'counters',
+          templates: ['tally'],
+          subject_expr: null,
+          scope_expr: null,
+          updates: [],
+        },
+      ],
+    });
   });
 });

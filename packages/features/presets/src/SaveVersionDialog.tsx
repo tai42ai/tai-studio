@@ -126,6 +126,7 @@ export function SaveVersionDialog({
           />
         ) : bindingSeeded ? (
           <StateBindingSection
+            inputInjections
             outcomeOnlyOnTurn
             value={draft.stateBinding}
             onChange={draft.setStateBinding}

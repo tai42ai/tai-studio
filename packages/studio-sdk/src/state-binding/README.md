@@ -5,6 +5,14 @@ plugin's own door) authors, plus its pure helpers. Lives in the SDK so any plugi
 door reuses it; holds no edge to jq (the jq fields render through the host's ambient
 `ExpressionFieldContext`, else a plain textarea) and paints from SDK tokens only.
 
+## Doors with and without input injections
+
+The host says per door whether it offers input injections (`inputInjections`). On a door
+that offers them the value is the api-client's `StateBinding` and each card has an Inputs
+list. On a door that offers none the value is a `StateBindingBase`: its attaches
+(`StateAttachBase`) carry no `input_injections` key and the card has no Inputs list; the
+attached templates' `input` jq stay offered as `tjq_…` inserts in the card's jq fields.
+
 ## The canonical jq contracts
 
 - **template `input` jq** — input is the record (`.`), declared params bound as

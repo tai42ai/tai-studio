@@ -9,10 +9,11 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '../components/primitives';
 import { StateBindingEditor, type StateBindingEditorProps } from './StateBindingEditor';
 
-export interface StateBindingSectionProps extends StateBindingEditorProps {
+/** The editor's props, plus the disclosure's copy. */
+export type StateBindingSectionProps = StateBindingEditorProps & {
   /** Copy on the disclosure toggle. */
   readonly label?: string;
-}
+};
 
 export function StateBindingSection({
   label = 'Bind state (optional)',

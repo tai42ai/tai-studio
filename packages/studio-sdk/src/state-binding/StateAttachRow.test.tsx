@@ -51,7 +51,15 @@ function Harness({
       attach={attach}
       statesCatalog={statesCatalog}
       templatesCatalog={TEMPLATES}
-      onChange={setAttach}
+      onChange={(next) => {
+        setAttach({ ...attach, ...next });
+      }}
+      injections={{
+        value: attach.input_injections,
+        onChange: (next) => {
+          setAttach({ ...attach, input_injections: [...next] });
+        },
+      }}
       onRemove={onRemove}
     />
   );
@@ -166,7 +174,6 @@ describe('StateAttachRow', () => {
           templates: [],
           subject_expr: { content: '.a' },
           scope_expr: null,
-          input_injections: [],
           updates: [],
         }}
         statesCatalog={STATES}
@@ -191,7 +198,6 @@ describe('StateAttachRow', () => {
           templates: [],
           subject_expr: null,
           scope_expr: null,
-          input_injections: [],
           updates: [],
         }}
         statesCatalog={STATES}
@@ -217,7 +223,6 @@ describe('StateAttachRow', () => {
           templates: [],
           subject_expr: { content: '.a' },
           scope_expr: null,
-          input_injections: [],
           updates: [],
         }}
         statesCatalog={STATES}
@@ -239,10 +244,13 @@ describe('StateAttachRow', () => {
           templates: ['ghost'],
           subject_expr: { content: '.a' },
           scope_expr: null,
-          input_injections: [
+          updates: [],
+        }}
+        injections={{
+          value: [
             { template_jq: 'ghost.read', jq: null, params: { content: '{n: .k}' }, into: 'x' },
           ],
-          updates: [],
+          onChange: vi.fn(),
         }}
         statesCatalog={STATES}
         templatesCatalog={TEMPLATES}
@@ -267,7 +275,6 @@ describe('StateAttachRow', () => {
           templates: ['ghost'],
           subject_expr: { content: '.a' },
           scope_expr: null,
-          input_injections: [],
           updates: [
             {
               template_jq: 'ghost.bump',
@@ -302,7 +309,6 @@ describe('StateAttachRow', () => {
           templates: [],
           subject_expr: { content: '.a' },
           scope_expr: null,
-          input_injections: [],
           updates: [],
         }}
         statesCatalog={STATES}
