@@ -74,6 +74,9 @@ overrides:
   # advisories in the 3.x line, patched at 3.1.9. Dev-only, reached transitively
   # through @microsoft/api-extractor -> ajv.
   'fast-uri@3': '>=3.1.9 <4'
+  # semver range-parsing ReDoS in the 6.x line, patched at 6.3.2. Dev-only, reached
+  # transitively through @babel/core -> @babel/helper-compilation-targets.
+  'semver@6': '>=6.3.2 <7'
 
 minimumReleaseAgeExclude:
   - '@tai42/jq-studio@0.1.0 || 0.1.1 || 0.1.2 || 0.1.3 || 0.1.6'
