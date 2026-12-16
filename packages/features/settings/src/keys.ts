@@ -40,9 +40,6 @@ export { rolesKey } from '@tai42/studio-sdk';
 /** Key for a role's append-only version history + audit trail. */
 export const roleVersionsKey = (name: string) => ['auth-role-versions', name] as const;
 
-/** Key for the template-manager template ids (named-condition selector source). */
-export const templateNamesKey = ['auth-template-names'] as const;
-
 /** Key for the available backup sections (`{ name, secret }`). */
 export const backupSectionsKey = ['backup-sections'] as const;
 

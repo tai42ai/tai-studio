@@ -43,6 +43,7 @@ export function SaveVersionDialog({
   const { reads: bindingReads, ...binding } = useStateBindingSources(
     detail.base_tool,
     draft.outputSchema.schema,
+    draft.stateBinding,
   );
   // The dialog only opens for an existing preset (a base is always in play), so the
   // env-key read runs immediately; it fails closed to a bare variable input.
@@ -126,6 +127,8 @@ export function SaveVersionDialog({
           />
         ) : bindingSeeded ? (
           <StateBindingSection
+            inputInjections
+            outcomeOnlyOnTurn
             value={draft.stateBinding}
             onChange={draft.setStateBinding}
             {...binding}

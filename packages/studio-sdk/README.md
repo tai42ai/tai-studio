@@ -139,21 +139,24 @@ come from the host, which mounts a catalog hook once above its tree:
   (`UseTemplatedTextCatalog`) returning a `TemplatedTextCatalog`, called only when a
   templated-text field renders.
 
+`templatedTextReads(api)` gives the two reads the catalog is built from — the storage
+presence signal and the stored-template names, gated on presence — as plain
+`{ queryKey, queryFn, enabled }` objects the host's own query stack runs;
+`templatedTextCatalog` folds their results into the catalog:
+
 ```tsx
 import { useQuery } from '@tanstack/react-query';
-import { TemplatedTextCatalogContext, templatedTextCatalog, useApi } from '@tai42/studio-sdk';
+import {
+  TemplatedTextCatalogContext,
+  templatedTextCatalog,
+  templatedTextReads,
+  useApi,
+} from '@tai42/studio-sdk';
 
 function useCatalog() {
-  const api = useApi();
-  const storage = useQuery({
-    queryKey: ['storage', 'info'],
-    queryFn: ({ signal }) => api.getStorageInfo(signal),
-  });
-  const templates = useQuery({
-    queryKey: ['templates', 'names'],
-    queryFn: ({ signal }) => api.listTemplates(signal),
-    enabled: storage.data?.present === true,
-  });
+  const reads = templatedTextReads(useApi());
+  const storage = useQuery(reads.storage);
+  const templates = useQuery(reads.templateNames(storage.data));
   return templatedTextCatalog(storage, templates);
 }
 

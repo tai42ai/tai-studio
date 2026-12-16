@@ -17,6 +17,7 @@ const RUN_ID_SHOWN = 'Zq3vK8mP2xL9…';
 const SAVE = {
   id: '41',
   status: 'failed',
+  landed_status: null,
   run_id: RUN_ID,
   states: ['notes'],
   subjects: [
@@ -63,7 +64,16 @@ async function serve(page: Page): Promise<void> {
     (url) => url.pathname === '/api/state-pending-saves',
     async (route) => {
       await route.fulfill({
-        json: { data: { items: [SAVE], next_cursor: null, outstanding: 1, failed: 1 } },
+        json: {
+          data: {
+            items: [SAVE],
+            next_cursor: null,
+            outstanding: 1,
+            failed: 1,
+            awaiting_outcome: 0,
+            parked: 0,
+          },
+        },
       });
     },
   );

@@ -5,7 +5,7 @@
  * earlier submit is cleared when a new one starts.
  */
 import { runsAsRefusalOf } from '@tai42/api-client';
-import { useApi } from '@tai42/studio-sdk';
+import { invalidateBoundStateAttachments, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -38,8 +38,9 @@ export function useAddSchedule(onClose: () => void) {
 
   const add = useMutation({
     mutationFn: (body: ScheduleBody) => api.addSchedule(body),
-    onSuccess: () => {
+    onSuccess: (_added, body) => {
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
+      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       onClose();
     },
   });

@@ -4,7 +4,8 @@
  *
  *  - Template: the fields (`schema`) as a read-only tree — or, when the fragment schema is
  *    a stored template reference, that reference read-only — the write policies
- *    (`regimes`) as a table, the check jq behind a disclosure, the parameters
+ *    (`regimes`) as a table, the read policy (`reads`) with what it allows, the
+ *    check jq behind a disclosure, the parameters
  *    as a table, and whether writes are traced.
  *  - Jq: every template jq by name, purpose, description, and its declared
  *    params / writes, each with its jq behind a disclosure.
@@ -166,6 +167,12 @@ function SchemaSection({
   );
 }
 
+const READS_EXPLANATION: Record<StateTemplateDocument['reads'], string> = {
+  programs:
+    "Only this template's own programs read and change its records. A binding with a custom injection or update jq on a state that holds this template is refused.",
+  free: "Any jq may read this template's records, a binding's custom injection and update jq included.",
+};
+
 function TemplateTab({ document }: { readonly document: StateTemplateDocument }): ReactNode {
   const regimes = document.regimes;
   const parameters = document.parameters;
@@ -197,6 +204,22 @@ function TemplateTab({ document }: { readonly document: StateTemplateDocument })
           </Table>
         </section>
       ) : null}
+
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
+        <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Read policy</h3>
+        <p style={{ margin: 0 }} data-testid="template-reads">
+          Reads: <code>{document.reads}</code>
+        </p>
+        <p
+          style={{
+            margin: 0,
+            fontSize: 'var(--tai-text-sm)',
+            color: 'var(--tai-color-text-muted)',
+          }}
+        >
+          {READS_EXPLANATION[document.reads]}
+        </p>
+      </section>
 
       {check !== null ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>

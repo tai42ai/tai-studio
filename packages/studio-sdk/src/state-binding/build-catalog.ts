@@ -6,6 +6,7 @@
 import type { StateListItem, StateTemplateListItem } from '@tai42/api-client';
 
 import type {
+  BindingStateAttachments,
   BindingStateOption,
   BindingTemplateJqOption,
   BindingTemplateOption,
@@ -31,9 +32,18 @@ export function templatesCatalogFromList(
   });
 }
 
-/** The states catalog from `listStates()`; per-state attachments are resolved lazily elsewhere. */
-export function statesCatalogFromList(states: readonly StateListItem[]): BindingStateOption[] {
-  return states.map((state) => ({ name: state.name }));
+/**
+ * The states catalog from `listStates()`, each state carrying the read of its attached
+ * templates when `attachments` holds one (the states the binding names).
+ */
+export function statesCatalogFromList(
+  states: readonly StateListItem[],
+  attachments: ReadonlyMap<string, BindingStateAttachments>,
+): BindingStateOption[] {
+  return states.map((state) => {
+    const read = attachments.get(state.name);
+    return read === undefined ? { name: state.name } : { name: state.name, attachments: read };
+  });
 }
 
 /**

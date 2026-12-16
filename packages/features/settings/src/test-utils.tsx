@@ -12,6 +12,7 @@ import {
   CapabilityProvider,
   FailedRefreshBoundary,
   NavigationProvider,
+  storageInfoKey,
   ThemeProvider,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
@@ -47,7 +48,7 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
     module: 'test',
     surfaces: [],
   };
-  queryClient.setQueryData(['storage', 'info'], storagePresent);
+  queryClient.setQueryData(storageInfoKey, storagePresent);
 
   // A projection drives the capability context to `ready`: seed a session key so
   // `AuthProvider` is authenticated and `CapabilityProvider` fetches `getMe`. With

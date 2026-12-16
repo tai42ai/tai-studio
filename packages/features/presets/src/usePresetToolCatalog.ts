@@ -16,13 +16,14 @@ import {
   toolBadgesByName,
   toolDescriptionsByName,
   toolMetaKey,
+  toolSchemaKey,
   useApi,
   useToolDisplayNames,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { presetSchemaKey, presetsListKey, presetToolsKey, presetToolTagsKey } from './keys';
+import { presetsListKey, presetToolsKey, presetToolTagsKey } from './keys';
 import { inputFieldNames } from './preset-body';
 
 /** The base-picker's enrichment reads plus their derived maps. */
@@ -45,7 +46,7 @@ export function usePresetToolCatalog(base: string | null) {
     queryFn: () => api.listToolMeta(),
   });
   const schemaQuery = useQuery({
-    queryKey: presetSchemaKey(base ?? ''),
+    queryKey: toolSchemaKey(base ?? ''),
     queryFn: () => api.getToolSchema(base ?? ''),
     enabled: hasBase,
   });

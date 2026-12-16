@@ -26,6 +26,7 @@ import type { TemplatedText } from '@tai42/api-client';
 import {
   templatedTextCatalog,
   TemplatedTextField,
+  templatedTextReads,
   useApi,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
@@ -34,7 +35,6 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 
 import { ConditionInlineEditor } from './ConditionInlineEditor';
 import { InlineConfirm } from './InlineConfirm';
-import { templateNamesKey } from './keys';
 import { KeyValueEditor } from './KeyValueEditor';
 import {
   computePolicyFields,
@@ -180,16 +180,10 @@ export function PolicySection({
   const seededPolicyData = objectToRows(seed?.policy_data).length > 0;
 
   // The stored templates the id picker offers — gated on a storage backend being
-  // present (the list door 500s without one; a storage-free deployment is supported).
-  const storageQuery = useQuery({
-    queryKey: ['storage', 'info'],
-    queryFn: ({ signal }) => api.getStorageInfo(signal),
-  });
-  const templatesQuery = useQuery({
-    queryKey: templateNamesKey,
-    queryFn: ({ signal }) => api.listTemplates(signal),
-    enabled: storageQuery.data?.present === true,
-  });
+  // present (a storage-free deployment is supported).
+  const reads = templatedTextReads(api);
+  const storageQuery = useQuery(reads.storage);
+  const templatesQuery = useQuery(reads.templateNames(storageQuery.data));
 
   const fields = useMemo<PolicyFields>(
     () =>

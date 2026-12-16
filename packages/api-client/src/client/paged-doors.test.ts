@@ -103,7 +103,7 @@ const PAGED_DOORS: readonly PagedDoor[] = [
     door: 'GET /api/state-pending-saves',
     read: (client) => client.listPendingSaves(page),
     query: sentQuery,
-    answer: { ...emptyPage, outstanding: 0, failed: 0 },
+    answer: { ...emptyPage, outstanding: 0, failed: 0, awaiting_outcome: 0, parked: 0 },
   },
 ];
 

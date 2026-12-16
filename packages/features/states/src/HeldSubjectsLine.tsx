@@ -1,7 +1,8 @@
 /**
- * The line above a Records table when some of the state's subjects are held by a failed pending
- * save: their rows show the last applied data. "Pending saves" scrolls to the card that retries
- * or discards the save. Nothing renders when no subject is held.
+ * The line above a Records table when some of the state's subjects are held by a pending save
+ * that failed or is awaiting its reply: their rows show the last applied data. A held save does
+ * not say which of the two holds it, so "Pending saves" scrolls to the card that offers each
+ * save's own actions. Nothing renders when no subject is held.
  */
 import type { HeldPendingSave } from '@tai42/api-client';
 import type { ReactNode } from 'react';
@@ -20,8 +21,8 @@ export function HeldSubjectsLine({
   if (subjects.size === 0) return null;
   return (
     <p style={{ margin: 0, color: 'var(--tai-color-warn-text)' }} data-testid="held-subjects-line">
-      {subjects.size} subject(s) on this state are held by a failed pending save and show their last
-      applied data. Retry or discard it under{' '}
+      {subjects.size} subject(s) on this state are held by a pending save that failed or is awaiting
+      its reply, and show their last applied data. See it under{' '}
       <button
         type="button"
         className="tai-link"

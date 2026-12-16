@@ -60,7 +60,11 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
     metaRead,
     reads: toolReads,
   } = useScheduleTools();
-  const { bindingProps, templatedTextTemplates, reads: bindingReads } = useScheduleBinding(tool);
+  const {
+    bindingProps,
+    templatedTextTemplates,
+    reads: bindingReads,
+  } = useScheduleBinding(tool, stateBinding);
   const binding = useExecutionKeyBinding();
   const keysQuery = useScheduleExecutionKeys(binding.mode === 'checked');
   const subject = useScheduleSubject();
@@ -158,7 +162,13 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
           templatedTextTemplates={templatedTextTemplates}
         />
 
-        <StateBindingSection value={stateBinding} onChange={setStateBinding} {...bindingProps} />
+        <StateBindingSection
+          inputInjections
+          outcomeOnlyOnTurn
+          value={stateBinding}
+          onChange={setStateBinding}
+          {...bindingProps}
+        />
 
         {add.isError && keyRefusal === null ? (
           <ErrorState message={errorMessage(add.error)} />

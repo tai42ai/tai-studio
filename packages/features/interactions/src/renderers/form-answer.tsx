@@ -1,11 +1,20 @@
-import type { FormOption, FormPage, FormReactions, FormUpdate } from '@tai42/api-client';
-import { schemas } from '@tai42/api-client';
+import type {
+  DisplayBlock,
+  FormOption,
+  FormPage,
+  FormReactions,
+  FormUpdate,
+} from '@tai42/api-client';
 import type { JsonSchema, SchemaFormErrors } from '@tai42/studio-sdk';
 import {
   Button,
   changedTopLevelKeys,
+  errorPathField,
+  fieldNamesOf,
   firstPageWithError,
+  pageElementRuns,
   SchemaForm,
+  schemaWithRangeFloors,
   schemaWithSendOptions,
   validateAgainstSchema,
   withFoldedUpdate,
@@ -24,6 +33,7 @@ import {
 } from './answer-schema';
 import { DisplayBlocks, ReviewReadback } from './form-display';
 import { FormStepStatus, ReactionErrorNotice, type ReactionFailure } from './form-lines';
+import { parseFormPayload } from './form-payload';
 import { MalformedPayload } from './malformed-payload';
 import {
   answerStackStyle,
@@ -36,76 +46,6 @@ import {
   stepNavStyle,
 } from './renderer-styles';
 import { useLatestReaction } from './use-latest-reaction';
-
-/** An inert reactions declaration — a static form that never calls a reaction handler. */
-const NO_REACTIONS: FormReactions = {
-  field_changed: [],
-  page_advanced: [],
-  submitted: false,
-  choices: [],
-};
-
-/** The parsed form payload, or the loud message to show when a block is malformed. */
-type ParsedForm =
-  | { readonly malformed: string }
-  | {
-      readonly schema: JsonSchema;
-      readonly values: Record<string, unknown>;
-      readonly options: Record<string, readonly FormOption[]>;
-      readonly pages: readonly FormPage[];
-      readonly reactions: FormReactions;
-    };
-
-/** Sentinel distinguishing a malformed optional block from an absent (undefined) one. */
-const MALFORMED = Symbol('malformed');
-
-/** Parse one optional payload block: absent → undefined, malformed → the sentinel. */
-function optionalBlock<T>(
-  raw: unknown,
-  parse: (value: unknown) => { success: true; data: T } | { success: false },
-): T | undefined | typeof MALFORMED {
-  if (raw === undefined) return undefined;
-  const parsed = parse(raw);
-  return parsed.success ? parsed.data : MALFORMED;
-}
-
-/**
- * Parse `schema`/`data`/`pages`/`reactions` off the form payload. An absent block leaves
- * the bare form; a present-but-malformed one is a LOUD message, never a silent drop — the
- * server validates each before delivery, so a bad shape here is a corrupt frame.
- */
-function parseFormPayload(payload: Record<string, unknown>): ParsedForm {
-  const schema = payload.schema;
-  if (!isPlainObject(schema)) {
-    return { malformed: 'This form question is malformed: its schema must be an object.' };
-  }
-  const data = optionalBlock(payload.data, (v) => schemas.formData.safeParse(v));
-  if (data === MALFORMED) {
-    return {
-      malformed:
-        'This form question is malformed: its prefilled data is not in the expected shape.',
-    };
-  }
-  const pages = optionalBlock(payload.pages, (v) => schemas.formPages.safeParse(v));
-  if (pages === MALFORMED) {
-    return {
-      malformed: 'This form question is malformed: its pages are not in the expected shape.',
-    };
-  }
-  const reactions = optionalBlock(payload.reactions, (v) => schemas.formReactions.safeParse(v));
-  if (reactions === MALFORMED) {
-    return {
-      malformed: 'This form question is malformed: its reactions are not in the expected shape.',
-    };
-  }
-  return {
-    schema,
-    values: data?.values ?? {},
-    options: data?.options ?? {},
-    pages: pages ?? [],
-    reactions: reactions ?? NO_REACTIONS,
-  };
-}
 
 export interface FormAnswerProps extends AnswerRendererProps {
   /** A submit began, before the form's own checks. */
@@ -251,7 +191,10 @@ function SchemaFormAnswer({
     const found = validateAgainstSchema(answerSchema, answer, { fieldWording });
     setValidationErrors(found);
     if (Object.keys(found).length === 0) return true;
-    const target = firstPageWithError(pages, found);
+    const target = firstPageWithError(
+      pages.map((page) => ({ fields: fieldNamesOf(page.elements) })),
+      found,
+    );
     if (target !== -1) setStep(target);
     return false;
   };
@@ -299,12 +242,17 @@ function SchemaFormAnswer({
     return <MalformedPayload message="This form question is malformed: it has no pages to show." />;
   }
 
-  /** Validate the current page of `answer` against `answerSchema`, show what it found, and
-   * report whether the page is clean. */
+  /** Validate the current page of `answer`, show what it found, and report whether the page
+   * is clean. The whole answer is judged against `answerSchema`, so a check that reads a
+   * field on another page (a range END against its START) holds on this page too; only the
+   * errors on this page's fields are kept. */
   const validatePage = (answer: unknown, answerSchema: JsonSchema): boolean => {
-    const found = validateAgainstSchema(pageInputSchema(answerSchema, currentPage), answer, {
-      fieldWording,
-    });
+    const pageFields = new Set(fieldNamesOf(currentPage.elements));
+    const found = Object.fromEntries(
+      Object.entries(validateAgainstSchema(answerSchema, answer, { fieldWording })).filter(
+        ([path]) => pageFields.has(errorPathField(path)),
+      ),
+    );
     setValidationErrors(found);
     return Object.keys(found).length === 0;
   };
@@ -337,7 +285,6 @@ function SchemaFormAnswer({
       currentPage={currentPage}
       isLast={step === pages.length - 1}
       schema={effectiveSchema}
-      pageSchema={pageInputSchema(effectiveSchema, currentPage)}
       objectValue={objectValue}
       value={value}
       errors={errors}
@@ -404,15 +351,15 @@ function SinglePageForm({
   );
 }
 
-/** The stepped surface: a step status, the page's display blocks, its body (fields or a
- *  review readback), the options legend, and the Back / Next / Submit navigation. */
+/** The stepped surface: a step status, the page's elements in drawing order (each stretch
+ *  of display blocks in its place among the input fields), a review page's readback, the
+ *  options legend, and the Back / Next / Submit navigation. */
 function SteppedForm({
   pages,
   step,
   currentPage,
   isLast,
   schema,
-  pageSchema,
   objectValue,
   value,
   errors,
@@ -434,7 +381,6 @@ function SteppedForm({
   readonly currentPage: FormPage;
   readonly isLast: boolean;
   readonly schema: JsonSchema;
-  readonly pageSchema: JsonSchema;
   readonly objectValue: Record<string, unknown>;
   readonly value: unknown;
   readonly errors: SchemaFormErrors;
@@ -451,22 +397,33 @@ function SteppedForm({
   readonly onNext: () => void;
   readonly onSubmit: () => void;
 }): ReactNode {
+  // Bounded before narrowing, so a range END keeps the bound of a START on another page.
+  const drawnSchema = schemaWithRangeFloors(schema, objectValue);
   return (
     <div style={answerStackStyle}>
       <FormStepStatus pages={pages} step={step} label={stepProgressLabel} />
       <ReactionErrorNotice failure={reactionError} label={updateFailedLabel} />
-      <DisplayBlocks blocks={currentPage.display} reactionDisplay={reactionDisplay} />
+      {pageStretches(currentPage, schema).map((stretch, index) =>
+        stretch.kind === 'fields' ? (
+          <SchemaForm
+            key={`fields-${String(index)}`}
+            schema={fieldsInputSchema(drawnSchema, stretch.names)}
+            value={value}
+            onChange={onChange}
+            errors={errors}
+            fieldWording={fieldWording}
+          />
+        ) : (
+          <DisplayBlocks
+            key={`display-${String(index)}`}
+            blocks={stretch.blocks}
+            reactionDisplay={reactionDisplay}
+          />
+        ),
+      )}
       {currentPage.kind === 'review' ? (
         <ReviewReadback schema={schema} value={objectValue} fieldWording={fieldWording} />
-      ) : (
-        <SchemaForm
-          schema={pageSchema}
-          value={value}
-          onChange={onChange}
-          errors={errors}
-          fieldWording={fieldWording}
-        />
-      )}
+      ) : null}
       <FormSendOptions options={options} />
       <div style={stepNavStyle}>
         <div>
@@ -494,22 +451,48 @@ function SteppedForm({
   );
 }
 
+/** One stretch of a drawn page: a run of input fields, or a run of display blocks. */
+type PageStretch =
+  | { readonly kind: 'fields'; readonly names: readonly string[] }
+  | { readonly kind: 'display'; readonly blocks: readonly DisplayBlock[] };
+
 /**
- * The schema a single page answers against: the form schema narrowed to this page's
- * declared fields (and the required set narrowed to them). The whole value object flows
- * through unchanged, so a conditional predicate that references a field on another page
- * still resolves and no entered value is dropped between steps.
+ * `page`'s elements in drawing order, as stretches: each run of consecutive fields, and
+ * each run of consecutive display blocks gathered into one stack.
  */
-function pageInputSchema(schema: JsonSchema, page: FormPage): JsonSchema {
+function pageStretches(page: FormPage, schema: JsonSchema): PageStretch[] {
+  const stretches: PageStretch[] = [];
+  let blocks: DisplayBlock[] | undefined;
+  for (const run of pageElementRuns(page.elements, schema.properties ?? {})) {
+    if (run.kind === 'fields') {
+      blocks = undefined;
+      stretches.push({ kind: 'fields', names: run.names });
+    } else if (blocks === undefined) {
+      blocks = [run.element];
+      stretches.push({ kind: 'display', blocks });
+    } else {
+      blocks.push(run.element);
+    }
+  }
+  return stretches;
+}
+
+/**
+ * The schema a set of a page's fields is drawn from: the form schema narrowed to those
+ * fields (and the required set narrowed to them). The whole value object flows through
+ * unchanged, so a conditional predicate that references a field elsewhere still resolves
+ * and no entered value is dropped between steps.
+ */
+function fieldsInputSchema(schema: JsonSchema, names: readonly string[]): JsonSchema {
   const declared = schema.properties ?? {};
   // Built from entries so every field name, `__proto__` included, lands as an own key.
   const properties = Object.fromEntries(
-    page.fields.flatMap((name) => {
+    names.flatMap((name) => {
       const prop = Object.hasOwn(declared, name) ? declared[name] : undefined;
       return prop === undefined ? [] : [[name, prop] as const];
     }),
   );
-  const required = (schema.required ?? []).filter((name) => page.fields.includes(name));
+  const required = (schema.required ?? []).filter((name) => names.includes(name));
   return { ...schema, properties, required };
 }
 

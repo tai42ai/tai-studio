@@ -29,6 +29,7 @@ import {
   Skeleton,
   TagsInput,
   templatedTextCatalog,
+  templatedTextReads,
   TextInput,
   useApi,
   useRegisterRefreshableRead,
@@ -236,20 +237,11 @@ function DeclarationEditorBody({
    */
   readonly resolvedSchema?: Record<string, unknown> | null;
 }): ReactNode {
-  const api = useApi();
   // The stored templates the schema field's picker offers, gated on a storage backend being
-  // present (the list door 500s without one; a storage-free deployment is supported). Presence
-  // is the shared `['storage', 'info']` query the templates/storage screens read, so React
-  // Query serves it once.
-  const storageQuery = useQuery({
-    queryKey: ['storage', 'info'],
-    queryFn: ({ signal }) => api.getStorageInfo(signal),
-  });
-  const templatesQuery = useQuery({
-    queryKey: ['templates', 'names'],
-    queryFn: ({ signal }) => api.listTemplates(signal),
-    enabled: storageQuery.data?.present === true,
-  });
+  // present (a storage-free deployment is supported).
+  const reads = templatedTextReads(useApi());
+  const storageQuery = useQuery(reads.storage);
+  const templatesQuery = useQuery(reads.templateNames(storageQuery.data));
   useRegisterRefreshableRead(storageQuery);
   useRegisterRefreshableRead(templatesQuery);
   const catalog = templatedTextCatalog(storageQuery, templatesQuery);

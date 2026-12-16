@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { findByRef, resolveCallName, resolveTemplateJq } from './catalog';
+import type { StateBindingBase } from './binding-value';
+import {
+  findByRef,
+  resolveCallName,
+  resolveNamedCall,
+  resolveTemplateJq,
+  type TemplateCallNaming,
+} from './catalog';
 import type { BindingTemplateOption } from './types';
 
 const CATALOG: BindingTemplateOption[] = [
@@ -96,5 +103,45 @@ describe('resolveCallName — catalog-driven, never split by string', () => {
   it('returns null for an unknown handle', () => {
     expect(resolveCallName('ghost__x', catalog)).toBeNull();
     expect(resolveCallName('nope', catalog)).toBeNull();
+  });
+});
+
+const attach = (state: string, templates: string[]): StateBindingBase['states'][number] => ({
+  state,
+  templates,
+  subject_expr: null,
+  scope_expr: null,
+  updates: [],
+});
+
+/** A host naming that qualifies a jq by its state once its template is attached on two states. */
+const byState: TemplateCallNaming = (target, binding) =>
+  binding.states.filter((entry) => entry.templates.includes(target.template)).length > 1
+    ? `${target.state}__${target.template}__${target.name}`
+    : target.name;
+
+describe('resolveNamedCall — the inverse of a host naming, over the binding', () => {
+  it('resolves a host-named call to its attached state and the row ref', () => {
+    const binding = { states: [attach('counters', ['tally']), attach('notes', ['tally', 'log'])] };
+    expect(resolveNamedCall('counters__tally__current', binding, CATALOG, byState)).toEqual({
+      state: 'counters',
+      ref: 'current',
+    });
+    // On `notes` both templates declare `current`, so the row ref is attachment-qualified.
+    expect(resolveNamedCall('notes__tally__current', binding, CATALOG, byState)).toEqual({
+      state: 'notes',
+      ref: 'tally.current',
+    });
+    expect(resolveNamedCall('current', binding, CATALOG, byState)).toEqual({
+      state: 'notes',
+      ref: 'log.current',
+    });
+  });
+
+  it('is null for a name the host naming does not give', () => {
+    const binding = { states: [attach('counters', ['tally']), attach('notes', ['tally'])] };
+    expect(resolveNamedCall('current', binding, CATALOG, byState)).toBeNull();
+    // An update jq is never named as a call.
+    expect(resolveNamedCall('counters__tally__bump', binding, CATALOG, byState)).toBeNull();
   });
 });

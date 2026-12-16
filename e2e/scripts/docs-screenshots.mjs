@@ -63,6 +63,10 @@
  *                  its fields view and its raw JSON view.
  *   - preset-maps — the create-preset dialog after authoring an input schema, an input
  *                  map and an output map.
+ *   - preset-state-updates — the create-preset dialog's state binding: one template update on
+ *                  the seeded `notes` state set to apply on the reply's delivery outcome (its
+ *                  Applies field), its adapter mapping and op id, via a forced update template jq
+ *                  on the `preferences` template in `GET /api/state-templates`.
  *   - states-{list,declaration,templates,records,consumers,record} — the platform state
  *                  store (`GET /api/states*`, `/api/state-templates`): the seeded `notes`
  *                  state's list row, its Declaration / Templates / Records / Consumers
@@ -70,13 +74,15 @@
  *   - state-template-typed — the state-template screen for the seeded `display` template: its
  *                  fields, Write policies, Parameters (name, schema, default) and the Trace writes line.
  *   - states-pending-saves — the States page's Pending saves card on its All outstanding tab:
- *                  the newer save held behind a failed save (Retry / Discard), newest first, via a
- *                  forced `GET /api/state-pending-saves` payload (the demo backend runs nothing
- *                  whose save can fail).
+ *                  a save awaiting its reply's outcome (Discard), the newer save held behind a
+ *                  failed save (no action: it applies once that one is retried or discarded) and
+ *                  the failed save (Retry / Discard), newest first, via a forced
+ *                  `GET /api/state-pending-saves` payload (the demo backend runs nothing whose save
+ *                  can fail or wait on a reply).
  *   - states-records-held — the Records tab with the line above the subjects table that counts
- *                  the subjects held by a failed pending save and links to the Pending saves card,
- *                  via the live subjects page with a forced `held` entry (the same failed save the
- *                  pending-saves frame shows).
+ *                  the subjects held by a pending save that has not applied and links to the
+ *                  Pending saves card, via the live subjects page with a forced `held` entry (the
+ *                  same failed save the pending-saves frame shows).
  *   - states-records-check — the Records tab's "Check records against the schema" card after a
  *                  live walk of the `notes` thread records: the summary and the misfits table, via
  *                  the live check page with a forced misfit added (every seeded record fits the
@@ -360,6 +366,31 @@ function routeDialogField(page, label, { group = false } = {}) {
     .locator(`.tai-field:has(> ${group ? 'span' : 'label'}:text-is("${label}"))`);
 }
 
+/**
+ * Bring the dialog content from `first`'s top to `last`'s bottom whole inside the dialog's
+ * scrolling body, below its header: the viewport grows by what the content lacks, then
+ * `first` is scrolled to the body's top. An element shot of content taller than the body
+ * would take in the header drawn over it.
+ */
+async function fitInDialogBody(page, first, last) {
+  const top = await first.evaluate((el) => el.getBoundingClientRect().top);
+  const bottom = await last.evaluate((el) => el.getBoundingClientRect().bottom);
+  const scroller = await first.evaluate((el) => {
+    let node = el.parentElement;
+    while (node && node.scrollHeight <= node.clientHeight) node = node.parentElement;
+    if (!node) throw new Error('the dialog has no scrolling body');
+    return node.getBoundingClientRect().height;
+  });
+  const grow = Math.max(0, Math.ceil(bottom - top - scroller) + 48);
+  if (grow > 0) {
+    await page.setViewportSize({ width: VIEWPORT.width, height: VIEWPORT.height + grow });
+    await page.waitForTimeout(200);
+  }
+  await first.evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
+  });
+}
+
 /** Open the route CREATE dialog and pick the target kind (`Agent`, `Tool` or `Session`). */
 async function openRouteDialog(page, targetKind) {
   await page.getByRole('button', { name: 'Create route' }).click();
@@ -555,10 +586,12 @@ async function showResolved(page, text) {
 // apply is refused after the run committed (a re-declare between the two, or a deferred call
 // that fails), and the demo backend runs nothing that defers a call or stages across a
 // re-declare. Two saves on one `notes` subject: the older one failed its records phase, the
-// newer one waits behind it. Each answer is the door's real page shape (decoded by the
-// studio's strict `pendingSavesPage` schema), answered per `status` filter the way the door
-// filters: `failed` lists the failed save, `outstanding` (or none) both. The ages are
-// relative to the capture, so the Age column reads the same on every run.
+// newer one waits behind it; a third, newest save on another subject waits for its turn's reply
+// to land (a reply the demo backend never sends). Each answer is the door's real page shape
+// (decoded by the studio's strict `pendingSavesPage` schema), answered per `status` filter the
+// way the door filters: `failed`, `awaiting_outcome` and `parked` list the saves in that status,
+// `outstanding` (or none) all three. The ages are relative to the capture, so the Age column
+// reads the same on every run.
 const PENDING_SAVES_SUBJECT = {
   target_kind: 'tool',
   target_name: 'studio_demo_echo',
@@ -578,6 +611,7 @@ function pendingSavesPage(status) {
     last_error:
       "ValueValidationError: state 'notes' subject tool/studio_demo_echo/thread/t-002: record invalid under the state schema at $.items[0].id: 7 is not of type 'string'",
     failed_phase: 'records',
+    landed_status: null,
     created_at: ago(12),
     failed_at: ago(12),
   };
@@ -591,12 +625,48 @@ function pendingSavesPage(status) {
     attempts: 0,
     last_error: null,
     failed_phase: null,
+    landed_status: null,
     created_at: ago(4),
     failed_at: null,
   };
-  const items = status === 'failed' ? [failed] : [held, failed];
-  return { items, next_cursor: null, outstanding: 2, failed: 1 };
+  const awaiting = {
+    id: '43',
+    status: 'awaiting_outcome',
+    run_id: '5e1f7a2b-9c3d-4f8e-a6b0-2d4c6e8f0a13',
+    states: ['notes'],
+    subjects: [{ state: 'notes', subject: { ...PENDING_SAVES_SUBJECT, key: 't-001' } }],
+    calls: [],
+    attempts: 0,
+    last_error: null,
+    failed_phase: null,
+    landed_status: null,
+    created_at: ago(1),
+    failed_at: null,
+  };
+  const all = [awaiting, held, failed];
+  const items =
+    status === null || status === 'outstanding' ? all : all.filter((s) => s.status === status);
+  return { items, next_cursor: null, outstanding: 3, failed: 1, awaiting_outcome: 1, parked: 0 };
 }
+
+// The demo's attached `preferences` template declares no update program, so the template catalog
+// is fetched live and answered with one added to it: `set_locale`, which writes the template's
+// `locale` from its `locale` input once the reply is delivered. The binding editor offers it as
+// an update source; it may apply on the reply's delivery outcome because it declares the
+// `status` input the platform sets then.
+const PREFERENCES_UPDATE_JQ = {
+  set_locale: {
+    purpose: 'update',
+    description: 'set the display locale',
+    params: ['locale', 'status'],
+    reads: [],
+    writes: [['locale']],
+    jq: {
+      content:
+        'if $input.status == "delivered" then [{op: "set", path: ["locale"], value: $input.locale}] else [] end',
+    },
+  },
+};
 
 // The Records tab's held line reads the `held` entries the subjects page carries. The live
 // page is fetched and answered with the two saves of the pending-saves payload above added:
@@ -2173,24 +2243,54 @@ const AUTHED_PAGES = [
       await outputMap.getByRole('textbox').first().fill('{text: .greeting}');
       await outputMap.getByRole('textbox').first().blur();
       await page.mouse.move(0, 0);
-      const inputSchema = dialog.getByTestId('create-preset-input-schema');
-      const top = await inputSchema.evaluate((el) => el.getBoundingClientRect().top);
-      const bottom = await outputMap.evaluate((el) => el.getBoundingClientRect().bottom);
-      const scroller = await inputSchema.evaluate((el) => {
-        let node = el.parentElement;
-        while (node && node.scrollHeight <= node.clientHeight) node = node.parentElement;
-        if (!node) throw new Error('preset-maps: the create dialog has no scrolling body');
-        return node.getBoundingClientRect().height;
-      });
-      const grow = Math.max(0, Math.ceil(bottom - top - scroller) + 48);
-      if (grow > 0) {
-        await page.setViewportSize({ width: VIEWPORT.width, height: VIEWPORT.height + grow });
-        await page.waitForTimeout(200);
-      }
-      await inputSchema.evaluate((el) => {
-        el.scrollIntoView({ block: 'start' });
-      });
+      await fitInDialogBody(page, dialog.getByTestId('create-preset-input-schema'), outputMap);
     },
+  },
+  {
+    // The create-preset dialog's state binding with one update: the forced `set_locale` update
+    // template jq above on the seeded `notes` state, its Applies field set to the reply's delivery
+    // outcome with the line that it applies only on a conversation turn, its adapter mapping (the
+    // `locale` row, and `status` read-only as the platform sets it) and op id. The Updates group is
+    // captured whole, fitted inside the dialog's scrolling body so its header covers none of it.
+    // Nothing is submitted, so no backend state is touched.
+    name: 'preset-state-updates',
+    path: '/presets',
+    wait: 'button:has-text("Create preset")',
+    setup: async (page) => {
+      await page.route(
+        (url) => url.pathname === '/api/state-templates',
+        async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          const data = body.data.map((template) =>
+            template.name === 'preferences'
+              ? { ...template, template_jq: PREFERENCES_UPDATE_JQ }
+              : template,
+          );
+          await route.fulfill({ response, json: { ...body, data } });
+        },
+      );
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Create preset' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('remember_locale');
+      await dialog.getByRole('combobox', { name: /Base tool/ }).click();
+      await page.getByRole('option', { name: 'studio_demo_form' }).first().click();
+      await dialog.getByRole('button', { name: 'Bind state (optional)' }).click();
+      await dialog.getByRole('button', { name: 'Attach a state' }).click();
+      await dialog.getByRole('combobox', { name: 'State' }).click();
+      await page.getByRole('option', { name: 'notes', exact: true }).click();
+      await dialog.getByRole('checkbox', { name: 'preferences' }).click();
+      await dialog.getByRole('button', { name: 'Add update' }).click();
+      await dialog.getByRole('combobox', { name: 'Applies' }).click();
+      await page.getByRole('option', { name: "On the reply's delivery outcome" }).click();
+      await dialog.getByTestId('adapter-platform-status').waitFor();
+      await page.mouse.move(0, 0);
+      const updates = dialog.getByRole('group', { name: 'Updates' });
+      await fitInDialogBody(page, updates, updates);
+    },
+    frame: (page) => page.getByRole('dialog').getByRole('group', { name: 'Updates' }),
   },
   // --- States screens (the platform state store) -------------------------------
   // The nine frames the docs "## States" section shows, all under the seeded `notes`
@@ -2269,10 +2369,11 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The Pending saves card with a failed save and the outstanding save held behind it,
-    // from the forced pending-saves payload above (the live `notes` list stays beneath it).
-    // The card opens on its Failed tab; the action switches to All outstanding so both rows
-    // are framed, and waits for the newer save's row. The card is captured whole.
+    // The Pending saves card with a save awaiting its reply's outcome, a failed save and the
+    // outstanding save held behind it, from the forced pending-saves payload above (the live
+    // `notes` list stays beneath it). The card opens on its Failed tab; the action switches to
+    // All outstanding so every row is framed, and waits for the newest save's row. The card is
+    // captured whole.
     name: 'states-pending-saves',
     path: '/states',
     wait: '[data-testid="pending-saves-summary"]',
@@ -2288,10 +2389,10 @@ const AUTHED_PAGES = [
       );
     },
     action: async (page) => {
-      await page.getByRole('tab', { name: 'All outstanding' }).click();
+      await page.getByRole('tab', { name: /^All outstanding/ }).click();
       await page
         .locator('#state-pending-saves')
-        .getByRole('cell', { name: '42', exact: true })
+        .getByRole('cell', { name: '43', exact: true })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
     frame: (page) => page.locator('#state-pending-saves'),

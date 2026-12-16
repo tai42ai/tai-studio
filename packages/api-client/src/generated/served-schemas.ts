@@ -60,13 +60,13 @@ export type FormReactionEvent = z.infer<typeof formReactionEvent>;
 export const hookSubject = z.object({ "key_expr": templatedText, "kind": z.string(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type HookSubject = z.infer<typeof hookSubject>;
 
-export const stateInjection = z.object({ "into": z.string().min(1), "jq": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
+export const stateInjection = z.object({ "into": z.string().min(1), "jq": templatedText.nullable().default(null), "params": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateInjection = z.infer<typeof stateInjection>;
 
-export const stateUpdate = z.object({ "adapter": templatedText.nullable().default(null), "jq": templatedText.nullable().default(null), "op_id": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
+export const stateUpdate = z.object({ "adapter": templatedText.nullable().default(null), "jq": templatedText.nullable().default(null), "on": z.enum(["result","outcome"]).default("result"), "op_id": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateUpdate = z.infer<typeof stateUpdate>;
 
-export const stateAttach = z.object({ "input_injections": z.array(stateInjection).default([]), "scope_expr": templatedText.nullable().default(null), "state": z.string(), "subject_expr": templatedText, "templates": z.array(z.string()).default([]), "updates": z.array(stateUpdate).default([]) }).strict();
+export const stateAttach = z.object({ "input_injections": z.array(stateInjection).default([]), "scope_expr": templatedText.nullable().default(null), "state": z.string(), "subject_expr": templatedText.nullable().default(null), "templates": z.array(z.string()).default([]), "updates": z.array(stateUpdate).default([]) }).strict();
 export type StateAttach = z.infer<typeof stateAttach>;
 
 export const stateBinding = z.object({ "states": z.array(stateAttach).min(1) }).strict();
@@ -138,7 +138,7 @@ export type StateTemplateReconcile = z.infer<typeof stateTemplateReconcile>;
 export const stateTemplateTrace = z.object({ "enabled": z.boolean().default(false) }).strict();
 export type StateTemplateTrace = z.infer<typeof stateTemplateTrace>;
 
-export const stateTemplateDocument = z.object({ "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
+export const stateTemplateDocument = z.object({ "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
 export type StateTemplateDocument = z.infer<typeof stateTemplateDocument>;
 
 export const targetConversationConfig = z.object({ "greeting_template": z.string().nullable().default(null), "multichannel": z.boolean().default(false), "state_binding": stateBinding.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) });
@@ -663,7 +663,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -682,6 +682,29 @@ export const servedDocumentsJson = {
                       "target_kind": "tool",
                       "target_name": "echo",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "This line is not available right now.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "none",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -895,7 +918,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -1152,7 +1175,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -1171,6 +1194,29 @@ export const servedDocumentsJson = {
                       "target_kind": "tool",
                       "target_name": "echo",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "This line is not available right now.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "none",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -1384,7 +1430,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -1955,7 +2001,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -1974,6 +2020,29 @@ export const servedDocumentsJson = {
                       "target_kind": "tool",
                       "target_name": "echo",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "This line is not available right now.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "none",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -2152,7 +2221,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -2358,7 +2427,7 @@ export const servedDocumentsJson = {
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -2377,6 +2446,29 @@ export const servedDocumentsJson = {
                       "target_kind": "tool",
                       "target_name": "echo",
                       "thread": "t-1"
+                    },
+                    "unseen": {
+                      "entries": [
+                        {
+                          "id": "m-0",
+                          "inbound": {
+                            "id": "i-0",
+                            "kind": "message",
+                            "source": "chat-line",
+                            "text": "show the status"
+                          },
+                          "origin": "client",
+                          "outcome": {
+                            "answer": "This line is not available right now.",
+                            "parts": null,
+                            "status": "error"
+                          },
+                          "target_action": "none",
+                          "target_kind": "agent",
+                          "target_name": "assistant"
+                        }
+                      ],
+                      "truncated": false
                     }
                   }
                 },
@@ -2555,7 +2647,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address)",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
                   "name": "turn"
                 },
                 {
@@ -3074,7 +3166,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -3109,12 +3201,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -3138,8 +3238,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -3165,7 +3264,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -3201,6 +3300,26 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
+            }
+          },
           "template_jq": {
             "anyOf": [
               {
@@ -3222,7 +3341,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -3288,6 +3407,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -3734,7 +3862,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -3769,12 +3897,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -3798,8 +3934,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -3825,7 +3960,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -3861,6 +3996,26 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
+            }
+          },
           "template_jq": {
             "anyOf": [
               {
@@ -3882,7 +4037,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -3948,6 +4103,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -4355,7 +4519,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -4390,12 +4554,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -4419,8 +4591,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -4446,7 +4617,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -4482,6 +4653,26 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
+            }
+          },
           "template_jq": {
             "anyOf": [
               {
@@ -4503,7 +4694,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -4569,6 +4760,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -4860,7 +5060,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -4895,12 +5095,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -4924,8 +5132,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -4951,7 +5158,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -4987,6 +5194,26 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
+            }
+          },
           "template_jq": {
             "anyOf": [
               {
@@ -5008,7 +5235,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -5074,6 +5301,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -5535,7 +5771,7 @@ export const servedDocumentsJson = {
       },
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -5570,12 +5806,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -5599,8 +5843,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -5626,7 +5869,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -5660,6 +5903,26 @@ export const servedDocumentsJson = {
                   }
                 }
               ]
+            }
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
             }
           },
           "template_jq": {
@@ -5719,7 +5982,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -5785,6 +6048,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -6576,7 +6848,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -6612,6 +6884,26 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
+            }
+          },
           "template_jq": {
             "anyOf": [
               {
@@ -6633,7 +6925,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -6699,6 +6991,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -6787,7 +7088,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+    "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
     "properties": {
       "input_injections": {
         "items": {
@@ -6821,12 +7122,20 @@ export const servedDocumentsJson = {
         "type": "string"
       },
       "subject_expr": {
-        "$ref": "#/$defs/TemplatedText",
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TemplatedText"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
         "x-tai42-expression": {
           "blurb": "the run input the dispatch is about to run on",
           "label": "subject expression",
           "language": "jq",
-          "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+          "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
           "sample": {
             "account_id": "acct_42"
           }
@@ -6848,8 +7157,7 @@ export const servedDocumentsJson = {
       }
     },
     "required": [
-      "state",
-      "subject_expr"
+      "state"
     ],
     "title": "StateAttach",
     "type": "object"
@@ -6858,7 +7166,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -6893,12 +7201,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -6922,15 +7238,14 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -6966,6 +7281,26 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
+            }
+          },
           "template_jq": {
             "anyOf": [
               {
@@ -6987,7 +7322,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -7053,6 +7388,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -7374,7 +7718,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+    "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
     "properties": {
       "into": {
         "minLength": 1,
@@ -7408,6 +7752,26 @@ export const servedDocumentsJson = {
               }
             }
           ]
+        }
+      },
+      "params": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TemplatedText"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "x-tai42-expression": {
+          "blurb": "the run input the dispatch is about to run on",
+          "label": "injection params",
+          "language": "jq",
+          "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+          "sample": {
+            "value": 2
+          }
         }
       },
       "template_jq": {
@@ -7783,7 +8147,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "A state-template document: a reusable schema fragment and the programs that give records meaning.\n\nIt carries the reusable schema fragment plus the parameters, write regimes, attach-time\n``declarations`` and ``trace`` switch the platform owns, plus ``template_jq`` (named jq\nprograms — ``input``-purpose reads and ``update``-purpose record operations) and ``reconcile``\n(how a declarations edit settles open records) that give the record its meaning. A template is\ndata end to end: the states API serves an input-purpose result for a subject and applies an\nupdate-purpose program to a subject generically, so a template is usable through the API with no\nother engine. ``extra=\"forbid\"`` refuses any key outside these.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias). The ``declarations``,\n``template_jq`` and ``reconcile`` sections carry their served sub-shapes\n(:class:`StateTemplateDeclarations`, :class:`StateTemplateJq`,\n:class:`StateTemplateReconcile`); the skeleton store does the semantic validation (jq\ncompilation, regime/record path resolution against the fragment) these models do not.",
+    "description": "A state-template document: a reusable schema fragment and the programs that give records meaning.\n\nIt carries the reusable schema fragment plus the parameters, write regimes, read regime\n(``reads``), attach-time ``declarations`` and ``trace`` switch the platform owns, plus\n``template_jq`` (named jq programs — ``input``-purpose reads and ``update``-purpose record\noperations) and ``reconcile`` (how a declarations edit settles open records) that give the\nrecord its meaning. A template is data end to end: the states API serves an input-purpose\nresult for a subject and applies an update-purpose program to a subject generically, so a\ntemplate is usable through the API with no other engine. ``extra=\"forbid\"`` refuses any key\noutside these.\n\n``reads`` is the read side of the write regimes. ``programs`` declares that the record subtree\nunder each attachment of the template is read only by the template's own ``input`` programs\n(the platform evaluates them over the record) and changed only by its ``update`` programs\n(applied through the platform's apply chokepoint): a consumer's own jq never holds that\nsubtree, whether or not its text reads it. ``free`` (the default) puts no limit on who reads\nthe subtree. The model carries the value; the doors that admit consumer jq enforce it.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias). The ``declarations``,\n``template_jq`` and ``reconcile`` sections carry their served sub-shapes\n(:class:`StateTemplateDeclarations`, :class:`StateTemplateJq`,\n:class:`StateTemplateReconcile`); the skeleton store does the semantic validation (jq\ncompilation, regime/record path resolution against the fragment) these models do not.",
     "properties": {
       "declarations": {
         "anyOf": [
@@ -7818,6 +8182,15 @@ export const servedDocumentsJson = {
         "default": {},
         "title": "Parameters",
         "type": "object"
+      },
+      "reads": {
+        "default": "free",
+        "enum": [
+          "programs",
+          "free"
+        ],
+        "title": "Reads",
+        "type": "string"
       },
       "reconcile": {
         "anyOf": [
@@ -7919,7 +8292,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+    "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
     "properties": {
       "adapter": {
         "anyOf": [
@@ -7986,6 +8359,15 @@ export const servedDocumentsJson = {
           ]
         }
       },
+      "on": {
+        "default": "result",
+        "enum": [
+          "result",
+          "outcome"
+        ],
+        "title": "On",
+        "type": "string"
+      },
       "op_id": {
         "anyOf": [
           {
@@ -8035,7 +8417,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "StateAttach": {
         "additionalProperties": false,
-        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+        "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
         "properties": {
           "input_injections": {
             "default": [],
@@ -8070,12 +8452,20 @@ export const servedDocumentsJson = {
             "type": "string"
           },
           "subject_expr": {
-            "$ref": "#/$defs/TemplatedText",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "x-tai42-expression": {
               "blurb": "the run input the dispatch is about to run on",
               "label": "subject expression",
               "language": "jq",
-              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string",
+              "returns": "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
               "sample": {
                 "account_id": "acct_42"
               }
@@ -8099,8 +8489,7 @@ export const servedDocumentsJson = {
           }
         },
         "required": [
-          "state",
-          "subject_expr"
+          "state"
         ],
         "title": "StateAttach",
         "type": "object"
@@ -8126,7 +8515,7 @@ export const servedDocumentsJson = {
       },
       "StateInjection": {
         "additionalProperties": false,
-        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``into`` IS the adapter for an injection — the run-input field the value lands\nunder. Frozen.",
+        "description": "One input injection placed into the run input under ``into`` before the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``input``-purpose template jq\n(``name`` or ``<template>.<name>``) evaluated over the record, or ``jq`` is a templated\ntext rendering to a custom program over the record (its ``.``) with the run input bound as\n``$input``. ``params`` (only beside ``template_jq``) is a templated text rendering to a jq\nover the run input (its ``.``) that produces the named program's ``$params`` object; the\nvariables in scope are those the binding's runtime binds for its slots. It is present exactly\nwhen the named program declares params; a program that declares none takes ``{}``. ``into`` IS\nthe adapter for an\ninjection — the run-input field the value lands under. Frozen.",
         "properties": {
           "into": {
             "minLength": 1,
@@ -8162,6 +8551,26 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TemplatedText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "x-tai42-expression": {
+              "blurb": "the run input the dispatch is about to run on",
+              "label": "injection params",
+              "language": "jq",
+              "returns": "the named template_jq program's $params object, carrying exactly its declared params",
+              "sample": {
+                "value": 2
+              }
+            }
+          },
           "template_jq": {
             "anyOf": [
               {
@@ -8183,7 +8592,7 @@ export const servedDocumentsJson = {
       },
       "StateUpdate": {
         "additionalProperties": false,
-        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression. Frozen.",
+        "description": "One update applied through the store after the dispatch.\n\nExactly one source is set: ``template_jq`` names an ``update``-purpose template jq\n(``name`` or ``<template>.<name>``) whose ``.input`` object the optional ``adapter`` (a\ntemplated text rendering to a jq over the tool output, its ``.``, with the run input bound\nas ``$input``) shapes from the run's output/input; or ``jq`` is a templated text rendering\nto a custom program over the tool output (its ``.``) with the run input bound as ``$input``\nand the record as ``$record``, authoring the whole op batch itself (a custom update carries\nno adapter). ``op_id`` is an optional templated text rendering to an idempotency-key\nexpression.\n\n``on`` says when the update applies. ``result`` (the default) applies it over the run's result\nafter a clean terminal. ``outcome`` holds it until the conversation turn's reply reaches its\nfirst announced delivery status, then applies it with that status set on the program's input\nobject under :data:`OUTCOME_STATUS_KEY`; it names a ``template_jq`` program, and its input must\nbe an object that does not carry that key itself. Frozen.",
         "properties": {
           "adapter": {
             "anyOf": [
@@ -8249,6 +8658,15 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "on": {
+            "default": "result",
+            "enum": [
+              "result",
+              "outcome"
+            ],
+            "title": "On",
+            "type": "string"
           },
           "op_id": {
             "anyOf": [
@@ -8336,7 +8754,7 @@ export const servedDocumentsJson = {
         }
       }
     },
-    "description": "Per-target configuration for the conversation bridge, keyed by ``(target_kind, target_name)``.\n\nThe key names the agent or tool an inbound turn is routed to.\n``multichannel`` opts the target into person linking; ``greeting_template`` is the\nfirst-contact greeting, which may reference at most the ``{pairing_code}`` placeholder\n(minted at greeting time). The row carries no server-derived fields, so it IS its own\ncreate payload — no Create/stored split. An unknown ``{...}`` placeholder is refused so\na typo cannot render literally; a blank template string is refused, because ``None`` is\nthe explicit spelling for \"no greeting\". Frozen.",
+    "description": "Per-target configuration for the conversation bridge, keyed by ``(target_kind, target_name)``.\n\nThe key names the agent template, session or tool an inbound turn is routed to.\n``multichannel`` opts the target into person linking; ``greeting_template`` is the\nfirst-contact greeting, which may reference at most the ``{pairing_code}`` placeholder\n(minted at greeting time). The row carries no server-derived fields, so it IS its own\ncreate payload — no Create/stored split. An unknown ``{...}`` placeholder is refused so\na typo cannot render literally; a blank template string is refused, because ``None`` is\nthe explicit spelling for \"no greeting\". Frozen.",
     "properties": {
       "greeting_template": {
         "anyOf": [

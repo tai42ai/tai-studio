@@ -709,12 +709,12 @@ describe('state-binding schema', () => {
     expect(() => schemas.stateInjection.parse({ template_jq: 'balance.current' })).toThrow();
   });
 
-  it('throws on an attach missing its subject expression', () => {
-    expect(() => schemas.stateAttach.parse({ state: 'notes' })).toThrow();
+  it('defaults an omitted subject expression to null (the run context supplies the record)', () => {
+    expect(schemas.stateAttach.parse({ state: 'notes' }).subject_expr).toBeNull();
   });
 
   it('leaves subject-expression non-emptiness to the server (the published schema does not constrain it)', () => {
-    // The published contract schema types subject_expr as a plain templated text with
+    // The published contract schema types subject_expr as a nullable templated text with
     // no min-length, so the generated schema parses one the server would later refuse;
     // non-emptiness is the server's authority, not a client-side refinement.
     expect(

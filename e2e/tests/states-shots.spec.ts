@@ -25,7 +25,7 @@ import {
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
+import { API_KEY, gone, ok, seedCredential } from './helpers';
 
 needs('kind:states', 'mutable', 'setting:hooks');
 
@@ -56,18 +56,9 @@ const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
  * consumer hook whose subject kind the state declares. Idempotent against a persisted
  * backend — the declaration/record PUTs upsert, the template PUT carries `replace=true`,
  * the delta's fixed `op_id` dedupes, and the attachment + hook are re-created after a
- * best-effort delete. Each step's response is asserted, so a broken seed fails here.
+ * delete that tolerates only a 404. Each step's response is asserted, so a broken seed fails here.
  */
 async function seedStateStore(api: APIRequestContext): Promise<void> {
-  const ok = async (
-    res: Awaited<ReturnType<APIRequestContext['put']>>,
-    what: string,
-  ): Promise<void> => {
-    if (!res.ok()) {
-      throw new Error(`${what} failed (${String(res.status())}): ${await res.text()}`);
-    }
-  };
-
   await ok(
     await api.put(`/api/states/${STATE}`, {
       data: {
@@ -111,7 +102,10 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
     'upload template document',
   );
 
-  await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`).catch(() => undefined);
+  await gone(
+    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+    'detach the template',
+  );
   await ok(
     await api.put(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
       data: { path: ['prefs'], parameters: {}, declarations: {} },
@@ -150,7 +144,7 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
     'apply set_by_key delta to thread/t-002',
   );
 
-  await api.delete(`/api/hooks/${CONSUMER_HOOK}`).catch(() => undefined);
+  await gone(await api.delete(`/api/hooks/${CONSUMER_HOOK}`), 'remove the consumer hook');
   await ok(
     await api.post('/api/hooks', {
       data: {

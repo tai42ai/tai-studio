@@ -3,7 +3,7 @@
  * THE SKELETON (the boot recipe) — real login, real server-injected import map,
  * real plugin bundles.
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { type APIResponse, expect, type Locator, type Page } from '@playwright/test';
 
 import { STUDIO_API_KEY } from '../playwright.config';
 import { actingAsSession, stubSession } from './session-stubs';
@@ -40,6 +40,17 @@ export const FEATURE_ROUTES = [
   '/manifest',
   '/system',
 ] as const;
+
+/** Raise unless `res` is a 2xx, naming the step `what`, the status and the body. */
+export async function ok(res: APIResponse, what: string): Promise<void> {
+  if (!res.ok()) throw new Error(`${what} failed (${String(res.status())}): ${await res.text()}`);
+}
+
+/** Accept a delete that succeeded or found nothing (404); raise on anything else, as {@link ok}. */
+export async function gone(res: APIResponse, what: string): Promise<void> {
+  if (res.status() === 404) return;
+  await ok(res, what);
+}
 
 /** The sessionStorage key `useAuth` reads/writes for the "remember" opt-in. */
 const SESSION_KEY = 'tai-studio.apiKey';

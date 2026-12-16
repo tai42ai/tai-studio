@@ -11,9 +11,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ConfigsTable } from './ConfigsTable';
 import {
+  agentListing,
   fullProjection,
   makeConfig,
   PageWriteEnds,
+  pickOption,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
@@ -124,11 +126,11 @@ describe('ConfigsTable — CRUD', () => {
     renderCrud({ listConversationConfigs: vi.fn().mockResolvedValue({ items: [], total: 0 }) });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    expect(await screen.findByRole('textbox', { name: /Target name/ })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Target kind' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
-      expect(screen.queryByRole('textbox', { name: /Target name/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Target kind' })).not.toBeInTheDocument();
     });
   });
 
@@ -137,11 +139,11 @@ describe('ConfigsTable — CRUD', () => {
     renderCrud({ listConversationConfigs: vi.fn().mockResolvedValue({ items: [], total: 0 }) });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    expect(await screen.findByRole('textbox', { name: /Target name/ })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Target kind' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await waitFor(() => {
-      expect(screen.queryByRole('textbox', { name: /Target name/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Target kind' })).not.toBeInTheDocument();
     });
   });
 
@@ -180,10 +182,14 @@ describe('ConfigsTable — CRUD', () => {
       config: makeConfig(),
     });
     const list = vi.fn().mockResolvedValue({ items: [], total: 0 });
-    renderCrud({ listConversationConfigs: list, setConversationConfig });
+    renderCrud({
+      listConversationConfigs: list,
+      setConversationConfig,
+      listAgents: vi.fn().mockResolvedValue(agentListing(['assistant'])),
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    await user.type(await screen.findByRole('textbox', { name: /Target name/ }), 'assistant');
+    await pickOption(user, 'Agent', 'assistant');
     // The card button and the dialog's submit share a label; scope to the dialog.
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Create config' }));
@@ -191,8 +197,9 @@ describe('ConfigsTable — CRUD', () => {
     await waitFor(() => {
       expect(setConversationConfig).toHaveBeenCalled();
     });
-    // The default target_kind ('agent') and the typed name reach the body.
+    // The default target_kind ('agent') and the picked name reach the body.
     expect(setConversationConfig.mock.calls[0]?.[0]).toMatchObject({
+      target_kind: 'agent',
       target_name: 'assistant',
       multichannel: false,
       greeting_template: null,
@@ -202,17 +209,18 @@ describe('ConfigsTable — CRUD', () => {
     });
   });
 
-  it('blocks a create with a blank target name (no API call)', async () => {
+  it('blocks a create with no target picked (no API call)', async () => {
     const user = userEvent.setup();
     const setConversationConfig = vi.fn();
     renderCrud({
       listConversationConfigs: vi.fn().mockResolvedValue({ items: [], total: 0 }),
       setConversationConfig,
+      listAgents: vi.fn().mockResolvedValue(agentListing(['assistant'])),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    await screen.findByRole('textbox', { name: /Target name/ });
-    // Submit without a name (scope to the dialog — the card button shares the label).
+    await screen.findByRole('combobox', { name: 'Agent' });
+    // Submit with no target picked (scope to the dialog — the card button shares the label).
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Create config' }));
 
@@ -227,16 +235,19 @@ describe('ConfigsTable — CRUD', () => {
     renderCrud({
       listConversationConfigs: vi.fn().mockResolvedValue({ items: [], total: 0 }),
       setConversationConfig,
+      listAgents: vi.fn().mockResolvedValue(agentListing(['assistant'])),
+      listTools: vi.fn().mockResolvedValue(['lookup_record']),
+      listToolTags: vi.fn().mockResolvedValue([]),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    const name = await screen.findByRole('textbox', { name: /Target name/ });
-    await user.type(name, 'assistant');
+    await pickOption(user, 'Agent', 'assistant');
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Create config' }));
     expect(await dialog.findByText(refusal)).toBeInTheDocument();
 
-    await user.clear(name);
+    // A new target kind clears the picked name.
+    await pickOption(user, 'Target kind', 'Tool');
     await user.click(dialog.getByRole('button', { name: 'Create config' }));
 
     expect(await dialog.findByText('A target name is required.')).toBeInTheDocument();

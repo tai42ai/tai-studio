@@ -9,9 +9,11 @@ import { type ReactNode, useContext, useMemo } from 'react';
 
 import { ownValue } from '../guards';
 import { ExpandedShapesContext } from './context';
-import { DateRangeField, dateRangePairs, fieldDrawingOrder } from './date-range-field';
+import { DateRangeField, dateRangePairs } from './date-range-field';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
+import { fieldDrawingOrder } from './page-elements';
+import { boundRangeEnds } from './range-floor';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 import { isFieldVisible } from './visibility';
 
@@ -20,7 +22,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 export function ObjectFields({
-  properties,
+  properties: declaredProperties,
   shape,
   requiredKeys,
   root,
@@ -55,6 +57,8 @@ export function ObjectFields({
   fieldWording?: Readonly<Record<string, FieldWords>>;
 }): ReactNode {
   const obj = isPlainObject(value) ? value : {};
+  // Each range END draws bounded by its START's current date (`boundRangeEnds`).
+  const properties = boundRangeEnds(declaredProperties, obj, root);
   const above = useContext(ExpandedShapesContext);
   const expanded = useMemo(() => new Set(above).add(shape), [above, shape]);
   const changeFor = useKeyedCallbacks<string, unknown>(

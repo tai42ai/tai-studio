@@ -40,9 +40,14 @@ function client(over: Partial<StubApiClient> = {}): StubApiClient {
       folded_from: [],
     }),
     listStateWrites: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
-    listPendingSaves: vi
-      .fn()
-      .mockResolvedValue({ items: [], next_cursor: null, outstanding: 0, failed: 0 }),
+    listPendingSaves: vi.fn().mockResolvedValue({
+      items: [],
+      next_cursor: null,
+      outstanding: 0,
+      failed: 0,
+      awaiting_outcome: 0,
+      parked: 0,
+    }),
     ...over,
   };
 }

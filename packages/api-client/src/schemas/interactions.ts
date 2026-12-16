@@ -59,7 +59,7 @@ export type FormOption = z.infer<typeof formOption>;
 export const formData = openapi.formData;
 export type FormData = z.infer<typeof formData>;
 
-/** The kind of an ordered display block a page may carry alongside its input fields. */
+/** The kind of an ordered display block a page may carry among its input fields. */
 export const displayBlockKind = openapi.displayBlock.shape.kind;
 export type DisplayBlockKind = z.infer<typeof displayBlockKind>;
 
@@ -70,8 +70,8 @@ export type DisplayBlockKind = z.infer<typeof displayBlockKind>;
  * a heading/body block shows in place of static `text` — filled by a reaction's `display`
  * update while the form is open (so a computed total is a display slot, not a special
  * case). An image block's slot value is the image source in place of `src`, and `null` or `""` leaves the block its alt text.
- * Every text field is `.nullish()` (absent OR explicit `null` both parse
- * to absent) so a block that omits a key — or sends an explicit `null` — is not a
+ * Every text field defaults to `null` (absent OR explicit `null` both parse
+ * to `null`) so a block that omits a key — or sends an explicit `null` — is not a
  * whole-page parse failure. Applied per block by the preview (safeParsed via its page),
  * so a malformed block is a loud notice, never silent.
  */
@@ -83,23 +83,19 @@ export const formPageKind = openapi.formPage.shape.kind.unwrap();
 export type FormPageKind = z.infer<typeof formPageKind>;
 
 /**
- * One page of a stepped `form`: a `title` and the ordered top-level property names it
- * groups. `format_payload.pages` is the ordered list of these; absent = one page. The
+ * One page of a stepped `form`: a `title` and `elements`, the page's one ordered list of
+ * field elements (`{kind: 'field', name}`, a top-level property it collects) and display
+ * blocks. `format_payload.pages` is the ordered list of these; absent = one page. The
  * form preview safeParses the list, so a malformed page is a loud notice, never silent.
  *
- * `display` is the ordered list of display-only blocks the page shows alongside (or
- * instead of, for a review page) its input fields; it defaults to empty, so a page that
- * carries none shows only its input fields. `kind` marks a `review` page — a terminal
- * summary step that shows the readback of entered values and the confirm/submit footer
- * and carries no new input fields; it defaults to `input`. `button_label` is the text of
- * the page's primary button — the one that advances from an input page, or submits from
- * the last — in the sender's words and the end-user's language; absent (`null`), the
- * surface shows its own generic word ("Next"/"Submit"/"Confirm"). All additive: an older
- * payload ({title, fields}) parses unchanged.
+ * `kind` marks a `review` page — a terminal summary step that shows the readback of
+ * entered values and the confirm/submit footer and carries no field elements; it defaults
+ * to `input`. `button_label` is the text of the page's primary button — the one that
+ * advances from an input page, or submits from the last — in the sender's words and the
+ * end-user's language; absent (`null`), the surface shows its own generic word
+ * ("Next"/"Submit"/"Confirm").
  */
-export const formPage = openapi.formPage.extend({
-  button_label: z.string().nullable().default(null),
-});
+export const formPage = openapi.formPage;
 export type FormPage = z.infer<typeof formPage>;
 
 /** The `form` pages list (`format_payload.pages`), safeParsed as a whole by the preview. */

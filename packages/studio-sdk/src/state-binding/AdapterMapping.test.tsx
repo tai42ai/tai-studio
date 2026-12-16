@@ -117,13 +117,14 @@ describe('AdapterMapping — escape hatch', () => {
     expect(onChange).toHaveBeenCalled();
   });
 
-  it('shows the tool-output passthrough for a no-declared-input update, escape hatch available', async () => {
+  it('shows the run-input passthrough for a no-declared-input update, escape hatch available', async () => {
     const user = userEvent.setup();
     const onChange = renderMapping({ declaredInput: [] });
     // No fields to map: the passthrough copy shows and null is stored (no adapter).
     expect(
-      screen.getByText('This update runs with the tool output as its input.'),
+      screen.getByText('This update runs with the run input as its input.'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use run input' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Map fields' })).not.toBeInTheDocument();
     expect(onChange).toHaveBeenLastCalledWith(null);
     // The Write-jq escape hatch stays available: it reveals the raw adapter box.
@@ -144,6 +145,74 @@ describe('AdapterMapping — escape hatch', () => {
   it('opens an unrecognised stored adapter in the raw jq box', () => {
     renderMapping({ value: '{ total: .total } | .' });
     expect(screen.getByLabelText('Adapter')).toHaveValue('{ total: .total } | .');
+  });
+});
+
+const STATUS_SET_BY_PLATFORM = {
+  key: 'status',
+  setTo: "the reply's delivery status",
+};
+const LEAVE_STATUS_OUT =
+  "Leave status out of this adapter: the platform sets it to the reply's delivery status, and a run whose adapter writes it is refused.";
+
+describe('AdapterMapping — input keys the platform sets', () => {
+  it('maps every declared key but the platform-set one and shows that one read-only', () => {
+    const onChange = renderMapping({
+      declaredInput: ['total', 'status'],
+      platformInput: [STATUS_SET_BY_PLATFORM],
+    });
+    expect(screen.getByTestId('adapter-row-total')).toBeInTheDocument();
+    expect(screen.queryByTestId('adapter-row-status')).not.toBeInTheDocument();
+    expect(screen.getByTestId('adapter-platform-status')).toHaveTextContent(
+      "status — set by the platform to the reply's delivery status",
+    );
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.) }');
+  });
+
+  it('drops a platform-set key from a stored adapter', () => {
+    const onChange = renderMapping({
+      declaredInput: ['total', 'status'],
+      platformInput: [STATUS_SET_BY_PLATFORM],
+      value: '{ total: (.total), status: (.) }',
+    });
+    expect(screen.queryByTestId('adapter-row-status')).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.total) }');
+  });
+
+  it('tells a hand-written adapter to leave the platform-set key out', () => {
+    renderMapping({
+      declaredInput: ['total', 'status'],
+      platformInput: [STATUS_SET_BY_PLATFORM],
+      value: '{ total: .total } | .',
+    });
+    expect(screen.getByLabelText('Adapter')).toHaveAccessibleDescription(
+      expect.stringContaining(LEAVE_STATUS_OUT),
+    );
+  });
+
+  it('adds no leave-out line while the declared keys are mapped as fields', () => {
+    renderMapping({
+      declaredInput: ['total', 'status'],
+      platformInput: [STATUS_SET_BY_PLATFORM],
+    });
+    expect(screen.queryByText(LEAVE_STATUS_OUT, { exact: false })).not.toBeInTheDocument();
+  });
+
+  it('stores the empty object when the platform sets every declared key', () => {
+    const onChange = renderMapping({
+      declaredInput: ['status'],
+      platformInput: [STATUS_SET_BY_PLATFORM],
+    });
+    expect(onChange).toHaveBeenLastCalledWith('{}');
+  });
+
+  it('adds a default row for a declared key a stored adapter does not map', () => {
+    const onChange = renderMapping({
+      declaredInput: ['total', 'status'],
+      value: '{ total: (.total) }',
+    });
+    expect(screen.getByTestId('adapter-row-status')).toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.total), status: (.) }');
   });
 });
 

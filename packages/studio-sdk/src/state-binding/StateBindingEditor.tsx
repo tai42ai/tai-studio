@@ -1,20 +1,23 @@
 /**
- * The optional state-binding editor — one shape on every door (a preset, a channel
+ * The optional state-binding editor — one editor on every door (a preset, a channel
  * route, a schedule, a hook, or a plugin's own door). It attaches one or
  * more states, each with the templates it attaches on save, a subject/scope, input
- * injections evaluated before the run, and updates applied after it.
+ * injections evaluated before the run when the door offers them, and updates applied
+ * after it.
  *
  * It lives in the Studio SDK so every plugin door reuses it; it holds NO edge to jq
  * (the jq fields render through the host's ambient expression door, else a plain
  * textarea) and paints from SDK tokens only.
  */
 import type { StateAttach, StateBinding } from '@tai42/api-client';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/primitives';
 import { errorMessage } from '../errors';
+import { blankAttachBase, type StateAttachBase, type StateBindingBase } from './binding-value';
+import type { TemplateCallNaming, TemplateJqTarget } from './catalog';
 import { type BindingOpeningRead, retryOf } from './opening-read';
-import { StateAttachRow } from './StateAttachRow';
+import { type AttachInjections, StateAttachRow } from './StateAttachRow';
 import type {
   BindingSourceSchemas,
   BindingStateOption,
@@ -22,10 +25,8 @@ import type {
   TemplatedTextCatalog,
 } from './types';
 
-export interface StateBindingEditorProps {
-  /** The binding, or `null` when the door binds no state. */
-  readonly value: StateBinding | null;
-  readonly onChange: (value: StateBinding | null) => void;
+/** What the editor shows on every kind of door: the catalogs and the door's run context. */
+export interface StateBindingEditorBaseProps {
   /** The states this door may bind, each with its attached templates and fields. */
   readonly statesCatalog: readonly BindingStateOption[];
   /** The templates the editor may attach (attach-on-use), each with its template jq. */
@@ -37,7 +38,7 @@ export interface StateBindingEditorProps {
    * screen — never fetched here. A state this binding names that the inherited one
    * also names shows a precedence warning on its card.
    */
-  readonly inherited?: StateBinding | null;
+  readonly inherited?: StateBindingBase | null;
   /**
    * The reads the door makes for `inherited`; while one's opening read has failed the
    * target's own binding is unknown, and the editor says so with Retry.
@@ -49,32 +50,59 @@ export interface StateBindingEditorProps {
   readonly catalogReads?: readonly BindingOpeningRead[];
   /** The stored templates a templated-text field's id picker offers, resolved by the door. */
   readonly templatedTextTemplates?: TemplatedTextCatalog;
+  /**
+   * A run of this door may start outside a conversation turn (a preset, a hook, a schedule),
+   * so an update set to apply on the reply's delivery outcome applies only when the run is
+   * part of a conversation turn or one resumes it.
+   */
+  readonly outcomeOnlyOnTurn: boolean;
+  /**
+   * How the host names the `tjq_…` call of an attached template jq, given the whole binding;
+   * absent, a call is named as the platform's tool door names it (`tjq_<name>`, or
+   * `tjq_<enc(template)>__<name>` when two templates of the attach declare the name, where
+   * `enc` spells each `-` of the template name as `_`).
+   */
+  readonly templateCallName?: TemplateCallNaming;
 }
 
-function blankAttach(): StateAttach {
+/** The editor on a door that offers input injections: each attach carries its list. */
+export interface StateBindingEditorWithInjectionsProps extends StateBindingEditorBaseProps {
+  readonly inputInjections: true;
+  /** The binding, or `null` when the door binds no state. */
+  readonly value: StateBinding | null;
+  readonly onChange: (value: StateBinding | null) => void;
+}
+
+/** The editor on a door that offers no input injections: its attaches carry none. */
+export interface StateBindingEditorWithoutInjectionsProps extends StateBindingEditorBaseProps {
+  readonly inputInjections: false;
+  /** The binding, or `null` when the door binds no state. */
+  readonly value: StateBindingBase | null;
+  readonly onChange: (value: StateBindingBase | null) => void;
+}
+
+/** The editor's props; `inputInjections` says which kind of door hosts it. */
+export type StateBindingEditorProps =
+  StateBindingEditorWithInjectionsProps | StateBindingEditorWithoutInjectionsProps;
+
+function blankAttachWithInjections(): StateAttach {
+  return { ...blankAttachBase(), input_injections: [] };
+}
+
+function attachInjections(
+  attach: StateAttach,
+  onChange: (attach: StateAttach) => void,
+): AttachInjections {
   return {
-    state: '',
-    templates: [],
-    subject_expr: { content: '' },
-    scope_expr: null,
-    input_injections: [],
-    updates: [],
+    value: attach.input_injections,
+    onChange: (next) => {
+      onChange({ ...attach, input_injections: [...next] });
+    },
   };
 }
 
-export function StateBindingEditor({
-  value,
-  onChange,
-  statesCatalog,
-  templatesCatalog,
-  sources,
-  inherited,
-  inheritedReads = [],
-  loading = false,
-  catalogReads = [],
-  templatedTextTemplates,
-}: StateBindingEditorProps): ReactNode {
-  if (loading) {
+export function StateBindingEditor(props: StateBindingEditorProps): ReactNode {
+  if (props.loading === true) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
         <Skeleton height={32} />
@@ -82,7 +110,7 @@ export function StateBindingEditor({
       </div>
     );
   }
-  const catalogFailed = catalogReads.find((read) => read.isLoadingError);
+  const catalogFailed = (props.catalogReads ?? []).find((read) => read.isLoadingError);
   if (catalogFailed !== undefined) {
     return (
       <ErrorState
@@ -91,13 +119,58 @@ export function StateBindingEditor({
       />
     );
   }
+  if (props.inputInjections) {
+    return (
+      <AttachList
+        editor={props}
+        states={props.value?.states ?? []}
+        onChange={props.onChange}
+        blank={blankAttachWithInjections}
+        injectionsOf={attachInjections}
+        emptyDescription="Attach a state to inject a value into the run and update the record after it."
+      />
+    );
+  }
+  return (
+    <AttachList
+      editor={props}
+      states={props.value?.states ?? []}
+      onChange={props.onChange}
+      blank={blankAttachBase}
+      emptyDescription="Attach a state to call its templates from the run's jq and update the record after it."
+    />
+  );
+}
 
-  const states = value?.states ?? [];
-  const inheritedFailed = inheritedReads.find((read) => read.isLoadingError);
-
-  const setStates = (next: readonly StateAttach[]): void => {
+/** The attach cards of one binding, for the attach shape `A` of the hosting door. */
+function AttachList<A extends StateAttachBase>({
+  editor,
+  states,
+  onChange,
+  blank,
+  injectionsOf,
+  emptyDescription,
+}: {
+  readonly editor: StateBindingEditorBaseProps;
+  readonly states: readonly A[];
+  readonly onChange: (value: { states: A[] } | null) => void;
+  readonly blank: () => A;
+  /** The door's input injections of one attach; absent on a door that offers none. */
+  readonly injectionsOf?: (attach: A, onChange: (attach: A) => void) => AttachInjections;
+  readonly emptyDescription: string;
+}): ReactNode {
+  const setStates = (next: readonly A[]): void => {
     onChange(next.length === 0 ? null : { states: [...next] });
   };
+  const { statesCatalog, templatesCatalog, sources, inherited, outcomeOnlyOnTurn } = editor;
+  const inheritedFailed = (editor.inheritedReads ?? []).find((read) => read.isLoadingError);
+  const naming = editor.templateCallName;
+  // The host names a call over the whole binding, so every card's names follow it.
+  const templateCallName = useMemo(() => {
+    if (naming === undefined) return undefined;
+    const binding: StateBindingBase = { states: [...states] };
+    return (target: TemplateJqTarget): string => naming(target, binding);
+  }, [naming, states]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
@@ -110,13 +183,13 @@ export function StateBindingEditor({
       {states.length === 0 ? (
         <EmptyState
           title="No state bound"
-          description="Attach a state to inject a value into the run and update the record after it."
+          description={emptyDescription}
           action={
             <Button
               type="button"
               variant="primary"
               onClick={() => {
-                setStates([blankAttach()]);
+                setStates([blank()]);
               }}
             >
               Attach a state
@@ -126,19 +199,13 @@ export function StateBindingEditor({
       ) : (
         <>
           {states.map((attach, index) => {
+            const setAttach = (next: A): void => {
+              setStates(states.map((current, position) => (position === index ? next : current)));
+            };
             const inheritedAttach =
               attach.state === ''
                 ? undefined
                 : inherited?.states.find((entry) => entry.state === attach.state);
-            // The subject is a required authored value; an empty one (no stored id and
-            // no inline text) is caught inline once a state is chosen, never sent for
-            // the server to 422.
-            const subjectEmpty =
-              attach.subject_expr.id !== undefined
-                ? attach.subject_expr.id.trim() === ''
-                : (attach.subject_expr.content ?? '').trim() === '';
-            const subjectError =
-              attach.state !== '' && subjectEmpty ? 'Subject is required.' : undefined;
             return (
               <StateAttachRow
                 // Positional identity within a save; a state name may be blank while picking.
@@ -147,8 +214,9 @@ export function StateBindingEditor({
                 statesCatalog={statesCatalog}
                 templatesCatalog={templatesCatalog}
                 sources={sources}
-                subjectError={subjectError}
-                templates={templatedTextTemplates}
+                templates={editor.templatedTextTemplates}
+                outcomeOnlyOnTurn={outcomeOnlyOnTurn}
+                templateCallName={templateCallName}
                 inherited={
                   inheritedAttach === undefined
                     ? undefined
@@ -158,10 +226,9 @@ export function StateBindingEditor({
                       }
                 }
                 onChange={(next) => {
-                  setStates(
-                    states.map((current, position) => (position === index ? next : current)),
-                  );
+                  setAttach({ ...attach, ...next });
                 }}
+                injections={injectionsOf?.(attach, setAttach)}
                 onRemove={() => {
                   setStates(states.filter((_, position) => position !== index));
                 }}
@@ -173,7 +240,7 @@ export function StateBindingEditor({
               type="button"
               variant="ghost"
               onClick={() => {
-                setStates([...states, blankAttach()]);
+                setStates([...states, blank()]);
               }}
             >
               Attach a state
