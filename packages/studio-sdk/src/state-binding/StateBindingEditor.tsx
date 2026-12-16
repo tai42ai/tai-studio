@@ -10,10 +10,11 @@
  * textarea) and paints from SDK tokens only.
  */
 import type { StateAttach, StateBinding } from '@tai42/api-client';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/primitives';
 import { blankAttachBase, type StateAttachBase, type StateBindingBase } from './binding-value';
+import type { TemplateCallNaming, TemplateJqTarget } from './catalog';
 import { type AttachInjections, StateAttachRow } from './StateAttachRow';
 import type {
   BindingSourceSchemas,
@@ -48,6 +49,13 @@ export interface StateBindingEditorBaseProps {
    * part of a conversation turn or one resumes it.
    */
   readonly outcomeOnlyOnTurn: boolean;
+  /**
+   * How the host names the `tjq_…` call of an attached template jq, given the whole binding;
+   * absent, a call is named as the platform's tool door names it (`tjq_<name>`, or
+   * `tjq_<enc(template)>__<name>` when two templates of the attach declare the name, where
+   * `enc` spells each `-` of the template name as `_`).
+   */
+  readonly templateCallName?: TemplateCallNaming;
 }
 
 /** The editor on a door that offers input injections: each attach carries its list. */
@@ -142,6 +150,13 @@ function AttachList<A extends StateAttachBase>({
     onChange(next.length === 0 ? null : { states: [...next] });
   };
   const { statesCatalog, templatesCatalog, sources, inherited, outcomeOnlyOnTurn } = editor;
+  const naming = editor.templateCallName;
+  // The host names a call over the whole binding, so every card's names follow it.
+  const templateCallName = useMemo(() => {
+    if (naming === undefined) return undefined;
+    const binding: StateBindingBase = { states: [...states] };
+    return (target: TemplateJqTarget): string => naming(target, binding);
+  }, [naming, states]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
@@ -181,6 +196,7 @@ function AttachList<A extends StateAttachBase>({
                 sources={sources}
                 templates={editor.templatedTextTemplates}
                 outcomeOnlyOnTurn={outcomeOnlyOnTurn}
+                templateCallName={templateCallName}
                 inherited={
                   inheritedAttach === undefined
                     ? undefined

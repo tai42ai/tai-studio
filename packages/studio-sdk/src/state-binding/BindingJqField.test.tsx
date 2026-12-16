@@ -11,6 +11,12 @@ describe('appendTjq', () => {
     expect(appendTjq('.a +', 'tally.bump')).toBe('.a + tjq_tally__bump({})');
     expect(appendTjq('  .a  ', 'x')).toBe('.a tjq_x({})');
   });
+
+  it('inserts the call under a host-given name', () => {
+    expect(appendTjq('.a +', 'current', 'counters__tally__current')).toBe(
+      '.a + tjq_counters__tally__current({})',
+    );
+  });
 });
 
 describe('BindingJqField', () => {
@@ -83,5 +89,21 @@ describe('BindingJqField', () => {
     expect(
       screen.queryByRole('group', { name: 'Insert template jq into Subject' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers a suggestion under its host-given call name', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <BindingJqField
+        label="Subject"
+        value=""
+        onChange={onChange}
+        suggestions={[{ ref: 'current', purpose: 'input', callName: 'counters__tally__current' }]}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'tjq_current({})' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'tjq_counters__tally__current({})' }));
+    expect(onChange).toHaveBeenCalledWith('tjq_counters__tally__current({})');
   });
 });

@@ -5,6 +5,7 @@
  * `template.name`; a name only one template declares stays bare.
  */
 import { encodeTemplateSegment } from './adapter';
+import type { StateBindingBase } from './binding-value';
 import type { BindingTemplateJqOption, BindingTemplateOption } from './types';
 
 /** One template jq of an attached template, resolved to the reference a binding stores. */
@@ -82,6 +83,44 @@ export function resolveCallName(
   if (bestRef !== null) return bestRef;
   for (const template of catalog) {
     if (template.templateJq.some((jq) => jq.name === callName)) return callName;
+  }
+  return null;
+}
+
+/** One `input` template jq of a template attached on a state: what a `tjq_…` call names. */
+export interface TemplateJqTarget {
+  /** The attached state. */
+  readonly state: string;
+  /** The template attached on it that declares the jq. */
+  readonly template: string;
+  /** The jq name the template declares. */
+  readonly name: string;
+}
+
+/**
+ * A host's naming of template jq calls: the call name (the identifier after `tjq_`) of
+ * one attached `input` jq, given the whole binding the editor holds. The naming must give
+ * distinct targets of the binding distinct names, so a call reads back to one target
+ * ({@link resolveNamedCall}).
+ */
+export type TemplateCallNaming = (target: TemplateJqTarget, binding: StateBindingBase) => string;
+
+/**
+ * Resolve a call name a host naming gives back to the attached state and the ref that
+ * state's row stores, by naming every `input` jq the binding attaches; `null` when the
+ * naming gives no attached jq that name.
+ */
+export function resolveNamedCall(
+  callName: string,
+  binding: StateBindingBase,
+  catalog: readonly BindingTemplateOption[],
+  naming: TemplateCallNaming,
+): { readonly state: string; readonly ref: string } | null {
+  for (const attach of binding.states) {
+    for (const entry of resolveTemplateJq(attach.templates, catalog, 'input')) {
+      const target = { state: attach.state, template: entry.template, name: entry.name };
+      if (naming(target, binding) === callName) return { state: attach.state, ref: entry.ref };
+    }
   }
   return null;
 }

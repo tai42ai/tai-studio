@@ -1,10 +1,11 @@
 import type { StateBinding } from '@tai42/api-client';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { StateBindingBase } from './binding-value';
+import type { TemplateCallNaming } from './catalog';
 import { StateBindingEditor } from './StateBindingEditor';
 import type { BindingStateOption, BindingTemplateOption } from './types';
 
@@ -184,5 +185,76 @@ describe('StateBindingEditor on a door without input injections', () => {
         },
       ],
     });
+  });
+});
+
+const TWO_STATES: StateBindingBase = {
+  states: ['counters', 'notes'].map((state) => ({
+    state,
+    templates: ['tally'],
+    subject_expr: null,
+    scope_expr: null,
+    updates: [],
+  })),
+};
+
+function subjectField(state: string): HTMLElement {
+  return within(screen.getByTestId(`state-attach-${state}`)).getByTestId('binding-jq-subject');
+}
+
+function subjectInserts(state: string): string[] {
+  return within(subjectField(state))
+    .queryAllByRole('button')
+    .map((button) => button.textContent);
+}
+
+describe('StateBindingEditor template call naming', () => {
+  it('names each insert by the platform naming of its attach row when the host gives none', () => {
+    render(
+      <StateBindingEditor
+        inputInjections={false}
+        outcomeOnlyOnTurn
+        value={TWO_STATES}
+        statesCatalog={STATES}
+        templatesCatalog={TEMPLATES}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(subjectInserts('counters')).toEqual(['tjq_current({})']);
+    expect(subjectInserts('notes')).toEqual(['tjq_current({})']);
+  });
+
+  it('names each insert by the host naming, given the state, template, jq name and whole binding', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const naming = vi.fn<TemplateCallNaming>((target, binding) =>
+      binding.states.filter((entry) => entry.templates.includes(target.template)).length > 1
+        ? `${target.state}__${target.template}__${target.name}`
+        : target.name,
+    );
+    render(
+      <StateBindingEditor
+        inputInjections={false}
+        outcomeOnlyOnTurn
+        value={TWO_STATES}
+        statesCatalog={STATES}
+        templatesCatalog={TEMPLATES}
+        onChange={onChange}
+        templateCallName={naming}
+      />,
+    );
+    expect(subjectInserts('counters')).toEqual(['tjq_counters__tally__current({})']);
+    expect(subjectInserts('notes')).toEqual(['tjq_notes__tally__current({})']);
+    expect(naming).toHaveBeenCalledWith(
+      { state: 'counters', template: 'tally', name: 'current' },
+      TWO_STATES,
+    );
+    await user.click(
+      within(subjectField('notes')).getByRole('button', {
+        name: 'tjq_notes__tally__current({})',
+      }),
+    );
+    const value = onChange.mock.calls.at(-1)?.[0] as StateBindingBase | null;
+    expect(value?.states[1]?.subject_expr).toEqual({ content: 'tjq_notes__tally__current({})' });
   });
 });

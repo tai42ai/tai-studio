@@ -41,8 +41,8 @@ export {
   statesCatalogFromList,
   templatesCatalogFromList,
 } from './build-catalog';
-export type { ResolvedTemplateJq } from './catalog';
-export { findByRef, resolveCallName, resolveTemplateJq } from './catalog';
+export type { ResolvedTemplateJq, TemplateCallNaming, TemplateJqTarget } from './catalog';
+export { findByRef, resolveCallName, resolveNamedCall, resolveTemplateJq } from './catalog';
 export type {
   ListQueryLike,
   PresetVersionsQueryLike,
