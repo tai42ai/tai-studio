@@ -118,6 +118,7 @@ export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialo
       title={title}
       open
       refreshReads={bindingReads}
+      refreshNoun="this form"
       onOpenChange={(next) => {
         if (!next) onClose();
       }}

@@ -311,9 +311,7 @@ describe('ConfigFormDialog — state binding catalogs and inheritance', () => {
       expect(listStates).toHaveBeenCalledTimes(1);
     });
     refocusWindow();
-    expect(
-      await dialog.findByText('Could not refresh edit config agent: assistant: states down'),
-    ).toBeInTheDocument();
+    expect(await dialog.findByText('Could not refresh this form: states down')).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Bind state (optional)' })).toBeInTheDocument();
   });
 });
@@ -334,9 +332,7 @@ describe('ConfigFormDialog — target picked on create', () => {
       expect(listToolTags).toHaveBeenCalledTimes(1);
     });
     refocusWindow();
-    expect(
-      await dialog.findByText('Could not refresh create config: tags down'),
-    ).toBeInTheDocument();
+    expect(await dialog.findByText('Could not refresh this form: tags down')).toBeInTheDocument();
   });
 
   it(
