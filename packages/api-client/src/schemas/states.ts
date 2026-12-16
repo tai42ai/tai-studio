@@ -27,9 +27,10 @@ export type StateListItem = z.infer<typeof stateListItem>;
 export const stateList = openapi.stateDeclarationList;
 
 /**
- * One save held by a failed pending save: `save_id` names it, `held_by` the failed save holding it
- * (equal to `save_id` for the failed save itself), `subjects` the subjects it writes. A scan or
- * a re-declare that read past it names it in its `held` list.
+ * One save whose subjects are held: by a failed save, by one awaiting its reply's outcome past the
+ * deadline a scan waits, or behind an older save that did either. `save_id` names it, `held_by`
+ * the save holding it (equal to `save_id` for a save that holds its subjects itself), `subjects`
+ * the subjects it writes. A scan or a re-declare that read past it names it in its `held` list.
  */
 export const heldPendingSave = openapi.heldPendingSave;
 export type HeldPendingSave = z.infer<typeof heldPendingSave>;
@@ -155,7 +156,7 @@ export type RecordCheckItem = z.infer<typeof recordCheckItem>;
  * `GET /api/states/{name}/records/check` — one keyset page of the state's records checked
  * against its effective schema: `checked` (records read this page), `items` (the MISFITS
  * ONLY), `next_cursor` (the cursor the next page reads from, `null` at the end) and `held`
- * (the saves held by a failed pending save whose subjects the page skipped).
+ * (the held saves, `heldPendingSave`, whose subjects the page skipped).
  */
 export const recordCheckPage = openapi.recordCheckPage;
 export type RecordCheckPage = z.infer<typeof recordCheckPage>;
