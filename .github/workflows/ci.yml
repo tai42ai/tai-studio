@@ -463,6 +463,10 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/tai42
           path: tai42
+      # The boot recipe starts its Redis and Postgres with docker compose.
+      - name: Pull Docker Hub images through the mirror
+        if: env.TAI_E2E_TARGET == ''
+        uses: ./tai-studio/.github/actions/docker-hub-mirror
       # Both checkouts land in subdirectories, so the pinned packageManager must
       # be read from the tai-studio manifest explicitly.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
