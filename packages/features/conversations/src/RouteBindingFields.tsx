@@ -163,7 +163,6 @@ function DoorFields({
 
 export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
   const { value, onChange, errors, pickers } = props;
-  useRegisterRefreshableRead(pickers.toolTags);
   useRegisterRefreshableRead({
     isRefetchError: pickers.channels.isRefetchError && !isForbiddenError(pickers.channels.error),
     error: pickers.channels.error,

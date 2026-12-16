@@ -14,6 +14,7 @@ import {
   TOOL_SEARCH_NAMES_ONLY_NOTE,
   ToolPicker,
   toolSearchShown,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -71,6 +72,8 @@ export function TargetFields<T extends TargetChoice>({
   pickers,
   kinds,
 }: TargetFieldsProps<T>): ReactNode {
+  // The opening failure is the tool field's description; a failed re-read is the host's line.
+  useRegisterRefreshableRead(pickers.toolTags);
   const kind = value.target_kind;
   const name = value.target_name ?? '';
   const setName = (next: string): void => {

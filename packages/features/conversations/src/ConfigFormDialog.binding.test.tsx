@@ -319,6 +319,26 @@ describe('ConfigFormDialog — state binding catalogs and inheritance', () => {
 });
 
 describe('ConfigFormDialog — target picked on create', () => {
+  it("says a failed re-read of the tool descriptions on the dialog's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listToolTags = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValue(new Error('tags down'));
+    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
+      client: bindingClient({ listToolTags }),
+    });
+    const dialog = within(await screen.findByRole('dialog'));
+    await pickOption(user, 'Target kind', 'Tool');
+    await waitFor(() => {
+      expect(listToolTags).toHaveBeenCalledTimes(1);
+    });
+    refocusWindow();
+    expect(
+      await dialog.findByText('Could not refresh create config: tags down'),
+    ).toBeInTheDocument();
+  });
+
   it(
     "reads no tool schema while the tool is searched, and the chosen tool's once picked",
     async () => {
