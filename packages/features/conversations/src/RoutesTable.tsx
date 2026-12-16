@@ -18,6 +18,7 @@ import {
   Button,
   Card,
   EmptyState,
+  ownSessionRowsQuery,
   ownsRecord,
   RecordShareDialog,
   ScrollRegion,
@@ -34,6 +35,7 @@ import {
   useCanWrite,
   useCapabilities,
   useOpenDialog,
+  useSessionTargets,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
@@ -43,7 +45,6 @@ import { conversationRoutesKey } from './keys';
 import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
 import { RouteFormDialog, type RouteSaveFailure } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
-import { useRouteSessionTargets } from './use-route-session-targets';
 import { failedOnPage, type WriteLine, type WriteLineEnds } from './write-line';
 
 export { routeRowLabel } from './RouteRow';
@@ -166,7 +167,8 @@ export function RoutesTable({
   // (projection ⊆ gate). The read table below is unaffected; only the write controls gate.
   const { state } = useCapabilities();
   const owned = (route: ConversationRouteView): boolean => ownsRecord(state, route.owner);
-  const sessionTargets = useRouteSessionTargets(routes.data?.items ?? [], owned);
+  const sessions = useQuery(ownSessionRowsQuery(api, routes.data?.items ?? [], owned));
+  const sessionTargets = useSessionTargets(owned, sessions);
 
   const canWrite = useCanWrite(apiRoutes.post_api_conversations_route_name.path, 'POST');
   const canDelete = useCanWrite(apiRoutes.delete_api_conversations_route_name.path, 'DELETE');

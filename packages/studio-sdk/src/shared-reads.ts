@@ -12,6 +12,7 @@ import type {
   TeamThingPage,
 } from '@tai42/api-client';
 
+import type { TargetKind } from './components/target-fields';
 import {
   agentsListKey,
   callerSessionsKey,
@@ -22,6 +23,7 @@ import {
   teamThingsKey,
 } from './query-keys';
 import { type QueryReads, readAgain } from './read-again';
+import { type TargetedRecord, targetsOwnSession } from './session-target';
 
 /** The agents the caller reads (`GET /api/agents`). */
 export function agentsQuery(api: ApiClient) {
@@ -36,6 +38,31 @@ export function callerSessionsQuery(api: ApiClient) {
   return {
     queryKey: callerSessionsKey,
     queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listSessions(signal),
+  };
+}
+
+/** The agents an Agent target's picker offers, read only while the Agent kind is picked. */
+export function agentPickerQuery(api: ApiClient, kind: TargetKind | undefined) {
+  return { ...agentsQuery(api), enabled: kind === 'agent' };
+}
+
+/** The caller's sessions a Session target's picker offers, read only while the Session kind is picked. */
+export function sessionPickerQuery(api: ApiClient, kind: TargetKind | undefined) {
+  return { ...callerSessionsQuery(api), enabled: kind === 'session' };
+}
+
+/**
+ * The caller's sessions a list's rows read their session targets against, read only while a
+ * row the caller owns targets a session.
+ */
+export function ownSessionRowsQuery<R extends TargetedRecord>(
+  api: ApiClient,
+  rows: readonly R[],
+  owned: (row: R) => boolean,
+) {
+  return {
+    ...callerSessionsQuery(api),
+    enabled: rows.some((row) => targetsOwnSession(row, owned)),
   };
 }
 

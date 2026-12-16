@@ -592,8 +592,11 @@ the tools it offers, an `AgentPicker` (each row "<agent> v<version>") or a
 and links to the Agents page). Each list row names the target through
 `RecordTarget`: the tool's name, "Agent · <agent>", or the session as its agent and
 version with its state; the caller's sessions are one read, `callerSessionsQuery`,
-which the forms and the lists share, and `sessionTargetsOf` reads each row against
-it, its failed opening read the list's `SessionTargetsFailure` line.
+which the forms and the lists share. A form reads its agent and session pickers'
+lists through `agentPickerQuery` and `sessionPickerQuery`, each only while its kind
+is picked; a list reads the sessions through `ownSessionRowsQuery`, only while a row
+the caller owns targets a session, and `useSessionTargets` reads each row against
+them, its failed opening read the list's `SessionTargetsFailure` line.
 A refused save shows under the control of the request-body member it names while
 that control is on screen, else under the form: `placeRefusal` decides it from the
 member the host reads off the error and the members its form draws.

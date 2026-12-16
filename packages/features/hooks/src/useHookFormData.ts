@@ -18,11 +18,11 @@ import type {
   ToolTagEntry,
 } from '@tai42/api-client';
 import {
-  agentsQuery,
+  agentPickerQuery,
   boundStateNames,
-  callerSessionsQuery,
   type ExecutionKeyBinding,
   inheritedBindingReads,
+  sessionPickerQuery,
   type StateBindingEditorData,
   stateBindingEditorData,
   stateBindingReads,
@@ -139,8 +139,8 @@ export function useHookFormData({
     queryFn: ({ signal }) => api.listTools(signal),
   });
   const toolDisplayNames = useToolDisplayNames();
-  const agentsRead = useQuery({ ...agentsQuery(api), enabled: kind === 'agent' });
-  const sessionsQuery = useQuery({ ...callerSessionsQuery(api), enabled: kind === 'session' });
+  const agentsQuery = useQuery(agentPickerQuery(api, kind));
+  const sessionsQuery = useQuery(sessionPickerQuery(api, kind));
   const toolTagsQuery = useQuery({
     queryKey: toolTagsKey,
     queryFn: ({ signal }) => api.listToolTags(signal),
@@ -163,7 +163,7 @@ export function useHookFormData({
     toolDisplayNames,
     toolTagsQuery,
     toolDescriptions,
-    agentsQuery: agentsRead,
+    agentsQuery,
     sessionsQuery,
     binding,
     existingNames,

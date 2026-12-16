@@ -35,6 +35,7 @@ import {
   ErrorState,
   FailedRefreshBoundary,
   OwnershipBadges,
+  ownSessionRowsQuery,
   ownsRecord,
   PageHeader,
   type PageProps,
@@ -58,6 +59,7 @@ import {
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
+  useSessionTargets,
   useShareLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -67,7 +69,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
 import { ScheduleShareDialog } from './ScheduleShareDialog';
-import { useScheduleSessionTargets } from './use-schedule-session-targets';
 
 /** Render an opaque JSON scalar as text; objects/arrays fall back to compact JSON. */
 function display(value: unknown): string {
@@ -273,9 +274,11 @@ function ScheduleTable({
   /** The page's ends of a share, whose refusal outlives the share dialog. */
   readonly shareEnds: ShareEnds;
 }): ReactNode {
+  const api = useApi();
   const { state } = useCapabilities();
   const owned = (item: ScheduleListRow): boolean => ownsRecord(state, item.owner);
-  const sessionTargets = useScheduleSessionTargets(schedules, owned);
+  const sessions = useQuery(ownSessionRowsQuery(api, schedules, owned));
+  const sessionTargets = useSessionTargets(owned, sessions);
   const [deleting, setDeleting] = useState<string | null>(null);
   const sharing = useOpenDialog<{ readonly schedule: ScheduleListRow }>();
   const { dialog: shareDialog } = sharing;

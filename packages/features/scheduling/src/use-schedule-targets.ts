@@ -4,7 +4,7 @@
  * the caller's sessions.
  */
 import type { AgentListing, SessionListing } from '@tai42/api-client';
-import { agentsQuery, callerSessionsQuery, type TargetKind, useApi } from '@tai42/studio-sdk';
+import { agentPickerQuery, sessionPickerQuery, type TargetKind, useApi } from '@tai42/studio-sdk';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 export interface ScheduleTargetReads {
@@ -14,7 +14,7 @@ export interface ScheduleTargetReads {
 
 export function useScheduleTargets(kind: TargetKind | undefined): ScheduleTargetReads {
   const api = useApi();
-  const agents = useQuery({ ...agentsQuery(api), enabled: kind === 'agent' });
-  const sessions = useQuery({ ...callerSessionsQuery(api), enabled: kind === 'session' });
+  const agents = useQuery(agentPickerQuery(api, kind));
+  const sessions = useQuery(sessionPickerQuery(api, kind));
   return { agents, sessions };
 }

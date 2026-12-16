@@ -14,6 +14,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
+import { stubAgents } from './record-target-stubs';
 import {
   actingAsSession,
   bodyOf,
@@ -88,28 +89,7 @@ test("the Edit door prefills an agent hook's target and input, and saves them ba
 }) => {
   await stubHooks(page, AGENT_HOOK);
   await stubSession(page, gateOffSession);
-  await page.route(
-    (url) => url.pathname === '/api/agents',
-    (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            items: [
-              {
-                name: 'assistant',
-                kind: 'claude-code',
-                version: 2,
-                owner: 'studio-e2e',
-                visibility: 'private',
-                shared_with: null,
-                enabled: true,
-              },
-            ],
-            total: 1,
-          },
-        },
-      }),
-  );
+  await stubAgents(page, AGENT_HOOK.owner);
   await serveWrite(page, 'POST', (pathname) => pathname === '/api/hooks', {
     data: { registered: true, name: AGENT_HOOK.name },
   });

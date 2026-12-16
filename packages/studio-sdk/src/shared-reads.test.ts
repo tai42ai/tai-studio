@@ -1,15 +1,76 @@
 import type { ApiClient } from '@tai42/api-client';
 import { describe, expect, it, vi } from 'vitest';
 
-import { membersKey, principalsKey, storedFilesKey } from './query-keys';
 import {
+  agentsListKey,
+  callerSessionsKey,
+  membersKey,
+  principalsKey,
+  storedFilesKey,
+} from './query-keys';
+import type { TargetedRecord } from './session-target';
+import {
+  agentPickerQuery,
+  ownSessionRowsQuery,
   principalsQuery,
   readAgainAfterPrincipalCreated,
+  sessionPickerQuery,
   storedFileIds,
   storedFilesQuery,
 } from './shared-reads';
 
 const signal = new AbortController().signal;
+
+describe('agentPickerQuery', () => {
+  it('reads the agents under the shared key only while the Agent kind is picked', () => {
+    const api = {} as ApiClient;
+    expect(agentPickerQuery(api, 'agent')).toMatchObject({
+      queryKey: agentsListKey,
+      enabled: true,
+    });
+    expect(agentPickerQuery(api, 'session').enabled).toBe(false);
+    expect(agentPickerQuery(api, undefined).enabled).toBe(false);
+  });
+});
+
+describe('sessionPickerQuery', () => {
+  it("reads the caller's sessions under the shared key only while the Session kind is picked", () => {
+    const api = {} as ApiClient;
+    expect(sessionPickerQuery(api, 'session')).toMatchObject({
+      queryKey: callerSessionsKey,
+      enabled: true,
+    });
+    expect(sessionPickerQuery(api, 'agent').enabled).toBe(false);
+    expect(sessionPickerQuery(api, undefined).enabled).toBe(false);
+  });
+});
+
+describe('ownSessionRowsQuery', () => {
+  const row = (overrides: Partial<TargetedRecord> = {}): TargetedRecord => ({
+    target_kind: 'session',
+    target_name: 'ses-1',
+    owner: 'u-test',
+    ...overrides,
+  });
+  const ownedByCaller = (candidate: TargetedRecord): boolean => candidate.owner === 'u-test';
+
+  it("reads the caller's sessions under the shared key while a row the caller owns targets a session", () => {
+    const query = ownSessionRowsQuery(
+      {} as ApiClient,
+      [row({ target_kind: 'tool' }), row()],
+      ownedByCaller,
+    );
+    expect(query).toMatchObject({ queryKey: callerSessionsKey, enabled: true });
+  });
+
+  it('reads nothing while no owned row targets a session', () => {
+    const rows = [
+      row({ owner: 'u-other' }),
+      row({ target_kind: 'agent', target_name: 'assistant' }),
+    ];
+    expect(ownSessionRowsQuery({} as ApiClient, rows, ownedByCaller).enabled).toBe(false);
+  });
+});
 
 describe('principalsQuery', () => {
   it('reads the principals under the shared key, passing the signal on', async () => {

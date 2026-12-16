@@ -8,7 +8,7 @@
 import type { AgentListing, SessionListing, ToolTagEntry } from '@tai42/api-client';
 import {
   agentsQuery,
-  callerSessionsQuery,
+  sessionPickerQuery,
   type TargetKind,
   toolDescriptionsByName,
   toolsListKey,
@@ -44,7 +44,7 @@ export function useTargetPickers(kind: TargetKind | undefined): TargetPickers {
     queryKey: toolTagsKey,
     queryFn: ({ signal }) => api.listToolTags(signal),
   });
-  const sessions = useQuery({ ...callerSessionsQuery(api), enabled: kind === 'session' });
+  const sessions = useQuery(sessionPickerQuery(api, kind));
   const toolDescriptions = useMemo(
     () => toolDescriptionsByName(toolTags.data ?? []),
     [toolTags.data],

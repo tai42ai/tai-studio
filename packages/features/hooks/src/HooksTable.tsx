@@ -5,6 +5,7 @@
  */
 import type { HookList, HookParams, TriggerAuth } from '@tai42/api-client';
 import {
+  ownSessionRowsQuery,
   ScrollRegion,
   SessionTargetsFailure,
   Table,
@@ -12,11 +13,13 @@ import {
   TH,
   THead,
   TR,
+  useApi,
+  useSessionTargets,
 } from '@tai42/studio-sdk';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { HookRow } from './HookRow';
-import { useHookSessionTargets } from './use-hook-session-targets';
 
 /** A topic's server-derived door; `undefined` when the list omits it. */
 function topicDoor(doors: HookList['trigger_auth'], topic: string): TriggerAuth | undefined {
@@ -42,7 +45,9 @@ export function HooksTable({
   onShare,
   onDelete,
 }: HooksTableProps): ReactNode {
-  const sessionTargets = useHookSessionTargets(hooks.items, owned);
+  const api = useApi();
+  const sessions = useQuery(ownSessionRowsQuery(api, hooks.items, owned));
+  const sessionTargets = useSessionTargets(owned, sessions);
   // Schema-defaulted for real responses; guarded for a raw/stub payload that omits it.
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- stubs bypass the schema default
   const doors = hooks.trigger_auth ?? {};

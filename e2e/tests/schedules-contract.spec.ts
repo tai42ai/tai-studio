@@ -24,11 +24,18 @@
  * so the live create leg binds the session's own key. The session cases serve the create
  * write through `page.route` (with `GET /api/auth/me` and the api-key list) and read the
  * execution key each session sends.
+ *
+ * The target cases serve the agents, the caller's sessions and the create write through
+ * `page.route` with access control off: each kind's picker with its line, the input in the
+ * place of the tool's arguments, what was typed under Tool kept out of the request, an input
+ * that is no JSON object holding the save, the server's refusal of the input under it, and the
+ * empty session picker.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { API_KEY, EXECUTION_KEY_ID, pickExecutionKey, seedCredential } from './helpers';
+import { callerSession, stubAgents, stubCallerSessions } from './record-target-stubs';
 import {
   ACCOUNT_EMPTY_NOTE,
   accountSession,
@@ -263,5 +270,120 @@ test.describe('the execution key a session can bind', () => {
     await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
     expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+  });
+});
+
+test.describe('the target a schedule reaches', () => {
+  const OWNER = 'deployment';
+  const AGENT_LINE =
+    'Every run of this schedule reaches one session. It opens on the first run, and again when it has ended or you choose another agent.';
+  const INPUT_LINE =
+    '{text, attachments}: what the session receives on every run. With a start expression, what it builds from this is sent.';
+
+  /** Serve the agents and `sessions` with access control off, then open the add dialog named and timed. */
+  async function openTargetDialog(
+    page: Page,
+    sessions: readonly Record<string, unknown>[] = [callerSession(OWNER)],
+  ): Promise<Locator> {
+    await seedCredential(page);
+    await stubSession(page, gateOffSession);
+    await stubAgents(page, OWNER);
+    await stubCallerSessions(page, sessions);
+    await page.goto('/scheduling');
+    await page.getByRole('button', { name: 'Add schedule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add schedule' });
+    await dialog.getByLabel('Name').fill(`e2e-target-${String(Date.now())}`);
+    await dialog.getByLabel('Cron expression').fill('0 9 * * *');
+    return dialog;
+  }
+
+  async function pickKind(page: Page, dialog: Locator, kind: string): Promise<void> {
+    await dialog.getByRole('combobox', { name: 'Target kind', exact: true }).click();
+    await page.getByRole('option', { name: kind, exact: true }).click();
+  }
+
+  test('a schedule at an agent reads its line and sends the agent with its input alone', async ({
+    page,
+  }) => {
+    const dialog = await openTargetDialog(page);
+    await serveWrite(page, 'POST', isSchedules, { data: { schedule_name: 'e2e-target' } });
+    await dialog.getByLabel('Tool arguments', { exact: true }).fill('{"message":"tick"}');
+
+    await pickKind(page, dialog, 'Agent');
+    const agent = dialog.getByRole('combobox', { name: 'Agent', exact: true });
+    await expect(agent).toHaveAccessibleDescription(AGENT_LINE);
+    await agent.click();
+    await page.getByRole('option', { name: 'assistant v2', exact: true }).click();
+    await expect(dialog.getByLabel('Tool arguments', { exact: true })).toHaveCount(0);
+    const input = dialog.getByLabel('Input', { exact: true });
+    await expect(input).toHaveAccessibleDescription(INPUT_LINE);
+    await expect(
+      dialog.getByText(
+        "jq over the input building the session's input {text, attachments}; null starts no turn",
+      ),
+    ).toBeVisible();
+    await input.fill('{"text": "Summarise the day."}');
+    const write = nextRequest(page, 'POST', isSchedules);
+    await dialog.getByRole('button', { name: 'Create schedule' }).click();
+
+    const body = bodyOf(await write);
+    expect(body.target_kind).toBe('agent');
+    expect(body.target_name).toBe('assistant');
+    expect(body.input).toEqual({ text: 'Summarise the day.' });
+    for (const member of ['tool_kwargs', 'cancel_expr', 'resume_expr', 'extras_expr']) {
+      expect(body).not.toHaveProperty(member);
+    }
+  });
+
+  test('a schedule at a session lists the open sessions, holds an input that is no JSON object, and shows the refusal of its input under it', async ({
+    page,
+  }) => {
+    const refusal = 'input carries neither text nor attachments';
+    const dialog = await openTargetDialog(page, [
+      callerSession(OWNER),
+      callerSession(OWNER, { id: 'ses-ended', state: 'closed' }),
+    ]);
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && isSchedules(new URL(request.url()).pathname)) {
+        writes.push(request.url());
+      }
+    });
+    await serveWrite(page, 'POST', isSchedules, { status: 400, error: refusal, field: 'input' });
+
+    await pickKind(page, dialog, 'Session');
+    await expect(
+      dialog.getByText('Every run of this schedule reaches this session.'),
+    ).toBeVisible();
+    await dialog.getByRole('combobox', { name: 'Session', exact: true }).click();
+    await expect(page.getByRole('option', { name: /^assistant v2 · closed/ })).toHaveCount(0);
+    await page.getByRole('option', { name: /^assistant v2 · idle · opened / }).click();
+    const input = dialog.getByLabel('Input', { exact: true });
+    await input.fill('[1]');
+    await dialog.getByRole('button', { name: 'Create schedule' }).click();
+    await expect(dialog.getByText('Enter a JSON object.')).toBeVisible();
+    expect(writes).toEqual([]);
+
+    await input.fill('{}');
+    const write = nextRequest(page, 'POST', isSchedules);
+    await dialog.getByRole('button', { name: 'Create schedule' }).click();
+    const body = bodyOf(await write);
+    expect(body.target_kind).toBe('session');
+    expect(body.target_name).toBe('ses-e2e');
+    expect(body.input).toEqual({});
+    await expect(input).toHaveAccessibleDescription(new RegExp(refusal));
+    await expect(dialog.getByText(refusal)).toHaveCount(1);
+  });
+
+  test('a schedule’s Session picker with no open session says so and links to Agents', async ({
+    page,
+  }) => {
+    const dialog = await openTargetDialog(page, [callerSession(OWNER, { state: 'closed' })]);
+
+    await pickKind(page, dialog, 'Session');
+    await expect(
+      dialog.getByText('You have no open sessions. Open one from Agents first.', { exact: false }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Agents', exact: true })).toBeVisible();
   });
 });

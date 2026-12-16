@@ -159,6 +159,26 @@ export interface AgentPickerProps {
 }
 
 // @public
+export function agentPickerQuery(api: ApiClient, kind: TargetKind | undefined): {
+    enabled: boolean;
+    queryKey: readonly ["agents", "list"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            enabled: boolean;
+            kind: string;
+            name: string;
+            owner: string;
+            shared_with: string[] | "*" | null;
+            version: number;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
 export const AgentsIcon: IconComponent;
 
 // @public
@@ -2442,6 +2462,65 @@ export interface OwnIdentity {
 }
 
 // @public
+export function ownSessionRowsQuery<R extends TargetedRecord>(api: ApiClient, rows: readonly R[], owned: (row: R) => boolean): {
+    enabled: boolean;
+    queryKey: readonly ["sessions", "caller"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            agent: string;
+            agent_version: number;
+            built_version: number | null;
+            closed_at: string | null;
+            compute: "running" | "none" | "creating" | "asleep";
+            compute_cause: "sleep" | "recovered" | null;
+            compute_detail: string | null;
+            enabled: boolean;
+            expires_at: string;
+            expiry_cause: "lifetime" | "kind_state" | "account_ended";
+            forked_from: {
+                session: string;
+                turn: number | null;
+            } | null;
+            holder: string | null;
+            id: string;
+            idle_shutdown_seconds: number;
+            keep_running: boolean;
+            key: string | null;
+            kind: string;
+            kind_state_until: string | null;
+            last_files_at: string | null;
+            last_turn_at: string | null;
+            last_work_at: string | null;
+            lease_until: string | null;
+            network: "none" | "internal" | "egress";
+            open_work: Record<string, number>;
+            opened_at: string;
+            origin: {
+                key: string;
+                record: {
+                    kind: "route" | "hook" | "schedule";
+                    name: string;
+                };
+            } | null;
+            owner: string;
+            removal_at: string | null;
+            runs_as: string | null;
+            runs_as_fingerprint: string | null;
+            sandbox_session_id: string | null;
+            shared_with: string[] | "*" | null;
+            started_builds: number[];
+            state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+            transferred_at: string | null;
+            transferred_by: string | null;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
 export function ownsRecord(state: CapabilityState, owner: string): boolean;
 
 // @public
@@ -3576,6 +3655,68 @@ export interface SessionPickerProps {
 }
 
 // @public
+export function sessionPickerQuery(api: ApiClient, kind: TargetKind | undefined): {
+    enabled: boolean;
+    queryKey: readonly ["sessions", "caller"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            agent: string;
+            agent_version: number;
+            built_version: number | null;
+            closed_at: string | null;
+            compute: "running" | "none" | "creating" | "asleep";
+            compute_cause: "sleep" | "recovered" | null;
+            compute_detail: string | null;
+            enabled: boolean;
+            expires_at: string;
+            expiry_cause: "lifetime" | "kind_state" | "account_ended";
+            forked_from: {
+                session: string;
+                turn: number | null;
+            } | null;
+            holder: string | null;
+            id: string;
+            idle_shutdown_seconds: number;
+            keep_running: boolean;
+            key: string | null;
+            kind: string;
+            kind_state_until: string | null;
+            last_files_at: string | null;
+            last_turn_at: string | null;
+            last_work_at: string | null;
+            lease_until: string | null;
+            network: "none" | "internal" | "egress";
+            open_work: Record<string, number>;
+            opened_at: string;
+            origin: {
+                key: string;
+                record: {
+                    kind: "route" | "hook" | "schedule";
+                    name: string;
+                };
+            } | null;
+            owner: string;
+            removal_at: string | null;
+            runs_as: string | null;
+            runs_as_fingerprint: string | null;
+            sandbox_session_id: string | null;
+            shared_with: string[] | "*" | null;
+            started_builds: number[];
+            state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+            transferred_at: string | null;
+            transferred_by: string | null;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
+export type SessionsRead = CallerSessionsRead & RefreshableRead;
+
+// @public
 export type SessionsReadFailure = {
     readonly error: unknown;
     readonly retry: () => void;
@@ -3594,9 +3735,6 @@ export interface SessionTargets<R extends TargetedRecord> {
 export function SessionTargetsFailure(input: {
     readonly failure: SessionsReadFailure;
 }): ReactNode;
-
-// @public
-export function sessionTargetsOf<R extends TargetedRecord>(owned: (record: R) => boolean, sessions: CallerSessionsRead, now: number): SessionTargets<R>;
 
 // @public
 export type SessionTargetView = {
@@ -4252,9 +4390,6 @@ export interface TargetFieldsProps<T extends TargetChoice> {
 export type TargetKind = 'agent' | 'tool' | 'session';
 
 // @public
-export function targetsOwnSession<R extends TargetedRecord>(record: R, owned: (record: R) => boolean): boolean;
-
-// @public
 export type TargetToolPicker = Omit<ToolPickerProps, 'value' | 'onChange' | 'error' | 'label'>;
 
 // @public (undocumented)
@@ -4860,6 +4995,9 @@ export function useSearchCommit<T extends RouteToken>(input: SearchCommitParams<
 
 // @public
 export function useSearchDraft(committedValue: string): readonly [string, (value: string) => void];
+
+// @public (undocumented)
+export function useSessionTargets<R extends TargetedRecord>(owned: (row: R) => boolean, sessions: SessionsRead): SessionTargets<R>;
 
 // @public
 export function useShareLine(view: unknown): {

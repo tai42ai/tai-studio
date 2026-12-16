@@ -10,65 +10,12 @@ import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { loginViaUi, openRouteDialog, seedCredential } from './helpers';
+import { callerRoute, callerSession, stubCallerSessions, stubRoutes } from './record-target-stubs';
 import { actingAsSession, serveWrite, stubRead, stubSession } from './session-stubs';
 
 needs();
 
 const OWNER = 'p-e2e';
-
-/** One of the caller's sessions, open until 2999. */
-function session(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    id: 'ses-e2e',
-    agent: 'assistant',
-    agent_version: 2,
-    built_version: 2,
-    closed_at: null,
-    compute: 'running',
-    expires_at: '2999-01-01T00:00:00Z',
-    expiry_cause: 'lifetime',
-    forked_from: null,
-    holder: null,
-    idle_shutdown_seconds: 1800,
-    keep_running: false,
-    key: null,
-    kind: 'demo',
-    kind_state_until: null,
-    last_files_at: null,
-    last_turn_at: null,
-    last_work_at: null,
-    lease_until: null,
-    network: 'egress',
-    open_work: {},
-    opened_at: '2026-12-01T09:00:00Z',
-    origin: null,
-    owner: OWNER,
-    removal_at: null,
-    sandbox_session_id: null,
-    started_builds: [],
-    state: 'idle',
-    ...overrides,
-  };
-}
-
-/** One of the caller's routes on a channel door, targeting `target_name` of `target_kind`. */
-function route(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    route_name: 'line-1',
-    door: 'channel:whatsapp',
-    owner: OWNER,
-    our_identity: '+10000000000',
-    target_kind: 'session',
-    target_name: 'ses-e2e',
-    runs_as: 'p-e2e-key',
-    runs_as_fingerprint: 'fp-e2e',
-    ...overrides,
-  };
-}
-
-async function stubRoutes(page: Page, routes: readonly unknown[]): Promise<void> {
-  await stubRead(page, '/api/conversations', { data: { items: routes, total: routes.length } });
-}
 
 const rowOf = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
 
@@ -79,9 +26,10 @@ test('the Session target lists the open sessions and shows the server’s refusa
   await stubRead(page, '/api/channels', {
     data: { channels: [{ name: 'chat-line', identity_hint: 'The address visitors message.' }] },
   });
-  await stubRead(page, '/api/sessions', {
-    data: { items: [session(), session({ id: 'ses-ended', state: 'closed' })], total: 2 },
-  });
+  await stubCallerSessions(page, [
+    callerSession(OWNER),
+    callerSession(OWNER, { id: 'ses-ended', state: 'closed' }),
+  ]);
   const refusal = 'session ses-e2e is not yours';
   await serveWrite(page, 'POST', (path) => path === '/api/conversations/e2e-session-route', {
     status: 400,
@@ -117,17 +65,15 @@ test('a route row reads its session by agent and version, Closed once ended, and
   page,
 }) => {
   await stubSession(page, actingAsSession(OWNER));
-  await stubRead(page, '/api/sessions', {
-    data: {
-      items: [session(), session({ id: 'ses-closed', agent_version: 1, state: 'closed' })],
-      total: 2,
-    },
-  });
+  await stubCallerSessions(page, [
+    callerSession(OWNER),
+    callerSession(OWNER, { id: 'ses-closed', agent_version: 1, state: 'closed' }),
+  ]);
   await stubRoutes(page, [
-    route({ route_name: 'live-line' }),
-    route({ route_name: 'closed-line', target_name: 'ses-closed' }),
-    route({ route_name: 'removed-line', target_name: 'ses-removed' }),
-    route({
+    callerRoute(OWNER, { route_name: 'live-line' }),
+    callerRoute(OWNER, { route_name: 'closed-line', target_name: 'ses-closed' }),
+    callerRoute(OWNER, { route_name: 'removed-line', target_name: 'ses-removed' }),
+    callerRoute(OWNER, {
       route_name: 'handed-line',
       target_name: 'ses-previous-owner',
       transferred_at: '2026-12-01T09:00:00Z',
@@ -154,7 +100,7 @@ test('a route row shows a failed sessions read above the routes, with its Retry'
 }) => {
   await stubSession(page, actingAsSession(OWNER));
   await stubRead(page, '/api/sessions', { status: 503, error: 'sessions are unavailable' });
-  await stubRoutes(page, [route()]);
+  await stubRoutes(page, [callerRoute(OWNER)]);
   await seedCredential(page);
   await page.goto('/conversations');
 
@@ -175,8 +121,8 @@ async function resetRefusedThread(
   refusal: Record<string, unknown>,
 ): Promise<readonly string[]> {
   await stubSession(page, actingAsSession(OWNER));
-  await stubRead(page, '/api/sessions', { data: { items: [session()], total: 1 } });
-  await stubRoutes(page, [route()]);
+  await stubCallerSessions(page, [callerSession(OWNER)]);
+  await stubRoutes(page, [callerRoute(OWNER)]);
   await stubRead(page, '/api/conversations/line-1/threads', {
     data: {
       items: [

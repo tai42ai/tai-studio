@@ -178,12 +178,15 @@ export {
   toolTagsKey,
 } from './query-keys';
 export {
+  agentPickerQuery,
   agentsQuery,
   callerSessionsQuery,
   membersQuery,
+  ownSessionRowsQuery,
   principalsQuery,
   readAgainAfterPrincipalCreated,
   rolesQuery,
+  sessionPickerQuery,
   storedFileIds,
   storedFilesQuery,
   teamThingsQuery,
@@ -210,6 +213,8 @@ export { mergeToolBadges, toolBadgesByName } from './tool-badges';
 export { toolDescriptionsByName } from './tool-descriptions';
 
 // -- A record's session target and the input it delivers ---------------------
+export type { SessionsRead } from './hooks/useSessionTargets';
+export { useSessionTargets } from './hooks/useSessionTargets';
 export type { SessionInputResult } from './session-input';
 export { parseSessionInput, SESSION_INPUT_INVALID } from './session-input';
 export type {
@@ -223,9 +228,7 @@ export {
   sessionAgentLabel,
   sessionHasEnded,
   sessionOptionLabel,
-  sessionTargetsOf,
   sessionTargetView,
-  targetsOwnSession,
 } from './session-target';
 
 // -- Text search shared by pickers and filterable lists ----------------------
