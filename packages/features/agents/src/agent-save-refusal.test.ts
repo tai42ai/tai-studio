@@ -1,7 +1,7 @@
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { describe, expect, it } from 'vitest';
 
-import { placeRefusal, saveRefusalOf } from './agent-save-refusal';
+import { type AgentField, type SaveRefusal, saveRefusalOf } from './agent-save-refusal';
 
 /** A `400` whose body names the request-body `member` it refuses. */
 function refusal(message: string, member?: string): ApiError {
@@ -9,7 +9,21 @@ function refusal(message: string, member?: string): ApiError {
   return new ApiError(message, 400, undefined, undefined, body);
 }
 
+/** The refusal `error` makes, placed while the fields `onScreen` holds for are on screen. */
+function refusalOf(
+  error: unknown,
+  onScreen: (field: AgentField) => boolean = () => true,
+): SaveRefusal {
+  const placed = saveRefusalOf(error, onScreen);
+  if (placed === null) throw new Error('expected a refusal');
+  return placed;
+}
+
 describe('saveRefusalOf', () => {
+  it('is null while there is no error', () => {
+    expect(saveRefusalOf(null, () => true)).toBeNull();
+  });
+
   it.each([
     ['name', 'name'],
     ['kind', 'kind'],
@@ -19,7 +33,7 @@ describe('saveRefusalOf', () => {
     ['network', 'network'],
     ['kind_settings', 'kindSettings'],
   ] as const)('a refusal naming %j sits under its control', (member, field) => {
-    expect(saveRefusalOf(refusal('refused', member))).toEqual({
+    expect(refusalOf(refusal('refused', member))).toEqual({
       message: 'refused',
       field,
       conflict: false,
@@ -27,19 +41,19 @@ describe('saveRefusalOf', () => {
   });
 
   it('reads the member from the body, never the text', () => {
-    expect(saveRefusalOf(refusal('unknown tool notes_search')).field).toBeNull();
-    expect(saveRefusalOf(refusal('kind ghost is not registered', 'tools')).field).toBe('tools');
+    expect(refusalOf(refusal('unknown tool notes_search')).field).toBeNull();
+    expect(refusalOf(refusal('kind ghost is not registered', 'tools')).field).toBe('tools');
   });
 
   it('a member the editor has no control for sits under the footer', () => {
-    expect(saveRefusalOf(refusal('invalid agent name', 'new_name')).field).toBeNull();
+    expect(refusalOf(refusal('invalid agent name', 'new_name')).field).toBeNull();
   });
 
   it('a 409 that names no member is a conflict under the footer', () => {
     const error = new ApiConflictError('agent planner has a newer version', {
       error: 'agent planner has a newer version',
     });
-    expect(saveRefusalOf(error)).toEqual({
+    expect(refusalOf(error)).toEqual({
       message: 'agent planner has a newer version',
       field: null,
       conflict: true,
@@ -51,7 +65,7 @@ describe('saveRefusalOf', () => {
       error: 'agent planner already exists',
       field: 'name',
     });
-    expect(saveRefusalOf(error)).toEqual({
+    expect(refusalOf(error)).toEqual({
       message: 'agent planner already exists',
       field: 'name',
       conflict: true,
@@ -59,12 +73,12 @@ describe('saveRefusalOf', () => {
   });
 
   it('any other refusal sits under the footer with its text', () => {
-    expect(saveRefusalOf(new ApiError('you have 20 agents; the limit is 20.', 429))).toEqual({
+    expect(refusalOf(new ApiError('you have 20 agents; the limit is 20.', 429))).toEqual({
       message: 'you have 20 agents; the limit is 20.',
       field: null,
       conflict: false,
     });
-    expect(saveRefusalOf(new ApiError('invalid agent: kind: too short', 422)).field).toBeNull();
+    expect(refusalOf(new ApiError('invalid agent: kind: too short', 422)).field).toBeNull();
   });
 
   it('a validation refusal sits under the control of the member its first fields entry names', () => {
@@ -72,7 +86,7 @@ describe('saveRefusalOf', () => {
       error: 'invalid request body',
       fields: [{ loc: ['tools'], type: 'value_error' }],
     });
-    expect(saveRefusalOf(error)).toEqual({
+    expect(refusalOf(error)).toEqual({
       message: 'invalid request body',
       field: 'tools',
       conflict: false,
@@ -84,13 +98,13 @@ describe('saveRefusalOf', () => {
       error: 'invalid request body',
       fields: [{ loc: ['skills'], type: 'value_error' }],
     });
-    expect(saveRefusalOf(error).field).toBe('skills');
+    expect(refusalOf(error).field).toBe('skills');
   });
 
   it.each(['environment', 'keep_running'])(
     'a refusal naming %j, a member with no control of its own, sits under the footer',
     (member) => {
-      expect(saveRefusalOf(refusal('refused', member)).field).toBeNull();
+      expect(refusalOf(refusal('refused', member)).field).toBeNull();
     },
   );
 
@@ -99,7 +113,7 @@ describe('saveRefusalOf', () => {
       error: 'invalid request body',
       fields: [{ loc: ['environment', 'image'], type: 'string_type' }],
     });
-    expect(saveRefusalOf(error).field).toBeNull();
+    expect(refusalOf(error).field).toBeNull();
   });
 
   it('a field in the body wins over its fields', () => {
@@ -108,25 +122,26 @@ describe('saveRefusalOf', () => {
       field: 'kind',
       fields: [{ loc: ['tools'], type: 'value_error' }],
     });
-    expect(saveRefusalOf(error).field).toBe('kind');
+    expect(refusalOf(error).field).toBe('kind');
   });
 });
 
-describe('placeRefusal', () => {
-  const network = {
-    message: 'network egress is above',
-    field: 'network',
-    conflict: false,
-  } as const;
+describe('saveRefusalOf placing', () => {
+  const network = refusal('network egress is above', 'network');
 
   it('keeps a refusal under its field while that field is on screen', () => {
-    expect(placeRefusal(network, () => true)).toEqual(network);
+    expect(refusalOf(network)).toEqual({
+      message: 'network egress is above',
+      field: 'network',
+      conflict: false,
+    });
   });
 
   it('moves a refusal under the footer when its field is not on screen', () => {
-    expect(placeRefusal(network, (field) => field !== 'network')).toEqual({
-      ...network,
+    expect(refusalOf(network, (field) => field !== 'network')).toEqual({
+      message: 'network egress is above',
       field: null,
+      conflict: false,
     });
   });
 });

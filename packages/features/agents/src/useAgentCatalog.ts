@@ -9,6 +9,7 @@
  */
 import type { AgentListing, ToolMetaOverlay } from '@tai42/api-client';
 import {
+  agentsQuery,
   type Folder,
   type FoldersChanged,
   foldersForView,
@@ -20,7 +21,6 @@ import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-q
 import { useCallback, useMemo } from 'react';
 
 import { agentEntries, type AgentEntry } from './agent-entries';
-import { agentsListKey } from './keys';
 
 export interface AgentCatalog {
   readonly agentsQuery: UseQueryResult<AgentListing>;
@@ -42,7 +42,7 @@ export function useAgentCatalog(): AgentCatalog {
   const api = useApi();
   const queryClient = useQueryClient();
 
-  const agentsQuery = useQuery({ queryKey: agentsListKey, queryFn: () => api.listAgents() });
+  const agents = useQuery(agentsQuery(api));
   const metaQuery = useQuery({ queryKey: toolMetaKey, queryFn: () => api.listToolMeta() });
 
   const onFoldersChanged = useCallback(
@@ -50,7 +50,7 @@ export function useAgentCatalog(): AgentCatalog {
     [queryClient],
   );
 
-  const entries = useMemo(() => agentEntries(agentsQuery.data?.items ?? []), [agentsQuery.data]);
+  const entries = useMemo(() => agentEntries(agents.data?.items ?? []), [agents.data]);
 
   const allFolders = useMemo(() => toFolders(metaQuery.data?.folders ?? []), [metaQuery.data]);
   const folders = useMemo(
@@ -72,7 +72,7 @@ export function useAgentCatalog(): AgentCatalog {
   );
 
   return {
-    agentsQuery,
+    agentsQuery: agents,
     metaQuery,
     entries,
     allFolders,

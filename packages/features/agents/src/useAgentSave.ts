@@ -13,12 +13,7 @@ import { useMemo } from 'react';
 
 import { agentBody, type AgentDraft } from './agent-draft';
 import { useAgentKinds } from './agent-reads';
-import {
-  type AgentField,
-  placeRefusal,
-  type SaveRefusal,
-  saveRefusalOf,
-} from './agent-save-refusal';
+import { type SaveRefusal, saveRefusalOf } from './agent-save-refusal';
 import { showsKindControl } from './AgentIdentitySection';
 import { kindSettingsSchema } from './AgentKindSettingsSection';
 import { showsNetworkControl, useNetworkCeiling } from './AgentNetworkSection';
@@ -59,21 +54,27 @@ export function useAgentSave({ isNew, kind, onLanded }: AgentSaveOptions): Agent
       return onLanded(saved, template);
     },
   });
-  const { isError, error } = mutation;
-  const refused = useMemo(() => (isError ? saveRefusalOf(error) : null), [isError, error]);
-  const onScreen = (field: AgentField): boolean => {
-    if (field === 'kind') return showsKindControl(kinds);
-    if (field === 'network') return showsNetworkControl(ceiling);
-    if (field === 'kindSettings') return kindSettingsSchema(kind) !== null;
-    return true;
-  };
+  const { error } = mutation;
+  const kindShown = showsKindControl(kinds);
+  const networkShown = showsNetworkControl(ceiling);
+  const kindSettingsShown = kindSettingsSchema(kind) !== null;
+  const refusal = useMemo(
+    () =>
+      saveRefusalOf(error, (field) => {
+        if (field === 'kind') return kindShown;
+        if (field === 'network') return networkShown;
+        if (field === 'kindSettings') return kindSettingsShown;
+        return true;
+      }),
+    [error, kindShown, networkShown, kindSettingsShown],
+  );
   return {
     save: (draft) => {
       mutation.mutate(draft);
     },
     ready: kinds.data !== undefined,
     isPending: mutation.isPending,
-    refusal: refused === null ? null : placeRefusal(refused, onScreen),
+    refusal,
     reset: () => {
       mutation.reset();
     },
