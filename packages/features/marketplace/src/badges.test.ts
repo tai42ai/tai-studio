@@ -63,6 +63,12 @@ describe('listingBadges', () => {
     ).toEqual(['slack', 'telegram']);
   });
 
+  it('names each item of the `skill` kind instead of counting it', () => {
+    expect(
+      listingBadges(row({ kinds: [{ kind: 'skill', count: 2, names: ['review', 'deploy'] }] })),
+    ).toEqual(['review', 'deploy']);
+  });
+
   it('omits a HIDDEN kind when other badges exist', () => {
     const badges = listingBadges(
       row({
