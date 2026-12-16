@@ -61,6 +61,3 @@ export function conversationThreadModeKey(
 ): readonly ['conversations', 'thread-mode', string, string] {
   return ['conversations', 'thread-mode', routeName, threadId];
 }
-
-/** Key for the caller's sessions (`GET /api/sessions`): the Session target's picker and the rows' targets. */
-export const callerSessionsKey = ['conversations', 'sessions'] as const;

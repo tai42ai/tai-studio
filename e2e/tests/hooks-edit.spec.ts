@@ -2,7 +2,9 @@
  * Hooks edit/overwrite, against the LIVE boot skeleton with the hooks list
  * stubbed via `page.route` so the row + register form see a known existing hook.
  *
- * Legs: the per-row Edit door opens the register form PREFILLED from that hook;
+ * Legs: the per-row Edit door opens the register form PREFILLED from that hook, a tool
+ * target's and an agent target's alike, and saves an agent target back with its input and
+ * no tool member;
  * typing an already-registered name into the create form warns BEFORE the overwrite
  * (a register POST is a silent upsert, so the replace must be announced first). With
  * access control off the Edit door sends no runs_as, the stored key included; a key session
@@ -28,7 +30,8 @@ needs();
 const HOOK = {
   name: 'notify-events',
   topic: 'events.created',
-  tool: 'slack.post',
+  target_kind: 'tool',
+  target_name: 'slack.post',
   owner: 'studio-e2e',
   runs_as: 'studio-e2e',
   runs_as_fingerprint: 'e2e00000000000000000000000000000',
@@ -40,7 +43,17 @@ const HOOK = {
   extras_expr: null,
 };
 
-async function stubHooks(page: Page): Promise<void> {
+/** A stored hook that reaches an agent: its input and start expression, no tool arguments. */
+const AGENT_HOOK = {
+  ...HOOK,
+  name: 'brief-on-event',
+  target_kind: 'agent',
+  target_name: 'assistant',
+  input: { text: 'A new event arrived.', attachments: [] },
+  start_expr: { content: '{ text: .message }' },
+};
+
+async function stubHooks(page: Page, hook: object = HOOK): Promise<void> {
   await seedCredential(page);
   await page.route(
     (url) => url.pathname === '/api/hooks',
@@ -50,7 +63,7 @@ async function stubHooks(page: Page): Promise<void> {
         return;
       }
       await route.fulfill({
-        json: { data: { items: [HOOK], total: 1, topic_verifiers: {}, trigger_auth: {} } },
+        json: { data: { items: [hook], total: 1, topic_verifiers: {}, trigger_auth: {} } },
       });
     },
   );
@@ -67,7 +80,56 @@ test('the Edit door opens the register form prefilled from the hook', async ({ p
   // The form starts from the hook's own values, not blank.
   await expect(dialog.getByLabel('Name')).toHaveValue(HOOK.name);
   await expect(dialog.getByLabel('Topic')).toHaveValue(HOOK.topic);
-  await expect(dialog.getByRole('combobox', { name: 'Tool' })).toContainText(HOOK.tool);
+  await expect(dialog.getByRole('combobox', { name: 'Tool' })).toContainText(HOOK.target_name);
+});
+
+test("the Edit door prefills an agent hook's target and input, and saves them back", async ({
+  page,
+}) => {
+  await stubHooks(page, AGENT_HOOK);
+  await stubSession(page, gateOffSession);
+  await page.route(
+    (url) => url.pathname === '/api/agents',
+    (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            items: [
+              {
+                name: 'assistant',
+                kind: 'claude-code',
+                version: 2,
+                owner: 'studio-e2e',
+                visibility: 'private',
+                shared_with: null,
+                enabled: true,
+              },
+            ],
+            total: 1,
+          },
+        },
+      }),
+  );
+  await serveWrite(page, 'POST', (pathname) => pathname === '/api/hooks', {
+    data: { registered: true, name: AGENT_HOOK.name },
+  });
+  await page.goto('/hooks');
+
+  await page.getByRole('button', { name: `Edit hook ${AGENT_HOOK.name}` }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit hook' });
+  await expect(dialog.getByRole('combobox', { name: 'Target kind' })).toContainText('Agent');
+  await expect(dialog.getByRole('combobox', { name: 'Agent' })).toContainText('assistant v2');
+  await expect(dialog.getByLabel('Input')).toHaveValue(JSON.stringify(AGENT_HOOK.input, null, 2));
+  await expect(dialog.getByLabel('Tool arguments')).toHaveCount(0);
+
+  const write = nextRequest(page, 'POST', (pathname) => pathname === '/api/hooks');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  const body = bodyOf(await write);
+  expect(body.target_kind).toBe('agent');
+  expect(body.target_name).toBe('assistant');
+  expect(body.input).toEqual(AGENT_HOOK.input);
+  expect(body.start_expr).toEqual(AGENT_HOOK.start_expr);
+  expect('tool_kwargs' in body).toBe(false);
 });
 
 test('typing an existing name into the create form warns before the overwrite', async ({

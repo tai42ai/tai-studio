@@ -1,60 +1,101 @@
 /**
- * The top fields of the add-schedule dialog: the schedule name, the tool picker
- * (which draws the schedulable-tools read's states), and the tool-kwargs JSON textarea.
+ * The top fields of the add-schedule dialog: the schedule name, the target (its kind and the
+ * pickers that draw each list's states — the schedulable tools, the agents, the caller's
+ * sessions), and what each fire carries for the target's kind: a tool's arguments, or the
+ * input an agent or a session receives.
  */
 import {
   errorMessage,
   ErrorState,
   Field,
+  TARGET_NAME_REQUIRED,
+  type TargetChoice,
+  TargetFields,
+  type TargetKind,
+  type TargetToolPicker,
   Textarea,
   TextInput,
-  type ToolListQuery,
-  ToolPicker,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
+
+import type { ScheduleTargetReads } from './use-schedule-targets';
+import type { useScheduleTools } from './use-schedule-tools';
+
+const SCHEDULE_TARGET_KINDS: readonly TargetKind[] = ['tool', 'agent', 'session'];
+
+const AGENT_LINE =
+  'Every run of this schedule reaches one session. It opens on the first run, and again when it has ended or you choose another agent.';
+
+const SESSION_LINE = 'Every run of this schedule reaches this session.';
+
+const INPUT_LINE =
+  '{text, attachments}: what the session receives on every run. With a start expression, what it builds from this is sent.';
+
+const JSON_FIELD_STYLE = { fontFamily: 'var(--tai-font-mono)', minHeight: '6rem' } as const;
+
+export interface ScheduleFieldsProps {
+  readonly name: string;
+  readonly setName: (value: string) => void;
+  readonly target: TargetChoice;
+  readonly setTarget: (value: TargetChoice) => void;
+  readonly kwargs: string;
+  readonly setKwargs: (value: string) => void;
+  readonly input: string;
+  readonly setInput: (value: string) => void;
+  readonly submitted: boolean;
+  readonly nameMissing: boolean;
+  readonly targetMissing: boolean;
+  /** Each field's error: the form's own, or the server's refusal of its member. */
+  readonly errors: {
+    readonly targetName: string | undefined;
+    readonly kwargs: string | undefined;
+    readonly input: string | undefined;
+  };
+  readonly tools: ReturnType<typeof useScheduleTools>;
+  readonly targetReads: ScheduleTargetReads;
+}
+
+/** The tool picker of a schedule: the tools the server serves as schedulable. */
+function scheduleToolPicker(tools: ScheduleFieldsProps['tools']): TargetToolPicker {
+  // The read serves no schedulable tool at all, versus every one it serves is hidden.
+  const nothingSchedulable = tools.toolsQuery.data?.length === 0;
+  return {
+    query: tools.toolsQuery,
+    ...(nothingSchedulable
+      ? {
+          description:
+            "A tool can be scheduled when the manifest names schedule_task in the tool's extensions map.",
+        }
+      : {}),
+    emptyNote: nothingSchedulable
+      ? 'No tool can be scheduled.'
+      : 'No tool to schedule. Hidden tools are not offered.',
+    excludeNames: tools.excludeToolNames,
+    displayNames: tools.displayNames,
+    toolDescriptions: tools.toolDescriptions,
+    badgesByTool: tools.badgesByTool,
+  };
+}
 
 export function ScheduleFields({
   name,
   setName,
-  tool,
-  setTool,
+  target,
+  setTarget,
   kwargs,
   setKwargs,
+  input,
+  setInput,
   submitted,
   nameMissing,
-  toolMissing,
-  kwargsError,
-  toolsQuery,
-  excludeToolNames,
-  displayNames,
-  toolDescriptions,
-  badgesByTool,
-  metaRead,
-}: {
-  readonly name: string;
-  readonly setName: (value: string) => void;
-  readonly tool: string | null;
-  readonly setTool: (value: string) => void;
-  readonly kwargs: string;
-  readonly setKwargs: (value: string) => void;
-  readonly submitted: boolean;
-  readonly nameMissing: boolean;
-  readonly toolMissing: boolean;
-  readonly kwargsError: string | null;
-  readonly toolsQuery: ToolListQuery;
-  readonly excludeToolNames: readonly string[];
-  readonly displayNames: Readonly<Record<string, string>>;
-  readonly toolDescriptions: Readonly<Record<string, string>>;
-  readonly badgesByTool: Readonly<Record<string, readonly string[]>>;
-  /** The overlay read the hidden names and badges come from. */
-  readonly metaRead: {
-    readonly isLoadingError: boolean;
-    readonly error: unknown;
-    readonly refetch: () => Promise<unknown>;
-  };
-}): ReactNode {
-  // The read serves no schedulable tool at all, versus every one it serves is hidden.
-  const nothingSchedulable = toolsQuery.data?.length === 0;
+  targetMissing,
+  errors,
+  tools,
+  targetReads,
+}: ScheduleFieldsProps): ReactNode {
+  const kind = target.target_kind;
+  const required =
+    submitted && targetMissing && kind !== undefined ? TARGET_NAME_REQUIRED[kind] : undefined;
   return (
     <>
       <Field label="Name" error={submitted && nameMissing ? 'A name is required.' : undefined}>
@@ -67,47 +108,49 @@ export function ScheduleFields({
         />
       </Field>
 
-      <ToolPicker
-        query={toolsQuery}
-        value={tool}
-        onChange={setTool}
-        label="Tool"
-        description={
-          nothingSchedulable
-            ? "A tool can be scheduled when the manifest names schedule_task in the tool's extensions map."
-            : undefined
-        }
-        error={submitted && toolMissing ? 'A tool is required.' : undefined}
-        emptyNote={
-          nothingSchedulable
-            ? 'No tool can be scheduled.'
-            : 'No tool to schedule. Hidden tools are not offered.'
-        }
-        excludeNames={excludeToolNames}
-        displayNames={displayNames}
-        toolDescriptions={toolDescriptions}
-        badgesByTool={badgesByTool}
+      <TargetFields
+        value={target}
+        onChange={setTarget}
+        kinds={SCHEDULE_TARGET_KINDS}
+        nameError={errors.targetName ?? required}
+        tool={scheduleToolPicker(tools)}
+        agents={targetReads.agents}
+        agentLine={AGENT_LINE}
+        sessions={targetReads.sessions}
+        sessionLine={SESSION_LINE}
       />
-      {metaRead.isLoadingError ? (
+      {kind === 'tool' && tools.metaRead.isLoadingError ? (
         <ErrorState
-          message={`Overlay tags are unavailable: ${errorMessage(metaRead.error)}`}
-          onRetry={() => void metaRead.refetch()}
+          message={`Overlay tags are unavailable: ${errorMessage(tools.metaRead.error)}`}
+          onRetry={() => void tools.metaRead.refetch()}
         />
       ) : null}
 
-      <Field
-        label="Tool kwargs (JSON)"
-        description="A JSON object passed to the tool. Leave as {} for none."
-        error={kwargsError ?? undefined}
-      >
-        <Textarea
-          value={kwargs}
-          onChange={(event) => {
-            setKwargs(event.target.value);
-          }}
-          style={{ fontFamily: 'var(--tai-font-mono)', minHeight: '6rem' }}
-        />
-      </Field>
+      {kind === 'tool' ? (
+        <Field
+          label="Tool arguments"
+          description="A JSON object passed to the tool. Leave as {} for none."
+          error={errors.kwargs}
+        >
+          <Textarea
+            value={kwargs}
+            onChange={(event) => {
+              setKwargs(event.target.value);
+            }}
+            style={JSON_FIELD_STYLE}
+          />
+        </Field>
+      ) : (
+        <Field label="Input" description={INPUT_LINE} error={errors.input}>
+          <Textarea
+            value={input}
+            onChange={(event) => {
+              setInput(event.target.value);
+            }}
+            style={JSON_FIELD_STYLE}
+          />
+        </Field>
+      )}
     </>
   );
 }

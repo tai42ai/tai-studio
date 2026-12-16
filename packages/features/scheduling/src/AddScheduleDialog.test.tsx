@@ -63,7 +63,7 @@ describe('AddScheduleDialog — render', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Add schedule')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/Tool kwargs/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Tool arguments')).toBeInTheDocument();
     // Crontab is the default mode, so the cron field is shown and the interval hidden.
     expect(within(dialog).getByLabelText('Cron expression')).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Interval (seconds)')).toBeNull();
@@ -91,7 +91,7 @@ describe(
       await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
       await pickTool(user, dialog, 'run_report');
 
-      const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+      const kwargs = within(dialog).getByLabelText('Tool arguments');
       await user.clear(kwargs);
       await user.type(kwargs, '{{"limit": 10}');
 
@@ -100,7 +100,8 @@ describe(
 
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledWith({
-          tool_name: 'run_report',
+          target_kind: 'tool',
+          target_name: 'run_report',
           tool_kwargs: { limit: 10 },
           cadence: {
             kind: 'crontab',
@@ -141,7 +142,7 @@ describe(
       await user.type(within(dialog).getByLabelText('Cron expression'), '0 2 * * *');
 
       await user.click(within(dialog).getByRole('button', { name: 'Subject (optional)' }));
-      await user.click(await within(dialog).findByLabelText('Target'));
+      await user.click(await within(dialog).findByRole('combobox', { name: 'Target' }));
       await user.click(await screen.findByRole('option', { name: 'agent · assistant' }));
       await user.type(within(dialog).getByLabelText('Subject kind'), 'person');
       await user.type(within(dialog).getByLabelText('Subject key'), 'a-42');
@@ -190,7 +191,8 @@ describe(
 
         await waitFor(() => {
           expect(addSchedule).toHaveBeenCalledWith({
-            tool_name: 'sync',
+            target_kind: 'tool',
+            target_name: 'sync',
             tool_kwargs: {},
             cadence: { kind: 'interval', every: 3600 },
             schedule_name: 'hourly-sync',
@@ -273,7 +275,7 @@ describe('AddScheduleDialog — the subject targets read', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Subject (optional)' }));
     expect(await within(dialog).findByText('routes are unreadable')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
-    await user.click(await within(dialog).findByLabelText('Target'));
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Target' }));
     expect(await screen.findByRole('option', { name: 'agent · assistant' })).toBeInTheDocument();
   });
 });
@@ -293,13 +295,13 @@ describe('AddScheduleDialog — kwargs validation', () => {
     await pickTool(user, dialog, 'run_report');
     await user.type(within(dialog).getByLabelText('Cron expression'), '0 2 * * *');
 
-    const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+    const kwargs = within(dialog).getByLabelText('Tool arguments');
     await user.clear(kwargs);
     await user.type(kwargs, '{{not json');
 
     await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-    expect(within(dialog).getByText(/Kwargs must be valid JSON/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Tool arguments must be valid JSON/)).toBeInTheDocument();
     expect(addSchedule).not.toHaveBeenCalled();
   });
 
@@ -317,14 +319,14 @@ describe('AddScheduleDialog — kwargs validation', () => {
     await pickTool(user, dialog, 'run_report');
     await user.type(within(dialog).getByLabelText('Cron expression'), '0 2 * * *');
 
-    const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+    const kwargs = within(dialog).getByLabelText('Tool arguments');
     await user.clear(kwargs);
     // Valid JSON, but a scalar rather than an object — must be rejected, not coerced.
     await user.type(kwargs, '42');
 
     await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-    expect(within(dialog).getByText('Kwargs must be a JSON object.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Tool arguments must be a JSON object.')).toBeInTheDocument();
     expect(addSchedule).not.toHaveBeenCalled();
   });
 });

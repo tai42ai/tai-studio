@@ -57,12 +57,12 @@ describe('SchedulingPage — table', () => {
           name: 'hourly-sync',
           enabled: false,
           cadence: { kind: 'interval', every: 3600, relative: false },
-          tool: 'sync',
+          target_name: 'sync',
         }),
         schedule({
           name: 'drifting',
           cadence: { kind: 'interval', every: 60, relative: true },
-          tool: 'sync',
+          target_name: 'sync',
         }),
       ]),
       getServerDateTime: serverTime501(),
@@ -93,7 +93,7 @@ describe('SchedulingPage — table', () => {
       listSchedules: vi
         .fn()
         .mockResolvedValue([
-          schedule({ name: xss, tool: xss, error: { message: xss, at_iso: null } }),
+          schedule({ name: xss, target_name: xss, error: { message: xss, at_iso: null } }),
         ]),
       getServerDateTime: serverTime501(),
     });
@@ -253,13 +253,13 @@ describe(
       await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
       const dialog = await screen.findByRole('dialog');
 
-      const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+      const kwargs = within(dialog).getByLabelText('Tool arguments');
       await user.clear(kwargs);
       await user.type(kwargs, '{{not json');
 
       await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-      expect(within(dialog).getByText(/Kwargs must be valid JSON/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Tool arguments must be valid JSON/)).toBeInTheDocument();
       expect(addSchedule).not.toHaveBeenCalled();
     });
 
@@ -286,7 +286,7 @@ describe(
       await openToolPicker(user, dialog);
       await user.click(await screen.findByRole('option', { name: 'run_report' }));
 
-      const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+      const kwargs = within(dialog).getByLabelText('Tool arguments');
       await user.clear(kwargs);
       await user.type(kwargs, '{{"limit": 10}');
 
@@ -296,7 +296,8 @@ describe(
 
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledWith({
-          tool_name: 'run_report',
+          target_kind: 'tool',
+          target_name: 'run_report',
           tool_kwargs: { limit: 10 },
           cadence: {
             kind: 'crontab',
@@ -340,7 +341,8 @@ describe(
 
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledWith({
-          tool_name: 'sync',
+          target_kind: 'tool',
+          target_name: 'sync',
           tool_kwargs: {},
           cadence: { kind: 'interval', every: 3600 },
           schedule_name: 'hourly-sync',
@@ -392,5 +394,77 @@ describe('SchedulingPage — delete', () => {
     const rowDelete = await screen.findByRole('button', { name: 'Delete schedule nightly-report' });
     expect(rowDelete).toHaveClass('tai-btn-ghost');
     expect(rowDelete).not.toHaveClass('tai-btn-danger');
+  });
+});
+
+describe('SchedulingPage — each row names its target', () => {
+  const openSession = {
+    id: 'ses-1',
+    agent: 'assistant',
+    agent_version: 3,
+    state: 'idle',
+    owner: 'alice',
+    opened_at: '2026-12-01T09:00:00Z',
+    expires_at: '2999-01-01T00:00:00Z',
+  };
+
+  function targetCell(name: string): HTMLElement {
+    const row = screen.getByText(name).closest('tr');
+    const cell = row === null ? undefined : within(row).getAllByRole('cell')[3];
+    if (cell === undefined) throw new Error(`no target cell on the row of ${name}`);
+    return cell;
+  }
+
+  it('names a tool, an agent, and a session read against the caller sessions', async () => {
+    const listSessions = vi.fn().mockResolvedValue({ items: [openSession], total: 1 });
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValue([
+          schedule({ name: 'to-tool' }),
+          schedule({ name: 'to-agent', target_kind: 'agent', target_name: 'assistant' }),
+          schedule({ name: 'to-session', target_kind: 'session', target_name: 'ses-1' }),
+          schedule({ name: 'theirs', target_kind: 'session', target_name: 'ses-2', owner: 'bob' }),
+        ]),
+      listSessions,
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    expect(await screen.findByRole('columnheader', { name: 'Target' })).toBeInTheDocument();
+    expect(targetCell('to-tool')).toHaveTextContent('run_report');
+    expect(targetCell('to-agent')).toHaveTextContent('Agent · assistant');
+    await waitFor(() => {
+      expect(targetCell('to-session')).toHaveTextContent('Session · assistant v3');
+    });
+    expect(targetCell('theirs').textContent).toBe('Session');
+    expect(listSessions).toHaveBeenCalledOnce();
+  });
+
+  it("says a failed sessions read with the server's text above the table", async () => {
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValue([
+          schedule({ name: 'to-session', target_kind: 'session', target_name: 'ses-1' }),
+        ]),
+      listSessions: vi.fn().mockRejectedValue(new ApiError('sessions down', 503)),
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    expect(
+      await screen.findByText(
+        "Your sessions could not be read, so a session target's state is not shown: sessions down",
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(targetCell('to-session')).toHaveTextContent('Session');
   });
 });

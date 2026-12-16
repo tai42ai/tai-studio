@@ -132,7 +132,8 @@ export function hook(overrides: Partial<HookParams> = {}): HookParams {
   return {
     name: 'notify-on-event',
     topic: 'events.created',
-    tool: 'slack.post_message',
+    target_kind: 'tool',
+    target_name: 'slack.post_message',
     owner: 'alice',
     runs_as: 'svc-events',
     runs_as_fingerprint: 'fp-events',
@@ -142,6 +143,7 @@ export function hook(overrides: Partial<HookParams> = {}): HookParams {
     transferred_at: null,
     transferred_by: null,
     tool_kwargs: {},
+    input: null,
     subject: null,
     condition: null,
     start_expr: null,

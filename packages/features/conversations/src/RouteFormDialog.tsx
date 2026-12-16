@@ -12,11 +12,12 @@
  * contract's published `ConversationRouteCreate` document (see `route-schema`), so the
  * document's constraints are refused in-form with each field's own text. What only the server checks (the residual callback-URL
  * rule, the overlap rule, the attach-check refusals a target's bind validator raises)
- * surfaces via `ErrorState`; a refusal naming the execution key or the target shows under
- * its picker while that picker is on screen. A tool target alone carries the five door-contract jq fields
- * (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`/`reply_expr`), each a templated
- * text with `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the
- * visual jq editor for its inline source.
+ * surfaces via `ErrorState`; a refusal naming the execution key, the target or a program
+ * shows under its control while that control is on screen. Every target kind carries the
+ * start and reply programs (`start_expr`/`reply_expr`) and a tool target the three parked-run
+ * ones (`cancel_expr`/`resume_expr`/`extras_expr`), each a templated text with
+ * `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the visual jq
+ * editor for its inline source.
  *
  * SHOWN ONCE: an `api`-door write mints a fresh `callback_secret` (every save
  * rotates it — the door is an upsert), returned in the reply exactly once and never
@@ -35,8 +36,8 @@ import {
   Button,
   CopyField,
   Dialog,
-  errorMessage,
   ErrorState,
+  placeRefusal,
   SchemaForm,
   type SchemaFormErrors,
   useApi,
@@ -80,7 +81,31 @@ const TARGET_NAME_FIELD = 'target.target_name';
 const MEMBER_FIELDS: Readonly<Record<string, string>> = {
   runs_as: 'runs_as',
   target_name: TARGET_NAME_FIELD,
+  start_expr: 'target.start_expr',
+  reply_expr: 'target.reply_expr',
+  cancel_expr: 'target.cancel_expr',
+  resume_expr: 'target.resume_expr',
+  extras_expr: 'target.extras_expr',
 };
+
+/** The programs a target of each kind draws; the others are off screen. */
+const PROGRAM_FIELDS: Readonly<Record<RouteTargetKind, ReadonlySet<string>>> = {
+  tool: new Set([
+    'target.start_expr',
+    'target.reply_expr',
+    'target.cancel_expr',
+    'target.resume_expr',
+    'target.extras_expr',
+  ]),
+  agent: new Set(['target.start_expr', 'target.reply_expr']),
+  session: new Set(['target.start_expr', 'target.reply_expr']),
+};
+
+/** Whether a program field is on screen under the kind picked; any other field is. */
+function programOnScreen(field: string, kind: RouteTargetKind | undefined): boolean {
+  if (!field.startsWith('target.') || field === TARGET_NAME_FIELD) return true;
+  return kind !== undefined && PROGRAM_FIELDS[kind].has(field);
+}
 
 /**
  * What the form shows of a submit's errors and its save's refusal: each under its field while
@@ -98,13 +123,15 @@ function placeSaveRefusal(
     errors === undefined
       ? undefined
       : Object.fromEntries(Object.entries(errors).filter(([field]) => onScreen(field)));
-  if (error === null) return { errors: shown, general: null };
-  const member = refusedFieldFromError(error);
-  const field =
-    member !== null && Object.hasOwn(MEMBER_FIELDS, member) ? MEMBER_FIELDS[member] : undefined;
-  return field === undefined || !onScreen(field)
-    ? { errors: shown, general: errorMessage(error) }
-    : { errors: { ...shown, [field]: errorMessage(error) }, general: null };
+  const membersOnScreen = Object.entries(MEMBER_FIELDS)
+    .filter(([, field]) => onScreen(field))
+    .map(([member]) => member);
+  const placed = placeRefusal(error, refusedFieldFromError(error), membersOnScreen);
+  if (placed === null) return { errors: shown, general: null };
+  const field = placed.member === null ? undefined : MEMBER_FIELDS[placed.member];
+  return field === undefined
+    ? { errors: shown, general: placed.message }
+    : { errors: { ...shown, [field]: placed.message }, general: null };
 }
 
 export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogProps): ReactNode {
@@ -112,12 +139,12 @@ export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogP
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
 
-  const pickers = useRoutePickers();
   const schema = useMemo(() => routeFormSchema(initial?.route_name), [initial?.route_name]);
   const [value, setValue] = useState<RouteFormValue>(() =>
     initial === undefined ? blankRouteValue() : routeToFormValue(initial),
   );
   const targetKind = value.target?.target_kind;
+  const pickers = useRoutePickers(targetKind);
   const settingsSchema = useMemo(() => routeSettingsSchema(targetKind), [targetKind]);
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
   // The target kind the last submit carried: its errors about the target name are that kind's.
@@ -159,7 +186,9 @@ export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogP
   const placed = placeSaveRefusal(
     mutation.error,
     errors,
-    (field) => field !== TARGET_NAME_FIELD || targetKind === submittedKind,
+    (field) =>
+      (field !== TARGET_NAME_FIELD || targetKind === submittedKind) &&
+      programOnScreen(field, targetKind),
   );
 
   const title =

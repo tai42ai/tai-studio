@@ -2,7 +2,7 @@
  * The route form's binding fields, in order: the route name, the target (its kind and
  * the agent, tool or session it runs), the door (a channel and the address on it, or a callback
  * URL) and the execution key. Each name is picked from the deployment's own list through
- * the SDK pickers (the target's through the shared `TargetFields`), which draw the read's
+ * the SDK pickers (the target's through `ConversationTargetFields`), which draw the read's
  * loading, empty, refused and failed states and flag a stored value the list does not
  * hold. The rest of the route is the dialog's schema-driven settings form.
  */
@@ -14,17 +14,18 @@ import {
   isForbiddenError,
   type SchemaFormErrors,
   Select,
+  type TargetKind,
   TextInput,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { ConversationTargetFields } from './ConversationTargetFields';
 import {
   CALLBACK_URL_DESCRIPTION,
   ROUTE_NAME_DESCRIPTION,
   type RouteFormValue,
 } from './route-schema';
-import { TargetFields, type TargetKind } from './TargetFields';
 import type { RoutePickers } from './use-route-pickers';
 
 export interface RouteBindingFieldsProps {
@@ -176,7 +177,7 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
         errors={errors}
         fixedRouteName={props.fixedRouteName}
       />
-      <TargetFields
+      <ConversationTargetFields
         value={value.target ?? {}}
         onChange={(next) => {
           onChange({ ...value, target: next });

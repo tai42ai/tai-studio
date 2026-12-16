@@ -96,7 +96,7 @@ test('the Session target lists the open sessions and shows the server’s refusa
   await page.getByRole('option', { name: 'Session', exact: true }).click();
   await expect(
     dialog.getByText(
-      'Every message on this route reaches this session; each reply goes back to whoever sent the message.',
+      'Messages on this route reach this session; each reply goes back to whoever sent the message.',
     ),
   ).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Session', exact: true }).click();

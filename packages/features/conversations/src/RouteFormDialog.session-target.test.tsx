@@ -24,7 +24,7 @@ import {
 } from './test-utils';
 
 const SESSION_LINE =
-  'Every message on this route reaches this session; each reply goes back to whoever sent the message.';
+  'Messages on this route reach this session; each reply goes back to whoever sent the message.';
 
 function renderDialog(client: StubApiClient) {
   return renderWithProviders(<RouteFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
@@ -192,11 +192,9 @@ describe('RouteFormDialog — Session target', () => {
 
     const agent = screen.getByRole('combobox', { name: 'Agent' });
     expect(agent).toHaveAttribute('aria-invalid', 'true');
-    expect(agent).toHaveAccessibleDescription(
-      expect.stringContaining('An agent name is required.'),
-    );
+    expect(agent).toHaveAccessibleDescription(expect.stringContaining('An agent is required.'));
     expect(screen.queryByText(TARGET_REFUSAL)).not.toBeInTheDocument();
-    expect(alertTexts()).toEqual(['An agent name is required.']);
+    expect(alertTexts()).toEqual(['An agent is required.']);
     expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
   });
 
@@ -205,7 +203,7 @@ describe('RouteFormDialog — Session target', () => {
     const createOrReplaceConversationRoute = await submitRefusedSessionRoute(user);
 
     await pickOption(user, 'Target kind', 'Agent');
-    await pickOption(user, 'Agent', 'assistant');
+    await pickOption(user, 'Agent', 'assistant v1');
     await user.clear(screen.getByRole('textbox', { name: 'Route name' }));
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 

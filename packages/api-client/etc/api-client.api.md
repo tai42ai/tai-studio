@@ -16809,6 +16809,8 @@ declare namespace schemas {
         SettingsProfileName,
         previousProfileName,
         PreviousProfileName,
+        sessionInput,
+        SessionInput,
         scheduleCreate,
         ScheduleCreate,
         scheduleListRow,
@@ -24239,6 +24241,15 @@ const serverDateTime: z.ZodObject<{
     local: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
     system: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
 }, z.core.$loose>;
+
+// @public (undocumented)
+export type SessionInput = z.input<typeof sessionInput>;
+
+// @public (undocumented)
+const sessionInput: z.ZodObject<{
+    attachments: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 export type SessionListing = z.infer<typeof sessionListing>;

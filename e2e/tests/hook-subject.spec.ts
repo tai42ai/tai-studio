@@ -59,7 +59,8 @@ const STORED_SUBJECT = {
 const HOOK = {
   name: 'keyed-events',
   topic: 'events.created',
-  tool: 'studio_demo_echo',
+  target_kind: 'tool',
+  target_name: 'studio_demo_echo',
   owner: 'studio-e2e',
   runs_as: 'studio-e2e',
   runs_as_fingerprint: 'e2e00000000000000000000000000000',
@@ -107,8 +108,8 @@ test('a subject with a stored-template key expression is sent with its template 
   await form.getByLabel('Name').fill(HOOK.name);
   await form.getByLabel('Topic').fill(HOOK.topic);
   await form.getByRole('combobox', { name: 'Tool' }).click();
-  await page.getByRole('combobox', { name: 'Search tools' }).fill(HOOK.tool);
-  await page.getByRole('option', { name: new RegExp(`(^|\\()${HOOK.tool}\\)?$`) }).click();
+  await page.getByRole('combobox', { name: 'Search tools' }).fill(HOOK.target_name);
+  await page.getByRole('option', { name: new RegExp(`(^|\\()${HOOK.target_name}\\)?$`) }).click();
   await pickExecutionKey(page, form);
 
   await form.getByRole('button', { name: 'Subject (optional)' }).click();

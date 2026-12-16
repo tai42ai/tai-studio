@@ -206,10 +206,14 @@
  *   - schedule-contract — the add-schedule dialog framing its door-contract section (the
  *                  execution-key picker + the four jq fields), backed by the RQ scheduling
  *                  backend the docs-demo boot installs.
+ *   - schedule-agent-target — the add-schedule dialog on an Agent target: the agent picked
+ *                  from a forced agent list, its line, the Input with its line and the Start
+ *                  expression in the place of the tool's fields (nothing is submitted).
  *   - scheduling-rows — the Scheduling page's schedules table with an interval row, a cron
- *                  row and a row carrying a backend error (its warning Error badge), via a
- *                  forced `GET /api/schedules` payload (the demo backend records no scheduling
- *                  failure and seeds no schedule).
+ *                  row, a row carrying a backend error (its warning Error badge), and a row
+ *                  each targeting an agent and one of the caller's sessions, via a forced
+ *                  `GET /api/schedules` payload and session list (the demo backend records no
+ *                  scheduling failure and seeds no schedule).
  *   - schedule-cron-error — the add-schedule dialog with a cron expression of the wrong
  *                  length, showing the field error (nothing is submitted).
  *   - hooks      — the Hooks registry with the seeded consumer hook (`notes-updater`).
@@ -218,6 +222,8 @@
  *                  row shows its server-stamped `created_at`).
  *   - hooks-trigger-link / -execution-key — the mint→QR dialog, and the register
  *                  form's execution-key picker.
+ *   - hook-session-target — the register form's Target group on a Session target, one open
+ *                  session picked from a stubbed session list (forced); nothing is submitted.
  *   - login      — the credential screen, captured signed out.
  *
  * SCOPED SET — authenticated as the seeded OWNED key (a capability-scoped session),
@@ -733,9 +739,45 @@ function withMixedRolesMember(directory) {
   };
 }
 
-// The forced schedules listing the `scheduling-rows` frame renders: one interval, one cron and one
-// row carrying a backend scheduling failure, as typed `ScheduleListRow` rows with fixed values,
-// each a private schedule of the framed session's owner.
+/** One open session of the caller's, the Session target frames' only option (forced). */
+const DOCS_SESSION = {
+  id: 'ses-docs',
+  agent: 'assistant',
+  agent_version: 2,
+  built_version: 2,
+  kind: 'assistant',
+  state: 'idle',
+  owner: FRAMED_SESSION_OWNER,
+  key: null,
+  holder: null,
+  opened_at: '2026-12-01T09:00:00Z',
+  expires_at: '2999-01-01T00:00:00Z',
+  expiry_cause: 'lifetime',
+  closed_at: null,
+  removal_at: null,
+  kind_state_until: null,
+  lease_until: null,
+  last_turn_at: null,
+  last_work_at: null,
+  last_files_at: null,
+  open_work: {},
+  compute: 'asleep',
+  network: 'none',
+  idle_shutdown_seconds: 900,
+  keep_running: false,
+  sandbox_session_id: null,
+  started_builds: [],
+  forked_from: null,
+  origin: null,
+};
+
+/** The picker row `DOCS_SESSION` reads as, in the browser's own date format. */
+const DOCS_SESSION_OPTION = /^assistant v2 · idle · opened /;
+
+// The forced schedules listing the `scheduling-rows` frame renders: one interval, one cron, one
+// row carrying a backend scheduling failure, and one each targeting an agent and the caller's
+// session (`DOCS_SESSION`), as typed `ScheduleListRow` rows with fixed values, each a private
+// schedule of the framed session's owner.
 const SCHEDULE_ROW_OWNERSHIP = {
   owner: FRAMED_SESSION_OWNER,
   visibility: 'private',
@@ -746,7 +788,8 @@ const SCHEDULE_ROWS = [
   {
     ...SCHEDULE_ROW_OWNERSHIP,
     name: 'hourly-sync',
-    tool: 'studio_demo_echo',
+    target_kind: 'tool',
+    target_name: 'studio_demo_echo',
     cadence: { kind: 'interval', every: 3600, relative: false },
     enabled: true,
     next_run_at_ts: null,
@@ -756,7 +799,8 @@ const SCHEDULE_ROWS = [
   {
     ...SCHEDULE_ROW_OWNERSHIP,
     name: 'nightly-refresh',
-    tool: 'studio_demo_echo',
+    target_kind: 'tool',
+    target_name: 'studio_demo_echo',
     cadence: {
       kind: 'crontab',
       minute: '0',
@@ -773,7 +817,8 @@ const SCHEDULE_ROWS = [
   {
     ...SCHEDULE_ROW_OWNERSHIP,
     name: 'weekly-digest',
-    tool: 'studio_demo_echo',
+    target_kind: 'tool',
+    target_name: 'studio_demo_echo',
     cadence: {
       kind: 'crontab',
       minute: '30',
@@ -789,6 +834,35 @@ const SCHEDULE_ROWS = [
       message: 'the worker could not re-arm the schedule',
       at_iso: '2026-01-05T06:30:00+00:00',
     },
+  },
+  {
+    ...SCHEDULE_ROW_OWNERSHIP,
+    name: 'morning-brief',
+    target_kind: 'agent',
+    target_name: 'status-digest',
+    cadence: {
+      kind: 'crontab',
+      minute: '0',
+      hour: '8',
+      day_of_month: '*',
+      month_of_year: '*',
+      day_of_week: '*',
+    },
+    enabled: true,
+    next_run_at_ts: null,
+    next_run_at_iso: null,
+    error: null,
+  },
+  {
+    ...SCHEDULE_ROW_OWNERSHIP,
+    name: 'standup-ping',
+    target_kind: 'session',
+    target_name: DOCS_SESSION.id,
+    cadence: { kind: 'interval', every: 86400, relative: false },
+    enabled: true,
+    next_run_at_ts: null,
+    next_run_at_iso: null,
+    error: null,
   },
 ];
 
@@ -1050,41 +1124,6 @@ async function holdPostForPageLife(page, pathname) {
     },
   );
 }
-
-/** One open session of the caller's, the Session target frame's only option (forced). */
-const DOCS_SESSION = {
-  id: 'ses-docs',
-  agent: 'assistant',
-  agent_version: 2,
-  built_version: 2,
-  kind: 'assistant',
-  state: 'idle',
-  owner: FRAMED_SESSION_OWNER,
-  key: null,
-  holder: null,
-  opened_at: '2026-12-01T09:00:00Z',
-  expires_at: '2999-01-01T00:00:00Z',
-  expiry_cause: 'lifetime',
-  closed_at: null,
-  removal_at: null,
-  kind_state_until: null,
-  lease_until: null,
-  last_turn_at: null,
-  last_work_at: null,
-  last_files_at: null,
-  open_work: {},
-  compute: 'asleep',
-  network: 'none',
-  idle_shutdown_seconds: 900,
-  keep_running: false,
-  sandbox_session_id: null,
-  started_builds: [],
-  forked_from: null,
-  origin: null,
-};
-
-/** The picker row `DOCS_SESSION` reads as, in the browser's own date format. */
-const DOCS_SESSION_OPTION = /^assistant v2 · idle · opened /;
 
 /** The member the Members frames open their dialogs on (forced). */
 const DOCS_MEMBER = {
@@ -1731,7 +1770,7 @@ const AUTHED_PAGES = [
     setup: stubAgentTemplates,
     action: async (page) => {
       const dialog = await openRouteDialog(page, 'Agent');
-      await pickRouteOption(page, dialog, 'Agent', 'status-digest');
+      await pickRouteOption(page, dialog, 'Agent', 'status-digest v3');
       await fillWebDoor(page, dialog);
       const replyTexts = dialog.getByRole('group', { name: 'Reply texts' });
       await replyTexts
@@ -1991,8 +2030,29 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The schedules table with one row of each kind the page renders: an interval, a cron and a
-    // row carrying the backend's last scheduling failure. The listing is FORCED (the demo backend
+    // The add-schedule dialog on an Agent target: the agent picked from the forced agent list
+    // with the line under its picker, and the Input (with its line) and the Start expression
+    // in the place of the tool's arguments and four jq fields. Nothing is submitted.
+    name: 'schedule-agent-target',
+    path: '/scheduling',
+    wait: 'button:has-text("Add schedule")',
+    setup: async (page) => {
+      await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Add schedule' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add schedule' });
+      await dialog.getByLabel('Name').fill('morning-brief');
+      await pickRouteOption(page, dialog, 'Target kind', 'Agent');
+      await pickRouteOption(page, dialog, 'Agent', 'status-digest v3');
+      await dialog.getByLabel('Input').fill('{ "text": "Summarise the night." }');
+      await page.mouse.move(0, 0);
+    },
+  },
+  {
+    // The schedules table with one row of each kind the page renders: an interval, a cron, a
+    // row carrying the backend's last scheduling failure, and a row each targeting an agent and
+    // the caller's session. The listing and the session list are FORCED (the demo backend
     // seeds no schedule and records no failure); the rows are fixed, so the frame is
     // deterministic. The session is laid over with the rows' owner, so each row shows its
     // owner's actions. The table's card is framed, leaving out the live server clock.
@@ -2001,6 +2061,7 @@ const AUTHED_PAGES = [
     wait: 'text=Every 3600s',
     setup: async (page) => {
       await stubSessionFields(page, FRAMED_SESSION_FIELDS);
+      await stubGet(page, '/api/sessions', { items: [DOCS_SESSION], total: 1 });
       await page.route(
         (url) => url.pathname === '/api/schedules',
         (route) =>
@@ -2013,6 +2074,7 @@ const AUTHED_PAGES = [
       await page
         .locator('[data-testid="schedule-error-badge"]')
         .waitFor({ state: 'visible', timeout: 8000 });
+      await page.getByText('Session · assistant v2').waitFor({ state: 'visible', timeout: 8000 });
     },
     frame: (page) => page.locator('.tai-card:has(table)'),
   },
@@ -3289,6 +3351,27 @@ const AUTHED_PAGES = [
         .filter({ hasNotText: 'Select a key' })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
+  },
+  {
+    // The register form's Target group on a Session target: the line under the picker and
+    // one of the caller's open sessions picked. The session list is stubbed; nothing is
+    // submitted.
+    name: 'hook-session-target',
+    path: '/hooks',
+    wait: 'text=Register hook',
+    setup: async (page) => {
+      await stubGet(page, '/api/sessions', { items: [DOCS_SESSION], total: 1 });
+    },
+    action: async (page) => {
+      const form = page.getByRole('form', { name: 'Register hook' });
+      await pickRouteOption(page, form, 'Target kind', 'Session');
+      await pickRouteOption(page, form, 'Session', DOCS_SESSION_OPTION);
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) =>
+      page
+        .getByRole('form', { name: 'Register hook' })
+        .locator('.tai-field:has(> span:text-is("Target"))'),
   },
 ];
 

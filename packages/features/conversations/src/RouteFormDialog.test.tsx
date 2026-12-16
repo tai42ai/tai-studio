@@ -168,7 +168,7 @@ describe('RouteFormDialog — create', () => {
     expect(screen.getByRole('button', { name: 'Create route' })).toBeInTheDocument();
   });
 
-  it('describes each target kind and shows the five jq fields on a tool target alone', async () => {
+  it("describes each target kind and shows each kind's jq fields", async () => {
     const user = userEvent.setup({ delay: null });
     renderDialog();
     const jqFieldNames = [
@@ -179,13 +179,29 @@ describe('RouteFormDialog — create', () => {
       'Extras expression',
     ];
     const target = screen.getByRole('group', { name: 'Target' });
+    expect(screen.queryByRole('group', { name: 'Expressions' })).not.toBeInTheDocument();
 
     await pickOption(user, 'Target kind', 'Agent');
     expect(target).toHaveAccessibleDescription(
       'Each turn runs this agent as a threaded conversation.',
     );
     expect(await screen.findByRole('combobox', { name: 'Agent' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Expressions' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Expressions' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Start expression' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "jq over the message payload building the session's input {text, attachments, unseen}; null starts no turn",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Reply expression' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'jq over each final message {text, structured} building the reply parts; null sends nothing',
+      ),
+    ).toBeInTheDocument();
+    for (const name of jqFieldNames.slice(2)) {
+      expect(screen.queryByRole('textbox', { name })).not.toBeInTheDocument();
+    }
 
     await pickOption(user, 'Target kind', 'Tool');
     expect(target).toHaveAccessibleDescription(
@@ -209,7 +225,7 @@ describe('RouteFormDialog — create', () => {
     expect(screen.getByRole('combobox', { name: 'Agent' })).not.toHaveTextContent('lookup_record');
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
-    expect(await screen.findByText('An agent name is required.')).toBeInTheDocument();
+    expect(await screen.findByText('An agent is required.')).toBeInTheDocument();
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
   });
 
@@ -219,15 +235,15 @@ describe('RouteFormDialog — create', () => {
 
     await pickOption(user, 'Target kind', 'Agent');
     await user.click(screen.getByRole('button', { name: 'Create route' }));
-    expect(await screen.findByText('An agent name is required.')).toBeInTheDocument();
+    expect(await screen.findByText('An agent is required.')).toBeInTheDocument();
 
     await pickOption(user, 'Target kind', 'Tool');
     const tool = await screen.findByRole('combobox', { name: 'Tool' });
-    expect(screen.queryByText('An agent name is required.')).not.toBeInTheDocument();
+    expect(screen.queryByText('An agent is required.')).not.toBeInTheDocument();
     expect(tool).not.toHaveAttribute('aria-invalid');
   });
 
-  it('sends no program once the target is switched from a tool to an agent', async () => {
+  it('sends the start and reply typed under a tool, and none of the parked-run three, once switched to an agent', async () => {
     const user = userEvent.setup({ delay: null });
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
       created: true,
@@ -241,7 +257,10 @@ describe('RouteFormDialog — create', () => {
     await pickTarget(user, 'Tool', 'lookup_record');
     await user.type(screen.getByRole('textbox', { name: 'Start expression' }), '.message');
     await user.type(screen.getByRole('textbox', { name: 'Reply expression' }), '.result');
-    await pickTarget(user, 'Agent', 'assistant');
+    await user.type(screen.getByRole('textbox', { name: 'Cancel expression' }), 'null');
+    await pickTarget(user, 'Agent', 'assistant v1');
+    expect(screen.getByRole('textbox', { name: 'Start expression' })).toHaveValue('.message');
+    expect(screen.getByRole('textbox', { name: 'Reply expression' })).toHaveValue('.result');
     await pickChannelDoor(user, 'whatsapp', '+15550000000');
     await pickKey(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
@@ -252,6 +271,8 @@ describe('RouteFormDialog — create', () => {
           target_kind: 'agent',
           target_name: 'assistant',
           ...NO_PROGRAMS,
+          start_expr: { content: '.message' },
+          reply_expr: { content: '.result' },
         }),
       );
     });
@@ -425,7 +446,7 @@ describe('RouteFormDialog — create', () => {
 
     expect(screen.getByRole('group', { name: 'Reply texts' })).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickOption(user, 'Door', 'API');
     await pickKey(user);
     await user.type(screen.getByRole('textbox', { name: /^Failed turn\b/ }), 'Please try again.');
@@ -451,7 +472,7 @@ describe('RouteFormDialog — create', () => {
     renderDialog({ client: { createOrReplaceConversationRoute } });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickChannelDoor(user, 'whatsapp', '+15550000000');
     await pickKey(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
@@ -483,7 +504,7 @@ describe('RouteFormDialog — create', () => {
     renderDialog({ client: { createOrReplaceConversationRoute } });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickChannelDoor(user, 'whatsapp', '+15550000000');
     await pickKey(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
@@ -492,6 +513,41 @@ describe('RouteFormDialog — create', () => {
     expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
       expect.stringContaining(refusal) as string,
     );
+  });
+
+  it("shows a refused program under its field on an agent target, and an off-screen one's under the form", async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'start_expr does not compile: unexpected token';
+    const offScreen = 'cancel_expr names no parked interaction';
+    const createOrReplaceConversationRoute = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'start_expr' }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError(offScreen, 400, undefined, undefined, {
+          error: offScreen,
+          field: 'cancel_expr',
+        }),
+      );
+    renderDialog({ client: { createOrReplaceConversationRoute } });
+
+    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
+    await pickTarget(user, 'Agent', 'assistant v1');
+    await user.type(screen.getByRole('textbox', { name: 'Start expression' }), '.message +');
+    await pickChannelDoor(user, 'whatsapp', '+15550000000');
+    await pickKey(user);
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    const placed = await screen.findByText(refusal);
+    expect(placed).toHaveClass('tai-field-error');
+    expect(placed.closest('.tai-field')).toContainElement(
+      screen.getByRole('textbox', { name: 'Start expression' }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+    expect(await screen.findByText(offScreen)).not.toHaveClass('tai-field-error');
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
   });
 
   it('names the blank picked fields of a channel route', async () => {
@@ -503,7 +559,7 @@ describe('RouteFormDialog — create', () => {
     await pickOption(user, 'Door', 'Channel');
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
-    expect(await screen.findByText('A tool name is required.')).toBeInTheDocument();
+    expect(await screen.findByText('A tool is required.')).toBeInTheDocument();
     expect(screen.getByText('A channel is required.')).toBeInTheDocument();
     expect(screen.getByText('An identity is required.')).toBeInTheDocument();
     expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
@@ -529,7 +585,7 @@ describe('RouteFormDialog — create', () => {
     renderDialog({ client: { createOrReplaceConversationRoute } });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'account');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickOption(user, 'Door', 'API');
     await user.type(
       screen.getByRole('textbox', { name: 'Callback URL' }),
@@ -559,7 +615,7 @@ describe('RouteFormDialog — create', () => {
     renderDialog({ client: { createOrReplaceConversationRoute } });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'account');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickOption(user, 'Door', 'API');
     await pickKey(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
@@ -584,7 +640,7 @@ describe('RouteFormDialog — create', () => {
     renderDialog({ client: { createOrReplaceConversationRoute }, onClose });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'account');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickOption(user, 'Door', 'API');
     await user.type(
       screen.getByRole('textbox', { name: 'Callback URL' }),
@@ -814,7 +870,7 @@ describe('RouteFormDialog — shared list reads', () => {
     await user.keyboard('{Escape}');
     await pickOption(user, 'Target kind', 'Agent');
     await openSelect(user, 'Agent');
-    expect(await screen.findByRole('option', { name: 'planner' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'planner v1' })).toBeInTheDocument();
   });
 });
 
@@ -834,7 +890,7 @@ describe('RouteFormDialog — access control off', () => {
     });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickChannelDoor(user, 'whatsapp', '+15550000000');
     expect(screen.queryByRole('combobox', { name: 'Runs as' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create route' }));
@@ -895,7 +951,7 @@ describe('RouteFormDialog — overlap', () => {
     renderDialog({ client: { createOrReplaceConversationRoute } });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'account');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickChannelDoor(user, 'telegram', '+15550000000');
     await pickKey(user);
     // A settle window with the default continue + one policy is refused.
@@ -921,7 +977,7 @@ describe('RouteFormDialog — overlap', () => {
     renderDialog({ client: { createOrReplaceConversationRoute } });
 
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'account');
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await pickChannelDoor(user, 'telegram', '+15550000000');
     await pickKey(user);
     await user.click(
@@ -1005,9 +1061,13 @@ describe('RouteFormDialog — edit', () => {
     expect(await screen.findByText('rotated-secret')).toBeInTheDocument();
   });
 
-  it('edits a stored agent route with no program drawn and none sent', async () => {
+  it('edits a stored agent route with its start and reply programs drawn and kept on save', async () => {
     const user = userEvent.setup({ delay: null });
-    const stored = makeRoute({ runs_as: 'svc-events' });
+    const stored = makeRoute({
+      runs_as: 'svc-events',
+      start_expr: { content: '{ text: .message.text }' },
+      reply_expr: { id: 'route-reply' },
+    });
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
       created: false,
       route_name: 'chat',
@@ -1019,7 +1079,9 @@ describe('RouteFormDialog — edit', () => {
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'Agent' })).toHaveTextContent('assistant');
     });
-    expect(screen.queryByRole('group', { name: 'Expressions' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Start expression' })).toHaveValue(
+      '{ text: .message.text }',
+    );
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
@@ -1028,12 +1090,14 @@ describe('RouteFormDialog — edit', () => {
           target_kind: 'agent',
           target_name: 'assistant',
           ...NO_PROGRAMS,
+          start_expr: { content: '{ text: .message.text }' },
+          reply_expr: { id: 'route-reply' },
         }),
       );
     });
   });
 
-  it('saves a stored tool route moved to an agent without its programs', async () => {
+  it('saves a stored tool route moved to an agent with its start program alone', async () => {
     const user = userEvent.setup({ delay: null });
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
       created: false,
@@ -1043,7 +1107,7 @@ describe('RouteFormDialog — edit', () => {
     });
     renderDialog({ initial: existing, client: { createOrReplaceConversationRoute } });
 
-    await pickTarget(user, 'Agent', 'assistant');
+    await pickTarget(user, 'Agent', 'assistant v1');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
@@ -1052,6 +1116,7 @@ describe('RouteFormDialog — edit', () => {
           target_kind: 'agent',
           target_name: 'assistant',
           ...NO_PROGRAMS,
+          start_expr: { content: '.message' },
         }),
       );
     });

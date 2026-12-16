@@ -12,8 +12,32 @@ import type {
   TeamThingPage,
 } from '@tai42/api-client';
 
-import { membersKey, principalsKey, rolesKey, storedFilesKey, teamThingsKey } from './query-keys';
+import {
+  agentsListKey,
+  callerSessionsKey,
+  membersKey,
+  principalsKey,
+  rolesKey,
+  storedFilesKey,
+  teamThingsKey,
+} from './query-keys';
 import { type QueryReads, readAgain } from './read-again';
+
+/** The agents the caller reads (`GET /api/agents`). */
+export function agentsQuery(api: ApiClient) {
+  return {
+    queryKey: agentsListKey,
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listAgents(signal),
+  };
+}
+
+/** The caller's own sessions (`GET /api/sessions`). */
+export function callerSessionsQuery(api: ApiClient) {
+  return {
+    queryKey: callerSessionsKey,
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listSessions(signal),
+  };
+}
 
 /** The deployment's principals (`GET /api/auth/principals`, an administrator's read). */
 export function principalsQuery(api: ApiClient) {

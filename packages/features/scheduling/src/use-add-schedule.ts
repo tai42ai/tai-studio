@@ -1,11 +1,18 @@
 /**
- * The add-schedule dialog's submit: it parses the kwargs JSON, builds the served
- * `ScheduleCreate` body from the form and posts it through `addSchedule`, closing the
- * dialog on success. Bad JSON and a field error block the request; the verdict of an
- * earlier submit is cleared when a new one starts.
+ * The add-schedule dialog's submit: it reads what each fire carries for the target's kind
+ * (a tool's arguments JSON, or the input an agent or a session receives), builds the served
+ * `ScheduleCreate` body from the form and posts it through `addSchedule`, closing the dialog
+ * on success. Bad JSON and a field error block the request; the verdict of an earlier submit is
+ * cleared when a new one starts.
  */
-import { runsAsRefusalOf } from '@tai42/api-client';
-import { invalidateBoundStateAttachments, useApi } from '@tai42/studio-sdk';
+import type { TemplatedText } from '@tai42/api-client';
+import {
+  invalidateBoundStateAttachments,
+  parseSessionInput,
+  type TargetChoice,
+  type TargetKind,
+  useApi,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -16,25 +23,34 @@ import {
   parseKwargs,
   type ScheduleBody,
   type ScheduleBodyInput,
+  type ScheduleDoorContract,
+  type ScheduleFire,
   type ScheduleValidation,
 } from './schedule-form';
 
 /** What one submit reads from the form. */
 export interface AddScheduleRequest {
-  readonly kwargs: string;
   readonly validation: ScheduleValidation;
-  readonly body: Omit<ScheduleBodyInput, 'tool' | 'intervalValue'> & {
-    readonly tool: string | null;
-  };
+  readonly target: TargetChoice;
+  /** A tool target's arguments, as typed. */
+  readonly kwargs: string;
+  readonly contract: ScheduleDoorContract;
+  /** An agent or a session target's input, as typed. */
+  readonly input: string;
+  readonly sessionStartExpr: TemplatedText | null;
+  readonly body: Omit<ScheduleBodyInput, 'targetName' | 'fire' | 'intervalValue'>;
   /** Sets the subject field's error; the subject is the one field the body build refuses. */
   readonly setSubjectError: (message: string | null) => void;
 }
+
+type FireRead = { readonly ok: true; readonly fire: ScheduleFire } | { readonly ok: false };
 
 export function useAddSchedule(onClose: () => void) {
   const api = useApi();
   const queryClient = useQueryClient();
   const [submitted, setSubmitted] = useState(false);
   const [kwargsError, setKwargsError] = useState<string | null>(null);
+  const [inputError, setInputError] = useState<string | null>(null);
 
   const add = useMutation({
     mutationFn: (body: ScheduleBody) => api.addSchedule(body),
@@ -45,32 +61,50 @@ export function useAddSchedule(onClose: () => void) {
     },
   });
 
-  function submit({ kwargs, validation, body, setSubjectError }: AddScheduleRequest) {
+  /** What each fire carries for `kind`, or the field error its text shows. */
+  function readFire(kind: TargetKind, request: AddScheduleRequest): FireRead {
+    if (kind === 'tool') {
+      const kwargs = parseKwargs(request.kwargs);
+      if (!kwargs.ok) {
+        setKwargsError(kwargs.message);
+        return { ok: false };
+      }
+      return { ok: true, fire: { kind, kwargs: kwargs.value, contract: request.contract } };
+    }
+    const input = parseSessionInput(request.input, { required: true });
+    if (!input.ok) {
+      setInputError(input.message);
+      return { ok: false };
+    }
+    return { ok: true, fire: { kind, input: input.input, startExpr: request.sessionStartExpr } };
+  }
+
+  function submit(request: AddScheduleRequest) {
     add.reset();
     setSubmitted(true);
     setKwargsError(null);
-    setSubjectError(null);
+    setInputError(null);
+    request.setSubjectError(null);
 
-    const kwargsResult = parseKwargs(kwargs);
-    if (!kwargsResult.ok) {
-      setKwargsError(kwargsResult.message);
-      return;
-    }
-    const { tool } = body;
-    if (hasFieldError(validation) || tool === null) return;
+    const kind = request.target.target_kind;
+    if (kind === undefined) return;
+    const read = readFire(kind, request);
+    if (!read.ok || hasFieldError(request.validation)) return;
 
-    const built = buildScheduleBody(
-      { ...body, tool, intervalValue: validation.intervalValue },
-      kwargsResult.value,
-    );
+    const built = buildScheduleBody({
+      ...request.body,
+      targetName: request.target.target_name ?? '',
+      fire: read.fire,
+      intervalValue: request.validation.intervalValue,
+    });
     if (!built.ok) {
       // A cron expression of the wrong length is a field error caught above, so only the
       // subject reaches here.
-      setSubjectError(built.message);
+      request.setSubjectError(built.message);
       return;
     }
     add.mutate(built.body);
   }
 
-  return { add, keyRefusal: runsAsRefusalOf(add.error), submitted, kwargsError, submit };
+  return { add, submitted, kwargsError, inputError, submit };
 }

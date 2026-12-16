@@ -18,6 +18,8 @@ export interface ScheduleTemplatedJqFieldProps {
   readonly onChange: (value: TemplatedText | null) => void;
   readonly declaration: JqFieldDeclaration;
   readonly templatedTextTemplates: TemplatedTextCatalog;
+  /** The server's refusal of the field's member, shown under it. */
+  readonly error?: string | undefined;
 }
 
 export function ScheduleTemplatedJqField({
@@ -27,11 +29,13 @@ export function ScheduleTemplatedJqField({
   onChange,
   declaration,
   templatedTextTemplates,
+  error,
 }: ScheduleTemplatedJqFieldProps): ReactNode {
   return (
     <TemplatedTextField
       label={label}
       description={description}
+      {...(error !== undefined ? { error } : {})}
       value={value}
       templates={templatedTextTemplates.templates}
       templatesLoading={templatedTextTemplates.loading}
@@ -44,6 +48,7 @@ export function ScheduleTemplatedJqField({
         label: inlineLabel,
         value: inlineValue,
         onChange: onInlineChange,
+        error: inlineError,
         hideLabel,
       }) => (
         <div className={hideLabel ? 'tai-templated-inline--grouped' : undefined}>
@@ -53,6 +58,7 @@ export function ScheduleTemplatedJqField({
             multiline={false}
             value={inlineValue}
             onChange={onInlineChange}
+            error={inlineError}
           />
         </div>
       )}

@@ -1,13 +1,15 @@
 /**
  * Scheduling page. Lists the backend's schedules (`listSchedules`, typed
- * `ScheduleListRow` rows) in a table — Name, Schedule, Status, Tool — with an add
+ * `ScheduleListRow` rows) in a table — Name, Schedule, Status, Target — with an add
  * dialog, a refresh action and, on a row the caller owns, "Share…" and a
  * delete-with-confirm flow. The Status reads the schedule's `paused` as Active ·
  * Paused beside its visibility and, while disabled, Disabled; pausing is the schedule
  * tools' act, not this page's. A row carrying the
  * backend's last scheduling failure shows a warning `Error` badge whose tooltip names it. The server clock (`getServerDateTime`) is shown so
  * operators can reason about cron timing. A deep link's `schedule` marks that row, or
- * says above the table that no schedule has the name.
+ * says above the table that no schedule has the name. Each row names its target as every
+ * list does (`RecordTarget`), a session target read against the caller's sessions on the
+ * rows the caller owns.
  *
  * Two independent honesty states:
  *  - the LIST is served by a backend plugin; when none is installed the endpoint
@@ -36,7 +38,10 @@ import {
   ownsRecord,
   PageHeader,
   type PageProps,
+  RecordTarget,
   ScrollRegion,
+  SessionTargetsFailure,
+  type SessionTargetView,
   type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
@@ -62,6 +67,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
 import { ScheduleShareDialog } from './ScheduleShareDialog';
+import { useScheduleSessionTargets } from './use-schedule-session-targets';
 
 /** Render an opaque JSON scalar as text; objects/arrays fall back to compact JSON. */
 function display(value: unknown): string {
@@ -191,12 +197,15 @@ function DeleteScheduleDialog({ name, onClose }: { name: string; onClose: () => 
 
 function ScheduleRow({
   item,
+  session,
   highlighted,
   owned,
   onShare,
   onDelete,
 }: {
   readonly item: ScheduleListRow;
+  /** The session target read against the caller's sessions, on a row the caller owns; else `null`. */
+  readonly session: SessionTargetView | null;
   readonly highlighted: boolean;
   /** The caller owns the schedule: its share and delete are offered. */
   readonly owned: boolean;
@@ -224,7 +233,9 @@ function ScheduleRow({
           {item.error !== null ? <ScheduleErrorBadge error={item.error} /> : null}
         </span>
       </TD>
-      <TD className="tai-mono">{item.tool}</TD>
+      <TD>
+        <RecordTarget record={item} session={session} />
+      </TD>
       <TD>
         {owned ? (
           <span className="tai-row">
@@ -263,12 +274,15 @@ function ScheduleTable({
   readonly shareEnds: ShareEnds;
 }): ReactNode {
   const { state } = useCapabilities();
+  const owned = (item: ScheduleListRow): boolean => ownsRecord(state, item.owner);
+  const sessionTargets = useScheduleSessionTargets(schedules, owned);
   const [deleting, setDeleting] = useState<string | null>(null);
   const sharing = useOpenDialog<{ readonly schedule: ScheduleListRow }>();
   const { dialog: shareDialog } = sharing;
 
   return (
     <Card>
+      <SessionTargetsFailure failure={sessionTargets.failure} />
       <ScrollRegion label="Schedules">
         <Table>
           <THead>
@@ -276,7 +290,7 @@ function ScheduleTable({
               <TH>Name</TH>
               <TH>Schedule</TH>
               <TH>Status</TH>
-              <TH>Tool</TH>
+              <TH>Target</TH>
               <TH>Actions</TH>
             </TR>
           </THead>
@@ -285,8 +299,9 @@ function ScheduleTable({
               <ScheduleRow
                 key={item.name}
                 item={item}
+                session={sessionTargets.targetOf(item)}
                 highlighted={item.name === highlight}
-                owned={ownsRecord(state, item.owner)}
+                owned={owned(item)}
                 onShare={(schedule) => {
                   shareEnds.opened();
                   sharing.open({ schedule });
@@ -404,7 +419,7 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
           <Card>
             <EmptyState
               title="No schedules yet"
-              description="Add a schedule to run a tool on an interval or a cron expression."
+              description="Add a schedule to reach a tool, an agent or a session on an interval or a cron expression."
             />
           </Card>
         ) : (

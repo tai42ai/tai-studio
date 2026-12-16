@@ -12,11 +12,12 @@
  *
  * The boot gives `studio_demo_echo` and `studio_demo_form` the backend `schedule_task`
  * extension, so the server serves both as schedulable: the create door has a real target,
- * and the dialog's searchable Tool picker has more than one tool to narrow. The dialog sends the BASE
- * tool and a typed cadence (the five crontab fields split from the typed expression); the
+ * and the dialog's searchable Tool picker (the target's picker under the Tool kind, the kind
+ * the dialog opens on) has more than one tool to narrow. The dialog sends a tool target
+ * naming the BASE tool and a typed cadence (the five crontab fields split from the typed expression); the
  * door resolves the backend's schedule vehicle itself. The create leg asserts that request
  * against the LIVE door (never a stubbed response), then proves the schedule PERSISTED by
- * reading it back from the listing as a typed `ScheduleListRow` (name, tool, cadence,
+ * reading it back from the listing as a typed `ScheduleListRow` (name, target, cadence,
  * enabled, next run — never the stored tool arguments).
  *
  * With access control on, the create door refuses a schedule that names no key to run as,
@@ -85,8 +86,10 @@ test('a schedule created from the dialog persists and reads back with its cadenc
   const dialog = page.getByRole('dialog', { name: 'Add schedule' });
 
   await dialog.getByLabel('Name').fill(name);
-  // The Tool picker is searchable. It opens on both schedulable tools with the first one
-  // highlighted, and ArrowDown moves the highlight to the second.
+  // The dialog opens on a Tool target; its picker is searchable. It opens on both
+  // schedulable tools with the first one highlighted, and ArrowDown moves the highlight to
+  // the second.
+  await expect(dialog.getByRole('combobox', { name: 'Target kind' })).toContainText('Tool');
   const toolTrigger = dialog.getByRole('combobox', { name: 'Tool' });
   await toolTrigger.click();
   const search = page.getByRole('combobox', { name: 'Search tools' });
@@ -111,11 +114,11 @@ test('a schedule created from the dialog persists and reads back with its cadenc
   await expect(toolTrigger).toContainText(SCHEDULE_TOOL);
   await dialog.getByLabel('Cron expression').fill(cron);
   // studio_demo_echo requires `message`; a schedule fires the tool with these stored kwargs.
-  await dialog.getByLabel('Tool kwargs (JSON)').fill('{"message":"tick"}');
+  await dialog.getByLabel('Tool arguments').fill('{"message":"tick"}');
   await pickExecutionKey(page, dialog);
 
   // Observe the REAL create request (never a stubbed response): it reaches the live
-  // `POST /api/schedules` naming the base tool, the typed cadence, the schedule name and the
+  // `POST /api/schedules` naming the base tool as its target, the typed cadence, the schedule name and the
   // bound key.
   const createRequest = page.waitForRequest(
     (req) => req.url().includes('/api/schedules') && req.method() === 'POST',
@@ -134,7 +137,8 @@ test('a schedule created from the dialog persists and reads back with its cadenc
     day_of_week: '*',
   };
   const body = (await createRequest).postDataJSON() as Record<string, unknown>;
-  expect(body.tool_name).toBe(SCHEDULE_TOOL);
+  expect(body.target_kind).toBe('tool');
+  expect(body.target_name).toBe(SCHEDULE_TOOL);
   expect(body.cadence).toEqual(cadence);
   expect(body.schedule_name).toBe(name);
   expect(body.runs_as).toBe(EXECUTION_KEY_ID);
@@ -151,7 +155,8 @@ test('a schedule created from the dialog persists and reads back with its cadenc
   const rows = ((await listing.json()) as { data: Record<string, unknown>[] }).data;
   const created = rows.find((row) => row.name === name);
   expect(created, `schedule ${name} not found in the listing`).toBeDefined();
-  expect(created?.tool).toBe(SCHEDULE_TOOL);
+  expect(created?.target_kind).toBe('tool');
+  expect(created?.target_name).toBe(SCHEDULE_TOOL);
   expect(created?.cadence).toEqual(cadence);
   expect(created?.enabled).toBe(true);
 });
@@ -164,7 +169,7 @@ async function openScheduleFields(page: Page, name: string): Promise<Locator> {
   await dialog.getByRole('combobox', { name: 'Tool' }).click();
   await page.getByRole('option', { name: SCHEDULE_TOOL }).click();
   await dialog.getByLabel('Cron expression').fill('0 2 * * *');
-  await dialog.getByLabel('Tool kwargs (JSON)').fill('{"message":"tick"}');
+  await dialog.getByLabel('Tool arguments').fill('{"message":"tick"}');
   return dialog;
 }
 

@@ -221,7 +221,7 @@ describe("RouteFormDialog — the session's own identity", () => {
   async function fillAllButKey(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
     await pickOption(user, 'Target kind', 'Agent');
-    await pickOption(user, 'Agent', 'assistant');
+    await pickOption(user, 'Agent', 'assistant v1');
     await pickOption(user, 'Door', 'API');
   }
 

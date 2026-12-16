@@ -51,7 +51,8 @@ describe('HooksPage — list', () => {
           hook({
             name: 'notify-event',
             topic: 'events.created',
-            tool: 'slack.post_message',
+            target_kind: 'tool',
+            target_name: 'slack.post_message',
             condition: { content: 'amount > 100' },
             start_expr: { id: 'shape.summary' },
           }),
@@ -119,7 +120,7 @@ describe('HooksPage — list', () => {
     expect(headers.map((h) => h.textContent)).toEqual([
       'Name',
       'Topic',
-      'Tool',
+      'Target',
       'Runs as',
       'Trigger auth',
       'Gates',
@@ -247,14 +248,15 @@ describe('HooksPage — register', () => {
 
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), '{{"channel": "ops"}');
+    await user.type(screen.getByLabelText('Tool arguments'), '{{"channel": "ops"}');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledWith({
         name: 'greet',
         topic: 'events.created',
-        tool: 'notify',
+        target_kind: 'tool',
+        target_name: 'notify',
         runs_as: 'svc-events',
         tool_kwargs: { channel: 'ops' },
         subject: null,
@@ -313,7 +315,7 @@ describe('HooksPage — register', () => {
 
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), 'not json');
+    await user.type(screen.getByLabelText('Tool arguments'), 'not json');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     expect(await screen.findByText(/Invalid JSON/)).toBeInTheDocument();
@@ -337,7 +339,7 @@ describe('HooksPage — register', () => {
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
     // Valid JSON, but a string literal — not the required JSON object.
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), '"x"');
+    await user.type(screen.getByLabelText('Tool arguments'), '"x"');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     expect(await screen.findByText(/tool_kwargs must be a JSON object\./)).toBeInTheDocument();
@@ -543,12 +545,12 @@ describe('HooksPage — register: execution key + trigger auth', () => {
 
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), 'not json');
+    await user.type(screen.getByLabelText('Tool arguments'), 'not json');
     await user.click(screen.getByRole('button', { name: 'Register' }));
     expect(await screen.findByText(/Invalid JSON/)).toBeInTheDocument();
 
     // Blanking the name makes the guard return early — only the per-submit reset clears it.
-    await user.clear(screen.getByLabelText('Tool kwargs (JSON)'));
+    await user.clear(screen.getByLabelText('Tool arguments'));
     await user.clear(screen.getByLabelText('Name'));
     await user.click(screen.getByRole('button', { name: 'Register' }));
 

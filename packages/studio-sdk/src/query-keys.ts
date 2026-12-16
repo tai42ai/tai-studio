@@ -54,8 +54,14 @@ export const tokensPayloadKey = ['auth-tokens-payload'] as const;
  * conversations feature's route form read it under this one key. */
 export const channelsListKey = ['channels'] as const;
 
-/** The registered-agent list (`GET /api/agents`): the agents feature and the conversations feature's route form. */
+/** The registered-agent list (`GET /api/agents`): the agents feature and the target picker of every form naming an agent. */
 export const agentsListKey = ['agents', 'list'] as const;
+
+/**
+ * The caller's own sessions (`GET /api/sessions`): the target picker of every form naming a
+ * session, and each list row naming one.
+ */
+export const callerSessionsKey = ['sessions', 'caller'] as const;
 
 /**
  * The deployment's principals (`GET /api/auth/principals`, an administrator's read): the

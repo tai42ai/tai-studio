@@ -584,6 +584,20 @@ names its texts per item (`texts`) and the view applies the rule. Two cases diff
   saying the list could not be read and where that error is shown, with no retry.
   A surface shows one failure with retry once.
 
+**A record's target.** Every form that names what a record reaches draws its
+target through `TargetFields`: the "Target kind" select over the kinds the form
+offers and, under it, that kind's picker, a `ToolPicker` the host configures with
+the tools it offers, an `AgentPicker` (each row "<agent> v<version>") or a
+`SessionPicker` over the caller's sessions that have not ended (empty, it says so
+and links to the Agents page). Each list row names the target through
+`RecordTarget`: the tool's name, "Agent · <agent>", or the session as its agent and
+version with its state; the caller's sessions are one read, `callerSessionsQuery`,
+which the forms and the lists share, and `sessionTargetsOf` reads each row against
+it, its failed opening read the list's `SessionTargetsFailure` line.
+A refused save shows under the control of the request-body member it names while
+that control is on screen, else under the form: `placeRefusal` decides it from the
+member the host reads off the error and the members its form draws.
+
 **Folders.** There is one folder tree for every tool, read with `listToolMeta`
 and turned into the tree's folders by `toFolders`. A screen that lists only part
 of the tools (presets, agents) draws the tree through `foldersForView`: a folder

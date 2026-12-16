@@ -53,6 +53,8 @@ export interface NamedListPickerProps {
   readonly query: ListReadFlags;
   /** The listed names once the read succeeded. */
   readonly names: readonly string[];
+  /** Each listed name's option label where it reads other than the name. */
+  readonly labels?: Readonly<Record<string, string>>;
   readonly value: string;
   readonly onValueChange: (value: string) => void;
   readonly error?: string | undefined;
@@ -83,13 +85,18 @@ function storedOptions(stored: string, unlisted: boolean, unlistedLabel: string)
   return unlisted ? [{ value: stored, label: `${stored} (${unlistedLabel})` }] : [];
 }
 
-function listedOptions(loaded: boolean, names: readonly string[]): SelectOption[] {
-  return loaded ? names.map((name) => ({ value: name, label: name })) : [];
+function listedOptions(
+  loaded: boolean,
+  names: readonly string[],
+  labels: Readonly<Record<string, string>>,
+): SelectOption[] {
+  return loaded ? names.map((name) => ({ value: name, label: labels[name] ?? name })) : [];
 }
 
 function namedListView(
   query: ListReadFlags,
   names: readonly string[],
+  labels: Readonly<Record<string, string>>,
   value: string,
   unlistedLabel: string,
 ): NamedListView {
@@ -103,8 +110,11 @@ function namedListView(
 
   const options =
     stored === null
-      ? listedOptions(loaded, names)
-      : [...storedOptions(stored, unlisted, unlistedLabel), ...listedOptions(loaded, names)];
+      ? listedOptions(loaded, names, labels)
+      : [
+          ...storedOptions(stored, unlisted, unlistedLabel),
+          ...listedOptions(loaded, names, labels),
+        ];
   const selectRenders = pending || (loaded && (!empty || unlisted));
   return { refused, failed, pending, unlisted, empty, options, selectRenders };
 }
@@ -154,12 +164,13 @@ function NamedListBody({
 export function NamedListPicker({
   query,
   names,
+  labels = {},
   value,
   onValueChange,
   error,
   copy,
 }: NamedListPickerProps): ReactNode {
-  const view = namedListView(query, names, value, copy.unlistedLabel);
+  const view = namedListView(query, names, labels, value, copy.unlistedLabel);
   useRegisterRefreshableRead({
     isRefetchError: query.isRefetchError && !view.refused,
     error: query.error,

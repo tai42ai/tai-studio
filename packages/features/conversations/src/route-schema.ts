@@ -10,9 +10,10 @@
  * turn rate and the overlap policy's bounds — are read from it, so the SDK validator
  * refuses what the server refuses, in-form (`route-form-errors` shows those errors). The two discriminated unions keep an invalid
  * target-kind/door combination unauthorable:
- *   - `target` is discriminated on `target_kind`: the five door-contract jq fields
- *     (`start_expr`, `cancel_expr`, `resume_expr`, `extras_expr`, `reply_expr`) belong
- *     to the `tool` variant alone.
+ *   - `target` is discriminated on `target_kind`: every kind carries the start and reply
+ *     programs (`start_expr`, `reply_expr`), each with its kind's text; the three parked-run
+ *     programs (`cancel_expr`, `resume_expr`, `extras_expr`) belong to the `tool` variant
+ *     alone.
  *   - `delivery` is discriminated on `door`: an `api` door carries an optional
  *     `callback_url` (blank is a poll-only route); a `channel` door carries `channel` +
  *     `our_identity`.
@@ -91,7 +92,10 @@ const DOOR_EXPR_KEYS = [
 
 type DoorExprKey = (typeof DOOR_EXPR_KEYS)[number];
 
-/** Each jq field's heading and helper text. */
+/** The programs every target kind carries; the rest of the five are a tool's alone. */
+type SessionExprKey = 'start_expr' | 'reply_expr';
+
+/** Each jq field's heading and helper text on a tool target. */
 const DOOR_EXPR_TEXT: Readonly<Record<DoorExprKey, readonly [string, string]>> = {
   start_expr: [
     'Start expression',
@@ -115,6 +119,18 @@ const DOOR_EXPR_TEXT: Readonly<Record<DoorExprKey, readonly [string, string]>> =
   ],
 };
 
+/** The start and reply fields' heading and helper text on an agent or a session target. */
+const SESSION_EXPR_TEXT: Readonly<Record<SessionExprKey, readonly [string, string]>> = {
+  start_expr: [
+    'Start expression',
+    "jq over the message payload building the session's input {text, attachments, unseen}; null starts no turn",
+  ],
+  reply_expr: [
+    'Reply expression',
+    'jq over each final message {text, structured} building the reply parts; null sends nothing',
+  ],
+};
+
 /** The `$defs` a schema holding the jq fields carries, so their `$ref` resolves. */
 const DOOR_EXPR_DEFS = { TemplatedText: TEMPLATED_TEXT } as const;
 
@@ -131,6 +147,19 @@ function doorExprProperty(key: DoorExprKey, title: string, description: string):
     description,
     'x-tai42-expression': property['x-tai42-expression'],
   };
+}
+
+/** The start and reply programs an agent or a session target carries. */
+function sessionJqProperties(): Record<SessionExprKey, JsonSchema> {
+  return {
+    start_expr: doorExprProperty('start_expr', ...SESSION_EXPR_TEXT.start_expr),
+    reply_expr: doorExprProperty('reply_expr', ...SESSION_EXPR_TEXT.reply_expr),
+  };
+}
+
+/** The jq fields a target of `kind` carries: a tool's five, another kind's start and reply. */
+function targetJqProperties(kind: RouteTargetKind): Record<string, JsonSchema> {
+  return kind === 'tool' ? doorContractJqProperties() : sessionJqProperties();
 }
 
 /** The five door-contract jq fields a tool target carries. */
@@ -157,6 +186,7 @@ function targetAgentVariant(): JsonSchema {
         title: 'Agent name',
         description: 'A registered agent the turn runs as a threaded conversation.',
       },
+      ...sessionJqProperties(),
     },
   };
 }
@@ -188,6 +218,7 @@ function targetSessionVariant(): JsonSchema {
     properties: {
       target_kind: { const: 'session', title: 'Target kind' },
       target_name: { type: 'string', title: 'Session', description: 'One of your open sessions.' },
+      ...sessionJqProperties(),
     },
   };
 }
@@ -357,8 +388,9 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
 }
 
 /**
- * The part of the route form a `SchemaForm` renders: on a tool target the five
- * door-contract jq fields (grouped under `target` as "Expressions"), then the overlap
+ * The part of the route form a `SchemaForm` renders: once a target kind is picked, its jq
+ * fields (grouped under `target` as "Expressions": a tool's five, another kind's start and
+ * reply, each with its kind's text), then the overlap
  * policy, the initial mode, the turn-rate override and the reply texts. The route name,
  * the target kind and name, the door and its delivery fields, and the execution key are
  * authored by the dialog's own fields; `routeFormSchema` stays the whole value's
@@ -369,12 +401,12 @@ export function routeSettingsSchema(targetKind: RouteTargetKind | undefined): Js
     $defs: DOOR_EXPR_DEFS,
     type: 'object',
     properties: {
-      ...(targetKind === 'tool'
+      ...(targetKind !== undefined
         ? {
             target: {
               type: 'object',
               title: 'Expressions',
-              properties: doorContractJqProperties(),
+              properties: targetJqProperties(targetKind),
             },
           }
         : {}),
@@ -408,9 +440,9 @@ export interface RouteFormValue {
   target?: {
     target_kind?: RouteTargetKind;
     target_name?: string;
-    // A tool target's five door-contract jq fields, each inline jq or a stored template;
-    // an unset field is absent. They stay in the value while another kind is picked, so
-    // picking the tool kind again shows them; the wire body carries them on a tool alone.
+    // The target's jq fields, each inline jq or a stored template; an unset field is absent.
+    // Every kind carries the start and reply; the other three are a tool's. All five stay in
+    // the value while another kind is picked, so picking the tool kind again shows them.
     start_expr?: TemplatedText;
     reply_expr?: TemplatedText;
     cancel_expr?: TemplatedText;
@@ -475,8 +507,8 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
 }
 
 /** The target-kind/name fields plus the five door-contract jq expressions. An unset
- * expression rides the wire as `null`, as does every one of a target that is no tool:
- * the server refuses a program there. */
+ * expression rides the wire as `null`, as do the three parked-run programs of a target that
+ * is no tool. */
 function targetBodyFields(
   target: NonNullable<RouteFormValue['target']>,
 ): Pick<
@@ -489,15 +521,18 @@ function targetBodyFields(
   | 'resume_expr'
   | 'extras_expr'
 > {
-  const programs: Pick<typeof target, DoorExprKey> = target.target_kind === 'tool' ? target : {};
+  const parked: Pick<typeof target, Exclude<DoorExprKey, SessionExprKey>> = target.target_kind ===
+  'tool'
+    ? target
+    : {};
   return {
     target_kind: target.target_kind ?? 'agent',
     target_name: target.target_name ?? '',
-    start_expr: programs.start_expr ?? null,
-    reply_expr: programs.reply_expr ?? null,
-    cancel_expr: programs.cancel_expr ?? null,
-    resume_expr: programs.resume_expr ?? null,
-    extras_expr: programs.extras_expr ?? null,
+    start_expr: target.start_expr ?? null,
+    reply_expr: target.reply_expr ?? null,
+    cancel_expr: parked.cancel_expr ?? null,
+    resume_expr: parked.resume_expr ?? null,
+    extras_expr: parked.extras_expr ?? null,
   };
 }
 

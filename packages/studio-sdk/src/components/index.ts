@@ -162,6 +162,8 @@ export type { RadioGroupProps, RadioOption } from './radio-group';
 export { RadioGroup } from './radio-group';
 export type { RecordShareDialogProps, ShareEnds, ShareRefusal } from './record-share-dialog';
 export { RecordShareDialog, shareRefusalLine } from './record-share-dialog';
+export type { RecordTargetProps } from './record-target';
+export { RecordTarget, SessionTargetsFailure } from './record-target';
 export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
 export type { RevealInputProps } from './reveal-input';
@@ -209,6 +211,8 @@ export {
   MediaPlayer,
   resolveMediaSrc,
 } from './served-media';
+export type { SessionListQuery, SessionPickerProps } from './session-picker';
+export { SessionPicker } from './session-picker';
 export type { ShareDialogProps, ShareWriteState } from './share-dialog';
 export { SHARE_NEVER_SHARED_NOTE, ShareDialog } from './share-dialog';
 export type { StepperProps, StepperStatus, StepperStep } from './stepper';
@@ -241,6 +245,13 @@ export type { TabItem, TabsProps } from './tabs';
 export { Tabs } from './tabs';
 export type { TagChipsProps, TagsInputProps } from './tags';
 export { TagChips, TagsInput } from './tags';
+export type {
+  TargetChoice,
+  TargetFieldsProps,
+  TargetKind,
+  TargetToolPicker,
+} from './target-fields';
+export { TARGET_NAME_REQUIRED, TargetFields } from './target-fields';
 export type { TeamThingActDialogProps } from './team-thing-act-dialog';
 export { TeamThingActDialog } from './team-thing-act-dialog';
 export type { TeamThingAct, TeamThingsSubject } from './team-things';

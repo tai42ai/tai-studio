@@ -268,7 +268,8 @@ test.describe.serial('the platform state store, end to end', () => {
       data: {
         name: CONSUMER_HOOK,
         topic: STATE,
-        tool: 'studio_demo_echo',
+        target_kind: 'tool',
+        target_name: 'studio_demo_echo',
         runs_as: EXECUTION_KEY_ID,
         subject: {
           target_kind: 'tool',

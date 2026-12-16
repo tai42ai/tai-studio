@@ -103,7 +103,7 @@ describe('RegisterHookForm — overwrite notice (create)', () => {
 
     // Expand the Subject group and fill it.
     await user.click(screen.getByText('Subject (optional)'));
-    await user.click(await screen.findByLabelText('Target'));
+    await user.click(await screen.findByRole('combobox', { name: 'Target' }));
     await user.type(screen.getByRole('combobox', { name: 'Search targets' }), 'ASSIST');
     expect(screen.queryByRole('option', { name: 'tool · relay' })).toBeNull();
     await user.click(screen.getByRole('option', { name: 'agent · assistant' }));
@@ -142,7 +142,7 @@ describe('RegisterHookForm — the subject targets read', () => {
     await user.click(await screen.findByText('Subject (optional)'));
     expect(await screen.findByText('routes are unreadable')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    await user.click(await screen.findByLabelText('Target'));
+    await user.click(await screen.findByRole('combobox', { name: 'Target' }));
     expect(await screen.findByRole('option', { name: 'agent · assistant' })).toBeInTheDocument();
   });
 });
@@ -201,7 +201,9 @@ describe('RegisterHookForm — tool picker', () => {
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() => {
-      expect(registerHook).toHaveBeenCalledWith(expect.objectContaining({ tool: 'notify' }));
+      expect(registerHook).toHaveBeenCalledWith(
+        expect.objectContaining({ target_kind: 'tool', target_name: 'notify' }),
+      );
     });
   });
 
@@ -293,7 +295,10 @@ describe('RegisterHookForm — tool picker', () => {
       listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     };
     renderWithProviders(
-      <RegisterHookForm initial={hook({ name: 'old', tool: 'gone.tool' })} onClose={vi.fn()} />,
+      <RegisterHookForm
+        initial={hook({ name: 'old', target_name: 'gone.tool' })}
+        onClose={vi.fn()}
+      />,
       { client, projection: accountSessionProjection() },
     );
 
@@ -318,7 +323,8 @@ describe('RegisterHookForm — edit mode', () => {
     const initial = hook({
       name: 'notify-event',
       topic: 'events.created',
-      tool: 'slack.post_message',
+      target_kind: 'tool',
+      target_name: 'slack.post_message',
       runs_as: 'svc-events',
       tool_kwargs: { channel: 'ops' },
       // A stored-template condition prefilled into the control; an edit that never
@@ -337,7 +343,7 @@ describe('RegisterHookForm — edit mode', () => {
         'slack.post_message',
       );
     });
-    expect(screen.getByLabelText('Tool kwargs (JSON)')).toHaveValue('{\n  "channel": "ops"\n}');
+    expect(screen.getByLabelText('Tool arguments')).toHaveValue('{\n  "channel": "ops"\n}');
 
     // Save stays gated until the execution-key list resolves (an empty list would
     // leave nothing to run as); wait for it before submitting.
@@ -351,7 +357,8 @@ describe('RegisterHookForm — edit mode', () => {
       expect.objectContaining({
         name: 'notify-event',
         topic: 'events.created',
-        tool: 'slack.post_message',
+        target_kind: 'tool',
+        target_name: 'slack.post_message',
         runs_as: 'svc-events',
         tool_kwargs: { channel: 'ops' },
         condition: { id: 'shape.big-event', kwargs: { threshold: 100 } },
@@ -556,7 +563,8 @@ describe('RegisterHookForm — inherited advisory + binding serialization', () =
   const boundHook = () =>
     hook({
       name: 'tally-hook',
-      tool: 'tally-preset',
+      target_kind: 'tool',
+      target_name: 'tally-preset',
       state_binding: {
         states: [
           {
@@ -712,7 +720,10 @@ describe('RegisterHookForm — execution-key binding', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ tool: 'notify' });
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({
+      target_kind: 'tool',
+      target_name: 'notify',
+    });
   });
 
   it('access control off: an edit posts no runs_as; a taken name still warns', async () => {

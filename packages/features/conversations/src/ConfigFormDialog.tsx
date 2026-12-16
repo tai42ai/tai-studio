@@ -2,7 +2,7 @@
  * Create / edit a per-target conversation config. `PUT
  * /api/conversation-configs/{target_kind}/{target_name}` is an UPSERT, so this one
  * dialog is both paths: with no `initial` it is the blank create form, whose target is
- * picked through the shared `TargetFields` (so the binding reads only ever a chosen
+ * picked through `ConversationTargetFields` (so the binding reads only ever a chosen
  * target); with an `initial` config it starts prefilled and saves back over it (its
  * `(target_kind, target_name)` key shown read-only, because the key IS the config's
  * identity).
@@ -21,6 +21,7 @@ import {
   SchemaForm,
   type SchemaFormErrors,
   StateBindingSection,
+  type TargetKind,
   useApi,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
@@ -36,8 +37,8 @@ import {
   formValueToBody,
   requiredFieldErrors,
 } from './config-schema';
+import { ConversationTargetFields } from './ConversationTargetFields';
 import { conversationConfigsKey } from './keys';
-import { TargetFields, type TargetKind } from './TargetFields';
 import { useConfigBinding } from './use-config-binding';
 import { useTargetPickers } from './use-target-pickers';
 
@@ -181,9 +182,9 @@ function CreateTargetFields({
   readonly onChange: (next: ConfigFormValue) => void;
   readonly errors: SchemaFormErrors | undefined;
 }): ReactNode {
-  const pickers = useTargetPickers();
+  const pickers = useTargetPickers(value.target_kind);
   return (
-    <TargetFields
+    <ConversationTargetFields
       value={value}
       onChange={onChange}
       description={CONFIG_TARGET_DESCRIPTION}

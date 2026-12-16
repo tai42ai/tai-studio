@@ -337,6 +337,7 @@ export type {
   ScheduleListRow,
   ScheduleRecord,
   ServedConstants,
+  SessionInput,
   SessionListing,
   SessionSummary,
   SettingsProfileName,

@@ -4,8 +4,10 @@
  * `cancel_expr` / `resume_expr` act on the run's parked interactions, and
  * `extras_expr` builds the started run's extras. Each evaluates over the schedule's
  * fired tool ARGUMENTS and reads the run's currently parked interactions as `$parked`
- * (a hand mirror of the contract's PARKED variable). There is no author-time
- * validate endpoint for a schedule spec, so none wires `serverValidate`.
+ * (a hand mirror of the contract's PARKED variable). An agent or a session target's
+ * `start_expr` evaluates over the schedule's input instead, building the session's input.
+ * There is no author-time validate endpoint for a schedule spec, so none wires
+ * `serverValidate`.
  */
 import type { JqFieldDeclaration, JqVariableDescriptor } from '@tai42/jq-studio';
 
@@ -80,5 +82,18 @@ export const SCHEDULE_EXTRAS_EXPR_DECLARATION: JqFieldDeclaration = {
     keys: [],
     returns: 'the extras mapping handed to the started run; null for no extras',
     variables: [PARKED_VARIABLE],
+  },
+};
+
+/** An agent or a session target's `start_expr`: builds the session's input from the schedule's input. */
+export const SCHEDULE_SESSION_START_EXPR_DECLARATION: JqFieldDeclaration = {
+  language: 'jq',
+  shape: {
+    id: 'tai42.schedules.session_start_expr',
+    label: 'input',
+    blurb: "The schedule's input {text, attachments}, delivered on every run.",
+    keys: [],
+    returns: "the session's input {text, attachments}; null starts no turn",
+    variables: [],
   },
 };

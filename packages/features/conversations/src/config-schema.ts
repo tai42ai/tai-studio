@@ -8,7 +8,7 @@
  * `tai42_contract.conversations.TargetConversationConfig`. The config is a FLAT row
  * (no discriminated unions — unlike the route form), keyed by
  * `(target_kind, target_name)`. On the CREATE path the key is picked by the dialog's
- * `TargetFields`, outside this schema; on the EDIT path both key fields are pinned
+ * `ConversationTargetFields`, outside this schema; on the EDIT path both key fields are pinned
  * read-only (`const`) here: the key IS the config's identity, so a re-key would target
  * a different config.
  *

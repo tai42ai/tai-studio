@@ -65,15 +65,15 @@ describe('AgentPicker', () => {
     expect(query.refetch).toHaveBeenCalledOnce();
   });
 
-  it('loaded: the names as options; picking one reports it', async () => {
+  it('loaded: each agent as "<name> v<version>"; picking one reports its name', async () => {
     const { onValueChange } = renderPicker(stubQuery({ data: listing(['alpha', 'beta']) }));
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Agent' }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'alpha',
-      'beta',
+      'alpha v1',
+      'beta v1',
     ]);
-    await user.click(screen.getByRole('option', { name: 'beta' }));
+    await user.click(screen.getByRole('option', { name: 'beta v1' }));
     expect(onValueChange).toHaveBeenCalledWith('beta');
   });
 
@@ -85,8 +85,8 @@ describe('AgentPicker', () => {
     await user.click(screen.getByRole('combobox', { name: 'Agent' }));
     await user.type(screen.getByRole('combobox', { name: 'Search agents' }), 'BET');
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'beta',
-      'alphabet',
+      'beta v1',
+      'alphabet v1',
     ]);
     await user.keyboard('{Enter}');
     expect(onValueChange).toHaveBeenCalledWith('beta');

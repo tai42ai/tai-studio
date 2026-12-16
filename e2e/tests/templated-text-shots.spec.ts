@@ -237,7 +237,8 @@ async function attachStateBinding(page: Page): Promise<void> {
 const ABSENT_STORED_HOOK = {
   name: 'notify-events',
   topic: 'events',
-  tool: 'echo',
+  target_kind: 'tool',
+  target_name: 'echo',
   owner: 'studio-e2e',
   runs_as: 'studio-e2e',
   runs_as_fingerprint: 'e2e00000000000000000000000000000',

@@ -109,7 +109,8 @@ export function makeClient(overrides: Partial<ApiClient>): ApiClient {
 export function schedule(overrides: Partial<ScheduleListRow> = {}): ScheduleListRow {
   return {
     name: 'nightly-report',
-    tool: 'run_report',
+    target_kind: 'tool',
+    target_name: 'run_report',
     cadence: {
       kind: 'crontab',
       minute: '0',

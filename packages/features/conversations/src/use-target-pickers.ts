@@ -1,13 +1,15 @@
 /**
- * The reads a conversation target's pickers draw from: the registered agents and the
- * registered tools with their display names and declared descriptions, each under the
- * SDK's shared query key so another screen's cached read serves the form and the
- * form's serves it. The pickers themselves are presentational (in the SDK); this
- * feature owns the queries.
+ * The reads a conversation target's pickers draw from: the registered agents, the
+ * registered tools with their display names and declared descriptions, and the caller's
+ * sessions while the Session kind is picked, each under the SDK's shared query key so
+ * another screen's cached read serves the form and the form's serves it. The pickers
+ * themselves are presentational (in the SDK); this feature owns the queries.
  */
-import type { AgentListing, ToolTagEntry } from '@tai42/api-client';
+import type { AgentListing, SessionListing, ToolTagEntry } from '@tai42/api-client';
 import {
-  agentsListKey,
+  agentsQuery,
+  callerSessionsQuery,
+  type TargetKind,
   toolDescriptionsByName,
   toolsListKey,
   toolTagsKey,
@@ -26,15 +28,14 @@ export interface TargetPickers {
   readonly toolTags: UseQueryResult<ToolTagEntry[]>;
   /** The raw-name → declared-description map the tool picker draws and searches. */
   readonly toolDescriptions: Readonly<Record<string, string>>;
+  /** The caller's sessions, read while the Session kind is picked. */
+  readonly sessions: UseQueryResult<SessionListing>;
 }
 
-export function useTargetPickers(): TargetPickers {
+export function useTargetPickers(kind: TargetKind | undefined): TargetPickers {
   const api = useApi();
   const toolDisplayNames = useToolDisplayNames();
-  const agents = useQuery({
-    queryKey: agentsListKey,
-    queryFn: ({ signal }) => api.listAgents(signal),
-  });
+  const agents = useQuery(agentsQuery(api));
   const tools = useQuery({
     queryKey: toolsListKey,
     queryFn: ({ signal }) => api.listTools(signal),
@@ -43,9 +44,10 @@ export function useTargetPickers(): TargetPickers {
     queryKey: toolTagsKey,
     queryFn: ({ signal }) => api.listToolTags(signal),
   });
+  const sessions = useQuery({ ...callerSessionsQuery(api), enabled: kind === 'session' });
   const toolDescriptions = useMemo(
     () => toolDescriptionsByName(toolTags.data ?? []),
     [toolTags.data],
   );
-  return { agents, tools, toolDisplayNames, toolTags, toolDescriptions };
+  return { agents, tools, toolDisplayNames, toolTags, toolDescriptions, sessions };
 }

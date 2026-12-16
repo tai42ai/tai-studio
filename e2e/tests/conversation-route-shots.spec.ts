@@ -842,7 +842,7 @@ async function fillPickedRoute(page: Page, routeName: string): Promise<Locator> 
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Route name').fill(routeName);
   await pick(page, dialog, 'Target kind', 'Agent');
-  await pick(page, dialog, 'Agent', PICKED.agent);
+  await pick(page, dialog, 'Agent', `${PICKED.agent} v1`);
   await pick(page, dialog, 'Door', 'Channel');
   await pick(page, dialog, 'Channel', PICKED.channel);
   await dialog.getByLabel('Our identity').fill(PICKED.identity);

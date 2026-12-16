@@ -47,7 +47,7 @@ const DOOR_EXPR_FIELDS = [
 ] as const;
 
 /** The form schema's `target` variant of one kind. */
-function targetVariant(kind: 'agent' | 'tool'): JsonSchema | undefined {
+function targetVariant(kind: 'agent' | 'tool' | 'session'): JsonSchema | undefined {
   return routeFormSchema().properties?.target?.oneOf?.find(
     (variant) => variant.properties?.target_kind?.const === kind,
   );
@@ -71,12 +71,29 @@ describe('routeFormSchema', () => {
     }
   });
 
-  it('names an agent target by its kind and its name alone', () => {
-    expect(Object.keys(targetVariant('agent')?.properties ?? {})).toEqual([
-      'target_kind',
-      'target_name',
-    ]);
-  });
+  it.each(['agent', 'session'] as const)(
+    'names a(n) %s target by its kind and its name, with its start and reply programs',
+    (kind) => {
+      const variant = targetVariant(kind);
+      expect(Object.keys(variant?.properties ?? {})).toEqual([
+        'target_kind',
+        'target_name',
+        'start_expr',
+        'reply_expr',
+      ]);
+      expect(variant?.properties?.start_expr).toMatchObject({
+        title: 'Start expression',
+        description:
+          "jq over the message payload building the session's input {text, attachments, unseen}; null starts no turn",
+        'x-tai42-expression': API_VARIANT.properties.start_expr['x-tai42-expression'],
+      });
+      expect(variant?.properties?.reply_expr).toMatchObject({
+        title: 'Reply expression',
+        description:
+          'jq over each final message {text, structured} building the reply parts; null sends nothing',
+      });
+    },
+  );
 
   it('declares $parked on the four door jqs and $turn/$asks/$parked on reply', () => {
     const tool = targetVariant('tool');
@@ -203,6 +220,25 @@ describe('stored door expressions', () => {
     expect(body.reply_expr).toEqual(inline);
     expect(body.cancel_expr).toBeNull();
   });
+
+  it.each(['agent', 'session'] as const)(
+    "keeps the start and reply programs of a route at a(n) %s through an edit's save",
+    (kind) => {
+      const start = { content: '{ text: .message.text }' };
+      const reply = { id: 'route-reply' };
+      const route = makeRoute({
+        target_kind: kind,
+        target_name: kind === 'agent' ? 'assistant' : 's-1',
+        start_expr: start,
+        reply_expr: reply,
+      });
+
+      const body = formValueToBody(routeToFormValue(route));
+
+      expect(body.start_expr).toEqual(start);
+      expect(body.reply_expr).toEqual(reply);
+    },
+  );
 });
 
 describe('formValueToBody', () => {
@@ -242,7 +278,7 @@ describe('formValueToBody', () => {
     });
   });
 
-  it('sends an agent target with no program, whatever the value holds', () => {
+  it('sends an agent target its start and reply programs, and none of the parked-run three', () => {
     const body = formValueToBody({
       route_name: 'acct',
       target: {
@@ -261,8 +297,8 @@ describe('formValueToBody', () => {
     expect(body).toMatchObject({
       target_kind: 'agent',
       target_name: 'assistant',
-      start_expr: null,
-      reply_expr: null,
+      start_expr: { content: '{ q: .message }' },
+      reply_expr: { id: 'route-reply' },
       cancel_expr: null,
       resume_expr: null,
       extras_expr: null,
@@ -487,15 +523,26 @@ describe('reply texts', () => {
 });
 
 describe('routeSettingsSchema', () => {
-  it.each([undefined, 'agent'] as const)(
-    'holds the route-level settings alone for the target kind %s',
+  it('holds the route-level settings alone while no target kind is picked', () => {
+    expect(Object.keys(routeSettingsSchema(undefined).properties ?? {})).toEqual([
+      'overlap',
+      'initial_mode',
+      'turns_per_hour_override',
+      'reply_texts',
+    ]);
+  });
+
+  it.each(['agent', 'session'] as const)(
+    'groups the start and reply programs of a(n) %s target as "Expressions", first',
     (kind) => {
-      expect(Object.keys(routeSettingsSchema(kind).properties ?? {})).toEqual([
-        'overlap',
-        'initial_mode',
-        'turns_per_hour_override',
-        'reply_texts',
-      ]);
+      const schema = routeSettingsSchema(kind);
+      expect(Object.keys(schema.properties ?? {})[0]).toBe('target');
+      const target = schema.properties?.target;
+      expect(target?.title).toBe('Expressions');
+      expect(target?.properties).toEqual({
+        start_expr: targetVariant(kind)?.properties?.start_expr,
+        reply_expr: targetVariant(kind)?.properties?.reply_expr,
+      });
     },
   );
 

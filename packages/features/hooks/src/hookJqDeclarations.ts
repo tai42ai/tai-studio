@@ -7,8 +7,10 @@
  * that fired the hook, whose shape the topic defines — so every declaration carries
  * an OPEN document descriptor (no fixed keys) rather than inventing an envelope the
  * server does not promise. The four door jqs read the run's currently parked
- * interactions as `$parked` (a hand mirror of the contract's PARKED variable). There
- * is no author-time validate endpoint for a hook spec, so none wires `serverValidate`.
+ * interactions as `$parked` (a hand mirror of the contract's PARKED variable); an agent or
+ * a session target's `start_expr` builds the session's input from the event and reads no
+ * `$parked`. There is no author-time validate endpoint for a hook spec, so none wires
+ * `serverValidate`.
  */
 import type { JqFieldDeclaration, JqVariableDescriptor } from '@tai42/jq-studio';
 
@@ -107,5 +109,18 @@ export const HOOK_SUBJECT_KEY_DECLARATION: JqFieldDeclaration = {
     blurb: OPEN_EVENT_BLURB,
     keys: [],
     returns: 'a non-empty string — the subject key the fire keys its state writes to',
+  },
+};
+
+/** An agent or a session target's `start_expr`: builds the session's input from the event. */
+export const HOOK_SESSION_START_EXPR_DECLARATION: JqFieldDeclaration = {
+  language: 'jq',
+  shape: {
+    id: 'tai42.hooks.session_start_expr',
+    label: 'event',
+    blurb: OPEN_EVENT_BLURB,
+    keys: [],
+    returns: "the session's input {text, attachments}; null starts no turn",
+    variables: [],
   },
 };

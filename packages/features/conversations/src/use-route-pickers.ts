@@ -1,6 +1,6 @@
 /**
- * The reads the route form's pickers draw from: the target pickers' agents and tools
- * (`useTargetPickers`), the installed channels and the api-key list, each under the
+ * The reads the route form's pickers draw from: the target pickers' agents, tools and
+ * sessions (`useTargetPickers`), the installed channels and the api-key list, each under the
  * SDK's shared query key so another screen's cached read serves the form and the
  * form's serves it. The key list runs only while the Runs as field shows (a checked
  * binding).
@@ -9,6 +9,7 @@ import type { Channels, TokensPayload } from '@tai42/api-client';
 import {
   channelsListKey,
   type ExecutionKeyBinding,
+  type TargetKind,
   tokensPayloadKey,
   useApi,
   useExecutionKeyBinding,
@@ -24,10 +25,10 @@ export interface RoutePickers extends TargetPickers {
   readonly binding: ExecutionKeyBinding;
 }
 
-export function useRoutePickers(): RoutePickers {
+export function useRoutePickers(targetKind: TargetKind | undefined): RoutePickers {
   const api = useApi();
   const binding = useExecutionKeyBinding();
-  const target = useTargetPickers();
+  const target = useTargetPickers(targetKind);
   const channels = useQuery({
     queryKey: channelsListKey,
     queryFn: ({ signal }) => api.listChannels(signal),

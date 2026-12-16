@@ -1,8 +1,9 @@
 /**
  * `AgentPicker` — picks a registered agent by name from the agent list read
- * (`GET /api/agents`) the host owns and hands in. Presentational: it fetches nothing
- * and names no query library. It draws the read's states and its own copy, and flags
- * a stored agent the loaded list does not hold as "not registered".
+ * (`GET /api/agents`) the host owns and hands in, each row "<agent> v<version>" (the
+ * template's newest version). Presentational: it fetches nothing and names no query
+ * library. It draws the read's states and its own copy, and flags a stored agent the
+ * loaded list does not hold as "not registered".
  */
 import type { AgentListing } from '@tai42/api-client';
 import type { ReactNode } from 'react';
@@ -19,6 +20,8 @@ export interface AgentPickerProps {
   readonly query: AgentListQuery;
   readonly value: string;
   readonly onValueChange: (value: string) => void;
+  /** The line under the picker: what reaching the agent means on the host's record. */
+  readonly description?: string | undefined;
   /** The host form's field error, shown under the control while the select renders. */
   readonly error?: string | undefined;
 }
@@ -39,16 +42,30 @@ const COPY: NamedListCopy = {
   searchLabel: 'Search agents',
 };
 
-export function AgentPicker({ query, value, onValueChange, error }: AgentPickerProps): ReactNode {
-  const names = (query.data?.items ?? []).map((item) => item.name);
+/** "<agent> v<version>", an agent's picker row. */
+function agentOptionLabel(agent: { readonly name: string; readonly version: number }): string {
+  return `${agent.name} v${String(agent.version)}`;
+}
+
+export function AgentPicker({
+  query,
+  value,
+  onValueChange,
+  description,
+  error,
+}: AgentPickerProps): ReactNode {
+  const items = query.data?.items ?? [];
+  const names = items.map((item) => item.name);
+  const labels = Object.fromEntries(items.map((item) => [item.name, agentOptionLabel(item)]));
   return (
     <NamedListPicker
       query={query}
       names={names}
+      labels={labels}
       value={value}
       onValueChange={onValueChange}
       error={error}
-      copy={COPY}
+      copy={{ ...COPY, description }}
     />
   );
 }

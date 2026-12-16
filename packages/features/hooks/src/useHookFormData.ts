@@ -2,14 +2,25 @@
  * The server data the register form reads: the session's execution-key binding and
  * the api-key list it runs as (read only under a checked binding), the full
  * hooks list (overwrite detection), the registered tools with their display names and
- * declared descriptions (the Tool picker), the templated-text template catalog, the
+ * declared descriptions (the Tool picker), the agents and the caller's sessions (each read
+ * only while its target kind is picked), the templated-text template catalog, the
  * conversation targets a subject may point at, and the state-binding editor's
- * catalogs, inherited binding and tool-schema field sources. Every fetch is a
- * shared React Query so the page serves each once.
+ * catalogs, inherited binding and tool-schema field sources — read for a tool target
+ * alone, since the binding binds a started tool's arguments. Every fetch is a shared
+ * React Query so the page serves each once.
  */
-import type { HookList, StateBinding, TokensPayload, ToolTagEntry } from '@tai42/api-client';
+import type {
+  AgentListing,
+  HookList,
+  SessionListing,
+  StateBinding,
+  TokensPayload,
+  ToolTagEntry,
+} from '@tai42/api-client';
 import {
+  agentsQuery,
   boundStateNames,
+  callerSessionsQuery,
   type ExecutionKeyBinding,
   inheritedBindingReads,
   type StateBindingEditorData,
@@ -17,6 +28,7 @@ import {
   stateBindingReads,
   stateBindingRefreshReads,
   type SubjectTargetsRead,
+  type TargetChoice,
   type TemplatedTextCatalog,
   toolDescriptionsByName,
   toolsListKey,
@@ -43,6 +55,10 @@ export interface HookFormData {
   readonly toolTagsQuery: UseQueryResult<ToolTagEntry[]>;
   /** The raw-name → declared-description map the Tool picker draws and searches. */
   readonly toolDescriptions: Readonly<Record<string, string>>;
+  /** The agents the Agent picker offers, read while Agent is picked. */
+  readonly agentsQuery: UseQueryResult<AgentListing>;
+  /** The caller's sessions the Session picker offers, read while Session is picked. */
+  readonly sessionsQuery: UseQueryResult<SessionListing>;
   readonly binding: ExecutionKeyBinding;
   readonly existingNames: ReadonlySet<string>;
   readonly templatedTextTemplates: TemplatedTextCatalog;
@@ -96,17 +112,19 @@ function useConversationTargets(subjectOpen: boolean): SubjectTargetsRead {
 }
 
 export function useHookFormData({
-  tool,
+  target,
   subjectOpen,
   stateBinding: bindingValue,
 }: {
-  readonly tool: string;
+  readonly target: TargetChoice;
   readonly subjectOpen: boolean;
   /** The form's state binding; its states' attachments are read. */
   readonly stateBinding: StateBinding | null;
 }): HookFormData {
   const api = useApi();
-  const stateBinding = useStateBinding(tool.trim(), bindingValue);
+  const kind = target.target_kind;
+  const boundTool = kind === 'tool' ? (target.target_name ?? '') : '';
+  const stateBinding = useStateBinding(boundTool, bindingValue);
   // The condition/expr id pickers offer the same stored templates the binding editor resolved.
   const templatedTextTemplates = stateBinding.templatedTextTemplates;
   const targets = useConversationTargets(subjectOpen);
@@ -121,6 +139,8 @@ export function useHookFormData({
     queryFn: ({ signal }) => api.listTools(signal),
   });
   const toolDisplayNames = useToolDisplayNames();
+  const agentsRead = useQuery({ ...agentsQuery(api), enabled: kind === 'agent' });
+  const sessionsQuery = useQuery({ ...callerSessionsQuery(api), enabled: kind === 'session' });
   const toolTagsQuery = useQuery({
     queryKey: toolTagsKey,
     queryFn: ({ signal }) => api.listToolTags(signal),
@@ -143,6 +163,8 @@ export function useHookFormData({
     toolDisplayNames,
     toolTagsQuery,
     toolDescriptions,
+    agentsQuery: agentsRead,
+    sessionsQuery,
     binding,
     existingNames,
     templatedTextTemplates,

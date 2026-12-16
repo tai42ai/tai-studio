@@ -4,7 +4,12 @@
  * overlap policy's cross-field rule. The form shows them inline and submits only when
  * none remain; the execution key is the server's to refuse.
  */
-import { type JsonSchema, type SchemaFormErrors, validateAgainstSchema } from '@tai42/studio-sdk';
+import {
+  type JsonSchema,
+  type SchemaFormErrors,
+  TARGET_NAME_REQUIRED,
+  validateAgainstSchema,
+} from '@tai42/studio-sdk';
 
 import { REPLY_TEXT_MEMBERS, replyTextPath } from './route-reply-texts';
 import { isBlank, type RouteFormValue } from './route-schema';
@@ -81,17 +86,10 @@ function routeNameError(value: RouteFormValue, editing: boolean): Record<string,
   return isBlank(value.route_name) ? { route_name: 'A route name is required.' } : {};
 }
 
-/** Each target kind's blank-target text. */
-const TARGET_REQUIRED = {
-  agent: 'An agent name is required.',
-  tool: 'A tool name is required.',
-  session: 'A session is required.',
-} as const;
-
 /** The target-name blank check, scoped to the selected target variant. */
 function targetNameError(target: NonNullable<RouteFormValue['target']>): Record<string, string> {
   if (target.target_kind === undefined || !isBlank(target.target_name)) return {};
-  return { 'target.target_name': TARGET_REQUIRED[target.target_kind] };
+  return { 'target.target_name': TARGET_NAME_REQUIRED[target.target_kind] };
 }
 
 /** The channel-door blank checks: a channel and an identity are required. */

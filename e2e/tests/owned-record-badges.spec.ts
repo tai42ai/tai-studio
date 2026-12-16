@@ -60,7 +60,8 @@ test.describe('the fire-later pages', () => {
     page,
   }) => {
     const schedule = {
-      tool: 'run_report',
+      target_kind: 'tool',
+      target_name: 'run_report',
       cadence: { kind: 'interval', every: 3600, relative: false },
       paused: true,
       next_run_at_ts: null,
@@ -86,7 +87,8 @@ test.describe('the hooks page', () => {
 
   const HOOK = {
     topic: 'events.created',
-    tool: 'notify',
+    target_kind: 'tool',
+    target_name: 'notify',
     runs_as: 'p-e2e-key',
     runs_as_fingerprint: 'fp-e2e',
     tool_kwargs: {},

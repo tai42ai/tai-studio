@@ -25,6 +25,10 @@ export interface ScheduleDoorContractFieldsProps {
   readonly onResumeExprChange: (value: TemplatedText | null) => void;
   readonly onExtrasExprChange: (value: TemplatedText | null) => void;
   readonly templatedTextTemplates: TemplatedTextCatalog;
+  /** The server's refusal of each jq's member, shown under its field. */
+  readonly errors: Readonly<
+    Record<'start_expr' | 'cancel_expr' | 'resume_expr' | 'extras_expr', string | undefined>
+  >;
 }
 
 export function ScheduleDoorContractFields({
@@ -34,6 +38,7 @@ export function ScheduleDoorContractFields({
   onResumeExprChange,
   onExtrasExprChange,
   templatedTextTemplates,
+  errors,
 }: ScheduleDoorContractFieldsProps): ReactNode {
   return (
     <>
@@ -44,6 +49,7 @@ export function ScheduleDoorContractFields({
         onChange={onStartExprChange}
         declaration={SCHEDULE_START_EXPR_DECLARATION}
         templatedTextTemplates={templatedTextTemplates}
+        error={errors.start_expr}
       />
       <ScheduleTemplatedJqField
         label="Cancel"
@@ -52,6 +58,7 @@ export function ScheduleDoorContractFields({
         onChange={onCancelExprChange}
         declaration={SCHEDULE_CANCEL_EXPR_DECLARATION}
         templatedTextTemplates={templatedTextTemplates}
+        error={errors.cancel_expr}
       />
       <ScheduleTemplatedJqField
         label="Resume"
@@ -60,6 +67,7 @@ export function ScheduleDoorContractFields({
         onChange={onResumeExprChange}
         declaration={SCHEDULE_RESUME_EXPR_DECLARATION}
         templatedTextTemplates={templatedTextTemplates}
+        error={errors.resume_expr}
       />
       <ScheduleTemplatedJqField
         label="Extras"
@@ -68,6 +76,7 @@ export function ScheduleDoorContractFields({
         onChange={onExtrasExprChange}
         declaration={SCHEDULE_EXTRAS_EXPR_DECLARATION}
         templatedTextTemplates={templatedTextTemplates}
+        error={errors.extras_expr}
       />
     </>
   );

@@ -1,27 +1,35 @@
 /**
- * The register form's local field state, in two modes: a blank create form, or a
- * form prefilled from an existing hook (the per-row Edit door). `reset` clears the
- * fields after a successful create and bumps `formResetToken` so the seeded-once
- * condition and door-contract jq controls remount blank.
+ * The register form's local field state, in two modes: a blank create form (a Tool
+ * target), or a form prefilled from an existing hook (the per-row Edit door). Each target
+ * kind's typed values live in their own slots — a tool's arguments and four door-contract
+ * jqs, an agent or a session target's input and start expression — so a switch of kind
+ * keeps them for a switch back. `reset` clears the fields after a successful create and
+ * bumps `formResetToken` so the seeded-once condition and jq controls remount blank.
  */
 import type { HookParams, StateBinding, TemplatedText } from '@tai42/api-client';
+import type { TargetChoice } from '@tai42/studio-sdk';
 import { useState } from 'react';
 
-/** Serialize a hook's `tool_kwargs` for the textarea; an empty map prefills blank. */
-function serializeToolKwargs(kwargs: Record<string, unknown>): string {
-  return Object.keys(kwargs).length === 0 ? '' : JSON.stringify(kwargs, null, 2);
+/** Serialize a JSON object for its textarea; an empty or absent one prefills blank. */
+function serializeJsonObject(value: object | null): string {
+  return value === null || Object.keys(value).length === 0 ? '' : JSON.stringify(value, null, 2);
 }
+
+/** The target a create form opens on. */
+const BLANK_TARGET: TargetChoice = { target_kind: 'tool' };
 
 interface IdentitySeed {
   readonly name: string;
   readonly topic: string;
-  readonly tool: string;
+  readonly target: TargetChoice;
   readonly toolKwargs: string;
+  readonly input: string;
   readonly condition: TemplatedText | null;
   readonly startExpr: TemplatedText | null;
   readonly cancelExpr: TemplatedText | null;
   readonly resumeExpr: TemplatedText | null;
   readonly extrasExpr: TemplatedText | null;
+  readonly sessionStartExpr: TemplatedText | null;
   readonly executionKey: string;
   readonly stateBinding: StateBinding | null;
 }
@@ -39,27 +47,32 @@ function identitySeed(initial?: HookParams): IdentitySeed {
     return {
       name: '',
       topic: '',
-      tool: '',
+      target: BLANK_TARGET,
       toolKwargs: '',
+      input: '',
       condition: null,
       startExpr: null,
       cancelExpr: null,
       resumeExpr: null,
       extrasExpr: null,
+      sessionStartExpr: null,
       executionKey: '',
       stateBinding: null,
     };
   }
+  const tool = initial.target_kind === 'tool';
   return {
     name: initial.name,
     topic: initial.topic,
-    tool: initial.tool,
-    toolKwargs: serializeToolKwargs(initial.tool_kwargs),
+    target: { target_kind: initial.target_kind, target_name: initial.target_name },
+    toolKwargs: serializeJsonObject(initial.tool_kwargs),
+    input: serializeJsonObject(initial.input),
     condition: initial.condition,
-    startExpr: initial.start_expr,
+    startExpr: tool ? initial.start_expr : null,
     cancelExpr: initial.cancel_expr,
     resumeExpr: initial.resume_expr,
     extrasExpr: initial.extras_expr,
+    sessionStartExpr: tool ? null : initial.start_expr,
     executionKey: initial.runs_as ?? '',
     stateBinding: initial.state_binding,
   };
@@ -84,10 +97,12 @@ export interface HookFormFields {
   readonly setName: (value: string) => void;
   readonly topic: string;
   readonly setTopic: (value: string) => void;
-  readonly tool: string;
-  readonly setTool: (value: string) => void;
+  readonly target: TargetChoice;
+  readonly setTarget: (value: TargetChoice) => void;
   readonly toolKwargs: string;
   readonly setToolKwargs: (value: string) => void;
+  readonly input: string;
+  readonly setInput: (value: string) => void;
   readonly condition: TemplatedText | null;
   readonly setCondition: (value: TemplatedText | null) => void;
   readonly startExpr: TemplatedText | null;
@@ -98,6 +113,8 @@ export interface HookFormFields {
   readonly setResumeExpr: (value: TemplatedText | null) => void;
   readonly extrasExpr: TemplatedText | null;
   readonly setExtrasExpr: (value: TemplatedText | null) => void;
+  readonly sessionStartExpr: TemplatedText | null;
+  readonly setSessionStartExpr: (value: TemplatedText | null) => void;
   readonly executionKey: string;
   readonly setExecutionKey: (value: string) => void;
   readonly subjectTarget: string;
@@ -114,23 +131,29 @@ export interface HookFormFields {
   readonly setSubmitted: (value: boolean) => void;
   readonly kwargsError: string | null;
   readonly setKwargsError: (value: string | null) => void;
+  readonly inputError: string | null;
+  readonly setInputError: (value: string | null) => void;
   readonly subjectError: string | null;
   readonly setSubjectError: (value: string | null) => void;
   readonly formResetToken: number;
   readonly reset: () => void;
 }
 
-/** The four door-contract jq fields' state, plus a reset to clear them all. */
+/** The jq fields of each target kind (a tool's four, a session's start), plus a reset to clear them all. */
 function useHookDoorContract(seed: IdentitySeed) {
   const [startExpr, setStartExpr] = useState<TemplatedText | null>(seed.startExpr);
   const [cancelExpr, setCancelExpr] = useState<TemplatedText | null>(seed.cancelExpr);
   const [resumeExpr, setResumeExpr] = useState<TemplatedText | null>(seed.resumeExpr);
   const [extrasExpr, setExtrasExpr] = useState<TemplatedText | null>(seed.extrasExpr);
+  const [sessionStartExpr, setSessionStartExpr] = useState<TemplatedText | null>(
+    seed.sessionStartExpr,
+  );
   const reset = (): void => {
     setStartExpr(null);
     setCancelExpr(null);
     setResumeExpr(null);
     setExtrasExpr(null);
+    setSessionStartExpr(null);
   };
   return {
     startExpr,
@@ -141,7 +164,34 @@ function useHookDoorContract(seed: IdentitySeed) {
     setResumeExpr,
     extrasExpr,
     setExtrasExpr,
+    sessionStartExpr,
+    setSessionStartExpr,
     reset,
+  };
+}
+
+/** What the latest submit found: that it was attempted, and each field's error. */
+function useHookSubmitVerdict() {
+  const [submitted, setSubmitted] = useState(false);
+  const [kwargsError, setKwargsError] = useState<string | null>(null);
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [subjectError, setSubjectError] = useState<string | null>(null);
+  const clear = (): void => {
+    setSubmitted(false);
+    setKwargsError(null);
+    setInputError(null);
+    setSubjectError(null);
+  };
+  return {
+    submitted,
+    setSubmitted,
+    kwargsError,
+    setKwargsError,
+    inputError,
+    setInputError,
+    subjectError,
+    setSubjectError,
+    clear,
   };
 }
 
@@ -151,10 +201,11 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
 
   const [name, setName] = useState(identity.name);
   const [topic, setTopic] = useState(identity.topic);
-  const [tool, setTool] = useState(identity.tool);
+  const [target, setTarget] = useState<TargetChoice>(identity.target);
   const [toolKwargs, setToolKwargs] = useState(identity.toolKwargs);
+  const [input, setInput] = useState(identity.input);
   const [condition, setCondition] = useState<TemplatedText | null>(identity.condition);
-  const door = useHookDoorContract(identity);
+  const { reset: resetDoor, ...door } = useHookDoorContract(identity);
   const [executionKey, setExecutionKey] = useState(identity.executionKey);
   const [subjectTarget, setSubjectTarget] = useState(subject.subjectTarget);
   const [subjectKind, setSubjectKind] = useState(subject.subjectKind);
@@ -163,25 +214,22 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
   );
   const [subjectOpen, setSubjectOpen] = useState(subject.subjectOpen);
   const [stateBinding, setStateBinding] = useState<StateBinding | null>(identity.stateBinding);
-  const [submitted, setSubmitted] = useState(false);
-  const [kwargsError, setKwargsError] = useState<string | null>(null);
-  const [subjectError, setSubjectError] = useState<string | null>(null);
+  const { clear: clearVerdict, ...verdict } = useHookSubmitVerdict();
   const [formResetToken, setFormResetToken] = useState(0);
 
   const reset = (): void => {
     setName('');
     setTopic('');
-    setTool('');
+    setTarget(BLANK_TARGET);
     setToolKwargs('');
+    setInput('');
     setCondition(null);
-    door.reset();
+    resetDoor();
     setExecutionKey('');
     setSubjectTarget('');
     setSubjectKind('');
     setSubjectKeyExpr(null);
-    setSubmitted(false);
-    setKwargsError(null);
-    setSubjectError(null);
+    clearVerdict();
     setFormResetToken((token) => token + 1);
   };
 
@@ -190,20 +238,15 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
     setName,
     topic,
     setTopic,
-    tool,
-    setTool,
+    target,
+    setTarget,
     toolKwargs,
     setToolKwargs,
+    input,
+    setInput,
     condition,
     setCondition,
-    startExpr: door.startExpr,
-    setStartExpr: door.setStartExpr,
-    cancelExpr: door.cancelExpr,
-    setCancelExpr: door.setCancelExpr,
-    resumeExpr: door.resumeExpr,
-    setResumeExpr: door.setResumeExpr,
-    extrasExpr: door.extrasExpr,
-    setExtrasExpr: door.setExtrasExpr,
+    ...door,
     executionKey,
     setExecutionKey,
     subjectTarget,
@@ -216,12 +259,7 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
     setSubjectOpen,
     stateBinding,
     setStateBinding,
-    submitted,
-    setSubmitted,
-    kwargsError,
-    setKwargsError,
-    subjectError,
-    setSubjectError,
+    ...verdict,
     formResetToken,
     reset,
   };

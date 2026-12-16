@@ -132,6 +132,8 @@ export type { EnvRef } from './env-markers';
 export { collectEnvRefs, ENV_MARKER_PREFIX, formatEnvMarker, parseEnvMarker } from './env-markers';
 export { errorMessage, isForbiddenError } from './errors';
 export { formatInstant } from './format-instant';
+export type { PlacedRefusal } from './refusal-placement';
+export { placeRefusal, refusalUnder } from './refusal-placement';
 
 // -- Disabled-feature idiom (one helper + component, every consumer) ----------
 export type { FeatureDisabledProps } from './feature-disabled';
@@ -140,6 +142,7 @@ export { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from './fe
 // -- Cross-feature query keys ------------------------------------------------
 export {
   agentsListKey,
+  callerSessionsKey,
   channelsListKey,
   doorsListKey,
   envConfigKey,
@@ -175,6 +178,8 @@ export {
   toolTagsKey,
 } from './query-keys';
 export {
+  agentsQuery,
+  callerSessionsQuery,
   membersQuery,
   principalsQuery,
   readAgainAfterPrincipalCreated,
@@ -203,6 +208,25 @@ export { mergeToolBadges, toolBadgesByName } from './tool-badges';
 
 // -- Tool declared descriptions ----------------------------------------------
 export { toolDescriptionsByName } from './tool-descriptions';
+
+// -- A record's session target and the input it delivers ---------------------
+export type { SessionInputResult } from './session-input';
+export { parseSessionInput, SESSION_INPUT_INVALID } from './session-input';
+export type {
+  CallerSessionsRead,
+  SessionsReadFailure,
+  SessionTargets,
+  SessionTargetView,
+  TargetedRecord,
+} from './session-target';
+export {
+  sessionAgentLabel,
+  sessionHasEnded,
+  sessionOptionLabel,
+  sessionTargetsOf,
+  sessionTargetView,
+  targetsOwnSession,
+} from './session-target';
 
 // -- Text search shared by pickers and filterable lists ----------------------
 export { isBlankSearch, matchesSearch } from './search-match';

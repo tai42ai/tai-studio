@@ -1,11 +1,13 @@
 /**
  * Register / edit form: builds a {@link HookParams} and posts it to
- * `api.registerHook` (the documented upsert edit path). `name`, `topic` and `tool`
- * are required, and the execution key is the server's to require; the optional `condition`, the four
- * door-contract jqs (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`) and the
- * subject default to unset. The `tool_kwargs` textarea is parsed with `JSON.parse` — a parse
- * failure (or a non-object result) is a LOUD inline field error that blocks submit,
- * so no API call fires on bad input.
+ * `api.registerHook` (the documented upsert edit path). `name`, `topic` and the target
+ * (a tool, an agent or one of the caller's sessions; Tool on a blank form) are required,
+ * and the execution key is the server's to require; the optional `condition`, the target
+ * kind's jqs (a tool's four door-contract jqs, a session's start expression) and the
+ * subject default to unset. The kind's JSON field (a tool's arguments, or the input) is
+ * parsed with `JSON.parse` — a parse failure (or a non-object result) is a LOUD inline
+ * field error that blocks submit, so no API call fires on bad input; what was typed
+ * under another kind is kept for a switch back and not sent.
  *
  * Two modes on one form. With no `initial` it is the blank create form. With an
  * `initial` hook (the per-row Edit door) it starts prefilled and saves back over it;
@@ -13,16 +15,18 @@
  * via `onClose` on success. A register POST is an upsert: the form watches the full
  * hooks list and shows an inline replace notice the moment the typed name hits
  * another hook (never the one being edited). A failed request surfaces loudly and
- * inline: a refusal of the execution key under its picker, any other in an `ErrorState`.
+ * inline: under the control of the member it names while that control is on screen,
+ * else in an `ErrorState`.
  */
-import { type HookParams, runsAsRefusalOf } from '@tai42/api-client';
+import { type HookParams, refusedFieldFromError } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
   Card,
-  errorMessage,
   ErrorState,
+  placeRefusal,
   StateBindingSection,
+  type TargetKind,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent } from 'react';
 
@@ -35,6 +39,22 @@ import { HookSubjectSection } from './HookSubjectSection';
 import { useHookFormData } from './useHookFormData';
 import { useHookFormFields } from './useHookFormFields';
 import { useRegisterHook } from './useRegisterHook';
+
+/** The request-body members whose control each target kind draws. */
+const MEMBERS_ON_SCREEN: Readonly<Record<TargetKind, readonly string[]>> = {
+  tool: [
+    'runs_as',
+    'target_name',
+    'tool_kwargs',
+    'condition',
+    'start_expr',
+    'cancel_expr',
+    'resume_expr',
+    'extras_expr',
+  ],
+  agent: ['runs_as', 'target_name', 'input', 'condition', 'start_expr'],
+  session: ['runs_as', 'target_name', 'input', 'condition', 'start_expr'],
+};
 
 export interface RegisterHookFormProps {
   /**
@@ -52,8 +72,9 @@ export interface RegisterHookFormProps {
 export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {}): ReactNode {
   const editing = initial !== undefined;
   const fields = useHookFormFields(initial);
+  const kind = fields.target.target_kind;
   const data = useHookFormData({
-    tool: fields.tool,
+    target: fields.target,
     subjectOpen: fields.subjectOpen,
     stateBinding: fields.stateBinding,
   });
@@ -64,10 +85,14 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
   const missing = {
     name: trimmedName === '',
     topic: fields.topic.trim() === '',
-    tool: fields.tool.trim() === '',
+    target: (fields.target.target_name ?? '') === '',
   };
   const unsatisfiable = fireGateUnsatisfiable(data.keysQuery, data.binding, executionKey ?? '');
-  const keyRefusal = runsAsRefusalOf(mutation.error);
+  const refusal = placeRefusal(
+    mutation.error,
+    refusedFieldFromError(mutation.error),
+    kind === undefined ? [] : MEMBERS_ON_SCREEN[kind],
+  );
   // A register POST is an upsert: warn when the typed name hits ANOTHER hook — never
   // the one being edited, whose own name saving back over is the point of the edit.
   const replacesExisting =
@@ -79,16 +104,19 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     mutation.reset();
     fields.setSubmitted(true);
     fields.setKwargsError(null);
+    fields.setInputError(null);
     fields.setSubjectError(null);
-    if (missing.name || missing.topic || missing.tool || unsatisfiable) {
+    if (kind === undefined || missing.name || missing.topic || missing.target || unsatisfiable) {
       return;
     }
     const result = buildHookParams({
       name: fields.name,
       topic: fields.topic,
-      tool: fields.tool,
+      targetKind: kind,
+      targetName: fields.target.target_name ?? '',
       executionKey,
       toolKwargs: fields.toolKwargs,
+      input: fields.input,
       subjectTarget: fields.subjectTarget,
       subjectKind: fields.subjectKind,
       subjectKeyExpr: fields.subjectKeyExpr,
@@ -97,10 +125,12 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
       cancelExpr: fields.cancelExpr,
       resumeExpr: fields.resumeExpr,
       extrasExpr: fields.extrasExpr,
+      sessionStartExpr: fields.sessionStartExpr,
       stateBinding: fields.stateBinding,
     });
     if (!result.ok) {
       if (result.field === 'kwargs') fields.setKwargsError(result.message);
+      else if (result.field === 'input') fields.setInputError(result.message);
       else fields.setSubjectError(result.message);
       return;
     }
@@ -113,17 +143,19 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
       onSubmit={onSubmit}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
     >
-      <HookFormReadNotices data={data} tool={fields.tool} />
+      <HookFormReadNotices data={data} target={fields.target} />
       <HookIdentityFields
         fields={fields}
         missing={missing}
-        keyRefusal={keyRefusal}
+        refusal={refusal}
         replacesExisting={replacesExisting}
         trimmedName={trimmedName}
         keysQuery={data.keysQuery}
         toolsQuery={data.toolsQuery}
         toolDisplayNames={data.toolDisplayNames}
         toolDescriptions={data.toolDescriptions}
+        agentsQuery={data.agentsQuery}
+        sessionsQuery={data.sessionsQuery}
         binding={data.binding}
       />
       <HookSubjectSection
@@ -133,7 +165,9 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
       />
       <HookConditionExprFields
         fields={fields}
+        kind={kind}
         templatedTextTemplates={data.templatedTextTemplates}
+        refusal={refusal}
       />
       <StateBindingSection
         inputInjections
@@ -142,8 +176,8 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
         onChange={fields.setStateBinding}
         {...data.stateBinding}
       />
-      {mutation.isError && keyRefusal === null ? (
-        <ErrorState message={errorMessage(mutation.error)} />
+      {refusal !== null && refusal.member === null ? (
+        <ErrorState message={refusal.message} />
       ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
         {editing ? (

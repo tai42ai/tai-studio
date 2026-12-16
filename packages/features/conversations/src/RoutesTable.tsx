@@ -18,11 +18,10 @@ import {
   Button,
   Card,
   EmptyState,
-  errorMessage,
-  ErrorState,
   ownsRecord,
   RecordShareDialog,
   ScrollRegion,
+  SessionTargetsFailure,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
@@ -200,12 +199,7 @@ export function RoutesTable({
   } else {
     body = (
       <>
-        {sessionTargets.failure === null ? null : (
-          <ErrorState
-            message={`Your sessions could not be read, so a session target's state is not shown: ${errorMessage(sessionTargets.failure.error)}`}
-            onRetry={sessionTargets.failure.retry}
-          />
-        )}
+        <SessionTargetsFailure failure={sessionTargets.failure} />
         <ScrollRegion label="Conversation routes">
           <Table data-testid="conversation-routes-table">
             <THead>

@@ -97,7 +97,8 @@ describe('HooksList — row doors', () => {
           hook({
             name: 'notify-event',
             topic: 'events.created',
-            tool: 'slack.post_message',
+            target_kind: 'tool',
+            target_name: 'slack.post_message',
             runs_as: 'svc-events',
           }),
         ],
@@ -291,5 +292,107 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
     expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'svc-x' });
+  });
+});
+
+describe('HooksList — each row names its target', () => {
+  const openSession = {
+    id: 'ses-1',
+    agent: 'assistant',
+    agent_version: 3,
+    state: 'idle',
+    owner: 'alice',
+    opened_at: '2026-12-01T09:00:00Z',
+    expires_at: '2999-01-01T00:00:00Z',
+  };
+
+  function targetRow(name: string): HTMLElement {
+    const row = screen.getByText(name).closest('tr');
+    const cell = row === null ? undefined : within(row).getAllByRole('cell')[2];
+    if (cell === undefined) throw new Error(`no target cell on the row of ${name}`);
+    return cell;
+  }
+
+  it('names a tool, an agent, and a session read against the caller sessions', async () => {
+    const listSessions = vi.fn().mockResolvedValue({ items: [openSession], total: 1 });
+    const client: StubApiClient = {
+      listHooks: vi.fn().mockResolvedValue({
+        items: [
+          hook({ name: 'to-tool' }),
+          hook({ name: 'to-agent', target_kind: 'agent', target_name: 'assistant' }),
+          hook({ name: 'to-session', target_kind: 'session', target_name: 'ses-1' }),
+          hook({ name: 'to-gone', target_kind: 'session', target_name: 'ses-9' }),
+          hook({ name: 'theirs', target_kind: 'session', target_name: 'ses-2', owner: 'bob' }),
+        ],
+        total: 5,
+        trigger_auth: {},
+      }),
+      listSessions,
+    };
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    expect(await screen.findByRole('columnheader', { name: 'Target' })).toBeInTheDocument();
+    expect(targetRow('to-tool')).toHaveTextContent('slack.post_message');
+    expect(targetRow('to-agent')).toHaveTextContent('Agent · assistant');
+    await waitFor(() => {
+      expect(targetRow('to-session')).toHaveTextContent('Session · assistant v3');
+    });
+    expect(targetRow('to-gone')).toHaveTextContent('Session · not yours');
+    expect(targetRow('to-gone')).toHaveTextContent('Needs your session');
+    expect(targetRow('theirs').textContent).toBe('Session');
+    expect(listSessions).toHaveBeenCalledOnce();
+  });
+
+  it('reads no session while no row the caller owns targets one', async () => {
+    const listSessions = vi.fn();
+    const client: StubApiClient = {
+      listHooks: vi.fn().mockResolvedValue({
+        items: [hook({ name: 'to-agent', target_kind: 'agent', target_name: 'assistant' })],
+        total: 1,
+        trigger_auth: {},
+      }),
+      listSessions,
+    };
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    expect(await screen.findByText('Agent · assistant')).toBeInTheDocument();
+    expect(listSessions).not.toHaveBeenCalled();
+  });
+
+  it("says a failed sessions read with the server's text and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listSessions = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('sessions down', 503))
+      .mockResolvedValue({ items: [openSession], total: 1 });
+    const client: StubApiClient = {
+      listHooks: vi.fn().mockResolvedValue({
+        items: [hook({ name: 'to-session', target_kind: 'session', target_name: 'ses-1' })],
+        total: 1,
+        trigger_auth: {},
+      }),
+      listSessions,
+    };
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    expect(
+      await screen.findByText(
+        "Your sessions could not be read, so a session target's state is not shown: sessions down",
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(targetRow('to-session')).toHaveTextContent('Session · assistant v3');
+    });
   });
 });

@@ -40,7 +40,7 @@ describe('requiredFieldErrors', () => {
       },
       false,
     );
-    expect(toolChannel['target.target_name']).toBe('A tool name is required.');
+    expect(toolChannel['target.target_name']).toBe('A tool is required.');
     expect(toolChannel['delivery.channel']).toBe('A channel is required.');
     expect(toolChannel['delivery.our_identity']).toBe('An identity is required.');
 
@@ -53,7 +53,7 @@ describe('requiredFieldErrors', () => {
       },
       false,
     );
-    expect(agentApi['target.target_name']).toBe('An agent name is required.');
+    expect(agentApi['target.target_name']).toBe('An agent is required.');
   });
 
   it('asks for a session where the Session target has none picked', () => {

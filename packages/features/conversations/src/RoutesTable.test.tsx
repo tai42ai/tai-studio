@@ -71,7 +71,7 @@ describe('RoutesTable', () => {
     const table = await screen.findByTestId('conversation-routes-table');
     expect(within(table).getByText('whatsapp')).toBeInTheDocument();
     expect(within(table).getByText('+15550000000')).toBeInTheDocument();
-    expect(within(table).getByText('agent: assistant')).toBeInTheDocument();
+    expect(within(table).getByText('Agent · assistant')).toBeInTheDocument();
   });
 
   it('renders an api-door row with a placeholder where it has no identity', async () => {
@@ -95,7 +95,7 @@ describe('RoutesTable', () => {
     expect(within(table).getByText('api')).toBeInTheDocument();
     // Both the identity (no channel) and the default overlap policy show the placeholder.
     expect(within(table).getAllByText('—')).toHaveLength(2);
-    expect(within(table).getByText('tool: lookup_account')).toBeInTheDocument();
+    expect(within(table).getByText('lookup_account')).toBeInTheDocument();
   });
 
   it('shows the overlap placeholder for a default-policy route', async () => {

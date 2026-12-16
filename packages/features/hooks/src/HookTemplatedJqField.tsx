@@ -18,6 +18,8 @@ export interface HookTemplatedJqFieldProps {
   readonly declaration: JqFieldDeclaration;
   readonly templatedTextTemplates: TemplatedTextCatalog;
   readonly resetToken: number;
+  /** The server's refusal of the field's member, shown under it. */
+  readonly error?: string | undefined;
 }
 
 export function HookTemplatedJqField({
@@ -28,12 +30,14 @@ export function HookTemplatedJqField({
   declaration,
   templatedTextTemplates,
   resetToken,
+  error,
 }: HookTemplatedJqFieldProps): ReactNode {
   return (
     <TemplatedTextField
       key={`${label}-${String(resetToken)}`}
       label={label}
       description={description}
+      {...(error !== undefined ? { error } : {})}
       value={value}
       templates={templatedTextTemplates.templates}
       templatesLoading={templatedTextTemplates.loading}
@@ -46,6 +50,7 @@ export function HookTemplatedJqField({
         label: inlineLabel,
         value: inlineValue,
         onChange: onInlineChange,
+        error: inlineError,
         hideLabel,
       }) => (
         <div className={hideLabel ? 'tai-templated-inline--grouped' : undefined}>
@@ -55,6 +60,7 @@ export function HookTemplatedJqField({
             multiline={false}
             value={inlineValue}
             onChange={onInlineChange}
+            error={inlineError}
           />
         </div>
       )}

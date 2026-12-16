@@ -1,17 +1,27 @@
 /**
- * One registered-hook table row: name / topic / tool, the key it runs as, the
+ * One registered-hook table row: name / topic / target, the key it runs as, the
  * server-derived trigger-auth door, a condition badge and one badge per set
  * door-contract jq (start / cancel / resume / extras), its visibility, and — for its
  * owner — per-row Edit / Share… / Delete doors.
  */
 import type { HookParams, TriggerAuth } from '@tai42/api-client';
-import { Badge, Button, OwnershipBadges, TD, TR } from '@tai42/studio-sdk';
+import {
+  Badge,
+  Button,
+  OwnershipBadges,
+  RecordTarget,
+  type SessionTargetView,
+  TD,
+  TR,
+} from '@tai42/studio-sdk';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { describeTriggerAuth } from './trigger-auth';
 
 export interface HookRowProps {
   readonly hook: HookParams;
+  /** The session target read against the caller's sessions, on a row the caller owns; else `null`. */
+  readonly session: SessionTargetView | null;
   /** The topic's server-derived door; `undefined` renders as "Unknown". */
   readonly door: TriggerAuth | undefined;
   /** The caller owns the hook: its edit, share and delete are offered. */
@@ -25,6 +35,7 @@ export interface HookRowProps {
 
 export function HookRow({
   hook,
+  session,
   door,
   owned,
   onEdit,
@@ -44,7 +55,9 @@ export function HookRow({
     >
       <TD>{hook.name}</TD>
       <TD>{hook.topic}</TD>
-      <TD>{hook.tool}</TD>
+      <TD>
+        <RecordTarget record={hook} session={session} />
+      </TD>
       <TD>
         <code style={{ fontSize: 'var(--tai-text-sm)' }}>{hook.runs_as ?? hook.owner}</code>
       </TD>

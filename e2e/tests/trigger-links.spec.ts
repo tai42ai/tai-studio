@@ -57,7 +57,14 @@ async function createLink(
     await dialog.getByRole('checkbox', { name: 'Also require an api key' }).click();
   }
   await dialog.getByRole('radio', { name: expiry }).click();
-  if (params !== undefined) await dialog.getByLabel('Tool params (JSON)').fill(params);
+  if (params !== undefined) {
+    const paramsField = dialog.getByLabel('Tool params (JSON)');
+    // The params reach a hook's tool target alone, and the field's line says so.
+    await expect(paramsField).toHaveAccessibleDescription(
+      'Merged into the arguments of each tool this link fires. A hook that targets an agent or a session takes none of them.',
+    );
+    await paramsField.fill(params);
+  }
   await dialog.getByRole('button', { name: 'Create link' }).click();
   // The QR step confirms the mint succeeded before we close it.
   await expect(dialog.getByTestId('trigger-link-qr')).toBeVisible();

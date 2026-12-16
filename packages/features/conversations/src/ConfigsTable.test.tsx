@@ -189,7 +189,7 @@ describe('ConfigsTable — CRUD', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    await pickOption(user, 'Agent', 'assistant');
+    await pickOption(user, 'Agent', 'assistant v1');
     // The card button and the dialog's submit share a label; scope to the dialog.
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Create config' }));
@@ -241,7 +241,7 @@ describe('ConfigsTable — CRUD', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    await pickOption(user, 'Agent', 'assistant');
+    await pickOption(user, 'Agent', 'assistant v1');
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Create config' }));
     expect(await dialog.findByText(refusal)).toBeInTheDocument();
