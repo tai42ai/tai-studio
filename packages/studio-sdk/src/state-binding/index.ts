@@ -48,9 +48,10 @@ export type {
   PresetVersionsQueryLike,
   StateAttachmentsQueryLike,
   StateBindingEditorData,
+  StateBindingRefreshReads,
   ToolSchemaQueryLike,
 } from './editor-data';
-export { stateBindingEditorData } from './editor-data';
+export { stateBindingEditorData, stateBindingRefreshReads } from './editor-data';
 export type { InjectionListProps } from './InputInjectionRow';
 export { INJECTION_PARAMS_LABEL, InjectionList } from './InputInjectionRow';
 export type { BindingOpeningRead } from './opening-read';

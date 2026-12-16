@@ -15,6 +15,7 @@ import {
   type StateBindingEditorData,
   stateBindingEditorData,
   stateBindingReads,
+  stateBindingRefreshReads,
   type SubjectTargetsRead,
   type TemplatedTextCatalog,
   toolDescriptionsByName,
@@ -67,17 +68,7 @@ function useStateBinding(tool: string, stateBinding: StateBinding | null): State
   });
   const presets = useQuery(inherited.presets);
   const presetVersions = useQuery(inherited.presetVersions(presets.data));
-  useRegisterRefreshableReads([
-    states,
-    stateTemplates,
-    storage,
-    templateNames,
-    toolSchema,
-    ...stateAttachments,
-    presets,
-    presetVersions,
-  ]);
-  return stateBindingEditorData({
+  const results = {
     tool,
     states,
     stateTemplates,
@@ -87,7 +78,9 @@ function useStateBinding(tool: string, stateBinding: StateBinding | null): State
     templateNames,
     toolSchema,
     inherited: { presets, presetVersions },
-  });
+  };
+  useRegisterRefreshableReads(stateBindingRefreshReads(results));
+  return stateBindingEditorData(results);
 }
 
 /** The conversation targets a subject may point at; fetched only while the group is open. */

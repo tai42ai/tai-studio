@@ -3632,6 +3632,30 @@ export interface StateBindingReads extends TemplatedTextReads {
 // @public
 export function stateBindingReads(api: ApiClient, tool: string): StateBindingReads;
 
+// @public
+export interface StateBindingRefreshReads {
+    // (undocumented)
+    readonly inherited?: {
+        readonly presets: RefreshableRead;
+        readonly presetVersions: RefreshableRead;
+    };
+    // (undocumented)
+    readonly stateAttachments: readonly RefreshableRead[];
+    // (undocumented)
+    readonly states: RefreshableRead;
+    // (undocumented)
+    readonly stateTemplates: RefreshableRead;
+    // (undocumented)
+    readonly storage: RefreshableRead;
+    // (undocumented)
+    readonly templateNames: RefreshableRead;
+    // (undocumented)
+    readonly toolSchema: RefreshableRead;
+}
+
+// @public
+export function stateBindingRefreshReads(reads: StateBindingRefreshReads): RefreshableRead[];
+
 // @public (undocumented)
 export function StateBindingSection(input: StateBindingSectionProps): ReactNode;
 

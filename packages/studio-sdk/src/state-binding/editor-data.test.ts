@@ -2,7 +2,7 @@ import type { StateBinding, StateListItem, StateTemplateListItem } from '@tai42/
 import { describe, expect, it } from 'vitest';
 
 import { statesCatalogFromList, templatesCatalogFromList } from './build-catalog';
-import { stateBindingEditorData } from './editor-data';
+import { stateBindingEditorData, stateBindingRefreshReads } from './editor-data';
 import { templatedTextCatalog } from './templated-text-catalog';
 
 const states = [{ name: 'counters' }, { name: 'notes' }] as unknown as StateListItem[];
@@ -195,5 +195,36 @@ describe('stateBindingEditorData', () => {
     expect(catalog).toMatchObject(expected);
     expect(typeof onRetry).toBe('function');
     expect(typeof catalog.onRetry).toBe('function');
+  });
+});
+
+describe('stateBindingRefreshReads', () => {
+  const read = () => ({ isRefetchError: false, error: null, refetch: () => Promise.resolve() });
+  const reads = {
+    states: read(),
+    stateTemplates: read(),
+    stateAttachments: [read(), read()],
+    storage: read(),
+    templateNames: read(),
+    toolSchema: read(),
+  };
+
+  it('lists every read behind the editor, each attachments read among them', () => {
+    expect(stateBindingRefreshReads(reads)).toEqual([
+      reads.states,
+      reads.stateTemplates,
+      reads.storage,
+      reads.templateNames,
+      reads.toolSchema,
+      ...reads.stateAttachments,
+    ]);
+  });
+
+  it("adds a preset target's inherited-binding reads where the door makes them", () => {
+    const inherited = { presets: read(), presetVersions: read() };
+    expect(stateBindingRefreshReads({ ...reads, inherited }).slice(-2)).toEqual([
+      inherited.presets,
+      inherited.presetVersions,
+    ]);
   });
 });

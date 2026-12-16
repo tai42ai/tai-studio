@@ -12,6 +12,7 @@ import {
   inheritedBindingReads,
   stateBindingEditorData,
   stateBindingReads,
+  stateBindingRefreshReads,
   useApi,
 } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -38,28 +39,20 @@ export function useConfigBinding(
   });
   const presets = useQuery(inherited.presets);
   const presetVersions = useQuery(inherited.presetVersions(presets.data));
+  const results = {
+    tool,
+    states,
+    stateTemplates,
+    boundStates,
+    stateAttachments,
+    storage,
+    templateNames,
+    toolSchema,
+    inherited: { presets, presetVersions },
+  };
   return {
-    ...stateBindingEditorData({
-      tool,
-      states,
-      stateTemplates,
-      boundStates,
-      stateAttachments,
-      storage,
-      templateNames,
-      toolSchema,
-      inherited: { presets, presetVersions },
-    }),
+    ...stateBindingEditorData(results),
     /** The reads behind the sources, for the dialog's line of a failed re-read. */
-    reads: [
-      states,
-      stateTemplates,
-      storage,
-      templateNames,
-      toolSchema,
-      ...stateAttachments,
-      presets,
-      presetVersions,
-    ],
+    reads: stateBindingRefreshReads(results),
   };
 }

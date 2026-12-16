@@ -6,6 +6,7 @@
  */
 import type { StateBinding, StateListItem, StateTemplateListItem } from '@tai42/api-client';
 
+import type { RefreshableRead } from '../components/failed-refresh-notice';
 import { errorMessage } from '../errors';
 import type { JsonSchema } from '../schema-form/types';
 import {
@@ -136,4 +137,32 @@ export function stateBindingEditorData(args: {
     loading: states.isPending || stateTemplates.isPending,
     catalogReads: [states, stateTemplates],
   };
+}
+
+/** The results of a door's binding reads, as its line of a failed re-read takes them. */
+export interface StateBindingRefreshReads {
+  readonly states: RefreshableRead;
+  readonly stateTemplates: RefreshableRead;
+  readonly stateAttachments: readonly RefreshableRead[];
+  readonly storage: RefreshableRead;
+  readonly templateNames: RefreshableRead;
+  readonly toolSchema: RefreshableRead;
+  readonly inherited?: {
+    readonly presets: RefreshableRead;
+    readonly presetVersions: RefreshableRead;
+  };
+}
+
+/** Every read behind the binding editor, for the door's line of a failed re-read. */
+export function stateBindingRefreshReads(reads: StateBindingRefreshReads): RefreshableRead[] {
+  const { inherited } = reads;
+  return [
+    reads.states,
+    reads.stateTemplates,
+    reads.storage,
+    reads.templateNames,
+    reads.toolSchema,
+    ...reads.stateAttachments,
+    ...(inherited === undefined ? [] : [inherited.presets, inherited.presetVersions]),
+  ];
 }
