@@ -90,7 +90,11 @@ describe('PersonAdminActions', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Limits saved');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(3000);
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Limits saved');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
     });
     expect(screen.queryByText('Limits saved')).toBeNull();
   });
