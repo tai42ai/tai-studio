@@ -1,20 +1,23 @@
-/** The state-template catalog: every platform template, with an upload door and a
- * guarded delete (refused while any state still attaches the template). */
+/** The state-template catalog: every platform template, with an upload door (a template's
+ * `.json` document and its optional `.jq` file) and a guarded delete (refused while any state
+ * still attaches the template). */
 import type { StateTemplateListItem } from '@tai42/api-client';
 import {
+  Button,
   ConfirmDialog,
   EmptyState,
   errorMessage,
   ErrorState,
   Skeleton,
+  Spinner,
   useApi,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { stateTemplatesKey } from './keys';
-import { ReplaceConfirmDialog } from './ReplaceConfirmDialog';
 import { TemplateCatalogTable } from './TemplateCatalogTable';
+import { TemplateReplaceDialog } from './TemplateReplaceDialog';
 import { useTemplateUpload } from './useTemplateUpload';
 
 export interface TemplateCatalogProps {
@@ -29,6 +32,8 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
   const upload = useTemplateUpload();
   const { pendingReplace } = upload;
   const [deleteName, setDeleteName] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const hintId = useId();
 
   const deleteMutation = useMutation({
     mutationFn: (name: string) => api.deleteStateTemplate(name),
@@ -49,16 +54,33 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
         }}
       >
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>State templates</h3>
-        <label className="tai-btn" style={{ cursor: 'pointer' }}>
+        <Button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={upload.uploading}
+          aria-describedby={hintId}
+        >
+          {upload.uploading ? <Spinner label="Uploading" /> : null}
           Upload template
-          <input
-            type="file"
-            accept=".json"
-            style={{ display: 'none' }}
-            onChange={(event) => void upload.onFile(event)}
-          />
-        </label>
+        </Button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,.jq"
+          multiple
+          style={{ display: 'none' }}
+          aria-hidden="true"
+          tabIndex={-1}
+          data-testid="template-upload-input"
+          onChange={(event) => void upload.onFile(event)}
+        />
       </div>
+      <p
+        id={hintId}
+        style={{ margin: 0, fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}
+      >
+        Upload takes a .json template document; select its .jq file with it to upload both.
+      </p>
       {upload.uploadError !== null ? (
         <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
           {upload.uploadError}
@@ -92,26 +114,18 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
             if (!deleteMutation.isPending) setDeleteName(null);
           }}
         >
-          Deleting removes the document. This can not be undone.
+          Deleting removes the document and its jq file, if it has one. This can not be undone.
         </ConfirmDialog>
       ) : null}
 
       {pendingReplace !== null ? (
-        <ReplaceConfirmDialog
-          title={`Replace template '${pendingReplace.name}'?`}
-          confirmLabel="Replace template"
-          errorScope="replace template"
+        <TemplateReplaceDialog
+          pending={pendingReplace}
           onClose={() => {
             upload.setPendingReplace(null);
           }}
-          onReplace={async () => {
-            await upload.putTemplate(pendingReplace.name, pendingReplace.body, true);
-            upload.setPendingReplace(null);
-          }}
-        >
-          A template with this name exists. Replacing it rewrites the document; attached states keep
-          their values and are re-validated.
-        </ReplaceConfirmDialog>
+          onReplace={(jq) => upload.replaceTemplate(pendingReplace, jq)}
+        />
       ) : null}
     </section>
   );

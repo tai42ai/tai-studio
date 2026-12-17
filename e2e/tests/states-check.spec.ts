@@ -53,10 +53,10 @@ const TEMPLATE_DOC = {
   regimes: [],
 };
 
-/** The catalog's file input (the `Upload template` label wraps it). Scoped past the master
- * list's own hidden upload input, which is also on the page in split mode. */
+/** The catalog's hidden file input behind its `Upload template` button, told apart from the
+ * master list's own hidden upload input, which is also on the page in split mode. */
 function catalogUploadInput(page: Page) {
-  return page.locator('label:has-text("Upload template") input[type="file"]');
+  return page.getByTestId('template-upload-input');
 }
 
 /** The template document as a Playwright upload payload. */
