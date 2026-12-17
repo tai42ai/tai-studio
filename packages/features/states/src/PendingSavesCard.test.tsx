@@ -1,6 +1,7 @@
 /**
- * The pending-saves card: every state (loading, error, empty, rows), the default tab, the row
- * cells, Retry's success and failure lines, the Discard confirmation, and Load more.
+ * The pending-saves card: every state (loading, error, empty, rows), the default tab, the tabs and
+ * their server filters, the row cells, Retry's success and failure lines, the Discard confirmation
+ * for a failed and a held save, and Load more.
  */
 import { ApiError, type PendingSave } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -26,6 +27,7 @@ function save(over: Partial<PendingSave> = {}): PendingSave {
     attempts: 2,
     last_error: `ValueValidationError: ${'x'.repeat(100)}`,
     failed_phase: 'records',
+    landed_status: null,
     created_at: new Date(Date.now() - 180_000).toISOString(),
     failed_at: new Date().toISOString(),
     ...over,
@@ -38,9 +40,22 @@ function page(items: PendingSave[], over: Record<string, unknown> = {}) {
     next_cursor: null,
     outstanding: items.length,
     failed: items.filter((i) => i.status === 'failed').length,
+    awaiting_outcome: items.filter((i) => i.status === 'awaiting_outcome').length,
+    parked: items.filter((i) => i.status === 'parked').length,
     ...over,
   };
 }
+
+/** A list door answering each status filter with its own rows, every page carrying `totals`. */
+function byStatus(rows: Partial<Record<string, PendingSave[]>>, totals: Record<string, number>) {
+  return vi
+    .fn()
+    .mockImplementation(({ status }: { status: string }) =>
+      Promise.resolve(page(rows[status] ?? [], totals)),
+    );
+}
+
+const HELD_TOTALS = { outstanding: 3, failed: 0, awaiting_outcome: 2, parked: 1 };
 
 function client(over: Partial<StubApiClient> = {}): StubApiClient {
   return {
@@ -91,10 +106,24 @@ describe('PendingSavesCard', () => {
       );
     renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
     expect(await screen.findByText('Pending')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Failed' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Failed (0)' }));
+    expect(await screen.findByText('No failed saves.')).toBeInTheDocument();
+  });
+
+  it('says what an empty Awaiting reply or Parked tab holds', async () => {
+    const pending = save({ id: '1', status: 'pending', last_error: null, attempts: 0 });
+    const list = byStatus(
+      { outstanding: [pending] },
+      { outstanding: 1, failed: 0, awaiting_outcome: 0, parked: 0 },
+    );
+    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    expect(await screen.findByText('Pending')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Awaiting reply (0)' }));
     expect(
-      await screen.findByText('No failed saves. Every outstanding save is still being applied.'),
+      await screen.findByText("No saves are waiting for a reply's outcome."),
     ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Parked (0)' }));
+    expect(await screen.findByText('No saves are held by a parked turn.')).toBeInTheDocument();
   });
 
   // The totals and the rows are two reads: a save applied or discarded between them leaves the
@@ -110,7 +139,7 @@ describe('PendingSavesCard', () => {
       );
     renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
     expect(await screen.findByText('17')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'All outstanding' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'All outstanding (1)' }));
     expect(
       await screen.findByText('No pending saves. Every state write has been applied.'),
     ).toBeInTheDocument();
@@ -121,9 +150,9 @@ describe('PendingSavesCard', () => {
     const list = vi.fn().mockResolvedValue(page([save()], { outstanding: 3, failed: 1 }));
     renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
     expect(await screen.findByTestId('pending-saves-summary')).toHaveTextContent(
-      '3 outstanding · 1 failed',
+      '3 outstanding · 1 failed · 0 awaiting reply · 0 parked',
     );
-    expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByRole('tab', { name: 'Failed (1)' })).toHaveAttribute('data-state', 'active');
     expect(list).toHaveBeenCalledWith(
       { status: 'failed', limit: 50, cursor: undefined },
       expect.anything(),
@@ -146,28 +175,111 @@ describe('PendingSavesCard', () => {
       save({ id: '1', status: 'pending', run_id: null, calls: [], last_error: null, attempts: 0 }),
       save({ id: '2', status: 'calls' }),
       save({ id: '3', status: 'running' }),
+      save({ id: '4', status: 'awaiting_outcome', last_error: null, attempts: 0 }),
+      save({ id: '5', status: 'parked', last_error: null, attempts: 0 }),
     ];
     const list = vi
       .fn()
       .mockImplementation(({ status }: { status: string }) =>
         Promise.resolve(
           status === 'failed'
-            ? page([], { outstanding: 3, failed: 0 })
+            ? page([], { outstanding: 5, failed: 0, awaiting_outcome: 1, parked: 1 })
             : page(outstanding, { failed: 0 }),
         ),
       );
     renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
     expect(await screen.findByText('Calls queued')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'All outstanding' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'All outstanding (5)' })).toHaveAttribute(
       'data-state',
       'active',
     );
     expect(screen.getByText('Pending')).toBeInTheDocument();
     expect(screen.getByText('Calling')).toBeInTheDocument();
+    expect(screen.getByText('Awaiting reply')).toBeInTheDocument();
+    expect(screen.getByText('Parked')).toBeInTheDocument();
     const pendingRow = screen.getByText('1').closest('tr');
     if (pendingRow === null) throw new Error('no row');
     expect(within(pendingRow).getAllByText('—')).toHaveLength(3); // calls, run, last error
     expect(within(pendingRow).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('labels each tab with its total and lists the totals in the summary', async () => {
+    const list = vi
+      .fn()
+      .mockResolvedValue(
+        page([save()], { outstanding: 6, failed: 1, awaiting_outcome: 2, parked: 1 }),
+      );
+    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    expect(await screen.findByTestId('pending-saves-summary')).toHaveTextContent(
+      '6 outstanding · 1 failed · 2 awaiting reply · 1 parked',
+    );
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Failed (1)',
+      'Awaiting reply (2)',
+      'Parked (1)',
+      'All outstanding (6)',
+    ]);
+  });
+
+  it('reads each held tab through its own server filter', async () => {
+    const user = userEvent.setup({ delay: null });
+    const awaiting = save({ id: '8', status: 'awaiting_outcome', last_error: null, attempts: 0 });
+    const parked = save({ id: '9', status: 'parked', last_error: null, attempts: 0 });
+    const list = byStatus(
+      { awaiting_outcome: [awaiting], parked: [parked], outstanding: [awaiting, parked] },
+      HELD_TOTALS,
+    );
+    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    await user.click(await screen.findByRole('tab', { name: 'Awaiting reply (2)' }));
+    expect(await screen.findByText('8')).toBeInTheDocument();
+    expect(screen.queryByText('9')).toBeNull();
+    expect(list).toHaveBeenCalledWith(
+      { status: 'awaiting_outcome', limit: 50, cursor: undefined },
+      expect.anything(),
+    );
+    await user.click(screen.getByRole('tab', { name: 'Parked (1)' }));
+    expect(await screen.findByText('9')).toBeInTheDocument();
+    expect(screen.queryByText('8')).toBeNull();
+    expect(list).toHaveBeenCalledWith(
+      { status: 'parked', limit: 50, cursor: undefined },
+      expect.anything(),
+    );
+  });
+
+  it('offers Discard and no Retry on a held save', async () => {
+    const awaiting = save({ id: '8', status: 'awaiting_outcome', last_error: null, attempts: 0 });
+    const parked = save({ id: '9', status: 'parked', last_error: null, attempts: 0 });
+    const running = save({ id: '3', status: 'running', last_error: null });
+    const list = byStatus({ outstanding: [awaiting, parked, running] }, HELD_TOTALS);
+    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    for (const id of ['8', '9']) {
+      const row = (await screen.findByText(id)).closest('tr');
+      if (row === null) throw new Error('no row');
+      expect(within(row).getByRole('button', { name: 'Discard' })).toBeInTheDocument();
+      expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull();
+    }
+    const runningRow = screen.getByText('3').closest('tr');
+    if (runningRow === null) throw new Error('no row');
+    expect(within(runningRow).queryByRole('button')).toBeNull();
+  });
+
+  it('says a discarded held save will not apply when its reply arrives', async () => {
+    const user = userEvent.setup({ delay: null });
+    const awaiting = save({ id: '8', status: 'awaiting_outcome', last_error: null, attempts: 0 });
+    const api = client({
+      listPendingSaves: byStatus({ outstanding: [awaiting] }, HELD_TOTALS),
+      discardPendingSave: vi.fn().mockResolvedValue({ discarded: '8' }),
+    });
+    renderWithProviders(<PendingSavesCard />, { client: api });
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Discard pending save 8?' });
+    expect(dialog).toHaveTextContent(
+      'Its record writes and deferred calls are dropped and will not apply when the reply arrives or the turn resumes.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Discard save' }));
+    await waitFor(() => {
+      expect(api.discardPendingSave).toHaveBeenCalledWith('8');
+    });
   });
 
   it('retries a failed save and reports it applied', async () => {

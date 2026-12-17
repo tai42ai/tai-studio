@@ -8,9 +8,10 @@
  * plain multiline textarea, so this package keeps NO edge to the jq subgraph.
  *
  * The attached templates' template jq are offered as an autocomplete source: an
- * `Insert` control per jq name appends the call `tjq_<name>({…})` to the
- * expression — the attachment-qualified `tjq_<attachment>__<name>` form when a name is
- * ambiguous across attachments.
+ * `Insert` control per jq name appends the call `tjq_<callName>({…})` to the
+ * expression, under the name the suggestion carries — by default `tjq_<name>`, or the
+ * attachment-qualified `tjq_<attachment>__<name>` when a name is ambiguous across
+ * attachments.
  */
 import { type ReactNode, useContext } from 'react';
 
@@ -27,6 +28,8 @@ export interface TemplateJqSuggestion {
   readonly ref: string;
   readonly purpose: 'input' | 'update';
   readonly description?: string;
+  /** The call name the host's naming gives this jq; absent ⇒ the platform naming of `ref`. */
+  readonly callName?: string;
 }
 
 export interface BindingJqFieldProps {
@@ -36,7 +39,7 @@ export interface BindingJqFieldProps {
   readonly description?: ReactNode;
   readonly error?: string;
   readonly placeholder?: string;
-  /** Template jq offered as `tjq_<name>({…})` inserts under the field. */
+  /** Template jq offered as `tjq_<callName>({…})` inserts under the field. */
   readonly suggestions?: readonly TemplateJqSuggestion[];
   /**
    * Render the field's own visible label visually hidden while keeping it as the
@@ -47,9 +50,12 @@ export interface BindingJqFieldProps {
   readonly hideLabel?: boolean;
 }
 
-/** Append a `tjq_<name>({…})` template call to the current expression (space-separated when non-empty). */
-export function appendTjq(current: string, ref: string): string {
-  const call = generateTemplateCall(ref, []);
+/**
+ * Append a `tjq_<callName>({…})` template call to the current expression (space-separated
+ * when non-empty); `callName` defaults to the platform naming of `ref`.
+ */
+export function appendTjq(current: string, ref: string, callName?: string): string {
+  const call = generateTemplateCall(ref, [], callName);
   const trimmed = current.trim();
   return trimmed === '' ? call : `${trimmed} ${call}`;
 }
@@ -132,11 +138,11 @@ export function BindingJqField({
                   : suggestion.purpose
               }
               onClick={() => {
-                onChange(appendTjq(value, suggestion.ref));
+                onChange(appendTjq(value, suggestion.ref, suggestion.callName));
               }}
             >
               <PlusIcon />
-              {generateTemplateCall(suggestion.ref, [])}
+              {generateTemplateCall(suggestion.ref, [], suggestion.callName)}
             </Button>
           ))}
         </div>

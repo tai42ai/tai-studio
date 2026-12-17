@@ -17,7 +17,7 @@ export interface BindingTemplatedJqFieldProps {
   readonly onChange: (value: TemplatedText | null) => void;
   readonly description?: string;
   readonly error?: string;
-  /** The subject/adapter slots require a source; the rest are optional (`null` clears). */
+  /** The adapter slot requires a source; the rest are optional (`null` clears). */
   readonly required?: boolean;
   readonly placeholder?: string;
   readonly suggestions?: readonly TemplateJqSuggestion[];

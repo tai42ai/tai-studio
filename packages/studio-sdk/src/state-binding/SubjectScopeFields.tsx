@@ -1,8 +1,9 @@
 /**
- * The subject + scope of one attached state: the SUBJECT (required) yields either a
- * bare record-key string or a full subject object; the optional SCOPE is a boolean
- * jq predicate — when it is false the state is skipped for the run. Each is an
- * authored templated-text value (inline jq or a stored template that renders to it).
+ * The subject + scope of one attached state: the optional SUBJECT yields either a bare
+ * record-key string or a full subject object (omitted, the run's context supplies the
+ * record of the state's subject kind); the optional SCOPE is a boolean jq predicate — when
+ * it is false the state is skipped for the run. Each is an authored templated-text value
+ * (inline jq or a stored template that renders to it); `null` omits it.
  */
 import type { TemplatedText } from '@tai42/api-client';
 import type { ReactNode } from 'react';
@@ -12,11 +13,10 @@ import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import type { TemplatedTextCatalog } from './types';
 
 export interface SubjectScopeFieldsProps {
-  readonly subjectExpr: TemplatedText;
+  readonly subjectExpr: TemplatedText | null;
   readonly scopeExpr: TemplatedText | null;
-  readonly onSubjectChange: (value: TemplatedText) => void;
+  readonly onSubjectChange: (value: TemplatedText | null) => void;
   readonly onScopeChange: (value: TemplatedText | null) => void;
-  readonly subjectError?: string;
   readonly suggestions?: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
 }
@@ -26,7 +26,6 @@ export function SubjectScopeFields({
   scopeExpr,
   onSubjectChange,
   onScopeChange,
-  subjectError,
   suggestions,
   templates,
 }: SubjectScopeFieldsProps): ReactNode {
@@ -34,16 +33,12 @@ export function SubjectScopeFields({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
       <BindingTemplatedJqField
         label="Subject"
-        required
-        description="The record key this binding reads and updates: a key string, or a full subject object."
+        description="Optional. The record key this binding reads and updates: a key string, or a full subject object. Left empty, the run's context supplies the record, such as a conversation turn's own conversation."
         value={subjectExpr}
-        error={subjectError}
         suggestions={suggestions}
         templates={templates}
         placeholder=".subject_id"
-        onChange={(next) => {
-          onSubjectChange(next ?? { content: '' });
-        }}
+        onChange={onSubjectChange}
       />
       <BindingTemplatedJqField
         label="Scope"

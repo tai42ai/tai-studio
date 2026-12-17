@@ -17,7 +17,7 @@ import { expect, type Page, request as apiRequest } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
+import { API_KEY, gone, seedCredential } from './helpers';
 
 needs('kind:states', 'mutable');
 
@@ -53,10 +53,10 @@ const TEMPLATE_DOC = {
   regimes: [],
 };
 
-/** The catalog's file input (the `Upload template` label wraps it). Scoped past the master
- * list's own hidden upload input, which is also on the page in split mode. */
+/** The catalog's hidden file input behind its `Upload template` button, told apart from the
+ * master list's own hidden upload input, which is also on the page in split mode. */
 function catalogUploadInput(page: Page) {
-  return page.locator('label:has-text("Upload template") input[type="file"]');
+  return page.getByTestId('template-upload-input');
 }
 
 /** The template document as a Playwright upload payload. */
@@ -78,9 +78,15 @@ test.describe.serial('the check-records card, end to end', () => {
       extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
     });
     try {
-      await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`).catch(() => undefined);
-      await api.delete(`/api/states/${STATE}`).catch(() => undefined);
-      await api.delete(`/api/state-templates/${TEMPLATE}`).catch(() => undefined);
+      await gone(
+        await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+        'detach the template',
+      );
+      await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
+      await gone(
+        await api.delete(`/api/state-templates/${TEMPLATE}`),
+        'remove the template document',
+      );
     } finally {
       await api.dispose();
     }

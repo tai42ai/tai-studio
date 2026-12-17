@@ -22,6 +22,7 @@ import {
   Dialog,
   errorMessage,
   ErrorState,
+  invalidateBoundStateAttachments,
   Spinner,
   StateBindingSection,
   SubjectSection,
@@ -69,15 +70,16 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
 
   const { toolsQuery, excludeToolNames, badgesByTool, toolDescriptions, displayNames } =
     useScheduleTools();
-  const { bindingProps, templatedTextTemplates } = useScheduleBinding(tool);
+  const { bindingProps, templatedTextTemplates } = useScheduleBinding(tool, stateBinding);
   const binding = useExecutionKeyBinding();
   const keysQuery = useScheduleExecutionKeys(binding.mode === 'checked');
   const subject = useScheduleSubject();
 
   const add = useMutation({
     mutationFn: (body: ScheduleBody) => api.addSchedule(body),
-    onSuccess: () => {
+    onSuccess: (_added, body) => {
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
+      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       onClose();
     },
   });
@@ -191,7 +193,13 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
           templatedTextTemplates={templatedTextTemplates}
         />
 
-        <StateBindingSection value={stateBinding} onChange={setStateBinding} {...bindingProps} />
+        <StateBindingSection
+          inputInjections
+          outcomeOnlyOnTurn
+          value={stateBinding}
+          onChange={setStateBinding}
+          {...bindingProps}
+        />
 
         {add.isError ? <ErrorState message={errorMessage(add.error)} /> : null}
 

@@ -2,25 +2,19 @@
  * The route form's binding fields, in order: the route name, the target (its kind and
  * the agent or tool it runs), the door (a channel and the address on it, or a callback
  * URL) and the execution key. Each name is picked from the deployment's own list through
- * the SDK pickers, which draw the read's loading, empty, refused and failed states and
- * flag a stored value the list does not hold. The rest of the route is the dialog's
- * schema-driven settings form.
+ * the SDK pickers (the target's through the shared `TargetFields`), which draw the read's
+ * loading, empty, refused and failed states and flag a stored value the list does not
+ * hold. The rest of the route is the dialog's schema-driven settings form.
  */
 import {
-  AgentPicker,
-  AppLink,
   channelIdentityHint,
   ChannelPicker,
-  errorMessage,
   ExecutionKeyPicker,
   Field,
   isForbiddenError,
   type SchemaFormErrors,
   Select,
   TextInput,
-  TOOL_SEARCH_NAMES_ONLY_NOTE,
-  ToolPicker,
-  toolSearchShown,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -29,6 +23,7 @@ import {
   ROUTE_NAME_DESCRIPTION,
   type RouteFormValue,
 } from './route-schema';
+import { TargetFields } from './TargetFields';
 import type { RoutePickers } from './use-route-pickers';
 
 export interface RouteBindingFieldsProps {
@@ -53,20 +48,6 @@ const EXECUTION_KEY_DESCRIPTION =
   "The api key each turn runs AS. Every tool call the turn makes is authorized against that key's live grants — prefer a least-privilege service key over a human's broad one.";
 
 const IDENTITY_FALLBACK = 'The address on this channel that clients message.';
-
-const TOOL_UNLISTED_LABEL = 'not registered';
-
-/**
- * The tool field's description: a failed read of the tools' declarations, and, while
- * the picker draws its search, that the search matches tool names only.
- */
-function toolFieldDescription(pickers: RoutePickers, name: string): string | undefined {
-  if (!pickers.toolTags.isError) return undefined;
-  const failure = `Could not load tool descriptions: ${errorMessage(pickers.toolTags.error)}.`;
-  return toolSearchShown({ query: pickers.tools, value: name, unlistedLabel: TOOL_UNLISTED_LABEL })
-    ? `${failure} ${TOOL_SEARCH_NAMES_ONLY_NOTE}`
-    : failure;
-}
 
 /** The "Our identity" description: the picked channel's declared hint, or why there is none. */
 export function ourIdentityDescription(
@@ -107,67 +88,6 @@ function RouteNameField({
           onChange({ ...value, route_name: event.target.value });
         }}
       />
-    </Field>
-  );
-}
-
-function TargetFields({
-  value,
-  onChange,
-  errors,
-  pickers,
-}: Omit<RouteBindingFieldsProps, 'fixedRouteName'>): ReactNode {
-  const target = value.target ?? {};
-  const kind = target.target_kind;
-  const name = target.target_name ?? '';
-  const nameError = errors?.['target.target_name'];
-  const setName = (next: string): void => {
-    onChange({ ...value, target: { ...target, target_name: next } });
-  };
-  return (
-    <Field group label="Target" description={TARGET_DESCRIPTION[kind ?? 'none']}>
-      <Field label="Target kind" error={errors?.target}>
-        <Select
-          value={kind ?? ''}
-          placeholder="Select a target kind"
-          options={[
-            { value: 'agent', label: 'Agent' },
-            { value: 'tool', label: 'Tool' },
-          ]}
-          onValueChange={(next) => {
-            if (next !== 'agent' && next !== 'tool') return;
-            const { target_name: _cleared, ...rest } = target;
-            onChange({ ...value, target: { ...rest, target_kind: next } });
-          }}
-        />
-      </Field>
-      {kind === 'agent' ? (
-        <AgentPicker
-          query={pickers.agents}
-          value={name}
-          onValueChange={setName}
-          error={nameError}
-        />
-      ) : null}
-      {kind === 'tool' ? (
-        <ToolPicker
-          query={pickers.tools}
-          value={name}
-          onChange={setName}
-          label="Tool"
-          unlistedLabel={TOOL_UNLISTED_LABEL}
-          displayNames={pickers.toolDisplayNames}
-          toolDescriptions={pickers.toolDescriptions}
-          description={toolFieldDescription(pickers, name)}
-          error={nameError}
-          emptyNote="No tools are registered on this deployment."
-          emptyAction={
-            <AppLink to="marketplace" className="tai-link">
-              Browse plugins
-            </AppLink>
-          }
-        />
-      ) : null}
     </Field>
   );
 }
@@ -250,7 +170,16 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
         errors={errors}
         fixedRouteName={props.fixedRouteName}
       />
-      <TargetFields value={value} onChange={onChange} errors={errors} pickers={pickers} />
+      <TargetFields
+        value={value.target ?? {}}
+        onChange={(next) => {
+          onChange({ ...value, target: next });
+        }}
+        description={TARGET_DESCRIPTION[value.target?.target_kind ?? 'none']}
+        kindError={errors?.target}
+        nameError={errors?.['target.target_name']}
+        pickers={pickers}
+      />
       <DoorFields value={value} onChange={onChange} errors={errors} pickers={pickers} />
       <ExecutionKeyPicker
         query={pickers.keys}

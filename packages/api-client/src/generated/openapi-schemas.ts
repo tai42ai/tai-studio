@@ -97,7 +97,10 @@ export type FormData = z.infer<typeof formData>;
 export const displayBlock = z.object({ "alt": z.string().nullable().default(null), "kind": z.enum(["heading","body","image"]), "slot": z.string().nullable().default(null), "src": z.string().nullable().default(null), "text": z.string().nullable().default(null) }).strict();
 export type DisplayBlock = z.infer<typeof displayBlock>;
 
-export const formPage = z.object({ "button_label": z.string().nullable().default(null), "display": z.array(displayBlock).default([]), "fields": z.array(z.string()), "kind": z.enum(["input","review"]).default("input"), "title": z.string() }).strict();
+export const fieldElement = z.object({ "kind": z.literal("field"), "name": z.string() }).strict();
+export type FieldElement = z.infer<typeof fieldElement>;
+
+export const formPage = z.object({ "button_label": z.string().nullable().default(null), "elements": z.array(z.discriminatedUnion("kind", [fieldElement, displayBlock])), "kind": z.enum(["input","review"]).default("input"), "title": z.string() }).strict();
 export type FormPage = z.infer<typeof formPage>;
 
 export const linkOption = z.object({ "kind": z.literal("link").default("link"), "label": z.string(), "url": z.string() }).strict();
@@ -349,10 +352,13 @@ export type ConversationMessage = z.infer<typeof conversationMessage>;
 export const deliveryStatus = z.enum(["accepted","pending_delivery","provisional","delivered","failed","shed","silent","merged","superseded","sending","outcome_unknown"]);
 export type DeliveryStatus = z.infer<typeof deliveryStatus>;
 
+export const memoryAppended = z.object({ "lines": z.record(z.string(), z.array(z.enum(["user","assistant"]))), "target_kind": z.enum(["agent","tool"]), "target_name": z.string() });
+export type MemoryAppended = z.infer<typeof memoryAppended>;
+
 export const sentMessage = z.object({ "chars": z.number().int().gte(0), "part": z.number().int().gte(0), "provider_message_ids": z.array(z.string()) });
 export type SentMessage = z.infer<typeof sentMessage>;
 
-export const conversationRecordView = z.object({ "answer": z.string().nullable().default(null), "answer_parts": z.array(answerPart).nullable().default(null), "answer_status": z.enum(["answered","error","silent","merged","superseded"]).nullable().default(null), "ask": askSendView.nullable().default(null), "ask_reply": askReplyView.nullable().default(null), "attempts": z.number().int().nullable().default(null), "callback_url": z.string().nullable().default(null), "caller_principal": z.string().nullable().default(null), "channel": z.string().nullable().default(null), "client_address": z.string().min(1).max(256), "created_at": z.number(), "delivery_status": deliveryStatus.default("pending_delivery"), "door": z.enum(["api","channel"]), "error": z.string().nullable().default(null), "inbound_attachments": z.array(mediaItem).nullable().default(null), "inbound_event": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form_tag": z.string().nullable().default(null), "inbound_kind": z.enum(["message","event"]).default("message"), "inbound_locale": z.string().nullable().default(null), "inbound_location": locationElement.nullable().default(null), "inbound_message_id": z.string().nullable().default(null), "inbound_reply_to": replyTo.nullable().default(null), "inbound_text": z.string(), "message_id": z.string().min(1), "operator_send": z.boolean().default(false), "origin": z.enum(["client","operator","send"]), "our_identity": z.string().nullable().default(null), "pending_receipt": deliveryStatus.nullable().default(null), "provider_message_id": z.string().min(1).nullable().default(null), "route_missing": z.boolean().default(false), "route_name": z.string().min(1), "sends": z.array(sentMessage).default([]), "sent_by": z.enum(["notify","ask","notice","channel"]).nullable().default(null), "submitted_by": z.string().nullable().default(null), "successor_id": z.string().nullable().default(null), "thread_id": z.string().min(1), "turn_message_id": z.string().nullable().default(null), "updated_at": z.number() });
+export const conversationRecordView = z.object({ "answer": z.string().nullable().default(null), "answer_parts": z.array(answerPart).nullable().default(null), "answer_status": z.enum(["answered","error","silent","merged","superseded"]).nullable().default(null), "ask": askSendView.nullable().default(null), "ask_reply": askReplyView.nullable().default(null), "attempts": z.number().int().nullable().default(null), "callback_url": z.string().nullable().default(null), "caller_principal": z.string().nullable().default(null), "channel": z.string().nullable().default(null), "client_address": z.string().min(1).max(256), "created_at": z.number(), "delivery_status": deliveryStatus.default("pending_delivery"), "door": z.enum(["api","channel"]), "error": z.string().nullable().default(null), "inbound_attachments": z.array(mediaItem).nullable().default(null), "inbound_event": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form_tag": z.string().nullable().default(null), "inbound_kind": z.enum(["message","event"]).default("message"), "inbound_locale": z.string().nullable().default(null), "inbound_location": locationElement.nullable().default(null), "inbound_message_id": z.string().nullable().default(null), "inbound_reply_to": replyTo.nullable().default(null), "inbound_text": z.string(), "memory_appended": memoryAppended.nullable().default(null), "message_id": z.string().min(1), "operator_send": z.boolean().default(false), "origin": z.enum(["client","operator","send"]), "our_identity": z.string().nullable().default(null), "pending_receipt": deliveryStatus.nullable().default(null), "provider_message_id": z.string().min(1).nullable().default(null), "reply_pending": z.boolean().default(false), "route_missing": z.boolean().default(false), "route_name": z.string().min(1), "sends": z.array(sentMessage).default([]), "sent_by": z.enum(["notify","ask","notice","channel"]).nullable().default(null), "submitted_by": z.string().nullable().default(null), "successor_id": z.string().nullable().default(null), "target_action": z.enum(["started","resumed","taken","none"]).nullable().default(null), "target_kind": z.enum(["agent","tool"]).nullable().default(null), "target_name": z.string().nullable().default(null), "thread_id": z.string().min(1), "turn_message_id": z.string().nullable().default(null), "unseen_pending": z.array(z.string()).nullable().default(null), "updated_at": z.number() });
 export type ConversationRecordView = z.infer<typeof conversationRecordView>;
 
 export const conversationRouteCreateBody = z.discriminatedUnion("door", [apiConversationRouteCreate, channelConversationRouteCreate]);
@@ -552,6 +558,12 @@ export type InvokeMemberActionRequest = z.infer<typeof invokeMemberActionRequest
 
 export const invokeMemberActionResult = z.object({ "result": z.record(z.string(), z.unknown()) }).strict();
 export type InvokeMemberActionResult = z.infer<typeof invokeMemberActionResult>;
+
+export const jqLibraryFilesPut = z.object({ "files": z.record(z.string(), z.string()) });
+export type JqLibraryFilesPut = z.infer<typeof jqLibraryFilesPut>;
+
+export const jqLibraryFilesResult = z.object({ "deleted": z.array(z.string()), "fanout": fanoutSummary.nullable(), "kept": z.number().int(), "written": z.array(z.string()) });
+export type JqLibraryFilesResult = z.infer<typeof jqLibraryFilesResult>;
 
 export const keyScopesModify = z.object({ "add": z.array(z.string()).default([]), "remove": z.array(z.string()).default([]) });
 export type KeyScopesModify = z.infer<typeof keyScopesModify>;
@@ -1114,7 +1126,7 @@ export type StatePendingSaveCall = z.infer<typeof statePendingSaveCall>;
 export const statePendingSaveSubject = z.object({ "state": z.string(), "subject": stateSubject });
 export type StatePendingSaveSubject = z.infer<typeof statePendingSaveSubject>;
 
-export const statePendingSave = z.object({ "attempts": z.number().int(), "calls": z.array(statePendingSaveCall), "created_at": z.string().datetime({ offset: true }), "failed_at": z.string().datetime({ offset: true }).nullable(), "failed_phase": z.enum(["records","calls"]).nullable(), "id": z.string(), "last_error": z.string().nullable(), "run_id": z.string().nullable(), "states": z.array(z.string()), "status": z.enum(["pending","calls","running","failed"]), "subjects": z.array(statePendingSaveSubject) });
+export const statePendingSave = z.object({ "attempts": z.number().int(), "calls": z.array(statePendingSaveCall), "created_at": z.string().datetime({ offset: true }), "failed_at": z.string().datetime({ offset: true }).nullable(), "failed_phase": z.enum(["records","calls"]).nullable(), "id": z.string(), "landed_status": z.string().nullable(), "last_error": z.string().nullable(), "run_id": z.string().nullable(), "states": z.array(z.string()), "status": z.enum(["awaiting_outcome","parked","pending","calls","running","failed"]), "subjects": z.array(statePendingSaveSubject) });
 export type StatePendingSave = z.infer<typeof statePendingSave>;
 
 export const statePendingSaveDiscarded = z.object({ "discarded": z.string() });
@@ -1123,7 +1135,7 @@ export type StatePendingSaveDiscarded = z.infer<typeof statePendingSaveDiscarded
 export const statePendingSaveRetried = z.object({ "id": z.string(), "last_error": z.string().nullable(), "status": z.enum(["applied","pending","calls","running","failed"]) });
 export type StatePendingSaveRetried = z.infer<typeof statePendingSaveRetried>;
 
-export const statePendingSavesPage = z.object({ "failed": z.number().int(), "items": z.array(statePendingSave), "next_cursor": z.string().nullable(), "outstanding": z.number().int() });
+export const statePendingSavesPage = z.object({ "awaiting_outcome": z.number().int(), "failed": z.number().int(), "items": z.array(statePendingSave), "next_cursor": z.string().nullable(), "outstanding": z.number().int(), "parked": z.number().int() });
 export type StatePendingSavesPage = z.infer<typeof statePendingSavesPage>;
 
 export const stateRecord = z.object({ "canonical_subject": stateSubject, "data": z.record(z.string(), z.unknown()).default({}), "folded_from": z.array(stateSubject).default([]), "seq": z.number(), "state": z.string(), "subject": stateSubject }).strict();
@@ -1159,11 +1171,14 @@ export type StateTemplateReconcile = z.infer<typeof stateTemplateReconcile>;
 export const stateTemplateTrace = z.object({ "enabled": z.boolean().default(false) }).strict();
 export type StateTemplateTrace = z.infer<typeof stateTemplateTrace>;
 
-export const stateTemplateCatalogEntry = z.object({ "attached_to": z.number().int(), "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "shipped_default": z.boolean(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
+export const stateTemplateCatalogEntry = z.object({ "attached_to": z.number().int(), "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "shipped_default": z.boolean(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
 export type StateTemplateCatalogEntry = z.infer<typeof stateTemplateCatalogEntry>;
 
 export const stateTemplateCatalog = z.array(stateTemplateCatalogEntry);
 export type StateTemplateCatalog = z.infer<typeof stateTemplateCatalog>;
+
+export const stateTemplateInstall = z.object({ "document": stateTemplateDocument, "jq": z.string().nullable() });
+export type StateTemplateInstall = z.infer<typeof stateTemplateInstall>;
 
 export const storageInfo = z.object({ "module": z.string().nullable(), "present": z.boolean(), "provider": z.string().nullable(), "surfaces": z.array(z.enum(["storage","templates"])) });
 export type StorageInfo = z.infer<typeof storageInfo>;
@@ -1507,7 +1522,7 @@ export const responseSchemas = {
   get_api_schedules_server_datetime: opaqueJson,
   get_api_state_pending_saves: statePendingSavesPage,
   get_api_state_templates: stateTemplateCatalog,
-  get_api_state_templates_name: stateTemplateDocument,
+  get_api_state_templates_name: stateTemplateInstall,
   get_api_states: stateDeclarationList,
   get_api_states_name: servedStateView,
   get_api_states_name_attachments: stateAttachmentList,
@@ -1637,6 +1652,7 @@ export const responseSchemas = {
   put_api_conversations_persons_person_id_locale: person,
   put_api_conversations_route_name_thread_mode: threadModeSetResult,
   put_api_hooks_topics_topic_verifier: topicVerifierView,
+  put_api_jq_library_files: jqLibraryFilesResult,
   put_api_mcp_config_entries_title_tool_filter: applyResponse,
   put_api_presets_name_versions_version_tags: presetVersionTagsResult,
   put_api_state_templates_name: stateTemplateDocument,

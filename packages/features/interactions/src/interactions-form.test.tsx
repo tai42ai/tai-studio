@@ -358,11 +358,14 @@ describe('InteractionsPage — form preview: per-send values, options and pages'
           pages: [
             {
               title: 'Basics',
-              fields: ['date', 'count'],
-              display: [{ kind: 'heading', text: 'The basics' }],
+              elements: [
+                { kind: 'heading', text: 'The basics' },
+                { kind: 'field', name: 'date' },
+                { kind: 'field', name: 'count' },
+              ],
             },
-            { title: 'Extras', fields: ['notes'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            { title: 'Extras', elements: [{ kind: 'field', name: 'notes' }] },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
         },
       }),
@@ -484,8 +487,11 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
           pages: [
             {
               title: 'Plan',
-              fields: ['plan', 'seats'],
-              display: [{ kind: 'body', slot: 'total' }],
+              elements: [
+                { kind: 'body', slot: 'total' },
+                { kind: 'field', name: 'plan' },
+                { kind: 'field', name: 'seats' },
+              ],
             },
           ],
           reactions: { field_changed: ['plan'] },
@@ -813,8 +819,8 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
         format_payload: {
           schema: { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } } },
           pages: [
-            { title: 'One', fields: ['a'] },
-            { title: 'Two', fields: ['b'] },
+            { title: 'One', elements: [{ kind: 'field', name: 'a' }] },
+            { title: 'Two', elements: [{ kind: 'field', name: 'b' }] },
           ],
           reactions: { page_advanced: ['One'] },
         },
@@ -951,8 +957,8 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
           },
           data: { values: { a: 'x', b: 'y' } },
           pages: [
-            { title: 'One', fields: ['a'] },
-            { title: 'Two', fields: ['b'] },
+            { title: 'One', elements: [{ kind: 'field', name: 'a' }] },
+            { title: 'Two', elements: [{ kind: 'field', name: 'b' }] },
           ],
           reactions: { submitted: true },
         },
@@ -1016,12 +1022,12 @@ describe('InteractionsPage — form preview: display blocks, inherited-key field
           pages: [
             {
               title: 'Overview',
-              fields: ['ack'],
-              display: [
+              elements: [
                 { kind: 'heading', text: 'Summary' },
                 { kind: 'body', text: 'Please confirm' },
                 { kind: 'image', src: 'https://example.test/a.png', alt: 'A map' },
                 { kind: 'body', slot: 'total', text: 'Total pending' },
+                { kind: 'field', name: 'ack' },
               ],
             },
           ],
@@ -1054,8 +1060,14 @@ describe('InteractionsPage — form preview: display blocks, inherited-key field
         format_payload: {
           schema,
           pages: [
-            { title: 'Codes', fields: ['__proto__', 'a'] },
-            { title: 'Done', fields: [] },
+            {
+              title: 'Codes',
+              elements: [
+                { kind: 'field', name: '__proto__' },
+                { kind: 'field', name: 'a' },
+              ],
+            },
+            { title: 'Done', elements: [] },
           ],
         },
       }),
@@ -1085,8 +1097,8 @@ describe('InteractionsPage — form preview: display blocks, inherited-key field
         format_payload: {
           schema,
           pages: [
-            { title: 'One', fields: ['__proto__'] },
-            { title: 'Two', fields: [] },
+            { title: 'One', elements: [{ kind: 'field', name: '__proto__' }] },
+            { title: 'Two', elements: [] },
           ],
         },
       }),
@@ -1110,7 +1122,13 @@ describe('InteractionsPage — form preview: display blocks, inherited-key field
         format_payload: {
           schema: { type: 'object', properties: { ack: { type: 'boolean' } } },
           pages: [
-            { title: 'Overview', fields: ['ack'], display: [{ kind: 'image', alt: 'Diagram' }] },
+            {
+              title: 'Overview',
+              elements: [
+                { kind: 'image', alt: 'Diagram' },
+                { kind: 'field', name: 'ack' },
+              ],
+            },
           ],
         },
       }),
@@ -1141,8 +1159,14 @@ describe('InteractionsPage — form preview: display blocks, inherited-key field
           },
           data: { values: { agree: true, tags: ['x', 'y'] } },
           pages: [
-            { title: 'Pick', fields: ['agree', 'tags'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            {
+              title: 'Pick',
+              elements: [
+                { kind: 'field', name: 'agree' },
+                { kind: 'field', name: 'tags' },
+              ],
+            },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
         },
       }),
@@ -1195,7 +1219,15 @@ describe('InteractionsPage — form preview: malformed reactions and numeric slo
         prompt: 'Qty',
         format_payload: {
           schema: { type: 'object', properties: { size: { type: 'string', enum: ['s', 'l'] } } },
-          pages: [{ title: 'Qty', fields: ['size'], display: [{ kind: 'body', slot: 'total' }] }],
+          pages: [
+            {
+              title: 'Qty',
+              elements: [
+                { kind: 'body', slot: 'total' },
+                { kind: 'field', name: 'size' },
+              ],
+            },
+          ],
           reactions: { field_changed: ['size'] },
         },
       }),
@@ -1247,8 +1279,8 @@ describe('InteractionsPage — form preview: reaction failure shapes and object 
           schema: { type: 'object', properties: { meta: { type: 'object' } } },
           data: { values: { meta: { a: 1 } } },
           pages: [
-            { title: 'Edit', fields: ['meta'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            { title: 'Edit', elements: [{ kind: 'field', name: 'meta' }] },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
         },
       }),
@@ -1277,8 +1309,8 @@ describe('InteractionsPage — form preview: review readback edge formatting', (
             properties: { toString: { type: 'string', title: 'Nickname' } },
           },
           pages: [
-            { title: 'Edit', fields: ['toString'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            { title: 'Edit', elements: [{ kind: 'field', name: 'toString' }] },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
         },
       }),
@@ -1310,8 +1342,15 @@ describe('InteractionsPage — form preview: review readback edge formatting', (
           },
           data: { values: { label: 'hi', picks: [] } },
           pages: [
-            { title: 'Edit', fields: ['label', 'skipped', 'picks'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            {
+              title: 'Edit',
+              elements: [
+                { kind: 'field', name: 'label' },
+                { kind: 'field', name: 'skipped' },
+                { kind: 'field', name: 'picks' },
+              ],
+            },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
         },
       }),
@@ -1344,8 +1383,8 @@ describe('InteractionsPage — form preview: review readback edge formatting', (
             },
           },
           pages: [
-            { title: 'Edit', fields: ['secret'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            { title: 'Edit', elements: [{ kind: 'field', name: 'secret' }] },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
         },
       }),
@@ -1372,8 +1411,8 @@ describe('InteractionsPage — form preview: reaction hold paths and stale respo
         format_payload: {
           schema: { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } } },
           pages: [
-            { title: 'One', fields: ['a'] },
-            { title: 'Two', fields: ['b'] },
+            { title: 'One', elements: [{ kind: 'field', name: 'a' }] },
+            { title: 'Two', elements: [{ kind: 'field', name: 'b' }] },
           ],
           reactions: { page_advanced: ['One'] },
         },
@@ -1402,8 +1441,8 @@ describe('InteractionsPage — form preview: reaction hold paths and stale respo
         format_payload: {
           schema: { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } } },
           pages: [
-            { title: 'One', fields: ['a'] },
-            { title: 'Two', fields: ['b'] },
+            { title: 'One', elements: [{ kind: 'field', name: 'a' }] },
+            { title: 'Two', elements: [{ kind: 'field', name: 'b' }] },
           ],
           reactions: { page_advanced: ['One'] },
         },
@@ -1462,7 +1501,15 @@ describe('InteractionsPage — form preview: reaction hold paths and stale respo
         prompt: 'Pick',
         format_payload: {
           schema: { type: 'object', properties: { p: { type: 'string', enum: ['a', 'b'] } } },
-          pages: [{ title: 'Pick', fields: ['p'], display: [{ kind: 'body', slot: 'total' }] }],
+          pages: [
+            {
+              title: 'Pick',
+              elements: [
+                { kind: 'body', slot: 'total' },
+                { kind: 'field', name: 'p' },
+              ],
+            },
+          ],
           reactions: { field_changed: ['p'] },
         },
       }),
@@ -1531,7 +1578,15 @@ describe('InteractionsPage — form preview: the reaction door is host-configura
           prompt: 'Pick',
           format_payload: {
             schema: { type: 'object', properties: { p: { type: 'string', enum: ['a', 'b'] } } },
-            pages: [{ title: 'Pick', fields: ['p'], display: [{ kind: 'body', slot: 'total' }] }],
+            pages: [
+              {
+                title: 'Pick',
+                elements: [
+                  { kind: 'body', slot: 'total' },
+                  { kind: 'field', name: 'p' },
+                ],
+              },
+            ],
             reactions: { field_changed: ['p'] },
           },
         }),
@@ -1580,7 +1635,15 @@ describe('InteractionsPage — form preview: the reaction door is host-configura
           prompt: 'Pick',
           format_payload: {
             schema: { type: 'object', properties: { p: { type: 'string', enum: ['a', 'b'] } } },
-            pages: [{ title: 'Pick', fields: ['p'], display: [{ kind: 'body', slot: 'total' }] }],
+            pages: [
+              {
+                title: 'Pick',
+                elements: [
+                  { kind: 'body', slot: 'total' },
+                  { kind: 'field', name: 'p' },
+                ],
+              },
+            ],
             reactions: { field_changed: ['p'] },
           },
         }),
@@ -1709,8 +1772,8 @@ describe('SteppedForm — caller-set page button and Back labels', () => {
         format_payload: {
           schema: { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } } },
           pages: [
-            { title: 'One', fields: ['a'], button_label: 'Continue' },
-            { title: 'Two', fields: ['b'], button_label: 'Send it' },
+            { title: 'One', elements: [{ kind: 'field', name: 'a' }], button_label: 'Continue' },
+            { title: 'Two', elements: [{ kind: 'field', name: 'b' }], button_label: 'Send it' },
           ],
           wording: { form: { back: 'Go back' } },
         },
@@ -1834,8 +1897,8 @@ describe('Form answer — caller-set invalid sentence per field', () => {
           schema,
           data: { values: { code: 'abc' } },
           pages: [
-            { title: 'One', fields: ['code'] },
-            { title: 'Two', fields: ['note'] },
+            { title: 'One', elements: [{ kind: 'field', name: 'code' }] },
+            { title: 'Two', elements: [{ kind: 'field', name: 'note' }] },
           ],
           wording,
         },
@@ -1863,8 +1926,8 @@ describe('Form answer — caller-set invalid sentence per field', () => {
           schema,
           data: { values: { code: 'ABC', note: 'ABC' } },
           pages: [
-            { title: 'One', fields: ['code'] },
-            { title: 'Two', fields: ['note'] },
+            { title: 'One', elements: [{ kind: 'field', name: 'code' }] },
+            { title: 'Two', elements: [{ kind: 'field', name: 'note' }] },
           ],
           wording: { form: { fields: { note: { invalid: 'Use small letters only' } } } },
         },
@@ -1945,8 +2008,17 @@ describe('InteractionsPage — form preview: a date range with a time on each en
             values: { from: '2026-03-01', to: '2026-03-02', from_time: '10:00', to_time: '09:00' },
           },
           pages: [
-            { title: 'When', fields: ['from', 'to', 'note', 'from_time', 'to_time'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            {
+              title: 'When',
+              elements: [
+                { kind: 'field', name: 'from' },
+                { kind: 'field', name: 'to' },
+                { kind: 'field', name: 'note' },
+                { kind: 'field', name: 'from_time' },
+                { kind: 'field', name: 'to_time' },
+              ],
+            },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
         },
       }),
@@ -2071,8 +2143,8 @@ describe("Form answer — the caller's step-progress line", () => {
       format_payload: {
         schema: { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } } },
         pages: [
-          { title: 'One', fields: ['a'] },
-          { title: 'Two', fields: ['b'] },
+          { title: 'One', elements: [{ kind: 'field', name: 'a' }] },
+          { title: 'Two', elements: [{ kind: 'field', name: 'b' }] },
         ],
         ...(stepProgress !== undefined
           ? { wording: { form: { step_progress: stepProgress } } }
@@ -2120,8 +2192,14 @@ describe("Form answer — the field's own words", () => {
           },
           data: { values: { agree: true, news: false } },
           pages: [
-            { title: 'Pick', fields: ['agree', 'news'] },
-            { title: 'Review', fields: [], kind: 'review' },
+            {
+              title: 'Pick',
+              elements: [
+                { kind: 'field', name: 'agree' },
+                { kind: 'field', name: 'news' },
+              ],
+            },
+            { title: 'Review', elements: [], kind: 'review' },
           ],
           wording: {
             form: {
@@ -2231,8 +2309,10 @@ describe("InteractionsPage — form preview: a reaction's picture in an image sl
           pages: [
             {
               title: 'Size',
-              fields: ['size'],
-              display: [{ kind: 'image', slot: 'chart', ...image }],
+              elements: [
+                { kind: 'image', slot: 'chart', ...image },
+                { kind: 'field', name: 'size' },
+              ],
             },
           ],
           reactions: { field_changed: ['size'] },
@@ -2380,8 +2460,10 @@ describe("InteractionsPage — form preview: a text slot's value", () => {
           pages: [
             {
               title: 'Size',
-              fields: ['size'],
-              display: [{ kind: 'body', slot: 'total', ...block }],
+              elements: [
+                { kind: 'body', slot: 'total', ...block },
+                { kind: 'field', name: 'size' },
+              ],
             },
           ],
           reactions: { field_changed: ['size'] },

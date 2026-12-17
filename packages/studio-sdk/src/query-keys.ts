@@ -73,6 +73,24 @@ export const statesListKey = ['states', 'list'] as const;
 export const stateTemplatesKey = ['states', 'state-templates'] as const;
 
 /**
+ * One state's composite read (declaration + attachments + regimes, `GET /api/states/{name}`).
+ * Owned by the states feature; keyed here so a state-binding door's save, which may attach
+ * templates, refreshes it.
+ */
+export function stateDetailKey(name: string): readonly ['states', 'detail', string] {
+  return ['states', 'detail', name];
+}
+
+/**
+ * One state's template attachments (`GET /api/states/{name}/attachments`). Read by the
+ * states feature and by every state-binding door screen for the states a binding names
+ * (which templates attach on save), keyed here so both share one cache slot.
+ */
+export function stateAttachmentsKey(name: string): readonly ['states', 'attachments', string] {
+  return ['states', 'attachments', name];
+}
+
+/**
  * The holders that would refuse detaching `template` from `state`
  * (`GET /api/states/{name}/attachments/{template}/referees`), read by the detach confirm.
  */
@@ -81,6 +99,40 @@ export function stateTemplateRefereesKey(
   template: string,
 ): readonly ['states', 'referees', string, string] {
   return ['states', 'referees', state, template];
+}
+
+/**
+ * The storage provider's identity and presence (`GET /api/storage`). The storage feature
+ * owns it, and every templated-text catalog reads it as the gate on its template list.
+ */
+export const storageInfoKey = ['storage', 'info'] as const;
+
+/**
+ * The stored-template id list (`GET /api/templates`): the storage feature's template
+ * door and every templated-text id picker.
+ */
+export const templateNamesKey = ['templates', 'names'] as const;
+
+/**
+ * A tool's declared input/output schema (`GET /api/tools/{name}/schema`): the tools run
+ * panel, the presets base-tool read and every state-binding door's field pickers.
+ */
+export function toolSchemaKey(name: string): readonly ['tool-schema', string] {
+  return ['tool-schema', name];
+}
+
+/**
+ * The preset list (`GET /api/presets`). The presets feature owns it and invalidates it on
+ * every preset write; a state-binding door reads it to tell a preset target from a tool.
+ */
+export const presetsListKey = ['presets', 'list'] as const;
+
+/**
+ * A preset's version history (`GET /api/presets/{name}/versions`). The presets feature
+ * owns it; a state-binding door reads it for the binding a preset target carries.
+ */
+export function presetVersionsKey(name: string): readonly ['presets', 'versions', string] {
+  return ['presets', 'versions', name];
 }
 
 // -- MCP servers (read by the Manifest screen's MCP block and the Connectors directory)

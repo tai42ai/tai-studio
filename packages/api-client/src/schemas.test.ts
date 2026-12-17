@@ -392,31 +392,39 @@ describe('form per-send data schemas — applied by the form preview', () => {
     expect(() => schemas.formData.parse({ options: { date: [{ label: 'x' }] } })).toThrow();
   });
 
-  it('formPage carries a title and its fields; formPages is the ordered list', () => {
+  it('formPage carries a title and its ordered elements; formPages is the ordered list', () => {
     const pages = schemas.formPages.parse([
-      { title: 'Basics', fields: ['date', 'count'] },
-      { title: 'Extras', fields: ['notes'] },
+      {
+        title: 'Basics',
+        elements: [
+          { kind: 'field', name: 'date' },
+          { kind: 'field', name: 'count' },
+        ],
+      },
+      { title: 'Extras', elements: [{ kind: 'field', name: 'notes' }] },
     ]);
     expect(pages).toHaveLength(2);
-    // `display`, `kind` and `button_label` are additive: an older {title, fields} page
-    // parses with the empty-display, input-kind, no-button-label defaults.
+    // `kind` and `button_label` default to an input page with no button label.
     expect(pages[0]).toEqual({
       title: 'Basics',
-      fields: ['date', 'count'],
-      display: [],
+      elements: [
+        { kind: 'field', name: 'date' },
+        { kind: 'field', name: 'count' },
+      ],
       kind: 'input',
       button_label: null,
     });
   });
 
   it('formPage carries a per-send button_label, else null', () => {
+    const elements = [{ kind: 'field', name: 'date' }];
     const labelled = schemas.formPage.parse({
       title: 'Basics',
-      fields: ['date'],
+      elements,
       button_label: 'Continue',
     });
     expect(labelled.button_label).toBe('Continue');
-    expect(schemas.formPage.parse({ title: 'Basics', fields: ['date'] }).button_label).toBeNull();
+    expect(schemas.formPage.parse({ title: 'Basics', elements }).button_label).toBeNull();
   });
 
   it('wording carries the form chapter: back, submit and per-field choice labels', () => {
@@ -492,29 +500,48 @@ describe('form per-send data schemas — applied by the form preview', () => {
     expect('nonsense' in (parsed.form ?? {})).toBe(false);
   });
 
-  it('formPage carries ordered display blocks and a review kind', () => {
+  it('formPage keeps its display blocks in place among its fields', () => {
     const page = schemas.formPage.parse({
-      title: 'Review',
-      fields: [],
-      kind: 'review',
-      display: [
+      title: 'Basics',
+      elements: [
         { kind: 'heading', text: 'Summary' },
+        { kind: 'field', name: 'date' },
         { kind: 'image', src: 'https://example.test/a.png', alt: 'A' },
         { kind: 'body', slot: 'total' },
       ],
     });
+    expect(page.elements.map((element) => element.kind)).toEqual([
+      'heading',
+      'field',
+      'image',
+      'body',
+    ]);
+    expect(page.elements[0]).toMatchObject({ kind: 'heading', text: 'Summary' });
+    expect(page.elements[1]).toEqual({ kind: 'field', name: 'date' });
+  });
+
+  it('formPage carries a review kind', () => {
+    const page = schemas.formPage.parse({
+      title: 'Review',
+      elements: [{ kind: 'heading', text: 'Summary' }],
+      kind: 'review',
+    });
     expect(page.kind).toBe('review');
-    expect(page.display).toHaveLength(3);
-    expect(page.display[0]).toMatchObject({ kind: 'heading', text: 'Summary' });
   });
 
   it('formPage refuses an unknown key (the contract model forbids extras)', () => {
-    expect(() => schemas.formPage.parse({ title: 'Basics', fields: [], extra: 1 })).toThrow();
+    expect(() => schemas.formPage.parse({ title: 'Basics', elements: [], extra: 1 })).toThrow();
   });
 
-  it('formPage rejects a missing title or non-string fields', () => {
-    expect(() => schemas.formPage.parse({ fields: ['date'] })).toThrow();
-    expect(() => schemas.formPage.parse({ title: 'Basics', fields: [7] })).toThrow();
+  it('formPage rejects a missing title, an unknown element kind or a non-string field name', () => {
+    const elements = [{ kind: 'field', name: 'date' }];
+    expect(() => schemas.formPage.parse({ elements })).toThrow();
+    expect(() =>
+      schemas.formPage.parse({ title: 'Basics', elements: [{ kind: 'divider' }] }),
+    ).toThrow();
+    expect(() =>
+      schemas.formPage.parse({ title: 'Basics', elements: [{ kind: 'field', name: 7 }] }),
+    ).toThrow();
   });
 
   it('formReactions defaults every member so a partial declaration parses', () => {

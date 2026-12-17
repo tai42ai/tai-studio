@@ -209,27 +209,33 @@ export const STATE_BINDING_TOOL_FORM: JsonSchema = {
               items: {
                 additionalProperties: false,
                 description:
-                  "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nthe ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject object\nor the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
+                  "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
                 properties: {
                   state: { type: 'string' },
                   templates: { items: { type: 'string' }, type: 'array' },
                   subject_expr: {
-                    additionalProperties: false,
-                    description:
-                      'A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.',
-                    properties: {
-                      content: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-                      id: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-                      kwargs: { additionalProperties: true, type: 'object' },
-                    },
-                    type: 'object',
-                    'x-tai42-templated-text': { language: 'jinja' },
+                    anyOf: [
+                      {
+                        additionalProperties: false,
+                        description:
+                          'A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.',
+                        properties: {
+                          content: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+                          id: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+                          kwargs: { additionalProperties: true, type: 'object' },
+                        },
+                        type: 'object',
+                        'x-tai42-templated-text': { language: 'jinja' },
+                      },
+                      { type: 'null' },
+                    ],
+                    default: null,
                     'x-tai42-expression': {
                       blurb: 'the run input the dispatch is about to run on',
                       label: 'subject expression',
                       language: 'jq',
                       returns:
-                        'a full subject object {target_kind, target_name, kind, key}, or a bare key string',
+                        "a full subject object {target_kind, target_name, kind, key}, or a bare key string — absent, the ambient candidate of the state's declared subject kind",
                       sample: { account_id: 'acct_42' },
                     },
                   },
@@ -450,7 +456,7 @@ export const STATE_BINDING_TOOL_FORM: JsonSchema = {
                     type: 'array',
                   },
                 },
-                required: ['state', 'subject_expr'],
+                required: ['state'],
                 type: 'object',
               },
               minItems: 1,

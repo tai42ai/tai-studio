@@ -1,7 +1,8 @@
 /**
  * Focused tests for the states upload hook: kind/name resolution off the parsed
- * document, the state vs state-template PUT shapes, and the 409 handling — only a
- * state-template clash opens the Replace confirm; a state's 409 surfaces loudly.
+ * document, the state vs state-template PUT shapes, a template's `.jq` file riding the
+ * same selection, and the 409 handling — only a state-template clash opens the Replace
+ * confirm; a state's 409 surfaces loudly.
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { ApiProvider } from '@tai42/studio-sdk';
@@ -27,9 +28,14 @@ function jsonFile(doc: unknown): File {
   return new File([JSON.stringify(doc)], 'upload.json', { type: 'application/json' });
 }
 
-/** A synthetic file-input change carrying `file`. */
-function fileEvent(file: File): { target: { files: File[]; value: string } } {
-  return { target: { files: [file], value: '' } };
+/** A `.jq` file with the given text. */
+function jqFile(text: string): File {
+  return new File([text], 'upload.jq');
+}
+
+/** A synthetic file-input change carrying `files`. */
+function fileEvent(...files: File[]): { target: { files: File[]; value: string } } {
+  return { target: { files, value: '' } };
 }
 
 function setup(client: Partial<ApiClient>) {
@@ -63,6 +69,33 @@ describe('useStateUpload — kind resolution', () => {
     expect(putStateTemplate).toHaveBeenCalledWith('t', expect.anything(), false);
   });
 
+  it('PUTs a state-template document together with its .jq file', async () => {
+    const putStateTemplate = vi.fn().mockResolvedValue({ name: 't' });
+    const { view, onRefetch } = setup({ putStateTemplate });
+    const document = { kind: 'state-template', name: 't' };
+    await act(async () => {
+      await view.result.current.onFile(
+        fileEvent(jsonFile(document), jqFile('def t_n: 1;')) as never,
+      );
+    });
+    expect(putStateTemplate).toHaveBeenCalledWith('t', { document, jq: 'def t_n: 1;' }, false);
+    expect(onRefetch).toHaveBeenCalled();
+  });
+
+  it('refuses a .jq file with a state document, sending nothing', async () => {
+    const putState = vi.fn();
+    const { view } = setup({ putState });
+    await act(async () => {
+      await view.result.current.onFile(
+        fileEvent(jsonFile({ kind: 'state', name: 'p' }), jqFile('def p: 1;')) as never,
+      );
+    });
+    expect(view.result.current.uploadError).toBe(
+      'A .jq file goes with a state-template document, not a state.',
+    );
+    expect(putState).not.toHaveBeenCalled();
+  });
+
   it('reports a loud error when the document has no name', async () => {
     const { view } = setup({});
     await act(async () => {
@@ -83,16 +116,56 @@ describe('useStateUpload — kind resolution', () => {
 describe('useStateUpload — 409 handling', () => {
   it('opens a Replace confirm on a state-template 409', async () => {
     const putStateTemplate = vi.fn().mockRejectedValue(new ApiError('exists', 409));
-    const { view } = setup({ putStateTemplate });
+    const getStateTemplate = vi.fn().mockResolvedValue({ document: {}, jq: 'def old: 1;' });
+    const { view } = setup({ putStateTemplate, getStateTemplate });
     await act(async () => {
       await view.result.current.onFile(
         fileEvent(jsonFile({ kind: 'state-template', name: 't' })) as never,
       );
     });
-    expect(view.result.current.pendingReplace).toEqual(
-      expect.objectContaining({ name: 't', document: 'state-template' }),
-    );
+    expect(view.result.current.pendingReplace).toEqual({
+      name: 't',
+      document: { kind: 'state-template', name: 't' },
+      jq: undefined,
+      storedJq: true,
+    });
     expect(view.result.current.uploadError).toBeNull();
+  });
+
+  it('surfaces a failed read of the stored template inline and opens no confirm', async () => {
+    const putStateTemplate = vi.fn().mockRejectedValue(new ApiError('exists', 409));
+    const getStateTemplate = vi.fn().mockRejectedValue(new Error('store offline'));
+    const { view } = setup({ putStateTemplate, getStateTemplate });
+    await act(async () => {
+      await view.result.current.onFile(
+        fileEvent(jsonFile({ kind: 'state-template', name: 't' })) as never,
+      );
+    });
+    expect(view.result.current.pendingReplace).toBeNull();
+    expect(view.result.current.uploadError).toBe(
+      "Could not read the stored template 't': store offline",
+    );
+  });
+
+  it('a confirmed replace sends the jq choice, clears the confirm and refetches', async () => {
+    const putStateTemplate = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('exists', 409))
+      .mockResolvedValueOnce({ name: 't' });
+    const getStateTemplate = vi.fn().mockResolvedValue({ document: {}, jq: 'def old: 1;' });
+    const { view, onRefetch } = setup({ putStateTemplate, getStateTemplate });
+    const document = { kind: 'state-template', name: 't' };
+    await act(async () => {
+      await view.result.current.onFile(fileEvent(jsonFile(document)) as never);
+    });
+    const pending = view.result.current.pendingReplace;
+    if (pending === null) throw new Error('no pending replace');
+    await act(async () => {
+      await view.result.current.replaceTemplate(pending, null);
+    });
+    expect(putStateTemplate).toHaveBeenLastCalledWith('t', { document, jq: null }, true);
+    expect(view.result.current.pendingReplace).toBeNull();
+    expect(onRefetch).toHaveBeenCalled();
   });
 
   it('surfaces a state 409 loudly (no replace flag for a declaration)', async () => {

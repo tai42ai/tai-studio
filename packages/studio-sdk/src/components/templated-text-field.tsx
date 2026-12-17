@@ -102,6 +102,8 @@ export interface TemplatedTextFieldProps {
   readonly storagePresenceLoading?: boolean;
   /** Supply a custom inline-content editor (jq, rich text); defaults to a textarea. */
   readonly renderInline?: (props: TemplatedTextInlineProps) => ReactNode;
+  /** Help for the stored-template picker, shown under it and announced as its description. */
+  readonly storedDescription?: string;
   readonly disabled?: boolean;
   /** Placeholder for the default textarea editor (ignored when `renderInline` is given). */
   readonly placeholder?: string;
@@ -129,6 +131,7 @@ export function TemplatedTextField({
   storageAbsent = false,
   storagePresenceLoading = false,
   renderInline,
+  storedDescription,
   disabled = false,
   placeholder,
 }: TemplatedTextFieldProps): ReactNode {
@@ -180,6 +183,7 @@ export function TemplatedTextField({
       disabled={disabled}
       placeholder={placeholder}
       renderInline={renderInline}
+      storedDescription={storedDescription}
       templates={templates}
       templatesLoading={templatesLoading}
       templatesError={templatesError}
