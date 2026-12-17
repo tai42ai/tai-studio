@@ -33,6 +33,10 @@ function stateRow(over: Record<string, unknown> = {}) {
 function listClient(rows: readonly unknown[], over: Partial<StubApiClient> = {}): StubApiClient {
   return {
     listStates: vi.fn().mockResolvedValue(rows),
+    getStateTemplate: vi.fn().mockResolvedValue({
+      document: { kind: 'state-template', name: 'notes', schema: {} },
+      jq: null,
+    }),
     getStateStats: vi.fn().mockResolvedValue({ records: 4 }),
     listStateAttachments: vi.fn().mockResolvedValue([
       { template: 'notes', path: [], parameters: {}, declarations: {} },
@@ -201,12 +205,39 @@ describe('StatesList', () => {
     );
     await user.upload(input, file);
 
-    await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Replace' }));
+    await clickWhenInteractable(
+      user,
+      await screen.findByRole('button', { name: 'Replace template' }),
+    );
     await waitFor(() => {
       expect(putStateTemplate).toHaveBeenCalledTimes(2);
     });
     // The second call carried the replace flag.
     expect(putStateTemplate.mock.calls[1]?.[2]).toBe(true);
+  });
+
+  it('Upload says it takes a template .jq file and sends it with the document', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putStateTemplate = vi.fn().mockResolvedValue({ kind: 'state-template', name: 'notes' });
+    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+      client: listClient([stateRow()], { putStateTemplate }),
+    });
+    await screen.findByTestId('state-row-profile');
+    expect(screen.getByRole('button', { name: 'Upload' })).toHaveAccessibleDescription(
+      "Upload takes a .json state or state-template document; select a template's .jq file with it to upload both.",
+    );
+    const document = { kind: 'state-template', name: 'notes', schema: {} };
+    await user.upload(fileInput(container), [
+      new File(['def notes_count: length;\n'], 'notes.jq'),
+      new File([JSON.stringify(document)], 'notes.json', { type: 'application/json' }),
+    ]);
+    await waitFor(() => {
+      expect(putStateTemplate).toHaveBeenCalledWith(
+        'notes',
+        { document, jq: 'def notes_count: length;\n' },
+        false,
+      );
+    });
   });
 
   it('Upload routes a state-template document to putStateTemplate', async () => {
@@ -336,7 +367,10 @@ describe('StatesList', () => {
       input,
       new File([JSON.stringify(doc)], 'notes.json', { type: 'application/json' }),
     );
-    await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Replace' }));
+    await clickWhenInteractable(
+      user,
+      await screen.findByRole('button', { name: 'Replace template' }),
+    );
     expect(await screen.findByText('replace denied')).toBeInTheDocument();
   });
 });
