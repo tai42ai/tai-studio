@@ -22,8 +22,8 @@ export interface StateDeclarationBody {
 }
 
 /**
- * A state-template document write body (`PUT /api/state-templates/{name}`, the platform half).
- * `schema` is the `TemplatedText | dict` union — an inline fragment schema, or a stored
+ * A state-template document as written by `PUT /api/state-templates/{name}` (the platform
+ * half). `schema` is the `TemplatedText | dict` union — an inline fragment schema, or a stored
  * template reference the platform renders to the fragment.
  */
 export interface StateTemplateBody {
@@ -34,6 +34,16 @@ export interface StateTemplateBody {
   readonly regimes?: Record<string, unknown>[];
   readonly declarations?: Record<string, unknown> | null;
   readonly trace?: Record<string, unknown>;
+}
+
+/**
+ * The `PUT /api/state-templates/{name}` body: the template `document` and `jq`, the text of the
+ * jq file its programs call. Without `jq` the template has no jq file, and a replace removes the
+ * one it had.
+ */
+export interface StateTemplateInstallBody {
+  readonly document: StateTemplateBody;
+  readonly jq?: string | null;
 }
 
 /** A template attach / re-attach body (`PUT|PATCH /api/states/{name}/attachments/{template}`). */
@@ -351,10 +361,10 @@ function stateTemplateMethods(t: Transport) {
     getStateTemplate: (name: string, signal?: AbortSignal) =>
       req(
         buildPath(apiRoutes.get_api_state_templates_name.path, { name }),
-        s.stateTemplateDocument,
+        s.stateTemplateInstall,
         { signal },
       ),
-    putStateTemplate: (name: string, body: StateTemplateBody, replace?: boolean) =>
+    putStateTemplate: (name: string, body: StateTemplateInstallBody, replace?: boolean) =>
       req(
         buildPath(apiRoutes.put_api_state_templates_name.path, { name }),
         s.stateTemplateDocument,

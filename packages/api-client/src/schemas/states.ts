@@ -77,6 +77,16 @@ export const stateTemplateListItem = stateTemplateDocument.extend({
 export type StateTemplateListItem = z.infer<typeof stateTemplateListItem>;
 export const stateTemplateList = z.array(stateTemplateListItem);
 
+/**
+ * `GET /api/state-templates/{name}` — one template in the shape the upload takes: the typed
+ * template `document` and `jq`, the stored text of its jq file (`null` when it has none).
+ */
+export const stateTemplateInstall = z.object({
+  document: stateTemplateDocument,
+  jq: openapi.stateTemplateInstall.shape.jq,
+});
+export type StateTemplateInstall = z.infer<typeof stateTemplateInstall>;
+
 /** A read record: the state, its subject, the document + monotonic seq, and any fold. */
 export const stateRecord = openapi.stateRecord;
 export type StateRecord = z.infer<typeof stateRecord>;
