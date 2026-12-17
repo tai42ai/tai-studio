@@ -559,6 +559,12 @@ export type InvokeMemberActionRequest = z.infer<typeof invokeMemberActionRequest
 export const invokeMemberActionResult = z.object({ "result": z.record(z.string(), z.unknown()) }).strict();
 export type InvokeMemberActionResult = z.infer<typeof invokeMemberActionResult>;
 
+export const jqLibraryFilesPut = z.object({ "files": z.record(z.string(), z.string()) });
+export type JqLibraryFilesPut = z.infer<typeof jqLibraryFilesPut>;
+
+export const jqLibraryFilesResult = z.object({ "deleted": z.array(z.string()), "fanout": fanoutSummary.nullable(), "kept": z.number().int(), "written": z.array(z.string()) });
+export type JqLibraryFilesResult = z.infer<typeof jqLibraryFilesResult>;
+
 export const keyScopesModify = z.object({ "add": z.array(z.string()).default([]), "remove": z.array(z.string()).default([]) });
 export type KeyScopesModify = z.infer<typeof keyScopesModify>;
 
@@ -1171,6 +1177,9 @@ export type StateTemplateCatalogEntry = z.infer<typeof stateTemplateCatalogEntry
 export const stateTemplateCatalog = z.array(stateTemplateCatalogEntry);
 export type StateTemplateCatalog = z.infer<typeof stateTemplateCatalog>;
 
+export const stateTemplateInstall = z.object({ "document": stateTemplateDocument, "jq": z.string().nullable() });
+export type StateTemplateInstall = z.infer<typeof stateTemplateInstall>;
+
 export const storageInfo = z.object({ "module": z.string().nullable(), "present": z.boolean(), "provider": z.string().nullable(), "surfaces": z.array(z.enum(["storage","templates"])) });
 export type StorageInfo = z.infer<typeof storageInfo>;
 
@@ -1513,7 +1522,7 @@ export const responseSchemas = {
   get_api_schedules_server_datetime: opaqueJson,
   get_api_state_pending_saves: statePendingSavesPage,
   get_api_state_templates: stateTemplateCatalog,
-  get_api_state_templates_name: stateTemplateDocument,
+  get_api_state_templates_name: stateTemplateInstall,
   get_api_states: stateDeclarationList,
   get_api_states_name: servedStateView,
   get_api_states_name_attachments: stateAttachmentList,
@@ -1643,6 +1652,7 @@ export const responseSchemas = {
   put_api_conversations_persons_person_id_locale: person,
   put_api_conversations_route_name_thread_mode: threadModeSetResult,
   put_api_hooks_topics_topic_verifier: topicVerifierView,
+  put_api_jq_library_files: jqLibraryFilesResult,
   put_api_mcp_config_entries_title_tool_filter: applyResponse,
   put_api_presets_name_versions_version_tags: presetVersionTagsResult,
   put_api_state_templates_name: stateTemplateDocument,
