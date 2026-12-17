@@ -913,6 +913,22 @@ describe('MembersPage add a person', () => {
     expect(screen.queryByRole('dialog', { name: 'Add a person' })).toBeNull();
   });
 
+  it('drops the Add a person dialog on Cancel, creating nothing', async () => {
+    const createPrincipal = vi.fn();
+    renderPage(
+      stubClient({ createPrincipal, listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]) }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Add a person' })).toBeNull();
+    });
+    expect(createPrincipal).not.toHaveBeenCalled();
+  });
+
   it('keeps the rows shown under the refresh notice when a re-read fails', async () => {
     const listMembers = vi
       .fn()

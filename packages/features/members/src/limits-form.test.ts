@@ -59,6 +59,19 @@ describe('the limits form', () => {
     });
   });
 
+  it('reads a blank days or hours box of the longest session as none of that unit', () => {
+    const hoursOnly = {
+      ...DEFAULT_DRAFT,
+      max_lifetime_seconds: { days: '', hours: '5' },
+    };
+    const daysOnly = {
+      ...DEFAULT_DRAFT,
+      max_lifetime_seconds: { days: '3', hours: ' ' },
+    };
+    expect(changedMembers(NONE, hoursOnly)).toEqual({ max_lifetime_seconds: 5 * 3600 });
+    expect(changedMembers(NONE, daysOnly)).toEqual({ max_lifetime_seconds: 3 * 86400 });
+  });
+
   it('names the rows a refusal names, and none where its text names none', () => {
     expect(membersNamedBy('idle_shutdown_seconds cannot exceed max_lifetime_seconds')).toEqual([
       'max_lifetime_seconds',
@@ -82,5 +95,19 @@ describe('the limits form', () => {
       idle_shutdown_seconds: 'Default: 10 min',
       network_reach: 'Default: Internet',
     });
+  });
+
+  it('writes a default longest session in whole days alone, hours alone, or zero hours', () => {
+    const placeholderOf = (seconds: number): string =>
+      defaultPlaceholders({
+        person: 'm-1',
+        override: NONE,
+        defaults: { ...DEFAULTS, max_lifetime_seconds: seconds },
+        effective: { ...DEFAULTS, max_lifetime_seconds: seconds },
+      }).max_lifetime_seconds;
+    expect(placeholderOf(86400)).toBe('Default: 1 day');
+    expect(placeholderOf(3 * 86400)).toBe('Default: 3 days');
+    expect(placeholderOf(3600)).toBe('Default: 1 hour');
+    expect(placeholderOf(0)).toBe('Default: 0 hours');
   });
 });

@@ -157,8 +157,68 @@ describe('LimitsDialog', () => {
     );
   });
 
-  it('shows the read failure with a retry', async () => {
-    renderDialog({ getPersonLimits: vi.fn().mockRejectedValue(new Error('store down')) });
+  it('shows the read failure with a retry, and Retry reads the limits again', async () => {
+    const getPersonLimits = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('store down'))
+      .mockResolvedValue(LIMITS);
+    renderDialog({ getPersonLimits });
     expect(await screen.findByText(/store down/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('spinbutton', { name: 'Agents' })).toHaveValue(30);
+    expect(getPersonLimits).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves typed days and hours of the longest session and a picked network reach', async () => {
+    const { client } = renderDialog();
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    await user.type(
+      await within(dialog).findByRole('spinbutton', { name: 'Longest session days' }),
+      '2',
+    );
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'Longest session hours' }), '3');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Network' }));
+    await user.click(await screen.findByRole('option', { name: 'Platform tools only' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setPersonLimits).toHaveBeenCalledWith('m-1', {
+        max_lifetime_seconds: 2 * 86400 + 3 * 3600,
+        network_reach: 'tools-only',
+      });
+    });
+  });
+
+  it('clears a stored longest session and network reach with their Use default', async () => {
+    const { client } = renderDialog({
+      getPersonLimits: vi.fn().mockResolvedValue({
+        ...LIMITS,
+        override: { ...LIMITS.override, max_lifetime_seconds: 7200, network_reach: 'tools-only' },
+      }),
+    });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Use default Longest session' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Use default Network' }));
+    expect(within(dialog).getByRole('spinbutton', { name: 'Longest session hours' })).toHaveValue(
+      null,
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setPersonLimits).toHaveBeenCalledWith('m-1', {
+        max_lifetime_seconds: null,
+        network_reach: null,
+      });
+    });
+  });
+
+  it('closes on Escape without saving', async () => {
+    const { client, onClose } = renderDialog();
+    await screen.findByRole('spinbutton', { name: 'Agents' });
+    await userEvent.setup().keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(client.setPersonLimits).not.toHaveBeenCalled();
   });
 });
