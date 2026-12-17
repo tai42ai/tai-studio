@@ -55,6 +55,7 @@ function templateDoc(over: Record<string, unknown> = {}) {
 function client(over: Partial<StubApiClient> = {}): StubApiClient {
   return {
     listStateTemplates: vi.fn().mockResolvedValue([templateDoc()]),
+    getStateTemplate: vi.fn().mockResolvedValue({ document: templateDoc(), jq: null }),
     ...over,
   };
 }
@@ -325,6 +326,91 @@ describe('TemplatesTab', () => {
       expect(putStateTemplate).toHaveBeenCalled();
     });
     expect(putStateTemplate.mock.calls[0]?.[0]).toBe('notes');
+  });
+
+  it('Upload template is a keyboard-reachable button that says it takes a .jq file too', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<TemplatesTab state={detail()} />, { client: client() });
+    const button = await screen.findByRole('button', { name: 'Upload template' });
+    expect(button).toHaveAccessibleDescription(
+      'Upload takes a .json template document; select its .jq file with it to upload both.',
+    );
+    button.blur();
+    for (let i = 0; i < 40 && document.activeElement !== button; i += 1) await user.tab();
+    expect(button).toHaveFocus();
+  });
+
+  it('Upload template PUTs the document and the .jq file selected with it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putStateTemplate = vi.fn().mockResolvedValue(templateDoc());
+    const { container } = renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({ putStateTemplate }),
+    });
+    await screen.findByText('State templates');
+    const document = { kind: 'state-template', name: 'notes', schema: {} };
+    await user.upload(lastFileInput(container), [
+      new File([JSON.stringify(document)], 'notes.json', { type: 'application/json' }),
+      new File(['def notes_count: length;\n'], 'notes.jq'),
+    ]);
+    await waitFor(() => {
+      expect(putStateTemplate).toHaveBeenCalledWith(
+        'notes',
+        { document, jq: 'def notes_count: length;\n' },
+        false,
+      );
+    });
+  });
+
+  it('a clash with a template that has a jq file keeps that file on Replace', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putStateTemplate = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('template_exists', 409))
+      .mockResolvedValueOnce(templateDoc());
+    const getStateTemplate = vi
+      .fn()
+      .mockResolvedValue({ document: templateDoc(), jq: 'def kept: 1;\n' });
+    const { container } = renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({ putStateTemplate, getStateTemplate }),
+    });
+    await screen.findByText('State templates');
+    const document = { name: 'notes', schema: {} };
+    await user.upload(
+      lastFileInput(container),
+      new File([JSON.stringify(document)], 'notes.json', { type: 'application/json' }),
+    );
+    expect(await screen.findByText('Its jq file is kept.')).toBeInTheDocument();
+    await clickWhenInteractable(
+      user,
+      await screen.findByRole('button', { name: 'Replace template' }),
+    );
+    await waitFor(() => {
+      expect(putStateTemplate).toHaveBeenLastCalledWith(
+        'notes',
+        { document, jq: 'def kept: 1;\n' },
+        true,
+      );
+    });
+  });
+
+  it('a clash whose stored template cannot be read is a loud alert, with no confirm', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putStateTemplate = vi.fn().mockRejectedValueOnce(new ApiError('template_exists', 409));
+    const getStateTemplate = vi.fn().mockRejectedValue(new Error('store offline'));
+    const { container } = renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({ putStateTemplate, getStateTemplate }),
+    });
+    await screen.findByText('State templates');
+    await user.upload(
+      lastFileInput(container),
+      new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
+        type: 'application/json',
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Could not read the stored template 'notes': store offline",
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('a bad template upload surfaces a loud alert', async () => {

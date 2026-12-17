@@ -83,21 +83,23 @@ export async function seedStateAndTemplate(api: APIRequestContext): Promise<void
   await ok(
     await api.put(`/api/state-templates/${HOLDERS_TEMPLATE}?replace=true`, {
       data: {
-        kind: 'state-template',
-        name: HOLDERS_TEMPLATE,
-        description: 'A count of marks.',
-        schema: { type: 'object', properties: { marks: { type: 'number' } } },
-        parameters: {},
-        regimes: [{ path: ['marks'], regime: 'single' }],
-        template_jq: {
-          add: {
-            description: 'Add to the marks.',
-            purpose: 'update',
-            params: ['marks'],
-            reads: [],
-            writes: [['marks']],
-            jq: {
-              content: '[{ op: "set", path: ["marks"], value: (.marks + $input.marks) }]',
+        document: {
+          kind: 'state-template',
+          name: HOLDERS_TEMPLATE,
+          description: 'A count of marks.',
+          schema: { type: 'object', properties: { marks: { type: 'number' } } },
+          parameters: {},
+          regimes: [{ path: ['marks'], regime: 'single' }],
+          template_jq: {
+            add: {
+              description: 'Add to the marks.',
+              purpose: 'update',
+              params: ['marks'],
+              reads: [],
+              writes: [['marks']],
+              jq: {
+                content: '[{ op: "set", path: ["marks"], value: (.marks + $input.marks) }]',
+              },
             },
           },
         },

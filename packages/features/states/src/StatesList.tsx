@@ -1,8 +1,9 @@
 /**
  * The states master table (left pane). One row per declared state, opening `?state=`
  * to drive the detail pane. `Declare state` opens the create form; `Upload` reads a
- * `.json` state or state-template document and PUTs it by its `kind` (a name clash
- * prompts a danger Replace confirm — see {@link useStateUpload}). Loading and read
+ * `.json` state or state-template document (a template optionally with its `.jq` file) and
+ * PUTs it by its `kind` (a template name clash prompts the danger Replace confirm — see
+ * {@link useStateUpload}). Loading and read
  * errors surface loudly; an empty list offers the declare door.
  */
 import {
@@ -20,10 +21,10 @@ import { type ReactNode, useState } from 'react';
 
 import { DeclareStateDialog } from './DeclarationTab';
 import { statesListKey } from './keys';
-import { ReplaceConfirmDialog } from './ReplaceConfirmDialog';
 import { useStateUpload } from './state-upload';
 import { StatesTable } from './StatesTable';
 import { StatesToolbar } from './StatesToolbar';
+import { TemplateReplaceDialog } from './TemplateReplaceDialog';
 
 export function StatesList({ selected }: { readonly selected: string | undefined }): ReactNode {
   const api = useApi();
@@ -98,29 +99,13 @@ export function StatesList({ selected }: { readonly selected: string | undefined
       ) : null}
 
       {pendingReplace !== null ? (
-        <ReplaceConfirmDialog
-          title={`Replace '${pendingReplace.name}'?`}
-          confirmLabel="Replace"
-          errorScope={
-            pendingReplace.document === 'state-template' ? 'replace template' : 'replace state'
-          }
+        <TemplateReplaceDialog
+          pending={pendingReplace}
           onClose={() => {
             upload.setPendingReplace(null);
           }}
-          onReplace={async () => {
-            await upload.putDocument(
-              pendingReplace.document,
-              pendingReplace.name,
-              pendingReplace.body,
-              true,
-            );
-            upload.setPendingReplace(null);
-          }}
-        >
-          A {pendingReplace.document === 'state-template' ? 'state-template' : 'state'} named{' '}
-          <strong>{pendingReplace.name}</strong> already exists. Replace it with the uploaded
-          document?
-        </ReplaceConfirmDialog>
+          onReplace={(jq) => upload.replaceTemplate(pendingReplace, jq)}
+        />
       ) : null}
     </div>
   );

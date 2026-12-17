@@ -350,7 +350,7 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
     );
   }
 
-  const document = query.data;
+  const { document } = query.data;
 
   return (
     <div
