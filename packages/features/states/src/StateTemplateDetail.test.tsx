@@ -1,4 +1,9 @@
-import { ApiError, schemas, type StateTemplateDocument } from '@tai42/api-client';
+import {
+  ApiError,
+  schemas,
+  type StateTemplateDocument,
+  type StateTemplateInstall,
+} from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,6 +25,7 @@ function doc(overrides: Partial<StateTemplateDocument> = {}): StateTemplateDocum
       { path: ['tally'], regime: 'single' },
       { path: [], regime: 'free' },
     ],
+    reads: 'free',
     declarations: {
       schema: { type: 'object', properties: { tally: { type: 'number' } } },
       check: { content: '.tally >= 0' },
@@ -48,9 +54,14 @@ function doc(overrides: Partial<StateTemplateDocument> = {}): StateTemplateDocum
   };
 }
 
+/** The template as `GET /api/state-templates/{name}` answers it: the document and no jq file. */
+function stored(overrides: Partial<StateTemplateDocument> = {}): StateTemplateInstall {
+  return { document: doc(overrides), jq: null };
+}
+
 describe('StateTemplateDetail', () => {
   it('renders the Template tab: fields, write policies, check and parameters', async () => {
-    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(doc()) };
+    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
     renderWithProviders(<StateTemplateDetail name="tally" />, { client });
     await screen.findByTestId('state-template-detail');
     expect(screen.getByText('Fields')).toBeInTheDocument();
@@ -74,7 +85,7 @@ describe('StateTemplateDetail', () => {
   it('joins a nested regime path and shows traced writes', async () => {
     const client: StubApiClient = {
       getStateTemplate: vi.fn().mockResolvedValue(
-        doc({
+        stored({
           regimes: [{ path: ['a', '*', 'b'], regime: 'composing' }],
           trace: { enabled: true },
         }),
@@ -85,6 +96,43 @@ describe('StateTemplateDetail', () => {
     expect(screen.getByText('a / * / b')).toBeInTheDocument();
     expect(screen.getByText('composing')).toBeInTheDocument();
     expect(screen.getByTestId('template-trace')).toHaveTextContent('Trace writes: On');
+  });
+
+  it('shows a free read policy and what it allows', async () => {
+    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    await screen.findByTestId('state-template-detail');
+    expect(screen.getByRole('heading', { name: 'Read policy' })).toBeInTheDocument();
+    expect(screen.getByTestId('template-reads')).toHaveTextContent('Reads: free');
+    expect(
+      screen.getByText(
+        "Any jq may read this template's records, a binding's custom injection and update jq included.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a programs read policy and that custom binding jq is refused', async () => {
+    const client: StubApiClient = {
+      getStateTemplate: vi.fn().mockResolvedValue(stored({ reads: 'programs' })),
+    };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    await screen.findByTestId('state-template-detail');
+    expect(screen.getByTestId('template-reads')).toHaveTextContent('Reads: programs');
+    expect(
+      screen.getByText(
+        "Only this template's own programs read and change its records. A binding with a custom injection or update jq on a state that holds this template is refused.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the read policy when the template declares no write policies', async () => {
+    const client: StubApiClient = {
+      getStateTemplate: vi.fn().mockResolvedValue(stored({ regimes: [], reads: 'programs' })),
+    };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    await screen.findByTestId('state-template-detail');
+    expect(screen.queryByText('Write policies')).not.toBeInTheDocument();
+    expect(screen.getByTestId('template-reads')).toHaveTextContent('Reads: programs');
   });
 
   it('parses a served document so a parameter without a default stays without one', () => {
@@ -102,7 +150,7 @@ describe('StateTemplateDetail', () => {
     const client: StubApiClient = {
       getStateTemplate: vi
         .fn()
-        .mockResolvedValue(doc({ schema: { id: 'prefs-schema', kwargs: { locale: 'en' } } })),
+        .mockResolvedValue(stored({ schema: { id: 'prefs-schema', kwargs: { locale: 'en' } } })),
     };
     renderWithProviders(<StateTemplateDetail name="tally" />, { client });
     await screen.findByTestId('state-template-detail');
@@ -118,7 +166,7 @@ describe('StateTemplateDetail', () => {
 
   it('lists template jq by name, purpose, description and params/writes on the Jq tab', async () => {
     const user = userEvent.setup({ delay: null });
-    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(doc()) };
+    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
     renderWithProviders(<StateTemplateDetail name="tally" />, { client });
     await screen.findByTestId('state-template-detail');
     await user.click(screen.getByRole('tab', { name: 'Jq' }));
@@ -135,7 +183,7 @@ describe('StateTemplateDetail', () => {
   it('shows the empty jq state when the template declares none', async () => {
     const user = userEvent.setup({ delay: null });
     const client: StubApiClient = {
-      getStateTemplate: vi.fn().mockResolvedValue(doc({ template_jq: null })),
+      getStateTemplate: vi.fn().mockResolvedValue(stored({ template_jq: null })),
     };
     renderWithProviders(<StateTemplateDetail name="tally" />, { client });
     await screen.findByTestId('state-template-detail');

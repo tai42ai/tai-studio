@@ -64,6 +64,26 @@ describe('TemplatedTextField', () => {
     expect(last.content).toBeUndefined();
   });
 
+  it('describes the stored-template picker with the stored-source help, in stored mode only', async () => {
+    const user = userEvent.setup();
+    render(
+      <TemplatedTextField
+        label="Condition"
+        value={{ content: '.x' }}
+        templates={[{ id: 'tmpl_a' }]}
+        storedDescription="The stored template must return a boolean."
+        onChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen.queryByText('The stored template must return a boolean.'),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+    expect(screen.getByRole('combobox', { name: 'Condition' })).toHaveAccessibleDescription(
+      'The stored template must return a boolean.',
+    );
+  });
+
   it('carries render kwargs alongside the chosen source', async () => {
     const user = userEvent.setup();
     const onEmit = vi.fn();

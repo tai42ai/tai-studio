@@ -56,6 +56,7 @@ import { StateListItem } from '@tai42/api-client';
 import { StateSubject } from '@tai42/api-client';
 import { StateTemplateListItem } from '@tai42/api-client';
 import { StateUpdate } from '@tai42/api-client';
+import type { StorageInfo } from '@tai42/api-client';
 import type { SVGProps } from 'react';
 import type { TdHTMLAttributes } from 'react';
 import { TemplatedText } from '@tai42/api-client';
@@ -63,6 +64,7 @@ import type { TextareaHTMLAttributes } from 'react';
 import type { ThHTMLAttributes } from 'react';
 import { TokensPayload } from '@tai42/api-client';
 import { ToolMetaRecord } from '@tai42/api-client';
+import type { ToolSchema } from '@tai42/api-client';
 import { ToolTagEntry } from '@tai42/api-client';
 
 // @public (undocumented)
@@ -102,6 +104,7 @@ export function AdapterMapping(input: AdapterMappingProps): ReactNode;
 export interface AdapterMappingProps {
     readonly declaredInput: readonly string[];
     readonly onChange: (adapterJq: string | null) => void;
+    readonly platformInput?: readonly PlatformSetInput[];
     readonly sources?: BindingSourceSchemas;
     readonly suggestions?: readonly TemplateJqSuggestion[];
     readonly value: string;
@@ -144,7 +147,7 @@ export { ApiClient }
 export const ApiProvider: Provider<ApiClient | null>;
 
 // @public
-export function appendTjq(current: string, ref: string): string;
+export function appendTjq(current: string, ref: string, callName?: string): string;
 
 // @public
 export function AppLink<T extends RouteToken>(input: AppLinkProps<T>): ReactNode;
@@ -175,6 +178,14 @@ export const ArrowLeftIcon: IconComponent;
 
 // @public
 export const ArrowUpIcon: IconComponent;
+
+// @public
+export interface AttachInjections {
+    // (undocumented)
+    readonly onChange: (injections: readonly StateInjection[]) => void;
+    // (undocumented)
+    readonly value: readonly StateInjection[];
+}
 
 // @public (undocumented)
 export function AuthProvider(input: {
@@ -238,8 +249,19 @@ export interface BindingSourceSchemas {
 }
 
 // @public
+export type BindingStateAttachments = {
+    readonly status: 'loading';
+} | {
+    readonly status: 'error';
+    readonly message: string;
+} | {
+    readonly status: 'ready';
+    readonly templates: readonly string[];
+};
+
+// @public
 export interface BindingStateOption {
-    readonly attachedTemplates?: readonly string[];
+    readonly attachments?: BindingStateAttachments;
     readonly fields?: readonly SchemaFieldPath[];
     // (undocumented)
     readonly name: string;
@@ -285,7 +307,6 @@ export interface BindingTemplateJqOption {
 
 // @public
 export interface BindingTemplateOption {
-    readonly attached?: boolean;
     // (undocumented)
     readonly description?: string;
     // (undocumented)
@@ -296,6 +317,13 @@ export interface BindingTemplateOption {
 
 // @public
 export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string;
+
+// @public
+export function boundStateNames(binding: {
+    readonly states: readonly {
+        readonly state: string;
+    }[];
+} | null): string[];
 
 // @public (undocumented)
 export type Breakpoint = 'phone' | 'compact' | 'medium' | 'full';
@@ -715,6 +743,9 @@ export interface Discriminator {
 }
 
 // @public
+export function displayBlocksOf<E extends PageElement>(elements: readonly E[]): Exclude<E, FieldElement>[];
+
+// @public
 export function downloadBlob(blob: Blob, filename: string): void;
 
 // @public (undocumented)
@@ -741,6 +772,9 @@ export const EditIcon: IconComponent;
 
 // @public
 export function effectiveHidden(overlayHidden: boolean | null | undefined, declaredHidden: boolean): boolean;
+
+// @public
+export function elementDrawingOrder<E extends PageElement>(elements: readonly E[], properties: Readonly<Record<string, JsonSchema>>): E[];
 
 // @public
 export function ElicitationForm(input: ElicitationFormProps): ReactNode;
@@ -1127,6 +1161,17 @@ export interface FieldControlProps {
 export function fieldDrawingOrder(names: readonly string[], properties: Readonly<Record<string, JsonSchema>>): string[];
 
 // @public
+export interface FieldElement {
+    // (undocumented)
+    readonly kind: 'field';
+    // (undocumented)
+    readonly name: string;
+}
+
+// @public
+export function fieldNamesOf(elements: readonly PageElement[]): string[];
+
+// @public
 export function fieldPathsFromSchema(schema: unknown): SchemaFieldPath[];
 
 // @public
@@ -1361,7 +1406,7 @@ export interface FormValueUpdate {
 }
 
 // @public
-export function generateTemplateCall(ref: string, rows: readonly MappingRow[]): string;
+export function generateTemplateCall(ref: string, rows: readonly MappingRow[], callName?: string): string;
 
 // @public
 export const GridIcon: IconComponent;
@@ -1452,12 +1497,26 @@ export type IconComponent = (props: IconProps) => ReactElement;
 export type IconProps = SVGProps<SVGSVGElement>;
 
 // @public
+export interface InheritedBindingReads {
+    readonly presets: Read<Awaited<ReturnType<ApiClient['listPresets']>>>;
+    readonly presetVersions: (presets: readonly {
+        readonly name: string;
+    }[] | undefined) => Read<Awaited<ReturnType<ApiClient['listPresetVersions']>>>;
+}
+
+// @public
+export function inheritedBindingReads(api: ApiClient, tool: string): InheritedBindingReads;
+
+// @public
 export interface InheritedSubject {
     // (undocumented)
     readonly scope_expr: TemplatedText | null;
     // (undocumented)
-    readonly subject_expr: TemplatedText;
+    readonly subject_expr: TemplatedText | null;
 }
+
+// @public
+export const INJECTION_PARAMS_LABEL = "Injection params";
 
 // @public (undocumented)
 export function InjectionList(input: InjectionListProps): ReactNode;
@@ -1526,6 +1585,13 @@ export interface InteractionsStreamState {
     // (undocumented)
     readonly interactions: StreamInteraction[];
 }
+
+// @public
+export function invalidateBoundStateAttachments(cache: QueryInvalidator, binding: {
+    readonly states: readonly {
+        readonly state: string;
+    }[];
+} | null): Promise<void>;
 
 // @public
 export function isArraySchema(schema: JsonSchema): boolean;
@@ -1701,6 +1767,18 @@ export interface LinkButtonProps extends ButtonVariantProps, AnchorHTMLAttribute
 
 // @public
 export function lintSchemaText(text: string, requireTitle: boolean): SchemaLintResult;
+
+// @public
+export interface ListQueryLike<T> {
+    // (undocumented)
+    readonly data: readonly T[] | undefined;
+    // (undocumented)
+    readonly error: unknown;
+    // (undocumented)
+    readonly isError: boolean;
+    // (undocumented)
+    readonly isPending: boolean;
+}
 
 // @public
 export interface ListReadFlags {
@@ -2084,6 +2162,24 @@ export interface PageContribution {
 }
 
 // @public
+export interface PageElement {
+    // (undocumented)
+    readonly kind: string;
+}
+
+// @public
+export type PageElementRun<E extends PageElement> = {
+    readonly kind: 'fields';
+    readonly names: string[];
+} | {
+    readonly kind: 'element';
+    readonly element: Exclude<E, FieldElement>;
+};
+
+// @public
+export function pageElementRuns<E extends PageElement>(elements: readonly E[], properties: Readonly<Record<string, JsonSchema>>): PageElementRun<E>[];
+
+// @public
 export function PageFillProvider(input: {
     children: ReactNode;
 }): ReactNode;
@@ -2135,6 +2231,12 @@ export function parseTemplateCall(expr: string): {
 
 // @public
 export const PendingIcon: IconComponent;
+
+// @public
+export interface PlatformSetInput {
+    readonly key: string;
+    readonly setTo: string;
+}
 
 // @public
 export interface PluginContext {
@@ -2234,6 +2336,23 @@ export { PresetExtensionElement }
 export const PresetsIcon: IconComponent;
 
 // @public
+export const presetsListKey: readonly ["presets", "list"];
+
+// @public
+export function presetVersionsKey(name: string): readonly ['presets', 'versions', string];
+
+// @public
+export interface PresetVersionsQueryLike {
+    // (undocumented)
+    readonly data: readonly {
+        readonly is_current: boolean;
+        readonly body: {
+            readonly state_binding?: StateBinding | null;
+        };
+    }[] | undefined;
+}
+
+// @public
 export function previewHolders(state: HolderPreviewState): readonly ReferenceHolder[];
 
 // @public
@@ -2252,6 +2371,14 @@ export interface ProseScrollLabels {
     readonly pre?: string;
     // (undocumented)
     readonly table?: string;
+}
+
+// @public
+export interface QueryInvalidator {
+    // (undocumented)
+    invalidateQueries(filters: {
+        readonly queryKey: readonly unknown[];
+    }): Promise<void>;
 }
 
 // @public (undocumented)
@@ -2287,6 +2414,18 @@ export interface RadioOption {
     // (undocumented)
     readonly value: string;
     readonly visuallyHiddenLabel?: boolean;
+}
+
+// @public
+export interface Read<T> {
+    // (undocumented)
+    readonly enabled: boolean;
+    // (undocumented)
+    readonly queryFn: (context: {
+        readonly signal: AbortSignal;
+    }) => Promise<T>;
+    // (undocumented)
+    readonly queryKey: readonly unknown[];
 }
 
 // @public
@@ -2375,6 +2514,12 @@ export interface ResolvedTemplateJq extends BindingTemplateJqOption {
 
 // @public
 export function resolveMediaSrc(url: string, baseUrl: string, grammar: ServedMediaGrammar): string;
+
+// @public
+export function resolveNamedCall(callName: string, binding: StateBindingBase, catalog: readonly BindingTemplateOption[], naming: TemplateCallNaming): {
+    readonly state: string;
+    readonly ref: string;
+} | null;
 
 // @public
 export function resolveRef(schema: JsonSchema, root: JsonSchema): JsonSchema;
@@ -2624,6 +2769,9 @@ export interface SchemaLintResult {
 }
 
 // @public
+export function schemaWithRangeFloors(schema: JsonSchema, value: unknown): JsonSchema;
+
+// @public
 export function schemaWithSendOptions(schema: JsonSchema, options: FormChoiceLists): JsonSchema;
 
 // @public (undocumented)
@@ -2871,24 +3019,36 @@ export interface StackProps extends LayoutElementProps {
 
 export { StateAttach }
 
+// @public
+export type StateAttachBase = Omit<StateAttach, 'input_injections'>;
+
+// @public
+export function stateAttachmentsKey(name: string): readonly ['states', 'attachments', string];
+
+// @public
+export type StateAttachmentsQueryLike = ListQueryLike<{
+    readonly template: string;
+}>;
+
 // @public (undocumented)
 export function StateAttachRow(input: StateAttachRowProps): ReactNode;
 
 // @public (undocumented)
 export interface StateAttachRowProps {
     // (undocumented)
-    readonly attach: StateAttach;
+    readonly attach: StateAttachBase;
     readonly inherited?: InheritedSubject;
+    readonly injections?: AttachInjections;
     // (undocumented)
-    readonly onChange: (attach: StateAttach) => void;
+    readonly onChange: (attach: StateAttachBase) => void;
     // (undocumented)
     readonly onRemove: () => void;
+    readonly outcomeOnlyOnTurn: boolean;
     // (undocumented)
     readonly sources?: BindingSourceSchemas;
     // (undocumented)
     readonly statesCatalog: readonly BindingStateOption[];
-    // (undocumented)
-    readonly subjectError?: string;
+    readonly templateCallName?: (target: TemplateJqTarget) => string;
     readonly templates?: TemplatedTextCatalog;
     // (undocumented)
     readonly templatesCatalog: readonly BindingTemplateOption[];
@@ -2896,37 +3056,101 @@ export interface StateAttachRowProps {
 
 export { StateBinding }
 
-// @public (undocumented)
-export function StateBindingEditor(input: StateBindingEditorProps): ReactNode;
+// @public
+export interface StateBindingBase {
+    // (undocumented)
+    states: StateAttachBase[];
+}
 
 // @public (undocumented)
-export interface StateBindingEditorProps {
+export function StateBindingEditor(props: StateBindingEditorProps): ReactNode;
+
+// @public
+export interface StateBindingEditorBaseProps {
     readonly error?: string;
-    readonly inherited?: StateBinding | null;
+    readonly inherited?: StateBindingBase | null;
     readonly loading?: boolean;
-    // (undocumented)
-    readonly onChange: (value: StateBinding | null) => void;
+    readonly outcomeOnlyOnTurn: boolean;
     readonly sources?: BindingSourceSchemas;
     readonly statesCatalog: readonly BindingStateOption[];
+    readonly templateCallName?: TemplateCallNaming;
     readonly templatedTextTemplates?: TemplatedTextCatalog;
     readonly templatesCatalog: readonly BindingTemplateOption[];
+}
+
+// @public
+export interface StateBindingEditorData extends Omit<StateBindingEditorBaseProps, 'outcomeOnlyOnTurn'> {
+    // (undocumented)
+    readonly templatedTextTemplates: TemplatedTextCatalog;
+}
+
+// @public (undocumented)
+export function stateBindingEditorData(args: {
+    readonly tool: string;
+    readonly outputSchema?: JsonSchema | null;
+    readonly states: ListQueryLike<StateListItem>;
+    readonly stateTemplates: ListQueryLike<StateTemplateListItem>;
+    readonly boundStates: readonly string[];
+    readonly stateAttachments: readonly StateAttachmentsQueryLike[];
+    readonly storage: StoragePresenceQueryLike;
+    readonly templateNames: TemplateNamesQueryLike;
+    readonly toolSchema: ToolSchemaQueryLike;
+    readonly presetVersions?: PresetVersionsQueryLike;
+}): StateBindingEditorData;
+
+// @public
+export type StateBindingEditorProps = StateBindingEditorWithInjectionsProps | StateBindingEditorWithoutInjectionsProps;
+
+// @public
+export interface StateBindingEditorWithInjectionsProps extends StateBindingEditorBaseProps {
+    // (undocumented)
+    readonly inputInjections: true;
+    // (undocumented)
+    readonly onChange: (value: StateBinding | null) => void;
     readonly value: StateBinding | null;
 }
+
+// @public
+export interface StateBindingEditorWithoutInjectionsProps extends StateBindingEditorBaseProps {
+    // (undocumented)
+    readonly inputInjections: false;
+    // (undocumented)
+    readonly onChange: (value: StateBindingBase | null) => void;
+    readonly value: StateBindingBase | null;
+}
+
+// @public
+export interface StateBindingReads extends TemplatedTextReads {
+    readonly stateAttachments: (states: readonly string[], catalog: readonly {
+        readonly name: string;
+    }[] | undefined) => readonly Read<Awaited<ReturnType<ApiClient['listStateAttachments']>>>[];
+    // (undocumented)
+    readonly states: Read<Awaited<ReturnType<ApiClient['listStates']>>>;
+    // (undocumented)
+    readonly stateTemplates: Read<Awaited<ReturnType<ApiClient['listStateTemplates']>>>;
+    readonly toolSchema: Read<ToolSchema>;
+}
+
+// @public
+export function stateBindingReads(api: ApiClient, tool: string): StateBindingReads;
 
 // @public (undocumented)
 export function StateBindingSection(input: StateBindingSectionProps): ReactNode;
 
-// @public (undocumented)
-export interface StateBindingSectionProps extends StateBindingEditorProps {
+// @public
+export type StateBindingSectionProps = StateBindingEditorProps & {
     readonly label?: string;
-}
+};
+
+// @public
+export function stateDetailKey(name: string): readonly ['states', 'detail', string];
 
 export { StateInjection }
 
 export { StateListItem }
 
 // @public
-export function statesCatalogFromList(states: readonly StateListItem[]): BindingStateOption[];
+export function statesCatalogFromList(states: readonly StateListItem[], attachments: ReadonlyMap<string, BindingStateAttachments>): BindingStateOption[];
 
 // @public
 export const statesListKey: readonly ["states", "list"];
@@ -2972,6 +3196,9 @@ export interface StepperStep {
 export const StorageIcon: IconComponent;
 
 // @public
+export const storageInfoKey: readonly ["storage", "info"];
+
+// @public
 export interface StoragePresenceQueryLike {
     // (undocumented)
     readonly data?: {
@@ -3002,7 +3229,7 @@ export interface StructuredOutputProps {
 }
 
 // @public
-export const STUDIO_PLUGIN_API_VERSION = 4;
+export const STUDIO_PLUGIN_API_VERSION = 5;
 
 // @public
 export const SUBJECT_INCOMPLETE_MESSAGE = "A subject needs a target, a kind, and a key.";
@@ -3015,13 +3242,11 @@ export interface SubjectScopeFieldsProps {
     // (undocumented)
     readonly onScopeChange: (value: TemplatedText | null) => void;
     // (undocumented)
-    readonly onSubjectChange: (value: TemplatedText) => void;
+    readonly onSubjectChange: (value: TemplatedText | null) => void;
     // (undocumented)
     readonly scopeExpr: TemplatedText | null;
     // (undocumented)
-    readonly subjectError?: string;
-    // (undocumented)
-    readonly subjectExpr: TemplatedText;
+    readonly subjectExpr: TemplatedText | null;
     // (undocumented)
     readonly suggestions?: readonly TemplateJqSuggestion[];
     // (undocumented)
@@ -3227,6 +3452,9 @@ export interface TDProps extends TdHTMLAttributes<HTMLTableCellElement>, Numeric
     readonly ref?: Ref<HTMLTableCellElement>;
 }
 
+// @public
+export type TemplateCallNaming = (target: TemplateJqTarget, binding: StateBindingBase) => string;
+
 export { TemplatedText }
 
 // @public
@@ -3269,6 +3497,7 @@ export interface TemplatedTextFieldProps {
     readonly resolveError?: string;
     readonly storageAbsent?: boolean;
     readonly storagePresenceLoading?: boolean;
+    readonly storedDescription?: string;
     readonly templates?: readonly TemplatedTextTemplateOption[];
     readonly templatesError?: string;
     readonly templatesLoading?: boolean;
@@ -3290,6 +3519,15 @@ export interface TemplatedTextInlineProps {
 }
 
 // @public
+export interface TemplatedTextReads {
+    readonly storage: Read<StorageInfo>;
+    readonly templateNames: (storage: StoragePresenceQueryLike['data']) => Read<Awaited<ReturnType<ApiClient['listTemplates']>>>;
+}
+
+// @public (undocumented)
+export function templatedTextReads(api: ApiClient): TemplatedTextReads;
+
+// @public
 export function templatedTextSummary(value: TemplatedText | null): string;
 
 // @public
@@ -3301,12 +3539,23 @@ export interface TemplatedTextTemplateOption {
 
 // @public
 export interface TemplateJqSuggestion {
+    readonly callName?: string;
     // (undocumented)
     readonly description?: string;
     // (undocumented)
     readonly purpose: 'input' | 'update';
     readonly ref: string;
 }
+
+// @public
+export interface TemplateJqTarget {
+    readonly name: string;
+    readonly state: string;
+    readonly template: string;
+}
+
+// @public
+export const templateNamesKey: readonly ["templates", "names"];
 
 // @public
 export interface TemplateNamesQueryLike {
@@ -3506,6 +3755,22 @@ export interface ToolPickerProps {
 }
 
 // @public
+export function toolSchemaKey(name: string): readonly ['tool-schema', string];
+
+// @public
+export interface ToolSchemaQueryLike {
+    // (undocumented)
+    readonly data: {
+        readonly input?: unknown;
+        readonly output?: unknown;
+    } | undefined;
+    // (undocumented)
+    readonly isError: boolean;
+    // (undocumented)
+    readonly isPending: boolean;
+}
+
+// @public
 export function toolSearchShown(input: Pick<ToolPickerProps, 'query' | 'value' | 'excludeNames' | 'unlistedLabel' | 'disabled'>): boolean;
 
 // @public
@@ -3556,6 +3821,7 @@ export function UpdateList(input: UpdateListProps): ReactNode;
 export interface UpdateListProps {
     // (undocumented)
     readonly onChange: (updates: readonly StateUpdate[]) => void;
+    readonly outcomeOnlyOnTurn: boolean;
     // (undocumented)
     readonly sources?: BindingSourceSchemas;
     // (undocumented)

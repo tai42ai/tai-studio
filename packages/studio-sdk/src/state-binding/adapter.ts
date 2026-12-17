@@ -246,11 +246,17 @@ export function parseAdapter(jq: string): MappingRow[] | null {
 // contains `__` and never ends in `_` — so the FIRST `__` in the call name is the
 // unambiguous template/name boundary. Resolution back to a catalog ref is therefore
 // injective, but done catalog-driven (`resolveCallName`, `catalog.ts`) rather than by
-// string splitting, since a jq name may itself contain `__` after that boundary. A jq
-// field whose expression is EXACTLY this generated call reopens as the mapping form;
-// any other expression reopens as raw jq.
+// string splitting, since a jq name may itself contain `__` after that boundary. That
+// naming is the default: a host may name the call itself (`TemplateCallNaming`,
+// `catalog.ts`), and its names read back through `resolveNamedCall`. A call name, the
+// platform's or a host's, is one or more of `a-z`, `0-9` and `_` (`CALL_NAME`): every
+// name `generateTemplateCall` writes parses back, and it refuses any other. A jq field
+// whose expression is EXACTLY this generated call reopens as the mapping form; any other
+// expression reopens as raw jq.
 
-const TEMPLATE_CALL = /^tjq_([a-z][a-z0-9_]*)\(([\s\S]*)\)$/;
+const CALL_NAME = '[a-z0-9_]+';
+const CALL_NAME_RE = new RegExp(`^${CALL_NAME}$`);
+const TEMPLATE_CALL = new RegExp(`^tjq_(${CALL_NAME})\\(([\\s\\S]*)\\)$`);
 
 /**
  * Encode a template-name slug for a jq identifier: each `-` becomes `_`. Under the slug
@@ -261,7 +267,10 @@ export function encodeTemplateSegment(template: string): string {
   return template.replace(/-/g, '_');
 }
 
-/** The jq call-name of a catalog ref: `template.name` → `enc(template)__name`; a bare `name` unchanged. */
+/**
+ * The platform naming of a catalog ref's call: `template.name` → `enc(template)__name`; a
+ * bare `name` unchanged.
+ */
 function refToCallName(ref: string): string {
   const dot = ref.indexOf('.');
   if (dot === -1) return ref;
@@ -270,19 +279,30 @@ function refToCallName(ref: string): string {
 
 /**
  * The single-expression form of a named template update built from a mapping form:
- * `tjq_<enc(template)>__<name>({…})` for a qualified ref, `tjq_<name>({…})` for a bare
- * one (see the module note on the `__` boundary invariant).
+ * `tjq_<callName>({…})`. `callName` is the name a host's naming gives the jq of `ref`;
+ * without one it is the platform naming of the ref, `<enc(template)>__<name>` for a
+ * qualified ref and `<name>` for a bare one (see the module note on the `__` boundary
+ * invariant). A `callName` outside the call-name alphabet (`a-z`, `0-9`, `_`) throws.
  */
-export function generateTemplateCall(ref: string, rows: readonly MappingRow[]): string {
+export function generateTemplateCall(
+  ref: string,
+  rows: readonly MappingRow[],
+  callName: string = refToCallName(ref),
+): string {
+  if (!CALL_NAME_RE.test(callName)) {
+    throw new Error(
+      `Invalid template call name "${callName}": a call name is made of a-z, 0-9 and _.`,
+    );
+  }
   const compiled = compileAdapter(rows);
-  return `tjq_${refToCallName(ref)}(${compiled.ok ? compiled.jq : '{}'})`;
+  return `tjq_${callName}(${compiled.ok ? compiled.jq : '{}'})`;
 }
 
 /**
  * Recover `{ callName, adapter }` from a `tjq_<callName>(<adapter>)` call, or `null`
  * otherwise. `callName` is the RAW jq identifier — NEVER split here (a jq name may carry
  * its own `__` past the template boundary); resolve it to a catalog ref with
- * `resolveCallName`.
+ * `resolveCallName`, or with `resolveNamedCall` for a name a host's naming gave.
  */
 export function parseTemplateCall(expr: string): { callName: string; adapter: string } | null {
   const match = TEMPLATE_CALL.exec(expr.trim());

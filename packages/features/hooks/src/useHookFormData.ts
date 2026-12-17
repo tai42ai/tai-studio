@@ -7,17 +7,15 @@
  * catalogs, inherited binding and tool-schema field sources. Every fetch is a
  * shared React Query so the page serves each once.
  */
-import type { HookList, TokensPayload, ToolTagEntry } from '@tai42/api-client';
+import type { HookList, StateBinding, TokensPayload, ToolTagEntry } from '@tai42/api-client';
 import {
-  errorMessage,
+  boundStateNames,
   type ExecutionKeyBinding,
-  fieldPathsFromSchema,
-  type StateBindingEditorProps,
-  statesCatalogFromList,
-  statesListKey,
-  stateTemplatesKey,
-  templatedTextCatalog,
-  templatesCatalogFromList,
+  inheritedBindingReads,
+  type StateBindingEditorData,
+  stateBindingEditorData,
+  stateBindingReads,
+  type TemplatedTextCatalog,
   toolDescriptionsByName,
   toolsListKey,
   toolTagsKey,
@@ -25,14 +23,11 @@ import {
   useExecutionKeyBinding,
   useToolDisplayNames,
 } from '@tai42/studio-sdk';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { hooksListKey } from './keys';
 import { useExecutionKeys } from './use-execution-keys';
-
-type TemplatedTextTemplates = ReturnType<typeof templatedTextCatalog>;
-type StateBindingProps = Omit<StateBindingEditorProps, 'value' | 'onChange'>;
 
 export interface HookFormData {
   readonly hooksQuery: UseQueryResult<HookList>;
@@ -46,91 +41,39 @@ export interface HookFormData {
   readonly toolDescriptions: Readonly<Record<string, string>>;
   readonly binding: ExecutionKeyBinding;
   readonly existingNames: ReadonlySet<string>;
-  readonly templatedTextTemplates: TemplatedTextTemplates;
+  readonly templatedTextTemplates: TemplatedTextCatalog;
   readonly targetOptions: readonly { readonly value: string; readonly label: string }[];
-  readonly stateBinding: StateBindingProps;
+  readonly stateBinding: StateBindingEditorData;
 }
 
-/** The stored templates the condition/expr id pickers offer — gated on a storage
- * backend being present (the list door 500s without one). */
-function useTemplatedTextTemplates(): TemplatedTextTemplates {
+/** The state-binding editor's catalogs, inherited binding and tool-schema sources, read
+ *  for the trimmed tool and the form's binding. */
+function useStateBinding(tool: string, stateBinding: StateBinding | null): StateBindingEditorData {
   const api = useApi();
-  const storageQuery = useQuery({
-    queryKey: ['storage', 'info'],
-    queryFn: ({ signal }) => api.getStorageInfo(signal),
+  const reads = stateBindingReads(api, tool);
+  const inherited = inheritedBindingReads(api, tool);
+  const states = useQuery(reads.states);
+  const stateTemplates = useQuery(reads.stateTemplates);
+  const storage = useQuery(reads.storage);
+  const templateNames = useQuery(reads.templateNames(storage.data));
+  const toolSchema = useQuery(reads.toolSchema);
+  const boundStates = boundStateNames(stateBinding);
+  const stateAttachments = useQueries({
+    queries: reads.stateAttachments(boundStates, states.data),
   });
-  const templatesQuery = useQuery({
-    queryKey: ['templates', 'names'],
-    queryFn: ({ signal }) => api.listTemplates(signal),
-    enabled: storageQuery.data?.present === true,
+  const presets = useQuery(inherited.presets);
+  const presetVersions = useQuery(inherited.presetVersions(presets.data));
+  return stateBindingEditorData({
+    tool,
+    states,
+    stateTemplates,
+    boundStates,
+    stateAttachments,
+    storage,
+    templateNames,
+    toolSchema,
+    presetVersions,
   });
-  return templatedTextCatalog(storageQuery, templatesQuery);
-}
-
-type QueryLike<T> = Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isError' | 'error'>;
-
-/** The tool-schema field sources a binding picker offers when a schema is known. */
-function bindingSources(
-  schemaQuery: QueryLike<{ input?: unknown; output?: unknown }>,
-  trimmedTool: string,
-): NonNullable<StateBindingProps['sources']> {
-  return {
-    input: fieldPathsFromSchema(schemaQuery.data?.input),
-    output: fieldPathsFromSchema(schemaQuery.data?.output),
-    loading: trimmedTool !== '' && schemaQuery.isPending,
-    error: schemaQuery.isError ? "Couldn't load the tool's fields." : undefined,
-  };
-}
-
-/** The catalog fetch's error message, or `undefined` when both catalogs are fine. */
-function catalogError(
-  states: QueryLike<unknown>,
-  templates: QueryLike<unknown>,
-): string | undefined {
-  if (!states.isError && !templates.isError) return undefined;
-  return errorMessage(states.error ?? templates.error);
-}
-
-/** The state-binding editor's catalogs, inherited binding and tool-schema sources. */
-function useStateBindingProps(
-  tool: string,
-  templatedTextTemplates: TemplatedTextTemplates,
-): StateBindingProps {
-  const api = useApi();
-  const trimmedTool = tool.trim();
-  const statesQuery = useQuery({
-    queryKey: statesListKey,
-    queryFn: ({ signal }) => api.listStates(signal),
-  });
-  const templatesQuery = useQuery({
-    queryKey: stateTemplatesKey,
-    queryFn: ({ signal }) => api.listStateTemplates(signal),
-  });
-  const schemaQuery = useQuery({
-    queryKey: ['state-binding', 'tool-schema', tool],
-    queryFn: ({ signal }) => api.getToolSchema(trimmedTool, signal),
-    enabled: trimmedTool !== '',
-  });
-  const presetsQuery = useQuery({
-    queryKey: ['state-binding', 'presets'],
-    queryFn: ({ signal }) => api.listPresets(signal),
-  });
-  const toolIsPreset = presetsQuery.data?.some((p) => p.name === trimmedTool) ?? false;
-  const versionsQuery = useQuery({
-    queryKey: ['state-binding', 'preset-versions', trimmedTool],
-    queryFn: ({ signal }) => api.listPresetVersions(trimmedTool, signal),
-    enabled: toolIsPreset && trimmedTool !== '',
-  });
-
-  return {
-    statesCatalog: statesCatalogFromList(statesQuery.data ?? []),
-    templatesCatalog: templatesCatalogFromList(templatesQuery.data ?? []),
-    templatedTextTemplates,
-    inherited: versionsQuery.data?.find((v) => v.is_current)?.body.state_binding ?? null,
-    sources: bindingSources(schemaQuery, trimmedTool),
-    loading: statesQuery.isPending || templatesQuery.isPending,
-    error: catalogError(statesQuery, templatesQuery),
-  };
 }
 
 /** The conversation targets a subject may point at; fetched only while the group is open. */
@@ -152,13 +95,17 @@ function useConversationTargets(
 export function useHookFormData({
   tool,
   subjectOpen,
+  stateBinding: bindingValue,
 }: {
   readonly tool: string;
   readonly subjectOpen: boolean;
+  /** The form's state binding; its states' attachments are read. */
+  readonly stateBinding: StateBinding | null;
 }): HookFormData {
   const api = useApi();
-  const templatedTextTemplates = useTemplatedTextTemplates();
-  const stateBinding = useStateBindingProps(tool, templatedTextTemplates);
+  const stateBinding = useStateBinding(tool.trim(), bindingValue);
+  // The condition/expr id pickers offer the same stored templates the binding editor resolved.
+  const templatedTextTemplates = stateBinding.templatedTextTemplates;
   const targetOptions = useConversationTargets(subjectOpen);
   const binding = useExecutionKeyBinding();
   const keysQuery = useExecutionKeys(binding.mode === 'checked');

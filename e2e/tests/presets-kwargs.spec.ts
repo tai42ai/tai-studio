@@ -14,7 +14,7 @@ import { type APIRequestContext, expect, type Page, request as apiRequest } from
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
+import { API_KEY, gone, seedCredential } from './helpers';
 
 needs('kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
 
@@ -136,7 +136,7 @@ test.describe('fixed-kwargs editor on the preset doors (composed path)', () => {
         .poll(async () => persistedKwargs(api, preset), { timeout: 10_000 })
         .toEqual({ name: 'Grace', count: 3, mood: MARKER });
     } finally {
-      await api.delete(`/api/presets/${preset}`).catch(() => undefined);
+      await gone(await api.delete(`/api/presets/${preset}`), 'remove the preset');
       await api.dispose();
     }
   });
@@ -171,7 +171,7 @@ test.describe('fixed-kwargs editor on the preset doors (composed path)', () => {
 
       expect(await persistedKwargs(api, preset)).toEqual({ name: 'Ada', count: 5, loud: true });
     } finally {
-      await api.delete(`/api/presets/${preset}`).catch(() => undefined);
+      await gone(await api.delete(`/api/presets/${preset}`), 'remove the preset');
       await api.dispose();
     }
   });

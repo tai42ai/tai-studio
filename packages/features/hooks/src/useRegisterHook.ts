@@ -4,7 +4,7 @@
  * clears the form through `onReset`.
  */
 import type { HookRegister } from '@tai42/api-client';
-import { useApi } from '@tai42/studio-sdk';
+import { invalidateBoundStateAttachments, useApi } from '@tai42/studio-sdk';
 import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/react-query';
 
 import { HOOKS_KEY_ROOT } from './keys';
@@ -20,8 +20,9 @@ export function useRegisterHook({
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (params: HookRegister) => api.registerHook(params),
-    onSuccess: () => {
+    onSuccess: (_registered, params) => {
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === HOOKS_KEY_ROOT });
+      void invalidateBoundStateAttachments(queryClient, params.state_binding ?? null);
       if (onClose !== undefined) {
         onClose();
         return;

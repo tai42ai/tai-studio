@@ -25,8 +25,13 @@ export {
   parseTemplateCall,
   rowValueJq,
 } from './adapter';
-export type { AdapterMappingProps } from './AdapterMapping';
+export type { AdapterMappingProps, PlatformSetInput } from './AdapterMapping';
 export { AdapterMapping } from './AdapterMapping';
+export type { QueryInvalidator } from './attachments-cache';
+export { invalidateBoundStateAttachments } from './attachments-cache';
+export type { InheritedBindingReads, StateBindingReads } from './binding-reads';
+export { boundStateNames, inheritedBindingReads, stateBindingReads } from './binding-reads';
+export type { StateAttachBase, StateBindingBase } from './binding-value';
 export type { BindingJqFieldProps, TemplateJqSuggestion } from './BindingJqField';
 export { appendTjq, BindingJqField } from './BindingJqField';
 export type { BindingTemplatedJqFieldProps } from './BindingTemplatedJqField';
@@ -36,25 +41,44 @@ export {
   statesCatalogFromList,
   templatesCatalogFromList,
 } from './build-catalog';
-export type { ResolvedTemplateJq } from './catalog';
-export { findByRef, resolveCallName, resolveTemplateJq } from './catalog';
+export type { ResolvedTemplateJq, TemplateCallNaming, TemplateJqTarget } from './catalog';
+export { findByRef, resolveCallName, resolveNamedCall, resolveTemplateJq } from './catalog';
+export type {
+  ListQueryLike,
+  PresetVersionsQueryLike,
+  StateAttachmentsQueryLike,
+  StateBindingEditorData,
+  ToolSchemaQueryLike,
+} from './editor-data';
+export { stateBindingEditorData } from './editor-data';
 export type { InjectionListProps } from './InputInjectionRow';
-export { InjectionList } from './InputInjectionRow';
-export type { InheritedSubject, StateAttachRowProps } from './StateAttachRow';
+export { INJECTION_PARAMS_LABEL, InjectionList } from './InputInjectionRow';
+export type { AttachInjections, InheritedSubject, StateAttachRowProps } from './StateAttachRow';
 export { StateAttachRow } from './StateAttachRow';
-export type { StateBindingEditorProps } from './StateBindingEditor';
+export type {
+  StateBindingEditorBaseProps,
+  StateBindingEditorProps,
+  StateBindingEditorWithInjectionsProps,
+  StateBindingEditorWithoutInjectionsProps,
+} from './StateBindingEditor';
 export { StateBindingEditor } from './StateBindingEditor';
 export type { StateBindingSectionProps } from './StateBindingSection';
 export { StateBindingSection } from './StateBindingSection';
 export type { SubjectScopeFieldsProps } from './SubjectScopeFields';
 export { SubjectScopeFields } from './SubjectScopeFields';
-export type { StoragePresenceQueryLike, TemplateNamesQueryLike } from './templated-text-catalog';
-export { templatedTextCatalog } from './templated-text-catalog';
+export type {
+  StoragePresenceQueryLike,
+  TemplatedTextReads,
+  TemplateNamesQueryLike,
+} from './templated-text-catalog';
+export { templatedTextCatalog, templatedTextReads } from './templated-text-catalog';
 export type {
   BindingSourceSchemas,
+  BindingStateAttachments,
   BindingStateOption,
   BindingTemplateJqOption,
   BindingTemplateOption,
+  Read,
   SchemaFieldPath,
   TemplatedTextCatalog,
 } from './types';

@@ -17,7 +17,7 @@ import { expect, type Page, request as apiRequest } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, EXECUTION_KEY_ID, seedCredential } from './helpers';
+import { API_KEY, EXECUTION_KEY_ID, gone, seedCredential } from './helpers';
 
 needs('kind:states', 'mutable', 'setting:hooks');
 
@@ -61,10 +61,10 @@ const TEMPLATE_DOC = {
 /** The record-page URL for the authored subject (`<kind>:<key>` + `<target_kind>:<name>`). */
 const RECORD_PATH = `/states?state=${STATE}&subject=thread:${SUBJECT_KEY}&target=${TARGET_KIND}:${TARGET_NAME}`;
 
-/** The catalog's file input (the `Upload template` label wraps it). Scoped past the master
- * list's own hidden upload input, which is also on the page in split mode. */
+/** The catalog's hidden file input behind its `Upload template` button, told apart from the
+ * master list's own hidden upload input, which is also on the page in split mode. */
 function catalogUploadInput(page: Page) {
-  return page.locator('label:has-text("Upload template") input[type="file"]');
+  return page.getByTestId('template-upload-input');
 }
 
 /** A template document as a Playwright upload payload. */
@@ -87,10 +87,16 @@ test.describe.serial('the platform state store, end to end', () => {
       extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
     });
     try {
-      await api.delete(`/api/hooks/${CONSUMER_HOOK}`).catch(() => undefined);
-      await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`).catch(() => undefined);
-      await api.delete(`/api/states/${STATE}`).catch(() => undefined);
-      await api.delete(`/api/state-templates/${TEMPLATE}`).catch(() => undefined);
+      await gone(await api.delete(`/api/hooks/${CONSUMER_HOOK}`), 'remove the consumer hook');
+      await gone(
+        await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+        'detach the template',
+      );
+      await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
+      await gone(
+        await api.delete(`/api/state-templates/${TEMPLATE}`),
+        'remove the template document',
+      );
     } finally {
       await api.dispose();
     }

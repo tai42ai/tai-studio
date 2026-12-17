@@ -6,7 +6,7 @@
  * submits and asserts the PERSISTED `state_binding` document AND the generated adapter
  * jq on the stored preset version.
  *
- * Fixtures use a domain-agnostic accumulator vocabulary (counters/tally/bump), never a
+ * Fixtures use a domain-agnostic accumulator vocabulary (counters/tally/bump/settle), never a
  * business scenario. It exercises the tai42 state-template + door `state_binding`
  * surfaces: born-red until the composed backend serves them, green once it does.
  */
@@ -14,7 +14,7 @@ import { type APIRequestContext, expect, type Page, request as apiRequest } from
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
+import { API_KEY, gone, ok, seedCredential } from './helpers';
 
 needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
 
@@ -25,12 +25,6 @@ const PRESET = `tally-${String(Date.now())}`;
 const PRESET_DEFAULT = `tally-default-${String(Date.now())}`;
 
 async function seedBindingFixture(api: APIRequestContext): Promise<void> {
-  const ok = async (
-    res: Awaited<ReturnType<APIRequestContext['put']>>,
-    what: string,
-  ): Promise<void> => {
-    if (!res.ok()) throw new Error(`${what} failed (${String(res.status())}): ${await res.text()}`);
-  };
   await ok(
     await api.put(`/api/states/${STATE}`, {
       data: {
@@ -46,21 +40,36 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
       data: {
-        kind: 'state-template',
-        name: TEMPLATE,
-        description: 'A running tally.',
-        schema: { type: 'object', properties: { total: { type: 'number' } } },
-        parameters: {},
-        regimes: [{ path: ['total'], regime: 'single' }],
-        template_jq: {
-          bump: {
-            description: 'Add to the total.',
-            purpose: 'update',
-            params: ['total'],
-            reads: [],
-            writes: [['total']],
-            jq: {
-              content: '[{ op: "set", path: ["total"], value: (.total + $input.total) }]',
+        document: {
+          kind: 'state-template',
+          name: TEMPLATE,
+          description: 'A running tally.',
+          schema: { type: 'object', properties: { total: { type: 'number' } } },
+          parameters: {},
+          regimes: [{ path: ['total'], regime: 'single' }],
+          template_jq: {
+            bump: {
+              description: 'Add to the total.',
+              purpose: 'update',
+              params: ['total'],
+              reads: [],
+              writes: [['total']],
+              jq: {
+                content: '[{ op: "set", path: ["total"], value: (.total + $input.total) }]',
+              },
+            },
+            // An update that may apply on the reply's delivery outcome declares the `status`
+            // the platform sets beside its own input.
+            settle: {
+              description: 'Add to the total once the reply is delivered.',
+              purpose: 'update',
+              params: ['total', 'status'],
+              reads: [],
+              writes: [['total']],
+              jq: {
+                content:
+                  '[{ op: "set", path: ["total"], value: (.total + (if $input.status == "delivered" then $input.total else 0 end)) }]',
+              },
             },
           },
         },
@@ -68,7 +77,10 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
     }),
     'upload template document',
   );
-  await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`).catch(() => undefined);
+  await gone(
+    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+    'detach the template',
+  );
   await ok(
     await api.put(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
       data: { path: [], parameters: {}, declarations: {} },
@@ -131,8 +143,24 @@ test.describe('state binding on a door form (composed path)', () => {
       await page.getByRole('checkbox', { name: TEMPLATE }).click();
       await fillSubject(page, '.subject_id');
       await page.getByRole('button', { name: 'Add update' }).click();
-      // The named `bump` update's adapter maps its `total` input from the run output.
+      await page.getByRole('combobox', { name: 'Update source 1' }).click();
+      await page
+        .getByRole('option', { name: 'settle — Add to the total once the reply is delivered.' })
+        .click();
+      // The named `settle` update's adapter maps its `total` input from the run output.
       await page.getByTestId('adapter-row-total').getByLabel('Field path').fill('total');
+      // A template update may wait for the reply's delivery outcome instead of the run's result;
+      // then the platform sets `status`, so the mapping drops its row and shows it read-only.
+      await page.getByRole('combobox', { name: 'Applies' }).click();
+      await page.getByRole('option', { name: "On the reply's delivery outcome" }).click();
+      await expect(page.getByTestId('adapter-row-status')).toHaveCount(0);
+      await expect(page.getByTestId('adapter-platform-status')).toHaveText(
+        "status — set by the platform to the reply's delivery status",
+      );
+      // A preset run may start outside a conversation turn, where an outcome update cannot apply.
+      await expect(page.getByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
+        "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.",
+      );
 
       // The list header's open button stays mounted while the dialog is open (the form
       // renders additively), so the shared "Create preset" label is ambiguous at the
@@ -147,6 +175,7 @@ test.describe('state binding on a door form (composed path)', () => {
           updates: {
             template_jq: string | null;
             adapter: { content?: string; id?: string } | null;
+            on: 'result' | 'outcome';
           }[];
         }[];
       }
@@ -172,11 +201,13 @@ test.describe('state binding on a door form (composed path)', () => {
       expect(attach.state).toBe(STATE);
       expect(attach.templates).toContain(TEMPLATE);
       expect(attach.subject_expr).toEqual({ content: '.subject_id' });
-      expect(attach.updates[0]?.template_jq).toBe('bump');
-      // The generated adapter is the canonical, parseable shape the editor emits.
+      expect(attach.updates[0]?.template_jq).toBe('settle');
+      // The generated adapter is the canonical, parseable shape the editor emits, and leaves
+      // out the `status` the platform sets.
       expect(attach.updates[0]?.adapter).toEqual({ content: '{ total: (.total) }' });
+      expect(attach.updates[0]?.on).toBe('outcome');
     } finally {
-      await api.delete(`/api/presets/${PRESET}`).catch(() => undefined);
+      await gone(await api.delete(`/api/presets/${PRESET}`), 'remove the preset');
       await api.dispose();
     }
   });
@@ -241,7 +272,10 @@ test.describe('state binding on a door form (composed path)', () => {
       // failed the platform's save-time compile check and left no persisted binding.
       expect(update?.adapter).toEqual({ content: '{ total: (.) }' });
     } finally {
-      await api.delete(`/api/presets/${PRESET_DEFAULT}`).catch(() => undefined);
+      await gone(
+        await api.delete(`/api/presets/${PRESET_DEFAULT}`),
+        'remove the default-adapter preset',
+      );
       await api.dispose();
     }
   });

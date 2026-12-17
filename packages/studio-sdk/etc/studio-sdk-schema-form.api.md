@@ -47,6 +47,12 @@ export interface Discriminator {
 }
 
 // @public
+export function displayBlocksOf<E extends PageElement>(elements: readonly E[]): Exclude<E, FieldElement>[];
+
+// @public
+export function elementDrawingOrder<E extends PageElement>(elements: readonly E[], properties: Readonly<Record<string, JsonSchema>>): E[];
+
+// @public
 export function errorPathField(path: string): string;
 
 // @public
@@ -102,6 +108,17 @@ export interface ExpressionInputVariable {
 
 // @public
 export function fieldDrawingOrder(names: readonly string[], properties: Readonly<Record<string, JsonSchema>>): string[];
+
+// @public
+export interface FieldElement {
+    // (undocumented)
+    readonly kind: 'field';
+    // (undocumented)
+    readonly name: string;
+}
+
+// @public
+export function fieldNamesOf(elements: readonly PageElement[]): string[];
 
 // @public
 export interface FieldWords {
@@ -247,6 +264,24 @@ export class NoFiniteValueError extends Error {
 }
 
 // @public
+export interface PageElement {
+    // (undocumented)
+    readonly kind: string;
+}
+
+// @public
+export type PageElementRun<E extends PageElement> = {
+    readonly kind: 'fields';
+    readonly names: string[];
+} | {
+    readonly kind: 'element';
+    readonly element: Exclude<E, FieldElement>;
+};
+
+// @public
+export function pageElementRuns<E extends PageElement>(elements: readonly E[], properties: Readonly<Record<string, JsonSchema>>): PageElementRun<E>[];
+
+// @public
 export interface ReadbackWords {
     // (undocumented)
     readonly falseLabel?: string | null;
@@ -298,6 +333,9 @@ export interface SchemaFormProps {
     // (undocumented)
     readonly value: unknown;
 }
+
+// @public
+export function schemaWithRangeFloors(schema: JsonSchema, value: unknown): JsonSchema;
 
 // @public
 export function schemaWithSendOptions(schema: JsonSchema, options: FormChoiceLists): JsonSchema;

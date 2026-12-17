@@ -764,3 +764,45 @@ describe('RegisterHookForm — execution-key binding', () => {
     expect(screen.getByRole('button', { name: 'Register' })).toBeDisabled();
   });
 });
+
+describe('RegisterHookForm — when a bound update applies', () => {
+  it('says an outcome update applies only on a conversation turn, for a hook run', async () => {
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+      listStateTemplates: vi.fn().mockResolvedValue([]),
+    };
+    const initial = hook({
+      name: 'tally-hook',
+      state_binding: {
+        states: [
+          {
+            state: 'counters',
+            templates: [],
+            subject_expr: { content: '.k' },
+            scope_expr: null,
+            input_injections: [],
+            updates: [
+              {
+                template_jq: 'settle',
+                jq: null,
+                adapter: null,
+                op_id: null,
+                on: 'outcome',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    renderWithProviders(<RegisterHookForm initial={initial} onClose={vi.fn()} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+    expect(await screen.findByTestId('update-row-0')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
+      "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.",
+    );
+  });
+});

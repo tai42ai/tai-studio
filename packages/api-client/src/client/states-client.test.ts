@@ -510,39 +510,62 @@ describe('states client transport', () => {
     expect(out.name).toBe('active');
   });
 
-  it('getStateTemplate() reads one template document from the sibling collection', async () => {
+  it('getStateTemplate() reads one template with its jq file from the sibling collection', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
         data: {
-          kind: 'state-template',
-          name: 'notes',
-          schema: { type: 'object' },
-          declarations: null,
+          document: {
+            kind: 'state-template',
+            name: 'notes',
+            schema: { type: 'object' },
+            declarations: null,
+          },
+          jq: 'def notes_count: length;\n',
         },
       }),
     );
     const out = await client.getStateTemplate('notes');
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/state-templates/notes');
-    expect(out.name).toBe('notes');
-    expect(out.declarations).toBeNull();
+    expect(out.document.name).toBe('notes');
+    expect(out.document.declarations).toBeNull();
+    expect(out.jq).toBe('def notes_count: length;\n');
   });
 
-  it('putStateTemplate() PUTs the document, adding replace=true only when asked', async () => {
+  it('getStateTemplate() reads a null jq for a template with no jq file', async () => {
+    const { client } = harness(() =>
+      jsonResponse({
+        data: { document: { kind: 'state-template', name: 'notes', schema: {} }, jq: null },
+      }),
+    );
+    expect((await client.getStateTemplate('notes')).jq).toBeNull();
+  });
+
+  it('putStateTemplate() PUTs the document and its jq file, adding replace=true only when asked', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { kind: 'state-template', name: 'notes', schema: { type: 'object' } } }),
     );
-    await client.putStateTemplate('notes', { name: 'notes', schema: { type: 'object' } }, true);
+    const jq = 'def notes_count: length;\n';
+    await client.putStateTemplate(
+      'notes',
+      { document: { name: 'notes', schema: { type: 'object' } }, jq },
+      true,
+    );
     expect(captured[0]?.method).toBe('PUT');
     expect(captured[0]?.url).toBe('/api/state-templates/notes?replace=true');
-    expect(captured[0]?.body).toEqual({ name: 'notes', schema: { type: 'object' } });
+    expect(captured[0]?.body).toEqual({
+      document: { name: 'notes', schema: { type: 'object' } },
+      jq,
+    });
   });
 
   it('putStateTemplate() omits the replace query when replace is not requested', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { kind: 'state-template', name: 'notes', schema: { type: 'object' } } }),
     );
-    await client.putStateTemplate('notes', { name: 'notes', schema: { type: 'object' } });
+    await client.putStateTemplate('notes', {
+      document: { name: 'notes', schema: { type: 'object' } },
+    });
     expect(captured[0]?.url).toBe('/api/state-templates/notes');
   });
 
@@ -709,12 +732,12 @@ describe('state-binding schema', () => {
     expect(() => schemas.stateInjection.parse({ template_jq: 'balance.current' })).toThrow();
   });
 
-  it('throws on an attach missing its subject expression', () => {
-    expect(() => schemas.stateAttach.parse({ state: 'notes' })).toThrow();
+  it('defaults an omitted subject expression to null (the run context supplies the record)', () => {
+    expect(schemas.stateAttach.parse({ state: 'notes' }).subject_expr).toBeNull();
   });
 
   it('leaves subject-expression non-emptiness to the server (the published schema does not constrain it)', () => {
-    // The published contract schema types subject_expr as a plain templated text with
+    // The published contract schema types subject_expr as a nullable templated text with
     // no min-length, so the generated schema parses one the server would later refuse;
     // non-emptiness is the server's authority, not a client-side refinement.
     expect(

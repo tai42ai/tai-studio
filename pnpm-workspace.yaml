@@ -7,7 +7,7 @@ packages:
 # Single source of truth for the ranges of third-party deps shared across more
 # than one workspace package. Package manifests reference these with `catalog:`.
 catalog:
-  '@microsoft/api-extractor': 7.59.2
+  '@microsoft/api-extractor': 7.61.0
   '@tanstack/react-query': ^5.103.1
   '@testing-library/jest-dom': ^7.0.1
   '@testing-library/react': ^16.3.3
@@ -26,7 +26,7 @@ catalog:
   typescript: ^6.0.3
   uqr: ^0.1.3
   vite: ^8.3.5
-  vitest: ^5.0.5
+  vitest: ^5.1.2
 
 allowBuilds:
   esbuild: true
@@ -39,10 +39,14 @@ onlyBuiltDependencies:
   - msw
 
 overrides:
-  # minimatch globparts-amplification DoS in >=7 <11.0.1. typescript-estree (^10.2.2)
-  # and @microsoft/api-extractor (10.2.3) ask for the 10.x line; both call only
-  # the minimatch() function, which 11.x keeps. Dev-only.
-  'minimatch@10': '>=11.0.1 <12'
+  # minimatch DoS and escape() advisories reach through 11.0.7, patched at 11.0.8;
+  # the 10.x line has no patched release. typescript-estree (^10.2.2) and
+  # @microsoft/api-extractor (10.2.3) ask for the 10.x line; both call only the
+  # minimatch() function, which 11.x keeps. Dev-only.
+  'minimatch@10': '>=11.0.8 <12'
+  # cross-spawn Windows command- and argument-injection advisories in the 7.x line,
+  # patched at 7.1.1. Dev-only, reached transitively through eslint (^7.0.6).
+  'cross-spawn@7': '>=7.1.1 <8'
   # Pin both brace-expansion lines to their DoS-patched releases: 5.x (minimatch@11,
   # via typescript-eslint and api-extractor) at >=5.0.12, the floor minimatch@11 asks
   # for, and 1.x (minimatch@3, via eslint-plugin-jsx-a11y, which cannot move to 5.x
@@ -70,6 +74,9 @@ overrides:
   # advisories in the 3.x line, patched at 3.1.9. Dev-only, reached transitively
   # through @microsoft/api-extractor -> ajv.
   'fast-uri@3': '>=3.1.9 <4'
+  # semver range-parsing ReDoS in the 6.x line, patched at 6.3.2. Dev-only, reached
+  # transitively through @babel/core -> @babel/helper-compilation-targets.
+  'semver@6': '>=6.3.2 <7'
 
 minimumReleaseAgeExclude:
   - '@tai42/jq-studio@0.1.0 || 0.1.1 || 0.1.2 || 0.1.3 || 0.1.6'

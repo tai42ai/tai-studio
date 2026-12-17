@@ -8,9 +8,8 @@
  * slot and skips the END and the times; otherwise the properties draw as ordinary
  * fields, each time right after its date (a documented, valid layout).
  *
- * {@link dateRangePairs} is the ONE definition of "drawable as one control", and
- * {@link fieldDrawingOrder} the one drawing order, both reused by every surface so each
- * surface's merge decision and field order agree.
+ * {@link dateRangePairs} is the ONE definition of "drawable as one control", reused by
+ * every surface so each surface's merge decision agrees.
  */
 import type { ReactNode } from 'react';
 
@@ -30,45 +29,6 @@ export interface DateRangePair {
   /** The END's `timeOf` time property among the same properties, when it has one. */
   readonly endTimeName?: string;
   readonly endTimeSchema?: JsonSchema;
-}
-
-/**
- * `names` in drawing order: each `timeOf` time moved to sit right after the date it
- * names. `names` is one page's fields, or every property of a page-less form or a
- * readback, in their given order. A time moves only when the name it points at is in
- * `names` and does not itself point at another listed name; any other time (its date
- * not listed, a chain of times, a cycle) keeps its place. Every name appears exactly
- * once and every other name keeps its relative order. Pure and idempotent, so every
- * walker that orders the same list draws it the same way.
- */
-export function fieldDrawingOrder(
-  names: readonly string[],
-  properties: Readonly<Record<string, JsonSchema>>,
-): string[] {
-  const listed = new Set(names);
-  const targetOf = new Map<string, string>();
-  for (const name of names) {
-    const dateName = Object.hasOwn(properties, name) ? properties[name]?.timeOf : undefined;
-    if (typeof dateName === 'string' && dateName !== name && listed.has(dateName)) {
-      targetOf.set(name, dateName);
-    }
-  }
-  const timesOf = new Map<string, string[]>();
-  for (const name of names) {
-    const dateName = targetOf.get(name);
-    if (dateName === undefined || targetOf.has(dateName)) continue;
-    const times = timesOf.get(dateName);
-    if (times === undefined) timesOf.set(dateName, [name]);
-    else times.push(name);
-  }
-  const moved = new Set([...timesOf.values()].flat());
-  const ordered: string[] = [];
-  for (const name of names) {
-    if (moved.has(name)) continue;
-    ordered.push(name);
-    ordered.push(...(timesOf.get(name) ?? []));
-  }
-  return ordered;
 }
 
 /** The `timeOf` time paired with the date `dateName` among `properties`, if any. */

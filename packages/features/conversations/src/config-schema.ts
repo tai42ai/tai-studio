@@ -7,9 +7,10 @@
  * so the form authors its own schema here, mirroring
  * `tai42_contract.conversations.TargetConversationConfig`. The config is a FLAT row
  * (no discriminated unions — unlike the route form), keyed by
- * `(target_kind, target_name)`. On the EDIT path both key fields are pinned
- * read-only (`const`): the key IS the config's identity, so a re-key would target a
- * different config.
+ * `(target_kind, target_name)`. On the CREATE path the key is picked by the dialog's
+ * `TargetFields`, outside this schema; on the EDIT path both key fields are pinned
+ * read-only (`const`) here: the key IS the config's identity, so a re-key would target
+ * a different config.
  *
  * `greeting_template` is a `str.format` template, NOT a jq expression, so it carries
  * NO `x-tai42-expression` — it renders as a plain text field. It may reference at
@@ -20,7 +21,12 @@
  * (unbalanced braces, format specs) stays server-enforced and surfaces via
  * `ErrorState`.
  */
-import type { ConversationTargetKind, TargetConversationConfig } from '@tai42/api-client';
+import {
+  type ConversationTargetKind,
+  schemas,
+  type StateBinding,
+  type TargetConversationConfig,
+} from '@tai42/api-client';
 import type { JsonSchema, SchemaFormErrors } from '@tai42/studio-sdk';
 
 /** The one placeholder a greeting template may reference (minted at greeting time). */
@@ -42,31 +48,9 @@ export function unsupportedGreetingPlaceholder(template: string): string | null 
   return null;
 }
 
-/** The `target_kind` property — a fixed choice on create, pinned read-only on edit. */
-function targetKindProperty(fixed: ConversationTargetKind | undefined): JsonSchema {
-  if (fixed !== undefined) {
-    return { const: fixed, title: 'Target kind' };
-  }
-  return {
-    type: 'string',
-    enum: ['agent', 'tool'],
-    title: 'Target kind',
-    description: 'Whether this config keys an agent or a tool target.',
-  };
-}
-
-/** The `target_name` property — a free string on create, pinned read-only on edit. */
-function targetNameProperty(fixed: string | undefined): JsonSchema {
-  if (fixed !== undefined) {
-    return { const: fixed, title: 'Target name' };
-  }
-  return {
-    type: 'string',
-    title: 'Target name',
-    description:
-      'The registered agent or tool this config presents — its stable identity. It cannot be changed later.',
-  };
-}
+/** The helper text of the create path's target picker. */
+export const CONFIG_TARGET_DESCRIPTION =
+  'The registered agent or tool this config presents — its stable identity. It cannot be changed later.';
 
 /** The identity of a config to edit: its `(target_kind, target_name)` key. */
 export interface ConfigKey {
@@ -77,15 +61,23 @@ export interface ConfigKey {
 /**
  * The config form's schema. `fixedKey` pins the `(target_kind, target_name)` pair to
  * read-only const values for the edit path (the key IS the config's identity);
- * leaving it undefined renders the editable pickers for the create path.
+ * leaving it undefined leaves the key out, for the create path's target picker.
  */
 export function configFormSchema(fixedKey?: ConfigKey): JsonSchema {
   return {
     type: 'object',
-    required: ['target_kind', 'target_name'],
+    ...(fixedKey === undefined
+      ? {}
+      : {
+          required: ['target_kind', 'target_name'],
+        }),
     properties: {
-      target_kind: targetKindProperty(fixedKey?.target_kind),
-      target_name: targetNameProperty(fixedKey?.target_name),
+      ...(fixedKey === undefined
+        ? {}
+        : {
+            target_kind: { const: fixedKey.target_kind, title: 'Target kind' },
+            target_name: { const: fixedKey.target_name, title: 'Target name' },
+          }),
       multichannel: {
         type: 'boolean',
         default: false,
@@ -109,15 +101,14 @@ export interface ConfigFormValue {
   target_name?: string;
   multichannel?: boolean;
   greeting_template?: string;
-  // The tool-target state binding the platform keys on this config. The form does
-  // not author it yet, but carries it through an edit so an upsert never drops a
-  // binding set elsewhere. Typed as the wire field so the read value round-trips.
-  state_binding?: TargetConversationConfig['state_binding'];
+  // The conversation door's state binding, authored by the dialog's binding section
+  // (outside the schema form); `null` is no binding.
+  state_binding?: StateBinding | null;
 }
 
 /**
  * The blank create value. `target_kind` is seeded to the common `agent` case so its
- * radio starts with a selection (the operator flips it for a tool); `multichannel`
+ * select starts with a selection (the operator flips it for a tool); `multichannel`
  * carries its schema default off.
  */
 export function blankConfigValue(): ConfigFormValue {
@@ -130,24 +121,26 @@ export function configToFormValue(config: TargetConversationConfig): ConfigFormV
     target_kind: config.target_kind,
     target_name: config.target_name,
     multichannel: config.multichannel,
-    state_binding: config.state_binding,
+    // The config type is the wire's input shape (defaults optional); the editor takes
+    // the complete binding, so the stored one is parsed into it.
+    state_binding:
+      config.state_binding == null ? null : schemas.stateBinding.parse(config.state_binding),
     ...(config.greeting_template !== null ? { greeting_template: config.greeting_template } : {}),
   };
 }
 
 /**
- * Non-empty and value-shape checks for the required fields, as path-keyed errors
- * `SchemaForm` displays inline — the house style (see the route form's
- * `requiredFieldErrors`). `validateAgainstSchema` catches a MISSING required field,
- * but a required string kept as `""` reads as "present" there; these fill that gap.
- * The greeting's unsupported-placeholder check mirrors the server's common refusal
- * inline. Scoped to the create path for the key fields (an edit pins them read-only).
+ * Non-empty and value-shape checks the schema does not carry, as path-keyed errors the
+ * form displays inline — the house style (see the route form's `requiredFieldErrors`).
+ * On the create path the target is picked outside the schema, so its name is required
+ * here (an edit pins the key read-only). The greeting's unsupported-placeholder check
+ * mirrors the server's common refusal inline.
  */
 export function requiredFieldErrors(value: ConfigFormValue, editing: boolean): SchemaFormErrors {
   const errors: Record<string, string> = {};
 
-  // The `(target_kind, target_name)` key is editable only on create; on edit both
-  // are read-only consts.
+  // The `(target_kind, target_name)` key is picked only on create; on edit both are
+  // read-only consts.
   if (!editing && (value.target_name ?? '').trim() === '') {
     errors.target_name = 'A target name is required.';
   }
@@ -167,7 +160,8 @@ export function requiredFieldErrors(value: ConfigFormValue, editing: boolean): S
 
 /**
  * Flatten a validated form value into the wire body. Runs only AFTER
- * `validateAgainstSchema` has passed, so the required fields are present; the `??`
+ * `validateAgainstSchema` and {@link requiredFieldErrors} have passed, so the key is
+ * present; the `??`
  * fallbacks satisfy the type checker for the unreachable unset case. A blank greeting
  * is sent as `null` — the explicit "no greeting" the server accepts (it refuses a
  * blank string).
@@ -179,8 +173,8 @@ export function formValueToBody(value: ConfigFormValue): TargetConversationConfi
     target_name: value.target_name ?? '',
     multichannel: value.multichannel ?? false,
     greeting_template: greeting === '' ? null : greeting,
-    // Carried through unchanged — the form does not author the binding, and the
-    // upsert replaces the whole row, so echoing it back keeps an existing one.
+    // The upsert replaces the whole row, so the binding always rides the body; an
+    // empty editor is `null` (no binding).
     state_binding: value.state_binding ?? null,
   };
 }

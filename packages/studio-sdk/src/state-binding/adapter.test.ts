@@ -256,6 +256,35 @@ describe('template call — tjq_<callName>({…})', () => {
   });
 });
 
+describe('template call — a host-named call', () => {
+  it('writes the call under the name the host gives, and parses it back raw', () => {
+    const rows: MappingRow[] = [
+      { target: 'total', source: { kind: 'field', root: 'output', path: ['total'] } },
+    ];
+    const call = generateTemplateCall('current', rows, 'counters__tally__current');
+    expect(call).toBe('tjq_counters__tally__current({ total: (.total) })');
+    expect(parseTemplateCall(call)?.callName).toBe('counters__tally__current');
+  });
+
+  it('parses back a host name that starts with a digit', () => {
+    const call = generateTemplateCall('current', [], '9lives__tally__current');
+    expect(call).toBe('tjq_9lives__tally__current({})');
+    expect(parseTemplateCall(call)).toEqual({
+      callName: '9lives__tally__current',
+      adapter: '{}',
+    });
+  });
+
+  it('refuses a host name outside the call-name alphabet, which would not parse back', () => {
+    expect(() => generateTemplateCall('current', [], 'Tally-current')).toThrow(/Tally-current/);
+    expect(() => generateTemplateCall('current', [], '')).toThrow(/call name/);
+  });
+
+  it('keeps the default naming of the ref when no name is given', () => {
+    expect(generateTemplateCall('tally.current', [], undefined)).toBe('tjq_tally__current({})');
+  });
+});
+
 describe('defaultRowsForInput', () => {
   it('builds one output-field row per declared input key', () => {
     expect(defaultRowsForInput(['total', 'label'])).toEqual([

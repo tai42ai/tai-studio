@@ -487,6 +487,30 @@ describe('SaveVersionDialog', () => {
       ).toBeInTheDocument();
     });
 
+    it('says an outcome update applies only on a conversation turn: a preset run may start outside one', async () => {
+      renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
+        client: client({
+          listPresetVersions: vi.fn().mockResolvedValue([
+            currentVersion({
+              states: [
+                {
+                  ...boundAttach,
+                  updates: [
+                    { template_jq: 'settle', jq: null, adapter: null, op_id: null, on: 'outcome' },
+                  ],
+                },
+              ],
+            }),
+          ]),
+          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+        }),
+      });
+
+      expect(await screen.findByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
+        "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.",
+      );
+    });
+
     it('carries an edited binding into the save-version body', async () => {
       const user = userEvent.setup({ delay: null });
       const savePresetVersion = vi.fn().mockResolvedValue({
@@ -516,7 +540,7 @@ describe('SaveVersionDialog', () => {
             {
               state: 'counters',
               templates: [],
-              subject_expr: { content: '' },
+              subject_expr: null,
               scope_expr: null,
               input_injections: [],
               updates: [],
