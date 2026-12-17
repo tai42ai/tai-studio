@@ -86,12 +86,14 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
       data: {
-        kind: 'state-template',
-        name: TEMPLATE,
-        description: 'A running tally.',
-        schema: { type: 'object', properties: { total: { type: 'number', title: 'Total' } } },
-        parameters: {},
-        regimes: [{ path: ['total'], regime: 'single' }],
+        document: {
+          kind: 'state-template',
+          name: TEMPLATE,
+          description: 'A running tally.',
+          schema: { type: 'object', properties: { total: { type: 'number', title: 'Total' } } },
+          parameters: {},
+          regimes: [{ path: ['total'], regime: 'single' }],
+        },
       },
     }),
     'upload template document',

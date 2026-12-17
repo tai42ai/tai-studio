@@ -40,34 +40,36 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
       data: {
-        kind: 'state-template',
-        name: TEMPLATE,
-        description: 'A running tally.',
-        schema: { type: 'object', properties: { total: { type: 'number' } } },
-        parameters: {},
-        regimes: [{ path: ['total'], regime: 'single' }],
-        template_jq: {
-          bump: {
-            description: 'Add to the total.',
-            purpose: 'update',
-            params: ['total'],
-            reads: [],
-            writes: [['total']],
-            jq: {
-              content: '[{ op: "set", path: ["total"], value: (.total + $input.total) }]',
+        document: {
+          kind: 'state-template',
+          name: TEMPLATE,
+          description: 'A running tally.',
+          schema: { type: 'object', properties: { total: { type: 'number' } } },
+          parameters: {},
+          regimes: [{ path: ['total'], regime: 'single' }],
+          template_jq: {
+            bump: {
+              description: 'Add to the total.',
+              purpose: 'update',
+              params: ['total'],
+              reads: [],
+              writes: [['total']],
+              jq: {
+                content: '[{ op: "set", path: ["total"], value: (.total + $input.total) }]',
+              },
             },
-          },
-          // An update that may apply on the reply's delivery outcome declares the `status`
-          // the platform sets beside its own input.
-          settle: {
-            description: 'Add to the total once the reply is delivered.',
-            purpose: 'update',
-            params: ['total', 'status'],
-            reads: [],
-            writes: [['total']],
-            jq: {
-              content:
-                '[{ op: "set", path: ["total"], value: (.total + (if $input.status == "delivered" then $input.total else 0 end)) }]',
+            // An update that may apply on the reply's delivery outcome declares the `status`
+            // the platform sets beside its own input.
+            settle: {
+              description: 'Add to the total once the reply is delivered.',
+              purpose: 'update',
+              params: ['total', 'status'],
+              reads: [],
+              writes: [['total']],
+              jq: {
+                content:
+                  '[{ op: "set", path: ["total"], value: (.total + (if $input.status == "delivered" then $input.total else 0 end)) }]',
+              },
             },
           },
         },

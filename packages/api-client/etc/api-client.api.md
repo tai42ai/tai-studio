@@ -332,7 +332,7 @@ export type ApiOperationId = keyof typeof apiRoutes;
 export type ApiPathPrefix = (typeof apiPathPrefixes)[number];
 
 // @public
-export const apiPathPrefixes: readonly ["/api", "/api/agents-config", "/api/agents/authored", "/api/agents/authored/{name}", "/api/agents/{name}", "/api/auth", "/api/auth/api-keys/{user_id}/policy", "/api/backup", "/api/checkpoints", "/api/config", "/api/connectors", "/api/connectors/oauth", "/api/connectors/tokens", "/api/conversation-configs/{target_kind}", "/api/conversations/messages", "/api/conversations/persons", "/api/fleet", "/api/hooks/topics", "/api/hooks/topics/{topic}", "/api/interactions/callback", "/api/interactions/media", "/api/interactions/{interaction_id}", "/api/login", "/api/marketplace", "/api/marketplace/plugins", "/api/marketplace/plugins/{ns}", "/api/mcp-status/{title}", "/api/observability", "/api/observability/runs/{trace_id}", "/api/observability/runs/{trace_id}/spans", "/api/observability/runs/{trace_id}/spans/{span_id}", "/api/plugins/{name}", "/api/plugins/{name}/studio", "/api/resources", "/api/state-retention", "/api/states/{name}/records", "/api/states/{name}/records/{target_kind}", "/api/states/{name}/records/{target_kind}/{target_name}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}/{key}/template-jq", "/api/storage/dirs", "/api/storage/entries", "/api/system", "/api/tool-meta/tools", "/api/tools-config", "/api/tools/{name}", "/api/tools/{tool_name}"];
+export const apiPathPrefixes: readonly ["/api", "/api/agents-config", "/api/agents/authored", "/api/agents/authored/{name}", "/api/agents/{name}", "/api/auth", "/api/auth/api-keys/{user_id}/policy", "/api/backup", "/api/checkpoints", "/api/config", "/api/connectors", "/api/connectors/oauth", "/api/connectors/tokens", "/api/conversation-configs/{target_kind}", "/api/conversations/messages", "/api/conversations/persons", "/api/fleet", "/api/hooks/topics", "/api/hooks/topics/{topic}", "/api/interactions/callback", "/api/interactions/media", "/api/interactions/{interaction_id}", "/api/jq-library", "/api/login", "/api/marketplace", "/api/marketplace/plugins", "/api/marketplace/plugins/{ns}", "/api/mcp-status/{title}", "/api/observability", "/api/observability/runs/{trace_id}", "/api/observability/runs/{trace_id}/spans", "/api/observability/runs/{trace_id}/spans/{span_id}", "/api/plugins/{name}", "/api/plugins/{name}/studio", "/api/resources", "/api/state-retention", "/api/states/{name}/records", "/api/states/{name}/records/{target_kind}", "/api/states/{name}/records/{target_kind}/{target_name}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}/{key}/template-jq", "/api/storage/dirs", "/api/storage/entries", "/api/system", "/api/tool-meta/tools", "/api/tools-config", "/api/tools/{name}", "/api/tools/{tool_name}"];
 
 // @public (undocumented)
 export type ApiPathTemplate = (typeof apiRoutes)[ApiOperationId]['path'];
@@ -1353,6 +1353,10 @@ export const apiRoutes: {
     readonly put_api_hooks_topics_topic_verifier: {
         readonly method: "PUT";
         readonly path: "/api/hooks/topics/{topic}/verifier";
+    };
+    readonly put_api_jq_library_files: {
+        readonly method: "PUT";
+        readonly path: "/api/jq-library/files";
     };
     readonly put_api_mcp_config_entries_title_tool_filter: {
         readonly method: "PUT";
@@ -9130,65 +9134,68 @@ export function createApiClient(config: ApiConfig): {
         } | undefined;
     }[]>;
     readonly getStateTemplate: (name: string, signal?: AbortSignal) => Promise<{
-        declarations: {
-            check: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
+        document: {
+            declarations: {
+                check: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                } | null;
+                schema: Record<string, unknown>;
             } | null;
-            schema: Record<string, unknown>;
-        } | null;
-        description: string;
-        kind: "state-template";
-        name: string;
-        parameters: Record<string, {
-            schema: Record<string, unknown>;
-            default?: unknown;
-        }>;
-        reads: "free" | "programs";
-        reconcile: {
-            close: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            orphans: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            resolutions: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-        } | null;
-        regimes: {
-            path: string[];
-            regime: "single" | "composing" | "free";
-        }[];
-        template_jq: Record<string, {
             description: string;
-            jq: {
+            kind: "state-template";
+            name: string;
+            parameters: Record<string, {
+                schema: Record<string, unknown>;
+                default?: unknown;
+            }>;
+            reads: "free" | "programs";
+            reconcile: {
+                close: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                };
+                orphans: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                };
+                resolutions: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                };
+            } | null;
+            regimes: {
+                path: string[];
+                regime: "single" | "composing" | "free";
+            }[];
+            template_jq: Record<string, {
+                description: string;
+                jq: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                };
+                params: string[];
+                purpose: "input" | "update";
+                reads: string[][];
+                writes: string[][];
+            }> | null;
+            schema?: Record<string, unknown> | {
                 content?: string | undefined;
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
-            };
-            params: string[];
-            purpose: "input" | "update";
-            reads: string[][];
-            writes: string[][];
-        }> | null;
-        schema?: Record<string, unknown> | {
-            content?: string | undefined;
-            id?: string | undefined;
-            kwargs?: Record<string, unknown> | undefined;
-        } | undefined;
-        trace?: {
-            enabled: boolean;
-        } | undefined;
+            } | undefined;
+            trace?: {
+                enabled: boolean;
+            } | undefined;
+        };
+        jq: string | null;
     }>;
-    readonly putStateTemplate: (name: string, body: StateTemplateBody, replace?: boolean) => Promise<{
+    readonly putStateTemplate: (name: string, body: StateTemplateInstallBody, replace?: boolean) => Promise<{
         declarations: {
             check: {
                 content?: string | undefined;
@@ -15683,6 +15690,8 @@ declare namespace schemas {
         stateTemplateListItem,
         StateTemplateListItem,
         stateTemplateList,
+        stateTemplateInstall,
+        StateTemplateInstall,
         stateRecord,
         StateRecord,
         applyResult,
@@ -21962,7 +21971,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "A state-template document: a reusable schema fragment and the programs that give records meaning.\n\nIt carries the reusable schema fragment plus the parameters, write regimes, read regime\n(``reads``), attach-time ``declarations`` and ``trace`` switch the platform owns, plus\n``template_jq`` (named jq programs — ``input``-purpose reads and ``update``-purpose record\noperations) and ``reconcile`` (how a declarations edit settles open records) that give the\nrecord its meaning. A template is data end to end: the states API serves an input-purpose\nresult for a subject and applies an update-purpose program to a subject generically, so a\ntemplate is usable through the API with no other engine. ``extra=\"forbid\"`` refuses any key\noutside these.\n\n``reads`` is the read side of the write regimes. ``programs`` declares that the record subtree\nunder each attachment of the template is read only by the template's own ``input`` programs\n(the platform evaluates them over the record) and changed only by its ``update`` programs\n(applied through the platform's apply chokepoint): a consumer's own jq never holds that\nsubtree, whether or not its text reads it. ``free`` (the default) puts no limit on who reads\nthe subtree. The model carries the value; the doors that admit consumer jq enforce it.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias). The ``declarations``,\n``template_jq`` and ``reconcile`` sections carry their served sub-shapes\n(:class:`StateTemplateDeclarations`, :class:`StateTemplateJq`,\n:class:`StateTemplateReconcile`); the skeleton store does the semantic validation (jq\ncompilation, regime/record path resolution against the fragment) these models do not.";
+        readonly description: "A state-template document: a reusable schema fragment and the programs that give records meaning.\n\nIt carries the reusable schema fragment plus the parameters, write regimes, read regime\n(``reads``), attach-time ``declarations`` and ``trace`` switch the platform owns, plus\n``template_jq`` (named jq programs — ``input``-purpose reads and ``update``-purpose record\noperations) and ``reconcile`` (how a declarations edit settles open records) that give the\nrecord its meaning. A template is data end to end: the states API serves an input-purpose\nresult for a subject and applies an update-purpose program to a subject generically, so a\ntemplate is usable through the API with no other engine. ``extra=\"forbid\"`` refuses any key\noutside these.\n\n``reads`` is the read side of the write regimes. ``programs`` declares that the record subtree\nunder each attachment of the template is read only by the template's own ``input`` programs\n(the platform's door evaluates them, or a consumer's jq calls them) and changed only by its ``update`` programs\n(applied through the platform's apply chokepoint): a consumer's own jq never holds that\nsubtree, whether or not its text reads it. ``free`` (the default) puts no limit on who reads\nthe subtree. The model carries the value; the doors that admit consumer jq enforce it.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias). The ``declarations``,\n``template_jq`` and ``reconcile`` sections carry their served sub-shapes\n(:class:`StateTemplateDeclarations`, :class:`StateTemplateJq`,\n:class:`StateTemplateReconcile`); the skeleton store does the semantic validation (jq\ncompilation, regime/record path resolution against the fragment) these models do not.";
         readonly properties: {
             readonly declarations: {
                 readonly anyOf: readonly [{
@@ -23545,6 +23554,91 @@ const stateTemplateDocument: z.ZodObject<{
         enabled: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
+
+// @public (undocumented)
+export type StateTemplateInstall = z.infer<typeof stateTemplateInstall>;
+
+// @public
+const stateTemplateInstall: z.ZodObject<{
+    document: z.ZodObject<{
+        declarations: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
+        description: z.ZodDefault<z.ZodString>;
+        kind: z.ZodDefault<z.ZodLiteral<"state-template">>;
+        name: z.ZodString;
+        parameters: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+            default: z.ZodOptional<z.ZodUnknown>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
+        reads: z.ZodDefault<z.ZodEnum<{
+            free: "free";
+            programs: "programs";
+        }>>;
+        reconcile: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            close: z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>;
+            orphans: z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>;
+            resolutions: z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>;
+        }, z.core.$strict>>>;
+        regimes: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            path: z.ZodArray<z.ZodString>;
+            regime: z.ZodEnum<{
+                single: "single";
+                composing: "composing";
+                free: "free";
+            }>;
+        }, z.core.$strict>>>;
+        schema: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>;
+        template_jq: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodObject<{
+            description: z.ZodDefault<z.ZodString>;
+            jq: z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>;
+            params: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            purpose: z.ZodEnum<{
+                input: "input";
+                update: "update";
+            }>;
+            reads: z.ZodDefault<z.ZodArray<z.ZodArray<z.ZodString>>>;
+            writes: z.ZodDefault<z.ZodArray<z.ZodArray<z.ZodString>>>;
+        }, z.core.$strict>>>>;
+        trace: z.ZodOptional<z.ZodObject<{
+            enabled: z.ZodDefault<z.ZodBoolean>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    jq: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+
+// @public
+export interface StateTemplateInstallBody {
+    // (undocumented)
+    readonly document: StateTemplateBody;
+    // (undocumented)
+    readonly jq?: string | null;
+}
 
 // @public (undocumented)
 const stateTemplateList: z.ZodArray<z.ZodObject<{
