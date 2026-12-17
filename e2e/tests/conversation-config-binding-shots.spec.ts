@@ -78,27 +78,29 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
       data: {
-        kind: 'state-template',
-        name: TEMPLATE,
-        description: 'A running tally.',
-        schema: { type: 'object', properties: { total: { type: 'number', title: 'Total' } } },
-        parameters: {},
-        regimes: [{ path: ['total'], regime: 'single' }],
-        template_jq: {
-          current: {
-            description: 'The running total.',
-            purpose: 'input',
-            params: [],
-            jq: { content: '.total' },
-          },
-          bump: {
-            description: 'Add to the total.',
-            purpose: 'update',
-            params: ['total'],
-            reads: [],
-            writes: [['total']],
-            jq: {
-              content: '[{ op: "set", path: ["total"], value: (.total + $input.total) }]',
+        document: {
+          kind: 'state-template',
+          name: TEMPLATE,
+          description: 'A running tally.',
+          schema: { type: 'object', properties: { total: { type: 'number', title: 'Total' } } },
+          parameters: {},
+          regimes: [{ path: ['total'], regime: 'single' }],
+          template_jq: {
+            current: {
+              description: 'The running total.',
+              purpose: 'input',
+              params: [],
+              jq: { content: '.total' },
+            },
+            bump: {
+              description: 'Add to the total.',
+              purpose: 'update',
+              params: ['total'],
+              reads: [],
+              writes: [['total']],
+              jq: {
+                content: '[{ op: "set", path: ["total"], value: (.total + $input.total) }]',
+              },
             },
           },
         },
