@@ -52,16 +52,20 @@ export function optionValue(group: number, value: string): string {
   return `${String(group)}:${value}`;
 }
 
+/** The group index exactly as `optionValue` writes it, then its `:`. */
+const OPTION_GROUP = /^(0|[1-9][0-9]*):/;
+
 /** Adds a chosen option through the group its value names; a value naming no group raises. */
 export function addChosenOption(
   groups: readonly SkillAndFolderPickerGroup[],
   chosen: string,
 ): void {
-  const cut = chosen.indexOf(':');
-  const group = cut < 0 ? undefined : groups[Number(chosen.slice(0, cut))];
-  if (group === undefined)
+  const index = OPTION_GROUP.exec(chosen);
+  const group = index === null ? undefined : groups[Number(index[1])];
+  if (index === null || group === undefined) {
     throw new Error(`The chosen option ${chosen} names no group of the picker.`);
-  group.onAdd(chosen.slice(cut + 1));
+  }
+  group.onAdd(chosen.slice(index[0].length));
 }
 
 function PickerReadLine({ group }: { readonly group: SkillAndFolderPickerGroup }): ReactNode {

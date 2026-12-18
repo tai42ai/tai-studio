@@ -1,7 +1,8 @@
 /**
  * The Agents screen against the LIVE boot skeleton: the explorer, the agent editor, the
- * share dialog and the delete. The lean boot installs no agent kind, so the kinds, the
- * served templates and the template writes are answered through `page.route`, and the
+ * share dialog and the delete. The lean boot installs no agent kind and no skill, so the kinds,
+ * the installed skills, the stored files the pickers read, the served templates and the
+ * template writes are answered through `page.route`, and the
  * session is the live one as a key of the templates' owner; the deployment's defaults
  * (`GET /api/agent-defaults`) and the sandbox's ceiling are the live server's own, so the
  * editor's prefill is read against the route's answer.
@@ -9,6 +10,8 @@
  * Legs: the explorer's rows with their kind, version and sharing, and its kind filter
  * with "Clear filters"; the editor's sections in order, the *Instructions* prefill equal
  * to the route's `instructions`, the save of a new agent and its taken name under Name;
+ * the *Skills* picker's two groups, an installed skill and a folder chosen and saved, the
+ * *Kind folders* picker's one group, and a saved installed skill's chip reading;
  * the share dialog's share with everyone; the delete's refusal with open sessions.
  */
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
@@ -72,6 +75,25 @@ const TEMPLATE_VIEW = {
   transferred_at: null,
   transferred_by: null,
 };
+
+const INSTALLED_SKILLS = [
+  { name: 'notes-helper', version: '1.2.0', description: 'Drafts notes from the open alerts.' },
+];
+
+/** The stored files the pickers read: a folder of the caller's and the installed skills' place. */
+const STORED_FILES = ['guides/writing/README.md', '.tai42-skills/notes-helper/1.2.0/SKILL.md'].map(
+  (id) => ({
+    id,
+    owner: 'alice',
+    visibility: 'private',
+    shared_with: null,
+    enabled: true,
+    runs_as: null,
+    runs_as_fingerprint: null,
+    transferred_at: null,
+    transferred_by: null,
+  }),
+);
 
 const SECTIONS = [
   'Identity',
@@ -230,6 +252,113 @@ test('a new agent saves as v1 and opens its page; a taken name shows the server 
   await expect.poll(() => new URL(page.url()).searchParams.get('agent')).toBe('status-digest');
   await expect(page.getByRole('heading', { level: 1, name: 'status-digest' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save as v4' })).toBeVisible();
+});
+
+async function stubPickerReads(page: Page): Promise<void> {
+  await stubRead(page, '/api/skills', { data: INSTALLED_SKILLS });
+  await stubRead(page, '/api/storage/resources', { data: { resources: STORED_FILES } });
+}
+
+test("the Skills picker offers the installed skills and the caller's folders, and a new agent saves each as its entry", async ({
+  page,
+}) => {
+  await stubAgentsScreen(page);
+  await stubPickerReads(page);
+  let created: unknown = null;
+  await page.route(
+    (url) => url.pathname === '/api/agents',
+    async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      created = route.request().postDataJSON();
+      await route.fulfill({ json: { data: TEMPLATE_VIEW } });
+    },
+  );
+  await page.goto('/agents?create=true');
+  await page.getByRole('textbox', { name: 'Name' }).fill('status-digest');
+  await page.getByRole('combobox', { name: 'Kind' }).click();
+  await page.getByRole('option', { name: 'echo — Answers each turn with its input.' }).click();
+
+  const skills = page.getByRole('region', { name: 'Skills' });
+  await expect(skills).toContainText(
+    'No skills. Add an installed skill or a folder from your storage.',
+  );
+  const addSkill = skills.getByRole('combobox', { name: 'Add a skill' });
+  await expect(addSkill).toHaveText('Add an installed skill or a folder from your storage…');
+  await addSkill.click();
+  await expect(page.getByRole('combobox', { name: 'Search skills and folders' })).toBeFocused();
+  await expect(
+    page.getByRole('group', { name: 'Installed skills' }).getByRole('option'),
+  ).toHaveText(['notes-helper — Drafts notes from the open alerts.']);
+  await expect(page.getByRole('group', { name: 'Your folders' }).getByRole('option')).toHaveText([
+    'guides/writing',
+  ]);
+  await page
+    .getByRole('option', { name: 'notes-helper — Drafts notes from the open alerts.' })
+    .click();
+  await addSkill.click();
+  await page.getByRole('option', { name: 'guides/writing' }).click();
+  await expect(skills.getByRole('list', { name: 'Skills' }).getByRole('listitem')).toHaveText([
+    /^notes-helper\s*installed · v1\.2\.0/,
+    /^writing\s*guides\/writing/,
+  ]);
+  await expect(addSkill).toHaveText('Every skill and folder is added');
+
+  const kindFolders = page.getByRole('region', { name: 'Kind folders' });
+  const addFolder = kindFolders.getByRole('combobox', { name: 'Add a folder' });
+  await expect(addFolder).toHaveText('Add a folder from your storage…');
+  await addFolder.click();
+  await expect(page.getByRole('group', { name: 'Installed skills' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Your folders' }).getByRole('option')).toHaveText([
+    'guides/writing',
+  ]);
+  await page.getByRole('option', { name: 'guides/writing' }).click();
+  await expect(
+    kindFolders.getByRole('list', { name: 'Kind folders' }).getByRole('listitem'),
+  ).toHaveText([/^writing\s*guides\/writing/]);
+
+  await page.getByRole('button', { name: 'Save as v1' }).click();
+  await expect.poll(() => created).not.toBeNull();
+  expect(created).toMatchObject({
+    name: 'status-digest',
+    skills: [
+      { name: 'notes-helper', item: 'notes-helper' },
+      { name: 'writing', source: 'guides/writing' },
+    ],
+    kind_folders: [{ name: 'writing', source: 'guides/writing' }],
+  });
+  const body = created as { skills: Record<string, unknown>[] };
+  expect(Object.keys(body.skills[0] ?? {}).sort()).toEqual(['item', 'name']);
+});
+
+test('a saved installed skill reads its pinned version and the version a save takes', async ({
+  page,
+}) => {
+  await stubAgentsScreen(page);
+  await stubPickerReads(page);
+  await stubRead(page, '/api/agents/status-digest', {
+    data: {
+      ...TEMPLATE_VIEW,
+      skills: [
+        {
+          name: 'notes-helper',
+          item: 'notes-helper',
+          version: '1.0.0',
+          source: '.tai42-skills/notes-helper/1.0.0',
+          files: ['.tai42-skills/notes-helper/1.0.0/SKILL.md'],
+        },
+      ],
+    },
+  });
+  await page.goto('/agents?agent=status-digest');
+  const chips = page
+    .getByRole('region', { name: 'Skills' })
+    .getByRole('list', { name: 'Skills' })
+    .getByRole('listitem');
+  await expect(chips).toHaveText([/^notes-helper\s*installed · v1\.0\.0 · saves as v1\.2\.0$/]);
+  await expect(page.getByRole('button', { name: 'Remove skill notes-helper' })).toBeVisible();
 });
 
 test('the share dialog shares the agent with everyone', async ({ page }) => {

@@ -29,11 +29,14 @@ describe('the skill-and-folder picker', () => {
     expect(second).toHaveBeenCalledWith('docs/a:b');
   });
 
-  it.each(['2:docs', 'docs'])('raises on a chosen value %s naming no group', (chosen) => {
-    const onAdd = vi.fn();
-    expect(() => {
-      addChosenOption([group(onAdd)], chosen);
-    }).toThrow(`The chosen option ${chosen} names no group of the picker.`);
-    expect(onAdd).not.toHaveBeenCalled();
-  });
+  it.each(['2:docs', 'docs', ':docs', '1.0:x', ' 1:x', '-0:x', '0x1:x', '01:x'])(
+    'raises on a chosen value %s naming no group',
+    (chosen) => {
+      const onAdd = vi.fn();
+      expect(() => {
+        addChosenOption([group(onAdd)], chosen);
+      }).toThrow(`The chosen option ${chosen} names no group of the picker.`);
+      expect(onAdd).not.toHaveBeenCalled();
+    },
+  );
 });
