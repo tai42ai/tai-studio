@@ -11,8 +11,8 @@ import type {
   ApiClient,
   InstalledSkill,
   KindStatus,
+  MeLimits,
   MeProjection,
-  MyLimits,
   SandboxInfo,
   StoredFileRow,
 } from '@tai42/api-client';
@@ -206,7 +206,7 @@ export function storedFile(id: string): StoredFileRow {
   };
 }
 
-export function limits(used = 12, limit = 20): MyLimits {
+export function limits(used = 12, limit = 20): MeLimits {
   return {
     max_open_sessions: { limit: 5, used: 0 },
     max_agents: { limit, used },

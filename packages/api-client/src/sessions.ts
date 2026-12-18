@@ -9,6 +9,7 @@ import { answerFormat } from './schemas/interactions';
 import { mediaRef, session } from './schemas/sessions';
 import { jsonSchema } from './schemas/shared';
 import type { SseFrame } from './sse';
+import { type ParsedSseEvent, parseSseEvent } from './sse-event';
 
 const timestamp = z.iso.datetime({ offset: true });
 
@@ -196,24 +197,10 @@ export type SessionEventOf<Name extends SessionEvent['event']> = Extract<
   { event: Name }
 >;
 
-/**
- * One frame of the stream: an event of the vocabulary, or a frame whose name or shape the union
- * does not take, kept whole in `raw` (the text itself where it is no JSON) for the reader to show.
- * `id` is the frame's resume token, absent on a live-only event.
- */
-export type ParsedSessionEvent =
-  | { readonly known: true; readonly id?: string; readonly event: SessionEvent }
-  | { readonly known: false; readonly id?: string; readonly raw: unknown };
+/** One frame of the stream, a frame the union does not take among them. A live-only event has no `id`. */
+export type ParsedSessionEvent = ParsedSseEvent<SessionEvent>;
 
-/** Parse one SSE frame. A frame the union does not take is surfaced, never thrown or dropped. */
+/** Parse one SSE frame. The frame's data is the whole event, its name included. */
 export function parseSessionFrame(frame: SseFrame): ParsedSessionEvent {
-  const id = frame.id === undefined ? {} : { id: frame.id };
-  let raw: unknown;
-  try {
-    raw = JSON.parse(frame.data);
-  } catch {
-    return { known: false, ...id, raw: frame.data };
-  }
-  const parsed = sessionEvent.safeParse(raw);
-  return parsed.success ? { known: true, ...id, event: parsed.data } : { known: false, ...id, raw };
+  return parseSseEvent(sessionEvent, frame, (data) => data);
 }

@@ -192,7 +192,11 @@ describe('streamSessionEvents', () => {
     expect(events).toEqual([
       { known: true, event: delta },
       { known: true, id: '4', event: final },
-      { known: false, id: '5', raw: unknown },
+      {
+        known: false,
+        id: '5',
+        raw: { event: 'new.event', data: JSON.stringify(unknown), id: '5' },
+      },
     ]);
     expect(urlOf(sent())).toMatch(/^\/api\/sessions\/s%2F1\/events\?_=/);
     expect(sent().headers.get('x-api-key')).toBe('k');

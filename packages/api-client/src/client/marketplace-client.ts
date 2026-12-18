@@ -2,7 +2,13 @@
 import type { z } from 'zod';
 
 import { apiRoutes, buildPath } from '../generated/api-routes';
-import type * as openapi from '../generated/openapi-schemas';
+import type {
+  marketplaceInstall,
+  marketplaceInstallPreviewRequest,
+  marketplaceUninstall,
+  marketplaceUpdate,
+  vendorAppRequest,
+} from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
@@ -28,19 +34,19 @@ export interface MarketplaceSearchQuery {
 }
 
 /** The install's body: a plugin by its `ref` (`namespace/name`), or an MCP server by its `address`. */
-export type MarketplaceInstallBody = z.input<typeof openapi.marketplaceInstall>;
+export type MarketplaceInstallBody = z.input<typeof marketplaceInstall>;
 
 /** The install preview's body. */
-export type MarketplaceInstallPreviewBody = z.input<typeof openapi.marketplaceInstallPreview>;
+export type MarketplaceInstallPreviewBody = z.input<typeof marketplaceInstallPreviewRequest>;
 
 /** The update's body: an installed plugin by its `ref`. */
-export type MarketplaceUpdateBody = z.input<typeof openapi.marketplaceUpdate>;
+export type MarketplaceUpdateBody = z.input<typeof marketplaceUpdate>;
 
 /** The uninstall's body. */
-export type MarketplaceUninstallBody = z.input<typeof openapi.marketplaceUninstall>;
+export type MarketplaceUninstallBody = z.input<typeof marketplaceUninstall>;
 
 /** The vendor app's body; its `client_secret` is never read back. */
-export type VendorAppBody = z.input<typeof openapi.vendorAppRequest>;
+export type VendorAppBody = z.input<typeof vendorAppRequest>;
 
 /** The deployment's own registration at the vendor, for a connector an installed item ships. */
 function vendorAppMethods({ req }: Transport) {

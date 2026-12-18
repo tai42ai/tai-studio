@@ -26,7 +26,7 @@ import {
   type MeProjection,
   schemas,
   servedConstants,
-  type SessionSummary,
+  type Session,
   type TargetConversationConfig,
   type TokensPayload,
   type ToolTagEntry,
@@ -302,7 +302,7 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
 }
 
 /** One of the caller's sessions, open until 2999: only the fields the route surfaces read. */
-export function makeSession(overrides: Partial<SessionSummary> = {}): SessionSummary {
+export function makeSession(overrides: Partial<Session> = {}): Session {
   return {
     id: 'ses-1',
     agent: 'assistant',
@@ -312,7 +312,7 @@ export function makeSession(overrides: Partial<SessionSummary> = {}): SessionSum
     opened_at: '2026-12-01T09:00:00Z',
     expires_at: '2999-01-01T00:00:00Z',
     ...overrides,
-  } as SessionSummary;
+  } as Session;
 }
 
 export function makeConfig(

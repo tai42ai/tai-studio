@@ -33,7 +33,7 @@ export const FIXTURE_ENDPOINTS = [
   { name: 'mcp-status', path: '/api/mcp-status', schema: 'mcpStatus' },
   { name: 'plugins', path: '/api/plugins', schema: 'studioPluginRegistry' },
   { name: 'sessions', path: '/api/sessions', schema: 'sessionListing' },
-  { name: 'my-limits', path: '/api/me/limits', schema: 'myLimits' },
+  { name: 'my-limits', path: '/api/me/limits', schema: 'meLimits' },
   { name: 'doors', path: '/api/doors', schema: 'doorListing' },
   { name: 'agents', path: '/api/agents', schema: 'agentList' },
   { name: 'agent-kinds', path: '/api/agent-kinds', schema: 'agentKindList' },

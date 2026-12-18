@@ -37,6 +37,12 @@ export type ConnectionView = z.infer<typeof connectionView>;
 /** The caller's own connections and the shared ones; `unhealthy` counts those not `connected`. */
 export const connectionsList = openapi.connectionsListResponse;
 
+/** The body a connect starts with. */
+export const startConnectRequest = openapi.startConnectRequest;
+
+/** The body a reconnect starts with. */
+export const reconnectRequest = openapi.reconnectRequest;
+
 /**
  * A connect or a reconnect: an `oauth` way's authorize URL, or a `form` way's record with
  * what the flow says of the connect ask it named.
@@ -46,6 +52,9 @@ export type StartConnectResult = z.infer<typeof startConnectResult>;
 
 export const disconnectResult = openapi.disconnectResponse;
 export type DisconnectResult = z.infer<typeof disconnectResult>;
+
+/** The body that replaces a connection's sub-service selection. */
+export const patchSubServicesRequest = openapi.patchSubServicesRequest;
 
 export const patchSubServicesResult = openapi.patchSubServicesResponse;
 

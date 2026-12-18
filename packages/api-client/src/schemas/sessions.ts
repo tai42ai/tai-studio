@@ -21,18 +21,22 @@ export type SessionUsage = z.infer<typeof sessionUsage>;
 /** The caller's sessions (`GET /api/sessions`), newest first. */
 export const sessionListing = openapi.sessionListing;
 export type SessionListing = z.infer<typeof sessionListing>;
-export type SessionSummary = SessionListing['items'][number];
 
 /** One session with its usage (`GET /api/sessions/{id}`). */
 export const sessionDetail = openapi.sessionDetail;
 export type SessionDetail = z.infer<typeof sessionDetail>;
 
 /** The bodies the session acts take; an optional member left out is the server's default. */
-export type SessionOpen = z.input<typeof openapi.sessionOpen>;
-export type SessionClose = z.input<typeof openapi.sessionClose>;
-export type SessionVersionMove = z.input<typeof openapi.sessionVersionMove>;
-export type SessionFork = z.input<typeof openapi.sessionFork>;
-export type SessionRewind = z.input<typeof openapi.sessionRewind>;
+export const sessionOpen = openapi.sessionOpen;
+export type SessionOpen = z.input<typeof sessionOpen>;
+export const sessionClose = openapi.sessionClose;
+export type SessionClose = z.input<typeof sessionClose>;
+export const sessionVersionMove = openapi.sessionVersionMove;
+export type SessionVersionMove = z.input<typeof sessionVersionMove>;
+export const sessionFork = openapi.sessionFork;
+export type SessionFork = z.input<typeof sessionFork>;
+export const sessionRewind = openapi.sessionRewind;
+export type SessionRewind = z.input<typeof sessionRewind>;
 
 /** An input taken: its id, and its turn, `null` while the input waits for one. */
 export const inputAccepted = openapi.inputAccepted;

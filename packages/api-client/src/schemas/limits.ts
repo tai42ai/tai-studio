@@ -3,11 +3,11 @@ import type { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
 
-export const myLimits = openapi.myLimits;
-export type MyLimits = z.infer<typeof myLimits>;
+export const meLimits = openapi.myLimits;
+export type MeLimits = z.infer<typeof meLimits>;
 
 /** A counted limit: the caller's person's current count against the limit in effect. */
-export type CountedLimit = MyLimits['max_agents'];
+export type CountedLimit = MeLimits['max_agents'];
 
 /** A person's override: each member `null` where the deployment default applies. */
 export const personLimitsOverride = openapi.personLimitsOverride;

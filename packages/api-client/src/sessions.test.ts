@@ -206,27 +206,19 @@ describe('parseSessionFrame', () => {
     ['an unknown name', 'session.renamed', { to: 'x' }],
     ['an unknown shape', 'usage', { input_tokens: 'many' }],
     ['an unknown cause', 'background.lost', { work_id: 'w-1', cause: 'bored' }],
-  ])('surfaces %s with its id and its whole body', (_case, event, data) => {
-    expect(parseSessionFrame(frame(event, data))).toEqual({
-      known: false,
-      id: '7',
-      raw: body(event, data),
-    });
+  ])('surfaces %s whole, with its id', (_case, event, data) => {
+    const sent = frame(event, data);
+    expect(parseSessionFrame(sent)).toEqual({ known: false, id: '7', raw: sent });
   });
 
   it('surfaces a logged event with no seq', () => {
-    const sent = body('session.woke', {}, null);
-    expect(parseSessionFrame({ event: 'session.woke', data: JSON.stringify(sent) })).toEqual({
-      known: false,
-      raw: sent,
-    });
+    const sent = { event: 'session.woke', data: JSON.stringify(body('session.woke', {}, null)) };
+    expect(parseSessionFrame(sent)).toEqual({ known: false, raw: sent });
   });
 
-  it('surfaces data that is no JSON as its text', () => {
-    expect(parseSessionFrame({ event: 'usage', data: '{"seq": 7' })).toEqual({
-      known: false,
-      raw: '{"seq": 7',
-    });
+  it('surfaces a frame whose data is no JSON whole', () => {
+    const sent = { event: 'usage', data: '{"seq": 7' };
+    expect(parseSessionFrame(sent)).toEqual({ known: false, raw: sent });
   });
 
   it('types a member by its name', () => {

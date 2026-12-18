@@ -3,25 +3,21 @@
  * have not ended), how a session reads in a picker, and how a list row reads its session
  * target against the caller's sessions.
  */
-import type { SessionListing, SessionSummary } from '@tai42/api-client';
+import type { Session, SessionListing } from '@tai42/api-client';
 
-const ENDED_STATES: ReadonlySet<SessionSummary['state']> = new Set([
-  'closing',
-  'closed',
-  'expired',
-]);
+const ENDED_STATES: ReadonlySet<Session['state']> = new Set(['closing', 'closed', 'expired']);
 
 /** Ended: closing, closed, expired, or past its deadline before the expiry ran. */
-export function sessionHasEnded(session: SessionSummary, now: number): boolean {
+export function sessionHasEnded(session: Session, now: number): boolean {
   return ENDED_STATES.has(session.state) || Date.parse(session.expires_at) <= now;
 }
 
 /** "<agent> v<version>", how a session's agent reads on a record. */
-export const sessionAgentLabel = (session: SessionSummary): string =>
+export const sessionAgentLabel = (session: Session): string =>
   `${session.agent} v${String(session.agent_version)}`;
 
 /** "<agent> v<version> · <state> · opened <when>", a session's picker row. */
-export function sessionOptionLabel(session: SessionSummary): string {
+export function sessionOptionLabel(session: Session): string {
   const opened = new Date(session.opened_at);
   const when = Number.isNaN(opened.getTime()) ? session.opened_at : opened.toLocaleString();
   return `${sessionAgentLabel(session)} · ${session.state} · opened ${when}`;
@@ -38,7 +34,7 @@ export type SessionTargetView =
 
 export function sessionTargetView(
   sessionId: string,
-  callerSessions: readonly SessionSummary[],
+  callerSessions: readonly Session[],
   now: number,
 ): SessionTargetView {
   const session = callerSessions.find((candidate) => candidate.id === sessionId);

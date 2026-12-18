@@ -17,8 +17,12 @@ export type {
   AgentTemplateCreate,
   AgentTemplateDeleted,
   AgentTemplateFolder,
+  AgentTemplateRename,
+  AgentTemplateTags,
   AgentTemplateTools,
+  AgentTemplateValidation,
   AgentTemplateVersion,
+  AgentTemplateVersionTags,
   InstalledSkill,
 } from './agents';
 export {
@@ -29,9 +33,14 @@ export {
   agentSummary,
   agentTemplate,
   agentTemplateBody,
+  agentTemplateCreate,
   agentTemplateDeleted,
+  agentTemplateRename,
+  agentTemplateTags,
+  agentTemplateValidation,
   agentTemplateVersion,
   agentTemplateVersionList,
+  agentTemplateVersionTags,
   installedSkill,
   installedSkillList,
 } from './agents';
@@ -62,6 +71,7 @@ export type {
   RunsQuery,
   RunToolArgs,
   SavePresetVersionBody,
+  SessionsQuery,
   SetMcpSecretEnvBody,
   StartConnectArgs,
   StateAttachmentBody,
@@ -71,12 +81,15 @@ export type {
   StateTemplateBody,
   StateTemplateInstallBody,
   StorageUploadBody,
+  SubServicesBody,
+  TeamThingsQuery,
   ToolAdminArgs,
   ToolMetaPatch,
   TopicVerifierBody,
   TriggerLinkCreateBody,
   ValidateConditionBody,
   ValidatePresetBody,
+  VendorAppBody,
 } from './client';
 export { createApiClient, isSafeApiPath } from './client';
 export {
@@ -118,9 +131,9 @@ export type { ApiOperationId, ApiPathPrefix, ApiPathTemplate } from './generated
 export { apiPathPrefixes, apiRoutes, buildPath } from './generated/api-routes';
 export { API_KEY_HEADER } from './headers';
 export type { ApiConfig, RequestOptions } from './http';
-export { apiDownload, apiRequest, apiText } from './http';
+export { apiDownload, apiRequest, apiText, apiUpload } from './http';
 export type { InteractionEvent, ParsedInteractionEvent } from './interactions';
-export { parseInteractionFrame } from './interactions';
+export { interactionEvent, parseInteractionFrame } from './interactions';
 export { isMcpStarting } from './mcp-failure';
 export {
   API_ROUTE_DOOR,
@@ -130,6 +143,7 @@ export {
   isChannelRoute,
 } from './route-door';
 export type {
+  AgentVisibility,
   AnswerFormat,
   AnswerPageWording,
   AnswerWording,
@@ -155,6 +169,7 @@ export type {
   CompletedOrigin,
   ConnectionView,
   ConnectorCategoryView,
+  ConnectorReencryptResult,
   ConnectorRef,
   ConnectorsResponse,
   ConnectorView,
@@ -191,12 +206,14 @@ export type {
   CountedLimit,
   DashboardMetrics,
   DisconnectResult,
+  DiscoveredServer,
   DisplayBlock,
   DisplayBlockKind,
   DoorDeclaration,
   DoorListing,
   Extension,
   FieldWording,
+  FilePut,
   FleetOutcome,
   FleetReloadResult,
   FleetReportFanout,
@@ -221,6 +238,7 @@ export type {
   HookParams,
   HookRegister,
   HookSubject,
+  InputAccepted,
   Interaction,
   InteractionAnswerBody,
   InteractionAnswered,
@@ -273,7 +291,10 @@ export type {
   McpEnvRef,
   McpEnvRefs,
   McpReloadResult,
+  MediaAccepted,
   MediaKind,
+  MediaRef,
+  MeLimits,
   MemberActionCatalog,
   MemberActionDescriptor,
   MemberActionScope,
@@ -281,7 +302,6 @@ export type {
   MemberPrincipalState,
   MemberRow,
   MeProjection,
-  MyLimits,
   NetworkReach,
   Notification,
   Notifications,
@@ -336,6 +356,9 @@ export type {
   RouteRoleReach,
   Run,
   RunAnswer,
+  RunAttempt,
+  RunCall,
+  RunConnection,
   RunOutcome,
   RunSpan,
   RunSpanOutline,
@@ -346,15 +369,25 @@ export type {
   ScheduleListRow,
   ScheduleRecord,
   ServedConstants,
+  Session,
+  SessionClose,
+  SessionCompute,
+  SessionDetail,
+  SessionFork,
   SessionInput,
   SessionListing,
-  SessionSummary,
+  SessionOpen,
+  SessionRewind,
+  SessionState,
+  SessionUsage,
+  SessionVersionMove,
   SettingsProfileName,
   SettingsSchema,
   SetupBody,
   SetupResult,
   ShareAudience,
   SharedRecord,
+  ShareRequest,
   SpanKind,
   StartConnectResult,
   StateAttach,
@@ -382,6 +415,7 @@ export type {
   StateTemplateTrace,
   StateUpdate,
   StatusWording,
+  StopAccepted,
   StorageInfo,
   StorageResourceStat,
   StoredEntry,
@@ -395,6 +429,7 @@ export type {
   TeamThing,
   TeamThingCursor,
   TeamThingPage,
+  TeamThingTransfer,
   TemplateDeclarations,
   TemplatedText,
   TemplateEntry,
@@ -419,18 +454,25 @@ export type {
   TriggerLinkRecord,
   ValidateConditionResult,
   ValidationReason,
+  VendorApp,
+  VendorAppDiscovery,
   VisitOutcome,
   Wording,
   WorkerKind,
   WorkerLastOp,
   WorkerState,
+  WorkspaceEntry,
+  WorkspaceListing,
   WriteEntry,
   WritesPage,
 } from './schemas';
 export { runAnswer, servedConstants, servedDocumentsJson, servedVectors } from './schemas';
 export * as schemas from './schemas';
+export type { ParsedSessionEvent, SessionEvent, SessionEventOf } from './sessions';
+export { parseSessionFrame, sessionEvent } from './sessions';
 export type { SseFrame } from './sse';
 export { readSseFrames, SseFrameParser } from './sse';
+export type { ParsedSseEvent } from './sse-event';
 export type {
   SubmitToolRunArgs,
   ToolRunListItem,

@@ -195,6 +195,42 @@ export const agentTemplateBody: z.ZodObject<{
 }, z.core.$strict>;
 
 // @public (undocumented)
+export type AgentTemplateCreate = z.input<typeof agentTemplateCreate>;
+
+// @public
+export const agentTemplateCreate: z.ZodObject<{
+    environment: z.ZodOptional<z.ZodObject<{
+        image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>>>;
+    }, z.core.$strict>>;
+    instructions: z.ZodString;
+    keep_running: z.ZodDefault<z.ZodBoolean>;
+    kind: z.ZodString;
+    kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        name: z.ZodString;
+        source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strict>>>;
+    kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    name: z.ZodString;
+    network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        none: "none";
+        internal: "internal";
+        egress: "egress";
+    }>>>;
+    skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        name: z.ZodString;
+        source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strict>>>;
+    tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
 export type AgentTemplateDeleted = z.infer<typeof agentTemplateDeleted>;
 
 // @public
@@ -205,8 +241,32 @@ export const agentTemplateDeleted: z.ZodObject<{
 // @public
 export type AgentTemplateFolder = NonNullable<AgentTemplateBody['skills']>[number];
 
+// @public (undocumented)
+export type AgentTemplateRename = z.input<typeof agentTemplateRename>;
+
+// @public
+export const agentTemplateRename: z.ZodObject<{
+    new_name: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type AgentTemplateTags = z.input<typeof agentTemplateTags>;
+
+// @public
+export const agentTemplateTags: z.ZodObject<{
+    tags: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+
 // @public
 export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
+
+// @public (undocumented)
+export type AgentTemplateValidation = z.infer<typeof agentTemplateValidation>;
+
+// @public
+export const agentTemplateValidation: z.ZodObject<{
+    valid: z.ZodLiteral<true>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type AgentTemplateVersion = z.infer<typeof agentTemplateVersion>;
@@ -294,6 +354,19 @@ export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
     tags: z.ZodArray<z.ZodString>;
     version: z.ZodNumber;
 }, z.core.$strip>>;
+
+// @public (undocumented)
+export type AgentTemplateVersionTags = z.infer<typeof agentTemplateVersionTags>;
+
+// @public
+export const agentTemplateVersionTags: z.ZodObject<{
+    name: z.ZodString;
+    tags: z.ZodArray<z.ZodString>;
+    version: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public
+export type AgentVisibility = AgentSummary['visibility'];
 
 // @public (undocumented)
 const allToolSchemas: z.ZodRecord<z.ZodString, z.ZodObject<{
@@ -504,7 +577,7 @@ export const apiPathPrefixes: readonly ["/api", "/api/agents-config", "/api/auth
 // @public (undocumented)
 export type ApiPathTemplate = (typeof apiRoutes)[ApiOperationId]['path'];
 
-// @public (undocumented)
+// @public
 export function apiRequest<S extends z.ZodType>(config: ApiConfig, path: string, schema: S, options?: RequestOptions): Promise<z.infer<S>>;
 
 // @public (undocumented)
@@ -1775,6 +1848,9 @@ export class ApiUnauthorizedError extends ApiError {
     constructor(message?: string);
 }
 
+// @public
+export function apiUpload<S extends z.ZodType>(config: ApiConfig, path: string, schema: S, form: FormData, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<z.infer<S>>;
+
 // @public (undocumented)
 export type ApplyResult = z.infer<typeof applyResult>;
 
@@ -2393,6 +2469,24 @@ const connectorCategoryView: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type ConnectorReencryptResult = z.infer<typeof connectorReencryptResult>;
+
+// @public
+const connectorReencryptResult: z.ZodObject<{
+    cas_retries: z.ZodNumber;
+    clients_failed: z.ZodNumber;
+    clients_reencrypted: z.ZodNumber;
+    clients_scanned: z.ZodNumber;
+    clients_skipped: z.ZodNumber;
+    failed: z.ZodNumber;
+    failed_client_row_ids: z.ZodArray<z.ZodString>;
+    failed_connection_ids: z.ZodArray<z.ZodString>;
+    reencrypted: z.ZodNumber;
+    scanned: z.ZodNumber;
+    skipped: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public (undocumented)
 export type ConnectorRef = z.infer<typeof connectorRef>;
 
 // @public
@@ -2515,14 +2609,7 @@ const connectorWayView: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public
-export interface ConnectWayArgs {
-    readonly ask?: string;
-    // (undocumented)
-    readonly fields?: Record<string, string>;
-    // (undocumented)
-    readonly return_url?: string;
-    readonly way?: string;
-}
+export type ConnectWayArgs = z.input<typeof reconnectRequest>;
 
 // @public (undocumented)
 export type ConsumerLink = z.infer<typeof consumerLink>;
@@ -5157,11 +5244,11 @@ const countdownWording: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public
-export type CountedLimit = MyLimits['max_agents'];
+export type CountedLimit = MeLimits['max_agents'];
 
 // @public (undocumented)
 export function createApiClient(config: ApiConfig): {
-    readonly streamInteractions: (signal?: AbortSignal, lastEventId?: string) => Promise<AsyncGenerator<SseFrame, any, any>>;
+    readonly streamInteractions: (signal?: AbortSignal, lastEventId?: string) => Promise<AsyncGenerator<ParsedInteractionEvent, any, any>>;
     readonly getHealth: (signal?: AbortSignal) => Promise<string>;
     readonly getSystemKinds: (signal?: AbortSignal) => Promise<{
         detail: string;
@@ -5169,6 +5256,29 @@ export function createApiClient(config: ApiConfig): {
         plugin: string | null;
         state: "default" | "active" | "off";
     }[]>;
+    readonly getVendorApp: (item: string, connector: string, signal?: AbortSignal) => Promise<{
+        client_id: string;
+        issuer: string;
+        secret_set: boolean;
+        token_endpoint_auth_method: "none" | "client_secret_post" | "client_secret_basic";
+    }>;
+    readonly setVendorApp: (item: string, connector: string, body: VendorAppBody) => Promise<{
+        client_id: string;
+        issuer: string;
+        secret_set: boolean;
+        token_endpoint_auth_method: "none" | "client_secret_post" | "client_secret_basic";
+    }>;
+    readonly deleteVendorApp: (item: string, connector: string) => Promise<{
+        client_id: string;
+        issuer: string;
+        secret_set: boolean;
+        token_endpoint_auth_method: "none" | "client_secret_post" | "client_secret_basic";
+    }>;
+    readonly getVendorAppDiscovery: (item: string, connector: string, signal?: AbortSignal) => Promise<{
+        authorization_servers: string[];
+        client_set: boolean;
+        redirect_uri: string | null;
+    }>;
     readonly searchMarketplace: (query?: MarketplaceSearchQuery, signal?: AbortSignal) => Promise<{
         listings: {
             ref: string;
@@ -5279,6 +5389,19 @@ export function createApiClient(config: ApiConfig): {
             update_available: boolean;
             version: string;
         }[];
+    }>;
+    readonly lookUpMarketplaceAddress: (address: string, signal?: AbortSignal) => Promise<{
+        authorization_servers: string[];
+        automatic_client: boolean;
+        issuer: string;
+        redirect_uri: string | null;
+        registration_supported: boolean;
+        resource: string;
+        resource_name: string | null;
+        scopes_supported: string[];
+        suggested_display_name: string;
+        suggested_id: string;
+        url: string;
     }>;
     readonly previewMarketplaceInstall: (body: MarketplaceInstallPreviewBody, signal?: AbortSignal) => Promise<{
         collisions: {
@@ -5472,7 +5595,7 @@ export function createApiClient(config: ApiConfig): {
             };
         } | null;
     }>;
-    readonly updateMarketplacePlugin: (body: MarketplaceInstallBody) => Promise<{
+    readonly updateMarketplacePlugin: (body: MarketplaceUpdateBody) => Promise<{
         notes: string[];
         package: string | null;
         pip_output: string | null;
@@ -5603,6 +5726,133 @@ export function createApiClient(config: ApiConfig): {
             withdrawn_at: string | null;
         }[];
     }>;
+    readonly listRuns: (params?: RunsPageQuery, signal?: AbortSignal) => Promise<{
+        next_cursor: string | null;
+        items: {
+            costUsd: number | null;
+            door: string;
+            endedAt: string | null;
+            inputTokens: number | null;
+            interactionId: string | null;
+            key: string | null;
+            kind: "tool" | "turn" | "model-call";
+            outcome: "success" | "error" | "running" | "parked" | "aborted";
+            outputTokens: number | null;
+            preset: string | null;
+            principal: string | null;
+            resumedInteractions: string[] | null;
+            runId: string | null;
+            session: string | null;
+            startedAt: string;
+            tool: string | null;
+            traceId: string | null;
+            turn: number | null;
+            version: number | null;
+            attempts: ({
+                known: true;
+                entry: {
+                    attempt: number;
+                    outcome: "success";
+                } | {
+                    attempt: number;
+                    outcome: "error";
+                    error_kind: string;
+                    retried: boolean;
+                };
+                raw?: undefined;
+            } | {
+                known: false;
+                raw: unknown;
+                entry?: undefined;
+            })[] | null;
+            calls: ({
+                known: true;
+                entry: {
+                    ok: true;
+                    result: unknown;
+                    call_id: string;
+                    name: string;
+                    arguments_digest: string;
+                    attempts: ({
+                        known: true;
+                        entry: {
+                            attempt: number;
+                            outcome: "success";
+                        } | {
+                            attempt: number;
+                            outcome: "error";
+                            error_kind: string;
+                            retried: boolean;
+                        };
+                        raw?: undefined;
+                    } | {
+                        known: false;
+                        raw: unknown;
+                        entry?: undefined;
+                    })[];
+                    cost_usd: number | null;
+                    connection: {
+                        connection_id: string;
+                        shared: boolean;
+                    } | {
+                        setting: string;
+                    } | null;
+                } | {
+                    ok: false;
+                    error: string;
+                    call_id: string;
+                    name: string;
+                    arguments_digest: string;
+                    attempts: ({
+                        known: true;
+                        entry: {
+                            attempt: number;
+                            outcome: "success";
+                        } | {
+                            attempt: number;
+                            outcome: "error";
+                            error_kind: string;
+                            retried: boolean;
+                        };
+                        raw?: undefined;
+                    } | {
+                        known: false;
+                        raw: unknown;
+                        entry?: undefined;
+                    })[];
+                    cost_usd: number | null;
+                    connection: {
+                        connection_id: string;
+                        shared: boolean;
+                    } | {
+                        setting: string;
+                    } | null;
+                };
+                raw?: undefined;
+            } | {
+                known: false;
+                raw: unknown;
+                entry?: undefined;
+            })[] | null;
+            connections: ({
+                known: true;
+                entry: {
+                    connection_id: string;
+                    shared: boolean;
+                } | {
+                    setting: string;
+                };
+                raw?: undefined;
+            } | {
+                known: false;
+                raw: unknown;
+                entry?: undefined;
+            })[] | null;
+        }[];
+    }>;
+    readonly exportRuns: (params: RunsQuery & {
+        format: "csv" | "json";
+    }, signal?: AbortSignal) => Promise<Blob>;
     readonly getObservabilityMetrics: (params?: MetricsQuery, signal?: AbortSignal) => Promise<{
         byModel: {
             avgLatencyMs: number;
@@ -5629,33 +5879,6 @@ export function createApiClient(config: ApiConfig): {
             runs: number;
             totalTokens: number;
         }[];
-    }>;
-    readonly listRuns: (params?: RunsPageQuery, signal?: AbortSignal) => Promise<{
-        items: {
-            attempts: Record<string, unknown>[] | null;
-            calls: Record<string, unknown>[] | null;
-            connections: Record<string, unknown>[] | null;
-            costUsd: number | null;
-            door: string;
-            endedAt: string | null;
-            inputTokens: number | null;
-            interactionId: string | null;
-            key: string | null;
-            kind: "tool" | "turn" | "model-call";
-            outcome: "success" | "error" | "running" | "parked" | "aborted";
-            outputTokens: number | null;
-            preset: string | null;
-            principal: string | null;
-            resumedInteractions: string[] | null;
-            runId: string | null;
-            session: string | null;
-            startedAt: string;
-            tool: string | null;
-            traceId: string | null;
-            turn: number | null;
-            version: number | null;
-        }[];
-        next_cursor: string | null;
     }>;
     readonly getObservabilityCapabilities: (signal?: AbortSignal) => Promise<{
         metrics: {
@@ -5721,9 +5944,6 @@ export function createApiClient(config: ApiConfig): {
     readonly exportTrace: (traceId: string, options?: {
         readonly resolve?: boolean;
     }, signal?: AbortSignal) => Promise<Blob>;
-    readonly exportRuns: (params: RunsQuery & {
-        format: "csv" | "json";
-    }, signal?: AbortSignal) => Promise<Blob>;
     readonly listSchedules: (signal?: AbortSignal) => Promise<{
         cadence: {
             day_of_month: string;
@@ -5764,6 +5984,16 @@ export function createApiClient(config: ApiConfig): {
     }>;
     readonly addSchedule: (body: ScheduleCreate) => Promise<unknown>;
     readonly deleteSchedule: (name: string) => Promise<unknown>;
+    readonly shareSchedule: (name: string, body: ShareRequest) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareSchedule: (name: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
     readonly listBackupSections: (signal?: AbortSignal) => Promise<{
         name: string;
         secret: boolean;
@@ -6253,6 +6483,16 @@ export function createApiClient(config: ApiConfig): {
         name: string;
         removed: boolean;
     }>;
+    readonly shareTriggerLink: (name: string, body: ShareRequest) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareTriggerLink: (name: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
     readonly listHooks: (topic?: string, signal?: AbortSignal) => Promise<{
         items: {
             cancel_expr: {
@@ -6381,6 +6621,16 @@ export function createApiClient(config: ApiConfig): {
         removed: boolean;
         topic: string;
     }>;
+    readonly shareHook: (name: string, body: ShareRequest) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareHook: (name: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
     readonly getSandbox: (signal?: AbortSignal) => Promise<{
         egress_allow_list: boolean;
         module: string | null;
@@ -6396,9 +6646,55 @@ export function createApiClient(config: ApiConfig): {
         sessions: number;
         tiers_enforced: ("none" | "internal" | "egress")[];
     }>;
-    readonly shareRecord: (kind: ShareableKind, name: string, audience: ShareAudience) => Promise<unknown>;
-    readonly unshareRecord: (kind: ShareableKind, name: string) => Promise<unknown>;
-    readonly listSessions: (signal?: AbortSignal) => Promise<{
+    readonly openSession: (body: SessionOpen, signal?: AbortSignal) => Promise<{
+        agent: string;
+        agent_version: number;
+        built_version: number | null;
+        closed_at: string | null;
+        compute: "running" | "none" | "creating" | "asleep";
+        compute_cause: "sleep" | "recovered" | null;
+        compute_detail: string | null;
+        enabled: boolean;
+        expires_at: string;
+        expiry_cause: "lifetime" | "kind_state" | "account_ended";
+        forked_from: {
+            session: string;
+            turn: number | null;
+        } | null;
+        holder: string | null;
+        id: string;
+        idle_shutdown_seconds: number;
+        keep_running: boolean;
+        key: string | null;
+        kind: string;
+        kind_state_until: string | null;
+        last_files_at: string | null;
+        last_turn_at: string | null;
+        last_work_at: string | null;
+        lease_until: string | null;
+        network: "none" | "internal" | "egress";
+        open_work: Record<string, number>;
+        opened_at: string;
+        origin: {
+            key: string;
+            record: {
+                kind: "route" | "hook" | "schedule";
+                name: string;
+            };
+        } | null;
+        owner: string;
+        removal_at: string | null;
+        runs_as: string | null;
+        runs_as_fingerprint: string | null;
+        sandbox_session_id: string | null;
+        shared_with: string[] | "*" | null;
+        started_builds: number[];
+        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        transferred_at: string | null;
+        transferred_by: string | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly listSessions: (input: SessionsQuery, signal?: AbortSignal) => Promise<{
         items: {
             agent: string;
             agent_version: number;
@@ -6449,7 +6745,279 @@ export function createApiClient(config: ApiConfig): {
         }[];
         total: number;
     }>;
-    readonly listTeamThings: (owners: readonly string[], after: TeamThingCursor | null, signal?: AbortSignal) => Promise<{
+    readonly getSession: (id: string, signal?: AbortSignal) => Promise<{
+        agent: string;
+        agent_version: number;
+        built_version: number | null;
+        closed_at: string | null;
+        compute: "running" | "none" | "creating" | "asleep";
+        compute_cause: "sleep" | "recovered" | null;
+        compute_detail: string | null;
+        enabled: boolean;
+        expires_at: string;
+        expiry_cause: "lifetime" | "kind_state" | "account_ended";
+        forked_from: {
+            session: string;
+            turn: number | null;
+        } | null;
+        holder: string | null;
+        id: string;
+        idle_shutdown_seconds: number;
+        keep_running: boolean;
+        key: string | null;
+        kind: string;
+        kind_state_until: string | null;
+        last_files_at: string | null;
+        last_turn_at: string | null;
+        last_work_at: string | null;
+        lease_until: string | null;
+        network: "none" | "internal" | "egress";
+        open_work: Record<string, number>;
+        opened_at: string;
+        origin: {
+            key: string;
+            record: {
+                kind: "route" | "hook" | "schedule";
+                name: string;
+            };
+        } | null;
+        owner: string;
+        removal_at: string | null;
+        runs_as: string | null;
+        runs_as_fingerprint: string | null;
+        sandbox_session_id: string | null;
+        shared_with: string[] | "*" | null;
+        started_builds: number[];
+        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        transferred_at: string | null;
+        transferred_by: string | null;
+        usage: {
+            cost_usd: number | null;
+            input_tokens: number | null;
+            output_tokens: number | null;
+            turns: number;
+        };
+        visibility: "private" | "shared";
+    }>;
+    readonly streamSessionEvents: (id: string, signal: AbortSignal, lastEventId?: string) => Promise<AsyncGenerator<ParsedSessionEvent, any, any>>;
+    readonly sendSessionInput: (id: string, input: SessionInput, signal?: AbortSignal) => Promise<{
+        input_id: string;
+        turn: number | null;
+    }>;
+    readonly stopSession: (id: string) => Promise<{
+        turn: number;
+    }>;
+    readonly closeSession: (id: string, body: SessionClose) => Promise<{
+        agent: string;
+        agent_version: number;
+        built_version: number | null;
+        closed_at: string | null;
+        compute: "running" | "none" | "creating" | "asleep";
+        compute_cause: "sleep" | "recovered" | null;
+        compute_detail: string | null;
+        enabled: boolean;
+        expires_at: string;
+        expiry_cause: "lifetime" | "kind_state" | "account_ended";
+        forked_from: {
+            session: string;
+            turn: number | null;
+        } | null;
+        holder: string | null;
+        id: string;
+        idle_shutdown_seconds: number;
+        keep_running: boolean;
+        key: string | null;
+        kind: string;
+        kind_state_until: string | null;
+        last_files_at: string | null;
+        last_turn_at: string | null;
+        last_work_at: string | null;
+        lease_until: string | null;
+        network: "none" | "internal" | "egress";
+        open_work: Record<string, number>;
+        opened_at: string;
+        origin: {
+            key: string;
+            record: {
+                kind: "route" | "hook" | "schedule";
+                name: string;
+            };
+        } | null;
+        owner: string;
+        removal_at: string | null;
+        runs_as: string | null;
+        runs_as_fingerprint: string | null;
+        sandbox_session_id: string | null;
+        shared_with: string[] | "*" | null;
+        started_builds: number[];
+        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        transferred_at: string | null;
+        transferred_by: string | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly moveSessionAgentVersion: (id: string, body: SessionVersionMove) => Promise<{
+        agent: string;
+        agent_version: number;
+        built_version: number | null;
+        closed_at: string | null;
+        compute: "running" | "none" | "creating" | "asleep";
+        compute_cause: "sleep" | "recovered" | null;
+        compute_detail: string | null;
+        enabled: boolean;
+        expires_at: string;
+        expiry_cause: "lifetime" | "kind_state" | "account_ended";
+        forked_from: {
+            session: string;
+            turn: number | null;
+        } | null;
+        holder: string | null;
+        id: string;
+        idle_shutdown_seconds: number;
+        keep_running: boolean;
+        key: string | null;
+        kind: string;
+        kind_state_until: string | null;
+        last_files_at: string | null;
+        last_turn_at: string | null;
+        last_work_at: string | null;
+        lease_until: string | null;
+        network: "none" | "internal" | "egress";
+        open_work: Record<string, number>;
+        opened_at: string;
+        origin: {
+            key: string;
+            record: {
+                kind: "route" | "hook" | "schedule";
+                name: string;
+            };
+        } | null;
+        owner: string;
+        removal_at: string | null;
+        runs_as: string | null;
+        runs_as_fingerprint: string | null;
+        sandbox_session_id: string | null;
+        shared_with: string[] | "*" | null;
+        started_builds: number[];
+        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        transferred_at: string | null;
+        transferred_by: string | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly forkSession: (id: string, body: SessionFork) => Promise<{
+        agent: string;
+        agent_version: number;
+        built_version: number | null;
+        closed_at: string | null;
+        compute: "running" | "none" | "creating" | "asleep";
+        compute_cause: "sleep" | "recovered" | null;
+        compute_detail: string | null;
+        enabled: boolean;
+        expires_at: string;
+        expiry_cause: "lifetime" | "kind_state" | "account_ended";
+        forked_from: {
+            session: string;
+            turn: number | null;
+        } | null;
+        holder: string | null;
+        id: string;
+        idle_shutdown_seconds: number;
+        keep_running: boolean;
+        key: string | null;
+        kind: string;
+        kind_state_until: string | null;
+        last_files_at: string | null;
+        last_turn_at: string | null;
+        last_work_at: string | null;
+        lease_until: string | null;
+        network: "none" | "internal" | "egress";
+        open_work: Record<string, number>;
+        opened_at: string;
+        origin: {
+            key: string;
+            record: {
+                kind: "route" | "hook" | "schedule";
+                name: string;
+            };
+        } | null;
+        owner: string;
+        removal_at: string | null;
+        runs_as: string | null;
+        runs_as_fingerprint: string | null;
+        sandbox_session_id: string | null;
+        shared_with: string[] | "*" | null;
+        started_builds: number[];
+        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        transferred_at: string | null;
+        transferred_by: string | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly rewindSession: (id: string, body: SessionRewind) => Promise<{
+        agent: string;
+        agent_version: number;
+        built_version: number | null;
+        closed_at: string | null;
+        compute: "running" | "none" | "creating" | "asleep";
+        compute_cause: "sleep" | "recovered" | null;
+        compute_detail: string | null;
+        enabled: boolean;
+        expires_at: string;
+        expiry_cause: "lifetime" | "kind_state" | "account_ended";
+        forked_from: {
+            session: string;
+            turn: number | null;
+        } | null;
+        holder: string | null;
+        id: string;
+        idle_shutdown_seconds: number;
+        keep_running: boolean;
+        key: string | null;
+        kind: string;
+        kind_state_until: string | null;
+        last_files_at: string | null;
+        last_turn_at: string | null;
+        last_work_at: string | null;
+        lease_until: string | null;
+        network: "none" | "internal" | "egress";
+        open_work: Record<string, number>;
+        opened_at: string;
+        origin: {
+            key: string;
+            record: {
+                kind: "route" | "hook" | "schedule";
+                name: string;
+            };
+        } | null;
+        owner: string;
+        removal_at: string | null;
+        runs_as: string | null;
+        runs_as_fingerprint: string | null;
+        sandbox_session_id: string | null;
+        shared_with: string[] | "*" | null;
+        started_builds: number[];
+        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        transferred_at: string | null;
+        transferred_by: string | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly putSessionFile: (id: string, path: string, body: Blob | File, signal?: AbortSignal) => Promise<{
+        bytes: number;
+        path: string;
+    }>;
+    readonly getSessionFile: (id: string, path: string, signal?: AbortSignal) => Promise<Blob>;
+    readonly listSessionDir: (id: string, path: string, signal?: AbortSignal) => Promise<{
+        entries: {
+            name: string;
+            kind: "file" | "dir";
+            bytes: number;
+            modified_at: string;
+        }[];
+    }>;
+    readonly uploadMedia: (file: File, signal?: AbortSignal) => Promise<{
+        kind: string;
+        media_id: string;
+        mime: string;
+    }>;
+    readonly listTeamThings: (query: TeamThingsQuery, signal?: AbortSignal) => Promise<{
         items: {
             enabled: boolean;
             kind: string;
@@ -6461,7 +7029,7 @@ export function createApiClient(config: ApiConfig): {
             name: string;
         } | null;
     }>;
-    readonly transferTeamThing: (kind: string, name: string, to: string) => Promise<{
+    readonly transferTeamThing: (kind: string, name: string, body: TeamThingTransfer) => Promise<{
         enabled: boolean;
         kind: string;
         name: string;
@@ -6494,7 +7062,7 @@ export function createApiClient(config: ApiConfig): {
         };
         network_reach: "open" | "tools-only";
     }>;
-    readonly getPersonLimits: (person: string, signal?: AbortSignal) => Promise<{
+    readonly getLimits: (person: string, signal?: AbortSignal) => Promise<{
         defaults: {
             idle_shutdown_seconds: number;
             max_agents: number;
@@ -6518,7 +7086,7 @@ export function createApiClient(config: ApiConfig): {
         };
         person: string;
     }>;
-    readonly setPersonLimits: (person: string, override: Partial<PersonLimitsOverride>) => Promise<{
+    readonly setLimits: (person: string, body: Partial<PersonLimitsOverride>) => Promise<{
         defaults: {
             idle_shutdown_seconds: number;
             max_agents: number;
@@ -6592,7 +7160,7 @@ export function createApiClient(config: ApiConfig): {
             } | null;
         } | undefined;
     }>;
-    readonly createAgent: (name: string, body: AgentTemplateBody) => Promise<{
+    readonly createAgent: (body: AgentTemplateCreate) => Promise<{
         enabled: boolean;
         instructions: string;
         keep_running: boolean;
@@ -6629,6 +7197,9 @@ export function createApiClient(config: ApiConfig): {
                 pip: string[];
             } | null;
         } | undefined;
+    }>;
+    readonly validateAgent: (body: AgentTemplateBody) => Promise<{
+        valid: true;
     }>;
     readonly saveAgentVersion: (name: string, body: AgentTemplateBody) => Promise<{
         enabled: boolean;
@@ -6704,6 +7275,47 @@ export function createApiClient(config: ApiConfig): {
         tags: string[];
         version: number;
     }[]>;
+    readonly getAgentVersion: (name: string, version: number, signal?: AbortSignal) => Promise<{
+        body: {
+            instructions: string;
+            keep_running: boolean;
+            kind: string;
+            kind_folders: {
+                files: string[] | null;
+                item: string | null;
+                name: string;
+                source: string | null;
+                version: string | null;
+            }[];
+            kind_settings: Record<string, unknown>;
+            network: "none" | "internal" | "egress" | null;
+            skills: {
+                files: string[] | null;
+                item: string | null;
+                name: string;
+                source: string | null;
+                version: string | null;
+            }[];
+            tools: string[] | "all-readable" | null;
+            environment?: {
+                image: string | null;
+                packages: {
+                    apt: string[];
+                    npm: string[];
+                    pip: string[];
+                } | null;
+            } | undefined;
+        };
+        created_at: string;
+        is_current: boolean;
+        tags: string[];
+        version: number;
+    }>;
+    readonly setAgentTags: (name: string, version: number, body: AgentTemplateTags) => Promise<{
+        name: string;
+        tags: string[];
+        version: number;
+    }>;
     readonly rollbackAgent: (name: string, version: number) => Promise<{
         enabled: boolean;
         instructions: string;
@@ -6741,6 +7353,54 @@ export function createApiClient(config: ApiConfig): {
                 pip: string[];
             } | null;
         } | undefined;
+    }>;
+    readonly renameAgent: (name: string, body: AgentTemplateRename) => Promise<{
+        enabled: boolean;
+        instructions: string;
+        keep_running: boolean;
+        kind: string;
+        kind_folders: {
+            files: string[] | null;
+            item: string | null;
+            name: string;
+            source: string | null;
+            version: string | null;
+        }[];
+        kind_settings: Record<string, unknown>;
+        name: string;
+        network: "none" | "internal" | "egress" | null;
+        owner: string;
+        shared_with: string[] | "*" | null;
+        skills: {
+            files: string[] | null;
+            item: string | null;
+            name: string;
+            source: string | null;
+            version: string | null;
+        }[];
+        tools: string[] | "all-readable" | null;
+        transferred_at: string | null;
+        transferred_by: string | null;
+        version: number;
+        visibility: "private" | "shared";
+        environment?: {
+            image: string | null;
+            packages: {
+                apt: string[];
+                npm: string[];
+                pip: string[];
+            } | null;
+        } | undefined;
+    }>;
+    readonly shareAgent: (name: string, body: ShareRequest) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareAgent: (name: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
     }>;
     readonly deleteAgent: (name: string) => Promise<{
         name: string;
@@ -7211,6 +7871,16 @@ export function createApiClient(config: ApiConfig): {
     readonly deleteConversationRoute: (routeName: string) => Promise<{
         removed: boolean;
         route_name: string;
+    }>;
+    readonly shareRoute: (routeName: string, body: ShareRequest) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareRoute: (routeName: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
     }>;
     readonly listConversationThreads: (routeName: string, cursor: string | undefined, pageSize: number, filters?: ConversationThreadFilters, signal?: AbortSignal) => Promise<{
         items: {
@@ -8154,7 +8824,9 @@ export function createApiClient(config: ApiConfig): {
         total: number;
         unreadable: number;
     }>;
-    readonly deleteConversationThread: (routeName: string, threadId: string, force?: boolean) => Promise<{
+    readonly deleteConversationThread: (routeName: string, threadId: string, options?: {
+        readonly force?: boolean;
+    }) => Promise<{
         removed: number;
         route_name: string;
         states_erased: number;
@@ -8179,18 +8851,128 @@ export function createApiClient(config: ApiConfig): {
         total: number;
         truncated: boolean;
         items: {
+            format_payload: {
+                [x: string]: unknown;
+            };
+            wording: ParsedBlock<    {
+            form?: {
+            title?: string | null | undefined;
+            open?: string | null | undefined;
+            cancel?: string | null | undefined;
+            back?: string | null | undefined;
+            submit?: string | null | undefined;
+            review_empty?: string | null | undefined;
+            error_line?: string | null | undefined;
+            update_failed?: string | null | undefined;
+            step_progress?: string | null | undefined;
+            fields?: Record<string, {
+            choice_label?: string | null | undefined;
+            invalid?: string | null | undefined;
+            required?: string | null | undefined;
+            true_label?: string | null | undefined;
+            false_label?: string | null | undefined;
+            length_hint?: string | null | undefined;
+            add_item?: string | null | undefined;
+            remove_item?: string | null | undefined;
+            item_label?: string | null | undefined;
+            no_items?: string | null | undefined;
+            }> | null | undefined;
+            } | null | undefined;
+            choice?: {
+            label?: string | null | undefined;
+            reply_hint?: string | null | undefined;
+            group_label?: string | null | undefined;
+            } | null | undefined;
+            answer?: {
+            open?: string | null | undefined;
+            confirm?: string | null | undefined;
+            decline?: string | null | undefined;
+            submit?: string | null | undefined;
+            reply_hint?: string | null | undefined;
+            rejected?: string | null | undefined;
+            rejected_final?: string | null | undefined;
+            } | null | undefined;
+            lines?: {
+            answer_link?: string | null | undefined;
+            deadline?: string | null | undefined;
+            reply?: string | null | undefined;
+            options?: string | null | undefined;
+            } | null | undefined;
+            answer_page?: {
+            confirm?: {
+            heading?: string | null | undefined;
+            text?: string | null | undefined;
+            } | null | undefined;
+            done?: {
+            heading?: string | null | undefined;
+            text?: string | null | undefined;
+            } | null | undefined;
+            awaiting?: {
+            heading?: string | null | undefined;
+            text?: string | null | undefined;
+            } | null | undefined;
+            submitted?: {
+            heading?: string | null | undefined;
+            text?: string | null | undefined;
+            } | null | undefined;
+            form?: {
+            failed?: string | null | undefined;
+            network_error?: string | null | undefined;
+            choose_one?: string | null | undefined;
+            date_unavailable?: string | null | undefined;
+            } | null | undefined;
+            } | null | undefined;
+            status?: {
+            sending?: string | null | undefined;
+            answered?: string | null | undefined;
+            expired?: string | null | undefined;
+            closed?: string | null | undefined;
+            sent?: string | null | undefined;
+            unavailable?: string | null | undefined;
+            countdown?: {
+            seconds_left?: string | null | undefined;
+            one_second_left?: string | null | undefined;
+            under_minute?: string | null | undefined;
+            under_half_minute?: string | null | undefined;
+            under_ten_seconds?: string | null | undefined;
+            } | null | undefined;
+            } | null | undefined;
+            }> | null;
+            data: ParsedBlock<    {
+            options: Record<string, {
+            description: string | null;
+            label: string | null;
+            value: string;
+            }[]>;
+            values: Record<string, unknown>;
+            }> | null;
+            pages: ParsedBlock<    {
+            button_label: string | null;
+            elements: ({
+            alt: string | null;
+            kind: "image" | "body" | "heading";
+            slot: string | null;
+            src: string | null;
+            text: string | null;
+            } | {
+            kind: "field";
+            name: string;
+            })[];
+            kind: "input" | "review";
+            title: string;
+            }[]> | null;
+            reactions: ParsedBlock<    {
+            field_changed: string[];
+            page_advanced: string[];
+            submitted: boolean;
+            choices: string[];
+            }> | null;
             answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
             audience: string | null;
             channel: string | null;
             created_at: string;
             group_id: string;
             interaction_id: string;
-            media: {
-                caption: string | null;
-                filename: string | null;
-                kind: "image" | "link" | "document" | "video" | "audio";
-                url: string;
-            }[] | null;
             origin: string | null;
             payload: Record<string, unknown> | null;
             question: string;
@@ -8198,10 +8980,21 @@ export function createApiClient(config: ApiConfig): {
             sensitive: boolean;
             server_verified: boolean | null;
             timeout_at: string;
-            format_payload: Record<string, unknown>;
+            media: ({
+                readonly malformed: true;
+                readonly reason: string;
+            } | {
+                readonly malformed: false;
+                readonly value: {
+                    caption: string | null;
+                    filename: string | null;
+                    kind: "image" | "link" | "document" | "video" | "audio";
+                    url: string;
+                };
+            })[] | null;
         }[];
     }>;
-    readonly answerInteraction: (interactionId: string, answer: unknown) => Promise<{
+    readonly answerInteraction: (interactionId: string, body: InteractionAnswerBody) => Promise<{
         interaction_id: string;
         status: string;
     }>;
@@ -8318,7 +9111,7 @@ export function createApiClient(config: ApiConfig): {
         visibility: "private" | "shared";
         way: string;
     }>;
-    readonly startConnect: (args: StartConnectArgs) => Promise<{
+    readonly startConnect: (body: StartConnectArgs) => Promise<{
         account_identity: string | null;
         ask_closed: string | null;
         ask_held: string | null;
@@ -8341,12 +9134,12 @@ export function createApiClient(config: ApiConfig): {
         authorize_url: string;
         flow_id: string;
     }>;
-    readonly disconnect: (id: string) => Promise<{
+    readonly deleteConnection: (id: string) => Promise<{
         connection_id: string;
         upstream_revoke_outcome: "success" | "failed" | "skipped";
         upstream_revoke_status: number | null;
     }>;
-    readonly reconnect: (id: string, args?: ConnectWayArgs) => Promise<{
+    readonly reconnectConnection: (id: string, body: ConnectWayArgs) => Promise<{
         account_identity: string | null;
         ask_closed: string | null;
         ask_held: string | null;
@@ -8369,7 +9162,7 @@ export function createApiClient(config: ApiConfig): {
         authorize_url: string;
         flow_id: string;
     }>;
-    readonly setSubServices: (id: string, enabled_sub_services: string[], return_url?: string) => Promise<{
+    readonly setSubServices: (id: string, body: SubServicesBody) => Promise<{
         authorize_url: string | null;
         connection_id: string;
         consent_required: boolean;
@@ -8400,6 +9193,19 @@ export function createApiClient(config: ApiConfig): {
         connection_id: string;
         kind: "success";
         return_url: string;
+    }>;
+    readonly reencryptTokens: () => Promise<{
+        cas_retries: number;
+        clients_failed: number;
+        clients_reencrypted: number;
+        clients_scanned: number;
+        clients_skipped: number;
+        failed: number;
+        failed_client_row_ids: string[];
+        failed_connection_ids: string[];
+        reencrypted: number;
+        scanned: number;
+        skipped: number;
     }>;
     readonly setMcpSecretEnv: (body: SetMcpSecretEnvBody) => Promise<{
         awaiting_respawn: {
@@ -9591,6 +10397,16 @@ export function createApiClient(config: ApiConfig): {
         deleted: boolean;
         dir: string;
     }>;
+    readonly shareFile: (id: string, body: ShareRequest) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unshareFile: (id: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
     readonly listToolMeta: (signal?: AbortSignal) => Promise<{
         folders: {
             id: string;
@@ -10685,6 +11501,16 @@ export function createApiClient(config: ApiConfig): {
         tags: string[];
         version: number;
     }>;
+    readonly sharePreset: (name: string, body: ShareRequest) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unsharePreset: (name: string) => Promise<{
+        name: string;
+        shared_with: string[] | "*" | null;
+        visibility: "private" | "shared";
+    }>;
     readonly listTools: (signal?: AbortSignal) => Promise<string[]>;
     readonly getToolSchema: (name: string, signal?: AbortSignal) => Promise<{
         description: string | null;
@@ -10978,6 +11804,24 @@ const disconnectResult: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type DiscoveredServer = z.infer<typeof discoveredServer>;
+
+// @public
+const discoveredServer: z.ZodObject<{
+    authorization_servers: z.ZodArray<z.ZodString>;
+    automatic_client: z.ZodBoolean;
+    issuer: z.ZodString;
+    redirect_uri: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    registration_supported: z.ZodBoolean;
+    resource: z.ZodString;
+    resource_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    scopes_supported: z.ZodArray<z.ZodString>;
+    suggested_display_name: z.ZodString;
+    suggested_id: z.ZodString;
+    url: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
 export type DisplayBlock = z.infer<typeof displayBlock>;
 
 // @public
@@ -11135,6 +11979,15 @@ const fieldWording: z.ZodObject<{
     remove_item: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     item_label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     no_items: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type FilePut = z.infer<typeof filePut>;
+
+// @public
+const filePut: z.ZodObject<{
+    bytes: z.ZodNumber;
+    path: z.ZodString;
 }, z.core.$strip>;
 
 // @public
@@ -12079,6 +12932,15 @@ const hookSubject: z.ZodObject<{
 const hookVerifiers: z.ZodArray<z.ZodString>;
 
 // @public (undocumented)
+export type InputAccepted = z.infer<typeof inputAccepted>;
+
+// @public
+const inputAccepted: z.ZodObject<{
+    input_id: z.ZodString;
+    turn: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+
+// @public (undocumented)
 export type InstalledSkill = z.infer<typeof installedSkill>;
 
 // @public
@@ -12098,8 +12960,8 @@ export const installedSkillList: z.ZodArray<z.ZodObject<{
 // @public (undocumented)
 export type Interaction = z.infer<typeof interaction>;
 
-// @public (undocumented)
-const interaction: z.ZodObject<{
+// @public
+const interaction: z.ZodPipe<z.ZodObject<{
     answer_format: z.ZodEnum<{
         text: "text";
         free: "free";
@@ -12113,18 +12975,6 @@ const interaction: z.ZodObject<{
     created_at: z.ZodString;
     group_id: z.ZodString;
     interaction_id: z.ZodString;
-    media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
-        caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        kind: z.ZodEnum<{
-            image: "image";
-            link: "link";
-            document: "document";
-            video: "video";
-            audio: "audio";
-        }>;
-        url: z.ZodString;
-    }, z.core.$strict>>>>;
     origin: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     payload: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
     question: z.ZodString;
@@ -12132,8 +12982,198 @@ const interaction: z.ZodObject<{
     sensitive: z.ZodBoolean;
     server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
     timeout_at: z.ZodString;
-    format_payload: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>, z.ZodTransform<Record<string, unknown>, Record<string, unknown> | null | undefined>>;
-}, z.core.$strip>;
+    format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+    media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+        readonly malformed: true;
+        readonly reason: string;
+    } | {
+        readonly malformed: false;
+        readonly value: {
+            caption: string | null;
+            filename: string | null;
+            kind: "image" | "link" | "document" | "video" | "audio";
+            url: string;
+        };
+    }, unknown>>>>>;
+}, z.core.$strip>, z.ZodTransform<{
+    format_payload: {
+        [x: string]: unknown;
+    };
+    wording: ParsedBlock<{
+        form?: {
+            title?: string | null | undefined;
+            open?: string | null | undefined;
+            cancel?: string | null | undefined;
+            back?: string | null | undefined;
+            submit?: string | null | undefined;
+            review_empty?: string | null | undefined;
+            error_line?: string | null | undefined;
+            update_failed?: string | null | undefined;
+            step_progress?: string | null | undefined;
+            fields?: Record<string, {
+                choice_label?: string | null | undefined;
+                invalid?: string | null | undefined;
+                required?: string | null | undefined;
+                true_label?: string | null | undefined;
+                false_label?: string | null | undefined;
+                length_hint?: string | null | undefined;
+                add_item?: string | null | undefined;
+                remove_item?: string | null | undefined;
+                item_label?: string | null | undefined;
+                no_items?: string | null | undefined;
+            }> | null | undefined;
+        } | null | undefined;
+        choice?: {
+            label?: string | null | undefined;
+            reply_hint?: string | null | undefined;
+            group_label?: string | null | undefined;
+        } | null | undefined;
+        answer?: {
+            open?: string | null | undefined;
+            confirm?: string | null | undefined;
+            decline?: string | null | undefined;
+            submit?: string | null | undefined;
+            reply_hint?: string | null | undefined;
+            rejected?: string | null | undefined;
+            rejected_final?: string | null | undefined;
+        } | null | undefined;
+        lines?: {
+            answer_link?: string | null | undefined;
+            deadline?: string | null | undefined;
+            reply?: string | null | undefined;
+            options?: string | null | undefined;
+        } | null | undefined;
+        answer_page?: {
+            confirm?: {
+                heading?: string | null | undefined;
+                text?: string | null | undefined;
+            } | null | undefined;
+            done?: {
+                heading?: string | null | undefined;
+                text?: string | null | undefined;
+            } | null | undefined;
+            awaiting?: {
+                heading?: string | null | undefined;
+                text?: string | null | undefined;
+            } | null | undefined;
+            submitted?: {
+                heading?: string | null | undefined;
+                text?: string | null | undefined;
+            } | null | undefined;
+            form?: {
+                failed?: string | null | undefined;
+                network_error?: string | null | undefined;
+                choose_one?: string | null | undefined;
+                date_unavailable?: string | null | undefined;
+            } | null | undefined;
+        } | null | undefined;
+        status?: {
+            sending?: string | null | undefined;
+            answered?: string | null | undefined;
+            expired?: string | null | undefined;
+            closed?: string | null | undefined;
+            sent?: string | null | undefined;
+            unavailable?: string | null | undefined;
+            countdown?: {
+                seconds_left?: string | null | undefined;
+                one_second_left?: string | null | undefined;
+                under_minute?: string | null | undefined;
+                under_half_minute?: string | null | undefined;
+                under_ten_seconds?: string | null | undefined;
+            } | null | undefined;
+        } | null | undefined;
+    }> | null;
+    data: ParsedBlock<{
+        options: Record<string, {
+            description: string | null;
+            label: string | null;
+            value: string;
+        }[]>;
+        values: Record<string, unknown>;
+    }> | null;
+    pages: ParsedBlock<{
+        button_label: string | null;
+        elements: ({
+            alt: string | null;
+            kind: "image" | "body" | "heading";
+            slot: string | null;
+            src: string | null;
+            text: string | null;
+        } | {
+            kind: "field";
+            name: string;
+        })[];
+        kind: "input" | "review";
+        title: string;
+    }[]> | null;
+    reactions: ParsedBlock<{
+        field_changed: string[];
+        page_advanced: string[];
+        submitted: boolean;
+        choices: string[];
+    }> | null;
+    answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
+    audience: string | null;
+    channel: string | null;
+    created_at: string;
+    group_id: string;
+    interaction_id: string;
+    origin: string | null;
+    payload: Record<string, unknown> | null;
+    question: string;
+    recipient: string | null;
+    sensitive: boolean;
+    server_verified: boolean | null;
+    timeout_at: string;
+    media: ({
+        readonly malformed: true;
+        readonly reason: string;
+    } | {
+        readonly malformed: false;
+        readonly value: {
+            caption: string | null;
+            filename: string | null;
+            kind: "image" | "link" | "document" | "video" | "audio";
+            url: string;
+        };
+    })[] | null;
+}, {
+    answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
+    audience: string | null;
+    channel: string | null;
+    created_at: string;
+    group_id: string;
+    interaction_id: string;
+    origin: string | null;
+    payload: Record<string, unknown> | null;
+    question: string;
+    recipient: string | null;
+    sensitive: boolean;
+    server_verified: boolean | null;
+    timeout_at: string;
+    media: ({
+        readonly malformed: true;
+        readonly reason: string;
+    } | {
+        readonly malformed: false;
+        readonly value: {
+            caption: string | null;
+            filename: string | null;
+            kind: "image" | "link" | "document" | "video" | "audio";
+            url: string;
+        };
+    })[] | null;
+    format_payload?: Record<string, unknown> | null | undefined;
+}>>;
+
+// @public
+export type InteractionAnswerBody = {
+    readonly answer: unknown;
+    readonly answer_text?: never;
+} | {
+    readonly answer_text: string;
+    readonly answer?: never;
+};
 
 // @public (undocumented)
 export type InteractionAnswered = z.infer<typeof interactionAnswered>;
@@ -12152,6 +13192,231 @@ const interactionCancelled: z.ZodObject<{
     interaction_id: z.ZodString;
     status: z.ZodString;
 }, z.core.$strip>;
+
+// @public
+export type InteractionEvent = z.infer<typeof interactionEvent>;
+
+// @public
+export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    event: z.ZodLiteral<"interaction.add">;
+    data: z.ZodPipe<z.ZodObject<{
+        answer_format: z.ZodEnum<{
+            text: "text";
+            free: "free";
+            confirm: "confirm";
+            form: "form";
+            select: "select";
+            external: "external";
+        }>;
+        audience: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        channel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        created_at: z.ZodString;
+        group_id: z.ZodString;
+        interaction_id: z.ZodString;
+        origin: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        payload: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+        question: z.ZodString;
+        recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        sensitive: z.ZodBoolean;
+        server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+        timeout_at: z.ZodString;
+        format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+        media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+            readonly malformed: true;
+            readonly reason: string;
+        } | {
+            readonly malformed: false;
+            readonly value: {
+                caption: string | null;
+                filename: string | null;
+                kind: "image" | "link" | "document" | "video" | "audio";
+                url: string;
+            };
+        }, unknown>>>>>;
+    }, z.core.$strip>, z.ZodTransform<{
+        format_payload: {
+            [x: string]: unknown;
+        };
+        wording: ParsedBlock<    {
+        form?: {
+        title?: string | null | undefined;
+        open?: string | null | undefined;
+        cancel?: string | null | undefined;
+        back?: string | null | undefined;
+        submit?: string | null | undefined;
+        review_empty?: string | null | undefined;
+        error_line?: string | null | undefined;
+        update_failed?: string | null | undefined;
+        step_progress?: string | null | undefined;
+        fields?: Record<string, {
+        choice_label?: string | null | undefined;
+        invalid?: string | null | undefined;
+        required?: string | null | undefined;
+        true_label?: string | null | undefined;
+        false_label?: string | null | undefined;
+        length_hint?: string | null | undefined;
+        add_item?: string | null | undefined;
+        remove_item?: string | null | undefined;
+        item_label?: string | null | undefined;
+        no_items?: string | null | undefined;
+        }> | null | undefined;
+        } | null | undefined;
+        choice?: {
+        label?: string | null | undefined;
+        reply_hint?: string | null | undefined;
+        group_label?: string | null | undefined;
+        } | null | undefined;
+        answer?: {
+        open?: string | null | undefined;
+        confirm?: string | null | undefined;
+        decline?: string | null | undefined;
+        submit?: string | null | undefined;
+        reply_hint?: string | null | undefined;
+        rejected?: string | null | undefined;
+        rejected_final?: string | null | undefined;
+        } | null | undefined;
+        lines?: {
+        answer_link?: string | null | undefined;
+        deadline?: string | null | undefined;
+        reply?: string | null | undefined;
+        options?: string | null | undefined;
+        } | null | undefined;
+        answer_page?: {
+        confirm?: {
+        heading?: string | null | undefined;
+        text?: string | null | undefined;
+        } | null | undefined;
+        done?: {
+        heading?: string | null | undefined;
+        text?: string | null | undefined;
+        } | null | undefined;
+        awaiting?: {
+        heading?: string | null | undefined;
+        text?: string | null | undefined;
+        } | null | undefined;
+        submitted?: {
+        heading?: string | null | undefined;
+        text?: string | null | undefined;
+        } | null | undefined;
+        form?: {
+        failed?: string | null | undefined;
+        network_error?: string | null | undefined;
+        choose_one?: string | null | undefined;
+        date_unavailable?: string | null | undefined;
+        } | null | undefined;
+        } | null | undefined;
+        status?: {
+        sending?: string | null | undefined;
+        answered?: string | null | undefined;
+        expired?: string | null | undefined;
+        closed?: string | null | undefined;
+        sent?: string | null | undefined;
+        unavailable?: string | null | undefined;
+        countdown?: {
+        seconds_left?: string | null | undefined;
+        one_second_left?: string | null | undefined;
+        under_minute?: string | null | undefined;
+        under_half_minute?: string | null | undefined;
+        under_ten_seconds?: string | null | undefined;
+        } | null | undefined;
+        } | null | undefined;
+        }> | null;
+        data: ParsedBlock<    {
+        options: Record<string, {
+        description: string | null;
+        label: string | null;
+        value: string;
+        }[]>;
+        values: Record<string, unknown>;
+        }> | null;
+        pages: ParsedBlock<    {
+        button_label: string | null;
+        elements: ({
+        alt: string | null;
+        kind: "image" | "body" | "heading";
+        slot: string | null;
+        src: string | null;
+        text: string | null;
+        } | {
+        kind: "field";
+        name: string;
+        })[];
+        kind: "input" | "review";
+        title: string;
+        }[]> | null;
+        reactions: ParsedBlock<    {
+        field_changed: string[];
+        page_advanced: string[];
+        submitted: boolean;
+        choices: string[];
+        }> | null;
+        answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
+        audience: string | null;
+        channel: string | null;
+        created_at: string;
+        group_id: string;
+        interaction_id: string;
+        origin: string | null;
+        payload: Record<string, unknown> | null;
+        question: string;
+        recipient: string | null;
+        sensitive: boolean;
+        server_verified: boolean | null;
+        timeout_at: string;
+        media: ({
+            readonly malformed: true;
+            readonly reason: string;
+        } | {
+            readonly malformed: false;
+            readonly value: {
+                caption: string | null;
+                filename: string | null;
+                kind: "image" | "link" | "document" | "video" | "audio";
+                url: string;
+            };
+        })[] | null;
+    }, {
+        answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
+        audience: string | null;
+        channel: string | null;
+        created_at: string;
+        group_id: string;
+        interaction_id: string;
+        origin: string | null;
+        payload: Record<string, unknown> | null;
+        question: string;
+        recipient: string | null;
+        sensitive: boolean;
+        server_verified: boolean | null;
+        timeout_at: string;
+        media: ({
+            readonly malformed: true;
+            readonly reason: string;
+        } | {
+            readonly malformed: false;
+            readonly value: {
+                caption: string | null;
+                filename: string | null;
+                kind: "image" | "link" | "document" | "video" | "audio";
+                url: string;
+            };
+        })[] | null;
+        format_payload?: Record<string, unknown> | null | undefined;
+    }>>;
+}, z.core.$strip>, z.ZodObject<{
+    event: z.ZodLiteral<"interaction.answered">;
+    data: z.ZodObject<{
+        interaction_id: z.ZodString;
+        group_id: z.ZodString;
+    }, z.core.$strip>;
+}, z.core.$strip>, z.ZodObject<{
+    event: z.ZodLiteral<"interaction.removed">;
+    data: z.ZodObject<{
+        reason: z.ZodOptional<z.ZodString>;
+        interaction_id: z.ZodString;
+        group_id: z.ZodString;
+    }, z.core.$strip>;
+}, z.core.$strip>], "event">;
 
 // @public (undocumented)
 export type InteractionMediaItem = z.infer<typeof interactionMediaItem>;
@@ -12197,7 +13462,7 @@ const interactionsPage: z.ZodObject<{
     page_size: z.ZodNumber;
     total: z.ZodNumber;
     truncated: z.ZodBoolean;
-    items: z.ZodArray<z.ZodObject<{
+    items: z.ZodArray<z.ZodPipe<z.ZodObject<{
         answer_format: z.ZodEnum<{
             text: "text";
             free: "free";
@@ -12211,18 +13476,6 @@ const interactionsPage: z.ZodObject<{
         created_at: z.ZodString;
         group_id: z.ZodString;
         interaction_id: z.ZodString;
-        media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
-            caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            kind: z.ZodEnum<{
-                image: "image";
-                link: "link";
-                document: "document";
-                video: "video";
-                audio: "audio";
-            }>;
-            url: z.ZodString;
-        }, z.core.$strict>>>>;
         origin: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         payload: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
         question: z.ZodString;
@@ -12230,8 +13483,189 @@ const interactionsPage: z.ZodObject<{
         sensitive: z.ZodBoolean;
         server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
         timeout_at: z.ZodString;
-        format_payload: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>, z.ZodTransform<Record<string, unknown>, Record<string, unknown> | null | undefined>>;
-    }, z.core.$strip>>;
+        format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+        media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+            readonly malformed: true;
+            readonly reason: string;
+        } | {
+            readonly malformed: false;
+            readonly value: {
+                caption: string | null;
+                filename: string | null;
+                kind: "image" | "link" | "document" | "video" | "audio";
+                url: string;
+            };
+        }, unknown>>>>>;
+    }, z.core.$strip>, z.ZodTransform<{
+        format_payload: {
+            [x: string]: unknown;
+        };
+        wording: ParsedBlock<{
+            form?: {
+                title?: string | null | undefined;
+                open?: string | null | undefined;
+                cancel?: string | null | undefined;
+                back?: string | null | undefined;
+                submit?: string | null | undefined;
+                review_empty?: string | null | undefined;
+                error_line?: string | null | undefined;
+                update_failed?: string | null | undefined;
+                step_progress?: string | null | undefined;
+                fields?: Record<string, {
+                    choice_label?: string | null | undefined;
+                    invalid?: string | null | undefined;
+                    required?: string | null | undefined;
+                    true_label?: string | null | undefined;
+                    false_label?: string | null | undefined;
+                    length_hint?: string | null | undefined;
+                    add_item?: string | null | undefined;
+                    remove_item?: string | null | undefined;
+                    item_label?: string | null | undefined;
+                    no_items?: string | null | undefined;
+                }> | null | undefined;
+            } | null | undefined;
+            choice?: {
+                label?: string | null | undefined;
+                reply_hint?: string | null | undefined;
+                group_label?: string | null | undefined;
+            } | null | undefined;
+            answer?: {
+                open?: string | null | undefined;
+                confirm?: string | null | undefined;
+                decline?: string | null | undefined;
+                submit?: string | null | undefined;
+                reply_hint?: string | null | undefined;
+                rejected?: string | null | undefined;
+                rejected_final?: string | null | undefined;
+            } | null | undefined;
+            lines?: {
+                answer_link?: string | null | undefined;
+                deadline?: string | null | undefined;
+                reply?: string | null | undefined;
+                options?: string | null | undefined;
+            } | null | undefined;
+            answer_page?: {
+                confirm?: {
+                    heading?: string | null | undefined;
+                    text?: string | null | undefined;
+                } | null | undefined;
+                done?: {
+                    heading?: string | null | undefined;
+                    text?: string | null | undefined;
+                } | null | undefined;
+                awaiting?: {
+                    heading?: string | null | undefined;
+                    text?: string | null | undefined;
+                } | null | undefined;
+                submitted?: {
+                    heading?: string | null | undefined;
+                    text?: string | null | undefined;
+                } | null | undefined;
+                form?: {
+                    failed?: string | null | undefined;
+                    network_error?: string | null | undefined;
+                    choose_one?: string | null | undefined;
+                    date_unavailable?: string | null | undefined;
+                } | null | undefined;
+            } | null | undefined;
+            status?: {
+                sending?: string | null | undefined;
+                answered?: string | null | undefined;
+                expired?: string | null | undefined;
+                closed?: string | null | undefined;
+                sent?: string | null | undefined;
+                unavailable?: string | null | undefined;
+                countdown?: {
+                    seconds_left?: string | null | undefined;
+                    one_second_left?: string | null | undefined;
+                    under_minute?: string | null | undefined;
+                    under_half_minute?: string | null | undefined;
+                    under_ten_seconds?: string | null | undefined;
+                } | null | undefined;
+            } | null | undefined;
+        }> | null;
+        data: ParsedBlock<{
+            options: Record<string, {
+                description: string | null;
+                label: string | null;
+                value: string;
+            }[]>;
+            values: Record<string, unknown>;
+        }> | null;
+        pages: ParsedBlock<{
+            button_label: string | null;
+            elements: ({
+                alt: string | null;
+                kind: "image" | "body" | "heading";
+                slot: string | null;
+                src: string | null;
+                text: string | null;
+            } | {
+                kind: "field";
+                name: string;
+            })[];
+            kind: "input" | "review";
+            title: string;
+        }[]> | null;
+        reactions: ParsedBlock<{
+            field_changed: string[];
+            page_advanced: string[];
+            submitted: boolean;
+            choices: string[];
+        }> | null;
+        answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
+        audience: string | null;
+        channel: string | null;
+        created_at: string;
+        group_id: string;
+        interaction_id: string;
+        origin: string | null;
+        payload: Record<string, unknown> | null;
+        question: string;
+        recipient: string | null;
+        sensitive: boolean;
+        server_verified: boolean | null;
+        timeout_at: string;
+        media: ({
+            readonly malformed: true;
+            readonly reason: string;
+        } | {
+            readonly malformed: false;
+            readonly value: {
+                caption: string | null;
+                filename: string | null;
+                kind: "image" | "link" | "document" | "video" | "audio";
+                url: string;
+            };
+        })[] | null;
+    }, {
+        answer_format: "text" | "free" | "confirm" | "form" | "select" | "external";
+        audience: string | null;
+        channel: string | null;
+        created_at: string;
+        group_id: string;
+        interaction_id: string;
+        origin: string | null;
+        payload: Record<string, unknown> | null;
+        question: string;
+        recipient: string | null;
+        sensitive: boolean;
+        server_verified: boolean | null;
+        timeout_at: string;
+        media: ({
+            readonly malformed: true;
+            readonly reason: string;
+        } | {
+            readonly malformed: false;
+            readonly value: {
+                caption: string | null;
+                filename: string | null;
+                kind: "image" | "link" | "document" | "video" | "audio";
+                url: string;
+            };
+        })[] | null;
+        format_payload?: Record<string, unknown> | null | undefined;
+    }>>>;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -12560,20 +13994,24 @@ const marketplaceDelivery: z.ZodEnum<{
 }>;
 
 // @public
-export interface MarketplaceInstallBody {
-    // (undocumented)
-    readonly accept_public_routes?: boolean;
-    // (undocumented)
-    readonly env?: Record<string, string>;
-    // (undocumented)
-    readonly ref: string;
-    // (undocumented)
-    readonly route_mounts?: Record<string, string>;
-    // (undocumented)
-    readonly secret_keys?: string[];
-    // (undocumented)
-    readonly version?: string;
-}
+const marketplaceInstall: z.ZodObject<{
+    accept_public_routes: z.ZodDefault<z.ZodBoolean>;
+    address: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    category: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    display_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    env: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+    icon_url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    ref: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    route_mounts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+    scopes: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+    secret_keys: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+    version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+
+// @public
+export type MarketplaceInstallBody = z.input<typeof marketplaceInstall>;
 
 // @public (undocumented)
 export type MarketplaceInstalled = z.infer<typeof marketplaceInstalled>;
@@ -12727,14 +14165,21 @@ const marketplaceInstallPreview: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public
-export interface MarketplaceInstallPreviewBody {
-    // (undocumented)
-    readonly ref: string;
-    // (undocumented)
-    readonly route_mounts?: Record<string, string>;
-    // (undocumented)
-    readonly version?: string;
-}
+export type MarketplaceInstallPreviewBody = z.input<typeof marketplaceInstallPreviewRequest>;
+
+// @public (undocumented)
+const marketplaceInstallPreviewRequest: z.ZodObject<{
+    address: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    category: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    display_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    icon_url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    ref: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    route_mounts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+    scopes: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+    version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type MarketplaceInstallResult = z.infer<typeof marketplaceInstallResult>;
@@ -13259,11 +14704,13 @@ const marketplaceSource: z.ZodEnum<{
     spec: "spec";
 }>;
 
+// @public (undocumented)
+const marketplaceUninstall: z.ZodObject<{
+    ref: z.ZodString;
+}, z.core.$strip>;
+
 // @public
-export interface MarketplaceUninstallBody {
-    // (undocumented)
-    readonly ref: string;
-}
+export type MarketplaceUninstallBody = z.input<typeof marketplaceUninstall>;
 
 // @public (undocumented)
 export type MarketplaceUninstallResult = z.infer<typeof marketplaceUninstallResult>;
@@ -13355,6 +14802,19 @@ const marketplaceUninstallResult: z.ZodObject<{
         }, z.core.$strip>], "mode">;
     }, z.core.$strip>>;
 }, z.core.$strip>;
+
+// @public (undocumented)
+const marketplaceUpdate: z.ZodObject<{
+    accept_public_routes: z.ZodDefault<z.ZodBoolean>;
+    env: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+    ref: z.ZodString;
+    route_mounts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+    secret_keys: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+    version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+
+// @public
+export type MarketplaceUpdateBody = z.input<typeof marketplaceUpdate>;
 
 // @public (undocumented)
 export type MarketplaceUpgradeAllResult = z.infer<typeof marketplaceUpgradeAllResult>;
@@ -13545,6 +15005,16 @@ export interface McpToolFilter {
 }
 
 // @public (undocumented)
+export type MediaAccepted = z.infer<typeof mediaAccepted>;
+
+// @public
+const mediaAccepted: z.ZodObject<{
+    kind: z.ZodString;
+    media_id: z.ZodString;
+    mime: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
 export type MediaKind = z.infer<typeof mediaKind>;
 
 // @public
@@ -13555,6 +15025,33 @@ const mediaKind: z.ZodEnum<{
     video: "video";
     audio: "audio";
 }>;
+
+// @public (undocumented)
+export type MediaRef = z.infer<typeof mediaRef>;
+
+// @public
+const mediaRef: z.ZodString;
+
+// @public (undocumented)
+export type MeLimits = z.infer<typeof meLimits>;
+
+// @public (undocumented)
+const meLimits: z.ZodObject<{
+    idle_shutdown_seconds: z.ZodNumber;
+    max_agents: z.ZodObject<{
+        limit: z.ZodNumber;
+        used: z.ZodNumber;
+    }, z.core.$strict>;
+    max_lifetime_seconds: z.ZodNumber;
+    max_open_sessions: z.ZodObject<{
+        limit: z.ZodNumber;
+        used: z.ZodNumber;
+    }, z.core.$strict>;
+    network_reach: z.ZodEnum<{
+        open: "open";
+        "tools-only": "tools-only";
+    }>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 export type MemberActionCatalog = z.infer<typeof memberActionCatalog>;
@@ -13718,27 +15215,6 @@ export interface MetricsQuery {
     // (undocumented)
     readonly to?: string;
 }
-
-// @public (undocumented)
-export type MyLimits = z.infer<typeof myLimits>;
-
-// @public (undocumented)
-const myLimits: z.ZodObject<{
-    idle_shutdown_seconds: z.ZodNumber;
-    max_agents: z.ZodObject<{
-        limit: z.ZodNumber;
-        used: z.ZodNumber;
-    }, z.core.$strict>;
-    max_lifetime_seconds: z.ZodNumber;
-    max_open_sessions: z.ZodObject<{
-        limit: z.ZodNumber;
-        used: z.ZodNumber;
-    }, z.core.$strict>;
-    network_reach: z.ZodEnum<{
-        open: "open";
-        "tools-only": "tools-only";
-    }>;
-}, z.core.$strict>;
 
 // @public
 export type NetworkReach = PersonLimits['effective']['network_reach'];
@@ -14213,6 +15689,44 @@ const parkedStatus: z.ZodEnum<{
     failed: "failed";
     finished: "finished";
 }>;
+
+// @public
+export type ParsedBlock<T> = {
+    readonly malformed: false;
+    readonly value: T;
+} | {
+    readonly malformed: true;
+    readonly reason: string;
+};
+
+// @public
+export type ParsedInteractionEvent = ParsedSseEvent<InteractionEvent>;
+
+// @public
+export type ParsedSessionEvent = ParsedSseEvent<SessionEvent>;
+
+// @public
+export type ParsedSseEvent<Event> = {
+    readonly known: true;
+    readonly id?: string;
+    readonly event: Event;
+} | {
+    readonly known: false;
+    readonly id?: string;
+    readonly raw: SseFrame;
+};
+
+// @public
+export function parseInteractionFrame(frame: SseFrame): ParsedInteractionEvent;
+
+// @public
+export function parseSessionFrame(frame: SseFrame): ParsedSessionEvent;
+
+// @public
+const patchSubServicesRequest: z.ZodObject<{
+    enabled_sub_services: z.ZodArray<z.ZodString>;
+    return_url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 const patchSubServicesResult: z.ZodObject<{
@@ -15175,6 +16689,14 @@ export type ReactionEventKind = ReactionEvent['kind'];
 // @public
 export function readSseFrames(response: Response, signal?: AbortSignal): AsyncGenerator<SseFrame>;
 
+// @public
+const reconnectRequest: z.ZodObject<{
+    ask: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>;
+    return_url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    way: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strict>;
+
 // @public (undocumented)
 export type RecordCheckItem = z.infer<typeof recordCheckItem>;
 
@@ -15468,6 +16990,8 @@ const removeUrlFromScopeResult: z.ZodObject<{
 // @public (undocumented)
 export interface RequestOptions {
     // (undocumented)
+    readonly accept?: string;
+    // (undocumented)
     readonly body?: unknown;
     // (undocumented)
     readonly method?: string;
@@ -15717,9 +17241,6 @@ export type Run = z.infer<typeof run>;
 
 // @public
 const run: z.ZodObject<{
-    attempts: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
-    calls: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
-    connections: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
     costUsd: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     door: z.ZodString;
     endedAt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -15749,6 +17270,106 @@ const run: z.ZodObject<{
     traceId: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     turn: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     version: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    attempts: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+        known: true;
+        entry: {
+            attempt: number;
+            outcome: "success";
+        } | {
+            attempt: number;
+            outcome: "error";
+            error_kind: string;
+            retried: boolean;
+        };
+        raw?: undefined;
+    } | {
+        known: false;
+        raw: unknown;
+        entry?: undefined;
+    }, unknown>>>>>;
+    calls: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+        known: true;
+        entry: {
+            ok: true;
+            result: unknown;
+            call_id: string;
+            name: string;
+            arguments_digest: string;
+            attempts: ({
+                known: true;
+                entry: {
+                    attempt: number;
+                    outcome: "success";
+                } | {
+                    attempt: number;
+                    outcome: "error";
+                    error_kind: string;
+                    retried: boolean;
+                };
+                raw?: undefined;
+            } | {
+                known: false;
+                raw: unknown;
+                entry?: undefined;
+            })[];
+            cost_usd: number | null;
+            connection: {
+                connection_id: string;
+                shared: boolean;
+            } | {
+                setting: string;
+            } | null;
+        } | {
+            ok: false;
+            error: string;
+            call_id: string;
+            name: string;
+            arguments_digest: string;
+            attempts: ({
+                known: true;
+                entry: {
+                    attempt: number;
+                    outcome: "success";
+                } | {
+                    attempt: number;
+                    outcome: "error";
+                    error_kind: string;
+                    retried: boolean;
+                };
+                raw?: undefined;
+            } | {
+                known: false;
+                raw: unknown;
+                entry?: undefined;
+            })[];
+            cost_usd: number | null;
+            connection: {
+                connection_id: string;
+                shared: boolean;
+            } | {
+                setting: string;
+            } | null;
+        };
+        raw?: undefined;
+    } | {
+        known: false;
+        raw: unknown;
+        entry?: undefined;
+    }, unknown>>>>>;
+    connections: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+        known: true;
+        entry: {
+            connection_id: string;
+            shared: boolean;
+        } | {
+            setting: string;
+        };
+        raw?: undefined;
+    } | {
+        known: false;
+        raw: unknown;
+        entry?: undefined;
+    }, unknown>>>>>;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -15813,6 +17434,97 @@ export const runAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>], "kind">;
 
 // @public (undocumented)
+export type RunAttempt = z.infer<typeof runAttempt>;
+
+// @public
+const runAttempt: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    attempt: z.ZodNumber;
+    outcome: z.ZodLiteral<"success">;
+}, z.core.$strip>, z.ZodObject<{
+    attempt: z.ZodNumber;
+    outcome: z.ZodLiteral<"error">;
+    error_kind: z.ZodString;
+    retried: z.ZodBoolean;
+}, z.core.$strip>], "outcome">;
+
+// @public (undocumented)
+export type RunCall = z.infer<typeof runCall>;
+
+// @public
+const runCall: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    ok: z.ZodLiteral<true>;
+    result: z.ZodUnknown;
+    call_id: z.ZodString;
+    name: z.ZodString;
+    arguments_digest: z.ZodString;
+    attempts: z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+        known: true;
+        entry: {
+            attempt: number;
+            outcome: "success";
+        } | {
+            attempt: number;
+            outcome: "error";
+            error_kind: string;
+            retried: boolean;
+        };
+        raw?: undefined;
+    } | {
+        known: false;
+        raw: unknown;
+        entry?: undefined;
+    }, unknown>>>;
+    cost_usd: z.ZodNullable<z.ZodNumber>;
+    connection: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+        connection_id: z.ZodString;
+        shared: z.ZodBoolean;
+    }, z.core.$strip>, z.ZodObject<{
+        setting: z.ZodString;
+    }, z.core.$strip>]>>;
+}, z.core.$strip>, z.ZodObject<{
+    ok: z.ZodLiteral<false>;
+    error: z.ZodString;
+    call_id: z.ZodString;
+    name: z.ZodString;
+    arguments_digest: z.ZodString;
+    attempts: z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+        known: true;
+        entry: {
+            attempt: number;
+            outcome: "success";
+        } | {
+            attempt: number;
+            outcome: "error";
+            error_kind: string;
+            retried: boolean;
+        };
+        raw?: undefined;
+    } | {
+        known: false;
+        raw: unknown;
+        entry?: undefined;
+    }, unknown>>>;
+    cost_usd: z.ZodNullable<z.ZodNumber>;
+    connection: z.ZodNullable<z.ZodUnion<readonly [z.ZodObject<{
+        connection_id: z.ZodString;
+        shared: z.ZodBoolean;
+    }, z.core.$strip>, z.ZodObject<{
+        setting: z.ZodString;
+    }, z.core.$strip>]>>;
+}, z.core.$strip>], "ok">;
+
+// @public (undocumented)
+export type RunConnection = z.infer<typeof runConnection>;
+
+// @public
+const runConnection: z.ZodUnion<readonly [z.ZodObject<{
+    connection_id: z.ZodString;
+    shared: z.ZodBoolean;
+}, z.core.$strip>, z.ZodObject<{
+    setting: z.ZodString;
+}, z.core.$strip>]>;
+
+// @public (undocumented)
 export type RunOutcome = z.infer<typeof runOutcome>;
 
 // @public
@@ -15829,10 +17541,8 @@ export const runsAsRefusalOf: (error: unknown) => string | null;
 
 // @public (undocumented)
 const runsPage: z.ZodObject<{
+    next_cursor: z.ZodNullable<z.ZodString>;
     items: z.ZodArray<z.ZodObject<{
-        attempts: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
-        calls: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
-        connections: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
         costUsd: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         door: z.ZodString;
         endedAt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -15862,8 +17572,107 @@ const runsPage: z.ZodObject<{
         traceId: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         turn: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         version: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        attempts: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+            known: true;
+            entry: {
+                attempt: number;
+                outcome: "success";
+            } | {
+                attempt: number;
+                outcome: "error";
+                error_kind: string;
+                retried: boolean;
+            };
+            raw?: undefined;
+        } | {
+            known: false;
+            raw: unknown;
+            entry?: undefined;
+        }, unknown>>>>>;
+        calls: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+            known: true;
+            entry: {
+                ok: true;
+                result: unknown;
+                call_id: string;
+                name: string;
+                arguments_digest: string;
+                attempts: ({
+                    known: true;
+                    entry: {
+                        attempt: number;
+                        outcome: "success";
+                    } | {
+                        attempt: number;
+                        outcome: "error";
+                        error_kind: string;
+                        retried: boolean;
+                    };
+                    raw?: undefined;
+                } | {
+                    known: false;
+                    raw: unknown;
+                    entry?: undefined;
+                })[];
+                cost_usd: number | null;
+                connection: {
+                    connection_id: string;
+                    shared: boolean;
+                } | {
+                    setting: string;
+                } | null;
+            } | {
+                ok: false;
+                error: string;
+                call_id: string;
+                name: string;
+                arguments_digest: string;
+                attempts: ({
+                    known: true;
+                    entry: {
+                        attempt: number;
+                        outcome: "success";
+                    } | {
+                        attempt: number;
+                        outcome: "error";
+                        error_kind: string;
+                        retried: boolean;
+                    };
+                    raw?: undefined;
+                } | {
+                    known: false;
+                    raw: unknown;
+                    entry?: undefined;
+                })[];
+                cost_usd: number | null;
+                connection: {
+                    connection_id: string;
+                    shared: boolean;
+                } | {
+                    setting: string;
+                } | null;
+            };
+            raw?: undefined;
+        } | {
+            known: false;
+            raw: unknown;
+            entry?: undefined;
+        }, unknown>>>>>;
+        connections: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
+            known: true;
+            entry: {
+                connection_id: string;
+                shared: boolean;
+            } | {
+                setting: string;
+            };
+            raw?: undefined;
+        } | {
+            known: false;
+            raw: unknown;
+            entry?: undefined;
+        }, unknown>>>>>;
     }, z.core.$strip>>;
-    next_cursor: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 
 // @public
@@ -16366,11 +18175,14 @@ const scheduleRecord: z.ZodObject<{
 
 declare namespace schemas {
     export {
+        agentKindList,
+        agentList,
         toolRunList,
         toolRunRecord,
         toolRunSubmitResult,
         jsonSchema,
         jsonValue,
+        AgentVisibility,
         tokensPayload,
         TokensPayload,
         createdApiKey,
@@ -16434,11 +18246,16 @@ declare namespace schemas {
         connectionView,
         ConnectionView,
         connectionsList,
+        startConnectRequest,
+        reconnectRequest,
         startConnectResult,
         StartConnectResult,
         disconnectResult,
         DisconnectResult,
+        patchSubServicesRequest,
         patchSubServicesResult,
+        connectorReencryptResult,
+        ConnectorReencryptResult,
         oauthCompleteResult,
         OAuthCompleteResult,
         conversationDoor,
@@ -16550,6 +18367,7 @@ declare namespace schemas {
         AnswerFormat,
         mediaKind,
         MediaKind,
+        ParsedBlock,
         interactionMediaItem,
         InteractionMediaItem,
         attachmentMediaKind,
@@ -16603,14 +18421,15 @@ declare namespace schemas {
         InteractionReaction,
         interaction,
         Interaction,
+        InteractionAnswerBody,
         interactionAnswered,
         InteractionAnswered,
         interactionCancelled,
         InteractionCancelled,
         interactionsPage,
         InteractionsPage,
-        myLimits,
-        MyLimits,
+        meLimits,
+        MeLimits,
         CountedLimit,
         personLimitsOverride,
         PersonLimitsOverride,
@@ -16703,6 +18522,17 @@ declare namespace schemas {
         MarketplaceInstallPreview,
         marketplaceUninstallResult,
         MarketplaceUninstallResult,
+        discoveredServer,
+        DiscoveredServer,
+        vendorApp,
+        VendorApp,
+        vendorAppDiscovery,
+        VendorAppDiscovery,
+        marketplaceInstall,
+        marketplaceInstallPreviewRequest,
+        marketplaceUpdate,
+        marketplaceUninstall,
+        vendorAppRequest,
         memberActionScope,
         MemberActionScope,
         memberPrincipalState,
@@ -16725,11 +18555,6 @@ declare namespace schemas {
         Notifications,
         dashboardMetrics,
         DashboardMetrics,
-        run,
-        Run,
-        runOutcome,
-        RunOutcome,
-        runsPage,
         spanKind,
         SpanKind,
         runSpanOutline,
@@ -16752,6 +18577,8 @@ declare namespace schemas {
         TeamThingPage,
         transferredThing,
         TransferredThing,
+        teamThingTransfer,
+        TeamThingTransfer,
         validateConditionResult,
         ValidateConditionResult,
         policyVersion,
@@ -16823,6 +18650,17 @@ declare namespace schemas {
         RoleAuditEvent,
         roleVersions,
         RoleVersions,
+        runAttempt,
+        RunAttempt,
+        runConnection,
+        RunConnection,
+        runCall,
+        RunCall,
+        run,
+        Run,
+        runOutcome,
+        RunOutcome,
+        runsPage,
         sandboxInfo,
         SandboxInfo,
         scheduleList,
@@ -16894,15 +18732,49 @@ declare namespace schemas {
         ServedConstants,
         servedVectors,
         servedDocumentsJson,
+        session,
+        Session,
+        sessionState,
+        SessionState,
+        sessionCompute,
+        SessionCompute,
+        sessionUsage,
+        SessionUsage,
         sessionListing,
         SessionListing,
-        SessionSummary,
+        sessionDetail,
+        SessionDetail,
+        sessionOpen,
+        SessionOpen,
+        sessionClose,
+        SessionClose,
+        sessionVersionMove,
+        SessionVersionMove,
+        sessionFork,
+        SessionFork,
+        sessionRewind,
+        SessionRewind,
+        inputAccepted,
+        InputAccepted,
+        stopAccepted,
+        StopAccepted,
+        filePut,
+        FilePut,
+        mediaAccepted,
+        MediaAccepted,
+        mediaRef,
+        MediaRef,
+        workspaceEntry,
+        WorkspaceEntry,
+        workspaceListing,
+        WorkspaceListing,
         settingsSchema,
         SettingsSchema,
         setupResult,
         SetupResult,
         SetupBody,
         shareRequest,
+        ShareRequest,
         ShareAudience,
         sharedRecord,
         SharedRecord,
@@ -24336,6 +26208,763 @@ const serverDateTime: z.ZodObject<{
 }, z.core.$loose>;
 
 // @public (undocumented)
+export type Session = z.infer<typeof session>;
+
+// @public
+const session: z.ZodObject<{
+    agent: z.ZodString;
+    agent_version: z.ZodNumber;
+    built_version: z.ZodNullable<z.ZodNumber>;
+    closed_at: z.ZodNullable<z.ZodString>;
+    compute: z.ZodEnum<{
+        running: "running";
+        none: "none";
+        creating: "creating";
+        asleep: "asleep";
+    }>;
+    compute_cause: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        sleep: "sleep";
+        recovered: "recovered";
+    }>>>;
+    compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    enabled: z.ZodDefault<z.ZodBoolean>;
+    expires_at: z.ZodString;
+    expiry_cause: z.ZodEnum<{
+        lifetime: "lifetime";
+        kind_state: "kind_state";
+        account_ended: "account_ended";
+    }>;
+    forked_from: z.ZodNullable<z.ZodObject<{
+        session: z.ZodString;
+        turn: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strict>>;
+    holder: z.ZodNullable<z.ZodString>;
+    id: z.ZodString;
+    idle_shutdown_seconds: z.ZodNumber;
+    keep_running: z.ZodBoolean;
+    key: z.ZodNullable<z.ZodString>;
+    kind: z.ZodString;
+    kind_state_until: z.ZodNullable<z.ZodString>;
+    last_files_at: z.ZodNullable<z.ZodString>;
+    last_turn_at: z.ZodNullable<z.ZodString>;
+    last_work_at: z.ZodNullable<z.ZodString>;
+    lease_until: z.ZodNullable<z.ZodString>;
+    network: z.ZodEnum<{
+        none: "none";
+        internal: "internal";
+        egress: "egress";
+    }>;
+    open_work: z.ZodRecord<z.ZodString, z.ZodNumber>;
+    opened_at: z.ZodString;
+    origin: z.ZodNullable<z.ZodObject<{
+        key: z.ZodString;
+        record: z.ZodObject<{
+            kind: z.ZodEnum<{
+                route: "route";
+                hook: "hook";
+                schedule: "schedule";
+            }>;
+            name: z.ZodString;
+        }, z.core.$strict>;
+    }, z.core.$strict>>;
+    owner: z.ZodString;
+    removal_at: z.ZodNullable<z.ZodString>;
+    runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    sandbox_session_id: z.ZodNullable<z.ZodString>;
+    shared_with: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>>;
+    started_builds: z.ZodArray<z.ZodNumber>;
+    state: z.ZodEnum<{
+        running: "running";
+        failed: "failed";
+        closed: "closed";
+        expired: "expired";
+        opening: "opening";
+        idle: "idle";
+        waiting: "waiting";
+        closing: "closing";
+    }>;
+    transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    transferred_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    visibility: z.ZodDefault<z.ZodEnum<{
+        private: "private";
+        shared: "shared";
+    }>>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type SessionClose = z.input<typeof sessionClose>;
+
+// @public (undocumented)
+const sessionClose: z.ZodObject<{
+    force: z.ZodDefault<z.ZodBoolean>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SessionCompute = z.infer<typeof sessionCompute>;
+
+// @public (undocumented)
+const sessionCompute: z.ZodEnum<{
+    running: "running";
+    none: "none";
+    creating: "creating";
+    asleep: "asleep";
+}>;
+
+// @public (undocumented)
+export type SessionDetail = z.infer<typeof sessionDetail>;
+
+// @public
+const sessionDetail: z.ZodObject<{
+    agent: z.ZodString;
+    agent_version: z.ZodNumber;
+    built_version: z.ZodNullable<z.ZodNumber>;
+    closed_at: z.ZodNullable<z.ZodString>;
+    compute: z.ZodEnum<{
+        running: "running";
+        none: "none";
+        creating: "creating";
+        asleep: "asleep";
+    }>;
+    compute_cause: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        sleep: "sleep";
+        recovered: "recovered";
+    }>>>;
+    compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    enabled: z.ZodDefault<z.ZodBoolean>;
+    expires_at: z.ZodString;
+    expiry_cause: z.ZodEnum<{
+        lifetime: "lifetime";
+        kind_state: "kind_state";
+        account_ended: "account_ended";
+    }>;
+    forked_from: z.ZodNullable<z.ZodObject<{
+        session: z.ZodString;
+        turn: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strict>>;
+    holder: z.ZodNullable<z.ZodString>;
+    id: z.ZodString;
+    idle_shutdown_seconds: z.ZodNumber;
+    keep_running: z.ZodBoolean;
+    key: z.ZodNullable<z.ZodString>;
+    kind: z.ZodString;
+    kind_state_until: z.ZodNullable<z.ZodString>;
+    last_files_at: z.ZodNullable<z.ZodString>;
+    last_turn_at: z.ZodNullable<z.ZodString>;
+    last_work_at: z.ZodNullable<z.ZodString>;
+    lease_until: z.ZodNullable<z.ZodString>;
+    network: z.ZodEnum<{
+        none: "none";
+        internal: "internal";
+        egress: "egress";
+    }>;
+    open_work: z.ZodRecord<z.ZodString, z.ZodNumber>;
+    opened_at: z.ZodString;
+    origin: z.ZodNullable<z.ZodObject<{
+        key: z.ZodString;
+        record: z.ZodObject<{
+            kind: z.ZodEnum<{
+                route: "route";
+                hook: "hook";
+                schedule: "schedule";
+            }>;
+            name: z.ZodString;
+        }, z.core.$strict>;
+    }, z.core.$strict>>;
+    owner: z.ZodString;
+    removal_at: z.ZodNullable<z.ZodString>;
+    runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    sandbox_session_id: z.ZodNullable<z.ZodString>;
+    shared_with: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>>;
+    started_builds: z.ZodArray<z.ZodNumber>;
+    state: z.ZodEnum<{
+        running: "running";
+        failed: "failed";
+        closed: "closed";
+        expired: "expired";
+        opening: "opening";
+        idle: "idle";
+        waiting: "waiting";
+        closing: "closing";
+    }>;
+    transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    transferred_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    usage: z.ZodObject<{
+        cost_usd: z.ZodNullable<z.ZodNumber>;
+        input_tokens: z.ZodNullable<z.ZodNumber>;
+        output_tokens: z.ZodNullable<z.ZodNumber>;
+        turns: z.ZodNumber;
+    }, z.core.$strip>;
+    visibility: z.ZodDefault<z.ZodEnum<{
+        private: "private";
+        shared: "shared";
+    }>>;
+}, z.core.$strip>;
+
+// @public
+export type SessionEvent = z.infer<typeof sessionEvent>;
+
+// @public
+export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.opened">;
+    data: z.ZodObject<{
+        id: z.ZodString;
+        enabled: z.ZodDefault<z.ZodBoolean>;
+        agent: z.ZodString;
+        owner: z.ZodString;
+        runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        shared_with: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>>;
+        transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        transferred_by: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        visibility: z.ZodDefault<z.ZodEnum<{
+            private: "private";
+            shared: "shared";
+        }>>;
+        kind: z.ZodString;
+        state: z.ZodEnum<{
+            running: "running";
+            failed: "failed";
+            closed: "closed";
+            expired: "expired";
+            opening: "opening";
+            idle: "idle";
+            waiting: "waiting";
+            closing: "closing";
+        }>;
+        key: z.ZodNullable<z.ZodString>;
+        keep_running: z.ZodBoolean;
+        network: z.ZodEnum<{
+            none: "none";
+            internal: "internal";
+            egress: "egress";
+        }>;
+        expires_at: z.ZodString;
+        origin: z.ZodNullable<z.ZodObject<{
+            key: z.ZodString;
+            record: z.ZodObject<{
+                kind: z.ZodEnum<{
+                    route: "route";
+                    hook: "hook";
+                    schedule: "schedule";
+                }>;
+                name: z.ZodString;
+            }, z.core.$strict>;
+        }, z.core.$strict>>;
+        idle_shutdown_seconds: z.ZodNumber;
+        agent_version: z.ZodNumber;
+        built_version: z.ZodNullable<z.ZodNumber>;
+        closed_at: z.ZodNullable<z.ZodString>;
+        expiry_cause: z.ZodEnum<{
+            lifetime: "lifetime";
+            kind_state: "kind_state";
+            account_ended: "account_ended";
+        }>;
+        forked_from: z.ZodNullable<z.ZodObject<{
+            session: z.ZodString;
+            turn: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strict>>;
+        holder: z.ZodNullable<z.ZodString>;
+        kind_state_until: z.ZodNullable<z.ZodString>;
+        last_files_at: z.ZodNullable<z.ZodString>;
+        last_turn_at: z.ZodNullable<z.ZodString>;
+        last_work_at: z.ZodNullable<z.ZodString>;
+        lease_until: z.ZodNullable<z.ZodString>;
+        open_work: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        opened_at: z.ZodString;
+        removal_at: z.ZodNullable<z.ZodString>;
+        sandbox_session_id: z.ZodNullable<z.ZodString>;
+        started_builds: z.ZodArray<z.ZodNumber>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.agent_version">;
+    data: z.ZodObject<{
+        from: z.ZodNumber;
+        to: z.ZodNumber;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.asleep">;
+    data: z.ZodObject<{}, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.woke">;
+    data: z.ZodObject<{}, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.expired">;
+    data: z.ZodObject<{
+        expires_at: z.ZodISODateTime;
+        cause: z.ZodEnum<{
+            lifetime: "lifetime";
+            kind_state: "kind_state";
+            account_ended: "account_ended";
+        }>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.failed">;
+    data: z.ZodObject<{
+        code: z.ZodString;
+        message: z.ZodString;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.closed">;
+    data: z.ZodObject<{
+        by: z.ZodString;
+        forced: z.ZodBoolean;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.forked">;
+    data: z.ZodObject<{
+        session: z.ZodString;
+        turn: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"session.rewound">;
+    data: z.ZodObject<{
+        turn: z.ZodNumber;
+        files_restored: z.ZodBoolean;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"kind.shutdown_failed">;
+    data: z.ZodObject<{
+        cause: z.ZodString;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"tools.changed">;
+    data: z.ZodObject<{
+        added: z.ZodArray<z.ZodString>;
+        removed: z.ZodArray<z.ZodString>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"input.received">;
+    data: z.ZodObject<{
+        input_id: z.ZodString;
+        text: z.ZodNullable<z.ZodString>;
+        attachments: z.ZodArray<z.ZodString>;
+        door: z.ZodString;
+        reply_to: z.ZodOptional<z.ZodObject<{
+            route: z.ZodString;
+            address: z.ZodString;
+            message_id: z.ZodString;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"input.queued">;
+    data: z.ZodObject<{
+        input_id: z.ZodString;
+        text: z.ZodNullable<z.ZodString>;
+        attachments: z.ZodArray<z.ZodString>;
+        door: z.ZodString;
+        reply_to: z.ZodOptional<z.ZodObject<{
+            route: z.ZodString;
+            address: z.ZodString;
+            message_id: z.ZodString;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"input.dropped">;
+    data: z.ZodObject<{
+        input_id: z.ZodString;
+        text: z.ZodNullable<z.ZodString>;
+        attachments: z.ZodArray<z.ZodString>;
+        door: z.ZodString;
+        reply_to: z.ZodOptional<z.ZodObject<{
+            route: z.ZodString;
+            address: z.ZodString;
+            message_id: z.ZodString;
+        }, z.core.$strip>>;
+        cause: z.ZodEnum<{
+            superseded: "superseded";
+            failed: "failed";
+            closed: "closed";
+            expired: "expired";
+            "key revoked": "key revoked";
+            "engine gone": "engine gone";
+            "no input": "no input";
+        }>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"turn.started">;
+    data: z.ZodUnion<readonly [z.ZodObject<{
+        input_id: z.ZodString;
+    }, z.core.$strip>, z.ZodObject<{
+        origin: z.ZodObject<{
+            source: z.ZodLiteral<"engine">;
+            kind: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>;
+    }, z.core.$strip>]>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"turn.ended">;
+    data: z.ZodObject<{
+        stopped: z.ZodBoolean;
+        cause: z.ZodOptional<z.ZodEnum<{
+            "engine gone": "engine gone";
+            "worker lost": "worker lost";
+            "ask expired": "ask expired";
+        }>>;
+        duration_ms: z.ZodNumber;
+        origin: z.ZodOptional<z.ZodObject<{
+            source: z.ZodLiteral<"engine">;
+            kind: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNull;
+    event: z.ZodLiteral<"message.delta">;
+    data: z.ZodObject<{
+        text: z.ZodString;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNull;
+    event: z.ZodLiteral<"reasoning.delta">;
+    data: z.ZodObject<{
+        text: z.ZodString;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"message.final">;
+    data: z.ZodObject<{
+        text: z.ZodString;
+        structured: z.ZodOptional<z.ZodUnknown>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"tool.call">;
+    data: z.ZodObject<{
+        call_id: z.ZodString;
+        name: z.ZodString;
+        arguments: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"tool.result">;
+    data: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        call_id: z.ZodString;
+        name: z.ZodString;
+        ok: z.ZodLiteral<true>;
+        result: z.ZodUnknown;
+    }, z.core.$strip>, z.ZodObject<{
+        call_id: z.ZodString;
+        name: z.ZodString;
+        ok: z.ZodLiteral<false>;
+        error: z.ZodString;
+    }, z.core.$strip>], "ok">;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"bridge.call">;
+    data: z.ZodObject<{
+        call_id: z.ZodString;
+        name: z.ZodString;
+        arguments: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"bridge.result">;
+    data: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        call_id: z.ZodString;
+        name: z.ZodString;
+        ok: z.ZodLiteral<true>;
+        result: z.ZodUnknown;
+        cost_usd: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>, z.ZodObject<{
+        call_id: z.ZodString;
+        name: z.ZodString;
+        ok: z.ZodLiteral<false>;
+        error: z.ZodString;
+        cost_usd: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>], "ok">;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"ask">;
+    data: z.ZodObject<{
+        ask_id: z.ZodString;
+        question: z.ZodString;
+        answer_format: z.ZodEnum<{
+            text: "text";
+            free: "free";
+            confirm: "confirm";
+            form: "form";
+            select: "select";
+            external: "external";
+        }>;
+        options: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        schema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        url: z.ZodOptional<z.ZodString>;
+        payload: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        expiry_at: z.ZodISODateTime;
+        on_expiry: z.ZodOptional<z.ZodEnum<{
+            resume: "resume";
+            kill: "kill";
+        }>>;
+        call_id: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"ask.answered">;
+    data: z.ZodObject<{
+        ask_id: z.ZodString;
+        by: z.ZodString;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"ask.expired">;
+    data: z.ZodObject<{
+        ask_id: z.ZodString;
+        on_expiry: z.ZodOptional<z.ZodEnum<{
+            resume: "resume";
+            kill: "kill";
+        }>>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"ask.withdrawn">;
+    data: z.ZodObject<{
+        ask_id: z.ZodString;
+        cause: z.ZodEnum<{
+            failed: "failed";
+            closed: "closed";
+            expired: "expired";
+            cancelled: "cancelled";
+            "engine gone": "engine gone";
+            stopped: "stopped";
+            "worker lost": "worker lost";
+            "work ended": "work ended";
+        }>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"background.started">;
+    data: z.ZodObject<{
+        work_id: z.ZodString;
+        label: z.ZodString;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"background.finished">;
+    data: z.ZodObject<{
+        work_id: z.ZodString;
+        ok: z.ZodBoolean;
+        result: z.ZodString;
+        result_path: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"background.lost">;
+    data: z.ZodObject<{
+        work_id: z.ZodString;
+        cause: z.ZodEnum<{
+            failed: "failed";
+            closed: "closed";
+            expired: "expired";
+            "engine gone": "engine gone";
+        }>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"usage">;
+    data: z.ZodObject<{
+        input_tokens: z.ZodNullable<z.ZodNumber>;
+        output_tokens: z.ZodNullable<z.ZodNumber>;
+        cost_usd: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>, z.ZodObject<{
+    seq: z.ZodNumber;
+    event: z.ZodLiteral<"error">;
+    data: z.ZodObject<{
+        code: z.ZodString;
+        message: z.ZodString;
+    }, z.core.$strip>;
+    session_id: z.ZodString;
+    turn: z.ZodNumber;
+    at: z.ZodISODateTime;
+    frame_id: z.ZodOptional<z.ZodString>;
+    work_id: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>], "event">;
+
+// @public
+export type SessionEventOf<Name extends SessionEvent['event']> = Extract<SessionEvent, {
+    event: Name;
+}>;
+
+// @public (undocumented)
+export type SessionFork = z.input<typeof sessionFork>;
+
+// @public (undocumented)
+const sessionFork: z.ZodObject<{
+    turn: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
 export type SessionInput = z.input<typeof sessionInput>;
 
 // @public (undocumented)
@@ -24347,7 +26976,7 @@ const sessionInput: z.ZodObject<{
 // @public (undocumented)
 export type SessionListing = z.infer<typeof sessionListing>;
 
-// @public (undocumented)
+// @public
 const sessionListing: z.ZodObject<{
     items: z.ZodArray<z.ZodObject<{
         agent: z.ZodString;
@@ -24433,7 +27062,64 @@ const sessionListing: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
-export type SessionSummary = SessionListing['items'][number];
+export type SessionOpen = z.input<typeof sessionOpen>;
+
+// @public
+const sessionOpen: z.ZodObject<{
+    agent: z.ZodString;
+    agent_version: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    keep_running: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type SessionRewind = z.input<typeof sessionRewind>;
+
+// @public (undocumented)
+const sessionRewind: z.ZodObject<{
+    turn: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public
+export interface SessionsQuery {
+    // (undocumented)
+    readonly agent?: string;
+    // (undocumented)
+    readonly state?: SessionState;
+}
+
+// @public (undocumented)
+export type SessionState = z.infer<typeof sessionState>;
+
+// @public
+const sessionState: z.ZodEnum<{
+    running: "running";
+    failed: "failed";
+    closed: "closed";
+    expired: "expired";
+    opening: "opening";
+    idle: "idle";
+    waiting: "waiting";
+    closing: "closing";
+}>;
+
+// @public (undocumented)
+export type SessionUsage = z.infer<typeof sessionUsage>;
+
+// @public
+const sessionUsage: z.ZodObject<{
+    cost_usd: z.ZodNullable<z.ZodNumber>;
+    input_tokens: z.ZodNullable<z.ZodNumber>;
+    output_tokens: z.ZodNullable<z.ZodNumber>;
+    turns: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type SessionVersionMove = z.input<typeof sessionVersionMove>;
+
+// @public (undocumented)
+const sessionVersionMove: z.ZodObject<{
+    version: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+}, z.core.$strict>;
 
 // @public
 export interface SetMcpSecretEnvBody {
@@ -24625,11 +27311,8 @@ const setupResult: z.ZodObject<{
     owner_user_id: z.ZodString;
 }, z.core.$strict>;
 
-// @public
-export type ShareableKind = 'agent' | 'preset' | 'file' | 'schedule' | 'hook' | 'trigger_link' | 'route';
-
 // @public (undocumented)
-export type ShareAudience = z.infer<typeof shareRequest>['with'];
+export type ShareAudience = ShareRequest['with'];
 
 // @public (undocumented)
 export type SharedRecord = z.infer<typeof sharedRecord>;
@@ -24643,6 +27326,9 @@ const sharedRecord: z.ZodObject<{
         shared: "shared";
     }>;
 }, z.core.$strip>;
+
+// @public (undocumented)
+export type ShareRequest = z.infer<typeof shareRequest>;
 
 // @public
 const shareRequest: z.ZodObject<{
@@ -24674,10 +27360,16 @@ export class SseFrameParser {
 }
 
 // @public
-export interface StartConnectArgs extends ConnectWayArgs {
-    // (undocumented)
-    readonly connector_id: string;
-}
+export type StartConnectArgs = z.input<typeof startConnectRequest>;
+
+// @public
+const startConnectRequest: z.ZodObject<{
+    ask: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    connector_id: z.ZodString;
+    fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>;
+    return_url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    way: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 export type StartConnectResult = z.infer<typeof startConnectResult>;
@@ -25682,6 +28374,14 @@ const statusWording: z.ZodObject<{
     }, z.core.$strip>>>;
 }, z.core.$strip>;
 
+// @public (undocumented)
+export type StopAccepted = z.infer<typeof stopAccepted>;
+
+// @public
+const stopAccepted: z.ZodObject<{
+    turn: z.ZodNumber;
+}, z.core.$strip>;
+
 // @public
 const storageDirDeleted: z.ZodObject<{
     deleted: z.ZodBoolean;
@@ -25920,6 +28620,9 @@ export interface SubmitToolRunArgs {
     readonly tool_name: string;
 }
 
+// @public
+export type SubServicesBody = z.input<typeof patchSubServicesRequest>;
+
 // @public (undocumented)
 const subServiceView: z.ZodObject<{
     description: z.ZodDefault<z.ZodString>;
@@ -26040,6 +28743,25 @@ const teamThingPage: z.ZodObject<{
         name: z.ZodString;
     }, z.core.$strip>>;
 }, z.core.$strip>;
+
+// @public
+export interface TeamThingsQuery {
+    readonly after_kind?: string;
+    // (undocumented)
+    readonly after_name?: string;
+    // (undocumented)
+    readonly kind?: string;
+    // (undocumented)
+    readonly owner: readonly string[];
+}
+
+// @public (undocumented)
+export type TeamThingTransfer = z.input<typeof teamThingTransfer>;
+
+// @public
+const teamThingTransfer: z.ZodObject<{
+    to: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 const templateCacheCleared: z.ZodObject<{
@@ -26914,6 +29636,46 @@ const validationReason: z.ZodObject<{
 }, z.core.$strict>;
 
 // @public (undocumented)
+export type VendorApp = z.infer<typeof vendorApp>;
+
+// @public
+const vendorApp: z.ZodObject<{
+    client_id: z.ZodString;
+    issuer: z.ZodString;
+    secret_set: z.ZodBoolean;
+    token_endpoint_auth_method: z.ZodEnum<{
+        none: "none";
+        client_secret_post: "client_secret_post";
+        client_secret_basic: "client_secret_basic";
+    }>;
+}, z.core.$strip>;
+
+// @public
+export type VendorAppBody = z.input<typeof vendorAppRequest>;
+
+// @public (undocumented)
+export type VendorAppDiscovery = z.infer<typeof vendorAppDiscovery>;
+
+// @public
+const vendorAppDiscovery: z.ZodObject<{
+    authorization_servers: z.ZodArray<z.ZodString>;
+    client_set: z.ZodBoolean;
+    redirect_uri: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+const vendorAppRequest: z.ZodObject<{
+    client_id: z.ZodString;
+    client_secret: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    issuer: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    token_endpoint_auth_method: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        none: "none";
+        client_secret_post: "client_secret_post";
+        client_secret_basic: "client_secret_basic";
+    }>>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
 export type VisitOutcome = z.infer<typeof visitOutcome>;
 
 // @public
@@ -27083,6 +29845,36 @@ const workerState: z.ZodEnum<{
     recycling: "recycling";
     ready: "ready";
 }>;
+
+// @public (undocumented)
+export type WorkspaceEntry = z.infer<typeof workspaceEntry>;
+
+// @public
+const workspaceEntry: z.ZodObject<{
+    name: z.ZodString;
+    kind: z.ZodEnum<{
+        file: "file";
+        dir: "dir";
+    }>;
+    bytes: z.ZodNumber;
+    modified_at: z.ZodISODateTime;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type WorkspaceListing = z.infer<typeof workspaceListing>;
+
+// @public
+const workspaceListing: z.ZodObject<{
+    entries: z.ZodArray<z.ZodObject<{
+        name: z.ZodString;
+        kind: z.ZodEnum<{
+            file: "file";
+            dir: "dir";
+        }>;
+        bytes: z.ZodNumber;
+        modified_at: z.ZodISODateTime;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type WriteEntry = z.infer<typeof writeEntry>;

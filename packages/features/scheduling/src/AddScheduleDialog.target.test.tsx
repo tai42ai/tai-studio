@@ -4,7 +4,7 @@
  * a switch back and not sent, each refusal under its member, the empty session picker, and
  * the keyboard reaching the target's controls.
  */
-import { type ApiClient, ApiError, type SessionSummary } from '@tai42/api-client';
+import { type ApiClient, ApiError, type Session } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,7 @@ const FLOW_TIMEOUT_MS = 15_000;
 const AGENT_LINE =
   'Every run of this schedule reaches one session. It opens on the first run, and again when it has ended or you choose another agent.';
 
-function session(overrides: Partial<SessionSummary> = {}): SessionSummary {
+function session(overrides: Partial<Session> = {}): Session {
   return {
     id: 'ses-1',
     agent: 'assistant',
@@ -29,7 +29,7 @@ function session(overrides: Partial<SessionSummary> = {}): SessionSummary {
     opened_at: '2026-12-01T09:00:00Z',
     expires_at: '2999-01-01T00:00:00Z',
     ...overrides,
-  } as SessionSummary;
+  } as Session;
 }
 
 function targetClient(overrides: Partial<ApiClient> = {}): ApiClient {

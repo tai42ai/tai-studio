@@ -8,7 +8,7 @@
  * `cancelInteraction` — the bodyless POST to the cancel door (+ id encoding), the
  * envelope unwrap, and the same 409 (already answered → `ApiConflictError`) / 404
  * (unknown → `ApiError`) mappings; and `streamInteractions` — a refused resume cursor's
- * typed error. A fake `fetch` records each request.
+ * typed error, and the cursor sent as a header. A fake `fetch` records each request.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +25,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 interface Captured {
   url: string;
   method: string;
+  headers: Headers;
   body: unknown;
 }
 
@@ -40,6 +41,7 @@ function harness(responder: () => Response) {
     captured.push({
       url: urlString(url),
       method: init?.method ?? 'GET',
+      headers: new Headers(init?.headers),
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     });
     return responder();
@@ -182,7 +184,7 @@ describe('interactions client transport', () => {
   it.each([400, 409])(
     'streamInteractions throws a refused cursor (%i) with its status, code and message',
     async (status) => {
-      const { client, captured } = harness(() =>
+      const { client } = harness(() =>
         jsonResponse({ error: 'the cursor is refused', code: 'interactions-resume' }, status),
       );
       const err = await client.streamInteractions(undefined, '1-0').catch((e: unknown) => e);
@@ -192,9 +194,20 @@ describe('interactions client transport', () => {
         code: 'interactions-resume',
         message: 'the cursor is refused',
       });
-      expect(captured[0]?.url).toContain('last_event_id=1-0');
+      expect(err).toHaveProperty('body', {
+        error: 'the cursor is refused',
+        code: 'interactions-resume',
+      });
     },
   );
+
+  it('streamInteractions sends the cursor as the Last-Event-ID header alone, none on a first open', async () => {
+    const { client, captured } = harness(() => new Response(''));
+    await client.streamInteractions(undefined, '1-0');
+    await client.streamInteractions();
+    expect(captured.map((sent) => sent.headers.get('last-event-id'))).toEqual(['1-0', null]);
+    for (const { url } of captured) expect(url).toMatch(/^\/api\/interactions\/stream\?_=\w+$/);
+  });
 
   it('cancelInteraction POSTs bodyless to the id-encoded cancel route and unwraps the envelope', async () => {
     const { client, captured } = harness(() =>

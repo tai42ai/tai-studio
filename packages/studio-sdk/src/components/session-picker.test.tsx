@@ -1,5 +1,5 @@
 /** `SessionPicker` over a stub caller's-sessions read: each read state and its own copy. */
-import type { SessionListing, SessionSummary } from '@tai42/api-client';
+import type { Session, SessionListing } from '@tai42/api-client';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { pendingRead, type StubQuery, stubQuery } from './test-picker-reads';
 
 const LINE = 'Every event reaches this session.';
 
-function session(overrides: Partial<SessionSummary>): SessionSummary {
+function session(overrides: Partial<Session>): Session {
   return {
     id: 'ses-1',
     agent: 'assistant',
@@ -20,10 +20,10 @@ function session(overrides: Partial<SessionSummary>): SessionSummary {
     opened_at: '2026-12-01T09:00:00Z',
     expires_at: '2999-01-01T00:00:00Z',
     ...overrides,
-  } as SessionSummary;
+  } as Session;
 }
 
-function listing(items: readonly SessionSummary[]): SessionListing {
+function listing(items: readonly Session[]): SessionListing {
   return { items: [...items], total: items.length };
 }
 

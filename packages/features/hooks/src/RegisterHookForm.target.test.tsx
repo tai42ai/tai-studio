@@ -5,7 +5,7 @@
  * blank input sent as none, each refusal under its member, the empty session picker, and the
  * keyboard reaching the target's controls.
  */
-import { ApiError, type SessionSummary } from '@tai42/api-client';
+import { ApiError, type Session } from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -33,7 +33,7 @@ const INPUT_LINE =
 const SESSION_START_LINE =
   "jq over the event's payload building the session's input {text, attachments}; null starts no turn";
 
-function session(overrides: Partial<SessionSummary> = {}): SessionSummary {
+function session(overrides: Partial<Session> = {}): Session {
   return {
     id: 'ses-1',
     agent: 'assistant',
@@ -43,7 +43,7 @@ function session(overrides: Partial<SessionSummary> = {}): SessionSummary {
     opened_at: '2026-12-01T09:00:00Z',
     expires_at: '2999-01-01T00:00:00Z',
     ...overrides,
-  } as SessionSummary;
+  } as Session;
 }
 
 function targetClient(overrides: StubApiClient = {}): StubApiClient {

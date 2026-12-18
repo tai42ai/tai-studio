@@ -319,7 +319,7 @@ function isDataEnvelope(value: unknown): value is { data: unknown } {
 }
 
 /** Pull the `error` message and optional machine `code` from the failure envelope. */
-export function extractError(value: unknown): { message: string | null; code: string | undefined } {
+function extractError(value: unknown): { message: string | null; code: string | undefined } {
   if (typeof value === 'object' && value !== null) {
     const message = 'error' in value && typeof value.error === 'string' ? value.error : null;
     const code = 'code' in value && typeof value.code === 'string' ? value.code : undefined;

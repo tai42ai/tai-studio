@@ -1,12 +1,16 @@
 /** Interaction listing/answer and the SSE stream sub-clients. */
-import { ApiError, ApiUnauthorizedError } from '../errors';
 import { apiRoutes, buildPath } from '../generated/api-routes';
-import { API_KEY_HEADER } from '../headers';
-import { extractError } from '../http';
-import { type ParsedInteractionEvent, parseInteractionFrame } from '../interactions';
-import type { ReactionEvent } from '../schemas';
-import * as s from '../schemas';
-import { readSseFrames, type SseFrame, sseOpenToken } from '../sse';
+import { apiStream } from '../http';
+import { parseInteractionFrame } from '../interactions';
+import {
+  type InteractionAnswerBody,
+  interactionAnswered,
+  interactionCancelled,
+  interactionReaction,
+  interactionsPage,
+  type ReactionEvent,
+} from '../schemas';
+import { parsedEvents } from '../sse-event';
 import type { Transport } from './transport';
 
 export function interactionsClient(t: Transport) {
@@ -18,16 +22,16 @@ export function interactionsClient(t: Transport) {
     // refers to a question within that `total`. `cursor` is the prior page's
     // `next_cursor`, absent for the first page.
     listInteractions: (cursor: string | undefined, pageSize: number, signal?: AbortSignal) =>
-      req(apiRoutes.get_api_interactions.path, s.interactionsPage, {
+      req(apiRoutes.get_api_interactions.path, interactionsPage, {
         signal,
         query: { cursor, page_size: pageSize },
       }),
-    answerInteraction: (interactionId: string, body: s.InteractionAnswerBody) =>
+    answerInteraction: (interactionId: string, body: InteractionAnswerBody) =>
       req(
         buildPath(apiRoutes.post_api_interactions_interaction_id_answer.path, {
           interaction_id: interactionId,
         }),
-        s.interactionAnswered,
+        interactionAnswered,
         {
           method: 'POST',
           body,
@@ -46,7 +50,7 @@ export function interactionsClient(t: Transport) {
         buildPath(apiRoutes.post_api_interactions_interaction_id_react.path, {
           interaction_id: interactionId,
         }),
-        s.interactionReaction,
+        interactionReaction,
         {
           method: 'POST',
           body: { event, values },
@@ -63,18 +67,12 @@ export function interactionsClient(t: Transport) {
         buildPath(apiRoutes.post_api_interactions_interaction_id_cancel.path, {
           interaction_id: interactionId,
         }),
-        s.interactionCancelled,
+        interactionCancelled,
         {
           method: 'POST',
         },
       ),
   };
-}
-
-async function* parsedEvents(
-  frames: AsyncGenerator<SseFrame>,
-): AsyncGenerator<ParsedInteractionEvent> {
-  for await (const frame of frames) yield parseInteractionFrame(frame);
 }
 
 export function interactionsStreamClient(t: Transport) {
@@ -88,47 +86,17 @@ export function interactionsStreamClient(t: Transport) {
      * each (re)connect. Yields parsed events, a frame that does not parse among them
      * as `known: false`.
      *
-     * `lastEventId` (the id of the last frame the caller saw) is sent as the
-     * `Last-Event-ID` header so the server resumes AFTER it and replays any frame —
-     * including a card's `answered` — that landed during a disconnect gap. It is
-     * also sent as a `?last_event_id=` query param so a proxy that strips the header
-     * still resumes; the server reads either. Omitted on a first connect.
+     * `lastEventId` (the id of the last frame the caller saw) resumes the stream AFTER it,
+     * replaying any frame — including a card's `answered` — that landed during a disconnect
+     * gap. Omitted on a first connect. A refused open throws the typed error with its status.
      */
-    streamInteractions: async (signal?: AbortSignal, lastEventId?: string) => {
-      const doFetch = config.fetch ?? globalThis.fetch;
-      const token = config.getToken();
-      const headers: Record<string, string> = { accept: 'text/event-stream' };
-      if (token) headers[API_KEY_HEADER] = token;
-      if (lastEventId) headers['last-event-id'] = lastEventId;
-      // Distinct-URL per open — see the canonical constraint on `sseOpenToken`.
-      const resume = lastEventId ? `&last_event_id=${encodeURIComponent(lastEventId)}` : '';
-      const url = `${config.baseUrl ?? ''}${apiRoutes.get_api_interactions_stream.path}?_=${sseOpenToken()}${resume}`;
-      const response = await doFetch(url, {
-        headers,
-        signal,
-      });
-      if (response.status === 401) throw new ApiUnauthorizedError();
-      // A non-ok stream open (5xx/4xx) still carries a body, which would parse to
-      // zero frames and look like a silently-empty stream — surface it loudly so
-      // the caller shows an error instead of hanging on a reconnect loop. Read the
-      // `{ "error" }` envelope so a load-bearing server message (e.g. the OFF
-      // store's 501 remediation line) surfaces verbatim instead of collapsing to
-      // the bare status text.
-      if (!response.ok) {
-        let payload: unknown;
-        try {
-          payload = await response.json();
-        } catch {
-          throw new ApiError(response.statusText || 'stream failed', response.status);
-        }
-        const { message, code } = extractError(payload);
-        throw new ApiError(
-          message ?? (response.statusText || 'stream failed'),
-          response.status,
-          code,
-        );
-      }
-      return parsedEvents(readSseFrames(response, signal));
-    },
+    streamInteractions: async (signal?: AbortSignal, lastEventId?: string) =>
+      parsedEvents(
+        await apiStream(config, apiRoutes.get_api_interactions_stream.path, {
+          signal,
+          lastEventId,
+        }),
+        parseInteractionFrame,
+      ),
   };
 }

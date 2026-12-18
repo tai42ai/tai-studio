@@ -394,3 +394,10 @@ export type VendorApp = z.infer<typeof vendorApp>;
  */
 export const vendorAppDiscovery = openapi.vendorAppDiscoveryView;
 export type VendorAppDiscovery = z.infer<typeof vendorAppDiscovery>;
+
+/** The bodies the marketplace's acts take. */
+export const marketplaceInstall = openapi.marketplaceInstall;
+export const marketplaceInstallPreviewRequest = openapi.marketplaceInstallPreview;
+export const marketplaceUpdate = openapi.marketplaceUpdate;
+export const marketplaceUninstall = openapi.marketplaceUninstall;
+export const vendorAppRequest = openapi.vendorAppRequest;

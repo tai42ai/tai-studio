@@ -4,7 +4,7 @@
  * caller's templates under the page header, with the "New agent" action, the templates
  * limit line and the notice of a failed re-read.
  */
-import type { MyLimits } from '@tai42/api-client';
+import type { MeLimits } from '@tai42/api-client';
 import {
   errorMessage,
   FailedRefreshBoundary,
@@ -22,7 +22,7 @@ import { useAgentCatalog } from './useAgentCatalog';
 
 /** The page header's limits line: the caller's templates against its limit. */
 export function limitsLine(
-  limits: Pick<UseQueryResult<MyLimits>, 'isLoadingError' | 'error' | 'data'>,
+  limits: Pick<UseQueryResult<MeLimits>, 'isLoadingError' | 'error' | 'data'>,
 ): string | undefined {
   if (limits.isLoadingError) {
     return `Your agent limit could not be loaded: ${errorMessage(limits.error)}`;

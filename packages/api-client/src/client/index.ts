@@ -70,11 +70,14 @@ export type {
   MarketplaceSearchQuery,
   MarketplaceUninstallBody,
   MarketplaceUpdateBody,
+  VendorAppBody,
 } from './marketplace-client';
 export type { MetricsQuery } from './observability-client';
+export type { TeamThingsQuery } from './ownership-client';
 export type { ValidateConditionBody } from './policy-client';
 export type { CreatePresetBody, SavePresetVersionBody, ValidatePresetBody } from './presets-client';
 export type { RunsPageQuery, RunsQuery } from './runs-client';
+export type { SessionsQuery } from './sessions-client';
 export type {
   StateAttachmentBody,
   StateDeclarationBody,

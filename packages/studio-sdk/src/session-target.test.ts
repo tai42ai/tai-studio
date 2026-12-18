@@ -1,5 +1,5 @@
 /** Which sessions a record may target, how one reads, and how a row reads its session target. */
-import type { SessionListing, SessionSummary } from '@tai42/api-client';
+import type { Session, SessionListing } from '@tai42/api-client';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -13,7 +13,7 @@ import {
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
 
-function makeSession(overrides: Partial<SessionSummary> = {}): SessionSummary {
+function makeSession(overrides: Partial<Session> = {}): Session {
   return {
     id: 'ses-1',
     agent: 'assistant',
@@ -23,7 +23,7 @@ function makeSession(overrides: Partial<SessionSummary> = {}): SessionSummary {
     opened_at: '2026-12-01T09:00:00Z',
     expires_at: '2999-01-01T00:00:00Z',
     ...overrides,
-  } as SessionSummary;
+  } as Session;
 }
 
 function sessionsRead(overrides: Partial<CallerSessionsRead> = {}): CallerSessionsRead {

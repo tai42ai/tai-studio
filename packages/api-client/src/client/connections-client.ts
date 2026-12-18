@@ -2,18 +2,18 @@
 import type { z } from 'zod';
 
 import { apiRoutes, buildPath } from '../generated/api-routes';
-import type * as openapi from '../generated/openapi-schemas';
+import type { patchSubServicesRequest, reconnectRequest, startConnectRequest } from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
 /** How a connect or a reconnect goes: the way chosen, its typed fields, where to land after, the ask it completes. */
-export type ConnectWayArgs = z.input<typeof openapi.reconnectRequest>;
+export type ConnectWayArgs = z.input<typeof reconnectRequest>;
 
 /** The body of `POST /api/connections/start`. */
-export type StartConnectArgs = z.input<typeof openapi.startConnectRequest>;
+export type StartConnectArgs = z.input<typeof startConnectRequest>;
 
 /** A connection's new sub-service selection, and where a consent it needs lands after. */
-export type SubServicesBody = z.input<typeof openapi.patchSubServicesRequest>;
+export type SubServicesBody = z.input<typeof patchSubServicesRequest>;
 
 export function connectionsClient(t: Transport) {
   const { req } = t;
