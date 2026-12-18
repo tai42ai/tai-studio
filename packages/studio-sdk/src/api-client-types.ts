@@ -19,6 +19,7 @@ export type {
   MarketplaceInstallResult,
   MarketplacePluginDetail,
   MarketplaceRoutesDecl,
+  MarketplaceUpdateBody,
   MeProjection,
   PresetExtensionElement,
   RecycleRoll,

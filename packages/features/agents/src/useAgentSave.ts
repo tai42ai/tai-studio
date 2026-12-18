@@ -47,7 +47,9 @@ export function useAgentSave({ isNew, kind, onLanded }: AgentSaveOptions): Agent
   const mutation = useMutation({
     mutationFn: (draft: AgentDraft) => {
       const body = agentBody(draft, { kind });
-      return isNew ? api.createAgent(draft.name, body) : api.saveAgentVersion(draft.name, body);
+      return isNew
+        ? api.createAgent({ name: draft.name, ...body })
+        : api.saveAgentVersion(draft.name, body);
     },
     onSuccess: (template, saved) => {
       queryClient.setQueryData(agentTemplateKey(template.name), template);

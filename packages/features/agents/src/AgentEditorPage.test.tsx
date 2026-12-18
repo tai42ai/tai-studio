@@ -6,6 +6,7 @@
 import {
   type AgentTemplate,
   type AgentTemplateBody,
+  type AgentTemplateCreate,
   type AgentTemplateVersion,
   ApiConflictError,
   ApiError,
@@ -123,7 +124,7 @@ describe('the new agent editor', () => {
   });
 
   it('saves version 1 with no tools and no network left as they read, then opens its page', async () => {
-    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+    const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
       Promise.resolve(template({ name, version: 1 })),
     );
     const { navigate } = renderWithProviders(
@@ -138,7 +139,8 @@ describe('the new agent editor', () => {
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledWith('agents', { agent: 'planner' }, { replace: true });
     });
-    expect(createAgent).toHaveBeenCalledWith('planner', {
+    expect(createAgent).toHaveBeenCalledWith({
+      name: 'planner',
       kind: 'claude-code',
       instructions: DEFAULT_AGENT_FILE,
       environment: { image: null, packages: null },
@@ -154,7 +156,7 @@ describe('the new agent editor', () => {
   });
 
   it('a changed tool list pins the tools, and a typed pattern is kept as typed', async () => {
-    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+    const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
       Promise.resolve(template({ name })),
     );
     renderWithProviders(<AgentsPage search={{ create: true }} />, stubClient({ createAgent }));
@@ -167,7 +169,7 @@ describe('the new agent editor', () => {
     await waitFor(() => {
       expect(createAgent).toHaveBeenCalledTimes(1);
     });
-    expect(createAgent.mock.calls[0]?.[1]).toMatchObject({ tools: ['docs_search', 'notes_*'] });
+    expect(createAgent.mock.calls[0]?.[0]).toMatchObject({ tools: ['docs_search', 'notes_*'] });
   });
 
   it('shows the image field only for a kind that allows a custom image', async () => {
@@ -1154,7 +1156,7 @@ describe('the editor through a re-read', () => {
     const getAgentDefaults = vi.fn(() =>
       Promise.resolve(moved ? defaults({ tools: ['docs_search', 'web_fetch'] }) : defaults()),
     );
-    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+    const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
       Promise.resolve(template({ name, version: 1 })),
     );
     renderWithProviders(
@@ -1173,7 +1175,9 @@ describe('the editor through a re-read', () => {
     expect(screen.getByText(DEFAULT_TOOLS_LINE)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
     await waitFor(() => {
-      expect(createAgent).toHaveBeenCalledWith('planner', expect.objectContaining({ tools: null }));
+      expect(createAgent).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'planner', tools: null }),
+      );
     });
   });
 

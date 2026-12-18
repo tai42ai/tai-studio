@@ -70,6 +70,7 @@ export type {
   MarketplaceInstallPreviewBody,
   MarketplaceSearchQuery,
   MarketplaceUninstallBody,
+  MarketplaceUpdateBody,
 } from './marketplace-client';
 export type { MetricsQuery } from './observability-client';
 export type { ValidateConditionBody } from './policy-client';

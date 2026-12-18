@@ -20,12 +20,24 @@ export const agentTemplate = openapi.agentTemplateView;
 export type AgentTemplate = z.infer<typeof agentTemplate>;
 
 /**
- * The body a new version posts and the create posts beside its `name`: a version's fields
+ * The body a new version posts and a validation checks: a version's fields
  * less the `files` its save pins. `tools` absent follows the deployment default;
  * `network` absent is the opener's reach.
  */
 export const agentTemplateBody = openapi.agentTemplateBodyInput;
 export type AgentTemplateBody = z.input<typeof agentTemplateBody>;
+
+/** The create's body: a version's fields and the template's `name`. */
+export const agentTemplateCreate = openapi.agentTemplateCreate;
+export type AgentTemplateCreate = z.input<typeof agentTemplateCreate>;
+
+/** The rename's body. */
+export const agentTemplateRename = openapi.agentTemplateRename;
+export type AgentTemplateRename = z.input<typeof agentTemplateRename>;
+
+/** The body that replaces one version's tags. */
+export const agentTemplateTags = openapi.agentTemplateTags;
+export type AgentTemplateTags = z.input<typeof agentTemplateTags>;
 
 /** A template's `tools`: tool names and trailing-`*` patterns, or every tool its owner reads. */
 export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
@@ -46,6 +58,14 @@ export const agentTemplateVersion = openapi.agentTemplateVersionView;
 export type AgentTemplateVersion = z.infer<typeof agentTemplateVersion>;
 
 export const agentTemplateVersionList = openapi.agentTemplateVersionList;
+
+/** One version's tags after they were replaced. */
+export const agentTemplateVersionTags = openapi.agentTemplateVersionTags;
+export type AgentTemplateVersionTags = z.infer<typeof agentTemplateVersionTags>;
+
+/** The answer to a draft the server accepts; a refused one is an error. */
+export const agentTemplateValidation = openapi.agentTemplateValidation;
+export type AgentTemplateValidation = z.infer<typeof agentTemplateValidation>;
 
 /** The delete's result (`DELETE /api/agents/{name}`). */
 export const agentTemplateDeleted = openapi.agentTemplateDeleted;

@@ -1,5 +1,8 @@
-/** Marketplace search, install, update and advisory sub-client. */
+/** Marketplace search, address look-up, install, update, vendor-app and advisory sub-client. */
+import type { z } from 'zod';
+
 import { apiRoutes, buildPath } from '../generated/api-routes';
+import type * as openapi from '../generated/openapi-schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
@@ -24,43 +27,75 @@ export interface MarketplaceSearchQuery {
   readonly page_size?: number;
 }
 
-/**
- * Body for installing / updating a plugin. `ref` is `namespace/name`.
- *
- * `env` / `secret_keys` satisfy an mcp-server entry's required `!ENV` markers in
- * the same transaction that writes the entry: `env` supplies the values,
- * `secret_keys` marks which land in the secret band. Both omitted for a plain
- * install (no required markers).
- *
- * `route_mounts` maps a route-carrying item name to the base prefix its routes
- * mount under (the default or the operator's remap); `accept_public_routes`
- * explicitly consents to the routes served without authentication. Omitted for a
- * plugin that registers no routes.
- */
-export interface MarketplaceInstallBody {
-  readonly ref: string;
-  readonly version?: string;
-  readonly env?: Record<string, string>;
-  readonly secret_keys?: string[];
-  readonly route_mounts?: Record<string, string>;
-  readonly accept_public_routes?: boolean;
-}
+/** The install's body: a plugin by its `ref` (`namespace/name`), or an MCP server by its `address`. */
+export type MarketplaceInstallBody = z.input<typeof openapi.marketplaceInstall>;
 
-/**
- * Body for previewing an install / update (`POST /api/marketplace/install/preview`):
- * resolves the spec and computes the routes, collisions, and public rows WITHOUT
- * side effects. `route_mounts` applies base overrides so the operator sees the
- * effect of a remap before committing.
- */
-export interface MarketplaceInstallPreviewBody {
-  readonly ref: string;
-  readonly version?: string;
-  readonly route_mounts?: Record<string, string>;
-}
+/** The install preview's body. */
+export type MarketplaceInstallPreviewBody = z.input<typeof openapi.marketplaceInstallPreview>;
 
-/** Body for uninstalling a plugin. */
-export interface MarketplaceUninstallBody {
-  readonly ref: string;
+/** The update's body: an installed plugin by its `ref`. */
+export type MarketplaceUpdateBody = z.input<typeof openapi.marketplaceUpdate>;
+
+/** The uninstall's body. */
+export type MarketplaceUninstallBody = z.input<typeof openapi.marketplaceUninstall>;
+
+/** The vendor app's body; its `client_secret` is never read back. */
+export type VendorAppBody = z.input<typeof openapi.vendorAppRequest>;
+
+/** The deployment's own registration at the vendor, for a connector an installed item ships. */
+function vendorAppMethods({ req }: Transport) {
+  const vendorAppPath = (
+    route:
+      | typeof apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app
+      | typeof apiRoutes.put_api_marketplace_items_item_connectors_connector_vendor_app
+      | typeof apiRoutes.delete_api_marketplace_items_item_connectors_connector_vendor_app
+      | typeof apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app_discovery,
+    item: string,
+    connector: string,
+  ) => buildPath(route.path, { item, connector });
+  return {
+    getVendorApp: (item: string, connector: string, signal?: AbortSignal) =>
+      req(
+        vendorAppPath(
+          apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app,
+          item,
+          connector,
+        ),
+        s.vendorApp,
+        { signal },
+      ),
+    setVendorApp: (item: string, connector: string, body: VendorAppBody) =>
+      req(
+        vendorAppPath(
+          apiRoutes.put_api_marketplace_items_item_connectors_connector_vendor_app,
+          item,
+          connector,
+        ),
+        s.vendorApp,
+        { method: 'PUT', body },
+      ),
+    // Answers the vendor app it removed.
+    deleteVendorApp: (item: string, connector: string) =>
+      req(
+        vendorAppPath(
+          apiRoutes.delete_api_marketplace_items_item_connectors_connector_vendor_app,
+          item,
+          connector,
+        ),
+        s.vendorApp,
+        { method: 'DELETE' },
+      ),
+    getVendorAppDiscovery: (item: string, connector: string, signal?: AbortSignal) =>
+      req(
+        vendorAppPath(
+          apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app_discovery,
+          item,
+          connector,
+        ),
+        s.vendorAppDiscovery,
+        { signal },
+      ),
+  };
 }
 
 export function marketplaceClient(t: Transport) {
@@ -97,6 +132,13 @@ export function marketplaceClient(t: Transport) {
       req(apiRoutes.get_api_marketplace_kinds.path, s.marketplaceKinds, { signal }),
     listInstalledMarketplacePlugins: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_marketplace_installed.path, s.marketplaceInstalled, { signal }),
+    // Looks an MCP server up by its address before any install; persists nothing.
+    lookUpMarketplaceAddress: (address: string, signal?: AbortSignal) =>
+      req(apiRoutes.post_api_marketplace_discover.path, s.discoveredServer, {
+        method: 'POST',
+        body: { address },
+        signal,
+      }),
     // Preview resolves the spec and computes routes/collisions/public rows with
     // NO side effects, so the install dialog can show absolute paths, block on a
     // collision, and surface the public routes before the operator commits.
@@ -116,7 +158,7 @@ export function marketplaceClient(t: Transport) {
         method: 'POST',
         body,
       }),
-    updateMarketplacePlugin: (body: MarketplaceInstallBody) =>
+    updateMarketplacePlugin: (body: MarketplaceUpdateBody) =>
       req(apiRoutes.post_api_marketplace_update.path, s.marketplaceInstallResult, {
         method: 'POST',
         body,
@@ -129,5 +171,6 @@ export function marketplaceClient(t: Transport) {
       }),
     getMarketplaceAdvisories: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_marketplace_advisories.path, s.marketplaceAdvisories, { signal }),
+    ...vendorAppMethods(t),
   };
 }

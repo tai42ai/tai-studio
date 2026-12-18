@@ -5,7 +5,8 @@ import * as openapi from '../generated/openapi-schemas';
 
 /** The share act's body: whom it names — every principal of the deployment (`*`), or the principals listed. */
 export const shareRequest = openapi.shareRequest;
-export type ShareAudience = z.infer<typeof shareRequest>['with'];
+export type ShareRequest = z.infer<typeof shareRequest>;
+export type ShareAudience = ShareRequest['with'];
 
 /** A record's sharing after a share or an unshare: its name, its visibility and whom it is shared with. */
 export const sharedRecord = openapi.sharedRecordView;

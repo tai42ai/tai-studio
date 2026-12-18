@@ -6,6 +6,7 @@
 import {
   type AgentTemplate,
   type AgentTemplateBody,
+  type AgentTemplateCreate,
   ApiError,
   type InstalledSkill,
   type StoredFileRow,
@@ -137,7 +138,7 @@ describe.each(PICKER_SECTIONS)('the $title picker', (words) => {
   const { title, member, noun, field } = words;
 
   it("offers the stored folders less the installed skills' place under Your folders, adds one as a chip named by its last segment, and removes it", async () => {
-    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+    const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
       Promise.resolve(template({ name })),
     );
     renderWithProviders(
@@ -178,7 +179,7 @@ describe.each(PICKER_SECTIONS)('the $title picker', (words) => {
     await pickOption('Kind', 'claude-code — A coding agent.');
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
     await waitFor(() => {
-      expect(createAgent.mock.calls[0]?.[1]).toMatchObject({
+      expect(createAgent.mock.calls[0]?.[0]).toMatchObject({
         [member]: [{ name: 'review', source: 'skills/review' }],
       });
     });
@@ -400,7 +401,7 @@ describe('the Skills picker', () => {
   });
 
   it('adds an installed skill as a chip of its installed version, saved as {name: <item>, item}', async () => {
-    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+    const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
       Promise.resolve(template({ name })),
     );
     renderWithProviders(
@@ -422,7 +423,7 @@ describe('the Skills picker', () => {
     await pickOption('Kind', 'claude-code — A coding agent.');
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
     await waitFor(() => {
-      expect(createAgent.mock.calls[0]?.[1]?.skills).toEqual([{ name: 'helper', item: 'helper' }]);
+      expect(createAgent.mock.calls[0]?.[0]?.skills).toEqual([{ name: 'helper', item: 'helper' }]);
     });
     await user.click(screen.getByRole('button', { name: 'Remove skill helper' }));
     expect(within(section).getByText(SKILLS.empty)).toBeInTheDocument();
@@ -431,7 +432,7 @@ describe('the Skills picker', () => {
   it('a skill chosen in this edit reads "installed · v<its chosen version> · no longer installed" once a re-read drops its item, and saves as {name, item}', async () => {
     let listed = [installedSkill({ version: '1.2.0' })];
     const listSkills = vi.fn(() => Promise.resolve(listed));
-    const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
+    const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
       Promise.resolve(template({ name })),
     );
     renderWithProviders(
@@ -461,7 +462,7 @@ describe('the Skills picker', () => {
     await pickOption('Kind', 'claude-code — A coding agent.');
     await user.click(screen.getByRole('button', { name: 'Save as v1' }));
     await waitFor(() => {
-      expect(createAgent.mock.calls[0]?.[1]?.skills).toEqual([{ name: 'helper', item: 'helper' }]);
+      expect(createAgent.mock.calls[0]?.[0]?.skills).toEqual([{ name: 'helper', item: 'helper' }]);
     });
   });
 

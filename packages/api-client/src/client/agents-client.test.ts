@@ -130,9 +130,9 @@ describe('agent template client transport', () => {
     expect(out.tools).toEqual(['docs_*']);
   });
 
-  it('createAgent POSTs the name beside the body', async () => {
+  it('createAgent POSTs its body, the name beside the version fields', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: { ...TEMPLATE, version: 1 } }));
-    await client.createAgent('planner', BODY);
+    await client.createAgent({ name: 'planner', ...BODY });
     expect(captured[0]).toEqual({
       method: 'POST',
       url: '/api/agents',
@@ -162,6 +162,81 @@ describe('agent template client transport', () => {
     const out = await client.listAgentVersions('planner');
     expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/agents/planner/versions' });
     expect(out[0]?.tags).toEqual(['stable']);
+  });
+
+  it('getAgentVersion GETs one version by its number', async () => {
+    const version = {
+      version: 3,
+      body: BODY,
+      is_current: false,
+      created_at: '2026-01-01T00:00:00Z',
+      tags: [],
+    };
+    const { client, captured } = harness(() => jsonResponse({ data: version }));
+    const out = await client.getAgentVersion('team notes', 3);
+    expect(captured[0]).toMatchObject({
+      method: 'GET',
+      url: '/api/agents/team%20notes/versions/3',
+    });
+    expect(out.version).toBe(3);
+    expect(out.body.instructions).toBe('Plan the work.');
+  });
+
+  it('setAgentTags PUTs the tags of one version', async () => {
+    const answer = { name: 'planner', version: 3, tags: ['stable'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.setAgentTags('planner', 3, { tags: ['stable'] })).toEqual(answer);
+    expect(captured[0]).toEqual({
+      method: 'PUT',
+      url: '/api/agents/planner/versions/3/tags',
+      body: { tags: ['stable'] },
+    });
+  });
+
+  it('validateAgent POSTs the draft', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: { valid: true } }));
+    expect(await client.validateAgent(BODY)).toEqual({ valid: true });
+    expect(captured[0]).toEqual({ method: 'POST', url: '/api/agents/validate', body: BODY });
+  });
+
+  it('surfaces a refused draft as a LOUD ApiError with its text', async () => {
+    const { client } = harness(() => jsonResponse({ error: 'unknown tool docs_*' }, 400));
+    await expect(client.validateAgent(BODY)).rejects.toThrow('unknown tool docs_*');
+  });
+
+  it('renameAgent POSTs the new name and answers the renamed template', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { ...TEMPLATE, name: 'scheduler' } }),
+    );
+    const out = await client.renameAgent('planner', { new_name: 'scheduler' });
+    expect(out.name).toBe('scheduler');
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/agents/planner/rename',
+      body: { new_name: 'scheduler' },
+    });
+  });
+
+  it('shareAgent POSTs whom the template is shared with', async () => {
+    const answer = { name: 'planner', visibility: 'shared', shared_with: ['alice'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareAgent('planner', { with: ['alice'] })).toEqual(answer);
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/agents/planner/share',
+      body: { with: ['alice'] },
+    });
+  });
+
+  it('unshareAgent POSTs no body', async () => {
+    const answer = { name: 'planner', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareAgent('planner')).toEqual(answer);
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/agents/planner/unshare',
+      body: undefined,
+    });
   });
 
   it('rollbackAgent POSTs the version', async () => {
