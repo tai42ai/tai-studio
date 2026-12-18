@@ -4,6 +4,8 @@
 import { AlertTriangleIcon, InstallFailure, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { type FlowAnswer, outcomeLine } from './connect-outcome';
+import type { ConnectionNames } from './connection-names';
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectorRefusalNotice, Notice, readConnectorRefusal } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
@@ -14,13 +16,22 @@ import type { ViewAct } from './use-connection-acts';
  * ending moves them to, and dropped once they leave that view. `not-connected` is a sign-in
  * that ended without a connection, its `notice` saying how; `consent-required` a sub-services
  * change that needs the vendor's consent and got no sign-in link; `write-failed` an act the
- * server refused, `error` its rejected value and `about` the act and its subject.
+ * server refused, `error` its rejected value and `about` the act and its subject. A line in a
+ * connector's words holds what they are found by, not the words: the reads that decide them may
+ * land after it.
  */
 export type ActLine =
-  | { readonly kind: 'connected'; readonly text: string }
+  | {
+      readonly kind: 'connected';
+      readonly answer: FlowAnswer;
+      /** Whether the flow named a session's connect ask. */
+      readonly asked: boolean;
+      /** The connector the flow was started on, where the view that lands the line knows it. */
+      readonly connectorId: string | null;
+    }
   | { readonly kind: 'vendor-grant-live' }
   | { readonly kind: 'not-connected'; readonly notice: OAuthNotice }
-  | { readonly kind: 'consent-required' }
+  | { readonly kind: 'consent-required'; readonly connectionId: string }
   | {
       readonly kind: 'write-failed';
       readonly scope: ViewAct;
@@ -30,15 +41,28 @@ export type ActLine =
 
 export function ActLineNotice({
   line,
+  names,
   onDismiss,
 }: {
   readonly line: ActLine | null;
+  readonly names: ConnectionNames;
   readonly onDismiss: () => void;
 }): ReactNode {
   if (line === null) return null;
   switch (line.kind) {
-    case 'connected':
-      return <Notice notice={{ kind: 'success', message: line.text }} onDismiss={onDismiss} />;
+    case 'connected': {
+      const words = names.wordsOf(line.answer.connectionId, line.connectorId);
+      return (
+        <Notice
+          notice={{
+            kind: 'success',
+            title: words.connected,
+            message: outcomeLine(line.answer, line.asked, words),
+          }}
+          onDismiss={onDismiss}
+        />
+      );
+    }
     case 'not-connected':
       return <Notice notice={line.notice} onDismiss={onDismiss} scope={OAUTH_WRITE} />;
     case 'write-failed': {
@@ -61,10 +85,7 @@ export function ActLineNotice({
             <AlertTriangleIcon />
             Consent required
           </strong>
-          <p>
-            This change needs the vendor&rsquo;s consent, but no sign-in link was returned.
-            Reconnect this connection to grant it.
-          </p>
+          <p>{names.wordsOf(line.connectionId).consentRequired}</p>
         </div>
       );
     case 'vendor-grant-live':

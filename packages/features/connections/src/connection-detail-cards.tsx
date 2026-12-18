@@ -6,6 +6,7 @@ import type { ConnectionView } from '@tai42/api-client';
 import { Button, Card, Checkbox, formatTimestamp } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import type { ConnectionWords } from './connection-words';
 import { StateBadge } from './state-badge';
 
 export interface SubServiceChoice {
@@ -26,11 +27,14 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }):
 export function ConnectionSummaryCard({
   connection,
   service,
+  words,
   way,
   owned,
 }: {
   readonly connection: ConnectionView;
   readonly service: string;
+  /** The words of the connection's connector. */
+  readonly words: ConnectionWords;
   /** The way's label, where the connector declares several. */
   readonly way: string | null;
   /** Whether the session owns the connection: its owner alone reads the vendor line. */
@@ -44,7 +48,7 @@ export function ConnectionSummaryCard({
       <Card>
         <dl className="tai-stack tai-stack-2" style={{ margin: 0 }}>
           <DetailRow label="State">
-            <StateBadge connection={connection} showVendorLine={owned} />
+            <StateBadge connection={connection} words={words} showVendorLine={owned} />
           </DetailRow>
           {way !== null ? <DetailRow label="Way">{way}</DetailRow> : null}
           <DetailRow label="Account">{connection.account_identity ?? '—'}</DetailRow>

@@ -326,14 +326,14 @@ describe("the words of a kind's sign-in connector", () => {
 
   it('title a reconnect, its state and its form, over the same route and body', async () => {
     const answer = deferred<typeof formAnswer>();
-    const reconnect = vi.fn(() => answer.promise);
+    const reconnectConnection = vi.fn(() => answer.promise);
     const { onConnected } = signIn(
       {
         mode: 'reconnect',
         connector: twoWayConnector(),
         connection: connection({ way: 'token', kind: 'form', state: 'expired' }),
       },
-      makeClient({ reconnect }),
+      makeClient({ reconnectConnection }),
     );
     const dialog = screen.getByRole('dialog', { name: 'Sign in again to Acme Files' });
     expect(
@@ -347,7 +347,7 @@ describe("the words of a kind's sign-in connector", () => {
     await waitFor(() => {
       expect(dialog).toHaveTextContent('Signing in…');
     });
-    expect(reconnect).toHaveBeenCalledExactlyOnceWith('conn-1', {
+    expect(reconnectConnection).toHaveBeenCalledExactlyOnceWith('conn-1', {
       way: 'token',
       fields: { token: 'fresh' },
     });
@@ -379,7 +379,7 @@ describe("the words of a kind's sign-in connector", () => {
       subject,
       makeClient({
         startConnect: refused,
-        reconnect: refused,
+        reconnectConnection: refused,
         failedReplyRoll: () => ({ summary: null, recycle }),
       }),
     );

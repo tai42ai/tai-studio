@@ -90,9 +90,8 @@ export interface OAuthCallbackMessage {
   readonly iss: string | null;
 }
 
-/** The outcome surfaced after a flow settles. */
+/** The notice of a flow that ended without a connection. */
 export type OAuthNotice =
-  | { readonly kind: 'success'; readonly message: string }
   | { readonly kind: 'failed'; readonly message: string }
   | { readonly kind: 'cancelled'; readonly message: string }
   | {

@@ -10,7 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
-import { outcomeLine } from './connect-outcome';
+import type { FlowAnswer } from './connect-outcome';
 import { type SubServiceChoice, SubServicesCard } from './connection-detail-cards';
 import { type OAuthNotice, useOAuthPopup } from './oauth';
 import { refreshConnection } from './refresh-connection';
@@ -23,8 +23,8 @@ export interface SubServicesEnds {
   /** An act begun on the detail: its standing line ends. */
   readonly lineEnded: () => void;
   readonly subServices: ActEnd<SubServicesSaved>;
-  /** A finished sign-in's line text. */
-  readonly connected: (text: string) => void;
+  /** A finished sign-in's answer, and the connector it signed in to. */
+  readonly connected: (answer: FlowAnswer, connectorId: string) => void;
   /** A sign-in that ended without a connection. */
   readonly notConnected: (notice: OAuthNotice) => void;
 }
@@ -43,7 +43,7 @@ export function ConnectionSubServices({
   const id = connection.connection_id;
   const oauth = useOAuthPopup({
     onSuccess: (answer) => {
-      ends.connected(outcomeLine(answer, false));
+      ends.connected(answer, connection.connector_id);
     },
     onFailure: ends.notConnected,
   });

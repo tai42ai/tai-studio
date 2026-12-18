@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { ConnectDialog } from './connect-dialog';
 import type { FlowAnswer } from './connect-outcome';
 import { DisconnectDialog, ReplaceSharedDialog } from './connection-dialogs';
+import type { ConnectionWords } from './connection-words';
 import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
 import { serviceNameOf } from './services';
@@ -39,6 +40,7 @@ export type ScreenDialog =
 export function ScreenDialogView({
   dialog,
   connectors,
+  wordsOf,
   servicesRead,
   yours,
   shared,
@@ -48,6 +50,8 @@ export function ScreenDialogView({
 }: {
   readonly dialog: ScreenDialog;
   readonly connectors: ReadonlyMap<string, ConnectorView>;
+  /** Each connector id's words. */
+  readonly wordsOf: (connectorId: string) => ConnectionWords;
   /** The services read the connect dialog's ways come from. */
   readonly servicesRead: RefreshableRead;
   readonly yours: readonly ConnectionView[];
@@ -59,8 +63,8 @@ export function ScreenDialogView({
     readonly signIn: ActFailure<OAuthNotice>;
     readonly install: ActFailure<unknown>;
   };
-  /** A finished connect's answer, and the ask its dialog named. */
-  readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
+  /** A finished connect's answer, the connector it was made on, and the ask its dialog named. */
+  readonly onConnected: (answer: FlowAnswer, connectorId: string, ask: string | null) => void;
   /** Closes this dialog where it is still the one open. */
   readonly onClose: () => void;
 }): ReactNode {
@@ -69,12 +73,13 @@ export function ScreenDialogView({
       return (
         <ConnectDialog
           subject={dialog.subject}
+          words={wordsOf(dialog.subject.connector.id)}
           servicesRead={servicesRead}
           ask={dialog.ask}
           settled={dialog.settled}
           onConnected={(answer) => {
             onClose();
-            onConnected(answer, dialog.ask);
+            onConnected(answer, dialog.subject.connector.id, dialog.ask);
           }}
           onNotConnected={ends.signIn.onFailed}
           onClose={onClose}
@@ -84,11 +89,12 @@ export function ScreenDialogView({
       return (
         <InstallAndConnectDialog
           listing={dialog.listing}
+          wordsOf={wordsOf}
           yours={yours}
           shared={shared}
-          onConnected={(answer) => {
+          onConnected={(answer, connectorId) => {
             onClose();
-            onConnected(answer, null);
+            onConnected(answer, connectorId, null);
           }}
           onShareFailed={ends.share.onFailed}
           onNotConnected={ends.signIn.onFailed}
@@ -111,6 +117,7 @@ export function ScreenDialogView({
         <DisconnectDialog
           connection={dialog.connection}
           service={serviceNameOf(dialog.connection, connectors)}
+          words={wordsOf(dialog.connection.connector_id)}
           end={ends.disconnect}
           onClose={onClose}
         />

@@ -8,7 +8,8 @@ listings that ship a connector, each with Install and connect, and may share a
 connection of theirs with everyone. Connect and Reconnect open one dialog whose
 chooser picks the way; an OAuth way signs in through a popup (or a full-page
 redirect when the popup is blocked), a form way takes its fields. A connection's
-detail holds its sub-services. Depends only on `@tai42/studio-sdk`,
+detail holds its sub-services. A connector an agent kind signs in through is worded
+as a sign-in: Sign in, Sign in again and Sign out over the same routes. Depends only on `@tai42/studio-sdk`,
 `@tai42/api-client`, and TanStack Query.
 
 ## Usage

@@ -17,6 +17,7 @@ import { useCallback } from 'react';
 
 import { type ActLine, ActLineNotice } from './act-line';
 import type { FlowAnswer } from './connect-outcome';
+import { connectionNamesOf } from './connection-names';
 import {
   ConnectionsPart,
   SHARED_ADMIN_LINE_EMPTY,
@@ -24,6 +25,7 @@ import {
   SHARED_EMPTY,
   YOURS_EMPTY,
 } from './connection-rows';
+import { connectionWordsOf } from './connection-words';
 import type { OAuthNotice } from './oauth';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
 import { carriageOf, connectorsById, connectSubjectOf, partitionConnections } from './services';
@@ -63,8 +65,8 @@ export function ConnectionsScreen({
 }: {
   readonly reads: ConnectionsReads;
   readonly connectPage: ConnectPage;
-  /** A finished connect's answer, and the ask its dialog named. */
-  readonly onConnected: (answer: FlowAnswer, ask: string | null) => void;
+  /** A finished connect's answer, the connector it was made on, and the ask its dialog named. */
+  readonly onConnected: (answer: FlowAnswer, connectorId: string, ask: string | null) => void;
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
@@ -98,8 +100,10 @@ export function ConnectionsScreen({
   const { yours, shared } = partitionConnections(
     reads.connections.status === 'ready' ? reads.connections.data : [],
   );
+  const wordsOf = connectionWordsOf(reads.signInKinds);
   const offers = useRowOffers({
     carriage: carriageOf(reads.connectors),
+    wordsOf,
     shared,
     acts,
     openDialog,
@@ -108,10 +112,19 @@ export function ConnectionsScreen({
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Connections" title="Connections" />
-      <ActLineNotice line={page.dialogAwaited ? null : line} onDismiss={onDismissLine} />
+      <ActLineNotice
+        line={page.dialogAwaited ? null : line}
+        names={connectionNamesOf(reads)}
+        onDismiss={onDismissLine}
+      />
       <FailedRefreshBoundary
         noun="connections"
-        reads={[reads.rereads.services, reads.rereads.connections, ...reads.rereads.listings]}
+        reads={[
+          reads.rereads.services,
+          reads.rereads.connections,
+          reads.rereads.signInKinds,
+          ...reads.rereads.listings,
+        ]}
       >
         {page.notInstalled !== null ? (
           <ErrorState message={notInstalledLine(page.notInstalled)} />
@@ -136,6 +149,7 @@ export function ConnectionsScreen({
           state={reads.connections}
           connections={yours}
           connectors={connectors}
+          wordsOf={wordsOf}
           offerOf={offers.yours}
           empty={YOURS_EMPTY}
         />
@@ -144,6 +158,7 @@ export function ConnectionsScreen({
           state={reads.connections}
           connections={shared}
           connectors={connectors}
+          wordsOf={wordsOf}
           offerOf={offers.shared}
           empty={SHARED_EMPTY}
           {...sharedLineOf(isAdmin, reads, shared.length)}
@@ -153,6 +168,7 @@ export function ConnectionsScreen({
             key={dialogs.key}
             dialog={dialog}
             connectors={connectors}
+            wordsOf={wordsOf}
             servicesRead={reads.rereads.services}
             yours={yours}
             shared={shared}

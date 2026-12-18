@@ -8,12 +8,14 @@
  * installed service carries the record's connector; Disconnect always. A row whose
  * connector the read answered without says so. While a share or unshare a row made at
  * once is in flight, that row's trigger reads "Sharing…" or "Unsharing…"; a row whose menu
- * offers either carries that word from its first render.
+ * offers either carries that word from its first render. Reconnect and Disconnect read in
+ * the words of the record's connector.
  */
 import type { ConnectionView, ConnectorView } from '@tai42/api-client';
 import { type ActionMenuItem, ownsRecord, useCapabilities } from '@tai42/studio-sdk';
 
 import type { RowOffer } from './connection-rows';
+import type { ConnectionWords } from './connection-words';
 import type { ScreenDialog } from './screen-dialog';
 import { type Carriage, replacedSharedOf } from './services';
 import {
@@ -25,6 +27,8 @@ import {
 
 interface OfferInputs {
   readonly carriage: (connectorId: string) => Carriage;
+  /** Each connector id's words. */
+  readonly wordsOf: (connectorId: string) => ConnectionWords;
   readonly shared: readonly ConnectionView[];
   readonly acts: ReturnType<typeof useRowActs>;
   readonly openDialog: (dialog: ScreenDialog) => void;
@@ -33,11 +37,11 @@ interface OfferInputs {
 function reconnectAct(
   connection: ConnectionView,
   connector: ConnectorView,
-  openDialog: OfferInputs['openDialog'],
+  { wordsOf, openDialog }: OfferInputs,
 ): ActionMenuItem {
   return {
     id: 'reconnect',
-    label: 'Reconnect',
+    label: wordsOf(connection.connector_id).reconnect.act,
     onSelect: () => {
       openDialog({
         kind: 'connect',
@@ -51,11 +55,11 @@ function reconnectAct(
 
 function disconnectAct(
   connection: ConnectionView,
-  openDialog: OfferInputs['openDialog'],
+  { wordsOf, openDialog }: OfferInputs,
 ): ActionMenuItem {
   return {
     id: 'disconnect',
-    label: 'Disconnect',
+    label: wordsOf(connection.connector_id).disconnect.act,
     danger: true,
     onSelect: () => {
       openDialog({ kind: 'disconnect', connection });
@@ -105,13 +109,13 @@ export function useRowOffers(inputs: OfferInputs): {
 } {
   const isAdmin = useIsConnectionsAdmin();
   const { state } = useCapabilities();
-  const { carriage, openDialog } = inputs;
+  const { carriage } = inputs;
   const inFlight = useRowActsInFlight();
 
   /** An owner's row, offering `write` beside Reconnect and Disconnect where its connector is carried. */
   const ownerOffer = (connection: ConnectionView, write: ShareAct | null): RowOffer => {
     const carried = carriage(connection.connector_id);
-    const disconnect = disconnectAct(connection, openDialog);
+    const disconnect = disconnectAct(connection, inputs);
     const flying = inFlight(connection.connection_id);
     if (carried.status !== 'carried') {
       return {
@@ -122,7 +126,7 @@ export function useRowOffers(inputs: OfferInputs): {
         pendingLabel: flying === null ? null : IN_FLIGHT_WORD[flying],
       };
     }
-    const items = [reconnectAct(connection, carried.connector, openDialog), disconnect];
+    const items = [reconnectAct(connection, carried.connector, inputs), disconnect];
     if (write === 'share') items.push(shareAct(connection, carried.connector, inputs));
     if (write === 'unshare') items.push(unshareAct(connection, inputs));
     const word = flying ?? write;

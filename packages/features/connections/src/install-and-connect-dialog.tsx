@@ -7,23 +7,29 @@
  * server sees two acts, the install and the connect (or reconnect), then the share act
  * where "Everyone" was chosen, owed across a redirected sign-in; for a `one` connector
  * that share replaces the shared connection the deployment holds, so where the screen
- * lists one the "Everyone" choice carries the share confirmation's line.
+ * lists one the "Everyone" choice carries the share confirmation's line. The Connect step
+ * speaks in the connector's words, so the agent kinds are read again once the installed
+ * connector is listed.
  */
 import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 import {
+  agentKindsKey,
   Button,
   Dialog,
   RadioGroup,
+  readAgain,
   Stepper,
   type StepperStep,
   WriteFailure,
 } from '@tai42/studio-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useState } from 'react';
 
 import { ConnectBody } from './connect-body';
 import { SubjectState } from './connect-dialog';
 import type { FlowAnswer } from './connect-outcome';
 import { BECOMES_SHARED_LINE, PRIVATE_LINE, replaceSharedLine } from './connection-text';
+import type { ConnectionWords } from './connection-words';
 import { type PendingAct, useFinishFlow } from './finish-flow';
 import { InstallStep } from './install-step';
 import type { OAuthNotice } from './oauth';
@@ -99,8 +105,55 @@ function WhoStep({
   );
 }
 
+function ConnectStep({
+  connector,
+  who,
+  words,
+  yours,
+  onConnected,
+  onShareFailed,
+  onNotConnected,
+  onCancel,
+}: {
+  readonly connector: ConnectorView;
+  readonly who: Who;
+  /** The words of the connector. */
+  readonly words: ConnectionWords;
+  readonly yours: readonly ConnectionView[];
+  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
+  readonly onShareFailed: (failure: ConnectionActFailure) => void;
+  readonly onNotConnected: (notice: OAuthNotice) => void;
+  readonly onCancel: () => void;
+}): ReactNode {
+  const finishing = useFinishFlow((answer) => {
+    onConnected(answer, connector.id);
+  }, onShareFailed);
+  const subject = connectSubjectOf(connector, yours);
+  const pendingAct: PendingAct | null = who === 'everyone' ? { kind: 'share' } : null;
+  return (
+    <>
+      <SubjectState subject={subject} words={words} />
+      <p style={{ margin: 0 }}>{who === 'everyone' ? BECOMES_SHARED_LINE : PRIVATE_LINE}</p>
+      {finishing.error !== null ? <WriteFailure error={finishing.error} scope="share" /> : null}
+      <ConnectBody
+        subject={subject}
+        words={words}
+        ask={null}
+        pendingAct={pendingAct}
+        finishing={finishing.pending}
+        onConnected={(answer) => {
+          finishing.finish(answer, pendingAct);
+        }}
+        onNotConnected={onNotConnected}
+        onCancel={onCancel}
+      />
+    </>
+  );
+}
+
 export function InstallAndConnectDialog({
   listing,
+  wordsOf,
   yours,
   shared,
   onConnected,
@@ -110,12 +163,17 @@ export function InstallAndConnectDialog({
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
+  /** Each connector id's words. */
+  readonly wordsOf: (connectorId: string) => ConnectionWords;
   /** The Your connections part's rows. */
   readonly yours: readonly ConnectionView[];
   /** The Shared connections part's rows. */
   readonly shared: readonly ConnectionView[];
-  /** The flow's answer, once the connection is made (and shared, where "Everyone" was chosen). */
-  readonly onConnected: (answer: FlowAnswer) => void;
+  /**
+   * The flow's answer and the connector it was made on, once the connection is made (and
+   * shared, where "Everyone" was chosen).
+   */
+  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
   /** The share's refusal; this dialog shows it itself while it is open. */
   readonly onShareFailed: (failure: ConnectionActFailure) => void;
   /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
@@ -124,14 +182,15 @@ export function InstallAndConnectDialog({
   readonly onInstallFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>({ kind: 'install' });
-  const finishing = useFinishFlow(onConnected, onShareFailed);
-  const onReady = useCallback((connector: ConnectorView) => {
-    setStep({ kind: 'who', connector });
-  }, []);
-
-  const pendingAct: PendingAct | null =
-    step.kind === 'connect' && step.who === 'everyone' ? { kind: 'share' } : null;
+  const onReady = useCallback(
+    (connector: ConnectorView) => {
+      void readAgain(queryClient, agentKindsKey);
+      setStep({ kind: 'who', connector });
+    },
+    [queryClient],
+  );
 
   let body: ReactNode;
   switch (step.kind) {
@@ -157,30 +216,20 @@ export function InstallAndConnectDialog({
         />
       );
       break;
-    case 'connect': {
-      const subject = connectSubjectOf(step.connector, yours);
+    case 'connect':
       body = (
-        <>
-          <SubjectState subject={subject} />
-          <p style={{ margin: 0 }}>
-            {step.who === 'everyone' ? BECOMES_SHARED_LINE : PRIVATE_LINE}
-          </p>
-          {finishing.error !== null ? <WriteFailure error={finishing.error} scope="share" /> : null}
-          <ConnectBody
-            subject={subject}
-            ask={null}
-            pendingAct={pendingAct}
-            finishing={finishing.pending}
-            onConnected={(answer) => {
-              finishing.finish(answer, pendingAct);
-            }}
-            onNotConnected={onNotConnected}
-            onCancel={onClose}
-          />
-        </>
+        <ConnectStep
+          connector={step.connector}
+          who={step.who}
+          words={wordsOf(step.connector.id)}
+          yours={yours}
+          onConnected={onConnected}
+          onShareFailed={onShareFailed}
+          onNotConnected={onNotConnected}
+          onCancel={onClose}
+        />
       );
       break;
-    }
   }
 
   return (

@@ -6,7 +6,7 @@
  * Reconnect, Disconnect and Unshare. Both draw one row per connection: the service
  * (with the way's label where the connector declares several), the account, the state
  * with its text, and the sub-services count. A row whose connector no installed service
- * carries says so, and its menu is Disconnect alone.
+ * carries says so, and its menu is Disconnect alone. A row speaks in its connector's words.
  */
 import type { ConnectionView, ConnectorView } from '@tai42/api-client';
 import {
@@ -26,6 +26,7 @@ import type { ReactNode } from 'react';
 import { useId } from 'react';
 
 import { NO_SERVICE_CARRIES, READ_REFUSED_LINE } from './connection-text';
+import type { ConnectionWords } from './connection-words';
 import { serviceNameOf, wayLabelOf } from './services';
 import { ReadFailure } from './services-panel';
 import { StateBadge } from './state-badge';
@@ -56,11 +57,14 @@ function ConnectionsTable({
   label,
   connections,
   connectors,
+  wordsOf,
   offerOf,
 }: {
   readonly label: string;
   readonly connections: readonly ConnectionView[];
   readonly connectors: ReadonlyMap<string, ConnectorView>;
+  /** Each connector id's words. */
+  readonly wordsOf: (connectorId: string) => ConnectionWords;
   readonly offerOf: (connection: ConnectionView) => RowOffer;
 }): ReactNode {
   return (
@@ -94,7 +98,11 @@ function ConnectionsTable({
               <TD>{connection.account_identity ?? '—'}</TD>
               <TD>
                 <div className="tai-stack tai-stack-1">
-                  <StateBadge connection={connection} showVendorLine={offer.vendorLine} />
+                  <StateBadge
+                    connection={connection}
+                    words={wordsOf(connection.connector_id)}
+                    showVendorLine={offer.vendorLine}
+                  />
                   {offer.uncarried ? (
                     <span className="tai-status tai-status-warn">{NO_SERVICE_CARRIES}</span>
                   ) : null}
@@ -124,6 +132,7 @@ function PartBody({
   state,
   connections,
   connectors,
+  wordsOf,
   offerOf,
   empty,
 }: {
@@ -131,6 +140,8 @@ function PartBody({
   readonly state: ReadState<unknown>;
   readonly connections: readonly ConnectionView[];
   readonly connectors: ReadonlyMap<string, ConnectorView>;
+  /** Each connector id's words. */
+  readonly wordsOf: (connectorId: string) => ConnectionWords;
   readonly offerOf: (connection: ConnectionView) => RowOffer;
   readonly empty: string;
 }): ReactNode {
@@ -149,6 +160,7 @@ function PartBody({
           label={title}
           connections={connections}
           connectors={connectors}
+          wordsOf={wordsOf}
           offerOf={offerOf}
         />
       );
@@ -160,6 +172,7 @@ export function ConnectionsPart({
   state,
   connections,
   connectors,
+  wordsOf,
   offerOf,
   empty,
   line,
@@ -168,6 +181,8 @@ export function ConnectionsPart({
   readonly state: ReadState<unknown>;
   readonly connections: readonly ConnectionView[];
   readonly connectors: ReadonlyMap<string, ConnectorView>;
+  /** Each connector id's words. */
+  readonly wordsOf: (connectorId: string) => ConnectionWords;
   readonly offerOf: (connection: ConnectionView) => RowOffer;
   readonly empty: string;
   /** The line under the part, where it has one. */
@@ -184,6 +199,7 @@ export function ConnectionsPart({
         state={state}
         connections={connections}
         connectors={connectors}
+        wordsOf={wordsOf}
         offerOf={offerOf}
         empty={empty}
       />

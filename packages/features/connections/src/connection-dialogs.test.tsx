@@ -52,15 +52,15 @@ describe.each([
 
   it('says what it removes, and reads its act in flight until the route answers', async () => {
     const answer = deferred<DisconnectResult>();
-    const disconnect = vi.fn(() => answer.promise);
-    const { dialog, end, onClose } = open({ disconnect });
+    const deleteConnection = vi.fn(() => answer.promise);
+    const { dialog, end, onClose } = open({ deleteConnection });
     expect(within(dialog).getByText(line)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: act }));
     await waitFor(() => {
       expect(dialog).toHaveTextContent(pending);
     });
-    expect(disconnect).toHaveBeenCalledExactlyOnceWith('conn-1');
+    expect(deleteConnection).toHaveBeenCalledExactlyOnceWith('conn-1');
     answer.resolve(REVOKED);
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledOnce();
@@ -71,7 +71,7 @@ describe.each([
   it('stays open on a refusal, named by its act', async () => {
     const refusal = new Error('the vendor is down');
     const { dialog, end, onClose } = open({
-      disconnect: vi.fn().mockRejectedValue(refusal),
+      deleteConnection: vi.fn().mockRejectedValue(refusal),
       failedReplyRoll: () => ({
         summary: null,
         recycle: {

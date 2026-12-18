@@ -36,13 +36,13 @@ import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
 
 import type { ActLine } from './act-line';
-import { outcomeLine } from './connect-outcome';
+import type { FlowAnswer } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
+import { connectionNamesOf } from './connection-names';
 import type { SubServicesSaved } from './connection-sub-services';
 import { ConnectionsScreen } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
-import { connectorsById, serviceNameOf } from './services';
 import type { ConnectionAct, ConnectionActEnds, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
 
@@ -65,29 +65,24 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const lineEnded = (): void => {
     line.land(null);
   };
-  const connected = (text: string): void => {
-    line.land({ kind: 'connected', text });
+  const connected = (
+    answer: FlowAnswer,
+    connectorId: string | null,
+    ask: string | null = null,
+  ): void => {
+    line.land({ kind: 'connected', answer, asked: ask !== null, connectorId });
   };
   const notConnected = (notice: OAuthNotice): void => {
     line.land({ kind: 'not-connected', notice });
   };
-  // The act and the connection's service, as the act's own confirm names it; the id where the
-  // reads no longer list that connection.
-  const serviceOf = (id: string): string => {
-    const listed =
-      reads.connections.status === 'ready'
-        ? reads.connections.data.find((connection) => connection.connection_id === id)
-        : undefined;
-    if (listed === undefined) return id;
-    return serviceNameOf(
-      listed,
-      connectorsById(reads.connectors.status === 'ready' ? reads.connectors.data : []),
-    );
-  };
+  const names = connectionNamesOf(reads);
   const failed =
     (act: ConnectionAct) =>
     ({ id, error }: ConnectionActFailure): void => {
-      line.land({ kind: 'write-failed', scope: act, about: `${act} ${serviceOf(id)}`, error });
+      const service = names.serviceOf(id);
+      const about =
+        act === 'disconnect' ? names.wordsOf(id).disconnect.failedOn(service) : `${act} ${service}`;
+      line.land({ kind: 'write-failed', scope: act, about, error });
     };
   const disconnectOn = (at: string | null): ActEnd<DisconnectResult, ConnectionActFailure> => ({
     onDone: (result) => {
@@ -103,7 +98,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     onDone: (result) => {
       line.land(
         result.consent_required && result.authorize_url === null
-          ? { kind: 'consent-required' }
+          ? { kind: 'consent-required', connectionId: id }
           : null,
       );
     },
@@ -111,7 +106,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       line.land({
         kind: 'write-failed',
         scope: 'sub-services',
-        about: `save the sub-services of ${serviceOf(id)}`,
+        about: `save the sub-services of ${names.serviceOf(id)}`,
         error,
       });
     },
@@ -132,7 +127,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const [returnedTo] = useState(() => ({ connector: pageConnector, ask: pageAsk }));
   const resumed = useFinishFlow(
     (answer) => {
-      connected(outcomeLine(answer, returnedTo.ask !== null));
+      connected(answer, returnedTo.connector, returnedTo.ask);
       leaveConnectPage(returnedTo.connector);
     },
     (failure) => {
@@ -176,9 +171,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
         carried,
         leave: leaveConnectPage,
       }}
-      onConnected={(answer, ask) => {
-        connected(outcomeLine(answer, ask !== null));
-      }}
+      onConnected={connected}
       line={line.on}
       onDismissLine={lineEnded}
       ends={listEnds}

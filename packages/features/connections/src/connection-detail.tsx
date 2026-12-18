@@ -22,7 +22,9 @@ import type { ReactNode } from 'react';
 import { type ActLine, ActLineNotice } from './act-line';
 import { ConnectionDetailActs } from './connection-detail-acts';
 import { ConnectionSummaryCard, type SubServiceChoice } from './connection-detail-cards';
+import { connectionNamesOf } from './connection-names';
 import { ConnectionSubServices, type SubServicesEnds } from './connection-sub-services';
+import { connectionWordsOf } from './connection-words';
 import { connectionKey } from './keys';
 import { carriageOf, connectorsById, serviceNameOf, wayLabelOf } from './services';
 import type { ConnectionActFailure } from './use-connection-acts';
@@ -71,6 +73,7 @@ function DetailBody({
   const carried = carriageOf(reads.connectors)(connection.connector_id);
   const connector = carried.status === 'carried' ? carried.connector : null;
   const service = serviceNameOf(connection, connectors);
+  const words = connectionWordsOf(reads.signInKinds)(connection.connector_id);
   const owned = ownsRecord(state, connection.owner);
   const choices = choicesOf(connector);
   const unreachable = connection.unreachable_sub_services.map(
@@ -88,10 +91,15 @@ function DetailBody({
       <ConnectionSummaryCard
         connection={connection}
         service={service}
+        words={words}
         way={wayLabelOf(connection, connectors)}
         owned={owned}
       />
-      <ActLineNotice line={lines.line} onDismiss={lines.onDismiss} />
+      <ActLineNotice
+        line={lines.line}
+        names={connectionNamesOf(reads)}
+        onDismiss={lines.onDismiss}
+      />
       <Unreachable labels={unreachable} />
       {owned && choices.length > 0 ? (
         <ConnectionSubServices connection={connection} choices={choices} ends={lines} />
@@ -101,8 +109,9 @@ function DetailBody({
           connection={connection}
           connector={connector}
           service={service}
+          words={words}
           servicesRead={reads.rereads.services}
-          onLine={lines.connected}
+          onConnected={lines.connected}
           onNotConnected={lines.notConnected}
           disconnected={lines.disconnect}
         />
@@ -149,7 +158,7 @@ export function ConnectionDetail({
   return (
     <FailedRefreshBoundary
       noun="connections"
-      reads={[query, reads.rereads.services, reads.rereads.connections]}
+      reads={[query, reads.rereads.services, reads.rereads.connections, reads.rereads.signInKinds]}
     >
       {view}
     </FailedRefreshBoundary>

@@ -2,14 +2,23 @@
  * How the line a finished act leaves is shown: a sign-in that ended without a connection as
  * its notice, an act the server refused as that write's failure naming what failed, a
  * connector refusal as the connectors' note, and an install the marketplace refused as the
- * marketplace's note.
+ * marketplace's note; a finished connect and a change that needs consent in their
+ * connector's words.
  */
 import { ApiError, type FailedReplyRoll } from '@tai42/api-client';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type ActLine, ActLineNotice } from './act-line';
-import { makeClient, renderWithProviders } from './test-utils';
+import { connectionNamesOf } from './connection-names';
+import { connection, makeClient, renderWithProviders } from './test-utils';
+
+/** One listed connection, of the connector the kind `acme-agent` signs in through. */
+const names = connectionNamesOf({
+  connectors: { status: 'loading' },
+  connections: { status: 'ready', data: [connection()] },
+  signInKinds: { status: 'ready', data: new Map([['acme_files', ['acme-agent']]]) },
+});
 
 const failedOnList: ActLine = {
   kind: 'not-connected',
@@ -35,7 +44,7 @@ const stoppedRoll: FailedReplyRoll = {
 describe('the line of a sign-in that ended without a connection', () => {
   it('shows its notice with a Dismiss that ends it', () => {
     const onDismiss = vi.fn();
-    render(<ActLineNotice line={failedOnList} onDismiss={onDismiss} />);
+    render(<ActLineNotice names={names} line={failedOnList} onDismiss={onDismiss} />);
     const notice = screen.getByRole('alert');
     expect(notice).toHaveTextContent('Sign-in failed');
     expect(notice).toHaveTextContent('denied');
@@ -49,7 +58,7 @@ describe('the line of a share act the server refused', () => {
     "shows the %s's failure named by that write, with no Dismiss",
     (scope) => {
       renderWithProviders(
-        <ActLineNotice line={{ ...writeFailedOnList, scope }} onDismiss={vi.fn()} />,
+        <ActLineNotice names={names} line={{ ...writeFailedOnList, scope }} onDismiss={vi.fn()} />,
         {
           client: makeClient({
             failedReplyRoll: (error: unknown) => (error === REFUSED ? stoppedRoll : null),
@@ -67,6 +76,7 @@ describe('the line of an act refused on a view other than its own', () => {
   it('names the act and its subject before the server text', () => {
     renderWithProviders(
       <ActLineNotice
+        names={names}
         line={{ ...writeFailedOnList, scope: 'disconnect', about: 'disconnect Acme Mail' }}
         onDismiss={vi.fn()}
       />,
@@ -92,7 +102,7 @@ describe('the line of a connections act refused because the deployment lacks wha
     ],
   ])("shows the connectors' note where %s", (_case, error, title) => {
     renderWithProviders(
-      <ActLineNotice line={{ ...writeFailedOnList, error }} onDismiss={vi.fn()} />,
+      <ActLineNotice names={names} line={{ ...writeFailedOnList, error }} onDismiss={vi.fn()} />,
       { client: makeClient({}) },
     );
     expect(screen.getByText(title)).toBeInTheDocument();
@@ -109,6 +119,7 @@ describe('the line of an install the marketplace refused as not configured', () 
     );
     renderWithProviders(
       <ActLineNotice
+        names={names}
         line={{ kind: 'write-failed', scope: 'install', error }}
         onDismiss={vi.fn()}
       />,
@@ -116,5 +127,58 @@ describe('the line of an install the marketplace refused as not configured', () 
     );
     expect(screen.getByText('Marketplace installs is not configured')).toBeInTheDocument();
     expect(screen.queryByText('Connections is not configured')).not.toBeInTheDocument();
+  });
+});
+
+describe('the line of a finished connect', () => {
+  const answer = { connectionId: 'conn-1', askHeld: null, askClosed: null };
+
+  it('is headed and opened by the sign-in words of a sign-in connector', () => {
+    render(
+      <ActLineNotice
+        names={names}
+        line={{ kind: 'connected', answer, asked: true, connectorId: null }}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const notice = screen.getByRole('status');
+    expect(within(notice).getByText('Signed in')).toBeInTheDocument();
+    expect(within(notice).getByText('Signed in. Your session continues.')).toBeInTheDocument();
+  });
+
+  it('is headed and opened by the generic words of any other', () => {
+    render(
+      <ActLineNotice
+        names={names}
+        line={{
+          kind: 'connected',
+          answer: { ...answer, connectionId: 'mail-1' },
+          asked: false,
+          connectorId: 'acme_mail',
+        }}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const notice = screen.getByRole('status');
+    expect(within(notice).getByText('Connected')).toBeInTheDocument();
+    expect(within(notice).getByText('Connected.')).toBeInTheDocument();
+  });
+});
+
+describe('the line of a change that needs consent and got no sign-in link', () => {
+  it.each([
+    ['conn-1', 'Sign in again to grant it.'],
+    ['mail-1', 'Reconnect this connection to grant it.'],
+  ])('names the act that grants it for %s', (connectionId, act) => {
+    render(
+      <ActLineNotice
+        names={names}
+        line={{ kind: 'consent-required', connectionId }}
+        onDismiss={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `This change needs the vendor’s consent, but no sign-in link was returned. ${act}`,
+    );
   });
 });

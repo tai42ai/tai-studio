@@ -1,7 +1,8 @@
 /**
  * Inline connector states rendered as banners.
  *
- * {@link Notice} is a small dismissible banner for an {@link OAuthNotice} outcome.
+ * {@link Notice} is a small dismissible banner for a finished sign-in or connect: the
+ * {@link OAuthNotice} of one that made no connection, or the {@link SuccessNotice} of one that did.
  * {@link ConnectorRefusalNotice} is the muted, named-actionable surface for a 501
  * connector refusal (`OFF is a state, not an error`): the connection store being
  * unconfigured, or a connector's sign-in having no client to sign in with.
@@ -24,40 +25,46 @@ interface NoticePalette {
   readonly border: string;
   readonly fg: string;
   readonly role: 'status' | 'alert';
-  readonly title: string;
 }
 
-const PALETTE: Record<OAuthNotice['kind'], NoticePalette> = {
+/** A finished connect, under its connector's own headline. */
+interface SuccessNotice {
+  readonly kind: 'success';
+  readonly title: string;
+  readonly message: string;
+}
+
+const PALETTE: Record<(OAuthNotice | SuccessNotice)['kind'], NoticePalette> = {
   success: {
     border: 'var(--tai-color-ok-text)',
     fg: 'var(--tai-color-ok-text)',
     role: 'status',
-    title: 'Connected',
   },
   failed: {
     border: 'var(--tai-color-err-text)',
     fg: 'var(--tai-color-err-text)',
     role: 'alert',
-    title: 'Sign-in failed',
   },
   cancelled: {
     border: 'var(--tai-color-border)',
     fg: 'var(--tai-color-text-muted)',
     role: 'status',
-    title: 'Sign-in cancelled',
   },
   error: {
     border: 'var(--tai-color-err-text)',
     fg: 'var(--tai-color-err-text)',
     role: 'alert',
-    title: 'Something went wrong',
   },
+};
+
+const FAILURE_TITLE: Record<OAuthNotice['kind'], string> = {
+  failed: 'Sign-in failed',
+  cancelled: 'Sign-in cancelled',
+  error: 'Something went wrong',
 };
 
 type NoticeProps = {
   readonly onDismiss: () => void;
-  /** The headline; defaults to the one of the notice's kind. */
-  readonly title?: string;
 } & (
   | {
       readonly notice: OAuthNotice;
@@ -66,13 +73,14 @@ type NoticeProps = {
     }
   | {
       /** A success has no failed completion, so it has no report to name. */
-      readonly notice: Extract<OAuthNotice, { kind: 'success' }>;
+      readonly notice: SuccessNotice;
       readonly scope?: undefined;
     }
 );
 
-export function Notice({ notice, onDismiss, title, scope }: NoticeProps): ReactNode {
+export function Notice({ notice, onDismiss, scope }: NoticeProps): ReactNode {
   const palette = PALETTE[notice.kind];
+  const title = notice.kind === 'success' ? notice.title : FAILURE_TITLE[notice.kind];
   const style: CSSProperties = {
     display: 'flex',
     alignItems: 'flex-start',
@@ -88,7 +96,7 @@ export function Notice({ notice, onDismiss, title, scope }: NoticeProps): ReactN
   return (
     <div role={palette.role} data-kind={notice.kind} style={style}>
       <div>
-        <strong style={{ color: palette.fg }}>{title ?? palette.title}</strong>
+        <strong style={{ color: palette.fg }}>{title}</strong>
         <p style={{ margin: 'var(--tai-space-1) 0 0', whiteSpace: 'pre-wrap' }}>{notice.message}</p>
         {scope !== undefined && notice.kind === 'error' && notice.cause !== undefined ? (
           <FailedReplyOutcome error={notice.cause} scope={scope} />
