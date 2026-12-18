@@ -77,6 +77,8 @@ routers_modules:
   - tai42_skeleton.routers.agents # /api/agents*           (Agents screen)
   - tai42_skeleton.routers.sessions # /api/sessions*         (Sessions screens)
   - tai42_skeleton.routers.limits # /api/me/limits + /api/limits/* (an open's limits, Members limits)
+  - tai42_skeleton.routers.media # /api/media            (a file sent with a session's input)
+  - tai42_skeleton.routers.sandbox # /api/sandbox          (a session's network row)
   - tai42_skeleton.routers.observability # /api/observability/*   (Dashboard screen)
   - tai42_skeleton.routers.runs # /api/runs*             (Tracing tab's runs table + export)
   - tai42_skeleton.routers.marketplace # /api/marketplace/*     (Marketplace screen + install dialog)
@@ -136,14 +138,22 @@ tools:
   - title: ask-user
     module: tai42_skeleton.tools.builtin.interactions
 
-# --- Agents -----------------------------------------------------------------
+# --- Agents and sandbox -----------------------------------------------------
 # Registers the agents plugin's `tools_agent` tool. Registration needs no LLM
 # credentials (only running the agent would; the capture never does).
+#
+# The monorepo's scripted agent kind, `e2e-fake-kind`, runs no model, so a session of it
+# opens with no vendor account. Its sandbox is the process-based provider beside it.
+# boot.sh installs the package holding both and sets the provider's root, ledger and
+# isolation floor.
 agents:
   - title: demo-agents
     module: tai42_agents.tools_agent
     include:
       - tools_agent
+  - title: scripted-agent-kind
+    module: tai42_e2e_kinds.fake_kind
+sandbox_module: tai42_e2e_fixtures.sandbox_provider
 
 # --- Task backend -----------------------------------------------------------
 # The RQ execution backend, so the Schedules screen's list/create doors are available

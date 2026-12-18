@@ -65,8 +65,9 @@ provisions pnpm via corepack, Homebrew, or a global npm install.
 `uv`, and one checkout beside this repo: the `tai42` monorepo. It runs the
 skeleton (`core/skeleton`) from the monorepo's uv workspace venv (`tai42/.venv`),
 which `uv sync --package tai42-skeleton` builds with every first-party dependency
-resolved from the workspace; boot.sh installs the reference plugin and
-`plugins/webhook-verifier-github` into that venv. CI runs it for you on every
+resolved from the workspace; boot.sh installs the reference plugin, the docs-demo
+monitoring backend and the monorepo's `plugins/webhook-verifier-github`,
+`plugins/backend-rq` and `e2e` packages into that venv. CI runs it for you on every
 pull request from this repo. To pair a change here with one in the tai42
 monorepo, add a `tai42-ref: <branch-or-sha>` line to the pull request body and
 the cross-repo e2e gate runs the monorepo's harness at that ref instead of

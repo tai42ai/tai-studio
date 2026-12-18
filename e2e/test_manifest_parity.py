@@ -19,11 +19,12 @@ YAML text. A malformed manifest raises its pydantic error loudly at construction
 Blocks that legitimately differ between the boots — ``lifecycle_modules``
 (boot-specific verifier vs accounts identity wiring), ``user_tools`` and
 ``studio_plugins`` (per-boot display curation), and every docs-demo-only screen
-surface (``agents``, ``storage_module``, extra routers) —
+surface (``storage_module``, extra routers) —
 are outside the rule set: they name no cross-boot capability a validated screen
 inherits, so a superset assertion over them would falsely fail. Runtime-seeded
 data, ports and paths are never manifest-declared and so are absent by
-construction.
+construction. The ``agents`` rows and ``sandbox_module`` stand in both boots and are
+not compared.
 """
 
 from __future__ import annotations

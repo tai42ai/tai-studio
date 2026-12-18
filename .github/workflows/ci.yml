@@ -433,11 +433,12 @@ jobs:
   # first-party dependency from the workspace itself. One sibling is cloned — the
   # public ``tai42`` monorepo; the boot recipe pip-installs the reference plugin,
   # the seeded docs-demo monitoring backend (``e2e/docs-demo/monitoring-plugin``),
-  # ``tai42/plugins/webhook-verifier-github`` (the "github" verifier) and
-  # ``tai42/plugins/backend-rq`` into that venv. The monorepo is public, so the cross-repo checkout reads it with the
-  # default GITHUB_TOKEN. This job is heavy (Docker + a full backend), so it is
-  # gated to pushes and same-repo pull requests, Dependabot's included; a fork PR
-  # falls back to the ``check`` job only.
+  # ``tai42/plugins/webhook-verifier-github`` (the "github" verifier),
+  # ``tai42/plugins/backend-rq`` and ``tai42/e2e`` (the scripted agent kind and its
+  # sandbox provider) into that venv. The monorepo is public, so the cross-repo
+  # checkout reads it with the default GITHUB_TOKEN. This job is heavy (Docker + a full
+  # backend), so it is gated to pushes and same-repo pull requests, Dependabot's
+  # included; a fork PR falls back to the ``check`` job only.
   e2e:
     needs: [reuse, changes]
     if: needs.reuse.outputs.should_skip != 'true' && needs.changes.outputs.version_only != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -489,8 +490,9 @@ jobs:
       # Build the workspace venv (tai42/.venv) the boot recipe runs the backend
       # from. The monorepo's uv.lock resolves tai42-skeleton and every first-party
       # dependency from the workspace itself. The reference plugin, the docs-demo
-      # monitoring backend, tai42/plugins/webhook-verifier-github and
-      # tai42/plugins/backend-rq are pip-installed into this venv by the boot recipe.
+      # monitoring backend, tai42/plugins/webhook-verifier-github,
+      # tai42/plugins/backend-rq and tai42/e2e are pip-installed into this venv by the
+      # boot recipe.
       - name: Sync skeleton env
         if: env.TAI_E2E_TARGET == ''
         working-directory: tai42
