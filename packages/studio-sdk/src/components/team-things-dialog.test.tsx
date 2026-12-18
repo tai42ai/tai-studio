@@ -183,7 +183,9 @@ describe('TeamThingsDialog', () => {
     });
     await userEvent.setup().click(within(confirm).getByRole('button', { name: 'Transfer' }));
     await waitFor(() => {
-      expect(client.transferTeamThing).toHaveBeenCalledWith('schedules', 'nightly', 'p-admin');
+      expect(client.transferTeamThing).toHaveBeenCalledWith('schedules', 'nightly', {
+        to: 'p-admin',
+      });
     });
   });
 

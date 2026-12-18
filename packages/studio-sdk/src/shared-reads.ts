@@ -118,7 +118,11 @@ export function teamThingsQuery(api: ApiClient, owners: readonly string[]) {
     }: {
       readonly pageParam: TeamThingCursor | null;
       readonly signal: AbortSignal;
-    }): Promise<TeamThingPage> => api.listTeamThings(owners, pageParam, signal),
+    }): Promise<TeamThingPage> =>
+      api.listTeamThings(
+        { owner: owners, after_kind: pageParam?.kind, after_name: pageParam?.name },
+        signal,
+      ),
     initialPageParam: null as TeamThingCursor | null,
     getNextPageParam: (page: TeamThingPage): TeamThingCursor | undefined => page.next ?? undefined,
     gcTime: 0,

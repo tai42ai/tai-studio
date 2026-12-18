@@ -46,8 +46,8 @@ const LIMITS: PersonLimits = {
 
 function renderActions(overrides: Partial<ApiClient> = {}) {
   const client = {
-    getPersonLimits: vi.fn().mockResolvedValue(LIMITS),
-    setPersonLimits: vi.fn().mockResolvedValue(LIMITS),
+    getLimits: vi.fn().mockResolvedValue(LIMITS),
+    setLimits: vi.fn().mockResolvedValue(LIMITS),
     listTeamThings: vi.fn().mockResolvedValue({ items: [], next: null }),
     listMembers: vi.fn().mockResolvedValue({ members: [MEMBER], invites: [] }),
     ...overrides,
@@ -73,7 +73,10 @@ describe('PersonAdminActions', () => {
     expect(
       await within(dialog).findByText('alice@example.com has no private or disabled things.'),
     ).toBeInTheDocument();
-    expect(client.listTeamThings).toHaveBeenCalledWith(['p-1', 'p-2'], null, expect.anything());
+    expect(client.listTeamThings).toHaveBeenCalledWith(
+      { owner: ['p-1', 'p-2'] },
+      expect.anything(),
+    );
     await user.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();

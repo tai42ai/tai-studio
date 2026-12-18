@@ -34,8 +34,8 @@ const LIMITS: PersonLimits = {
 
 function renderDialog(overrides: Partial<ApiClient> = {}) {
   const client = {
-    getPersonLimits: vi.fn().mockResolvedValue(LIMITS),
-    setPersonLimits: vi.fn().mockResolvedValue(LIMITS),
+    getLimits: vi.fn().mockResolvedValue(LIMITS),
+    setLimits: vi.fn().mockResolvedValue(LIMITS),
     ...overrides,
   } as unknown as ApiClient;
   const onSaved = vi.fn();
@@ -52,10 +52,7 @@ function renderDialog(overrides: Partial<ApiClient> = {}) {
 describe('LimitsDialog', () => {
   it("keeps the form and its edits over a failed re-read, said on the dialog's line", async () => {
     renderDialog({
-      getPersonLimits: vi
-        .fn()
-        .mockResolvedValueOnce(LIMITS)
-        .mockRejectedValue(new Error('limits down')),
+      getLimits: vi.fn().mockResolvedValueOnce(LIMITS).mockRejectedValue(new Error('limits down')),
     });
     const dialog = await screen.findByRole('dialog', { name: 'Limits for alice@example.com' });
     const user = userEvent.setup();
@@ -98,7 +95,7 @@ describe('LimitsDialog', () => {
     await waitFor(() => {
       expect(onSaved).toHaveBeenCalledTimes(1);
     });
-    expect(client.setPersonLimits).toHaveBeenCalledWith('m-1', {
+    expect(client.setLimits).toHaveBeenCalledWith('m-1', {
       max_agents: null,
       idle_shutdown_seconds: 900,
     });
@@ -107,7 +104,7 @@ describe('LimitsDialog', () => {
   it('shows a refused save under the two rows its text names', async () => {
     const refusal = 'idle_shutdown_seconds cannot exceed max_lifetime_seconds';
     const { onSaved } = renderDialog({
-      setPersonLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 400)),
+      setLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 400)),
     });
     const user = userEvent.setup();
     const dialog = await screen.findByRole('dialog');
@@ -127,7 +124,7 @@ describe('LimitsDialog', () => {
 
   it('drafts a stored limit of no whole minutes or hours into inputs whose step takes it', async () => {
     renderDialog({
-      getPersonLimits: vi.fn().mockResolvedValue({
+      getLimits: vi.fn().mockResolvedValue({
         ...LIMITS,
         override: { ...LIMITS.override, idle_shutdown_seconds: 90, max_lifetime_seconds: 5400 },
       }),
@@ -144,7 +141,7 @@ describe('LimitsDialog', () => {
 
   it('shows a refusal that names no row once, under the rows', async () => {
     const refusal = 'person m-1 is not known';
-    renderDialog({ setPersonLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 404)) });
+    renderDialog({ setLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 404)) });
     const user = userEvent.setup();
     const dialog = await screen.findByRole('dialog');
     await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '1');
@@ -158,15 +155,15 @@ describe('LimitsDialog', () => {
   });
 
   it('shows the read failure with a retry, and Retry reads the limits again', async () => {
-    const getPersonLimits = vi
+    const getLimits = vi
       .fn()
       .mockRejectedValueOnce(new Error('store down'))
       .mockResolvedValue(LIMITS);
-    renderDialog({ getPersonLimits });
+    renderDialog({ getLimits });
     expect(await screen.findByText(/store down/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('spinbutton', { name: 'Agents' })).toHaveValue(30);
-    expect(getPersonLimits).toHaveBeenCalledTimes(2);
+    expect(getLimits).toHaveBeenCalledTimes(2);
   });
 
   it('saves typed days and hours of the longest session and a picked network reach', async () => {
@@ -182,7 +179,7 @@ describe('LimitsDialog', () => {
     await user.click(await screen.findByRole('option', { name: 'Platform tools only' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(client.setPersonLimits).toHaveBeenCalledWith('m-1', {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', {
         max_lifetime_seconds: 2 * 86400 + 3 * 3600,
         network_reach: 'tools-only',
       });
@@ -191,7 +188,7 @@ describe('LimitsDialog', () => {
 
   it('clears a stored longest session and network reach with their Use default', async () => {
     const { client } = renderDialog({
-      getPersonLimits: vi.fn().mockResolvedValue({
+      getLimits: vi.fn().mockResolvedValue({
         ...LIMITS,
         override: { ...LIMITS.override, max_lifetime_seconds: 7200, network_reach: 'tools-only' },
       }),
@@ -207,7 +204,7 @@ describe('LimitsDialog', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(client.setPersonLimits).toHaveBeenCalledWith('m-1', {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', {
         max_lifetime_seconds: null,
         network_reach: null,
       });
@@ -219,6 +216,6 @@ describe('LimitsDialog', () => {
     await screen.findByRole('spinbutton', { name: 'Agents' });
     await userEvent.setup().keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(client.setPersonLimits).not.toHaveBeenCalled();
+    expect(client.setLimits).not.toHaveBeenCalled();
   });
 });

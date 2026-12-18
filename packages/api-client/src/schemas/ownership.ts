@@ -1,4 +1,4 @@
-/** The administrator's view of team things (`/api/ownership/team-things`) and its three acts' answers. */
+/** The administrator's view of team things (`/api/ownership/team-things`) and its three acts' wire types. */
 import type { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
@@ -18,3 +18,7 @@ export type TeamThingPage = z.infer<typeof teamThingPage>;
 /** A transfer's answer: the view's fields and the two the transfer wrote. */
 export const transferredThing = openapi.transferredThingView;
 export type TransferredThing = z.infer<typeof transferredThing>;
+
+/** The transfer's body: the receiving person's principal, the caller's own where `to` is absent or `null`. */
+export const teamThingTransfer = openapi.transferBody;
+export type TeamThingTransfer = z.input<typeof teamThingTransfer>;

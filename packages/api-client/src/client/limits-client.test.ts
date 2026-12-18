@@ -59,16 +59,16 @@ const PERSON = {
 };
 
 describe('person limits client transport', () => {
-  it('getPersonLimits GETs the person path, reads an absent override member as null and the deployment defaults', async () => {
+  it('getLimits GETs the person path, reads an absent override member as null and the deployment defaults', async () => {
     const { client, fetchImpl } = clientAnswering({ data: PERSON });
-    const out = await client.getPersonLimits('p/1');
+    const out = await client.getLimits('p/1');
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/limits/p%2F1');
     expect(out.override.max_agents).toBe(30);
     expect(out.override.max_open_sessions).toBeNull();
     expect(out.defaults.max_agents).toBe(20);
   });
 
-  it('setPersonLimits PUTs the whole override, its nulls clearing a member', async () => {
+  it('setLimits PUTs the whole override, its nulls clearing a member', async () => {
     const { client, fetchImpl } = clientAnswering({ data: PERSON });
     const override = {
       max_open_sessions: null,
@@ -77,7 +77,7 @@ describe('person limits client transport', () => {
       idle_shutdown_seconds: null,
       network_reach: 'tools-only' as const,
     };
-    await client.setPersonLimits('m-1', override);
+    await client.setLimits('m-1', override);
     const init = fetchImpl.mock.calls[0]?.[1];
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/limits/m-1');
     expect(init?.method).toBe('PUT');

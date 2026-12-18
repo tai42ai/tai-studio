@@ -212,7 +212,7 @@ function LimitsForm({
   const api = useApi();
   const [draft, setDraft] = useState<LimitsDraft>(() => draftOf(limits.override));
   const save = useMutation({
-    mutationFn: () => api.setPersonLimits(person, changedMembers(limits.override, draft)),
+    mutationFn: () => api.setLimits(person, changedMembers(limits.override, draft)),
     onSuccess: onSaved,
   });
   const refusal = save.error === null ? null : errorMessage(save.error);
@@ -258,7 +258,7 @@ export function LimitsDialog({ person, name, onSaved, onClose }: LimitsDialogPro
   const api = useApi();
   const limits = useQuery({
     queryKey: personLimitsKey(person),
-    queryFn: ({ signal }) => api.getPersonLimits(person, signal),
+    queryFn: ({ signal }) => api.getLimits(person, signal),
     gcTime: 0,
   });
   let body: ReactNode;

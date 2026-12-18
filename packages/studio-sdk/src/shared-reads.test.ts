@@ -17,6 +17,7 @@ import {
   sessionPickerQuery,
   storedFileIds,
   storedFilesQuery,
+  teamThingsQuery,
 } from './shared-reads';
 
 const signal = new AbortController().signal;
@@ -122,5 +123,25 @@ describe('readAgainAfterPrincipalCreated', () => {
     const client = queryClient();
     await readAgainAfterPrincipalCreated(client, { kind: 'human' });
     expect(client.readAgainKeys).toEqual([principalsKey, membersKey]);
+  });
+});
+
+describe('teamThingsQuery', () => {
+  it("reads the first page without a cursor and the next from the page's `next`", async () => {
+    const next = { kind: 'presets', name: 'digest' };
+    const listTeamThings = vi.fn().mockResolvedValue({ items: [], next });
+    const query = teamThingsQuery({ listTeamThings } as unknown as ApiClient, ['p-1', 'p-2']);
+
+    const first = await query.queryFn({ pageParam: query.initialPageParam, signal });
+    expect(listTeamThings).toHaveBeenLastCalledWith({ owner: ['p-1', 'p-2'] }, signal);
+
+    const cursor = query.getNextPageParam(first);
+    expect(cursor).toEqual(next);
+    await query.queryFn({ pageParam: cursor ?? null, signal });
+    expect(listTeamThings).toHaveBeenLastCalledWith(
+      { owner: ['p-1', 'p-2'], after_kind: 'presets', after_name: 'digest' },
+      signal,
+    );
+    expect(query.getNextPageParam({ items: [], next: null })).toBeUndefined();
   });
 });

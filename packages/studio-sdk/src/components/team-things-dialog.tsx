@@ -132,7 +132,7 @@ export function TeamThingsDialog({
   const runAct = async ({ act: which, row }: ActiveAct, to: string): Promise<void> => {
     setIsPending(true);
     try {
-      if (which === 'transfer') await api.transferTeamThing(row.kind, row.name, to);
+      if (which === 'transfer') await api.transferTeamThing(row.kind, row.name, { to });
       else if (which === 'disable') await api.disableTeamThing(row.kind, row.name);
       else await api.enableTeamThing(row.kind, row.name);
     } catch (error) {

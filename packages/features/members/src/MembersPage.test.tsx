@@ -693,11 +693,11 @@ describe('MembersPage person actions', () => {
         network_reach: 'open',
       },
     };
-    const setPersonLimits = vi.fn().mockResolvedValue(limits);
+    const setLimits = vi.fn().mockResolvedValue(limits);
     const client = stubClient({
       listMembers: vi.fn().mockResolvedValue({ members: [member], invites: [] }),
-      getPersonLimits: vi.fn().mockResolvedValue(limits),
-      setPersonLimits,
+      getLimits: vi.fn().mockResolvedValue(limits),
+      setLimits,
     });
     renderPage(client);
     const user = userEvent.setup();
@@ -708,7 +708,7 @@ describe('MembersPage person actions', () => {
     await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '25');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(group).findByRole('status')).toHaveTextContent('Limits saved');
-    expect(setPersonLimits).toHaveBeenCalledWith('m-1', { max_agents: 25 });
+    expect(setLimits).toHaveBeenCalledWith('m-1', { max_agents: 25 });
   });
 
   it('shows a person the platform holds by its display name, its id on hover, "Platform" as its source and its own acts', async () => {

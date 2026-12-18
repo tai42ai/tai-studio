@@ -148,7 +148,7 @@ describe('ServicePrincipalsTab', () => {
     if (row === null) throw new Error('no Robot row');
     await user.click(within(row).getByRole('button', { name: 'Team things…' }));
     expect(await screen.findByRole('dialog', { name: 'Team things of Robot' })).toBeInTheDocument();
-    expect(listTeamThings).toHaveBeenCalledWith(['p-robot'], null, expect.anything());
+    expect(listTeamThings).toHaveBeenCalledWith({ owner: ['p-robot'] }, expect.anything());
     await user.click(await screen.findByRole('button', { name: 'Actions for nightly' }));
     await user.click(screen.getByRole('menuitem', { name: 'Transfer…' }));
     expect(
