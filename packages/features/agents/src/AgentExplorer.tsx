@@ -18,6 +18,7 @@
  * template at all the explorer draws its empty state above the folders, which keep their
  * actions.
  */
+import { apiRoutes } from '@tai42/api-client';
 import {
   Button,
   Card,
@@ -29,11 +30,12 @@ import {
   type RouteSearch,
   Skeleton,
   useAppNavigate,
+  useCanWrite,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useMemo, useState } from 'react';
 
 import type { AgentEntry } from './agent-entries';
-import { AGENT_COLUMNS, AgentEntryCard, AgentEntryCells } from './AgentEntryView';
+import { agentColumns, AgentEntryCard, AgentEntryCells } from './AgentEntryView';
 import { AgentsFilterSelects } from './AgentsFilterSelects';
 import type { AgentCatalog } from './useAgentCatalog';
 import { useAgentsFilter } from './useAgentsFilter';
@@ -95,6 +97,7 @@ export function NewAgentButton(): ReactNode {
 /** The explorer over a loaded list, with its URL-backed filter. */
 function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode {
   const navigate = useAppNavigate();
+  const canOpenSession = useCanWrite(apiRoutes.post_api_sessions.path);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const {
     metaQuery,
@@ -148,9 +151,9 @@ function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode
           rootLabel="All agents"
           viewSurface={AGENTS_VIEW_SURFACE}
           label="Agents"
-          columns={AGENT_COLUMNS}
-          renderRow={(entry) => <AgentEntryCells entry={entry} />}
-          renderCard={(entry) => <AgentEntryCard entry={entry} />}
+          columns={agentColumns(canOpenSession)}
+          renderRow={(entry) => <AgentEntryCells entry={entry} canOpenSession={canOpenSession} />}
+          renderCard={(entry) => <AgentEntryCard entry={entry} canOpenSession={canOpenSession} />}
           onOpenItem={(entry) => {
             navigate('agents', { agent: entry.name });
           }}
