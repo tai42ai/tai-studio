@@ -129,6 +129,8 @@ export function schedule(overrides: Partial<ScheduleListRow> = {}): ScheduleList
     next_run_at_ts: null,
     next_run_at_iso: null,
     error: null,
+    runs_as: null,
+    runs_as_fingerprint: null,
     ...overrides,
   };
 }

@@ -722,7 +722,15 @@ describe('the editor of an existing agent', () => {
           Promise.resolve(
             template({
               name,
-              kind_folders: [{ name: 'guide', source: 'docs/guide', files: ['docs/guide/a.md'] }],
+              kind_folders: [
+                {
+                  name: 'guide',
+                  item: null,
+                  source: 'docs/guide',
+                  version: null,
+                  files: ['docs/guide/a.md'],
+                },
+              ],
               kind_settings: stored,
             }),
           ),
