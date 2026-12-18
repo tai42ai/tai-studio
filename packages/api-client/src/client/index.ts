@@ -80,6 +80,7 @@ export type {
   StatePageQuery,
   StateSubjectRef,
   StateTemplateBody,
+  StateTemplateInstallBody,
 } from './states-client';
 export type { StorageUploadBody } from './storage-client';
 export type { ToolMetaPatch } from './tool-meta-client';

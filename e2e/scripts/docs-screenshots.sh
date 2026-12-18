@@ -865,7 +865,7 @@ esac
 #    best-effort detach so a rerun does not hit the already-attached conflict.
 template_body="$(python3 -c '
 import json
-print(json.dumps({
+print(json.dumps({"document": {
     "kind": "state-template",
     "name": "preferences",
     "description": "Per-subject display preferences.",
@@ -875,7 +875,7 @@ print(json.dumps({
     },
     "parameters": {},
     "regimes": [],
-}))')"
+}}))')"
 template_resp="$(api -H "content-type: application/json" -X PUT "${BASE_URL}/api/state-templates/${STATE_TEMPLATE}?replace=true" -d "${template_body}")"
 case "${template_resp}" in
   *'"data"'*) : ;;
@@ -893,7 +893,7 @@ esac
 #     screen: a write policy, a parameter with a default, and trace writes on.
 typed_template_body="$(python3 -c '
 import json
-print(json.dumps({
+print(json.dumps({"document": {
     "kind": "state-template",
     "name": "display",
     "description": "Per-subject display density, one policy per field.",
@@ -909,7 +909,7 @@ print(json.dumps({
     },
     "regimes": [{"path": ["density"], "regime": "single"}],
     "trace": {"enabled": True},
-}))')"
+}}))')"
 typed_resp="$(api -H "content-type: application/json" -X PUT "${BASE_URL}/api/state-templates/display?replace=true" -d "${typed_template_body}")"
 case "${typed_resp}" in
   *'"data"'*) : ;;

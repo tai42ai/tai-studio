@@ -91,12 +91,14 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
       data: {
-        kind: 'state-template',
-        name: TEMPLATE,
-        description: 'Per-subject display preferences.',
-        schema: { type: 'object', properties: { locale: { type: 'string', title: 'Locale' } } },
-        parameters: {},
-        regimes: [],
+        document: {
+          kind: 'state-template',
+          name: TEMPLATE,
+          description: 'Per-subject display preferences.',
+          schema: { type: 'object', properties: { locale: { type: 'string', title: 'Locale' } } },
+          parameters: {},
+          regimes: [],
+        },
       },
     }),
     'upload template document',
@@ -351,16 +353,19 @@ const FRAMES: readonly Frame[] = [
     path: `/states?template=${STORED_TEMPLATE}`,
     setup: async (page) => {
       await stubGet(page, `/api/state-templates/${STORED_TEMPLATE}`, {
-        kind: 'state-template',
-        name: STORED_TEMPLATE,
-        description: 'Per-subject display preferences, schema authored as a stored template.',
-        parameters: {},
-        schema: { id: 'prefs-schema', kwargs: { locale: 'en' } },
-        regimes: [],
-        declarations: null,
-        trace: {},
-        template_jq: null,
-        reconcile: null,
+        document: {
+          kind: 'state-template',
+          name: STORED_TEMPLATE,
+          description: 'Per-subject display preferences, schema authored as a stored template.',
+          parameters: {},
+          schema: { id: 'prefs-schema', kwargs: { locale: 'en' } },
+          regimes: [],
+          declarations: null,
+          trace: {},
+          template_jq: null,
+          reconcile: null,
+        },
+        jq: null,
       });
     },
     ready: (page) => page.getByText('The schema is rendered from this stored template.'),

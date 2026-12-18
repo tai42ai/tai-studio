@@ -61,10 +61,10 @@ const TEMPLATE_DOC = {
 /** The record-page URL for the authored subject (`<kind>:<key>` + `<target_kind>:<name>`). */
 const RECORD_PATH = `/states?state=${STATE}&subject=thread:${SUBJECT_KEY}&target=${TARGET_KIND}:${TARGET_NAME}`;
 
-/** The catalog's file input (the `Upload template` label wraps it). Scoped past the master
- * list's own hidden upload input, which is also on the page in split mode. */
+/** The catalog's hidden file input behind its `Upload template` button, told apart from the
+ * master list's own hidden upload input, which is also on the page in split mode. */
 function catalogUploadInput(page: Page) {
-  return page.locator('label:has-text("Upload template") input[type="file"]');
+  return page.getByTestId('template-upload-input');
 }
 
 /** A template document as a Playwright upload payload. */
