@@ -1,15 +1,14 @@
 /**
- * `RecordShareDialog` — the share dialog of an owned record, run over its kind's share
- * and unshare acts and the deployment's principals; the host names the record and what
- * to reload when a write lands. The dialog keeps each write's in-flight state and
+ * `RecordShareDialog` — the share dialog of an owned record, run over the share and
+ * unshare acts its host hands it and the deployment's principals; the host names the record
+ * and what to reload when a write lands. The dialog keeps each write's in-flight state and
  * refusal, closes once a landed write's reload ends, and keeps a refused write's text in
  * the dialog while it is open; the host's `onFailed` is told every refusal, for its own seat
  * once the dialog is gone. Mount it only while open.
  */
-import type { ShareableKind } from '@tai42/api-client';
+import type { ShareAudience } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
-import { useApi } from '../hooks/useApi';
 import { usePrincipalsRead } from '../hooks/usePrincipalsRead';
 import type { SharedWith } from './ownership-badges';
 import { ShareDialog, type ShareWriteState } from './share-dialog';
@@ -36,11 +35,14 @@ export function shareRefusalLine(
 }
 
 export interface RecordShareDialogProps {
-  readonly kind: ShareableKind;
   readonly name: string;
   readonly sharedWith: SharedWith;
   /** The kind's own first sentence of the copy, where it has one. */
   readonly lead?: string;
+  /** The record's share act, sharing it with `audience`. */
+  readonly share: (audience: ShareAudience) => Promise<unknown>;
+  /** The record's unshare act. */
+  readonly unshare: () => Promise<unknown>;
   /** The reads a landed write changes, reloaded before the dialog closes. */
   readonly onLanded: () => Promise<unknown>;
   readonly onFailed: (refusal: ShareRefusal) => void;
@@ -51,33 +53,36 @@ const IDLE: ShareWriteState = { isPending: false, failure: null };
 const PENDING: ShareWriteState = { isPending: true, failure: null };
 
 export function RecordShareDialog({
-  kind,
   name,
   sharedWith,
   lead,
+  share,
+  unshare,
   onLanded,
   onFailed,
   onClose,
 }: RecordShareDialogProps): ReactNode {
-  const api = useApi();
   const principals = usePrincipalsRead();
   const [shareWrite, setShareWrite] = useState<ShareWriteState>(IDLE);
   const [unshareWrite, setUnshareWrite] = useState<ShareWriteState>(IDLE);
 
-  const run = (
+  const run = async (
     which: 'share' | 'unshare',
     write: () => Promise<unknown>,
     setOwn: (state: ShareWriteState) => void,
     setOther: (state: ShareWriteState) => void,
-  ): void => {
+  ): Promise<void> => {
     setOther(IDLE);
     setOwn(PENDING);
-    write()
-      .then(onLanded)
-      .then(onClose, (failure: unknown) => {
-        setOwn({ isPending: false, failure });
-        onFailed({ write: which, error: failure });
-      });
+    try {
+      await write();
+      await onLanded();
+    } catch (failure) {
+      setOwn({ isPending: false, failure });
+      onFailed({ write: which, error: failure });
+      return;
+    }
+    onClose();
   };
 
   return (
@@ -89,10 +94,10 @@ export function RecordShareDialog({
       shareWrite={shareWrite}
       unshareWrite={unshareWrite}
       onShare={(audience) => {
-        run('share', () => api.shareRecord(kind, name, audience), setShareWrite, setUnshareWrite);
+        void run('share', () => share(audience), setShareWrite, setUnshareWrite);
       }}
       onUnshare={() => {
-        run('unshare', () => api.unshareRecord(kind, name), setUnshareWrite, setShareWrite);
+        void run('unshare', unshare, setUnshareWrite, setShareWrite);
       }}
       onClose={onClose}
     />

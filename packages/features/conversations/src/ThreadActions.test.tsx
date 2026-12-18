@@ -100,7 +100,7 @@ describe('ThreadActions — ordinary thread', () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete thread' }));
     await waitFor(() => {
-      expect(deleteConversationThread).toHaveBeenCalledWith(ROUTE, THREAD, false);
+      expect(deleteConversationThread).toHaveBeenCalledWith(ROUTE, THREAD, { force: false });
     });
     // The thread it named is gone: the pane leaves for the route's list.
     await waitFor(() => {
@@ -154,7 +154,7 @@ describe('ThreadActions — ordinary thread', () => {
     await user.click(screen.getByRole('button', { name: 'Close with force' }));
 
     await waitFor(() => {
-      expect(deleteConversationThread).toHaveBeenLastCalledWith(ROUTE, THREAD, true);
+      expect(deleteConversationThread).toHaveBeenLastCalledWith(ROUTE, THREAD, { force: true });
     });
     await waitFor(() => {
       expect(navigate).toHaveBeenCalledWith('conversations', { route: ROUTE });

@@ -257,7 +257,7 @@ export function BulkThreadReset({
       const failed: ResetFailure[] = [];
       for (const threadId of ids) {
         try {
-          await api.deleteConversationThread(route, threadId, false);
+          await api.deleteConversationThread(route, threadId);
           succeeded.push(threadId);
         } catch (error) {
           failed.push({ threadId, error });
@@ -280,7 +280,7 @@ export function BulkThreadReset({
     void (async () => {
       setRunning(true);
       try {
-        await api.deleteConversationThread(route, threadId, false);
+        await api.deleteConversationThread(route, threadId);
         recovered(threadId);
       } catch (error) {
         ends.failedAgain(route, threadId, 'reset', error);

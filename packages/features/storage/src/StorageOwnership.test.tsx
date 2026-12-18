@@ -138,13 +138,13 @@ describe('Storage — ownership', () => {
 
   it('shares a stored file with everyone, then reloads the files', async () => {
     const user = userEvent.setup();
-    const shareRecord = vi.fn().mockResolvedValue({});
+    const shareFile = vi.fn().mockResolvedValue({});
     const listStorageResources = vi.fn().mockResolvedValue({ resources: [storedFile('mine.md')] });
     renderStorage(
       {
         listStorageResources,
         readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
-        shareRecord,
+        shareFile,
         listPrincipals: vi.fn().mockResolvedValue([]),
       },
       'mine.md',
@@ -155,10 +155,34 @@ describe('Storage — ownership', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
 
     await waitFor(() => {
-      expect(shareRecord).toHaveBeenCalledWith('file', 'mine.md', '*');
+      expect(shareFile).toHaveBeenCalledWith('mine.md', { with: '*' });
     });
     await waitFor(() => {
       expect(listStorageResources).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('unshares a shared stored file through its unshare act', async () => {
+    const user = userEvent.setup();
+    const unshareFile = vi.fn().mockResolvedValue({});
+    renderStorage(
+      {
+        listStorageResources: vi
+          .fn()
+          .mockResolvedValue({ resources: [storedFile('mine.md', { shared_with: '*' })] }),
+        readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
+        unshareFile,
+        listPrincipals: vi.fn().mockResolvedValue([]),
+      },
+      'mine.md',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Share mine.md' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine.md' });
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
+
+    await waitFor(() => {
+      expect(unshareFile).toHaveBeenCalledExactlyOnceWith('mine.md');
     });
   });
 });
@@ -171,7 +195,7 @@ describe('Storage — a share refused after its dialog is gone', () => {
         listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile('mine.md')] }),
         readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
         listPrincipals: vi.fn().mockResolvedValue([]),
-        shareRecord: vi.fn(() => refused.promise),
+        shareFile: vi.fn(() => refused.promise),
       },
       'mine.md',
     );

@@ -73,11 +73,11 @@ describe('RoutesTable — ownership', () => {
 
   it('shares a route with everyone through its share door, then reloads the routes', async () => {
     const user = userEvent.setup();
-    const shareRecord = vi.fn().mockResolvedValue({});
+    const shareRoute = vi.fn().mockResolvedValue({});
     const listConversationRoutes = listing(makeRoute({ route_name: 'mine' }));
     renderRoutes({
       listConversationRoutes,
-      shareRecord,
+      shareRoute,
       listPrincipals: vi.fn().mockResolvedValue([]),
     });
 
@@ -86,10 +86,28 @@ describe('RoutesTable — ownership', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
 
     await waitFor(() => {
-      expect(shareRecord).toHaveBeenCalledWith('route', 'mine', '*');
+      expect(shareRoute).toHaveBeenCalledWith('mine', { with: '*' });
     });
     await waitFor(() => {
       expect(listConversationRoutes).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('unshares a shared route through its unshare act', async () => {
+    const user = userEvent.setup();
+    const unshareRoute = vi.fn().mockResolvedValue({});
+    renderRoutes({
+      listConversationRoutes: listing(makeRoute({ route_name: 'mine', shared_with: '*' })),
+      unshareRoute,
+      listPrincipals: vi.fn().mockResolvedValue([]),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share route mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
+
+    await waitFor(() => {
+      expect(unshareRoute).toHaveBeenCalledExactlyOnceWith('mine');
     });
   });
 });

@@ -81,19 +81,40 @@ describe('Presets — ownership', () => {
 
   it('shares a preset with everyone, then reloads it', async () => {
     const user = userEvent.setup();
-    const shareRecord = vi.fn().mockResolvedValue({});
+    const sharePreset = vi.fn().mockResolvedValue({});
     const getPreset = vi.fn().mockResolvedValue(detail);
-    renderDetail({}, { getPreset, shareRecord, listPrincipals: vi.fn().mockResolvedValue([]) });
+    renderDetail({}, { getPreset, sharePreset, listPrincipals: vi.fn().mockResolvedValue([]) });
 
     await user.click(await screen.findByRole('button', { name: `Share preset ${detail.name}` }));
     const dialog = await screen.findByRole('dialog', { name: `Share ${detail.name}` });
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
 
     await waitFor(() => {
-      expect(shareRecord).toHaveBeenCalledWith('preset', detail.name, '*');
+      expect(sharePreset).toHaveBeenCalledWith(detail.name, { with: '*' });
     });
     await waitFor(() => {
       expect(getPreset).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('unshares a shared preset through its unshare act', async () => {
+    const user = userEvent.setup();
+    const unsharePreset = vi.fn().mockResolvedValue({});
+    renderDetail(
+      {},
+      {
+        getPreset: vi.fn().mockResolvedValue({ ...detail, shared_with: '*' }),
+        unsharePreset,
+        listPrincipals: vi.fn().mockResolvedValue([]),
+      },
+    );
+
+    await user.click(await screen.findByRole('button', { name: `Share preset ${detail.name}` }));
+    const dialog = await screen.findByRole('dialog', { name: `Share ${detail.name}` });
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
+
+    await waitFor(() => {
+      expect(unsharePreset).toHaveBeenCalledExactlyOnceWith(detail.name);
     });
   });
 });

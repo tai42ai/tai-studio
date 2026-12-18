@@ -53,12 +53,14 @@ function StoredFileShareDialog({
   readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
+  const api = useApi();
   const queryClient = useQueryClient();
   return (
     <RecordShareDialog
-      kind="file"
       name={row.id}
       sharedWith={row.shared_with}
+      share={(audience) => api.shareFile(row.id, { with: audience })}
+      unshare={() => api.unshareFile(row.id)}
       onLanded={() => queryClient.invalidateQueries({ queryKey: storedFilesKey })}
       onFailed={onFailed}
       onClose={onClose}

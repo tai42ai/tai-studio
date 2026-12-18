@@ -63,7 +63,6 @@ export type {
   RunToolArgs,
   SavePresetVersionBody,
   SetMcpSecretEnvBody,
-  ShareableKind,
   StartConnectArgs,
   StateAttachmentBody,
   StateDeclarationBody,

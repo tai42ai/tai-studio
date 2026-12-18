@@ -63,19 +63,21 @@ function server(refusal: () => ApiConflictError = inFlight, forced?: Promise<nev
   let released = false;
   const client: StubApiClient = {
     listConversationThreads: vi.fn(() => Promise.resolve(page([...present.values()]))),
-    deleteConversationThread: vi.fn((_route: string, threadId: string, force?: boolean) => {
-      if (force === true && forced !== undefined) return forced;
-      if (threadId === 'chat/+3' && !released && force !== true) {
-        return Promise.reject(refusal());
-      }
-      present.delete(threadId);
-      return Promise.resolve({
-        removed: 1,
-        route_name: ROUTE,
-        thread_id: threadId,
-        states_erased: 0,
-      });
-    }),
+    deleteConversationThread: vi.fn(
+      (_route: string, threadId: string, options?: { readonly force?: boolean }) => {
+        if (options?.force === true && forced !== undefined) return forced;
+        if (threadId === 'chat/+3' && !released && options?.force !== true) {
+          return Promise.reject(refusal());
+        }
+        present.delete(threadId);
+        return Promise.resolve({
+          removed: 1,
+          route_name: ROUTE,
+          thread_id: threadId,
+          states_erased: 0,
+        });
+      },
+    ),
   };
   return {
     client,
@@ -159,9 +161,9 @@ describe('ThreadList — multi-select bulk reset', () => {
     await waitFor(() => {
       expect(api.delete).toHaveBeenCalledTimes(3);
     });
-    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+1', false);
-    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+2', false);
-    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+3', false);
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+1');
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+2');
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+3');
 
     // The failure is loud: a per-thread row with its reason and a Retry.
     const result = await screen.findByTestId('conversation-bulk-reset-result');
@@ -219,7 +221,7 @@ describe('ThreadList — multi-select bulk reset', () => {
     await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
 
     const result = await screen.findByTestId('conversation-bulk-reset-result');
-    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+3', false);
+    expect(api.delete).toHaveBeenCalledWith(ROUTE, 'chat/+3');
     await user.click(
       await within(result).findByRole('button', { name: 'Close thread chat/+3 with force' }),
     );
@@ -228,7 +230,7 @@ describe('ThreadList — multi-select bulk reset', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Close with force' }));
 
     await waitFor(() => {
-      expect(api.delete).toHaveBeenLastCalledWith(ROUTE, 'chat/+3', true);
+      expect(api.delete).toHaveBeenLastCalledWith(ROUTE, 'chat/+3', { force: true });
     });
     await waitFor(() => {
       expect(screen.queryByText('+3')).toBeNull();
@@ -255,7 +257,7 @@ describe('ThreadList — multi-select bulk reset', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Delete thread' });
     await user.click(within(confirm).getByRole('button', { name: 'Close with force' }));
     await waitFor(() => {
-      expect(api.delete).toHaveBeenLastCalledWith(ROUTE, 'chat/+3', true);
+      expect(api.delete).toHaveBeenLastCalledWith(ROUTE, 'chat/+3', { force: true });
     });
     await cancelDialog(confirm);
 

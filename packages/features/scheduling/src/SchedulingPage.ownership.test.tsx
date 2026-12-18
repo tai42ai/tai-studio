@@ -67,19 +67,37 @@ describe('SchedulingPage — ownership', () => {
 
   it('shares a schedule with everyone, then reloads the list', async () => {
     const user = userEvent.setup();
-    const shareRecord = vi.fn().mockResolvedValue({});
+    const shareSchedule = vi.fn().mockResolvedValue({});
     const listSchedules = vi.fn().mockResolvedValue([schedule({ name: 'mine' })]);
-    renderPage({ listSchedules, shareRecord, listPrincipals: vi.fn().mockResolvedValue([]) });
+    renderPage({ listSchedules, shareSchedule, listPrincipals: vi.fn().mockResolvedValue([]) });
 
     await user.click(await screen.findByRole('button', { name: 'Share schedule mine' }));
     const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
 
     await waitFor(() => {
-      expect(shareRecord).toHaveBeenCalledWith('schedule', 'mine', '*');
+      expect(shareSchedule).toHaveBeenCalledWith('mine', { with: '*' });
     });
     await waitFor(() => {
       expect(listSchedules).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('unshares a shared schedule through its unshare act', async () => {
+    const user = userEvent.setup();
+    const unshareSchedule = vi.fn().mockResolvedValue({});
+    renderPage({
+      listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'mine', shared_with: '*' })]),
+      unshareSchedule,
+      listPrincipals: vi.fn().mockResolvedValue([]),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share schedule mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
+
+    await waitFor(() => {
+      expect(unshareSchedule).toHaveBeenCalledExactlyOnceWith('mine');
     });
   });
 });
@@ -90,7 +108,7 @@ describe('SchedulingPage — a share refused after its dialog is gone', () => {
     renderPage({
       listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'mine' })]),
       listPrincipals: vi.fn().mockResolvedValue([]),
-      shareRecord: vi.fn(() => refused.promise),
+      shareSchedule: vi.fn(() => refused.promise),
     });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Share schedule mine' }));

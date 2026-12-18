@@ -266,3 +266,37 @@ describe('trigger-link client transport', () => {
     expect(captured[0]?.url).toBe('/api/hooks/trigger-links/ok');
   });
 });
+
+describe('trigger link sharing transport', () => {
+  it('shareTriggerLink POSTs whom the record is shared with', async () => {
+    const answer = { name: 'ping all', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareTriggerLink('ping all', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/trigger-links/ping%20all/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unshareTriggerLink POSTs no body', async () => {
+    const answer = { name: 'ping all', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareTriggerLink('ping all')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/trigger-links/ping%20all/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { name: 'ping all', shared_with: '*' } }),
+    );
+    await expect(client.shareTriggerLink('ping all', { with: '*' })).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+    await expect(client.unshareTriggerLink('ping all')).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});

@@ -6,7 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { type ApiConfig, ApiError } from '../index';
+import { type ApiConfig, ApiError, ApiSchemaError } from '../index';
 import { createApiClient } from './index';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -225,5 +225,46 @@ describe('storage client transport', () => {
     );
     await client.statStorageResource('reports/2026/q1 report.txt');
     expect(captured[0]?.url).toBe('/api/storage/resources/reports/2026/q1%20report.txt/stat');
+  });
+});
+
+describe('stored file sharing transport', () => {
+  it('shareFile POSTs whom the record is shared with', async () => {
+    const answer = { name: 'docs/q1 report.md', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareFile('docs/q1 report.md', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/storage/resources/docs/q1%20report.md/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unshareFile POSTs no body', async () => {
+    const answer = { name: 'docs/q1 report.md', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareFile('docs/q1 report.md')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/storage/resources/docs/q1%20report.md/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { name: 'docs/q1 report.md', shared_with: '*' } }),
+    );
+    await expect(client.shareFile('docs/q1 report.md', { with: '*' })).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+    await expect(client.unshareFile('docs/q1 report.md')).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+
+  it('refuses a dot segment before any request', () => {
+    const { client, captured } = harness(() => jsonResponse({ data: {} }));
+    expect(() => client.shareFile('./a.md', { with: '*' })).toThrow(/non-canonical store key/);
+    expect(() => client.unshareFile('docs/../a.md')).toThrow(/non-canonical store key/);
+    expect(captured).toHaveLength(0);
   });
 });

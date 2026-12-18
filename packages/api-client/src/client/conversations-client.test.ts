@@ -343,7 +343,7 @@ describe('conversation threads transport', () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { removed: 1, route_name: 'chat', states_erased: 1, thread_id: 't' } }),
     );
-    await client.deleteConversationThread('chat', 't', true);
+    await client.deleteConversationThread('chat', 't', { force: true });
     expect(captured[0]?.url).toBe('/api/conversations/chat/thread?thread_id=t&force=true');
   });
 
@@ -896,6 +896,14 @@ describe('conversation thread delete transport', () => {
     );
   });
 
+  it('sends no force for a delete that says force false', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { removed: 1, route_name: 'chat', states_erased: 1, thread_id: 't' } }),
+    );
+    await client.deleteConversationThread('chat', 't', { force: false });
+    expect(captured[0]?.url).toBe('/api/conversations/chat/thread?thread_id=t');
+  });
+
   it('encodes a route name that is not URL-safe', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { removed: 0, route_name: 'a b/c', states_erased: 0, thread_id: 't' } }),
@@ -954,5 +962,35 @@ describe('conversation person delete transport', () => {
   it('throws ApiSchemaError LOUDLY when erased is missing', async () => {
     const { client } = harness(() => jsonResponse({ data: { person_id: 'p-123', removed: 0 } }));
     await expect(client.deleteConversationPerson('p-123')).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});
+
+describe('conversation route sharing transport', () => {
+  it('shareRoute POSTs whom the record is shared with', async () => {
+    const answer = { name: 'line 1', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareRoute('line 1', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/conversations/line%201/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unshareRoute POSTs no body', async () => {
+    const answer = { name: 'line 1', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareRoute('line 1')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/conversations/line%201/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() => jsonResponse({ data: { name: 'line 1', shared_with: '*' } }));
+    await expect(client.shareRoute('line 1', { with: '*' })).rejects.toBeInstanceOf(ApiSchemaError);
+    await expect(client.unshareRoute('line 1')).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });

@@ -626,12 +626,12 @@ describe('the editor of an existing agent', () => {
   });
 
   it('shows its sharing and shares with everyone through the share dialog', async () => {
-    const shareRecord = vi.fn(() =>
+    const shareAgent = vi.fn(() =>
       Promise.resolve({ name: 'writer', visibility: 'shared' as const, shared_with: '*' as const }),
     );
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
-      stubClient({ shareRecord }),
+      stubClient({ shareAgent }),
       asOwner,
     );
     const user = userEvent.setup();
@@ -643,10 +643,32 @@ describe('the editor of an existing agent', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
     await waitFor(() => {
-      expect(shareRecord).toHaveBeenCalledWith('agent', 'writer', '*');
+      expect(shareAgent).toHaveBeenCalledWith('writer', { with: '*' });
     });
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Share writer' })).toBeNull();
+    });
+  });
+
+  it('unshares a shared agent through its unshare act', async () => {
+    const user = userEvent.setup();
+    const unshareAgent = vi.fn().mockResolvedValue({});
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(template({ name, visibility: 'shared', shared_with: '*' })),
+        unshareAgent,
+      }),
+      asOwner,
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Share…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share writer' });
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
+
+    await waitFor(() => {
+      expect(unshareAgent).toHaveBeenCalledExactlyOnceWith('writer');
     });
   });
 
@@ -654,7 +676,7 @@ describe('the editor of an existing agent', () => {
     const refused = deferred<never>();
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
-      stubClient({ shareRecord: vi.fn(() => refused.promise) }),
+      stubClient({ shareAgent: vi.fn(() => refused.promise) }),
       asOwner,
     );
     const user = userEvent.setup();
@@ -1070,7 +1092,7 @@ describe('the editor through a re-read', () => {
   it('a share whose re-read failed is said above the editor, the rail on its last read and the draft kept; Retry shows the share', async () => {
     let shared = false;
     let down = false;
-    const shareRecord = vi.fn(() => {
+    const shareAgent = vi.fn(() => {
       shared = true;
       down = true;
       return Promise.resolve({
@@ -1088,7 +1110,7 @@ describe('the editor through a re-read', () => {
             : Promise.resolve(
                 template(shared ? { name, visibility: 'shared', shared_with: '*' } : { name }),
               ),
-        shareRecord,
+        shareAgent,
       }),
       asOwner,
     );

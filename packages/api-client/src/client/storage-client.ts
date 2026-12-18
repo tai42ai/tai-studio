@@ -2,6 +2,7 @@
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import { apiDownload } from '../http';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
@@ -91,6 +92,22 @@ export function storageClient(t: Transport) {
         {
           method: 'DELETE',
         },
+      ),
+    shareFile: (id: string, body: ShareRequest) =>
+      req(
+        buildPath(apiRoutes.post_api_storage_resources_resource_id_share.path, {
+          resource_id: storagePath(id),
+        }),
+        sharedRecord,
+        { method: 'POST', body },
+      ),
+    unshareFile: (id: string) =>
+      req(
+        buildPath(apiRoutes.post_api_storage_resources_resource_id_unshare.path, {
+          resource_id: storagePath(id),
+        }),
+        sharedRecord,
+        { method: 'POST' },
       ),
   };
 }

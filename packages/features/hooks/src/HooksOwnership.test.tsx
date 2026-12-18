@@ -51,10 +51,10 @@ describe('HooksList — ownership', () => {
 
   it('shares a hook with everyone, then reloads the hooks', async () => {
     const user = userEvent.setup();
-    const shareRecord = vi.fn().mockResolvedValue({});
+    const shareHook = vi.fn().mockResolvedValue({});
     const listHooks = hookListing(hook({ name: 'mine' }));
     renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
-      client: { listHooks, shareRecord, listPrincipals: vi.fn().mockResolvedValue([]) },
+      client: { listHooks, shareHook, listPrincipals: vi.fn().mockResolvedValue([]) },
       projection: accountSessionProjection(),
     });
 
@@ -63,10 +63,31 @@ describe('HooksList — ownership', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
 
     await waitFor(() => {
-      expect(shareRecord).toHaveBeenCalledWith('hook', 'mine', '*');
+      expect(shareHook).toHaveBeenCalledWith('mine', { with: '*' });
     });
     await waitFor(() => {
       expect(listHooks).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('unshares a shared hook through its unshare act', async () => {
+    const user = userEvent.setup();
+    const unshareHook = vi.fn().mockResolvedValue({});
+    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+      client: {
+        listHooks: hookListing(hook({ name: 'mine', shared_with: '*' })),
+        unshareHook,
+        listPrincipals: vi.fn().mockResolvedValue([]),
+      },
+      projection: accountSessionProjection(),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share hook mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
+
+    await waitFor(() => {
+      expect(unshareHook).toHaveBeenCalledExactlyOnceWith('mine');
     });
   });
 });
@@ -101,13 +122,13 @@ describe('TriggerLinksList — ownership', () => {
 
   it('shares a trigger link with everyone through its share door', async () => {
     const user = userEvent.setup();
-    const shareRecord = vi.fn().mockResolvedValue({});
+    const shareTriggerLink = vi.fn().mockResolvedValue({});
     renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
       client: {
         listTriggerLinks: vi
           .fn()
           .mockResolvedValue({ items: [triggerLink({ name: 'mine' })], total: 1 }),
-        shareRecord,
+        shareTriggerLink,
         listPrincipals: vi.fn().mockResolvedValue([]),
       },
       projection: fullProjection(),
@@ -118,7 +139,31 @@ describe('TriggerLinksList — ownership', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
 
     await waitFor(() => {
-      expect(shareRecord).toHaveBeenCalledWith('trigger_link', 'mine', '*');
+      expect(shareTriggerLink).toHaveBeenCalledWith('mine', { with: '*' });
+    });
+  });
+
+  it('unshares a shared trigger link through its unshare act', async () => {
+    const user = userEvent.setup();
+    const unshareTriggerLink = vi.fn().mockResolvedValue({});
+    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+      client: {
+        listTriggerLinks: vi.fn().mockResolvedValue({
+          items: [triggerLink({ name: 'mine', shared_with: '*' })],
+          total: 1,
+        }),
+        unshareTriggerLink,
+        listPrincipals: vi.fn().mockResolvedValue([]),
+      },
+      projection: fullProjection(),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share trigger link mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Unshare' }));
+
+    await waitFor(() => {
+      expect(unshareTriggerLink).toHaveBeenCalledExactlyOnceWith('mine');
     });
   });
 });

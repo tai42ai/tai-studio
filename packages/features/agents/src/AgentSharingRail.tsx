@@ -12,6 +12,7 @@ import {
   type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
+  useApi,
   useOpenDialog,
   visibilityLabel,
 } from '@tai42/studio-sdk';
@@ -33,13 +34,15 @@ function AgentShareDialog({
   readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
+  const api = useApi();
   const queryClient = useQueryClient();
   return (
     <RecordShareDialog
-      kind="agent"
       name={template.name}
       sharedWith={template.shared_with}
       lead={AGENT_SHARE_LEAD}
+      share={(audience) => api.shareAgent(template.name, { with: audience })}
+      unshare={() => api.unshareAgent(template.name)}
       onLanded={() =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: agentTemplateKey(template.name) }),

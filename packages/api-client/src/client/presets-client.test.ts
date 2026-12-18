@@ -544,3 +544,37 @@ describe('preset client transport', () => {
     expect(captured[0]?.url).toBe('/api/presets/paris%20weather');
   });
 });
+
+describe('preset sharing transport', () => {
+  it('sharePreset POSTs whom the record is shared with', async () => {
+    const answer = { name: 'daily digest', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.sharePreset('daily digest', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/presets/daily%20digest/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unsharePreset POSTs no body', async () => {
+    const answer = { name: 'daily digest', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unsharePreset('daily digest')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/presets/daily%20digest/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { name: 'daily digest', shared_with: '*' } }),
+    );
+    await expect(client.sharePreset('daily digest', { with: '*' })).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+    await expect(client.unsharePreset('daily digest')).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});

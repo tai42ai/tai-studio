@@ -9,6 +9,7 @@ import type {
   TranscriptOrder,
 } from '../schemas';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
@@ -97,6 +98,22 @@ function conversationRouteMethods(t: Transport) {
         {
           method: 'DELETE',
         },
+      ),
+    shareRoute: (routeName: string, body: ShareRequest) =>
+      req(
+        buildPath(apiRoutes.post_api_conversations_route_name_share.path, {
+          route_name: routeName,
+        }),
+        sharedRecord,
+        { method: 'POST', body },
+      ),
+    unshareRoute: (routeName: string) =>
+      req(
+        buildPath(apiRoutes.post_api_conversations_route_name_unshare.path, {
+          route_name: routeName,
+        }),
+        sharedRecord,
+        { method: 'POST' },
       ),
   };
 }
@@ -260,7 +277,11 @@ function conversationFailureAndErasureMethods(t: Transport) {
     // cleared; a valid id on its own route always succeeds, never a 404. Where the thread's
     // address goes to a session, the delete is that session's close: `force` closes it
     // through a running or waiting turn and open work, which the plain delete refuses `409`.
-    deleteConversationThread: (routeName: string, threadId: string, force = false) =>
+    deleteConversationThread: (
+      routeName: string,
+      threadId: string,
+      options: { readonly force?: boolean } = {},
+    ) =>
       req(
         buildPath(apiRoutes.delete_api_conversations_route_name_thread.path, {
           route_name: routeName,
@@ -268,7 +289,7 @@ function conversationFailureAndErasureMethods(t: Transport) {
         s.conversationThreadDeleted,
         {
           method: 'DELETE',
-          query: { thread_id: threadId, ...(force ? { force: 'true' } : {}) },
+          query: { thread_id: threadId, ...(options.force === true ? { force: 'true' } : {}) },
         },
       ),
     // Erase a LINKED person ENTIRELY (GDPR, wide blast radius): its aggregated thread

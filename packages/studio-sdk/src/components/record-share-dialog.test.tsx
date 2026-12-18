@@ -10,31 +10,38 @@ import {
   shareRefusalLine,
 } from './record-share-dialog';
 
-function renderDialog(
-  overrides: Partial<RecordShareDialogProps> = {},
-  client: Partial<ApiClient> = {},
-) {
+function renderDialog(overrides: Partial<RecordShareDialogProps> = {}) {
   const api = {
-    listPrincipals: vi.fn(() => Promise.resolve([{ user_id: 'u-alice', display_name: 'Alice' }])),
-    shareRecord: vi.fn(() => Promise.resolve({})),
-    unshareRecord: vi.fn(() => Promise.resolve({})),
-    ...client,
+    listPrincipals: vi.fn<ApiClient['listPrincipals']>(() =>
+      Promise.resolve([
+        {
+          user_id: 'u-alice',
+          display_name: 'Alice',
+          kind: 'human',
+          role: null,
+          disabled: false,
+          created_at: '2026-01-01T00:00:00Z',
+          created_by: null,
+        },
+      ]),
+    ),
   };
   const props: RecordShareDialogProps = {
-    kind: 'schedule',
     name: 'nightly',
     sharedWith: null,
+    share: vi.fn(() => Promise.resolve({})),
+    unshare: vi.fn(() => Promise.resolve({})),
     onLanded: vi.fn(() => Promise.resolve()),
     onFailed: vi.fn(),
     onClose: vi.fn(),
     ...overrides,
   };
-  renderWithRefusalReaders(<RecordShareDialog {...props} />, api as Partial<ApiClient>);
+  renderWithRefusalReaders(<RecordShareDialog {...props} />, api);
   return { props, api };
 }
 
 describe('RecordShareDialog', () => {
-  it('carries the shared sentence alone where the kind has no lead', () => {
+  it('carries the shared sentence alone where the host gives no lead', () => {
     renderDialog();
     expect(screen.getByRole('dialog', { name: 'Share nightly' })).toHaveAccessibleDescription(
       'Your sessions, files and connections are never shared.',
@@ -52,25 +59,20 @@ describe('RecordShareDialog', () => {
     expect(await screen.findByRole('option', { name: 'Alice (u-alice)' })).toBeInTheDocument();
   });
 
-  it("shares the record with everyone through its kind's share act, reloads, then closes", async () => {
-    const { props, api } = renderDialog();
+  it("shares the record with everyone through the host's share act, reloads, then closes", async () => {
+    const { props } = renderDialog();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Share' }));
     await waitFor(() => {
       expect(props.onClose).toHaveBeenCalledTimes(1);
     });
-    expect(api.shareRecord).toHaveBeenCalledWith('schedule', 'nightly', '*');
+    expect(props.share).toHaveBeenCalledExactlyOnceWith('*');
     expect(props.onLanded).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a refused share open with the route text', async () => {
-    const { props } = renderDialog(
-      {},
-      {
-        shareRecord: vi.fn(() =>
-          Promise.reject(new Error('file docs/a.md is named by the deployment')),
-        ),
-      },
-    );
+    const { props } = renderDialog({
+      share: vi.fn(() => Promise.reject(new Error('file docs/a.md is named by the deployment'))),
+    });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Share' }));
     expect(
       await screen.findByText(/file docs\/a\.md is named by the deployment/),
@@ -81,20 +83,54 @@ describe('RecordShareDialog', () => {
 
   it('tells the host a refused write, for its seat once the dialog is gone', async () => {
     const refusal = new Error('the share store is unavailable');
-    const { props } = renderDialog({}, { shareRecord: vi.fn(() => Promise.reject(refusal)) });
+    const { props } = renderDialog({ share: vi.fn(() => Promise.reject(refusal)) });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Share' }));
     await waitFor(() => {
       expect(props.onFailed).toHaveBeenCalledExactlyOnceWith({ write: 'share', error: refusal });
     });
   });
 
-  it("unshares a shared record through its kind's unshare act and closes", async () => {
-    const { props, api } = renderDialog({ kind: 'agent', name: 'writer', sharedWith: '*' });
+  it("unshares a shared record through the host's unshare act and closes", async () => {
+    const { props } = renderDialog({ name: 'writer', sharedWith: '*' });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Unshare' }));
     await waitFor(() => {
       expect(props.onClose).toHaveBeenCalledTimes(1);
     });
-    expect(api.unshareRecord).toHaveBeenCalledWith('agent', 'writer');
+    expect(props.unshare).toHaveBeenCalledTimes(1);
+    expect(props.onLanded).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['share', null, 'Share'],
+    ['unshare', '*', 'Unshare'],
+  ] as const)(
+    "shows and reports a host's %s act that raises before it sends",
+    async (act, sharedWith, button) => {
+      const raised = new Error("non-canonical store key './a.md'");
+      const { props } = renderDialog({
+        sharedWith,
+        [act]: () => {
+          throw raised;
+        },
+      });
+      await userEvent.setup().click(screen.getByRole('button', { name: button }));
+      expect(await screen.findByText(/non-canonical store key/)).toBeInTheDocument();
+      expect(props.onFailed).toHaveBeenCalledExactlyOnceWith({ write: act, error: raised });
+      expect(props.onClose).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows and reports a reload that raises after the write landed', async () => {
+    const raised = new Error('the reload failed');
+    const { props } = renderDialog({
+      onLanded: () => {
+        throw raised;
+      },
+    });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Share' }));
+    expect(await screen.findByText(/the reload failed/)).toBeInTheDocument();
+    expect(props.onFailed).toHaveBeenCalledExactlyOnceWith({ write: 'share', error: raised });
+    expect(props.onClose).not.toHaveBeenCalled();
   });
 });
 

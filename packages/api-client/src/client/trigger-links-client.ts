@@ -1,6 +1,7 @@
 /** Trigger-link mint, listing and revoke sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
@@ -51,6 +52,18 @@ export function triggerLinksClient(t: Transport) {
         {
           method: 'DELETE',
         },
+      ),
+    shareTriggerLink: (name: string, body: ShareRequest) =>
+      req(
+        buildPath(apiRoutes.post_api_hooks_trigger_links_name_share.path, { name }),
+        sharedRecord,
+        { method: 'POST', body },
+      ),
+    unshareTriggerLink: (name: string) =>
+      req(
+        buildPath(apiRoutes.post_api_hooks_trigger_links_name_unshare.path, { name }),
+        sharedRecord,
+        { method: 'POST' },
       ),
   };
 }

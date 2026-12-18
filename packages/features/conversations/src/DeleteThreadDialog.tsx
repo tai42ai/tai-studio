@@ -40,7 +40,7 @@ export function DeleteThreadDialog({
   const api = useApi();
   const [forceLine, setForceLine] = useState<string | null>(refusal);
   const deleteThread = useMutation({
-    mutationFn: (force: boolean) => api.deleteConversationThread(route, threadId, force),
+    mutationFn: (force: boolean) => api.deleteConversationThread(route, threadId, { force }),
     onError: (error, force) => {
       if (refusedForForce(error, force)) setForceLine(error.message);
       onFailed(error);

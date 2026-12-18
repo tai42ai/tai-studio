@@ -149,7 +149,7 @@ describe('PresetsPage — a share refused after its dialog is gone', () => {
       {
         ...detailClient(['paris']),
         listPrincipals: vi.fn().mockResolvedValue([]),
-        shareRecord: vi.fn(() => refused.promise),
+        sharePreset: vi.fn(() => refused.promise),
       },
       { preset: 'paris' },
       fullProjection(),

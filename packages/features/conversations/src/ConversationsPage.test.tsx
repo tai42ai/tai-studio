@@ -869,17 +869,19 @@ describe('a bulk reset that ends after the person left the route', () => {
       const forced = deferred<unknown>();
       renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
         client: threeThreadClient({
-          deleteConversationThread: vi.fn((_route: string, threadId: string, force?: boolean) => {
-            if (threadId !== THREAD_B) return Promise.resolve({ deleted: true });
-            if (force === true) return forced.promise;
-            return Promise.reject(
-              new ApiConflictError(
-                'a turn is running',
-                { error: 'a turn is running', code: 'close_refused' },
-                'close_refused',
-              ),
-            );
-          }),
+          deleteConversationThread: vi.fn(
+            (_route: string, threadId: string, options?: { readonly force?: boolean }) => {
+              if (threadId !== THREAD_B) return Promise.resolve({ deleted: true });
+              if (options?.force === true) return forced.promise;
+              return Promise.reject(
+                new ApiConflictError(
+                  'a turn is running',
+                  { error: 'a turn is running', code: 'close_refused' },
+                  'close_refused',
+                ),
+              );
+            },
+          ),
         }),
         initialSearch: { route: 'chat' },
         projection: fullProjection(),
@@ -1033,7 +1035,7 @@ describe('a landing write that ends after its dialog is gone', () => {
     renderWithProviders(<ConversationsPage search={{}} />, {
       client: landingClient({
         listPrincipals: vi.fn().mockResolvedValue([]),
-        shareRecord: () => shared.promise,
+        shareRoute: () => shared.promise,
       }),
       projection: fullProjection(),
     });

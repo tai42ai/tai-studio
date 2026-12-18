@@ -205,3 +205,37 @@ describe('hook listed-record contract', () => {
     await expect(client.listHooks()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });
+
+describe('hook sharing transport', () => {
+  it('shareHook POSTs whom the record is shared with', async () => {
+    const answer = { name: 'on alert', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareHook('on alert', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/on%20alert/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unshareHook POSTs no body', async () => {
+    const answer = { name: 'on alert', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareHook('on alert')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/on%20alert/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { name: 'on alert', shared_with: '*' } }),
+    );
+    await expect(client.shareHook('on alert', { with: '*' })).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+    await expect(client.unshareHook('on alert')).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});

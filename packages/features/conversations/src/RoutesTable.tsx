@@ -66,12 +66,14 @@ function RouteShareDialog({
   readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
+  const api = useApi();
   const queryClient = useQueryClient();
   return (
     <RecordShareDialog
-      kind="route"
       name={route.route_name}
       sharedWith={route.shared_with}
+      share={(audience) => api.shareRoute(route.route_name, { with: audience })}
+      unshare={() => api.unshareRoute(route.route_name)}
       onLanded={() => queryClient.invalidateQueries({ queryKey: conversationRoutesKey })}
       onFailed={onFailed}
       onClose={onClose}

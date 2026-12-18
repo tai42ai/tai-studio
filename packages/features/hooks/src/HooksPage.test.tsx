@@ -1212,7 +1212,7 @@ describe('HooksPage — a share refused after its dialog is gone', () => {
         listHookVerifiers: vi.fn().mockResolvedValue([]),
         listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'mine' })], total: 1 }),
         listPrincipals: vi.fn().mockResolvedValue([]),
-        shareRecord: vi.fn(() => refused.promise),
+        shareHook: vi.fn(() => refused.promise),
       },
       projection: accountSessionProjection(),
     });

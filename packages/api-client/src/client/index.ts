@@ -34,7 +34,6 @@ import { sandboxClient } from './sandbox-client';
 import { schedulesClient } from './schedules-client';
 import { sessionsClient } from './sessions-client';
 import { settingsSchemaClient } from './settings-schema-client';
-import { shareClient } from './share-client';
 import { statesClient } from './states-client';
 import { storageClient } from './storage-client';
 import { subMcpClient } from './sub-mcp-client';
@@ -76,7 +75,6 @@ export type { MetricsQuery } from './observability-client';
 export type { ValidateConditionBody } from './policy-client';
 export type { CreatePresetBody, SavePresetVersionBody, ValidatePresetBody } from './presets-client';
 export type { RunsPageQuery, RunsQuery } from './runs-client';
-export type { ShareableKind } from './share-client';
 export type {
   StateAttachmentBody,
   StateDeclarationBody,
@@ -138,7 +136,6 @@ export function createApiClient(config: ApiConfig) {
     ...limitsClient(t),
     ...ownershipClient(t),
     ...sessionsClient(t),
-    ...shareClient(t),
     ...sandboxClient(t),
     ...hooksClient(t),
     ...triggerLinksClient(t),
