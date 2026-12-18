@@ -41,16 +41,19 @@ const KINDS = [
   },
 ];
 
+/** The served template's listing row. */
+const TEMPLATE_ROW = {
+  name: 'status-digest',
+  kind: 'echo',
+  version: 3,
+  owner: 'alice',
+  visibility: 'private',
+  shared_with: null,
+  enabled: true,
+};
+
 const TEMPLATES = [
-  {
-    name: 'status-digest',
-    kind: 'echo',
-    version: 3,
-    owner: 'alice',
-    visibility: 'private',
-    shared_with: null,
-    enabled: true,
-  },
+  TEMPLATE_ROW,
   {
     name: 'alert-relay',
     kind: 'relay',
@@ -64,7 +67,7 @@ const TEMPLATES = [
 
 /** The served template's version body: a version's fields alone, as its history lists them. */
 const TEMPLATE_BODY = {
-  kind: 'echo',
+  kind: TEMPLATE_ROW.kind,
   instructions: 'Summarise the open alerts.',
   environment: { image: null, packages: null },
   skills: [],
@@ -76,7 +79,7 @@ const TEMPLATE_BODY = {
 };
 
 const TEMPLATE_VIEW = {
-  ...TEMPLATES[0],
+  ...TEMPLATE_ROW,
   ...TEMPLATE_BODY,
   transferred_at: null,
   transferred_by: null,
