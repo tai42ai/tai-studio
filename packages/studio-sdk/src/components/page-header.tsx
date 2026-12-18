@@ -25,7 +25,8 @@ export interface PageHeaderProps {
   readonly title: string;
   /** The screen's existing nav-section label, rendered ABOVE the h1 — never inside it. */
   readonly eyebrow?: string;
-  readonly description?: string;
+  /** The line under the title: a string is drawn as a paragraph, any other node in a `div`. */
+  readonly description?: ReactNode;
   readonly actions?: ReactNode;
   /**
    * A consumer ref for the `<h1>`. Published so a caller that wants to move
@@ -50,6 +51,7 @@ export function PageHeader({
   titleRef,
   id,
 }: PageHeaderProps): ReactElement {
+  const DescriptionElement = typeof description === 'string' ? 'p' : 'div';
   return (
     <header className="tai-page-header">
       <div>
@@ -57,7 +59,9 @@ export function PageHeader({
         <h1 className="tai-page-title" tabIndex={-1} ref={titleRef} id={id}>
           {title}
         </h1>
-        {description === undefined ? null : <p className="tai-page-description">{description}</p>}
+        {description === undefined ? null : (
+          <DescriptionElement className="tai-page-description">{description}</DescriptionElement>
+        )}
       </div>
       {actions === undefined ? null : <div className="tai-page-actions">{actions}</div>}
     </header>

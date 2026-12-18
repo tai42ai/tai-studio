@@ -69,6 +69,10 @@ export type { VersionGateResult } from './plugin/version';
 export { checkPluginApiVersion, STUDIO_PLUGIN_API_VERSION } from './plugin/version';
 
 // -- Hooks -------------------------------------------------------------------
+export type { ResumableFrame, ResumableStreamDeps } from './hooks/resumable-stream';
+export { startResumableStream } from './hooks/resumable-stream';
+export type { AnswerInteraction } from './hooks/useAnswerInteraction';
+export { useAnswerInteraction } from './hooks/useAnswerInteraction';
 export type { ApiClient } from './hooks/useApi';
 export { ApiProvider, useApi } from './hooks/useApi';
 export type { AuthState } from './hooks/useAuth';
@@ -131,7 +135,14 @@ export { downloadBlob } from './download';
 export type { EnvRef } from './env-markers';
 export { collectEnvRefs, ENV_MARKER_PREFIX, formatEnvMarker, parseEnvMarker } from './env-markers';
 export { errorMessage, isForbiddenError } from './errors';
-export { formatBytes } from './format';
+export {
+  EMPTY_PLACEHOLDER,
+  formatBytes,
+  formatCost,
+  formatLatencyMs,
+  formatTimestamp,
+  formatTokenCount,
+} from './format';
 export { formatInstant } from './format-instant';
 export type { PlacedRefusal } from './refusal-placement';
 export { placeRefusal, refusalUnder } from './refusal-placement';

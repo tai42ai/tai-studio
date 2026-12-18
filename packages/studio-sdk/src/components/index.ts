@@ -7,6 +7,13 @@ export type { ActionMenuItem, ActionMenuProps } from './action-menu';
 export { ActionMenu } from './action-menu';
 export type { AgentListQuery, AgentPickerProps } from './agent-picker';
 export { AgentPicker } from './agent-picker';
+export type {
+  AttachmentChipProps,
+  AttachmentItem,
+  AttachmentPickerProps,
+  AttachmentState,
+} from './attachment-picker';
+export { AttachmentChip, AttachmentPicker, attachmentsReady } from './attachment-picker';
 export type { BadgeProps } from './badge';
 export { Badge } from './badge';
 export type { ChannelListQuery, ChannelPickerProps } from './channel-picker';

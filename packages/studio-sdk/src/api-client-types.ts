@@ -13,6 +13,7 @@ export type {
   FleetReportSummary,
   FolderRecord,
   Interaction,
+  InteractionAnswerBody,
   KindStatus,
   MarketplaceDelivery,
   MarketplaceInstallBody,
