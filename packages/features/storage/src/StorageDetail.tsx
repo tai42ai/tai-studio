@@ -18,6 +18,7 @@ import {
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
+  formatBytes,
   isFeatureDisabled,
   OwnershipBadges,
   type ShareEnds,
@@ -44,14 +45,6 @@ const KIND_LABEL: Record<Entry['kind'], string> = {
   document: 'Document',
   binary: 'Binary',
 };
-
-/** Human-readable byte size (`5 B`, `1.5 KB`, `2.0 MB`). */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
-  return `${(kb / 1024).toFixed(1)} MB`;
-}
 
 /** A retry can succeed only after a network failure or a server fault (5xx). */
 function retriable(error: unknown): boolean {

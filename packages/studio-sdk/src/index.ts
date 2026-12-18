@@ -131,6 +131,7 @@ export { downloadBlob } from './download';
 export type { EnvRef } from './env-markers';
 export { collectEnvRefs, ENV_MARKER_PREFIX, formatEnvMarker, parseEnvMarker } from './env-markers';
 export { errorMessage, isForbiddenError } from './errors';
+export { formatBytes } from './format';
 export { formatInstant } from './format-instant';
 export type { PlacedRefusal } from './refusal-placement';
 export { placeRefusal, refusalUnder } from './refusal-placement';

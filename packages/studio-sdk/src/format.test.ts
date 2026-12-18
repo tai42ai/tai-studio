@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EMPTY_PLACEHOLDER,
+  formatBytes,
   formatCost,
   formatLatencyMs,
   formatTimestamp,
@@ -80,5 +81,19 @@ describe('formatTimestamp', () => {
   it('renders a parseable ISO value through the locale formatter', () => {
     const iso = '2026-01-02T03:04:05Z';
     expect(formatTimestamp(iso)).toBe(new Date(iso).toLocaleString());
+  });
+});
+
+describe('formatBytes', () => {
+  it.each([
+    [0, '0 B'],
+    [5, '5 B'],
+    [1023, '1023 B'],
+    [1024, '1.0 KB'],
+    [1536, '1.5 KB'],
+    [1024 * 1024, '1.0 MB'],
+    [2.5 * 1024 * 1024, '2.5 MB'],
+  ])('reads %d bytes as %s', (bytes, text) => {
+    expect(formatBytes(bytes)).toBe(text);
   });
 });
