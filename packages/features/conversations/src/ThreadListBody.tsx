@@ -157,7 +157,7 @@ export function ThreadListBody({
         error={error}
         onRetry={onRetry}
         forbiddenDescription="Listing a route's threads needs your role to read conversations."
-        notFoundDescription="This route no longer exists."
+        notFoundDescription="This route does not exist, or it is not yours or shared with you."
       />
     );
   }

@@ -44,7 +44,7 @@ function isForbidden(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403;
 }
 
-/** True when the resource does not exist — an unknown route, or a thread the index lost. */
+/** True when the resource is absent or out of the caller's reach — one answer for both. */
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }

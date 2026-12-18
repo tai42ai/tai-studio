@@ -64,7 +64,7 @@ export function MessageSearch({
         error={query.error}
         onRetry={() => void query.refetch()}
         forbiddenDescription="Searching a route's messages needs your role to read conversations."
-        notFoundDescription="This route no longer exists."
+        notFoundDescription="This route does not exist, or it is not yours or shared with you."
       />
     );
   } else if (items.length === 0) {

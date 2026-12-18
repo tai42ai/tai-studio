@@ -1,5 +1,5 @@
 /**
- * The thread list: the row's four columns, the role's 403 copy, paging
+ * The thread list: the row's four columns, the role's 403 copy, the 404 copy, paging
  * through a long route, the failure a page-load can hit without blanking the
  * rows already on screen, the self-refresh that keeps a list left open beside a
  * transcript from going stale — and what that refresh may never do: list one
@@ -113,6 +113,16 @@ describe('ThreadList', () => {
     expect(
       screen.getByText("Listing a route's threads needs your role to read conversations."),
     ).toBeInTheDocument();
+  });
+
+  it('reads the 404 as "not there, or not yours", with no retry', async () => {
+    renderList(vi.fn().mockRejectedValue(new ApiError('conversation route not found', 404)));
+
+    expect(await screen.findByText('No longer available')).toBeInTheDocument();
+    expect(
+      screen.getByText('This route does not exist, or it is not yours or shared with you.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
   it('refreshes itself: a thread that has just failed loses its Delivered chip', async () => {
