@@ -53,8 +53,11 @@ export function seedItem(id: string, extra: Partial<Interaction> = {}): Interact
 }
 
 /** A live `interaction.add`, `interaction.answered` or `interaction.removed`, under resume token `id`. */
-export const add = (item: string, id?: string): ParsedInteractionEvent =>
-  known({ event: 'interaction.add', data: seedItem(item) }, id);
+export const add = (
+  item: string,
+  id?: string,
+  extra?: Partial<Interaction>,
+): ParsedInteractionEvent => known({ event: 'interaction.add', data: seedItem(item, extra) }, id);
 export const answered = (item: string, id?: string): ParsedInteractionEvent =>
   known({ event: 'interaction.answered', data: ids(item) }, id);
 export const removed = (item: string, id?: string): ParsedInteractionEvent =>

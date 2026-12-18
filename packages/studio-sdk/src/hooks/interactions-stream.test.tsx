@@ -1,4 +1,4 @@
-import type { ApiClient, ParsedInteractionEvent } from '@tai42/api-client';
+import type { ApiClient, Interaction, ParsedInteractionEvent } from '@tai42/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -38,6 +38,48 @@ describe('interactions-stream — events, overlay and count', () => {
     const { result } = renderStream(scriptedClient([add('b')]), { seed: [seedItem('a')] });
     await flush();
     expect(result.current.interactions.map((i) => i.interaction_id).sort()).toEqual(['a', 'b']);
+  });
+
+  it.each<[string, Partial<Interaction>]>([
+    [
+      'a free question with its structured payload',
+      { answer_format: 'free', question: 'Which one?', payload: { count: 7, names: ['a', 'b'] } },
+    ],
+    [
+      'its typed blocks',
+      {
+        answer_format: 'form',
+        wording: { malformed: false, value: { answer: { submit: 'Send' } } },
+        data: { malformed: false, value: { values: { name: 'Alice' }, options: {} } },
+        pages: { malformed: false, value: [] },
+        reactions: {
+          malformed: false,
+          value: { field_changed: ['name'], page_advanced: [], submitted: true, choices: [] },
+        },
+        media: [
+          {
+            malformed: false,
+            value: { kind: 'link', url: 'https://example.com', caption: null, filename: null },
+          },
+        ],
+      },
+    ],
+    [
+      'its malformed blocks, each with its reason',
+      {
+        answer_format: 'form',
+        wording: { malformed: true, reason: 'answer: expected object' },
+        data: { malformed: true, reason: 'values: expected record' },
+        pages: { malformed: true, reason: 'expected array' },
+        reactions: { malformed: true, reason: 'expected array' },
+        media: [{ malformed: true, reason: 'kind: invalid option' }],
+      },
+    ],
+  ])('publishes a live question whole: %s', async (_case, extra) => {
+    const { result } = renderStream(scriptedClient([add('a', undefined, extra)]), {});
+    await flush();
+    expect(result.current.error).toBeNull();
+    expect(result.current.interactions).toEqual([{ ...seedItem('a', extra), answered: false }]);
   });
 
   it('flips answered:true on interaction.answered for a seeded item', async () => {
