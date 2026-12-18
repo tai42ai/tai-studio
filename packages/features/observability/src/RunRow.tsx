@@ -5,17 +5,20 @@
  * without one (a facts-only row, or a run that opened no trace) offers nothing to open.
  */
 import type { Run } from '@tai42/api-client';
-import { Badge, RunIdCell, TD, TR } from '@tai42/studio-sdk';
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-
-import type { RunOutcome } from './filters';
 import {
+  Badge,
   EMPTY_PLACEHOLDER,
   formatCost,
   formatLatencyMs,
   formatTimestamp,
   formatTokenCount,
-} from './format';
+  RunIdCell,
+  TD,
+  TR,
+} from '@tai42/studio-sdk';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+
+import type { RunOutcome } from './filters';
 
 const MONO: CSSProperties = { fontFamily: 'var(--tai-font-mono)', whiteSpace: 'nowrap' };
 

@@ -129,6 +129,17 @@ describe('the connection detail', () => {
     expect(screen.getByText('alice@acme.example')).toBeInTheDocument();
   });
 
+  it("shows when the connection was made in the viewer's locale", async () => {
+    const created = '2026-07-04T00:00:00Z';
+    renderDetail({
+      getConnection: vi.fn().mockResolvedValue(connection({ created_at: created })),
+    });
+
+    expect((await screen.findByText('Created')).nextElementSibling).toHaveTextContent(
+      new Date(created).toLocaleString(),
+    );
+  });
+
   it('saves the sub-services and opens the sign-in where the change needs consent', async () => {
     const popup = makeFakePopup();
     const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);

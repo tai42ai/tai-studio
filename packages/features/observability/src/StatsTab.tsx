@@ -14,6 +14,10 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  formatCost,
+  formatLatencyMs,
+  formatTimestamp,
+  formatTokenCount,
   Select,
   Skeleton,
   useApi,
@@ -32,13 +36,7 @@ import {
   rangeToPatch,
   searchToRange,
 } from './filters';
-import {
-  formatCost,
-  formatLatencyMs,
-  formatMetricValue,
-  formatTimestamp,
-  formatTokenCount,
-} from './format';
+import { formatMetricValue } from './format';
 import { metricsKey } from './keys';
 import {
   isReadNotServed,

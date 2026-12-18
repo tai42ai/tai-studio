@@ -3,7 +3,7 @@
  * sub-service toggle card. Both are stateless — the view owns the data and the acts.
  */
 import type { ConnectionView } from '@tai42/api-client';
-import { Button, Card, Checkbox } from '@tai42/studio-sdk';
+import { Button, Card, Checkbox, formatTimestamp } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { StateBadge } from './state-badge';
@@ -51,7 +51,7 @@ export function ConnectionSummaryCard({
           <DetailRow label="Granted scopes">
             {connection.granted_scopes.length > 0 ? connection.granted_scopes.join(', ') : '—'}
           </DetailRow>
-          <DetailRow label="Created">{connection.created_at}</DetailRow>
+          <DetailRow label="Created">{formatTimestamp(connection.created_at)}</DetailRow>
         </dl>
       </Card>
     </>

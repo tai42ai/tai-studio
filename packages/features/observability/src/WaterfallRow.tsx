@@ -4,10 +4,14 @@
  * {@link DisclosureToggle} (expand/collapse) and a {@link SpanBarRow} (the selectable
  * label + bar + duration); {@link Row} owns the geometry and recurses over children.
  */
-import { AlertTriangleIcon, ChevronDownIcon, ChevronRightIcon } from '@tai42/studio-sdk';
+import {
+  AlertTriangleIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  formatLatencyMs,
+} from '@tai42/studio-sdk';
 import { type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 
-import { formatLatencyMs } from './format';
 import { isErrorSpan, type SpanNode, type TraceTree } from './trace-tree';
 
 /** Least visible bar width, so a zero/near-zero-duration span is still a target. */
@@ -170,7 +174,7 @@ function SpanBarRow({
           color: 'var(--tai-color-text-muted)',
         }}
       >
-        {node.durationMs !== null ? formatLatencyMs(node.durationMs) : '—'}
+        {formatLatencyMs(node.durationMs)}
       </span>
     </div>
   );

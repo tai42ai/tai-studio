@@ -23,6 +23,9 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  formatCost,
+  formatLatencyMs,
+  formatTokenCount,
   Skeleton,
   useApi,
   useRegisterRefreshableRead,
@@ -30,7 +33,6 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 
-import { formatCost, formatLatencyMs, formatTokenCount } from './format';
 import { traceKey } from './keys';
 import {
   isReadNotServed,

@@ -13,10 +13,16 @@
  * pane is never an HTML sink.
  */
 import type { RunSpan } from '@tai42/api-client';
-import { Badge, isEmptyResult, JsonTree } from '@tai42/studio-sdk';
+import {
+  Badge,
+  EMPTY_PLACEHOLDER,
+  formatLatencyMs,
+  formatTokenCount,
+  isEmptyResult,
+  JsonTree,
+} from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { formatLatencyMs, formatTokenCount } from './format';
 import { asMessages, SpanMessages } from './SpanMessages';
 import { SpanValueSection } from './SpanReferences';
 import { isErrorSpan, spanDurationMs, spanTokens } from './trace-tree';
@@ -51,7 +57,9 @@ function tokenCell(span: RunSpan): string {
     return `${formatTokenCount(span.inputTokens)} in · ${formatTokenCount(span.outputTokens)} out`;
   }
   const total = spanTokens(span);
-  return span.totalTokens !== null || total > 0 ? `${formatTokenCount(total)} tokens` : '—';
+  return span.totalTokens !== null || total > 0
+    ? `${formatTokenCount(total)} tokens`
+    : EMPTY_PLACEHOLDER;
 }
 
 function DetailSection({
