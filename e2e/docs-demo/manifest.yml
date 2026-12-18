@@ -75,6 +75,8 @@ routers_modules:
   # instead of the "needs a backend plugin" 501 empty state.
   - tai42_skeleton.routers.schedules
   - tai42_skeleton.routers.agents # /api/agents*           (Agents screen)
+  - tai42_skeleton.routers.sessions # /api/sessions*         (Sessions screens)
+  - tai42_skeleton.routers.limits # /api/me/limits + /api/limits/* (an open's limits, Members limits)
   - tai42_skeleton.routers.observability # /api/observability/*   (Dashboard screen)
   - tai42_skeleton.routers.runs # /api/runs*             (Tracing tab's runs table + export)
   - tai42_skeleton.routers.marketplace # /api/marketplace/*     (Marketplace screen + install dialog)

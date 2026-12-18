@@ -57,6 +57,11 @@ routers_modules:
   # agents read answers an empty list.
   - tai42_skeleton.routers.agents
   - tai42_skeleton.routers.channels
+  # Sessions (`/api/sessions*`) and the caller's limits (`/api/me/limits`, and an
+  # administrator's `/api/limits/{person}`): the sessions screens and the Members
+  # dialog's limits read them.
+  - tai42_skeleton.routers.sessions
+  - tai42_skeleton.routers.limits
   - tai42_skeleton.routers.tools
   # The tool-metadata overlay (`/api/tool-meta`). The tools page GETs this on mount
   # to merge each tool's display name / folder / user tags / visibility over the
