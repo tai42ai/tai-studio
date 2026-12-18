@@ -6756,6 +6756,11 @@ export function createApiClient(config: ApiConfig): {
         }[];
         total: number;
     }>;
+    readonly listSkills: (signal?: AbortSignal) => Promise<{
+        description: string;
+        name: string;
+        version: string;
+    }[]>;
     readonly getAgentDefaults: (signal?: AbortSignal) => Promise<{
         instructions: string;
         tools: string[] | "all-readable";
@@ -12065,6 +12070,23 @@ const hookSubject: z.ZodObject<{
 
 // @public (undocumented)
 const hookVerifiers: z.ZodArray<z.ZodString>;
+
+// @public (undocumented)
+export type InstalledSkill = z.infer<typeof installedSkill>;
+
+// @public
+export const installedSkill: z.ZodObject<{
+    description: z.ZodString;
+    name: z.ZodString;
+    version: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export const installedSkillList: z.ZodArray<z.ZodObject<{
+    description: z.ZodString;
+    name: z.ZodString;
+    version: z.ZodString;
+}, z.core.$strict>>;
 
 // @public (undocumented)
 export type Interaction = z.infer<typeof interaction>;

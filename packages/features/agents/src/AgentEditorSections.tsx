@@ -11,12 +11,13 @@ import type { ReactNode } from 'react';
 import { type AgentDraft, allowsCustomImage, keepsDefaultTools } from './agent-draft';
 import type { AgentField, SaveRefusal } from './agent-save-refusal';
 import { AgentEnvironmentSection } from './AgentEnvironmentSection';
-import { AgentFoldersSection, KIND_FOLDERS_WORDS, SKILLS_WORDS } from './AgentFoldersSection';
 import { AgentIdentitySection } from './AgentIdentitySection';
 import { AgentInstructionsSection } from './AgentInstructionsSection';
+import { AgentKindFoldersSection } from './AgentKindFoldersSection';
 import { AgentKindSettingsSection } from './AgentKindSettingsSection';
 import { AgentNetworkSection } from './AgentNetworkSection';
 import { AgentSessionsSection } from './AgentSessionsSection';
+import { AgentSkillsSection } from './AgentSkillsSection';
 import { AgentToolsSection } from './AgentToolsSection';
 
 /** The form's sections, in order, as the section nav links them. */
@@ -97,9 +98,8 @@ export function AgentEditorSections({
         customImage={allowsCustomImage(kind)}
         disabled={disabled}
       />
-      <AgentFoldersSection
-        words={SKILLS_WORDS}
-        folders={draft.skills}
+      <AgentSkillsSection
+        skills={draft.skills}
         onChange={(skills) => {
           change({ skills });
         }}
@@ -130,9 +130,8 @@ export function AgentEditorSections({
         }}
         disabled={disabled}
       />
-      <AgentFoldersSection
-        words={KIND_FOLDERS_WORDS}
-        folders={draft.kindFolders}
+      <AgentKindFoldersSection
+        kindFolders={draft.kindFolders}
         onChange={(kindFolders) => {
           change({ kindFolders });
         }}

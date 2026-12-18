@@ -18,6 +18,7 @@ export type {
   AgentTemplateFolder,
   AgentTemplateTools,
   AgentTemplateVersion,
+  InstalledSkill,
 } from './agents';
 export {
   agentDefaults,
@@ -30,6 +31,8 @@ export {
   agentTemplateDeleted,
   agentTemplateVersion,
   agentTemplateVersionList,
+  installedSkill,
+  installedSkillList,
 } from './agents';
 export type {
   AddUrlToScopeBody,

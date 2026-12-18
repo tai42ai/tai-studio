@@ -1,7 +1,7 @@
 /**
  * The agents family's wire types: the caller's agent templates (`/api/agents*`), the
- * installed agent kinds (`GET /api/agent-kinds`) and the deployment's template defaults
- * (`GET /api/agent-defaults`).
+ * installed agent kinds (`GET /api/agent-kinds`), the installed skills a template may name
+ * (`GET /api/skills`) and the deployment's template defaults (`GET /api/agent-defaults`).
  */
 import type { z } from 'zod';
 
@@ -57,6 +57,12 @@ export type AgentKind = z.infer<typeof agentKind>;
 
 export const agentKindList = openapi.agentKindListing;
 export type AgentKindListing = z.infer<typeof agentKindList>;
+
+/** One installed skill, its `name` the `item` a template's skill names (`GET /api/skills`). */
+export const installedSkill = openapi.skillEntry;
+export type InstalledSkill = z.infer<typeof installedSkill>;
+
+export const installedSkillList = openapi.installedSkillListing;
 
 /** The deployment's default tools and the default agent file's text (`GET /api/agent-defaults`). */
 export const agentDefaults = openapi.agentTemplateDefaults;

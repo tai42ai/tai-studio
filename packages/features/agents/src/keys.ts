@@ -16,6 +16,9 @@ export function agentVersionsKey(name: string) {
 /** The installed agent kinds (`GET /api/agent-kinds`). */
 export const agentKindsKey = ['agents', 'kinds'] as const;
 
+/** The installed skills a template may name (`GET /api/skills`). */
+export const installedSkillsKey = ['agents', 'skills'] as const;
+
 /** The deployment's template defaults (`GET /api/agent-defaults`). */
 export const agentDefaultsKey = ['agents', 'defaults'] as const;
 

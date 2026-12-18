@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { agentBody, draftChanged, newAgentDraft, sameTools, templateDraft } from './agent-draft';
-import { folderOfPath, storedFolders } from './AgentFoldersSection';
 import { kindSettingsSchema } from './AgentKindSettingsSection';
 import { networkOptions } from './AgentNetworkSection';
 import { defaults, kind, template } from './test-utils';
@@ -55,7 +54,7 @@ describe('the agent draft', () => {
     },
   );
 
-  it('holds an installed skill by its item alone and saves it as {name, item}', () => {
+  it('holds an installed skill by its item and pinned version, and saves it as {name, item}', () => {
     const draft = templateDraft(
       template({
         skills: [
@@ -63,26 +62,48 @@ describe('the agent draft', () => {
             name: 'helper',
             item: 'helper',
             version: '1.0.0',
-            source: 'installed-skills/helper/1.0.0',
-            files: ['installed-skills/helper/1.0.0/SKILL.md'],
+            source: '.tai42-skills/helper/1.0.0',
+            files: ['.tai42-skills/helper/1.0.0/SKILL.md'],
           },
         ],
       }),
       defaults(),
     );
-    expect(draft.skills).toEqual([{ name: 'helper', item: 'helper' }]);
+    expect(draft.skills).toEqual([
+      { name: 'helper', item: 'helper', version: '1.0.0', pinned: true },
+    ]);
     expect(agentBody(draft, { kind: kind() }).skills).toEqual([{ name: 'helper', item: 'helper' }]);
   });
 
-  it('refuses a read folder that names neither an item nor a source', () => {
-    expect(() =>
-      templateDraft(
-        template({
-          kind_folders: [{ name: 'guide', item: null, source: null, version: null, files: null }],
-        }),
-        defaults(),
-      ),
-    ).toThrow("The template's folder guide names no source.");
+  it('saves an installed skill chosen in this edit as {name, item}', () => {
+    const draft = {
+      ...newAgentDraft(defaults()),
+      skills: [{ name: 'helper', item: 'helper', version: '1.0.0', pinned: false }],
+    };
+    expect(agentBody(draft, { kind: kind() }).skills).toEqual([{ name: 'helper', item: 'helper' }]);
+  });
+
+  it.each([
+    {
+      case: 'a skill naming neither an item nor a source',
+      member: 'skills',
+      folder: { name: 'guide', item: null, source: null, version: null, files: null },
+      message: "The template's skill guide names neither an item nor a source.",
+    },
+    {
+      case: 'an installed skill naming no pinned version',
+      member: 'skills',
+      folder: { name: 'helper', item: 'helper', source: null, version: null, files: null },
+      message: "The template's skill helper names no pinned version.",
+    },
+    {
+      case: 'a kind folder naming no source',
+      member: 'kind_folders',
+      folder: { name: 'guide', item: null, source: null, version: null, files: null },
+      message: "The template's kind folder guide names no source.",
+    },
+  ] as const)('refuses $case', ({ member, folder, message }) => {
+    expect(() => templateDraft(template({ [member]: [folder] }), defaults())).toThrow(message);
   });
 
   it('opens a new agent on no kind folders and saves none', () => {
@@ -172,21 +193,5 @@ describe('the editor helpers', () => {
       'none (deployment ceiling)',
       'egress (above the deployment ceiling)',
     ]);
-  });
-
-  it("the folders are each file's path before its last segment, once each; a root file gives none", () => {
-    expect(
-      storedFolders([
-        'skills/review/SKILL.md',
-        'top.md',
-        'docs/README.md',
-        'skills/review/notes.md',
-      ]),
-    ).toEqual(['skills/review', 'docs']);
-  });
-
-  it('a chosen folder takes its last path segment as its name', () => {
-    expect(folderOfPath('skills/review')).toEqual({ name: 'review', source: 'skills/review' });
-    expect(folderOfPath('docs')).toEqual({ name: 'docs', source: 'docs' });
   });
 });

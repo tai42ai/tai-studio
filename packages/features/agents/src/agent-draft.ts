@@ -1,10 +1,10 @@
 /**
  * The agent editor's draft: the form's values, read from a template (or, for a new agent,
  * from the deployment's defaults) and turned back into the body a save posts. The draft
- * holds everything the save reads of the copy it opened on. A folder it holds as a save names
- * it: an installed skill as `{name, item}`, any other skill or kind folder as `{name, source}`,
- * since the platform resolves an installed skill's `source` and `version` and pins every
- * folder's `files` at the save, and no body carries them.
+ * holds everything the save reads of the copy it opened on. A save names an installed skill as
+ * `{name, item}` and any other skill or kind folder as `{name, source}`: the platform resolves an
+ * installed skill's `source` and `version` and pins every folder's `files` at the save. The
+ * draft also holds the version a saved installed skill was pinned at, which no body carries.
  * `kind_settings` is the kind's: held as stored and sent back as held.
  *
  * Two fields store nothing when left as they read: `tools` on a template that stores none
@@ -26,20 +26,53 @@ export interface AgentPackages {
   readonly npm: readonly string[];
 }
 
-/** A folder as a save names it: an installed skill by its `item`, any other folder by its `source`. */
-export type DraftFolder =
-  | { readonly name: string; readonly item: string }
-  | { readonly name: string; readonly source: string };
+/** A folder of the caller's stored files, named by its `source`. */
+export interface DraftStoredFolder {
+  readonly name: string;
+  readonly source: string;
+}
+
+/**
+ * An installed skill, named by its `item`. `version` is the version its saved copy was pinned at
+ * (`pinned`), or, for one chosen in this edit, the installed version the listing gave at the choice.
+ */
+export interface DraftInstalledSkill {
+  readonly name: string;
+  readonly item: string;
+  readonly version: string;
+  readonly pinned: boolean;
+}
+
+/** A skill: an installed skill or a folder of stored files. */
+export type DraftSkill = DraftInstalledSkill | DraftStoredFolder;
 
 type ReadFolder = AgentTemplate['skills'][number];
+type BodyFolder = NonNullable<AgentTemplateBody['skills']>[number];
 
-function sourceFolder({ name, source }: ReadFolder): DraftFolder {
-  if (source === null) throw new Error(`The template's folder ${name} names no source.`);
+export function isInstalledSkill(skill: DraftSkill): skill is DraftInstalledSkill {
+  return 'item' in skill;
+}
+
+function draftKindFolder({ name, source }: ReadFolder): DraftStoredFolder {
+  if (source === null) throw new Error(`The template's kind folder ${name} names no source.`);
   return { name, source };
 }
 
-function skillFolder(folder: ReadFolder): DraftFolder {
-  return folder.item === null ? sourceFolder(folder) : { name: folder.name, item: folder.item };
+function draftSkill({ name, item, source, version }: ReadFolder): DraftSkill {
+  if (item !== null) {
+    if (version === null) throw new Error(`The template's skill ${name} names no pinned version.`);
+    return { name, item, version, pinned: true };
+  }
+  if (source === null) {
+    throw new Error(`The template's skill ${name} names neither an item nor a source.`);
+  }
+  return { name, source };
+}
+
+function skillBody(skill: DraftSkill): BodyFolder {
+  return isInstalledSkill(skill)
+    ? { name: skill.name, item: skill.item }
+    : { name: skill.name, source: skill.source };
 }
 
 export interface AgentDraft {
@@ -49,13 +82,13 @@ export interface AgentDraft {
   readonly packages: AgentPackages;
   /** The custom image ref; empty for the kind's base image. */
   readonly image: string;
-  readonly skills: readonly DraftFolder[];
+  readonly skills: readonly DraftSkill[];
   readonly tools: AgentTemplateTools;
   /** The deployment default this copy follows while its tools are unchanged; `null` where the copy pins its tools. */
   readonly defaultTools: AgentTemplateTools | null;
   readonly network: AgentNetworkTier | null;
   readonly keepRunning: boolean;
-  readonly kindFolders: readonly DraftFolder[];
+  readonly kindFolders: readonly DraftStoredFolder[];
   readonly kindSettings: Readonly<Record<string, unknown>>;
 }
 
@@ -91,12 +124,12 @@ export function templateDraft(template: AgentTemplate, defaults: AgentDefaults):
         ? NO_PACKAGES
         : { apt: packages.apt, pip: packages.pip, npm: packages.npm },
     image: template.environment?.image ?? '',
-    skills: template.skills.map(skillFolder),
+    skills: template.skills.map(draftSkill),
     tools: template.tools ?? defaults.tools,
     defaultTools: template.tools === null ? defaults.tools : null,
     network: template.network,
     keepRunning: template.keep_running,
-    kindFolders: template.kind_folders.map(sourceFolder),
+    kindFolders: template.kind_folders.map(draftKindFolder),
     kindSettings: template.kind_settings,
   };
 }
@@ -137,8 +170,8 @@ export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplat
       image,
       packages: anyPackage ? { apt: [...apt], pip: [...pip], npm: [...npm] } : null,
     },
-    skills: draft.skills.map((skill) => ({ ...skill })),
-    kind_folders: draft.kindFolders.map((folder) => ({ ...folder })),
+    skills: draft.skills.map(skillBody),
+    kind_folders: draft.kindFolders.map(({ name, source }) => ({ name, source })),
     tools: keepsDefaultTools(draft)
       ? null
       : typeof draft.tools === 'string'

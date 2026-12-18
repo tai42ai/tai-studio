@@ -1,4 +1,7 @@
-/** The agents family's sub-client: the caller's agent templates, the installed kinds and the template defaults. */
+/**
+ * The agents family's sub-client: the caller's agent templates, the installed kinds, the
+ * installed skills and the template defaults.
+ */
 import {
   agentDefaults,
   agentKindList,
@@ -7,6 +10,7 @@ import {
   type AgentTemplateBody,
   agentTemplateDeleted,
   agentTemplateVersionList,
+  installedSkillList,
 } from '../agents';
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import type { Transport } from './transport';
@@ -45,6 +49,8 @@ export function agentsClient(t: Transport) {
       }),
     listAgentKinds: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_agent_kinds.path, agentKindList, { signal }),
+    listSkills: (signal?: AbortSignal) =>
+      req(apiRoutes.get_api_skills.path, installedSkillList, { signal }),
     getAgentDefaults: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_agent_defaults.path, agentDefaults, { signal }),
   };

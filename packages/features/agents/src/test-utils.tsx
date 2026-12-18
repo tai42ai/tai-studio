@@ -9,6 +9,7 @@ import type {
   AgentSummary,
   AgentTemplate,
   ApiClient,
+  InstalledSkill,
   KindStatus,
   MeProjection,
   MyLimits,
@@ -185,6 +186,11 @@ export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate 
   };
 }
 
+/** One installed skill as `GET /api/skills` lists it. */
+export function installedSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
+  return { name: 'helper', version: '1.0.0', description: 'Helps with the notes.', ...overrides };
+}
+
 /** One of the caller's own stored files, private. */
 export function storedFile(id: string): StoredFileRow {
   return {
@@ -239,6 +245,7 @@ export function stubClient(parts: Partial<ApiClient> = {}): ApiClient {
     listAgentKinds: () => Promise.resolve({ items: [kind()], total: 1 }),
     getAgentDefaults: () => Promise.resolve(defaults()),
     getSandbox: () => Promise.resolve(sandbox()),
+    listSkills: () => Promise.resolve([]),
     listStorageResources: () => Promise.resolve({ resources: [] }),
     listTools: () => Promise.resolve(['docs_search', 'notes_write']),
     listPrincipals: () => Promise.resolve([]),

@@ -204,6 +204,13 @@ describe('agent template client transport', () => {
     expect(out.items[0]?.capabilities.custom_image).toBe(true);
   });
 
+  it('listSkills GETs the installed skills', async () => {
+    const skill = { name: 'helper', version: '1.0.0', description: 'Helps.' };
+    const { client, captured } = harness(() => jsonResponse({ data: [skill] }));
+    expect(await client.listSkills()).toEqual([skill]);
+    expect(captured[0]).toMatchObject({ method: 'GET', url: '/api/skills' });
+  });
+
   it('getAgentDefaults GETs the default tools and the default agent file', async () => {
     const defaults = { tools: 'all-readable', instructions: 'line one\nline two' };
     const { client, captured } = harness(() => jsonResponse({ data: defaults }));
