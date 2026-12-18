@@ -110,8 +110,9 @@ export type ConversationThreadsPage = z.infer<typeof conversationThreadsPage>;
  * into, `null` on every other outcome. The delivery bookkeeping fields (`channel`,
  * `our_identity`, `provider_message_id`, `callback_url`, `error`, `attempts`, the
  * per-part `sends`, every `ask` field but `sensitive` and every `ask_reply` field but
- * `answer` and `reply_to`) are ADMIN ONLY — the same door serves a caller-scoped
- * projection that withholds them, read here as `null` (`sends` as an empty list).
+ * `answer` and `reply_to`) are served to the route's owner alone — every other reader
+ * gets the caller projection that withholds them, read here as `null` (`sends` as an
+ * empty list).
  */
 export const conversationMessage = openapi.conversationRecordView;
 export type ConversationMessage = z.infer<typeof conversationMessage>;
@@ -172,10 +173,11 @@ export const conversationConfigDeleted = openapi.conversationConfigDeleteResult;
 export type ConversationConfigDeleted = z.infer<typeof conversationConfigDeleted>;
 
 /**
- * The admin-only failed-delivery listing (`GET /api/conversations/messages/failed`):
- * every answer record whose delivery ended `failed`, across every route and caller.
- * The records are the ADMIN projection (delivery bookkeeping and `error` included),
- * so the row shape is {@link conversationMessage} exactly. It is NOT a paged window —
+ * The failed-delivery listing (`GET /api/conversations/messages/failed`): every answer
+ * record whose delivery ended `failed` on the routes the caller reads. A record of a
+ * route the caller owns is whole (delivery bookkeeping and `error` included), one of a
+ * route shared with it the caller projection, so the row shape is
+ * {@link conversationMessage} exactly. It is NOT a paged window —
  * the door returns `{items, total, unreadable}` and nothing more.
  */
 export const conversationFailedMessages = openapi.failedConversationsEnvelope;

@@ -2,7 +2,7 @@
  * Transport-level tests for the conversation-monitor read methods: URL/method
  * building (including the `thread_id` carried as a QUERY value, encoded once),
  * the paging + order query string, the `{ data }` envelope unwrap, the
- * admin-vs-caller record projections, and a LOUD `ApiSchemaError` on a drifting
+ * owner-vs-caller record projections, and a LOUD `ApiSchemaError` on a drifting
  * response. A fake `fetch` records each request and returns a canned body.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -85,8 +85,8 @@ const callerRecord = {
   updated_at: 1_800_000_001,
 };
 
-/** The ADMIN projection: the whole record, delivery bookkeeping included. */
-const adminRecord = {
+/** The OWNER projection: the whole record, delivery bookkeeping included. */
+const ownerRecord = {
   ...callerRecord,
   channel: 'whatsapp',
   our_identity: '+15550000000',
@@ -431,7 +431,7 @@ const transcriptQuery = {
 
 describe('thread transcript transport', () => {
   it('GETs the transcript door with the thread id as a QUERY value', async () => {
-    const { client, captured } = harness(() => jsonResponse(transcriptPage([adminRecord], 'desc')));
+    const { client, captured } = harness(() => jsonResponse(transcriptPage([ownerRecord], 'desc')));
     await client.readConversationTranscript(transcriptQuery);
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe(
@@ -487,14 +487,14 @@ describe('thread transcript transport', () => {
   });
 
   it('carries the order and next_cursor back for a paged thread', async () => {
-    const { client } = harness(() => jsonResponse(transcriptPage([adminRecord], 'desc', 'c1')));
+    const { client } = harness(() => jsonResponse(transcriptPage([ownerRecord], 'desc', 'c1')));
     const out = await client.readConversationTranscript(transcriptQuery);
     expect(out.order).toBe('desc');
     expect(out.next_cursor).toBe('c1');
   });
 
-  it('unwraps the ADMIN projection with its delivery bookkeeping', async () => {
-    const { client } = harness(() => jsonResponse(transcriptPage([adminRecord], 'desc')));
+  it('unwraps the OWNER projection with its delivery bookkeeping', async () => {
+    const { client } = harness(() => jsonResponse(transcriptPage([ownerRecord], 'desc')));
     const out = await client.readConversationTranscript(transcriptQuery);
     expect(out.items[0]?.attempts).toBe(1);
     expect(out.items[0]?.sends).toEqual([
@@ -503,7 +503,7 @@ describe('thread transcript transport', () => {
     expect(out.items[0]?.inbound_text).toBe('where is my request');
   });
 
-  it('accepts the CALLER projection, whose admin-only fields are absent (read as null)', async () => {
+  it('accepts the CALLER projection, whose owner-only fields are absent (read as null)', async () => {
     const { client } = harness(() => jsonResponse(transcriptPage([callerRecord], 'desc')));
     const out = await client.readConversationTranscript(transcriptQuery);
     expect(out.items[0]?.attempts).toBeNull();
@@ -608,7 +608,7 @@ describe('route message search transport', () => {
   }
 
   it('GETs the search door with the needle + paging window', async () => {
-    const { client, captured } = harness(() => jsonResponse(searchPage([adminRecord])));
+    const { client, captured } = harness(() => jsonResponse(searchPage([ownerRecord])));
     const out = await client.searchConversationMessages({
       routeName: 'chat',
       q: 'widget',
@@ -626,7 +626,7 @@ describe('route message search transport', () => {
   });
 
   it('carries next_cursor and the truncated flag back', async () => {
-    const { client } = harness(() => jsonResponse(searchPage([adminRecord], 'c1', true)));
+    const { client } = harness(() => jsonResponse(searchPage([ownerRecord], 'c1', true)));
     const out = await client.searchConversationMessages({
       routeName: 'chat',
       q: 'widget',
@@ -639,7 +639,7 @@ describe('route message search transport', () => {
   it('throws ApiSchemaError LOUDLY when the truncated flag is absent', async () => {
     const { client } = harness(() =>
       jsonResponse({
-        data: { items: [adminRecord], total: 1, page_size: 25, next_cursor: null },
+        data: { items: [ownerRecord], total: 1, page_size: 25, next_cursor: null },
       }),
     );
     await expect(
@@ -836,8 +836,8 @@ describe('conversation config transport', () => {
 });
 
 describe('failed conversation deliveries transport', () => {
-  it('GETs the failed-deliveries door and unwraps the admin records', async () => {
-    const failedRecord = { ...adminRecord, delivery_status: 'failed', error: 'connreset' };
+  it('GETs the failed-deliveries door and unwraps the whole records of an owned route', async () => {
+    const failedRecord = { ...ownerRecord, delivery_status: 'failed', error: 'connreset' };
     const { client, captured } = harness(() =>
       jsonResponse({ data: { items: [failedRecord], total: 1 } }),
     );
@@ -852,7 +852,7 @@ describe('failed conversation deliveries transport', () => {
   it('throws ApiSchemaError LOUDLY on an unknown delivery status in a failed record', async () => {
     const { client } = harness(() =>
       jsonResponse({
-        data: { items: [{ ...adminRecord, delivery_status: 'teleported' }], total: 1 },
+        data: { items: [{ ...ownerRecord, delivery_status: 'teleported' }], total: 1 },
       }),
     );
     await expect(client.listFailedConversationMessages()).rejects.toBeInstanceOf(ApiSchemaError);
