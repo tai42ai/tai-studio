@@ -58,13 +58,15 @@ test("the Doors group lists the Doors page, then the registry's pages no other g
   // A page the Capabilities and Activity groups list is never repeated here.
   await expect(group.getByRole('link', { name: 'Tools', exact: true })).toHaveCount(0);
   await expect(group.getByRole('link', { name: 'States', exact: true })).toHaveCount(0);
-  // The core's `api:sessions` door names `sessions`, a page this Studio does not hold: shown
-  // as itself, disabled, never a link.
+  // A door names the Sessions page, which the Capabilities group lists: a page never repeated
+  // here, and never shown as one the Studio does not hold.
   expect(doors.map((door) => door.studio_page)).toContain('sessions');
-  const noPage = group.getByText('sessions (no page)', { exact: true });
-  await expect(noPage).toBeVisible();
-  await expect(noPage).toHaveAttribute('aria-disabled', 'true');
-  await expect(group.getByRole('link', { name: /sessions/ })).toHaveCount(0);
+  const capabilities = page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('list', { name: 'Capabilities' });
+  await expect(capabilities.getByRole('link', { name: 'Sessions', exact: true })).toBeVisible();
+  await expect(group.getByText(/sessions/i)).toHaveCount(0);
+  await expect(group.getByText('(no page)')).toHaveCount(0);
 });
 
 test('the Doors page lists every registered door with its Studio page linked', async ({ page }) => {

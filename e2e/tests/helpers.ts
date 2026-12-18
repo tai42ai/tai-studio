@@ -23,6 +23,7 @@ export const FEATURE_ROUTES = [
   '/observability',
   '/tools',
   '/agents',
+  '/sessions',
   '/presets',
   '/connections',
   '/doors',

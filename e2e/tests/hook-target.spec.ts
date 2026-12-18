@@ -8,8 +8,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
+import { callerAgent, callerSession, stubAgents, stubCallerSessions } from './agent-session-stubs';
 import { seedCredential } from './helpers';
-import { callerSession, stubAgents, stubCallerSessions } from './record-target-stubs';
 import {
   bodyOf,
   gateOffSession,
@@ -41,7 +41,7 @@ async function openRegisterForm(
   await stubRead(page, '/api/hooks', {
     data: { items: [], total: 0, topic_verifiers: {}, trigger_auth: {} },
   });
-  await stubAgents(page, OWNER);
+  await stubAgents(page, [callerAgent(OWNER)]);
   await stubCallerSessions(page, sessions);
   await page.goto('/hooks');
   const form = page.getByRole('form', { name: 'Register hook' });

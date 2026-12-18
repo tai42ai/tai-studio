@@ -34,8 +34,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
+import { callerAgent, callerSession, stubAgents, stubCallerSessions } from './agent-session-stubs';
 import { API_KEY, EXECUTION_KEY_ID, pickExecutionKey, seedCredential } from './helpers';
-import { callerSession, stubAgents, stubCallerSessions } from './record-target-stubs';
 import {
   ACCOUNT_EMPTY_NOTE,
   accountSession,
@@ -287,7 +287,7 @@ test.describe('the target a schedule reaches', () => {
   ): Promise<Locator> {
     await seedCredential(page);
     await stubSession(page, gateOffSession);
-    await stubAgents(page, OWNER);
+    await stubAgents(page, [callerAgent(OWNER)]);
     await stubCallerSessions(page, sessions);
     await page.goto('/scheduling');
     await page.getByRole('button', { name: 'Add schedule' }).click();

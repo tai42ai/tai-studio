@@ -1,6 +1,6 @@
 /**
  * The Agents screen against the LIVE boot skeleton: the explorer, the agent editor, the
- * share dialog and the delete. The lean boot installs no agent kind and no skill, so the kinds,
+ * share dialog and the delete. The lean boot seeds no agent and installs no skill, so the kinds,
  * the installed skills, the stored files the pickers read, the served templates and the
  * template writes are answered through `page.route`, and the
  * session is the live one as a key of the templates' owner; the deployment's defaults

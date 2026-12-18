@@ -9,8 +9,9 @@
 import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
+import { callerSession, stubCallerSessions } from './agent-session-stubs';
 import { loginViaUi, openRouteDialog, seedCredential } from './helpers';
-import { callerRoute, callerSession, stubCallerSessions, stubRoutes } from './record-target-stubs';
+import { callerRoute, stubRoutes } from './record-target-stubs';
 import { actingAsSession, serveWrite, stubRead, stubSession } from './session-stubs';
 
 needs();

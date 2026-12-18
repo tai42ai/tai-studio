@@ -25,6 +25,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
+import { openSessionDialog } from './agent-session-stubs';
 import {
   FEATURE_ROUTES,
   openConnectDialog,
@@ -66,7 +67,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
 
     test('every feature screen carries no critical or serious violation', async ({ page }) => {
-      // One test walks all 18 feature screens through `axe.analyze` so both themes
+      // One test walks every feature screen through `axe.analyze` so both themes
       // are held to the same bar and each theme emits a single evidence file. A
       // per-screen analyse of a laid-out document is heavy (~0.5-2.3 s), so the
       // walk is the suite's longest test. Its bound follows the config's rule (a
@@ -119,6 +120,14 @@ for (const scheme of ['light', 'dark'] as const) {
         );
         expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
         await audit(route);
+        if (route === '/sessions') {
+          // The list with a session of every state, then the open dialog with its fields drawn.
+          await openSessionDialog(page, async () => {
+            await waitForFeaturePage(page);
+            await audit(`${route} (every state)`);
+          });
+          await audit(`${route} (open dialog)`);
+        }
         if (route === '/connections') {
           // The connect dialog: the ways' chooser above the chosen way's body.
           await openConnectDialog(page);
