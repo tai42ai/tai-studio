@@ -607,7 +607,7 @@ export type InstalledInventory = z.infer<typeof installedInventory>;
 export const interactionActionResult = z.object({ "interaction_id": z.string(), "status": z.string() });
 export type InteractionActionResult = z.infer<typeof interactionActionResult>;
 
-export const interactionAnswer = z.object({ "answer": z.unknown() });
+export const interactionAnswer = z.object({ "answer": z.unknown().default(null), "answer_text": z.string().nullable().default(null) });
 export type InteractionAnswer = z.infer<typeof interactionAnswer>;
 
 export const interactionCallbackAck = z.object({ "interaction_id": z.string().nullable().default(null), "status": z.enum(["answered","already_answered"]) });
