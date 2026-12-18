@@ -22573,7 +22573,7 @@
   "info": {
     "description": "The operator HTTP surface served under /api/*. The platform's core routes. Plugin routes are published by each plugin.",
     "title": "tai42-skeleton API",
-    "version": "58.0.0"
+    "version": "59.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -39781,7 +39781,7 @@
         ]
       },
       "put": {
-        "description": "Upsert a state declaration; the ``name`` is taken from the path.\n\nWith records present only additive schema changes are accepted — a narrowing is refused\nwhile records exist. The state's pending saves are applied first; a save held by a failed\nsave or by a reply's outcome counts as records present and an accepted re-declare names it in ``held``.",
+        "description": "Upsert a state declaration; the ``name`` is taken from the path.\n\nWith records present the new schema must be compatible: an added optional field, an added\nchoice value, a loosened limit or a reworded description is accepted; a removed or renamed\nfield, a tightened type, a new required field or a removed choice value is refused, and so is\nany schema a stored record does not fit. The state's pending saves are applied first; a save held by a failed\nsave or by a reply's outcome counts as records present and an accepted re-declare names it in ``held``.",
         "operationId": "put_api_states_name",
         "parameters": [
           {
@@ -42493,7 +42493,7 @@
         ]
       },
       "post": {
-        "description": "Store text OR base64-decoded bytes under ``resource_id`` (overwrite on reuse).\n\nThe type/shape validation the tool schema cannot express — a non-empty ``id``,\nexactly one content field, and each field's type — is enforced here so the MCP\ntool edge carries it too; the HTTP route's extractor passes the raw body through\nto the same checks. The stored id's render state is evicted fleet-wide. A stored\nobject that uses the text and refuses the new content (a state template whose program\nbody is the text or includes it at any depth, when the content does not compile there)\nrefuses the write with a ``409`` naming it and why, storing nothing; a holder that\ncannot be read fails it with a ``500``.",
+        "description": "Store text OR base64-decoded bytes under ``resource_id`` (overwrite on reuse).\n\nThe type/shape validation the tool schema cannot express — a non-empty ``id``,\nexactly one content field, and each field's type — is enforced here so the MCP\ntool edge carries it too; the HTTP route's extractor passes the raw body through\nto the same checks. The stored id's render state is evicted fleet-wide. A stored\nobject that uses the text and refuses the new content (a state template whose program\nbody is the text or includes it at any depth, when the jq compile check refuses the content there)\nrefuses the write with a ``409`` naming it and why, storing nothing; a holder that\ncannot be read fails it with a ``500``.",
         "operationId": "post_api_storage_resources",
         "requestBody": {
           "content": {
@@ -44893,7 +44893,7 @@
     },
     "/api/upload-template": {
       "post": {
-        "description": "Write ``content`` to the template store under ``path`` (create or overwrite).\n\nThe write target is guarded against a root escape before it reaches the store.\n\nA template id cannot also name a directory that still holds templates: an\nupload whose ``path`` collides with such a directory is refused with a ``409``\nnaming the templates in the way, so the caller deletes them first. A stored object\nthat uses the text and refuses ``content`` (a state template whose program body is the\ntext or includes it at any depth, when the content does not compile there) refuses the\nwrite with a ``409`` naming it and why, storing nothing; a holder that cannot be read\nfails the write with a ``500``.\n\nThe store write is a single durable act, but the compiled template is held in a\nper-worker cache, so the write is followed by a fleet ``evict_template`` broadcast:\nthis worker's local apply persists and evicts, and every sibling drops the stale\ncompilation on dispatch. The response embeds the per-worker fleet report so a\ncaller has deterministic proof the eviction propagated; an unconfirmed worker is\nlogged loudly, matching the reload broadcast.",
+        "description": "Write ``content`` to the template store under ``path`` (create or overwrite).\n\nThe write target is guarded against a root escape before it reaches the store.\n\nA template id cannot also name a directory that still holds templates: an\nupload whose ``path`` collides with such a directory is refused with a ``409``\nnaming the templates in the way, so the caller deletes them first. A stored object\nthat uses the text and refuses ``content`` (a state template whose program body is the\ntext or includes it at any depth, when the jq compile check refuses the content there) refuses the\nwrite with a ``409`` naming it and why, storing nothing; a holder that cannot be read\nfails the write with a ``500``.\n\nThe store write is a single durable act, but the compiled template is held in a\nper-worker cache, so the write is followed by a fleet ``evict_template`` broadcast:\nthis worker's local apply persists and evicts, and every sibling drops the stale\ncompilation on dispatch. The response embeds the per-worker fleet report so a\ncaller has deterministic proof the eviction propagated; an unconfirmed worker is\nlogged loudly, matching the reload broadcast.",
         "operationId": "post_api_upload_template",
         "requestBody": {
           "content": {

@@ -33,8 +33,8 @@ export function useStateUpload({ onRefetch }: { onRefetch: () => Promise<unknown
     if (jq !== undefined) {
       throw new Error('A .jq file goes with a state-template document, not a state.');
     }
-    // The declaration PUT is a plain upsert (no replace flag); it overwrites an
-    // additive change and refuses a narrowing over records with a 409.
+    // The declaration PUT is a plain upsert (no replace flag); it applies a
+    // compatible change and refuses a narrowing over records with a 409.
     await api.putState(name, {
       name,
       description: typeof body.description === 'string' ? body.description : '',
