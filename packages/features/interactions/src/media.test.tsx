@@ -38,6 +38,7 @@ describe('MediaGallery — display-only question media (gated render + loud fall
       format_payload: fields.format_payload ?? {},
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
       media: fields.media,
     });
   }
@@ -413,7 +414,7 @@ describe('MediaGallery — display-only question media (gated render + loud fall
     await user.type(screen.getByLabelText('Your answer'), 'Ada');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-bad-item', 'Ada');
+      expect(answer).toHaveBeenCalledWith('q-bad-item', { answer: 'Ada' });
     });
   });
 

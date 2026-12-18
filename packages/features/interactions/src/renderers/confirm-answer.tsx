@@ -8,7 +8,7 @@ import { buttonRowStyle } from './renderer-styles';
 export function ConfirmAnswer({ interaction, onSubmit, disabled }: AnswerRendererProps): ReactNode {
   // The affirmative control carries the caller's `wording.answer.confirm`, else "Yes"; the
   // negative carries `wording.answer.decline`, else "No".
-  const answer = wordingOf(interaction.format_payload)?.answer;
+  const answer = wordingOf(interaction)?.answer;
   const confirmLabel = nonBlankString(answer?.confirm);
   const declineLabel = nonBlankString(answer?.decline);
   return (

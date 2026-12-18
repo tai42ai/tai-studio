@@ -3,9 +3,10 @@ import { ApiError, ApiUnauthorizedError } from '../errors';
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import { API_KEY_HEADER } from '../headers';
 import { extractError } from '../http';
+import { type ParsedInteractionEvent, parseInteractionFrame } from '../interactions';
 import type { ReactionEvent } from '../schemas';
 import * as s from '../schemas';
-import { readSseFrames, sseOpenToken } from '../sse';
+import { readSseFrames, type SseFrame, sseOpenToken } from '../sse';
 import type { Transport } from './transport';
 
 export function interactionsClient(t: Transport) {
@@ -21,7 +22,7 @@ export function interactionsClient(t: Transport) {
         signal,
         query: { cursor, page_size: pageSize },
       }),
-    answerInteraction: (interactionId: string, answer: unknown) =>
+    answerInteraction: (interactionId: string, body: s.InteractionAnswerBody) =>
       req(
         buildPath(apiRoutes.post_api_interactions_interaction_id_answer.path, {
           interaction_id: interactionId,
@@ -29,7 +30,7 @@ export function interactionsClient(t: Transport) {
         s.interactionAnswered,
         {
           method: 'POST',
-          body: { answer },
+          body,
         },
       ),
     // React to a still-open form while it is being filled: the in-app, authenticated
@@ -70,6 +71,12 @@ export function interactionsClient(t: Transport) {
   };
 }
 
+async function* parsedEvents(
+  frames: AsyncGenerator<SseFrame>,
+): AsyncGenerator<ParsedInteractionEvent> {
+  for await (const frame of frames) yield parseInteractionFrame(frame);
+}
+
 export function interactionsStreamClient(t: Transport) {
   const { config } = t;
   return {
@@ -78,8 +85,8 @@ export function interactionsStreamClient(t: Transport) {
      * is the stream tail at connect, so it carries no backlog and no
      * `interaction.backlog_done` frame — the pending base comes from
      * `listInteractions`. The caller drives reconnect and refetches that base on
-     * each (re)connect. Returns the raw frame iterator; the interactions feature
-     * maps frames to typed events.
+     * each (re)connect. Yields parsed events, a frame that does not parse among them
+     * as `known: false`.
      *
      * `lastEventId` (the id of the last frame the caller saw) is sent as the
      * `Last-Event-ID` header so the server resumes AFTER it and replays any frame —
@@ -121,7 +128,7 @@ export function interactionsStreamClient(t: Transport) {
           code,
         );
       }
-      return readSseFrames(response, signal);
+      return parsedEvents(readSseFrames(response, signal));
     },
   };
 }

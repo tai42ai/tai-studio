@@ -1,14 +1,13 @@
-import type { ApiClient, SseFrame } from '@tai42/api-client';
+import type { ApiClient, ParsedInteractionEvent } from '@tai42/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isFeatureDisabled } from '../feature-disabled';
 import {
   add,
-  addData,
   answered,
   flush,
-  idData,
   iterate,
+  malformed,
   removed,
   renderStream,
   scriptedClient,
@@ -32,8 +31,9 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
   it('re-merges a new seed reference WITHOUT reopening the stream', async () => {
     // A never-ending open connection: a seed change must re-merge over it, never
     // trigger a fresh open.
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
-    async function* open(): AsyncGenerator<SseFrame> {
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
+    async function* open(): AsyncGenerator<ParsedInteractionEvent> {
       yield* iterate([]); // no frames…
       await new Promise<void>(() => {
         /* …then stays open forever */
@@ -96,11 +96,12 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     // landed resync reconciles the epoch for real.
     let releaseAnswered!: () => void;
     const gate = new Promise<void>((resolve) => (releaseAnswered = resolve));
-    async function* gatedFrames(): AsyncGenerator<SseFrame> {
+    async function* gatedFrames(): AsyncGenerator<ParsedInteractionEvent> {
       await gate;
       yield answered('X');
     }
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockResolvedValueOnce(gatedFrames());
     stream.mockImplementation(() => Promise.resolve(iterate([])));
     const client = { streamInteractions: stream } as unknown as ApiClient;
@@ -209,10 +210,7 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
   it('does not refetch (onResync) on a malformed frame', async () => {
     // A malformed frame surfaces an error and does not touch the base — only the
     // connect refetch fired.
-    const { onResync } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: 'not json' }]),
-      {},
-    );
+    const { onResync } = renderStream(scriptedClient([malformed('interaction.add')]), {});
     await flush();
     expect(onResync).toHaveBeenCalledTimes(1);
   });
@@ -244,13 +242,14 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     // it and replays the gap `answered` frame. The card converges to answered instead
     // of vanishing (it is in neither the refetched pending base nor a from-tail stream).
     const stream =
-      vi.fn<(signal?: AbortSignal, lastEventId?: string) => Promise<AsyncGenerator<SseFrame>>>();
-    stream.mockResolvedValueOnce(
-      iterate([{ event: 'interaction.add', data: addData('a'), id: '1-0' }]),
-    );
-    stream.mockResolvedValueOnce(
-      iterate([{ event: 'interaction.answered', data: idData('a'), id: '2-0' }]),
-    );
+      vi.fn<
+        (
+          signal?: AbortSignal,
+          lastEventId?: string,
+        ) => Promise<AsyncGenerator<ParsedInteractionEvent>>
+      >();
+    stream.mockResolvedValueOnce(iterate([add('a', '1-0')]));
+    stream.mockResolvedValueOnce(iterate([answered('a', '2-0')]));
     stream.mockImplementation(() => Promise.resolve(iterate([])));
     const client = { streamInteractions: stream } as unknown as ApiClient;
     const { result } = renderStream(client, {});
@@ -266,10 +265,19 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     expect(result.current.interactions[0]?.answered).toBe(true);
   });
 
+  it('resumes after a malformed frame, so a reconnect never asks for it again', async () => {
+    const client = scriptedClient([add('a', '1-0'), malformed('interaction.answered', '2-0')]);
+    renderStream(client, {});
+    await flush();
+    await flush(750);
+    expect(client.streamInteractions).toHaveBeenNthCalledWith(2, expect.anything(), '2-0');
+  });
+
   it('backs off exponentially across failed reconnects (capped, jittered)', async () => {
     // With jitter pinned to its midpoint the ceiling growth is observable: the
     // delay for attempt n is 0.5 * min(CAP, 1500 * 2**n) → 750, 1500, 3000, …
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockRejectedValue(new Error('network down')); // never opens → attempt never resets
     const client = { streamInteractions: stream } as unknown as ApiClient;
     renderStream(client, {});
@@ -291,7 +299,8 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     // immediately — open for far less than the healthy window — so the healthy-reset
     // never fires and the delay must still grow. (Resetting on mere open would
     // tight-loop here.)
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockImplementation(() => Promise.resolve(iterate([]))); // opens, drains empty, ends
     const client = { streamInteractions: stream } as unknown as ApiClient;
     renderStream(client, {});
@@ -311,8 +320,9 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     // healthy window (1500ms) before ending, which resets attempt → 0, so it
     // schedules 750 again. conn4 therefore opens at 750: an un-reset attempt (→3)
     // would schedule 6000, so the final flush(750) would open nothing.
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
-    async function* healthyThenEnd(): AsyncGenerator<SseFrame> {
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
+    async function* healthyThenEnd(): AsyncGenerator<ParsedInteractionEvent> {
       yield add('x');
       await new Promise<void>((resolve) => setTimeout(resolve, 1500));
     }
@@ -343,7 +353,8 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     // so with jitter fixed at 0.5 that delay is 0.5 * min(30000, 48000) = 15000, NOT
     // the uncapped 0.5 * 48000 = 24000. The 6th open (attempt 5) therefore schedules
     // the 7th open 15000ms out; without the Math.min cap it would be 24000ms out.
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockRejectedValue(new Error('network down')); // never opens → attempt never resets
     const client = { streamInteractions: stream } as unknown as ApiClient;
     renderStream(client, {});
@@ -370,7 +381,8 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     const unauthorized = Object.assign(new Error('unauthorized'), {
       name: 'ApiUnauthorizedError',
     });
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockRejectedValueOnce(unauthorized);
     // Any further call would be an (unwanted) reconnect — make it observable.
     stream.mockImplementation(() => Promise.resolve(iterate([])));
@@ -396,7 +408,8 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
       status: 501,
       code: 'interactions-not-configured',
     });
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockRejectedValueOnce(notConfigured);
     // Any further call would be an unwanted reconnect — make it observable.
     stream.mockImplementation(() => Promise.resolve(iterate([])));
@@ -422,10 +435,13 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
       code: 'interactions-resume-expired',
     });
     const stream =
-      vi.fn<(signal?: AbortSignal, lastEventId?: string) => Promise<AsyncGenerator<SseFrame>>>();
-    stream.mockResolvedValueOnce(
-      iterate([{ event: 'interaction.add', data: addData('a'), id: '1-0' }]),
-    );
+      vi.fn<
+        (
+          signal?: AbortSignal,
+          lastEventId?: string,
+        ) => Promise<AsyncGenerator<ParsedInteractionEvent>>
+      >();
+    stream.mockResolvedValueOnce(iterate([add('a', '1-0')]));
     stream.mockRejectedValueOnce(expired);
     stream.mockImplementation(() => Promise.resolve(iterate([])));
     const client = { streamInteractions: stream } as unknown as ApiClient;
@@ -451,7 +467,8 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
       status: 400,
       code: 'interactions-not-configured',
     });
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockRejectedValueOnce(notConfigured);
     stream.mockImplementation(() => Promise.resolve(iterate([])));
     const client = { streamInteractions: stream } as unknown as ApiClient;

@@ -49,7 +49,7 @@ describe("Form answer — a reaction's replaced choice list drops the choices it
 
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-stale-optional', { plan: 'pro' });
+      expect(answer).toHaveBeenCalledWith('q-stale-optional', { answer: { plan: 'pro' } });
     });
     expect(screen.queryByText('must be one of the allowed values')).not.toBeInTheDocument();
   });
@@ -121,7 +121,9 @@ describe("Form answer — a reaction's replaced choice list drops the choices it
 
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-stale-multi', { plan: 'pro', tags: ['beta'] });
+      expect(answer).toHaveBeenCalledWith('q-stale-multi', {
+        answer: { plan: 'pro', tags: ['beta'] },
+      });
     });
   });
 
@@ -145,7 +147,9 @@ describe("Form answer — a reaction's replaced choice list drops the choices it
 
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-stale-set', { plan: 'pro', colour: 'blue' });
+      expect(answer).toHaveBeenCalledWith('q-stale-set', {
+        answer: { plan: 'pro', colour: 'blue' },
+      });
     });
   });
 
@@ -186,7 +190,7 @@ describe("Form answer — a reaction's replaced choice list drops the choices it
     await user.click(await screen.findByRole('radio', { name: 'red' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-stale-submit', { plan: 'pro' });
+      expect(answer).toHaveBeenCalledWith('q-stale-submit', { answer: { plan: 'pro' } });
     });
     expect(screen.queryByText('must be one of the allowed values')).not.toBeInTheDocument();
   });

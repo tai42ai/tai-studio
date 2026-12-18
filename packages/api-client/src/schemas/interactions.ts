@@ -1,13 +1,8 @@
-/** Interaction question, answer and media response schemas. */
+/** Interaction question, answer and media schemas. */
 import { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
 import * as served from '../generated/served-schemas';
-
-// Shapes match the skeleton's interactions SSE contract: the SSE
-// `interaction.add` frame carries the question and its answer format; the answer
-// door returns { interaction_id, status }. `answered` is not a wire field — it
-// is a client-side flag the stream hook flips on an `interaction.answered` event.
 
 export const answerFormat = openapi.answerFormat;
 export type AnswerFormat = z.infer<typeof answerFormat>;
@@ -15,6 +10,34 @@ export type AnswerFormat = z.infer<typeof answerFormat>;
 /** The kind of a display-only media item: an image, a link, or a document, video or audio file. */
 export const mediaKind = openapi.mediaKind;
 export type MediaKind = z.infer<typeof mediaKind>;
+
+/**
+ * One block of a question, parsed on its own: its value, or why it did not parse
+ * (`<path>: <message>` of the first failure). One bad block leaves the rest of the question,
+ * and the page it is on, readable.
+ */
+export type ParsedBlock<T> =
+  | { readonly malformed: false; readonly value: T }
+  | { readonly malformed: true; readonly reason: string };
+
+function parseBlock<S extends z.ZodType>(schema: S, raw: unknown): ParsedBlock<z.output<S>> {
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return { malformed: false, value: parsed.data };
+  return { malformed: true, reason: parsed.error.issues.slice(0, 1).map(issueText).join('') };
+}
+
+/** A failure of the block itself has no path to name. */
+function issueText({ path, message }: z.core.$ZodIssue): string {
+  return path.length === 0 ? message : `${z.core.toDotPath(path)}: ${message}`;
+}
+
+/** {@link parseBlock} for a block a question may carry none of: `null` where it has none. */
+function parseOptionalBlock<S extends z.ZodType>(
+  schema: S,
+  raw: unknown,
+): ParsedBlock<z.output<S>> | null {
+  return raw === undefined || raw === null ? null : parseBlock(schema, raw);
+}
 
 /**
  * One item of a question's display-only media. The renderer resolves `url` (the image src
@@ -44,8 +67,7 @@ export type AttachmentMediaItem = z.infer<typeof attachmentMediaItem>;
  * to no label) is the human text shown in its place; `description` (absent OR null
  * both parse to none) is the option's second line of supporting text. A send may
  * replace a property's `enum` this way for one ask without republishing the form.
- * Applied per property by the form preview (safeParsed), so a malformed entry is a
- * loud notice, never silent.
+ * A malformed entry makes the question's `data` block malformed.
  */
 export const formOption = openapi.formOption;
 export type FormOption = z.infer<typeof formOption>;
@@ -53,8 +75,7 @@ export type FormOption = z.infer<typeof formOption>;
 /**
  * Per-send `form` data: `values` prefills top-level properties (keyed by property
  * name), `options` supplies per-send choice lists (keyed by property name). Both
- * default to empty. The form preview safeParses this off `format_payload.data`, so a
- * malformed block is a loud notice rather than a whole-frame parse failure.
+ * default to empty.
  */
 export const formData = openapi.formData;
 export type FormData = z.infer<typeof formData>;
@@ -72,8 +93,7 @@ export type DisplayBlockKind = z.infer<typeof displayBlockKind>;
  * case). An image block's slot value is the image source in place of `src`, and `null` or `""` leaves the block its alt text.
  * Every text field defaults to `null` (absent OR explicit `null` both parse
  * to `null`) so a block that omits a key — or sends an explicit `null` — is not a
- * whole-page parse failure. Applied per block by the preview (safeParsed via its page),
- * so a malformed block is a loud notice, never silent.
+ * whole-page parse failure. A malformed block makes the question's `pages` malformed.
  */
 export const displayBlock = openapi.displayBlock;
 export type DisplayBlock = z.infer<typeof displayBlock>;
@@ -85,8 +105,7 @@ export type FormPageKind = z.infer<typeof formPageKind>;
 /**
  * One page of a stepped `form`: a `title` and `elements`, the page's one ordered list of
  * field elements (`{kind: 'field', name}`, a top-level property it collects) and display
- * blocks. `format_payload.pages` is the ordered list of these; absent = one page. The
- * form preview safeParses the list, so a malformed page is a loud notice, never silent.
+ * blocks. A form's `pages` is the ordered list of these; absent = one page.
  *
  * `kind` marks a `review` page — a terminal summary step that shows the readback of
  * entered values and the confirm/submit footer and carries no field elements; it defaults
@@ -98,19 +117,17 @@ export type FormPageKind = z.infer<typeof formPageKind>;
 export const formPage = openapi.formPage;
 export type FormPage = z.infer<typeof formPage>;
 
-/** The `form` pages list (`format_payload.pages`), safeParsed as a whole by the preview. */
+/** The `form` pages list, parsed as a whole. */
 export const formPages = z.array(formPage);
 export type FormPages = z.infer<typeof formPages>;
 
-// The one catalogue of a send's platform-drawn texts (`format_payload.wording`): a
+// The one catalogue of a send's platform-drawn texts (its `wording`): a
 // question's or a notification's buttons, headings, input hints, message lines,
 // answer-page sentences, refusal sentences, settled-card badges and screen-reader labels,
 // grouped into six chapters. Every leaf is the sender's own words in the end-user's
 // language; absent (or `null`), the surface shows its own generic word. Mirrors the
-// skeleton's `Wording` model member-for-member. A renderer safeParses this off the loose
-// `format_payload`, so a malformed shape falls back to the default words rather than
-// crashing the card (the labels are chrome, never an answer). The Studio inbox draws only
-// the subset of members it has a control for; the rest parse and are ignored.
+// skeleton's `Wording` model member-for-member. The Studio inbox draws only the subset of
+// members it has a control for; the rest parse and are ignored.
 
 /**
  * One form field's platform-drawn words (`wording.form.fields[name]`): `choice_label` is
@@ -282,7 +299,7 @@ export const statusWording = z.object({
 export type StatusWording = z.infer<typeof statusWording>;
 
 /**
- * The one catalogue of a send's platform-drawn texts (`format_payload.wording`), grouped
+ * The one catalogue of a send's platform-drawn texts (its `wording`), grouped
  * by what each word decorates: the form (`form`), the choice list (`choice`), a question's
  * answer controls and refusal sentences (`answer`), the lines of the delivery message
  * (`lines`), the pages a question's link opens (`answer_page`), and in-flight and settled
@@ -304,7 +321,7 @@ export type Wording = z.infer<typeof wording>;
 // open `format_payload` and an open reaction `update`.
 
 /**
- * When a `form` reacts while it is open (`format_payload.reactions`): the plain,
+ * When a `form` reacts while it is open (its `reactions`): the plain,
  * renderer-readable description of WHEN the form calls its reaction handler. Absent ⇒ a
  * static (non-reacting) form that never calls a handler. `field_changed` names the fields whose
  * change triggers a reaction; `page_advanced` names the pages (by title) whose advance
@@ -312,7 +329,7 @@ export type Wording = z.infer<typeof wording>;
  * acceptance; `choices` names the fields whose CHOICE LISTS a reaction may replace while
  * the form is open (for such a field the send-time option list is advisory — the consumer
  * owns membership at the `submitted` event). Every member defaults to empty/false so a
- * partial declaration parses; a malformed block is a loud notice via the preview.
+ * partial declaration parses.
  */
 export const formReactions = z.object({
   field_changed: z.array(z.string()).default([]),
@@ -358,16 +375,43 @@ export type ReactionEventKind = ReactionEvent['kind'];
 export const interactionReaction = openapi.interactionReactionResult.extend({ update: formUpdate });
 export type InteractionReaction = z.infer<typeof interactionReaction>;
 
-export const interaction = openapi.interactionFrame.extend({
-  // Hand-written: the format-specific payload (select options, form JSON schema with
-  // optional per-send `data` and `pages`, external url) is `null` for formats that carry
-  // none (text/confirm); it is normalized to `{}` so consumers always see an object.
-  format_payload: z
-    .record(z.string(), z.unknown())
-    .nullish()
-    .transform((value) => value ?? {}),
-});
+/**
+ * One question, as the paged read and the live `interaction.add` event carry it. The payload's
+ * `wording` and a form's `data`, `pages` and `reactions` are typed members, taken out of
+ * `format_payload`; `media` holds one parsed result per item. `format_payload` keeps what is
+ * the answer format's own (a select's options, a form's schema, an external question's url)
+ * and is `{}` for a format that carries none.
+ */
+export const interaction = openapi.interactionFrame
+  .extend({
+    // Hand-written: the spec carries the payload as an open value and the media as a list
+    // that one bad item would refuse whole.
+    format_payload: z.record(z.string(), z.unknown()).nullish(),
+    media: z
+      .array(z.unknown().transform((item) => parseBlock(interactionMediaItem, item)))
+      .nullable()
+      .default(null),
+  })
+  .transform(({ format_payload, ...frame }) => {
+    const { wording: words, data, pages, reactions, ...own } = format_payload ?? {};
+    return {
+      ...frame,
+      format_payload: own,
+      wording: parseOptionalBlock(wording, words),
+      data: parseOptionalBlock(formData, data),
+      pages: parseOptionalBlock(formPages, pages),
+      reactions: parseOptionalBlock(formReactions, reactions),
+    };
+  });
 export type Interaction = z.infer<typeof interaction>;
+
+/**
+ * The answer door's body: a value taken as given, or a person's typed text the server reads
+ * by the question's own schema. Hand-written: the spec does not say exactly one is sent.
+ */
+export type InteractionAnswerBody =
+  | { readonly answer: unknown; readonly answer_text?: never }
+  | { readonly answer_text: string; readonly answer?: never };
 
 /** The answer door's response — the blocked caller was woken. */
 export const interactionAnswered = openapi.interactionActionResult;

@@ -44,7 +44,7 @@ describe('TextAnswer — empty submit guard', () => {
 });
 
 describe('InteractionsPage — answer submission per format', () => {
-  it('text → answerInteraction(id, string)', async () => {
+  it('text → answerInteraction(id, { answer: string })', async () => {
     const user = userEvent.setup();
     const answer = vi.fn().mockResolvedValue(undefined);
     const { channel } = renderInbox(answer);
@@ -58,11 +58,11 @@ describe('InteractionsPage — answer submission per format', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-text', 'Ada Lovelace');
+      expect(answer).toHaveBeenCalledWith('q-text', { answer: 'Ada Lovelace' });
     });
   });
 
-  it('confirm → answerInteraction(id, boolean)', async () => {
+  it('confirm → answerInteraction(id, { answer: boolean })', async () => {
     const user = userEvent.setup();
     const answer = vi.fn().mockResolvedValue(undefined);
     const { channel } = renderInbox(answer);
@@ -75,11 +75,11 @@ describe('InteractionsPage — answer submission per format', () => {
     await user.click(screen.getByRole('button', { name: 'Yes' }));
 
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-confirm', true);
+      expect(answer).toHaveBeenCalledWith('q-confirm', { answer: true });
     });
   });
 
-  it('select → answerInteraction(id, chosen value)', async () => {
+  it('select → answerInteraction(id, { answer: chosen value })', async () => {
     const user = userEvent.setup();
     const answer = vi.fn().mockResolvedValue(undefined);
     const { channel } = renderInbox(answer);
@@ -98,11 +98,11 @@ describe('InteractionsPage — answer submission per format', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-select', 'green');
+      expect(answer).toHaveBeenCalledWith('q-select', { answer: 'green' });
     });
   });
 
-  it('form → answerInteraction(id, built object)', async () => {
+  it('form → answerInteraction(id, { answer: built object })', async () => {
     const user = userEvent.setup();
     const answer = vi.fn().mockResolvedValue(undefined);
     const { channel } = renderInbox(answer);
@@ -127,7 +127,7 @@ describe('InteractionsPage — answer submission per format', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-form', { name: 'Ada' });
+      expect(answer).toHaveBeenCalledWith('q-form', { answer: { name: 'Ada' } });
     });
   });
 
@@ -252,6 +252,7 @@ describe('InteractionsPage — each card owns its answer', () => {
       format_payload: {},
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
     });
   }
 
@@ -272,8 +273,8 @@ describe('InteractionsPage — each card owns its answer', () => {
     expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
     expect(within(card('q-b')).queryByRole('alert')).not.toBeInTheDocument();
     expect(answer).toHaveBeenCalledTimes(2);
-    expect(answer).toHaveBeenNthCalledWith(1, 'q-a', true);
-    expect(answer).toHaveBeenNthCalledWith(2, 'q-b', true);
+    expect(answer).toHaveBeenNthCalledWith(1, 'q-a', { answer: true });
+    expect(answer).toHaveBeenNthCalledWith(2, 'q-b', { answer: true });
   });
 
   it("a submit another card's own check blocks leaves a sent answer in flight", async () => {
@@ -558,6 +559,7 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
         format_payload: {},
         created_at: '2026-07-04T00:00:00Z',
         timeout_at: '2026-07-04T00:05:00Z',
+        sensitive: false,
       });
     await emitFrame(channel, 'interaction.add', grouped('q1'));
     await emitFrame(channel, 'interaction.add', grouped('q2'));
@@ -613,6 +615,27 @@ describe('InteractionsPage — caller-set control labels (the one wording catalo
     expect(screen.getByRole('button', { name: 'No thanks' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'No' })).not.toBeInTheDocument();
+  });
+
+  it('draws the default words for a malformed wording and stays answerable', async () => {
+    const user = userEvent.setup();
+    const { channel, answer } = renderInbox();
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({
+        interaction_id: 'q-bad-wording',
+        format: 'confirm',
+        prompt: 'Proceed?',
+        format_payload: { wording: { answer: { confirm: 7, decline: 'No thanks' } } },
+      }),
+    );
+
+    expect(screen.getByRole('button', { name: 'No' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => {
+      expect(answer).toHaveBeenCalledWith('q-bad-wording', { answer: true });
+    });
   });
 
   it('text → draws wording.answer.reply_hint as the reply placeholder and wording.answer.submit on the button', async () => {

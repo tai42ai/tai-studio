@@ -43,8 +43,10 @@ describe('InteractionsPage — form preview: per-send values, options and pages'
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
       expect(answer).toHaveBeenCalledWith('q-form-data', {
-        count: 2,
-        notes: 'note text',
+        answer: {
+          count: 2,
+          notes: 'note text',
+        },
       });
     });
   });
@@ -84,7 +86,7 @@ describe('InteractionsPage — form preview: per-send values, options and pages'
 
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-form-formats', { day: '2024-05-01' });
+      expect(answer).toHaveBeenCalledWith('q-form-formats', { answer: { day: '2024-05-01' } });
     });
   });
 
@@ -184,7 +186,7 @@ describe('InteractionsPage — form preview: per-send values, options and pages'
     await user.click(screen.getByRole('radio', { name: 'a' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-form-opts-control', { date: 'a' });
+      expect(answer).toHaveBeenCalledWith('q-form-opts-control', { answer: { date: 'a' } });
     });
   });
 
@@ -317,7 +319,7 @@ describe('InteractionsPage — form preview: per-send values, options and pages'
     await user.click(screen.getByRole('checkbox', { name: 'y' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-form-opts-array', { tags: ['y'] });
+      expect(answer).toHaveBeenCalledWith('q-form-opts-array', { answer: { tags: ['y'] } });
     });
   });
 
@@ -392,7 +394,9 @@ describe('InteractionsPage — form preview: per-send values, options and pages'
 
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-form-pages', { count: 2, notes: 'note text' });
+      expect(answer).toHaveBeenCalledWith('q-form-pages', {
+        answer: { count: 2, notes: 'note text' },
+      });
     });
   });
 
@@ -631,7 +635,7 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
     });
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-react-clear-optional', { plan: 'pro' });
+      expect(answer).toHaveBeenCalledWith('q-react-clear-optional', { answer: { plan: 'pro' } });
     });
   });
 
@@ -732,7 +736,7 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
     await user.type(await screen.findByLabelText('petName'), 'Rex');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-cond', { hasPet: true, petName: 'Rex' });
+      expect(answer).toHaveBeenCalledWith('q-cond', { answer: { hasPet: true, petName: 'Rex' } });
     });
   });
 
@@ -898,7 +902,7 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
       expect(react).toHaveBeenCalledWith('q-submit-ok', { kind: 'submitted' }, expect.any(Object));
-      expect(answer).toHaveBeenCalledWith('q-submit-ok', { note: 'ok' });
+      expect(answer).toHaveBeenCalledWith('q-submit-ok', { answer: { note: 'ok' } });
     });
   });
 
@@ -932,7 +936,7 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
     await waitFor(() => {
       expect(answer).toHaveBeenCalledTimes(1);
     });
-    expect(answer).toHaveBeenCalledWith('q-submit-clear-optional', { code: 'x' });
+    expect(answer).toHaveBeenCalledWith('q-submit-clear-optional', { answer: { code: 'x' } });
   });
 
   it('holds the form open with the required message when the submitted reaction clears a required field', async () => {
@@ -1036,7 +1040,7 @@ describe('InteractionsPage — form preview: reactions, conditionals, dates, bou
     await waitFor(() => {
       expect(answer).toHaveBeenCalledTimes(1);
     });
-    expect(answer).toHaveBeenCalledWith('q-submit-set', { note: 'normalised' });
+    expect(answer).toHaveBeenCalledWith('q-submit-set', { answer: { note: 'normalised' } });
   });
 });
 
@@ -1633,7 +1637,7 @@ describe('InteractionsPage — form preview: a scalar-root form', () => {
     await user.type(await screen.findByLabelText('Name'), 'Ada');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-scalar', 'Ada');
+      expect(answer).toHaveBeenCalledWith('q-scalar', { answer: 'Ada' });
     });
   });
 });

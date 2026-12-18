@@ -18,7 +18,7 @@
  * `count` is the live PENDING tally, derived from the same overlay without a
  * refetch, reconciled by EPOCH so a resync never double-counts.
  *
- * The pure frame parsing, overlay reducer and derived projections live in
+ * The overlay reducer and the derived projections live in
  * `interactions-stream`; the fetch/reconnect/resync loop lives in
  * `interactions-connection`. This hook holds the React state those two operate on
  * and wires them together: the overlay is a ref (mutated in place by the driver),

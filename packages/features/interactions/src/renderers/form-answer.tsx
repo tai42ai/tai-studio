@@ -58,13 +58,13 @@ export function FormAnswer({
   onSubmitStart,
   disabled,
 }: FormAnswerProps): ReactNode {
-  const parsed = parseFormPayload(interaction.format_payload);
+  const parsed = parseFormPayload(interaction);
   if ('malformed' in parsed) return <MalformedPayload message={parsed.malformed} />;
   // The form's caller words off the one `wording` catalogue: `back` labels the stepped
   // form's Back button, `submit` the single-page form's terminal button, `update_failed`
   // the could-not-update line, `step_progress` the stepped form's progress line, and
   // `fields` the per-field words the SchemaForm, the validator and the readback draw.
-  const form = wordingOf(interaction.format_payload)?.form;
+  const form = wordingOf(interaction)?.form;
   return (
     <SchemaFormAnswer
       interactionId={interaction.interaction_id}

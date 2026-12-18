@@ -120,6 +120,8 @@ export { apiPathPrefixes, apiRoutes, buildPath } from './generated/api-routes';
 export { API_KEY_HEADER } from './headers';
 export type { ApiConfig, RequestOptions } from './http';
 export { apiDownload, apiRequest, apiText } from './http';
+export type { InteractionEvent, ParsedInteractionEvent } from './interactions';
+export { parseInteractionFrame } from './interactions';
 export { isMcpStarting } from './mcp-failure';
 export {
   API_ROUTE_DOOR,
@@ -221,6 +223,7 @@ export type {
   HookRegister,
   HookSubject,
   Interaction,
+  InteractionAnswerBody,
   InteractionAnswered,
   InteractionCancelled,
   InteractionMediaItem,
@@ -288,6 +291,7 @@ export type {
   PageCopy,
   ParkedCallerAsk,
   ParkedStatus,
+  ParsedBlock,
   PatternEntry,
   PendingSave,
   PendingSaveRetried,

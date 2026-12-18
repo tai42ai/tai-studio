@@ -12,14 +12,13 @@
  * only the served-media url — and `ExternalLinkButton`'s scheme-gated `href` (its own
  * http(s) allow-list neutralizes every other scheme). There is NO `dangerouslySetInnerHTML` here.
  *
- * Every failure state is LOUD, never a silent skip: a media item that fails the
- * per-item schema parse is a malformed alert; an image whose src fails the scheme
- * gate is a blocked notice (its url shown as escaped text, never a live attribute);
- * an image that fails to LOAD is a visible notice, never a bare broken-image glyph; a
- * document, audio or video item its sink refuses or that fails to load is a notice.
+ * Every failure state is LOUD, never a silent skip: a malformed media item is a
+ * malformed alert; an image whose src fails the scheme gate is a blocked notice (its
+ * url shown as escaped text, never a live attribute); an image that fails to LOAD is a
+ * visible notice, never a bare broken-image glyph; a document, audio or video item its
+ * sink refuses or that fails to load is a notice.
  */
-import type { InteractionMediaItem } from '@tai42/api-client';
-import { schemas } from '@tai42/api-client';
+import type { InteractionMediaItem, ParsedBlock } from '@tai42/api-client';
 import {
   Badge,
   ExternalLinkButton,
@@ -60,16 +59,15 @@ const DEFAULT_LABEL = {
 
 // -- one item ----------------------------------------------------------------
 
-/** Render one media item after validating it per item against the item schema. */
+/** Render one media item, or the notice of one that did not parse. */
 function MediaItemView({
   item,
   index,
 }: {
-  readonly item: unknown;
+  readonly item: ParsedBlock<InteractionMediaItem>;
   readonly index: number;
 }): ReactNode {
-  const parsed = schemas.interactionMediaItem.safeParse(item);
-  if (!parsed.success) {
+  if (item.malformed) {
     return (
       <MalformedPayload
         testId="media-item-malformed"
@@ -78,7 +76,7 @@ function MediaItemView({
     );
   }
 
-  const media: InteractionMediaItem = parsed.data;
+  const media = item.value;
   // A blank (empty/whitespace) caption is treated as absent so the img alt and the
   // link label fall back to their defaults rather than rendering an empty `alt=""`
   // (a decorative-image signal, wrong for a content image) or a blank link label.
@@ -114,7 +112,11 @@ function MediaItemView({
 
 // -- gallery -----------------------------------------------------------------
 
-export function MediaGallery({ media }: { readonly media: readonly unknown[] }): ReactNode {
+export function MediaGallery({
+  media,
+}: {
+  readonly media: readonly ParsedBlock<InteractionMediaItem>[];
+}): ReactNode {
   return (
     <div data-testid="media-gallery" style={galleryStyle}>
       {media.map((item, index) => (

@@ -4,7 +4,6 @@
  * initial value.
  */
 import type { FormWording, Interaction, Wording } from '@tai42/api-client';
-import { schemas } from '@tai42/api-client';
 import type { FieldWords, JsonSchema } from '@tai42/studio-sdk';
 import { defaultValueForSchema } from '@tai42/studio-sdk';
 
@@ -19,7 +18,7 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** A non-blank trimmed string off the loose payload, else `undefined` (shows the default). */
+/** A non-blank string of the caller's words, else `undefined` (shows the default). */
 export function nonBlankString(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
@@ -27,13 +26,11 @@ export function nonBlankString(value: unknown): string | undefined {
 }
 
 /**
- * The caller's one `wording` catalogue off the loose `format_payload`, or `undefined` when
- * absent or malformed — safeParsed so a bad shape falls back to the default words rather
- * than crashing the card (the labels are chrome, never an answer).
+ * The caller's one `wording` catalogue, or `undefined` when absent or malformed: the card
+ * falls back to the default words (the labels are chrome, never an answer).
  */
-export function wordingOf(payload: Record<string, unknown>): Wording | undefined {
-  const parsed = schemas.wording.safeParse(payload.wording);
-  return parsed.success ? parsed.data : undefined;
+export function wordingOf({ wording }: Interaction): Wording | undefined {
+  return wording === null || wording.malformed ? undefined : wording.value;
 }
 
 /**

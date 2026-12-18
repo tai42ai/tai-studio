@@ -1,8 +1,8 @@
 /**
  * The inbox card and its per-format dispatch.
  *
- * UNTRUSTED PAYLOADS: `interaction.question`, every `format_payload` value, and every
- * `interaction.media` item arrive from callbacks and are UNTRUSTED. They render ALWAYS
+ * UNTRUSTED PAYLOADS: `interaction.question`, every `format_payload` value, every typed
+ * block and every `interaction.media` item arrive from callbacks and are UNTRUSTED. They render ALWAYS
  * as text through DS components (React escapes them) — never as HTML, never a
  * `dangerouslySetInnerHTML` sink. Images render through a per-item scheme gate
  * (`MediaGallery`); links through the scheme-gated `ExternalLinkButton`. Pinned by the
@@ -117,7 +117,7 @@ export function InteractionCard({
         data-interaction-id={interaction.interaction_id}
       >
         <p style={promptStyle}>{interaction.question}</p>
-        {Array.isArray(interaction.media) && interaction.media.length > 0 ? (
+        {interaction.media !== null && interaction.media.length > 0 ? (
           <MediaGallery media={interaction.media} />
         ) : null}
         {interaction.channel !== null ? (

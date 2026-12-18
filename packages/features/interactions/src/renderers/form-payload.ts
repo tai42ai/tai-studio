@@ -1,12 +1,14 @@
 /**
- * The form payload as the form answer reads it: the schema, and the optional prefilled
- * data, pages and reactions blocks, each checked against its contract shape.
+ * A form question as the form answer reads it: the schema, and the prefilled data, pages and
+ * reactions, each at its empty default where the question carries none.
  */
-import type { FormOption, FormPage, FormReactions } from '@tai42/api-client';
-import { schemas } from '@tai42/api-client';
+import type { FormData, FormOption, FormPage, FormReactions, Interaction } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 
 import { isPlainObject } from './answer-schema';
+
+/** The data of a form sent with none: no prefilled value, no per-send choices. */
+const NO_DATA: FormData = { values: {}, options: {} };
 
 /** An inert reactions declaration — a static form that never calls a reaction handler. */
 const NO_REACTIONS: FormReactions = {
@@ -16,7 +18,7 @@ const NO_REACTIONS: FormReactions = {
   choices: [],
 };
 
-/** The parsed form payload, or the loud message to show when a block is malformed. */
+/** The form, or the loud message to show when a block is malformed. */
 export type ParsedForm =
   | { readonly malformed: string }
   | {
@@ -27,53 +29,43 @@ export type ParsedForm =
       readonly reactions: FormReactions;
     };
 
-/** Sentinel distinguishing a malformed optional block from an absent (undefined) one. */
-const MALFORMED = Symbol('malformed');
-
-/** Parse one optional payload block: absent → undefined, malformed → the sentinel. */
-function optionalBlock<T>(
-  raw: unknown,
-  parse: (value: unknown) => { success: true; data: T } | { success: false },
-): T | undefined | typeof MALFORMED {
-  if (raw === undefined) return undefined;
-  const parsed = parse(raw);
-  return parsed.success ? parsed.data : MALFORMED;
-}
-
 /**
- * Parse `schema`/`data`/`pages`/`reactions` off the form payload. An absent block leaves
- * the bare form; a present-but-malformed one is a LOUD message, never a silent drop — the
- * server validates each before delivery, so a bad shape here is a corrupt frame.
+ * The form of `interaction`. An absent block leaves the bare form; a malformed one is a LOUD
+ * message, never a silent drop — the server validates each before delivery, so a bad shape
+ * here is a corrupt frame.
  */
-export function parseFormPayload(payload: Record<string, unknown>): ParsedForm {
-  const schema = payload.schema;
+export function parseFormPayload({
+  format_payload,
+  data,
+  pages,
+  reactions,
+}: Interaction): ParsedForm {
+  const schema = format_payload.schema;
   if (!isPlainObject(schema)) {
     return { malformed: 'This form question is malformed: its schema must be an object.' };
   }
-  const data = optionalBlock(payload.data, (v) => schemas.formData.safeParse(v));
-  if (data === MALFORMED) {
+  if (data?.malformed === true) {
     return {
       malformed:
         'This form question is malformed: its prefilled data is not in the expected shape.',
     };
   }
-  const pages = optionalBlock(payload.pages, (v) => schemas.formPages.safeParse(v));
-  if (pages === MALFORMED) {
+  if (pages?.malformed === true) {
     return {
       malformed: 'This form question is malformed: its pages are not in the expected shape.',
     };
   }
-  const reactions = optionalBlock(payload.reactions, (v) => schemas.formReactions.safeParse(v));
-  if (reactions === MALFORMED) {
+  if (reactions?.malformed === true) {
     return {
       malformed: 'This form question is malformed: its reactions are not in the expected shape.',
     };
   }
+  const { values, options } = data?.value ?? NO_DATA;
   return {
     schema,
-    values: data?.values ?? {},
-    options: data?.options ?? {},
-    pages: pages ?? [],
-    reactions: reactions ?? NO_REACTIONS,
+    values,
+    options,
+    pages: pages?.value ?? [],
+    reactions: reactions?.value ?? NO_REACTIONS,
   };
 }

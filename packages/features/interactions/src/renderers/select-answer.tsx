@@ -23,7 +23,7 @@ export function SelectAnswer({ interaction, onSubmit, disabled }: AnswerRenderer
   // The choice prompt: the caller's `wording.choice.label`, else the generic word. One
   // text labels the field; the Select's placeholder echoes it with the trailing ellipsis.
   // The submit button carries the caller's `wording.answer.submit`, else "Submit".
-  const wording = wordingOf(interaction.format_payload);
+  const wording = wordingOf(interaction);
   const choiceLabel = nonBlankString(wording?.choice?.label);
   const submitLabel = nonBlankString(wording?.answer?.submit);
   const fieldLabel = choiceLabel ?? 'Choose an option';

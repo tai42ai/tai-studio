@@ -164,6 +164,7 @@ describe('InteractionsPage — group_id grouping', () => {
       format_payload: {},
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
     });
   }
 
@@ -282,6 +283,7 @@ describe('InteractionsPage — null format_payload', () => {
       format_payload: null,
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
     });
   }
 

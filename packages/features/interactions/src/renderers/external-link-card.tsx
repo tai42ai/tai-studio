@@ -18,7 +18,7 @@ export function ExternalLinkCard({
   }
   // The open button carries the caller's `wording.answer.open`; absent, the button falls
   // back to the URL as its own label (`ExternalLinkButton`'s default).
-  const openLabel = nonBlankString(wordingOf(interaction.format_payload)?.answer?.open);
+  const openLabel = nonBlankString(wordingOf(interaction)?.answer?.open);
   // `ExternalLinkButton` scheme-checks the href: a `javascript:`/`data:` url is
   // neutralized to non-navigable text (an XSS pin), only `http`/`https` navigate.
   return (

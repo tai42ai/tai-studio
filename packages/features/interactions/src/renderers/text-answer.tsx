@@ -11,7 +11,7 @@ export function TextAnswer({ interaction, onSubmit, disabled }: AnswerRendererPr
   // The reply input shows the caller's `wording.answer.reply_hint` as its placeholder;
   // absent, the control shows none (the "Your answer" label stands). The submit button
   // carries the caller's `wording.answer.submit`, else "Submit".
-  const answer = wordingOf(interaction.format_payload)?.answer;
+  const answer = wordingOf(interaction)?.answer;
   const replyHint = nonBlankString(answer?.reply_hint);
   const submitLabel = nonBlankString(answer?.submit);
   // Interactions are ONE-SHOT (the door 409s on an already-answered question), so a

@@ -2,11 +2,11 @@
  * The SSE reconnect driver behind `useInteractionsStream`: it owns the fetch +
  * ReadableStream tail (via the api-client's `streamInteractions`, never
  * EventSource), the capped-exponential-with-jitter reconnect backoff, the
- * on-(re)connect resync, and the wiring that folds each frame through the pure
+ * on-(re)connect resync, and the wiring that folds each event through the pure
  * overlay reducer and republishes the merged list. React state flows in as the
  * dispatchers the hook passes; this file holds no React.
  */
-import type { ApiClient, Interaction } from '@tai42/api-client';
+import type { ApiClient, Interaction, InteractionEvent } from '@tai42/api-client';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import { isFeatureDisabled } from '../feature-disabled';
@@ -17,8 +17,6 @@ import {
   overlayApplyAdd,
   overlayApplyAnswered,
   overlayApplyRemoved,
-  parseAddFrame,
-  parseId,
   type StreamInteraction,
   sweepAnswered,
 } from './interactions-stream';
@@ -88,34 +86,20 @@ function commit(ctx: StreamContext): void {
   ctx.setInteractions(merge(ctx.seedRef.current, ctx.overlay));
 }
 
-function applyFrame(ctx: StreamContext, event: string, data: string): void {
-  if (event === 'interaction.removed') {
-    const id = parseId(data);
-    if (id === null) {
-      surfaceMalformed(ctx, event);
-      return;
-    }
-    overlayApplyRemoved(ctx.overlay, id, ctx.epochRef.current);
-    commit(ctx);
-    return;
+/** Fold one event into the overlay under the current epoch. */
+function applyEvent(ctx: StreamContext, { event, data }: InteractionEvent): void {
+  const epoch = ctx.epochRef.current;
+  switch (event) {
+    case 'interaction.add':
+      overlayApplyAdd(ctx.overlay, data, epoch);
+      break;
+    case 'interaction.answered':
+      overlayApplyAnswered(ctx.overlay, data.interaction_id, epoch, ctx.seedRef.current);
+      break;
+    case 'interaction.removed':
+      overlayApplyRemoved(ctx.overlay, data.interaction_id, epoch);
+      break;
   }
-  if (event === 'interaction.answered') {
-    const id = parseId(data);
-    if (id === null) {
-      surfaceMalformed(ctx, event);
-      return;
-    }
-    overlayApplyAnswered(ctx.overlay, id, ctx.epochRef.current, ctx.seedRef.current);
-    commit(ctx);
-    return;
-  }
-  // interaction.add — the full question.
-  const interaction = parseAddFrame(data);
-  if (interaction === null) {
-    surfaceMalformed(ctx, event);
-    return;
-  }
-  overlayApplyAdd(ctx.overlay, interaction, ctx.epochRef.current);
   commit(ctx);
 }
 
@@ -140,7 +124,8 @@ async function connectAndConsume(ctx: StreamContext, cursor: ResumeCursor): Prom
   if (landed) ctx.setCountEpoch(epoch);
   for await (const frame of frames) {
     if (aborted(ctx)) return;
-    applyFrame(ctx, frame.event, frame.data);
+    if (frame.known) applyEvent(ctx, frame.event);
+    else surfaceMalformed(ctx, frame.raw.event);
     // Advance the resume cursor to every id-bearing frame (even a malformed one)
     // so a reconnect never re-requests a frame already delivered.
     if (frame.id !== undefined) cursor.lastEventId = frame.id;

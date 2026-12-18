@@ -51,6 +51,7 @@ describe('server-verified external question — non-actionable pending card', ()
       format_payload: { url: 'https://example.com/authorise' },
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
       server_verified: true,
     });
   }
@@ -116,6 +117,7 @@ describe('channel-delivered interaction — "via <channel>" badge', () => {
       format_payload: {},
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
     };
     if (channel !== undefined) data.channel = channel;
     return encodeInteraction(data);
@@ -160,6 +162,7 @@ describe('interaction attribution — recipient / audience / origin badges', () 
       format_payload: {},
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
     };
     if (attribution.recipient !== undefined) data.recipient = attribution.recipient;
     if (attribution.audience !== undefined) data.audience = attribution.audience;

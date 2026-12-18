@@ -7,7 +7,7 @@
  * settled-empty → EmptyState, otherwise the grouped list). The two writes:
  *
  *   - ANSWER: each pending card's own `useMutation` (`InboxCard`) sends
- *     `answerInteraction(id, answer)`; a 409 (`ApiConflictError`) surfaces the specific
+ *     `answerInteraction(id, { answer })`; a 409 (`ApiConflictError`) surfaces the specific
  *     "already answered elsewhere" copy on that card.
  *   - WITHDRAW: each pending card's quiet "Cancel question" ghost opens the house
  *     `ConfirmDialog`; on confirm `cancelInteraction(id)` withdraws the ask without

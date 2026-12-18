@@ -2,12 +2,13 @@
  * Transport-level tests for the interactions client methods:
  * `listInteractions` — URL + page-window query params (`cursor`/`page_size`) and the
  * `{ data }` envelope unwrap; `answerInteraction` — URL (+ id encoding), HTTP
- * method, request-body shaping, the envelope unwrap, and the two loud failure
+ * method, each request body, the envelope unwrap, and the two loud failure
  * mappings the answer door emits: a 409 (already answered elsewhere →
  * `ApiConflictError`) and a 404 (the interaction expired → `ApiError`); and
  * `cancelInteraction` — the bodyless POST to the cancel door (+ id encoding), the
  * envelope unwrap, and the same 409 (already answered → `ApiConflictError`) / 404
- * (unknown → `ApiError`) mappings. A fake `fetch` records each request.
+ * (unknown → `ApiError`) mappings; and `streamInteractions` — a refused resume cursor's
+ * typed error. A fake `fetch` records each request.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -77,11 +78,19 @@ describe('interactions client transport', () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { interaction_id: 'q 1', status: 'answered' } }),
     );
-    const out = await client.answerInteraction('q 1', { choice: 'yes' });
+    const out = await client.answerInteraction('q 1', { answer: { choice: 'yes' } });
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/interactions/q%201/answer');
     expect(captured[0]?.body).toEqual({ answer: { choice: 'yes' } });
     expect(out).toEqual({ interaction_id: 'q 1', status: 'answered' });
+  });
+
+  it('answerInteraction POSTs a typed reply as { answer_text }', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { interaction_id: 'q1', status: 'answered' } }),
+    );
+    await client.answerInteraction('q1', { answer_text: 'the second one' });
+    expect(captured[0]?.body).toEqual({ answer_text: 'the second one' });
   });
 
   it('reactInteraction POSTs { event, values } to the id-encoded react route and returns the reply update', async () => {
@@ -142,14 +151,16 @@ describe('interactions client transport', () => {
 
   it('maps a 409 (already answered elsewhere) to ApiConflictError with the server message', async () => {
     const { client } = harness(() => jsonResponse({ error: 'interaction already answered' }, 409));
-    const err = await client.answerInteraction('q1', 'yes').catch((e: unknown) => e);
+    const err = await client.answerInteraction('q1', { answer: 'yes' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiConflictError);
     expect((err as ApiConflictError).message).toBe('interaction already answered');
   });
 
   it('maps a 404 (interaction expired / unknown) to a LOUD ApiError', async () => {
     const { client } = harness(() => jsonResponse({ error: "interaction 'q1' not found" }, 404));
-    await expect(client.answerInteraction('q1', 'yes')).rejects.toBeInstanceOf(ApiError);
+    await expect(client.answerInteraction('q1', { answer: 'yes' })).rejects.toBeInstanceOf(
+      ApiError,
+    );
   });
 
   // A `.`/`..`/absolute/empty interaction id would be collapsed by the browser URL
@@ -160,13 +171,30 @@ describe('interactions client transport', () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { interaction_id: 'q 1', status: 'answered' } }),
     );
-    expect(() => client.answerInteraction('..', 'yes')).toThrow(rule);
-    expect(() => client.answerInteraction('.', 'yes')).toThrow(rule);
-    expect(() => client.answerInteraction('', 'yes')).toThrow(rule);
+    expect(() => client.answerInteraction('..', { answer: 'yes' })).toThrow(rule);
+    expect(() => client.answerInteraction('.', { answer: 'yes' })).toThrow(rule);
+    expect(() => client.answerInteraction('', { answer: 'yes' })).toThrow(rule);
     expect(captured).toHaveLength(0);
-    await client.answerInteraction('q 1', { choice: 'yes' });
+    await client.answerInteraction('q 1', { answer: { choice: 'yes' } });
     expect(captured[0]?.url).toBe('/api/interactions/q%201/answer');
   });
+
+  it.each([400, 409])(
+    'streamInteractions throws a refused cursor (%i) with its status, code and message',
+    async (status) => {
+      const { client, captured } = harness(() =>
+        jsonResponse({ error: 'the cursor is refused', code: 'interactions-resume' }, status),
+      );
+      const err = await client.streamInteractions(undefined, '1-0').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).toMatchObject({
+        status,
+        code: 'interactions-resume',
+        message: 'the cursor is refused',
+      });
+      expect(captured[0]?.url).toContain('last_event_id=1-0');
+    },
+  );
 
   it('cancelInteraction POSTs bodyless to the id-encoded cancel route and unwraps the envelope', async () => {
     const { client, captured } = harness(() =>

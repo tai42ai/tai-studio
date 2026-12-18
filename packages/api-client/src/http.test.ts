@@ -627,15 +627,29 @@ describe('createApiClient', () => {
     expect((err as ApiError).code).toBeUndefined();
   });
 
-  it('returns an iterator of parsed frames for a 200 SSE body', async () => {
+  it('returns an iterator of parsed events for a 200 SSE body', async () => {
     const fetchImpl = vi.fn(async () =>
-      sseResponse('event: interaction.add\ndata: {"interaction_id":"q1"}\n\n'),
+      sseResponse(
+        'id: 1-0\nevent: interaction.answered\ndata: {"interaction_id":"q1","group_id":"g1"}\n\n' +
+          'id: 2-0\nevent: interaction.answered\ndata: {}\n\n',
+      ),
     );
     const client = createApiClient(config(fetchImpl));
     const frames = await client.streamInteractions();
     const collected = [];
     for await (const frame of frames) collected.push(frame);
-    expect(collected).toEqual([{ event: 'interaction.add', data: '{"interaction_id":"q1"}' }]);
+    expect(collected).toEqual([
+      {
+        known: true,
+        id: '1-0',
+        event: { event: 'interaction.answered', data: { interaction_id: 'q1', group_id: 'g1' } },
+      },
+      {
+        known: false,
+        id: '2-0',
+        raw: { event: 'interaction.answered', data: '{}', id: '2-0' },
+      },
+    ]);
   });
 });
 
@@ -713,7 +727,10 @@ describe('stream cancellation (AbortSignal)', () => {
     const frames = await client.streamInteractions(controller.signal);
     const iter = frames[Symbol.asyncIterator]();
     const first = await iter.next();
-    expect(first.value).toEqual({ event: 'message', data: '{"interaction_id":"x"}' });
+    expect(first.value).toEqual({
+      known: false,
+      raw: { event: 'message', data: '{"interaction_id":"x"}' },
+    });
     controller.abort();
     // A cancelled stream must raise a typed AbortError, never end silently.
     await expect(iter.next()).rejects.toMatchObject({ name: 'AbortError' });

@@ -21,7 +21,8 @@ export function InboxCard({
 }): ReactNode {
   const api = useApi();
   const answer = useMutation({
-    mutationFn: (value: unknown) => api.answerInteraction(interaction.interaction_id, value),
+    mutationFn: (value: unknown) =>
+      api.answerInteraction(interaction.interaction_id, { answer: value }),
   });
   return (
     <InteractionCard

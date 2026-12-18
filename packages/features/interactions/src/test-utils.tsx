@@ -12,8 +12,14 @@
  * and flushes React so assertions see the result. The paged pending base is the
  * `listInteractions` stub (`interactionsPage` builds a page).
  */
-import type { ApiClient, Interaction, InteractionsPage, MeProjection } from '@tai42/api-client';
-import { servedConstants } from '@tai42/api-client';
+import type {
+  ApiClient,
+  Interaction,
+  InteractionsPage,
+  MeProjection,
+  ParsedInteractionEvent,
+} from '@tai42/api-client';
+import { parseInteractionFrame, servedConstants } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
@@ -127,19 +133,13 @@ const baseProjection: MeProjection = {
 
 // -- scripted SSE stream -----------------------------------------------------
 
-/** The SSE frame shape `useInteractionsStream` reads (`event` + `data`). */
-export interface Frame {
-  readonly event: string;
-  readonly data: string;
-}
-
 export interface StreamChannel {
-  /** Push one SSE frame; delivered to the live async iterator (or buffered). */
+  /** Push one SSE frame, parsed as the client parses it; delivered to the live async iterator (or buffered). */
   emit(event: string, data: string): void;
   /** End the stream (the iterator returns). */
   close(): void;
   /** The async iterator `streamInteractions` hands to the hook. */
-  readonly iterator: AsyncGenerator<Frame>;
+  readonly iterator: AsyncGenerator<ParsedInteractionEvent>;
 }
 
 /**
@@ -148,11 +148,11 @@ export interface StreamChannel {
  * iterating is never lost.
  */
 export function makeChannel(): StreamChannel {
-  const buffer: Frame[] = [];
-  let waiting: ((result: IteratorResult<Frame>) => void) | null = null;
+  const buffer: ParsedInteractionEvent[] = [];
+  let waiting: ((result: IteratorResult<ParsedInteractionEvent>) => void) | null = null;
   let closed = false;
 
-  async function* generate(): AsyncGenerator<Frame> {
+  async function* generate(): AsyncGenerator<ParsedInteractionEvent> {
     for (;;) {
       const buffered = buffer.shift();
       if (buffered !== undefined) {
@@ -160,7 +160,7 @@ export function makeChannel(): StreamChannel {
         continue;
       }
       if (closed) return;
-      const next = await new Promise<IteratorResult<Frame>>((resolve) => {
+      const next = await new Promise<IteratorResult<ParsedInteractionEvent>>((resolve) => {
         waiting = resolve;
       });
       if (next.done === true) return;
@@ -170,7 +170,7 @@ export function makeChannel(): StreamChannel {
 
   return {
     emit(event, data) {
-      const frame: Frame = { event, data };
+      const frame = parseInteractionFrame({ event, data });
       if (waiting !== null) {
         const resolve = waiting;
         waiting = null;
@@ -285,6 +285,7 @@ export function interactionJson(fields: {
     format_payload: fields.format_payload ?? {},
     created_at: '2026-07-04T00:00:00Z',
     timeout_at: '2026-07-04T00:05:00Z',
+    sensitive: false,
   });
 }
 
@@ -314,6 +315,10 @@ export function pendingItem(id: string, extra: Partial<Interaction> = {}): Inter
     audience: null,
     media: null,
     payload: null,
+    wording: null,
+    data: null,
+    pages: null,
+    reactions: null,
     ...extra,
   };
 }
