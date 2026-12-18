@@ -8,6 +8,7 @@ import {
   type ApiConfig,
   apiDownload,
   apiRequest,
+  apiStream,
   apiText,
   apiUpload,
   encodePathPart,
@@ -766,5 +767,60 @@ describe('encodeSegment (single-segment id guard)', () => {
   it('encodes a numeric id to its digits (a version can never be unsafe)', () => {
     expect(encodeSegment(2)).toBe('2');
     expect(encodeSegment(0)).toBe('0');
+  });
+});
+
+describe('apiStream', () => {
+  const sse = () =>
+    new Response('id: 4\nevent: a\ndata: 1\n\nevent: b\ndata: 2\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+
+  it('yields the frames of an open sent with the auth header and no cursor', async () => {
+    const { fetchImpl, requests } = recordingFetch(sse);
+    const frames = [];
+    for await (const frame of await apiStream(config(fetchImpl), '/api/x')) frames.push(frame);
+    expect(frames).toEqual([
+      { id: '4', event: 'a', data: '1' },
+      { event: 'b', data: '2' },
+    ]);
+    const { headers } = only(requests);
+    expect(headers.get('accept')).toBe('text/event-stream');
+    expect(headers.get('x-api-key')).toBe('k');
+    expect(headers.get('content-type')).toBeNull();
+    expect(headers.get('last-event-id')).toBeNull();
+  });
+
+  it('sends the cursor as Last-Event-ID, and a distinct URL on every open', async () => {
+    const { fetchImpl, requests } = recordingFetch(sse);
+    await apiStream(config(fetchImpl), '/api/x', { lastEventId: '4' });
+    await apiStream(config(fetchImpl), '/api/x', { lastEventId: '4' });
+    expect(requests.map((request) => request.headers.get('last-event-id'))).toEqual(['4', '4']);
+    expect(new Set(requests.map((request) => request.url)).size).toBe(2);
+  });
+
+  it.each(REFUSALS)('throws a $status open as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(apiStream(config(fetchImpl), '/api/x')).rejects.toMatchObject({ name, ...fields });
+  });
+
+  it('carries the delay a refused open names', async () => {
+    const { fetchImpl } = recordingFetch(
+      () =>
+        new Response(JSON.stringify({ error: 'reloading' }), {
+          status: 503,
+          headers: { 'Retry-After': '2' },
+        }),
+    );
+    await expect(apiStream(config(fetchImpl), '/api/x')).rejects.toMatchObject({
+      status: 503,
+      retryAfterSeconds: 2,
+    });
+  });
+
+  it('rejects with what the fetch raised', async () => {
+    const raised = new TypeError('network down');
+    const fetchImpl = vi.fn(() => Promise.reject(raised));
+    await expect(apiStream(config(fetchImpl), '/api/x')).rejects.toBe(raised);
   });
 });

@@ -3,53 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { mediaRef, session, workspaceEntry } from './schemas/sessions';
 import { parseSessionFrame, sessionEvent, type SessionEventOf } from './sessions';
 import { SseFrameParser } from './sse';
+import { SESSION_RECORD } from './test-utils';
 
 const AT = '2026-03-01T10:00:00.123456+00:00';
 const EXPIRES_AT = '2026-03-08T10:00:00Z';
-
-const RECORD = {
-  id: 'ses-1',
-  key: null,
-  origin: { record: { kind: 'route', name: 'alerts' }, key: 'k-1' },
-  forked_from: { session: 'ses-0', turn: null },
-  agent: 'assistant',
-  agent_version: 2,
-  built_version: 2,
-  started_builds: [],
-  kind: 'fake',
-  state: 'idle',
-  keep_running: false,
-  network: 'egress',
-  sandbox_session_id: 'sb-1',
-  opened_at: EXPIRES_AT,
-  last_turn_at: null,
-  last_work_at: null,
-  last_files_at: null,
-  closed_at: null,
-  expires_at: EXPIRES_AT,
-  expiry_cause: 'lifetime',
-  kind_state_until: null,
-  removal_at: null,
-  idle_shutdown_seconds: 600,
-  open_work: { 'w-1': 1 },
-  holder: null,
-  lease_until: null,
-  owner: 'alice',
-  visibility: 'private',
-  shared_with: null,
-  enabled: true,
-  runs_as: null,
-  runs_as_fingerprint: null,
-  transferred_at: null,
-  transferred_by: null,
-};
 
 const ECHO = { input_id: 'in-1', text: 'hello', attachments: ['m-1'], door: 'studio' };
 const ENGINE = { source: 'engine', kind: 'timer' };
 
 /** Data the server writes under each name, the variants of a name's shape one entry each. */
 const LOGGED: Record<string, readonly unknown[]> = {
-  'session.opened': [RECORD],
+  'session.opened': [SESSION_RECORD],
   'session.agent_version': [{ from: 1, to: 2 }],
   'session.asleep': [{}],
   'session.woke': [{}],
@@ -276,7 +240,12 @@ describe('parseSessionFrame', () => {
 
 describe('the session schemas', () => {
   it('reads a session with its compute', () => {
-    const view = { ...RECORD, compute: 'asleep', compute_cause: 'sleep', compute_detail: null };
+    const view = {
+      ...SESSION_RECORD,
+      compute: 'asleep',
+      compute_cause: 'sleep',
+      compute_detail: null,
+    };
     expect(session.parse(view)).toEqual(view);
   });
 

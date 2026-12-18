@@ -23,6 +23,33 @@ export const sessionListing = openapi.sessionListing;
 export type SessionListing = z.infer<typeof sessionListing>;
 export type SessionSummary = SessionListing['items'][number];
 
+/** One session with its usage (`GET /api/sessions/{id}`). */
+export const sessionDetail = openapi.sessionDetail;
+export type SessionDetail = z.infer<typeof sessionDetail>;
+
+/** The bodies the session acts take; an optional member left out is the server's default. */
+export type SessionOpen = z.input<typeof openapi.sessionOpen>;
+export type SessionClose = z.input<typeof openapi.sessionClose>;
+export type SessionVersionMove = z.input<typeof openapi.sessionVersionMove>;
+export type SessionFork = z.input<typeof openapi.sessionFork>;
+export type SessionRewind = z.input<typeof openapi.sessionRewind>;
+
+/** An input taken: its id, and its turn, `null` while the input waits for one. */
+export const inputAccepted = openapi.inputAccepted;
+export type InputAccepted = z.infer<typeof inputAccepted>;
+
+/** A stop taken: the turn it stops. */
+export const stopAccepted = openapi.stopAccepted;
+export type StopAccepted = z.infer<typeof stopAccepted>;
+
+/** A workspace put: the path it landed at and the bytes sent. */
+export const filePut = openapi.filePut;
+export type FilePut = z.infer<typeof filePut>;
+
+/** An uploaded media: the id an input attaches it by, its kind and the type the server read from its bytes. */
+export const mediaAccepted = openapi.mediaAccepted;
+export type MediaAccepted = z.infer<typeof mediaAccepted>;
+
 /** The id of an uploaded media file, as an input's `attachments` name it. */
 export const mediaRef = openapi.sessionInput.shape.attachments.unwrap().element;
 export type MediaRef = z.infer<typeof mediaRef>;
@@ -39,3 +66,7 @@ export const workspaceEntry = z.object({
   modified_at: z.iso.datetime({ offset: true }),
 });
 export type WorkspaceEntry = z.infer<typeof workspaceEntry>;
+
+/** A workspace directory's listing. */
+export const workspaceListing = z.object({ entries: z.array(workspaceEntry) });
+export type WorkspaceListing = z.infer<typeof workspaceListing>;

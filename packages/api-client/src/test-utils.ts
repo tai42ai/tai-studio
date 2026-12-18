@@ -1,0 +1,41 @@
+/** Wire payloads more than one test file reads. */
+
+const TIME = '2026-03-08T10:00:00Z';
+
+/** A session's record as the server writes it, every field present. */
+export const SESSION_RECORD = {
+  id: 'ses-1',
+  key: null,
+  origin: { record: { kind: 'route', name: 'alerts' }, key: 'k-1' },
+  forked_from: { session: 'ses-0', turn: null },
+  agent: 'assistant',
+  agent_version: 2,
+  built_version: 2,
+  started_builds: [],
+  kind: 'fake',
+  state: 'idle',
+  keep_running: false,
+  network: 'egress',
+  sandbox_session_id: 'sb-1',
+  opened_at: TIME,
+  last_turn_at: null,
+  last_work_at: null,
+  last_files_at: null,
+  closed_at: null,
+  expires_at: TIME,
+  expiry_cause: 'lifetime',
+  kind_state_until: null,
+  removal_at: null,
+  idle_shutdown_seconds: 600,
+  open_work: { 'w-1': 1 },
+  holder: null,
+  lease_until: null,
+  owner: 'alice',
+  visibility: 'private',
+  shared_with: null,
+  enabled: true,
+  runs_as: null,
+  runs_as_fingerprint: null,
+  transferred_at: null,
+  transferred_by: null,
+};

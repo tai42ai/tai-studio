@@ -12,6 +12,7 @@ import type { z } from 'zod';
 import { ApiConflictError, ApiError, ApiSchemaError, ApiUnauthorizedError } from './errors';
 import { checkFailedReplyRoll } from './failed-reply-roll';
 import { API_KEY_HEADER } from './headers';
+import { readSseFrames, type SseFrame, sseOpenToken } from './sse';
 
 /** Supplies the current API key (in-memory or sessionStorage-backed) + base URL. */
 export interface ApiConfig {
@@ -34,6 +35,13 @@ export interface RequestOptions {
   // `tags=a&tags=b`); a scalar is sent once. `undefined` values are dropped.
   readonly query?: Record<string, string | number | string[] | undefined>;
   readonly signal?: AbortSignal;
+}
+
+/** What an SSE open takes: a request without a body, resumed after `lastEventId` where one is given. */
+export interface StreamOptions {
+  readonly signal?: AbortSignal;
+  /** The `id` of the last frame the caller saw, sent as `Last-Event-ID`; absent on a first open. */
+  readonly lastEventId?: string;
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json' } as const;
@@ -97,7 +105,7 @@ function buildUrl(base: string, path: string, query?: RequestOptions['query']): 
   return qs ? `${url}?${qs}` : url;
 }
 
-/** The content headers and the wire body one `RequestOptions.body` stands for. */
+/** The wire body and the headers one kind of request adds to the ones every request carries. */
 interface EncodedBody {
   readonly headers: Record<string, string>;
   readonly body: BodyInit | undefined;
@@ -276,6 +284,34 @@ export function apiUpload<S extends z.ZodType>(
   options: Omit<RequestOptions, 'method' | 'body'> = {},
 ): Promise<z.infer<S>> {
   return apiRequest(config, path, schema, { ...options, method: 'POST', body: form });
+}
+
+/**
+ * Open an SSE endpoint and return its frames. The open is a distinct URL each time, as
+ * {@link sseOpenToken} requires. A refused open throws as {@link throwResponseError} says,
+ * before any frame, so a caller reads the status of a refused cursor.
+ */
+export async function apiStream(
+  config: ApiConfig,
+  path: string,
+  { signal, lastEventId }: StreamOptions = {},
+): Promise<AsyncGenerator<SseFrame>> {
+  const resume: Record<string, string> =
+    lastEventId === undefined ? {} : { 'last-event-id': lastEventId };
+  const response = await sendRequest(
+    config,
+    path,
+    { accept: 'text/event-stream', query: { _: sseOpenToken() }, signal },
+    { headers: resume, body: undefined },
+  );
+  if (!response.ok) {
+    await throwResponseError(
+      response,
+      path,
+      retryAfterSeconds(response.headers.get('Retry-After')),
+    );
+  }
+  return readSseFrames(response, signal);
 }
 
 function isDataEnvelope(value: unknown): value is { data: unknown } {

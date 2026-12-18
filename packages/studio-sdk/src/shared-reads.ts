@@ -37,7 +37,7 @@ export function agentsQuery(api: ApiClient) {
 export function callerSessionsQuery(api: ApiClient) {
   return {
     queryKey: callerSessionsKey,
-    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listSessions(signal),
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listSessions({}, signal),
   };
 }
 
