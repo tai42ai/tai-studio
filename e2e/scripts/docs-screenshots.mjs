@@ -1290,10 +1290,10 @@ const PICKER_STORED_FILES = [
   transferred_by: null,
 }));
 
-/** The saved agent the Skills section frame opens: an installed skill pinned at an older
- * version than the one installed, and a folder of stored files. */
-const PICKER_TEMPLATE = {
-  ...AGENT_TEMPLATES[0],
+/** The saved agent's version body the Skills section frame opens: an installed skill pinned at
+ * an older version than the one installed, and a folder of stored files. */
+const PICKER_TEMPLATE_BODY = {
+  kind: AGENT_TEMPLATES[0].kind,
   instructions: 'Summarise the open alerts.',
   environment: { image: null, packages: null },
   skills: [
@@ -1317,6 +1317,12 @@ const PICKER_TEMPLATE = {
   network: null,
   keep_running: false,
   kind_settings: {},
+};
+
+/** The saved agent as `GET /api/agents/{name}` returns it. */
+const PICKER_TEMPLATE = {
+  ...AGENT_TEMPLATES[0],
+  ...PICKER_TEMPLATE_BODY,
   transferred_at: null,
   transferred_by: null,
 };
@@ -1332,7 +1338,7 @@ async function stubAgentEditor(page) {
   await stubGet(page, `/api/agents/${PICKER_TEMPLATE.name}/versions`, [
     {
       version: PICKER_TEMPLATE.version,
-      body: PICKER_TEMPLATE,
+      body: PICKER_TEMPLATE_BODY,
       is_current: true,
       created_at: '2026-01-01T00:00:00Z',
       tags: [],

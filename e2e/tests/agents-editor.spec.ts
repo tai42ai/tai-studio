@@ -62,8 +62,9 @@ const TEMPLATES = [
   },
 ];
 
-const TEMPLATE_VIEW = {
-  ...TEMPLATES[0],
+/** The served template's version body: a version's fields alone, as its history lists them. */
+const TEMPLATE_BODY = {
+  kind: 'echo',
   instructions: 'Summarise the open alerts.',
   environment: { image: null, packages: null },
   skills: [],
@@ -72,6 +73,11 @@ const TEMPLATE_VIEW = {
   network: null,
   keep_running: false,
   kind_settings: {},
+};
+
+const TEMPLATE_VIEW = {
+  ...TEMPLATES[0],
+  ...TEMPLATE_BODY,
   transferred_at: null,
   transferred_by: null,
 };
@@ -143,7 +149,7 @@ async function stubAgentsScreen(page: Page): Promise<void> {
   await stubRead(page, '/api/agents/status-digest/versions', {
     data: [3, 2, 1].map((version) => ({
       version,
-      body: TEMPLATE_VIEW,
+      body: TEMPLATE_BODY,
       is_current: version === 3,
       created_at: '2026-01-01T00:00:00Z',
       tags: version === 2 ? ['stable'] : [],
