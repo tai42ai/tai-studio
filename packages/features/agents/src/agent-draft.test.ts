@@ -37,7 +37,13 @@ describe('the agent draft', () => {
       const draft = templateDraft(
         template({
           [member]: [
-            { name: 'review', source: 'skills/review', files: ['skills/review/SKILL.md'] },
+            {
+              name: 'review',
+              item: null,
+              source: 'skills/review',
+              version: null,
+              files: ['skills/review/SKILL.md'],
+            },
           ],
         }),
         defaults(),
@@ -48,6 +54,36 @@ describe('the agent draft', () => {
       ]);
     },
   );
+
+  it('holds an installed skill by its item alone and saves it as {name, item}', () => {
+    const draft = templateDraft(
+      template({
+        skills: [
+          {
+            name: 'helper',
+            item: 'helper',
+            version: '1.0.0',
+            source: 'installed-skills/helper/1.0.0',
+            files: ['installed-skills/helper/1.0.0/SKILL.md'],
+          },
+        ],
+      }),
+      defaults(),
+    );
+    expect(draft.skills).toEqual([{ name: 'helper', item: 'helper' }]);
+    expect(agentBody(draft, { kind: kind() }).skills).toEqual([{ name: 'helper', item: 'helper' }]);
+  });
+
+  it('refuses a read folder that names neither an item nor a source', () => {
+    expect(() =>
+      templateDraft(
+        template({
+          kind_folders: [{ name: 'guide', item: null, source: null, version: null, files: null }],
+        }),
+        defaults(),
+      ),
+    ).toThrow("The template's folder guide names no source.");
+  });
 
   it('opens a new agent on no kind folders and saves none', () => {
     const draft = newAgentDraft(defaults());

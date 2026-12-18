@@ -128,8 +128,10 @@ export const agentTemplate: z.ZodObject<{
     kind: z.ZodString;
     kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
         files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+        item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         name: z.ZodString;
-        source: z.ZodString;
+        source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     name: z.ZodString;
@@ -142,8 +144,10 @@ export const agentTemplate: z.ZodObject<{
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
     skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
         files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+        item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         name: z.ZodString;
-        source: z.ZodString;
+        source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
     transferred_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -172,8 +176,9 @@ export const agentTemplateBody: z.ZodObject<{
     keep_running: z.ZodDefault<z.ZodBoolean>;
     kind: z.ZodString;
     kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         name: z.ZodString;
-        source: z.ZodString;
+        source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
@@ -182,8 +187,9 @@ export const agentTemplateBody: z.ZodObject<{
         egress: "egress";
     }>>>;
     skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         name: z.ZodString;
-        source: z.ZodString;
+        source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
 }, z.core.$strict>;
@@ -221,8 +227,10 @@ export const agentTemplateVersion: z.ZodObject<{
         kind: z.ZodString;
         kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
             files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             name: z.ZodString;
-            source: z.ZodString;
+            source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
@@ -232,8 +240,10 @@ export const agentTemplateVersion: z.ZodObject<{
         }>>>;
         skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
             files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             name: z.ZodString;
-            source: z.ZodString;
+            source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
     }, z.core.$strict>;
@@ -259,8 +269,10 @@ export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
         kind: z.ZodString;
         kind_folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
             files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             name: z.ZodString;
-            source: z.ZodString;
+            source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         network: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
@@ -270,8 +282,10 @@ export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
         }>>>;
         skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
             files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             name: z.ZodString;
-            source: z.ZodString;
+            source: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            version: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         tools: z.ZodDefault<z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"all-readable">, z.ZodNull]>>;
     }, z.core.$strict>;
@@ -1014,6 +1028,10 @@ export const apiRoutes: {
     readonly get_api_sessions_session_id_files_path: {
         readonly method: "GET";
         readonly path: "/api/sessions/{session_id}/files/{path:path}";
+    };
+    readonly get_api_skills: {
+        readonly method: "GET";
+        readonly path: "/api/skills";
     };
     readonly get_api_state_pending_saves: {
         readonly method: "GET";
@@ -5725,6 +5743,8 @@ export function createApiClient(config: ApiConfig): {
         next_run_at_ts: number | null;
         owner: string;
         paused: boolean;
+        runs_as: string | null;
+        runs_as_fingerprint: string | null;
         shared_with: string[] | "*" | null;
         target_kind: "agent" | "tool" | "session";
         target_name: string;
@@ -6537,8 +6557,10 @@ export function createApiClient(config: ApiConfig): {
         kind: string;
         kind_folders: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         kind_settings: Record<string, unknown>;
         name: string;
@@ -6547,8 +6569,10 @@ export function createApiClient(config: ApiConfig): {
         shared_with: string[] | "*" | null;
         skills: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         tools: string[] | "all-readable" | null;
         transferred_at: string | null;
@@ -6571,8 +6595,10 @@ export function createApiClient(config: ApiConfig): {
         kind: string;
         kind_folders: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         kind_settings: Record<string, unknown>;
         name: string;
@@ -6581,8 +6607,10 @@ export function createApiClient(config: ApiConfig): {
         shared_with: string[] | "*" | null;
         skills: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         tools: string[] | "all-readable" | null;
         transferred_at: string | null;
@@ -6605,8 +6633,10 @@ export function createApiClient(config: ApiConfig): {
         kind: string;
         kind_folders: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         kind_settings: Record<string, unknown>;
         name: string;
@@ -6615,8 +6645,10 @@ export function createApiClient(config: ApiConfig): {
         shared_with: string[] | "*" | null;
         skills: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         tools: string[] | "all-readable" | null;
         transferred_at: string | null;
@@ -6639,15 +6671,19 @@ export function createApiClient(config: ApiConfig): {
             kind: string;
             kind_folders: {
                 files: string[] | null;
+                item: string | null;
                 name: string;
-                source: string;
+                source: string | null;
+                version: string | null;
             }[];
             kind_settings: Record<string, unknown>;
             network: "none" | "internal" | "egress" | null;
             skills: {
                 files: string[] | null;
+                item: string | null;
                 name: string;
-                source: string;
+                source: string | null;
+                version: string | null;
             }[];
             tools: string[] | "all-readable" | null;
             environment?: {
@@ -6671,8 +6707,10 @@ export function createApiClient(config: ApiConfig): {
         kind: string;
         kind_folders: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         kind_settings: Record<string, unknown>;
         name: string;
@@ -6681,8 +6719,10 @@ export function createApiClient(config: ApiConfig): {
         shared_with: string[] | "*" | null;
         skills: {
             files: string[] | null;
+            item: string | null;
             name: string;
-            source: string;
+            source: string | null;
+            version: string | null;
         }[];
         tools: string[] | "all-readable" | null;
         transferred_at: string | null;
@@ -16194,6 +16234,8 @@ const scheduleList: z.ZodArray<z.ZodObject<{
     next_run_at_ts: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     owner: z.ZodString;
     paused: z.ZodBoolean;
+    runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
     target_kind: z.ZodEnum<{
         agent: "agent";
@@ -16236,6 +16278,8 @@ const scheduleListRow: z.ZodObject<{
     next_run_at_ts: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     owner: z.ZodString;
     paused: z.ZodBoolean;
+    runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
     target_kind: z.ZodEnum<{
         agent: "agent";
@@ -22203,7 +22247,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "One row of the schedule listing: no arguments, no kwargs.\n\n``paused`` is the owner's pause; ``enabled``, ``owner``, ``visibility``, ``shared_with``,\n``transferred_by`` and ``transferred_at`` are the schedule's ownership fields.\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.";
+        readonly description: "One row of the schedule listing: no arguments, no kwargs.\n\n``paused`` is the owner's pause; ``enabled``, ``owner``, ``visibility``, ``shared_with``,\n``runs_as``, ``runs_as_fingerprint``, ``transferred_by`` and ``transferred_at`` are the\nschedule's ownership fields; the ``runs_as`` pair is absent on a schedule that runs as no key.\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.";
         readonly properties: {
             readonly cadence: {
                 readonly discriminator: {
@@ -22262,6 +22306,24 @@ export const servedDocumentsJson: {
             readonly paused: {
                 readonly title: "Paused";
                 readonly type: "boolean";
+            };
+            readonly runs_as: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Runs As";
+            };
+            readonly runs_as_fingerprint: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Runs As Fingerprint";
             };
             readonly shared_with: {
                 readonly anyOf: readonly [{

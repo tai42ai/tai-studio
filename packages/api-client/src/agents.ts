@@ -35,8 +35,9 @@ export type AgentNetworkTier = NonNullable<AgentTemplate['network']>;
 
 /**
  * One stored folder as a body names it in `skills` or `kind_folders`: the name it is written
- * under and the folder of stored files it takes. A read adds `files`, the ids its version's
- * save pinned.
+ * under and either the folder of stored files it takes (`source`) or, for a skill, the
+ * installed skill it takes (`item`). A read adds `files`, the ids its version's save pinned,
+ * and an installed skill's resolved `source` and `version`.
  */
 export type AgentTemplateFolder = NonNullable<AgentTemplateBody['skills']>[number];
 

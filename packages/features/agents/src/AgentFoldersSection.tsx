@@ -1,9 +1,9 @@
 /**
  * An editor section of stored folders, *Skills* or *Kind folders*: a picker over the folders
  * of the caller's stored files and the chosen ones as chips with remove. A chosen folder takes
- * its last path segment as its name, the one name the kind writes or reads it under.
+ * its last path segment as its name, the one name the kind writes or reads it under. A chip
+ * shows an installed skill by its item.
  */
-import type { AgentTemplateFolder } from '@tai42/api-client';
 import {
   CloseIcon,
   errorMessage,
@@ -17,6 +17,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import type { DraftFolder } from './agent-draft';
 import { EditorSection } from './EditorSection';
 
 /** The words of one folders section. */
@@ -45,8 +46,8 @@ export const KIND_FOLDERS_WORDS: FoldersSectionWords = {
 
 export interface AgentFoldersSectionProps {
   readonly words: FoldersSectionWords;
-  readonly folders: readonly AgentTemplateFolder[];
-  readonly onChange: (folders: AgentTemplateFolder[]) => void;
+  readonly folders: readonly DraftFolder[];
+  readonly onChange: (folders: DraftFolder[]) => void;
   readonly error: string | undefined;
   readonly disabled: boolean;
 }
@@ -62,8 +63,13 @@ export function storedFolders(ids: readonly string[]): string[] {
 }
 
 /** The stored folder a chosen folder gives: its last path segment as the name. */
-export function folderOfPath(folder: string): AgentTemplateFolder {
+export function folderOfPath(folder: string): DraftFolder {
   return { name: folder.slice(folder.lastIndexOf('/') + 1), source: folder };
+}
+
+/** What names a folder on its chip: an installed skill's item, any other folder's source. */
+function folderIdentity(folder: DraftFolder): string {
+  return 'item' in folder ? folder.item : folder.source;
 }
 
 function FolderChips({ words, folders, onChange, disabled }: AgentFoldersSectionProps): ReactNode {
@@ -72,23 +78,26 @@ function FolderChips({ words, folders, onChange, disabled }: AgentFoldersSection
   }
   return (
     <div className="tai-row" role="list" aria-label={words.title}>
-      {folders.map((folder) => (
-        <span key={folder.source} role="listitem" className="tai-chip tai-chip-static">
-          <span className="tai-mono">{folder.name}</span>
-          <span className="tai-muted">{folder.source}</span>
-          <button
-            type="button"
-            className="tai-icon-btn"
-            aria-label={`Remove ${words.noun} ${folder.source}`}
-            disabled={disabled}
-            onClick={() => {
-              onChange(folders.filter((other) => other.source !== folder.source));
-            }}
-          >
-            <CloseIcon />
-          </button>
-        </span>
-      ))}
+      {folders.map((folder) => {
+        const identity = folderIdentity(folder);
+        return (
+          <span key={identity} role="listitem" className="tai-chip tai-chip-static">
+            <span className="tai-mono">{folder.name}</span>
+            <span className="tai-muted">{identity}</span>
+            <button
+              type="button"
+              className="tai-icon-btn"
+              aria-label={`Remove ${words.noun} ${identity}`}
+              disabled={disabled}
+              onClick={() => {
+                onChange(folders.filter((other) => other !== folder));
+              }}
+            >
+              <CloseIcon />
+            </button>
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -105,7 +114,7 @@ function AddFolder({ folders, onChange, disabled }: AgentFoldersSectionProps): R
     );
   }
   const stored = storedFolders(files.data ?? []);
-  const chosen = new Set(folders.map((folder) => folder.source));
+  const chosen = new Set(folders.flatMap((folder) => ('source' in folder ? [folder.source] : [])));
   const options = stored
     .filter((folder) => !chosen.has(folder))
     .map((folder) => ({ value: folder, label: folder }));

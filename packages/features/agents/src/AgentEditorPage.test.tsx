@@ -763,6 +763,44 @@ describe('the editor of an existing agent', () => {
     expect(body?.kind_settings).toEqual(stored);
   });
 
+  it('shows an installed skill by its item and re-saves it unchanged as {name, item}', async () => {
+    const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
+      Promise.resolve(template({ name, version: 3 })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            template({
+              name,
+              skills: [
+                {
+                  name: 'helper',
+                  item: 'helper',
+                  source: 'installed-skills/helper/1.0.0',
+                  version: '1.0.0',
+                  files: ['installed-skills/helper/1.0.0/SKILL.md'],
+                },
+              ],
+            }),
+          ),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const chip = within(await screen.findByRole('list', { name: 'Skills' })).getByRole('listitem');
+    expect(chip).toHaveTextContent(/^helperhelper$/);
+    expect(screen.getByRole('button', { name: 'Remove skill helper' })).toBeInTheDocument();
+    await userEvent.setup().click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledTimes(1);
+    });
+    expect(saveAgentVersion.mock.calls[0]?.[1]?.skills).toEqual([
+      { name: 'helper', item: 'helper' },
+    ]);
+  });
+
   it('lists the versions newest first with their tags, and rolls back behind a confirm', async () => {
     const rolledBack = template({ version: 1, instructions: 'Write the first notes.' });
     const rollbackAgent = vi.fn(() => Promise.resolve(rolledBack));
