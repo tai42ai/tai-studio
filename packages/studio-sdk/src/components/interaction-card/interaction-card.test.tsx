@@ -1,0 +1,376 @@
+import type { AnswerFormat, ApiClient } from '@tai42/api-client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { MALFORMED, question, renderCard, XSS } from './test-question-card';
+
+type Answer = ApiClient['answerInteraction'];
+
+const landed = () =>
+  vi.fn<Answer>().mockResolvedValue({ interaction_id: 'q-1', status: 'answered' });
+
+const refused = (message: string) =>
+  vi.fn<Answer>().mockRejectedValue(Object.assign(new Error(message), { status: 409 }));
+
+const held = () => vi.fn<Answer>(() => new Promise<never>(() => undefined));
+
+describe("InteractionCard — each format's value is sent as the answer", () => {
+  it('text: the typed text, once it has non-whitespace content', async () => {
+    const user = userEvent.setup();
+    const answer = landed();
+    renderCard(question({ question: 'Name?' }), { answer });
+    const control = screen.getByLabelText('Your answer');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(control.tagName).toBe('TEXTAREA');
+    expect(submit).toBeDisabled();
+    await user.type(control, '   ');
+    expect(submit).toBeDisabled();
+    await user.type(control, 'Ada');
+    await user.click(submit);
+    expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: '   Ada' });
+  });
+
+  it.each([
+    ['Yes', true],
+    ['No', false],
+  ])('confirm: %s sends %s', async (name, value) => {
+    const user = userEvent.setup();
+    const answer = landed();
+    renderCard(question({ answer_format: 'confirm', question: 'Proceed?' }), { answer });
+    await user.click(screen.getByRole('button', { name }));
+    expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: value });
+  });
+
+  it('select: the chosen option', async () => {
+    const user = userEvent.setup();
+    const answer = landed();
+    renderCard(
+      question({
+        answer_format: 'select',
+        question: 'Pick a colour',
+        format_payload: { options: ['red', 'green', 'blue'] },
+      }),
+      { answer },
+    );
+    await user.click(screen.getByRole('radio', { name: 'green' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: 'green' });
+  });
+
+  it('form: the filled object', async () => {
+    const user = userEvent.setup();
+    const answer = landed();
+    renderCard(
+      question({
+        answer_format: 'form',
+        question: 'Fill this in',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: { name: { type: 'string' } },
+            required: ['name'],
+          },
+        },
+      }),
+      { answer },
+    );
+    await user.type(screen.getByLabelText('name'), 'Ada');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: { name: 'Ada' } });
+  });
+});
+
+describe('InteractionCard — sending, refused, answered', () => {
+  it('disables every control while the answer is being sent', async () => {
+    const user = userEvent.setup();
+    renderCard(question({ answer_format: 'confirm' }), { answer: held(), onCancel: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    for (const name of ['Yes', 'No', 'Cancel question']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+  });
+
+  it("shows a refusal in the server's words and stays open", async () => {
+    const user = userEvent.setup();
+    renderCard(question({ answer_format: 'confirm' }), {
+      answer: refused('Interaction already answered'),
+    });
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Interaction already answered');
+    expect(screen.getByRole('button', { name: 'Yes' })).toBeEnabled();
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    'answered, sensitive %s: the state alone, with the not-stored note %i times',
+    (sensitive, notes) => {
+      renderCard(question({ answered: true, sensitive, wording: MALFORMED }), {
+        onCancel: vi.fn(),
+      });
+      expect(screen.getByTestId('interaction-answered')).toHaveTextContent('Answered');
+      expect(screen.queryAllByText('content not stored')).toHaveLength(notes);
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe('InteractionCard — "Cancel question"', () => {
+  it('asks the page, sending nothing itself', async () => {
+    const user = userEvent.setup();
+    const answer = landed();
+    const onCancel = vi.fn();
+    renderCard(question({}), { answer, onCancel });
+    await user.click(screen.getByRole('button', { name: 'Cancel question' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('is not drawn where the page supplies no cancel', () => {
+    renderCard(question({}));
+    expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+});
+
+describe('InteractionCard — a structured ask', () => {
+  const payload = { command: 'rm notes.txt', question: 'not read', nested: { paths: ['a'] } };
+
+  it('shows the payload whole as formatted JSON under the question', () => {
+    const { container } = renderCard(question({ question: 'Run this?', payload }));
+    const code = container.querySelector('pre code');
+    expect(code?.textContent).toBe(JSON.stringify(payload, null, 2));
+    const text = screen.getByText('Run this?');
+    expect(text.compareDocumentPosition(code as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('shows the payload alone where the question has no text', () => {
+    const { container } = renderCard(question({ payload }));
+    expect(container.querySelector('pre code')).not.toBeNull();
+    expect(screen.getByTestId('interaction-card').querySelector('p')).toBeNull();
+  });
+
+  it('shows no block where the ask carries no payload', () => {
+    const { container } = renderCard(question({ question: 'Name?' }));
+    expect(container.querySelector('pre')).toBeNull();
+  });
+});
+
+describe('InteractionCard — malformed blocks', () => {
+  it('shows the notice of a malformed wording and stays answerable with the default words', async () => {
+    const user = userEvent.setup();
+    const answer = landed();
+    renderCard(question({ answer_format: 'confirm', wording: MALFORMED }), { answer });
+    expect(screen.getByTestId('malformed-payload')).toHaveTextContent(
+      "This question's wording is malformed: the default words are shown.",
+    );
+    expect(screen.getByRole('button', { name: 'No' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => {
+      expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: true });
+    });
+  });
+
+  it('shows no notice for a wording that parsed', () => {
+    renderCard(question({ wording: { answer: { submit: 'Send' } } }));
+    expect(screen.queryByTestId('malformed-payload')).not.toBeInTheDocument();
+  });
+
+  it('shows the notice in place of a select whose options are no list', () => {
+    renderCard(question({ answer_format: 'select', format_payload: { options: 'not-an-array' } }));
+    expect(screen.getByTestId('malformed-payload')).toHaveAttribute('role', 'alert');
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['schema', { format_payload: { schema: 'x' } }, 'its schema must be an object.'],
+    ['data', { data: MALFORMED }, 'its prefilled data is not in the expected shape.'],
+    ['pages', { pages: MALFORMED }, 'its pages are not in the expected shape.'],
+    ['reactions', { reactions: MALFORMED }, 'its reactions are not in the expected shape.'],
+  ])('shows the notice in place of a form with a malformed %s', (_, block, words) => {
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: { schema: { type: 'object', properties: { day: { type: 'string' } } } },
+        ...block,
+      }),
+    );
+    expect(screen.getByTestId('malformed-payload')).toHaveTextContent(
+      `This form question is malformed: ${words}`,
+    );
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
+  });
+});
+
+describe("InteractionCard — the sender's words", () => {
+  it('select: the choice label on the field and its picker, the submit word on the button', () => {
+    renderCard(
+      question({
+        answer_format: 'select',
+        format_payload: { options: ['red', 'green', 'blue', 'black'] },
+        wording: { choice: { label: 'Pick your colour' }, answer: { submit: 'Send pick' } },
+      }),
+    );
+    const picker = screen.getByRole('combobox', { name: 'Pick your colour' });
+    expect(within(picker).getByText('Pick your colour…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send pick' })).toBeInTheDocument();
+  });
+
+  it('confirm: its two words on the two buttons', () => {
+    renderCard(
+      question({
+        answer_format: 'confirm',
+        wording: { answer: { confirm: 'Approve', decline: 'No thanks' } },
+      }),
+    );
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Approve',
+      'No thanks',
+    ]);
+  });
+
+  it('text: the reply hint as placeholder, the submit word on the button', () => {
+    renderCard(
+      question({
+        wording: { answer: { reply_hint: 'Type your full name', submit: 'Send answer' } },
+      }),
+    );
+    expect(screen.getByLabelText('Your answer')).toHaveAttribute(
+      'placeholder',
+      'Type your full name',
+    );
+    expect(screen.getByRole('button', { name: 'Send answer' })).toBeInTheDocument();
+  });
+});
+
+describe('channel-delivered interaction — "via <channel>" badge', () => {
+  it('shows a "via telegram" badge when the add frame carries a channel', async () => {
+    renderCard(question({ channel: 'telegram' }));
+
+    const badge = screen.getByTestId('interaction-channel');
+    expect(badge).toHaveTextContent('via telegram');
+  });
+
+  it('renders no channel badge for an inbox-only question (no channel field)', async () => {
+    renderCard(question({}));
+
+    expect(screen.queryByTestId('interaction-channel')).not.toBeInTheDocument();
+  });
+
+  it('keeps the channel badge on the answered card (delivery info survives the flip)', async () => {
+    renderCard(question({ channel: 'telegram', answered: true }));
+
+    expect(screen.getByTestId('interaction-answered')).toBeInTheDocument();
+    expect(screen.getByTestId('interaction-channel')).toHaveTextContent('via telegram');
+  });
+});
+
+describe('interaction attribution — recipient / audience / origin badges', () => {
+  it('shows all three attribution badges when the add frame carries them', async () => {
+    renderCard(
+      question({
+        recipient: 'wa:+15551234',
+        audience: 'user-42',
+        origin: 'run-abc',
+      }),
+    );
+
+    expect(screen.getByTestId('interaction-recipient')).toHaveTextContent('to wa:+15551234');
+    expect(screen.getByTestId('interaction-audience')).toHaveTextContent('for user-42');
+    expect(screen.getByTestId('interaction-origin')).toHaveTextContent('run run-abc');
+  });
+
+  it('shows only the attribution fields the frame carries', async () => {
+    renderCard(question({ origin: 'run-abc' }));
+
+    expect(screen.getByTestId('interaction-attribution')).toBeInTheDocument();
+    expect(screen.getByTestId('interaction-origin')).toHaveTextContent('run run-abc');
+    expect(screen.queryByTestId('interaction-recipient')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('interaction-audience')).not.toBeInTheDocument();
+  });
+
+  it('renders no attribution block when the frame carries none (card unchanged)', async () => {
+    renderCard(question({}));
+
+    expect(screen.getByTestId('interaction-card')).toBeInTheDocument();
+    expect(screen.queryByTestId('interaction-attribution')).not.toBeInTheDocument();
+  });
+
+  it('keeps the attribution badges on the answered card (they survive the flip)', async () => {
+    renderCard(
+      question({
+        recipient: 'wa:+15551234',
+        audience: 'user-42',
+        origin: 'run-abc',
+        answered: true,
+      }),
+    );
+
+    expect(screen.getByTestId('interaction-answered')).toBeInTheDocument();
+    expect(screen.getByTestId('interaction-recipient')).toHaveTextContent('to wa:+15551234');
+    expect(screen.getByTestId('interaction-audience')).toHaveTextContent('for user-42');
+    expect(screen.getByTestId('interaction-origin')).toHaveTextContent('run run-abc');
+  });
+});
+
+describe('untrusted payloads — XSS is never a live sink', () => {
+  const formats: readonly (readonly [AnswerFormat, Record<string, unknown>])[] = [
+    ['text', {}],
+    ['free', {}],
+    ['confirm', {}],
+    ['select', { options: ['a'] }],
+    ['form', { schema: { type: 'object', properties: {} } }],
+    ['external', { url: 'https://example.com' }],
+  ];
+
+  it.each(formats)('escapes a <script> prompt in the %s renderer', async (format, payload) => {
+    const { container } = renderCard(
+      question({
+        interaction_id: `q-${format}`,
+        answer_format: format,
+        question: XSS,
+        format_payload: payload,
+      }),
+    );
+    // The literal markup is present as TEXT, and no <script> element was created.
+    expect(screen.getByText(XSS)).toBeInTheDocument();
+    expect(container.querySelector('script')).toBeNull();
+  });
+
+  it('escapes a <script> select option label', async () => {
+    const { container } = renderCard(
+      question({
+        interaction_id: 'q-select-xss',
+        answer_format: 'select',
+        question: 'Pick',
+        format_payload: { options: [XSS] },
+      }),
+    );
+    expect(screen.getByText(XSS)).toBeInTheDocument();
+    expect(container.querySelector('script')).toBeNull();
+  });
+
+  it('escapes a <script> form schema title', async () => {
+    const { container } = renderCard(
+      question({
+        interaction_id: 'q-form-xss',
+        answer_format: 'form',
+        question: 'Fill',
+        format_payload: {
+          schema: { type: 'object', properties: { field: { type: 'string', title: XSS } } },
+        },
+      }),
+    );
+    expect(screen.getAllByText(XSS).length).toBeGreaterThan(0);
+    expect(container.querySelector('script')).toBeNull();
+  });
+
+  it('escapes markup in a structured payload', () => {
+    const { container } = renderCard(question({ payload: { note: XSS } }));
+    expect(container.querySelector('code')).toHaveTextContent(XSS);
+    expect(container.querySelector('script')).toBeNull();
+  });
+});
