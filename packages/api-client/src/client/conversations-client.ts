@@ -1,4 +1,4 @@
-/** Conversation route, thread, transcript, config and admin sub-client. */
+/** Conversation route, thread, transcript, config, failure and erasure sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import type {
   ConversationDeliveryStatus,
@@ -105,8 +105,8 @@ function conversationRouteMethods(t: Transport) {
 function conversationThreadMethods(t: Transport) {
   const { req } = t;
   return {
-    // One route's threads, newest activity first. Admin-only server-side: a
-    // listing spans every caller on the route, so a scoped session gets a 403.
+    // One route's threads, newest activity first, read by the route's owner and
+    // those it is shared with; a route out of reach is the route's own 404.
     // `cursor` is the prior page's `next_cursor`, absent for the first page.
     listConversationThreads: (
       routeName: string,
@@ -125,7 +125,8 @@ function conversationThreadMethods(t: Transport) {
           query: { cursor, page_size: pageSize, status: filters.status, address: filters.address },
         },
       ),
-    // One thread's transcript, caller-scoped, read in the asked-for direction.
+    // One thread's transcript, read in the asked-for direction: whole records for
+    // the route's owner, the caller projection for every other reader.
     // The `thread_id` rides the QUERY STRING, never the path: it embeds the api
     // door's `{principal}/{end user}` address with the principal already
     // percent-encoded, which a path segment would have to encode a second time
@@ -242,12 +243,12 @@ function conversationConfigMethods(t: Transport) {
   };
 }
 
-/** Admin/GDPR doors: failed-message audit and destructive thread/person erasure. */
-function conversationAdminMethods(t: Transport) {
+/** Failed-message audit and the destructive thread/person erasure (GDPR) doors. */
+function conversationFailureAndErasureMethods(t: Transport) {
   const { req } = t;
   return {
-    // Every answer record whose delivery ended `failed`, across every route and
-    // caller. Admin-only server-side; not a paged window (returns `{items, total}`).
+    // Every answer record whose delivery ended `failed` on the routes the session
+    // reads; not a paged window (returns `{items, total}`).
     listFailedConversationMessages: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_conversations_messages_failed.path, s.conversationFailedMessages, {
         signal,
@@ -291,9 +292,9 @@ function conversationAdminMethods(t: Transport) {
 export function conversationsClient(t: Transport) {
   // Declaration emit prepends each spread group's members, so the groups are
   // spread in reverse of their public order to keep the surface route → thread
-  // → config → admin.
+  // → config → failure and erasure.
   return {
-    ...conversationAdminMethods(t),
+    ...conversationFailureAndErasureMethods(t),
     ...conversationConfigMethods(t),
     ...conversationThreadMethods(t),
     ...conversationRouteMethods(t),
