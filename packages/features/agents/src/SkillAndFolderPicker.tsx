@@ -48,8 +48,20 @@ export interface SkillAndFolderPickerProps {
 }
 
 /** Two groups may offer one value, so an option's value carries its group's index. */
-function optionValue(group: number, value: string): string {
+export function optionValue(group: number, value: string): string {
   return `${String(group)}:${value}`;
+}
+
+/** Adds a chosen option through the group its value names; a value naming no group raises. */
+export function addChosenOption(
+  groups: readonly SkillAndFolderPickerGroup[],
+  chosen: string,
+): void {
+  const cut = chosen.indexOf(':');
+  const group = cut < 0 ? undefined : groups[Number(chosen.slice(0, cut))];
+  if (group === undefined)
+    throw new Error(`The chosen option ${chosen} names no group of the picker.`);
+  group.onAdd(chosen.slice(cut + 1));
 }
 
 function PickerReadLine({ group }: { readonly group: SkillAndFolderPickerGroup }): ReactNode {
@@ -103,8 +115,7 @@ export function SkillAndFolderPicker({
           placeholder={field.text}
           disabled={disabled || !field.enabled}
           onValueChange={(chosen) => {
-            const cut = chosen.indexOf(':');
-            groups[Number(chosen.slice(0, cut))]?.onAdd(chosen.slice(cut + 1));
+            addChosenOption(groups, chosen);
           }}
           searchLabel={words.searchLabel}
         />

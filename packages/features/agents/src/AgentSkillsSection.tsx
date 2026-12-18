@@ -77,7 +77,7 @@ export function AgentSkillsSection({
       key: draftEntryKey(skill),
       name: skill.name,
       reading: installedSkillReading(skill, installed.data),
-      removeLabel: `Remove skill ${skill.item}`,
+      removeLabel: `Remove skill ${skill.name}`,
       onRemove: remove,
     };
   });

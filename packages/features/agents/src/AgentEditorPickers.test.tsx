@@ -182,7 +182,7 @@ describe.each(PICKER_SECTIONS)('the $title picker', (words) => {
         [member]: [{ name: 'review', source: 'skills/review' }],
       });
     });
-    await user.click(screen.getByRole('button', { name: `Remove ${noun} skills/review` }));
+    await user.click(screen.getByRole('button', { name: `Remove ${noun} review` }));
     expect(within(section).getByText(words.empty)).toBeInTheDocument();
   });
 
@@ -319,9 +319,9 @@ describe.each(PICKER_SECTIONS)('the $title chips', ({ title, member, noun }) => 
         .getAllByRole('listitem')
         .map((chip) => chip.textContent),
     ).toEqual(['guidedocs/guide', 'manualdocs/guide']);
-    const [, second] = within(list).getAllByRole('button', { name: `Remove ${noun} docs/guide` });
-    expect(second).toBeDefined();
-    if (second !== undefined) await userEvent.setup().click(second);
+    await userEvent
+      .setup()
+      .click(within(list).getByRole('button', { name: `Remove ${noun} manual` }));
     expect(
       within(list)
         .getAllByRole('listitem')
@@ -342,7 +342,7 @@ describe('the Skills picker', () => {
     await waitFor(() => {
       expect(add).toBeEnabled();
     });
-    within(section).getByRole('button', { name: 'Remove skill docs/guide' }).focus();
+    within(section).getByRole('button', { name: 'Remove skill guide' }).focus();
     await user.tab();
     expect(add).toHaveFocus();
     await user.tab();
@@ -669,7 +669,7 @@ describe('a saved installed skill', () => {
         /^notes-helperinstalled · v1\.0\.0 · saves as v1\.2\.0$/,
       );
     });
-    expect(screen.getByRole('button', { name: 'Remove skill helper' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove skill notes-helper' })).toBeInTheDocument();
     await userEvent.setup().click(await enabledSave('Save as v3'));
     await waitFor(() => {
       expect(saveAgentVersion).toHaveBeenCalledTimes(1);
@@ -698,9 +698,9 @@ describe('a saved installed skill', () => {
         .getAllByRole('listitem')
         .map((chip) => chip.textContent),
     ).toEqual(['helperinstalled · v1.0.0', 'notes-helperinstalled · v1.0.0']);
-    const [first] = within(list).getAllByRole('button', { name: 'Remove skill helper' });
-    expect(first).toBeDefined();
-    if (first !== undefined) await userEvent.setup().click(first);
+    await userEvent
+      .setup()
+      .click(within(list).getByRole('button', { name: 'Remove skill helper' }));
     expect(
       within(list)
         .getAllByRole('listitem')
@@ -738,7 +738,7 @@ describe('the Kind folders picker', () => {
     const retry = await within(section).findByRole('button', { name: 'Retry' });
     const add = within(section).getByRole('combobox', { name: 'Add a folder' });
     expect(add).toBeDisabled();
-    within(section).getByRole('button', { name: 'Remove kind folder docs/guide' }).focus();
+    within(section).getByRole('button', { name: 'Remove kind folder guide' }).focus();
     await user.tab();
     expect(retry).toHaveFocus();
     recover();

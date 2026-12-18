@@ -71,7 +71,7 @@ export function storedFolderChip(
     key: draftEntryKey(folder),
     name: folder.name,
     reading: folder.source,
-    removeLabel: `Remove ${noun} ${folder.source}`,
+    removeLabel: `Remove ${noun} ${folder.name}`,
     onRemove,
   };
 }
