@@ -108,7 +108,7 @@ export type ScheduleCreate = z.infer<typeof scheduleCreate>;
 export const scheduleRowError = z.object({ "at_iso": z.string().nullable().default(null), "message": z.string() }).strict();
 export type ScheduleRowError = z.infer<typeof scheduleRowError>;
 
-export const scheduleListRow = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "enabled": z.boolean(), "error": scheduleRowError.nullable().default(null), "name": z.string(), "next_run_at_iso": z.string().nullable().default(null), "next_run_at_ts": z.number().nullable().default(null), "owner": z.string().min(1), "paused": z.boolean(), "shared_with": z.union([z.array(z.string().min(1)), z.literal("*"), z.null()]), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
+export const scheduleListRow = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "enabled": z.boolean(), "error": scheduleRowError.nullable().default(null), "name": z.string(), "next_run_at_iso": z.string().nullable().default(null), "next_run_at_ts": z.number().nullable().default(null), "owner": z.string().min(1), "paused": z.boolean(), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)), z.literal("*"), z.null()]), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
 export type ScheduleListRow = z.infer<typeof scheduleListRow>;
 
 export const scheduleOwnership = z.object({ "enabled": z.boolean(), "owner": z.string().min(1), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
@@ -6686,7 +6686,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One row of the schedule listing: no arguments, no kwargs.\n\n``paused`` is the owner's pause; ``enabled``, ``owner``, ``visibility``, ``shared_with``,\n``transferred_by`` and ``transferred_at`` are the schedule's ownership fields.\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.",
+    "description": "One row of the schedule listing: no arguments, no kwargs.\n\n``paused`` is the owner's pause; ``enabled``, ``owner``, ``visibility``, ``shared_with``,\n``runs_as``, ``runs_as_fingerprint``, ``transferred_by`` and ``transferred_at`` are the\nschedule's ownership fields; the ``runs_as`` pair is absent on a schedule that runs as no key.\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.",
     "properties": {
       "cadence": {
         "discriminator": {
@@ -6757,6 +6757,30 @@ export const servedDocumentsJson = {
       "paused": {
         "title": "Paused",
         "type": "boolean"
+      },
+      "runs_as": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Runs As"
+      },
+      "runs_as_fingerprint": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Runs As Fingerprint"
       },
       "shared_with": {
         "anyOf": [

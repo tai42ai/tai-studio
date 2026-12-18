@@ -67,7 +67,7 @@ export type AgentKindEntry = z.infer<typeof agentKindEntry>;
 export const agentKindListing = z.object({ "items": z.array(agentKindEntry), "total": z.number().int() });
 export type AgentKindListing = z.infer<typeof agentKindListing>;
 
-export const storedFolderInput = z.object({ "name": z.string(), "source": z.string().min(1) }).strict();
+export const storedFolderInput = z.object({ "item": z.string().min(1).nullable().default(null), "name": z.string(), "source": z.string().min(1).nullable().default(null) }).strict();
 export type StoredFolderInput = z.infer<typeof storedFolderInput>;
 
 export const preparedEnvironmentPackages = z.object({ "apt": z.array(z.string()).default([]), "npm": z.array(z.string()).default([]), "pip": z.array(z.string()).default([]) }).strict();
@@ -79,7 +79,7 @@ export type TemplateEnvironment = z.infer<typeof templateEnvironment>;
 export const agentTemplateBodyInput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderInput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderInput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
 export type AgentTemplateBodyInput = z.infer<typeof agentTemplateBodyInput>;
 
-export const storedFolderOutput = z.object({ "files": z.array(z.string()).nullable().default(null), "name": z.string(), "source": z.string().min(1) }).strict();
+export const storedFolderOutput = z.object({ "files": z.array(z.string()).nullable().default(null), "item": z.string().min(1).nullable().default(null), "name": z.string(), "source": z.string().min(1).nullable().default(null), "version": z.string().nullable().default(null) }).strict();
 export type StoredFolderOutput = z.infer<typeof storedFolderOutput>;
 
 export const agentTemplateBodyOutput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderOutput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderOutput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
@@ -603,6 +603,12 @@ export type InstalledRow = z.infer<typeof installedRow>;
 
 export const installedInventory = z.object({ "installed": z.array(installedRow) });
 export type InstalledInventory = z.infer<typeof installedInventory>;
+
+export const skillEntry = z.object({ "description": z.string(), "name": z.string(), "version": z.string() }).strict();
+export type SkillEntry = z.infer<typeof skillEntry>;
+
+export const installedSkillListing = z.array(skillEntry);
+export type InstalledSkillListing = z.infer<typeof installedSkillListing>;
 
 export const interactionActionResult = z.object({ "interaction_id": z.string(), "status": z.string() });
 export type InteractionActionResult = z.infer<typeof interactionActionResult>;
@@ -1682,6 +1688,7 @@ export const responseSchemas = {
   get_api_schedules_server_datetime: opaqueJson,
   get_api_sessions: sessionListing,
   get_api_sessions_session_id: sessionDetail,
+  get_api_skills: installedSkillListing,
   get_api_state_pending_saves: statePendingSavesPage,
   get_api_state_templates: stateTemplateCatalog,
   get_api_state_templates_name: stateTemplateDocument,
@@ -1803,8 +1810,8 @@ export const responseSchemas = {
   post_api_run_tool: runAnswerResponse,
   post_api_runs_prune: runsPruneResult,
   post_api_schedules: opaqueJson,
-  post_api_schedules_schedule_name_share: opaqueJson,
-  post_api_schedules_schedule_name_unshare: opaqueJson,
+  post_api_schedules_schedule_name_share: sharedRecordView,
+  post_api_schedules_schedule_name_unshare: sharedRecordView,
   post_api_sessions: sessionView,
   post_api_sessions_session_id_agent_version: sessionView,
   post_api_sessions_session_id_close: sessionView,

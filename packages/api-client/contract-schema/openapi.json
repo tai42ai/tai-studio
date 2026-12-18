@@ -9408,6 +9408,14 @@
         "title": "InstalledRow",
         "type": "object"
       },
+      "InstalledSkillListing": {
+        "description": "Every installed skill as the manifest's ``skills`` section lists it.",
+        "items": {
+          "$ref": "#/components/schemas/SkillEntry"
+        },
+        "title": "InstalledSkillListing",
+        "type": "array"
+      },
       "InteractionActionResult": {
         "description": "A single interaction terminal result: the id and its new ``status``.\n\n``answered`` for the answer door, ``cancelled`` for the cancel door.",
         "properties": {
@@ -18370,7 +18378,7 @@
       },
       "ScheduleListRow": {
         "additionalProperties": false,
-        "description": "One row of the schedule listing: no arguments, no kwargs.\n\n``paused`` is the owner's pause; ``enabled``, ``owner``, ``visibility``, ``shared_with``,\n``transferred_by`` and ``transferred_at`` are the schedule's ownership fields.\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.",
+        "description": "One row of the schedule listing: no arguments, no kwargs.\n\n``paused`` is the owner's pause; ``enabled``, ``owner``, ``visibility``, ``shared_with``,\n``runs_as``, ``runs_as_fingerprint``, ``transferred_by`` and ``transferred_at`` are the\nschedule's ownership fields; the ``runs_as`` pair is absent on a schedule that runs as no key.\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.",
         "properties": {
           "cadence": {
             "discriminator": {
@@ -18441,6 +18449,30 @@
           "paused": {
             "title": "Paused",
             "type": "boolean"
+          },
+          "runs_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Runs As"
+          },
+          "runs_as_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Runs As Fingerprint"
           },
           "shared_with": {
             "anyOf": [
@@ -20311,6 +20343,31 @@
           "shared_with"
         ],
         "title": "SharedRecordView",
+        "type": "object"
+      },
+      "SkillEntry": {
+        "additionalProperties": false,
+        "description": "One installed skill as the manifest lists it: the item's name, the installed spec's version, its description.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "description"
+        ],
+        "title": "SkillEntry",
         "type": "object"
       },
       "SpanOutlineView": {
@@ -22952,28 +23009,48 @@
       },
       "StoredFolder-Input": {
         "additionalProperties": false,
-        "description": "Every stored file whose id begins with ``<source>/``, written under ``<name>/``.\n\n``files`` is the platform's: the ids the save resolved, which a read returns and no request\ncarries, so a request body's schema holds ``name`` and ``source`` alone.",
+        "description": "Every stored file whose id begins with ``<source>/``, written under ``<name>/``.\n\nA request names its folder by ``source`` or names an installed skill by ``item``; which one it\ngives is the save's rule, not this model's. ``version``, an installed skill's ``source`` and\n``files`` are the platform's: the save resolves them, a read returns them and no request carries\nthem, so a request body's schema holds ``name``, ``source`` and ``item`` alone. A person's\nfolder carries no ``item`` or ``version``, so neither is written out where absent.",
         "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Item"
+          },
           "name": {
             "title": "Name",
             "type": "string"
           },
           "source": {
-            "minLength": 1,
-            "title": "Source",
-            "type": "string"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
           }
         },
         "required": [
-          "name",
-          "source"
+          "name"
         ],
         "title": "StoredFolder",
         "type": "object"
       },
       "StoredFolder-Output": {
         "additionalProperties": false,
-        "description": "Every stored file whose id begins with ``<source>/``, written under ``<name>/``.\n\n``files`` is the platform's: the ids the save resolved, which a read returns and no request\ncarries, so a request body's schema holds ``name`` and ``source`` alone.",
+        "description": "Every stored file whose id begins with ``<source>/``, written under ``<name>/``.\n\nA request names its folder by ``source`` or names an installed skill by ``item``; which one it\ngives is the save's rule, not this model's. ``version``, an installed skill's ``source`` and\n``files`` are the platform's: the save resolves them, a read returns them and no request carries\nthem, so a request body's schema holds ``name``, ``source`` and ``item`` alone. A person's\nfolder carries no ``item`` or ``version``, so neither is written out where absent.",
         "properties": {
           "files": {
             "anyOf": [
@@ -22990,19 +23067,51 @@
             "default": null,
             "title": "Files"
           },
+          "item": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Item"
+          },
           "name": {
             "title": "Name",
             "type": "string"
           },
           "source": {
-            "minLength": 1,
-            "title": "Source",
-            "type": "string"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version"
           }
         },
         "required": [
-          "name",
-          "source"
+          "name"
         ],
         "title": "StoredFolder",
         "type": "object"
@@ -45956,6 +46065,16 @@
             },
             "description": "Forbidden."
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource not found."
+          },
           "409": {
             "content": {
               "application/json": {
@@ -46055,7 +46174,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/OpaqueJson"
+                      "$ref": "#/components/schemas/SharedRecordView"
                     }
                   },
                   "required": [
@@ -46096,6 +46215,16 @@
               }
             },
             "description": "Forbidden."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource not found."
           },
           "409": {
             "content": {
@@ -46195,7 +46324,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/OpaqueJson"
+                      "$ref": "#/components/schemas/SharedRecordView"
                     }
                   },
                   "required": [
@@ -46226,6 +46355,16 @@
               }
             },
             "description": "Forbidden."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource not found."
           },
           "409": {
             "content": {
@@ -47603,6 +47742,51 @@
         "summary": "Initialize the deployment (owner + first key)",
         "tags": [
           "access-control"
+        ]
+      }
+    },
+    "/api/skills": {
+      "get": {
+        "description": "Every installed skill an agent template may name, each with its version and description.",
+        "operationId": "get_api_skills",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InstalledSkillListing"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid api key."
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "List the installed skills",
+        "tags": [
+          "agents"
         ]
       }
     },

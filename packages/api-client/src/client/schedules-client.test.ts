@@ -54,6 +54,8 @@ describe('schedules client transport', () => {
     owner: 'alice',
     visibility: 'private',
     shared_with: null,
+    runs_as: null,
+    runs_as_fingerprint: null,
     next_run_at_ts: null,
     next_run_at_iso: null,
     error: null,

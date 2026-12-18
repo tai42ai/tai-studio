@@ -137,6 +137,7 @@ export const apiRoutes = {
   get_api_sessions_session_id: { method: "GET", path: "/api/sessions/{session_id}" },
   get_api_sessions_session_id_events: { method: "GET", path: "/api/sessions/{session_id}/events" },
   get_api_sessions_session_id_files_path: { method: "GET", path: "/api/sessions/{session_id}/files/{path:path}" },
+  get_api_skills: { method: "GET", path: "/api/skills" },
   get_api_state_pending_saves: { method: "GET", path: "/api/state-pending-saves" },
   get_api_state_templates: { method: "GET", path: "/api/state-templates" },
   get_api_state_templates_name: { method: "GET", path: "/api/state-templates/{name}" },
