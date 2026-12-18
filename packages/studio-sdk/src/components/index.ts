@@ -343,6 +343,7 @@ export {
   SchedulingIcon,
   SearchIcon,
   ServedEndpointsIcon,
+  SessionsIcon,
   SettingsIcon,
   SignOutIcon,
   SortAscIcon,

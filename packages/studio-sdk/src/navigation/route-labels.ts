@@ -12,6 +12,7 @@ export const ROUTE_LABELS: Readonly<Record<PageToken, string>> = {
   observability: 'Dashboard',
   tools: 'Tools',
   agents: 'Agents',
+  sessions: 'Sessions',
   presets: 'Presets',
   states: 'States',
   interactions: 'Interactions',

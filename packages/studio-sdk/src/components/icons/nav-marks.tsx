@@ -32,6 +32,15 @@ export const AgentsIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** Sessions: two stacked speech lines over a terminal caret. */
+export const SessionsIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <path d="M4 4.5h16" />
+    <path d="M4 9.5h11" />
+    <path d="M4 14l3.5 3.25L4 20.5" />
+  </Icon>
+);
+
 /** Presets: three sliders, each with its knob at a different stop. */
 export const PresetsIcon: IconComponent = (props) => (
   <Icon {...props}>

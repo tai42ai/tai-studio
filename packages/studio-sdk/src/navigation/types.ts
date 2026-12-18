@@ -17,6 +17,7 @@ import type {
   ConversationDeliveryStatus,
   ReferenceHolder,
   RunOutcome,
+  SessionState,
 } from '@tai42/api-client';
 
 /**
@@ -38,6 +39,14 @@ export interface RouteSearchByToken {
     visibility?: AgentVisibility;
     tags?: string[];
     q?: string;
+  };
+  // `session` opens one session's detail; `state` and `agent` filter the list; `open` opens
+  // the open-a-session dialog with that agent chosen.
+  sessions: {
+    session?: string;
+    state?: SessionState;
+    agent?: string;
+    open?: string;
   };
   // `preset` opens one preset; `version` marks one row of its version history;
   // `tags` and `q` filter the presets explorer, as on tools.

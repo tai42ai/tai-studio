@@ -3397,6 +3397,13 @@ export interface RouteSearchByToken {
     // (undocumented)
     servedEndpoints: Record<string, never>;
     // (undocumented)
+    sessions: {
+        session?: string;
+        state?: SessionSummary['state'];
+        agent?: string;
+        open?: string;
+    };
+    // (undocumented)
     settings: Record<string, never>;
     // (undocumented)
     states: {
@@ -3833,6 +3840,9 @@ export function sessionPickerQuery(api: ApiClient, kind: TargetKind | undefined)
         total: number;
     }>;
 };
+
+// @public
+export const SessionsIcon: IconComponent;
 
 // @public
 export type SessionsRead = CallerSessionsRead & RefreshableRead;

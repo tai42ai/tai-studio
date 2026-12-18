@@ -75,6 +75,7 @@ export {
   PresetsIcon,
   SchedulingIcon,
   ServedEndpointsIcon,
+  SessionsIcon,
   SettingsIcon,
   StorageIcon,
   SystemIcon,
