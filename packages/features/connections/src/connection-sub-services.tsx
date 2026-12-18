@@ -50,7 +50,8 @@ export function ConnectionSubServices({
   const [enabled, setEnabled] = useState<ReadonlySet<string> | null>(null);
   const effective = enabled ?? new Set(connection.enabled_sub_services);
   const save = useMutation({
-    mutationFn: (subServices: string[]) => api.setSubServices(id, subServices),
+    mutationFn: (subServices: string[]) =>
+      api.setSubServices(id, { enabled_sub_services: subServices }),
     onSuccess: (result) => {
       refreshConnection(queryClient, id);
       ends.subServices.onDone(result);

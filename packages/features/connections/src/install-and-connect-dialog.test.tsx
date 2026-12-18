@@ -189,12 +189,14 @@ describe('install and connect', () => {
       state: 'error',
       state_text: 'the key was refused',
     });
-    const reconnect = vi.fn().mockResolvedValue({ ...kept, ask_held: null, ask_closed: null });
+    const reconnectConnection = vi
+      .fn()
+      .mockResolvedValue({ ...kept, ask_held: null, ask_closed: null });
     const startConnect = vi.fn();
     const shareConnection = vi.fn().mockResolvedValue(shared);
     renderInstallScene({
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([kept])),
-      reconnect,
+      reconnectConnection,
       startConnect,
       shareConnection,
     });
@@ -206,7 +208,7 @@ describe('install and connect', () => {
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('mail-old');
     });
-    expect(reconnect).toHaveBeenCalledWith('mail-old', { fields: { key: 'k' } });
+    expect(reconnectConnection).toHaveBeenCalledWith('mail-old', { fields: { key: 'k' } });
     expect(startConnect).not.toHaveBeenCalled();
   });
 

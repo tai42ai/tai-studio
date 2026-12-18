@@ -170,19 +170,19 @@ describe('the body sent', () => {
   });
 
   it('reconnects the record over its reconnect route', async () => {
-    const reconnect = vi.fn().mockResolvedValue(formAnswer);
+    const reconnectConnection = vi.fn().mockResolvedValue(formAnswer);
     open(
       {
         mode: 'reconnect',
         connector: twoWayConnector(),
         connection: connection({ way: 'token', kind: 'form' }),
       },
-      makeClient({ reconnect }),
+      makeClient({ reconnectConnection }),
     );
     fireEvent.change(screen.getByLabelText('Token *'), { target: { value: 'fresh' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     await waitFor(() => {
-      expect(reconnect).toHaveBeenCalledWith('conn-1', {
+      expect(reconnectConnection).toHaveBeenCalledWith('conn-1', {
         way: 'token',
         fields: { token: 'fresh' },
       });

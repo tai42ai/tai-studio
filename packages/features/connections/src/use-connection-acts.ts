@@ -81,7 +81,7 @@ export function useDisconnectAct(end: ActEnd<DisconnectResult, ConnectionActFail
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation<DisconnectResult, Error, string>({
-    mutationFn: (id: string) => api.disconnect(id),
+    mutationFn: (id: string) => api.deleteConnection(id),
     onSuccess: (result, id) => {
       dropConnection(queryClient, id);
       end.onDone(result);

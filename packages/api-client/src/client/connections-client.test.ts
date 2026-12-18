@@ -1,8 +1,8 @@
 /**
  * Transport-level tests for the connections client methods: `listConnectors`,
- * `listConnections`, `getConnection`, `startConnect`, `disconnect`, `reconnect`,
- * `setSubServices`, `shareConnection`, `unshareConnection` and `completeOAuth` — URL (+ id encoding), HTTP method, request-body
- * shaping, the `{ data }` envelope unwrap (including the connect-start and oauth-complete
+ * `listConnections`, `getConnection`, `startConnect`, `deleteConnection`,
+ * `reconnectConnection`, `setSubServices`, `shareConnection`, `unshareConnection`,
+ * `completeOAuth` and `reencryptTokens` — URL (+ id encoding), HTTP method, request-body shaping, the `{ data }` envelope unwrap (including the connect-start and oauth-complete
  * unions), and a LOUD error on a 4xx `{error}` plus an `ApiSchemaError` on a drifting
  * response. A fake `fetch` records each request and returns a canned body.
  */
@@ -161,7 +161,7 @@ describe('connections client transport', () => {
     expect(out).toMatchObject({ connection_id: 'conn_1', ask_held: 'ask_1', ask_closed: null });
   });
 
-  it('disconnect DELETEs the id-encoded route and parses the revoke outcome', async () => {
+  it('deleteConnection DELETEs the id-encoded route and parses the revoke outcome', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
         data: {
@@ -171,7 +171,7 @@ describe('connections client transport', () => {
         },
       }),
     );
-    const out = await client.disconnect('conn_1');
+    const out = await client.deleteConnection('conn_1');
     expect(captured[0]?.method).toBe('DELETE');
     expect(captured[0]?.url).toBe('/api/connections/conn_1');
     expect(out.upstream_revoke_outcome).toBe('success');
@@ -199,9 +199,9 @@ describe('connections client transport', () => {
     expect(out.visibility).toBe('private');
   });
 
-  it('reconnect POSTs the way args to the reconnect route', async () => {
+  it('reconnectConnection POSTs the way args to the reconnect route', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: authorize }));
-    await client.reconnect('conn_1', { way: 'oauth', return_url: '/r' });
+    await client.reconnectConnection('conn_1', { way: 'oauth', return_url: '/r' });
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/connections/conn_1/reconnect');
     expect(captured[0]?.body).toEqual({ way: 'oauth', return_url: '/r' });
@@ -219,7 +219,10 @@ describe('connections client transport', () => {
         },
       }),
     );
-    const out = await client.setSubServices('conn_1', ['repo'], '/r');
+    const out = await client.setSubServices('conn_1', {
+      enabled_sub_services: ['repo'],
+      return_url: '/r',
+    });
     expect(captured[0]?.method).toBe('PUT');
     expect(captured[0]?.url).toBe('/api/connections/conn_1/sub-services');
     expect(captured[0]?.body).toEqual({ enabled_sub_services: ['repo'], return_url: '/r' });
@@ -259,6 +262,27 @@ describe('connections client transport', () => {
     expect(out.kind).toBe('cancelled');
   });
 
+  it('reencryptTokens POSTs no body and parses the counts with the failed rows named', async () => {
+    const report = {
+      scanned: 3,
+      reencrypted: 1,
+      skipped: 1,
+      failed: 1,
+      failed_connection_ids: ['conn_1'],
+      clients_scanned: 1,
+      clients_reencrypted: 1,
+      clients_skipped: 0,
+      clients_failed: 0,
+      failed_client_row_ids: [],
+      cas_retries: 0,
+    };
+    const { client, captured } = harness(() => jsonResponse({ data: report }));
+    expect(await client.reencryptTokens()).toEqual(report);
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.url).toBe('/api/connections/tokens/reencrypt');
+    expect(captured[0]?.body).toBeUndefined();
+  });
+
   it('surfaces a 4xx { error } from a failed connect as a LOUD ApiError', async () => {
     const { client } = harness(() => jsonResponse({ error: "connector 'ghost' unknown" }, 404));
     await expect(client.startConnect({ connector_id: 'ghost' })).rejects.toBeInstanceOf(ApiError);
@@ -273,9 +297,9 @@ describe('connections client transport', () => {
     expect(() => client.getConnection('..')).toThrow(rule);
     expect(() => client.getConnection('.')).toThrow(rule);
     expect(() => client.getConnection('')).toThrow(rule);
-    expect(() => client.disconnect('..')).toThrow(rule);
-    expect(() => client.reconnect('..')).toThrow(rule);
-    expect(() => client.setSubServices('..', ['repo'])).toThrow(rule);
+    expect(() => client.deleteConnection('..')).toThrow(rule);
+    expect(() => client.reconnectConnection('..', {})).toThrow(rule);
+    expect(() => client.setSubServices('..', { enabled_sub_services: ['repo'] })).toThrow(rule);
     expect(captured).toHaveLength(0);
     await client.getConnection('conn 1');
     expect(captured[0]?.url).toBe('/api/connections/conn%201');

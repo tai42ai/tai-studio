@@ -637,21 +637,21 @@ describe("a service's Connect", () => {
   it('opens Reconnect over the record that holds the slot, never a record beside it', async () => {
     const beside = connection({ connection_id: 'beside', holds_slot: false, state: 'revoked' });
     const holder = connection({ connection_id: 'holder', holds_slot: true });
-    const reconnect = vi
+    const reconnectConnection = vi
       .fn()
       .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f' });
     vi.spyOn(window, 'open').mockReturnValue({ closed: false, close: vi.fn() } as never);
     renderPage({
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([beside, holder])),
-      reconnect,
+      reconnectConnection,
     });
     await within(part('Your connections')).findAllByText('alice@acme.example');
     fireEvent.click(screen.getByRole('button', { name: 'Connect Acme Files' }));
     expect(screen.getByRole('dialog', { name: 'Reconnect Acme Files' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Acme Files' }));
     await waitFor(() => {
-      expect(reconnect).toHaveBeenCalledWith('holder', {});
+      expect(reconnectConnection).toHaveBeenCalledWith('holder', {});
     });
   });
 
@@ -1241,7 +1241,7 @@ describe('the line a finished act leaves', () => {
         completeOAuth: vi.fn().mockResolvedValue(signedIn('conn-1')),
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         getConnection: byId(connection()),
-        disconnect: disconnected('success'),
+        deleteConnection: disconnected('success'),
       },
       { connection: 'conn-1' },
     );
@@ -1260,7 +1260,7 @@ describe('the line a finished act leaves', () => {
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), other])),
         getConnection: byId(connection(), other),
-        disconnect: vi.fn(() => refusal.promise),
+        deleteConnection: vi.fn(() => refusal.promise),
       },
       { connection: 'conn-1' },
     );
@@ -1290,7 +1290,7 @@ describe('the line a finished act leaves', () => {
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         listConnections: vi.fn().mockResolvedValue(connectionsAnswer([other])),
         getConnection: byId(connection(), other),
-        disconnect: disconnected('failed'),
+        deleteConnection: disconnected('failed'),
       },
       { connection: 'conn-1' },
     );
@@ -1727,11 +1727,11 @@ describe('the line a finished act leaves', () => {
     ['says the grant is still live where the vendor did not revoke it', 'failed', true],
     ['says nothing of the vendor where it revoked the grant', 'success', false],
   ] as const)("of the list's Disconnect %s", async (_name, outcome, shown) => {
-    const disconnect = disconnected(outcome);
+    const deleteConnection = disconnected(outcome);
     renderRoutedPage({
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
-      disconnect,
+      deleteConnection,
     });
     fireEvent.click(
       await within(part('Your connections')).findByRole('button', {
@@ -1743,7 +1743,7 @@ describe('the line a finished act leaves', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(disconnect).toHaveBeenCalledWith('conn-1');
+    expect(deleteConnection).toHaveBeenCalledWith('conn-1');
     expect(screen.queryByText(VENDOR_GRANT_LIVE) !== null).toBe(shown);
   });
 });
@@ -1787,9 +1787,9 @@ describe("a dialog's act that ends after its Cancel", () => {
   });
 
   it('a Disconnect that goes through leaves the dialog opened after it open, and its line', async () => {
-    const disconnect = deferred<unknown>();
+    const deleteConnection = deferred<unknown>();
     renderPage({
-      disconnect: vi.fn().mockReturnValue(disconnect.promise),
+      deleteConnection: vi.fn().mockReturnValue(deleteConnection.promise),
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
     });
@@ -1800,12 +1800,12 @@ describe("a dialog's act that ends after its Cancel", () => {
     await pickYours('Acme Files', 'Share with everyone');
     const opened = await screen.findByRole('dialog', { name: 'Replace the shared connection?' });
     await act(async () => {
-      disconnect.resolve({
+      deleteConnection.resolve({
         connection_id: 'conn-1',
         upstream_revoke_outcome: 'failed',
         upstream_revoke_status: 500,
       });
-      await disconnect.promise;
+      await deleteConnection.promise;
     });
     expect(await screen.findByText(VENDOR_GRANT_LIVE)).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Replace the shared connection?' })).toBe(opened);
@@ -1844,7 +1844,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     const first = deferred<unknown>();
     const other = connector({ id: 'other', display_name: 'Other' });
     renderPage({
-      disconnect: vi
+      deleteConnection: vi
         .fn()
         .mockReturnValueOnce(first.promise)
         .mockReturnValue(new Promise(() => undefined)),
@@ -1883,7 +1883,7 @@ describe("a dialog's act that ends after its Cancel", () => {
   it("a Disconnect the server refused stands under the list's header, named by the disconnect", async () => {
     const refused = deferred<unknown>();
     renderPage({
-      disconnect: vi.fn().mockReturnValue(refused.promise),
+      deleteConnection: vi.fn().mockReturnValue(refused.promise),
       failedReplyRoll: stoppedRoll,
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
@@ -1905,7 +1905,7 @@ describe("a dialog's act that ends after its Cancel", () => {
   it('a Disconnect the server refused while its dialog is open stands in the dialog alone, and leaves nothing on Cancel', async () => {
     const refused = deferred<unknown>();
     renderPage({
-      disconnect: vi.fn().mockReturnValue(refused.promise),
+      deleteConnection: vi.fn().mockReturnValue(refused.promise),
       listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
     });

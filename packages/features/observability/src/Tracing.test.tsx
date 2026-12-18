@@ -54,9 +54,12 @@ function ownRun(runId: string, traceId: string | null): Run {
     session: null,
     turn: null,
     interactionId: null,
-    attempts: [{ outcome: 'error' }, { outcome: 'success' }],
+    attempts: [
+      { known: false, raw: { outcome: 'error' } },
+      { known: true, entry: { attempt: 2, outcome: 'success' } },
+    ],
     calls: [],
-    connections: [{ connection_id: 'c1', shared: false }],
+    connections: [{ known: true, entry: { connection_id: 'c1', shared: false } }],
     resumedInteractions: null,
   };
 }

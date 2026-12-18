@@ -143,7 +143,9 @@ describe('the connection detail', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Write' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save sub-services' }));
     await waitFor(() => {
-      expect(setSubServices).toHaveBeenCalledWith('conn-1', ['read', 'write']);
+      expect(setSubServices).toHaveBeenCalledWith('conn-1', {
+        enabled_sub_services: ['read', 'write'],
+      });
     });
     await waitFor(() => {
       expect(opened).toHaveBeenCalled();
@@ -193,7 +195,7 @@ describe('the connection detail', () => {
         ]),
       ),
       getConnection: vi.fn().mockResolvedValue(record),
-      reconnect: vi.fn().mockReturnValue(reconnected.promise),
+      reconnectConnection: vi.fn().mockReturnValue(reconnected.promise),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
     const dialog = screen.getByRole('dialog', { name: 'Reconnect Acme Files' });
@@ -211,14 +213,14 @@ describe('the connection detail', () => {
   });
 
   it('disconnects after the confirmation and leaves for the list', async () => {
-    const disconnect = vi.fn().mockResolvedValue({
+    const deleteConnection = vi.fn().mockResolvedValue({
       connection_id: 'conn-1',
       upstream_revoke_outcome: 'success',
       upstream_revoke_status: 200,
     });
     const { nav } = renderDetail({
       getConnection: vi.fn().mockResolvedValue(connection()),
-      disconnect,
+      deleteConnection,
     });
     await screen.findByRole('heading', { name: 'Acme Files' });
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
@@ -230,7 +232,7 @@ describe('the connection detail', () => {
   });
 
   it('returns to the list, which says the grant is still live where the vendor did not revoke it', async () => {
-    const disconnect = vi.fn().mockResolvedValue({
+    const deleteConnection = vi.fn().mockResolvedValue({
       connection_id: 'conn-1',
       upstream_revoke_outcome: 'failed',
       upstream_revoke_status: 500,
@@ -243,7 +245,7 @@ describe('the connection detail', () => {
       {
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
         getConnection,
-        disconnect,
+        deleteConnection,
       },
       { connection: 'conn-1' },
     );
@@ -268,7 +270,7 @@ describe('the connection detail', () => {
           ),
         listConnections,
         getConnection,
-        disconnect: vi.fn(() => {
+        deleteConnection: vi.fn(() => {
           items = [other];
           return Promise.resolve({
             connection_id: 'conn-1',
@@ -292,8 +294,8 @@ describe('the connection detail', () => {
   });
 
   describe('a Disconnect that ends after its Cancel', () => {
-    /** The routed detail of conn-1, its Disconnect confirmed then cancelled; `disconnect` answers it. */
-    async function cancelConfirmedDisconnect(disconnect: Mock) {
+    /** The routed detail of conn-1, its Disconnect confirmed then cancelled; `deleteConnection` answers it. */
+    async function cancelConfirmedDisconnect(deleteConnection: Mock) {
       const getConnection = vi
         .fn()
         .mockResolvedValueOnce(connection())
@@ -303,7 +305,7 @@ describe('the connection detail', () => {
           listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
           listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
           getConnection,
-          disconnect,
+          deleteConnection,
         },
         { connection: 'conn-1' },
       );
@@ -352,7 +354,7 @@ describe('the connection detail', () => {
     it("and goes through while another record's detail is open leaves the person on that detail", async () => {
       const done = deferred<unknown>();
       const { search, visitOther, visitList } = await onFirstAfterOther({
-        disconnect: vi.fn().mockReturnValue(done.promise),
+        deleteConnection: vi.fn().mockReturnValue(done.promise),
       });
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
       const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
@@ -378,7 +380,7 @@ describe('the connection detail', () => {
     it("leaves the person on the other detail where the first one's pending Disconnect goes through", async () => {
       const done = deferred<unknown>();
       const { search, visitOther } = await onFirstAfterOther({
-        disconnect: vi.fn().mockReturnValue(done.promise),
+        deleteConnection: vi.fn().mockReturnValue(done.promise),
       });
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
       const dialog = screen.getByRole('dialog', { name: 'Disconnect Acme Files?' });
@@ -398,18 +400,18 @@ describe('the connection detail', () => {
     });
 
     it("does not hold the first one's open confirm open on the other", async () => {
-      const disconnect = vi.fn();
-      const { visitOther } = await onFirstAfterOther({ disconnect });
+      const deleteConnection = vi.fn();
+      const { visitOther } = await onFirstAfterOther({ deleteConnection });
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
       expect(screen.getByRole('dialog', { name: 'Disconnect Acme Files?' })).toBeInTheDocument();
       await visitOther();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(disconnect).not.toHaveBeenCalled();
+      expect(deleteConnection).not.toHaveBeenCalled();
     });
 
     it("does not carry the key typed into the first one's Reconnect to the other", async () => {
-      const reconnect = vi.fn().mockReturnValue(new Promise(() => undefined));
-      const { visitOther } = await onFirstAfterOther({ reconnect });
+      const reconnectConnection = vi.fn().mockReturnValue(new Promise(() => undefined));
+      const { visitOther } = await onFirstAfterOther({ reconnectConnection });
       fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
       const first = await screen.findByRole('dialog', { name: 'Reconnect Acme Files' });
       fireEvent.change(within(first).getByLabelText('Key *'), { target: { value: 'secret-of-A' } });
@@ -418,7 +420,7 @@ describe('the connection detail', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
       const second = await screen.findByRole('dialog', { name: 'Reconnect Other' });
       expect(within(second).getByLabelText('Key *')).toHaveValue('');
-      expect(reconnect).not.toHaveBeenCalled();
+      expect(reconnectConnection).not.toHaveBeenCalled();
     });
   });
 
@@ -471,7 +473,7 @@ describe('the connection detail', () => {
     const done = deferred<unknown>();
     const { nav, unmount } = renderDetail({
       getConnection: vi.fn().mockResolvedValue(connection()),
-      disconnect: vi.fn().mockReturnValue(done.promise),
+      deleteConnection: vi.fn().mockReturnValue(done.promise),
     });
     await screen.findByRole('heading', { name: 'Acme Files' });
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
@@ -494,7 +496,7 @@ describe('the connection detail', () => {
   it('shows a Disconnect refused while its dialog is open in the dialog alone', async () => {
     renderDetail({
       getConnection: vi.fn().mockResolvedValue(connection()),
-      disconnect: vi.fn().mockRejectedValue(new Error('disconnect refused')),
+      deleteConnection: vi.fn().mockRejectedValue(new Error('disconnect refused')),
     });
     await screen.findByRole('heading', { name: 'Acme Files' });
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
@@ -619,7 +621,7 @@ describe('the connection detail', () => {
       renderDetail({
         getConnection: vi.fn().mockResolvedValue(connection()),
         setSubServices: vi.fn().mockResolvedValue(consentLink),
-        reconnect: vi
+        reconnectConnection: vi
           .fn()
           .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
         completeOAuth,
@@ -655,7 +657,7 @@ describe('the connection detail', () => {
       const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
       renderDetail({
         getConnection: vi.fn().mockResolvedValue(connection()),
-        reconnect: vi
+        reconnectConnection: vi
           .fn()
           .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
         completeOAuth,
@@ -737,7 +739,7 @@ describe('the connection detail', () => {
       const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
       renderDetail({
         ...expiredUntilSignedIn(),
-        reconnect: vi
+        reconnectConnection: vi
           .fn()
           .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f2' }),
       });

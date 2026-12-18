@@ -49,5 +49,9 @@ export type DisconnectResult = z.infer<typeof disconnectResult>;
 
 export const patchSubServicesResult = openapi.patchSubServicesResponse;
 
+/** What the re-encryption sweep counted, with the rows it could not open named. */
+export const connectorReencryptResult = openapi.connectorReencryptResult;
+export type ConnectorReencryptResult = z.infer<typeof connectorReencryptResult>;
+
 export const oauthCompleteResult = openapi.oAuthCompletionResult;
 export type OAuthCompleteResult = z.infer<typeof oauthCompleteResult>;

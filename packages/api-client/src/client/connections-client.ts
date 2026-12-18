@@ -1,24 +1,21 @@
 /** Connector catalog and connection lifecycle sub-client. */
+import type { z } from 'zod';
+
 import { apiRoutes, buildPath } from '../generated/api-routes';
+import type * as openapi from '../generated/openapi-schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
-/** How a connect or a reconnect goes: the way chosen, its typed fields, where to land after. */
-export interface ConnectWayArgs {
-  /** The way's id; omitted for a connector of one way. */
-  readonly way?: string;
-  readonly fields?: Record<string, string>;
-  readonly return_url?: string;
-  /** The connect ask this flow completes. */
-  readonly ask?: string;
-}
+/** How a connect or a reconnect goes: the way chosen, its typed fields, where to land after, the ask it completes. */
+export type ConnectWayArgs = z.input<typeof openapi.reconnectRequest>;
 
 /** The body of `POST /api/connections/start`. */
-export interface StartConnectArgs extends ConnectWayArgs {
-  readonly connector_id: string;
-}
+export type StartConnectArgs = z.input<typeof openapi.startConnectRequest>;
 
-export function connectorsClient(t: Transport) {
+/** A connection's new sub-service selection, and where a consent it needs lands after. */
+export type SubServicesBody = z.input<typeof openapi.patchSubServicesRequest>;
+
+export function connectionsClient(t: Transport) {
   const { req } = t;
   return {
     listConnectors: (signal?: AbortSignal) =>
@@ -31,32 +28,32 @@ export function connectorsClient(t: Transport) {
         s.connectionView,
         { signal },
       ),
-    startConnect: (args: StartConnectArgs) =>
+    startConnect: (body: StartConnectArgs) =>
       req(apiRoutes.post_api_connections_start.path, s.startConnectResult, {
         method: 'POST',
-        body: args,
+        body,
       }),
-    disconnect: (id: string) =>
+    deleteConnection: (id: string) =>
       req(
         buildPath(apiRoutes.delete_api_connections_connection_id.path, { connection_id: id }),
         s.disconnectResult,
         { method: 'DELETE' },
       ),
-    reconnect: (id: string, args: ConnectWayArgs = {}) =>
+    reconnectConnection: (id: string, body: ConnectWayArgs) =>
       req(
         buildPath(apiRoutes.post_api_connections_connection_id_reconnect.path, {
           connection_id: id,
         }),
         s.startConnectResult,
-        { method: 'POST', body: args },
+        { method: 'POST', body },
       ),
-    setSubServices: (id: string, enabled_sub_services: string[], return_url?: string) =>
+    setSubServices: (id: string, body: SubServicesBody) =>
       req(
         buildPath(apiRoutes.put_api_connections_connection_id_sub_services.path, {
           connection_id: id,
         }),
         s.patchSubServicesResult,
-        { method: 'PUT', body: { enabled_sub_services, return_url } },
+        { method: 'PUT', body },
       ),
     // A connection is shared with the whole deployment or not at all.
     shareConnection: (id: string) =>
@@ -76,6 +73,11 @@ export function connectorsClient(t: Transport) {
       req(apiRoutes.post_api_connections_oauth_complete.path, s.oauthCompleteResult, {
         method: 'POST',
         body: { state, code, error, iss },
+      }),
+    // Every stored connection and vendor app is written again under the current encryption key.
+    reencryptTokens: () =>
+      req(apiRoutes.post_api_connections_tokens_reencrypt.path, s.connectorReencryptResult, {
+        method: 'POST',
       }),
   };
 }

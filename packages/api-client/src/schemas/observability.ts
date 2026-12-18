@@ -1,4 +1,4 @@
-/** Run metrics, listing, span and trace response schemas. */
+/** Run metrics, span and trace response schemas. */
 import type { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
@@ -7,16 +7,6 @@ import * as openapi from '../generated/openapi-schemas';
 // distinguishable from an unavailable one.
 export const dashboardMetrics = openapi.metricsResult;
 export type DashboardMetrics = z.infer<typeof dashboardMetrics>;
-
-/** One runs-index row as the caller reads it (`GET /api/runs`). */
-export const run = openapi.runView;
-export type Run = z.infer<typeof run>;
-
-/** A run's outcome as the runs index records it. */
-export const runOutcome = openapi.runView.shape.outcome;
-export type RunOutcome = z.infer<typeof runOutcome>;
-
-export const runsPage = openapi.runsPage;
 
 /** The neutral span kinds the monitoring backend maps its own observation types onto. */
 export const spanKind = openapi.spanOutlineView.shape.kind.unwrap().unwrap();

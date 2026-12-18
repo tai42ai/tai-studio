@@ -69,7 +69,7 @@ describe('the marketplace listings', () => {
       listConnections,
       searchMarketplace,
       unshareConnection: vi.fn().mockResolvedValue({}),
-      disconnect: vi.fn().mockResolvedValue({ upstream_revoke_outcome: 'revoked' }),
+      deleteConnection: vi.fn().mockResolvedValue({ upstream_revoke_outcome: 'revoked' }),
     });
     expect(await screen.findByText('Mail 3')).toBeInTheDocument();
     expect(searchMarketplace).toHaveBeenCalledTimes(3);

@@ -56,7 +56,7 @@ describe('a dialog left with its view', () => {
   it('whose Disconnect the server refuses while a detail is open shows the refusal on that detail, gone on return to the list, and no dialog', async () => {
     const refused = deferred<unknown>();
     const { visit } = renderRoutedPage(
-      twoRecords({ disconnect: vi.fn().mockReturnValue(refused.promise) }),
+      twoRecords({ deleteConnection: vi.fn().mockReturnValue(refused.promise) }),
     );
     await confirmListDisconnect();
     visit({ connection: 'conn-2' });
@@ -78,7 +78,7 @@ describe('a dialog left with its view', () => {
   it('whose Disconnect goes through while a detail is open leaves its line on that detail, and no dialog', async () => {
     const done = deferred<unknown>();
     const { visit } = renderRoutedPage(
-      twoRecords({ disconnect: vi.fn().mockReturnValue(done.promise) }),
+      twoRecords({ deleteConnection: vi.fn().mockReturnValue(done.promise) }),
     );
     await confirmListDisconnect();
     visit({ connection: 'conn-2' });
@@ -99,7 +99,7 @@ describe('a dialog left with its view', () => {
   it("whose detail's Disconnect the server refuses while the list is open shows the refusal under the list's header, gone on return to that detail, and no dialog", async () => {
     const refused = deferred<unknown>();
     const { visit } = renderRoutedPage(
-      twoRecords({ disconnect: vi.fn().mockReturnValue(refused.promise) }),
+      twoRecords({ deleteConnection: vi.fn().mockReturnValue(refused.promise) }),
       { connection: 'conn-1' },
     );
     await screen.findByRole('heading', { name: 'Acme Files' });

@@ -95,7 +95,7 @@ export function useConnectFlow(
     mutationFn: (args: ConnectWayArgs) =>
       subject.mode === 'connect'
         ? api.startConnect({ connector_id: connector.id, ...args })
-        : api.reconnect(subject.connection.connection_id, args),
+        : api.reconnectConnection(subject.connection.connection_id, args),
     onSuccess: (result) => {
       if (isAuthorize(result)) return;
       refreshConnection(queryClient, result.connection_id);

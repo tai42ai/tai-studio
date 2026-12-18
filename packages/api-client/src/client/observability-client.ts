@@ -1,7 +1,6 @@
-/** Run metrics, the runs index, trace and export sub-client. */
+/** Run metrics, monitoring capabilities and trace sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import { apiDownload } from '../http';
-import type { RunOutcome } from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
@@ -10,27 +9,6 @@ export interface MetricsQuery {
   readonly from?: string;
   readonly to?: string;
   readonly granularity?: string;
-}
-
-/** The runs index filter (`GET /api/runs`), shared by `listRuns` and the `exportRuns` download. */
-export interface RunsQuery {
-  readonly preset?: string;
-  readonly version?: number;
-  readonly principal?: string;
-  readonly session?: string;
-  readonly interaction?: string;
-  readonly outcome?: RunOutcome;
-  readonly from?: string;
-  readonly to?: string;
-}
-
-/**
- * One page of the runs index; `cursor` is the prior page's `next_cursor`, absent for the
- * first page.
- */
-export interface RunsPageQuery extends RunsQuery {
-  readonly cursor?: string;
-  readonly page_size?: number;
 }
 
 export function observabilityClient(t: Transport) {
@@ -43,8 +21,6 @@ export function observabilityClient(t: Transport) {
         query: { from: params.from, to: params.to, granularity: params.granularity },
         signal,
       }),
-    listRuns: (params: RunsPageQuery = {}, signal?: AbortSignal) =>
-      req(apiRoutes.get_api_runs.path, s.runsPage, { query: { ...params }, signal }),
     // What the monitoring backend serves: the metrics measures and dimensions.
     getObservabilityCapabilities: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_observability_capabilities.path, s.observabilityCapabilities, {
@@ -99,10 +75,5 @@ export function observabilityClient(t: Transport) {
           signal,
         },
       ),
-    exportRuns: (
-      params: RunsQuery & { format: 'csv' | 'json' },
-      signal?: AbortSignal,
-    ): Promise<Blob> =>
-      apiDownload(config, apiRoutes.get_api_runs_export.path, { query: { ...params }, signal }),
   };
 }

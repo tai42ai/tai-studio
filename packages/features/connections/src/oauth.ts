@@ -1,7 +1,7 @@
 /**
  * The OAuth flow hooks — the load-bearing security surface of the connections feature.
  *
- * A `startConnect` / `reconnect` / consent-requiring `patchSubServices` call may
+ * A `startConnect` / `reconnectConnection` / consent-requiring `setSubServices` call may
  * return an `authorize_url`. The PRIMARY path opens it in a popup, then waits for the
  * deployment's static callback page to `postMessage` the provider's `code` + `state`
  * (and the redirect's `iss`) back to us; that message is UNTRUSTED until origin + source

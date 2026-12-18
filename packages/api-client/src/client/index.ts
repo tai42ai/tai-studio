@@ -12,7 +12,7 @@ import { backupClient } from './backup-client';
 import { capabilitiesGetCaps, capabilitiesGetMe } from './capabilities-client';
 import { channelsClient } from './channels-client';
 import { configClient } from './config-client';
-import { connectorsClient } from './connectors-client';
+import { connectionsClient } from './connections-client';
 import { conversationsClient } from './conversations-client';
 import { doorsClient } from './doors-client';
 import { hooksClient } from './hooks-client';
@@ -29,6 +29,7 @@ import { pluginsClient } from './plugins-client';
 import { policyClient } from './policy-client';
 import { presetsClient } from './presets-client';
 import { profilesClient } from './profiles-client';
+import { runsClient } from './runs-client';
 import { sandboxClient } from './sandbox-client';
 import { schedulesClient } from './schedules-client';
 import { sessionsClient } from './sessions-client';
@@ -54,7 +55,7 @@ export type {
   RoleCreateBody,
   RoleUpdateBody,
 } from './auth-client';
-export type { ConnectWayArgs, StartConnectArgs } from './connectors-client';
+export type { ConnectWayArgs, StartConnectArgs, SubServicesBody } from './connections-client';
 export type {
   ConversationMessageSearchQuery,
   ConversationThreadFilters,
@@ -70,9 +71,10 @@ export type {
   MarketplaceSearchQuery,
   MarketplaceUninstallBody,
 } from './marketplace-client';
-export type { MetricsQuery, RunsPageQuery, RunsQuery } from './observability-client';
+export type { MetricsQuery } from './observability-client';
 export type { ValidateConditionBody } from './policy-client';
 export type { CreatePresetBody, SavePresetVersionBody, ValidatePresetBody } from './presets-client';
+export type { RunsPageQuery, RunsQuery } from './runs-client';
 export type { ShareableKind } from './share-client';
 export type {
   StateAttachmentBody,
@@ -124,7 +126,7 @@ export function createApiClient(config: ApiConfig) {
     ...configClient(t),
     ...profilesClient(t),
     ...manifestSecretEnvClient(t),
-    ...connectorsClient(t),
+    ...connectionsClient(t),
     ...doorsClient(t),
     ...pluginsClient(t),
     ...interactionsClient(t),
@@ -150,6 +152,7 @@ export function createApiClient(config: ApiConfig) {
     ...backupClient(t),
     ...schedulesClient(t),
     ...observabilityClient(t),
+    ...runsClient(t),
     ...marketplaceClient(t),
     ...systemClient(t),
     ...interactionsStreamClient(t),
