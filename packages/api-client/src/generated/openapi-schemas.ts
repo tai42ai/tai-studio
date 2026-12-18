@@ -865,6 +865,9 @@ export type PersonLimitsOverride = z.infer<typeof personLimitsOverride>;
 export const personLimits = z.object({ "defaults": limitValues, "effective": limitValues, "override": personLimitsOverride, "person": z.string() }).strict();
 export type PersonLimits = z.infer<typeof personLimits>;
 
+export const personLocaleSetResult = z.object({ "locale": z.string().nullable(), "person_id": z.string() });
+export type PersonLocaleSetResult = z.infer<typeof personLocaleSetResult>;
+
 export const policyRollback = z.object({ "version": z.number().int() });
 export type PolicyRollback = z.infer<typeof policyRollback>;
 
@@ -1849,7 +1852,7 @@ export const responseSchemas = {
   put_api_config_profiles_name: profileWriteResult,
   put_api_connections_connection_id_sub_services: patchSubServicesResponse,
   put_api_conversation_configs_target_kind_target_name: conversationConfigSetResult,
-  put_api_conversations_persons_person_id_locale: person,
+  put_api_conversations_persons_person_id_locale: personLocaleSetResult,
   put_api_conversations_route_name_thread_mode: threadModeSetResult,
   put_api_hooks_topics_topic_verifier: topicVerifierView,
   put_api_limits_person: personLimits,
