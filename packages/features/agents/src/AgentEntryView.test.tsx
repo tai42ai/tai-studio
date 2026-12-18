@@ -53,10 +53,15 @@ describe('AgentEntryCard', () => {
     expect(navigate.mock.calls).toEqual([['sessions', { open: 'writer' }]]);
   });
 
-  it('offers no act on a disabled agent', () => {
+  it('marks a disabled agent Disabled, keeps its editor link and offers no act', () => {
     renderCard({ name: 'writer', enabled: false });
 
-    expect(screen.getByRole('link', { name: 'writer' })).toBeInTheDocument();
+    expect(screen.getByText('Disabled')).toBeInTheDocument();
+    expect(screen.getByText('Private')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'writer' })).toHaveAttribute(
+      'href',
+      '/agents?agent=writer',
+    );
     expect(screen.queryByText('Open a session')).toBeNull();
   });
 });
@@ -120,6 +125,40 @@ describe.each(['List view', 'Card view'] as const)('the "Open a session" act in 
     expect(screen.getByRole('link', { name: 'writer' })).toBeInTheDocument();
     expect(screen.queryByText('Open a session')).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
+  });
+});
+
+describe.each([
+  ['List view', 'tr'],
+  ['Card view', '.tai-card'],
+] as const)('the Disabled badge in the %s', (view, container) => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  /** The row or the card that holds agent `name`. */
+  async function entryOf(name: string): Promise<HTMLElement> {
+    const entry = (await screen.findByRole('link', { name })).closest<HTMLElement>(container);
+    if (entry === null) throw new Error(`no entry for ${name}`);
+    return entry;
+  }
+
+  it('stands on the disabled agent in place of the act', async () => {
+    await renderAgents(view, fullProjection());
+    await screen.findByRole('link', OPEN_WRITER);
+
+    const disabled = await entryOf('planner');
+    expect(within(disabled).getByText('Disabled')).toBeInTheDocument();
+    expect(within(disabled).queryByText('Open a session')).toBeNull();
+  });
+
+  it('is absent from the enabled agent, which shows the act', async () => {
+    await renderAgents(view, fullProjection());
+
+    await screen.findByRole('link', OPEN_WRITER);
+    const enabled = await entryOf('writer');
+    expect(within(enabled).getByText('Open a session')).toBeInTheDocument();
+    expect(within(enabled).queryByText('Disabled')).toBeNull();
   });
 });
 

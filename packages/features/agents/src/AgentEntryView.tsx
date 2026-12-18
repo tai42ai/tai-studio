@@ -1,12 +1,13 @@
 /**
  * One agents-explorer entry as the list shows it — its table cells and its card: the
- * template's name (a link to its editor), its kind, its newest version and its sharing. For
- * a caller who may open a session, an enabled template also carries its "Open a session" act.
+ * template's name (a link to its editor), its kind, its newest version, its sharing
+ * and whether it is disabled. For a caller who may open a session, an enabled template also
+ * carries its "Open a session" act.
  *
  * SAFETY: names are server-supplied strings, rendered as ESCAPED text through the DS
  * components, never an HTML sink.
  */
-import { AppLink, Badge, Card, type ExplorerColumn, TD, VisibilityBadge } from '@tai42/studio-sdk';
+import { AppLink, Badge, Card, type ExplorerColumn, OwnershipBadges, TD } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import type { AgentEntry } from './agent-entries';
@@ -65,7 +66,7 @@ export function AgentEntryCells({ entry, canOpenSession }: AgentEntryViewProps):
       </TD>
       <TD>{`v${String(entry.agent.version)}`}</TD>
       <TD>
-        <VisibilityBadge sharedWith={entry.agent.shared_with} />
+        <OwnershipBadges sharedWith={entry.agent.shared_with} enabled={entry.agent.enabled} />
       </TD>
       {canOpenSession ? (
         <TD>{entry.agent.enabled ? <OpenSessionLink agentName={entry.name} /> : null}</TD>
@@ -83,7 +84,7 @@ export function AgentEntryCard({ entry, canOpenSession }: AgentEntryViewProps): 
         <div className="tai-row">
           <Badge>{entry.agent.kind}</Badge>
           <span className="tai-muted">{`v${String(entry.agent.version)}`}</span>
-          <VisibilityBadge sharedWith={entry.agent.shared_with} />
+          <OwnershipBadges sharedWith={entry.agent.shared_with} enabled={entry.agent.enabled} />
         </div>
         {canOpenSession && entry.agent.enabled ? (
           <div className="tai-row">
