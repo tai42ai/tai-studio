@@ -13,6 +13,7 @@
     { "path": "../../packages/api-client/tsconfig.build.json" },
     { "path": "../../packages/features/tools/tsconfig.build.json" },
     { "path": "../../packages/features/agents/tsconfig.build.json" },
+    { "path": "../../packages/features/sessions/tsconfig.build.json" },
     { "path": "../../packages/features/presets/tsconfig.build.json" },
     { "path": "../../packages/features/states/tsconfig.build.json" },
     { "path": "../../packages/features/interactions/tsconfig.build.json" },

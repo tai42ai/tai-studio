@@ -58,6 +58,20 @@ export const channelsListKey = ['channels'] as const;
 export const agentsListKey = ['agents', 'list'] as const;
 
 /**
+ * One agent's version history (`GET /api/agents/{name}/versions`): the agents feature's editor
+ * and every form that chooses the version a session opens on.
+ */
+export function agentVersionsKey(name: string): readonly ['agents', 'versions', string] {
+  return ['agents', 'versions', name];
+}
+
+/**
+ * The caller's limits in effect and its counts (`GET /api/me/limits`): the agents feature's
+ * count and the sessions feature's. A write that changes a count invalidates it.
+ */
+export const myLimitsKey = ['me', 'limits'] as const;
+
+/**
  * The caller's own sessions (`GET /api/sessions`): the target picker of every form naming a
  * session, and each list row naming one.
  */

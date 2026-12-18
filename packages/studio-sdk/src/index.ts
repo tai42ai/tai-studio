@@ -153,6 +153,7 @@ export { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from './fe
 // -- Cross-feature query keys ------------------------------------------------
 export {
   agentsListKey,
+  agentVersionsKey,
   callerSessionsKey,
   channelsListKey,
   doorsListKey,
@@ -167,6 +168,7 @@ export {
   mcpFailedKey,
   mcpStatusKey,
   membersKey,
+  myLimitsKey,
   preservedManifestKey,
   presetsListKey,
   presetVersionsKey,
@@ -191,8 +193,10 @@ export {
 export {
   agentPickerQuery,
   agentsQuery,
+  agentVersionsQuery,
   callerSessionsQuery,
   membersQuery,
+  myLimitsQuery,
   ownSessionRowsQuery,
   principalsQuery,
   readAgainAfterPrincipalCreated,

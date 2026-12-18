@@ -3,14 +3,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   agentsListKey,
+  agentVersionsKey,
   callerSessionsKey,
   membersKey,
+  myLimitsKey,
   principalsKey,
   storedFilesKey,
 } from './query-keys';
 import type { TargetedRecord } from './session-target';
 import {
   agentPickerQuery,
+  agentVersionsQuery,
+  myLimitsQuery,
   ownSessionRowsQuery,
   principalsQuery,
   readAgainAfterPrincipalCreated,
@@ -31,6 +35,27 @@ describe('agentPickerQuery', () => {
     });
     expect(agentPickerQuery(api, 'session').enabled).toBe(false);
     expect(agentPickerQuery(api, undefined).enabled).toBe(false);
+  });
+});
+
+describe('agentVersionsQuery', () => {
+  it("reads one agent's versions under its own shared key, passing the signal on", async () => {
+    const listAgentVersions = vi.fn(() => Promise.resolve([]));
+    const query = agentVersionsQuery({ listAgentVersions } as unknown as ApiClient, 'writer');
+    expect(query.queryKey).toEqual(agentVersionsKey('writer'));
+    expect(query.queryKey).not.toEqual(agentVersionsKey('reader'));
+    await expect(query.queryFn({ signal })).resolves.toEqual([]);
+    expect(listAgentVersions).toHaveBeenCalledWith('writer', signal);
+  });
+});
+
+describe('myLimitsQuery', () => {
+  it("reads the caller's limits under the shared key, passing the signal on", async () => {
+    const getMyLimits = vi.fn(() => Promise.resolve({}));
+    const query = myLimitsQuery({ getMyLimits } as unknown as ApiClient);
+    expect(query.queryKey).toBe(myLimitsKey);
+    await query.queryFn({ signal });
+    expect(getMyLimits).toHaveBeenCalledWith(signal);
   });
 });
 

@@ -15,8 +15,10 @@ import type {
 import type { TargetKind } from './components/target-fields';
 import {
   agentsListKey,
+  agentVersionsKey,
   callerSessionsKey,
   membersKey,
+  myLimitsKey,
   principalsKey,
   rolesKey,
   storedFilesKey,
@@ -30,6 +32,22 @@ export function agentsQuery(api: ApiClient) {
   return {
     queryKey: agentsListKey,
     queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listAgents(signal),
+  };
+}
+
+/** One agent's version history (`GET /api/agents/{name}/versions`), oldest first. */
+export function agentVersionsQuery(api: ApiClient, name: string) {
+  return {
+    queryKey: agentVersionsKey(name),
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listAgentVersions(name, signal),
+  };
+}
+
+/** The caller's limits in effect and its counts (`GET /api/me/limits`). */
+export function myLimitsQuery(api: ApiClient) {
+  return {
+    queryKey: myLimitsKey,
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.getMyLimits(signal),
   };
 }
 

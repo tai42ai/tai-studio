@@ -1,0 +1,21 @@
+/** TanStack Query keys for the sessions feature. */
+import { agentVersionsKey, callerSessionsKey, type RouteSearch } from '@tai42/studio-sdk';
+
+/** What narrows the sessions listing: the two filters of the screen's search. */
+export type SessionsFilter = Pick<RouteSearch<'sessions'>, 'state' | 'agent'>;
+
+/**
+ * The sessions listing under a filter. It sits under the shared key of the caller's sessions, so
+ * one read-again after a write reaches every listing.
+ */
+export function filteredSessionsKey({ state, agent }: SessionsFilter) {
+  return [...callerSessionsKey, { state, agent }] as const;
+}
+
+/**
+ * One version of an agent (`GET /api/agents/{name}/versions/{version}`), under the agent's
+ * version history: what drops the history drops it too.
+ */
+export function agentVersionKey(name: string, version: number) {
+  return [...agentVersionsKey(name), version] as const;
+}

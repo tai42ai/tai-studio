@@ -5,16 +5,20 @@
  * so every screen of the feature shares one fetch.
  */
 import type { StoredFileRow } from '@tai42/api-client';
-import { storedFileIds, storedFilesQuery, useApi } from '@tai42/studio-sdk';
+import {
+  agentVersionsQuery,
+  myLimitsQuery,
+  storedFileIds,
+  storedFilesQuery,
+  useApi,
+} from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 
 import {
   agentDefaultsKey,
   agentKindsKey,
   agentTemplateKey,
-  agentVersionsKey,
   installedSkillsKey,
-  myLimitsKey,
   sandboxKey,
 } from './keys';
 import { storedFolders } from './stored-folders';
@@ -30,10 +34,7 @@ export function useAgentTemplate(name: string | null) {
 
 export function useAgentVersions(name: string) {
   const api = useApi();
-  return useQuery({
-    queryKey: agentVersionsKey(name),
-    queryFn: ({ signal }) => api.listAgentVersions(name, signal),
-  });
+  return useQuery(agentVersionsQuery(api, name));
 }
 
 export function useAgentKinds() {
@@ -72,7 +73,7 @@ export function useAgentDefaults() {
 
 export function useMyLimits() {
   const api = useApi();
-  return useQuery({ queryKey: myLimitsKey, queryFn: ({ signal }) => api.getMyLimits(signal) });
+  return useQuery(myLimitsQuery(api));
 }
 
 export function useSandbox() {

@@ -208,6 +208,52 @@ export function agentsQuery(api: ApiClient): {
 export { AgentVisibility }
 
 // @public
+export function agentVersionsKey(name: string): readonly ['agents', 'versions', string];
+
+// @public
+export function agentVersionsQuery(api: ApiClient, name: string): {
+    queryKey: readonly ["agents", "versions", string];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        body: {
+            instructions: string;
+            keep_running: boolean;
+            kind: string;
+            kind_folders: {
+                files: string[] | null;
+                item: string | null;
+                name: string;
+                source: string | null;
+                version: string | null;
+            }[];
+            kind_settings: Record<string, unknown>;
+            network: "none" | "internal" | "egress" | null;
+            skills: {
+                files: string[] | null;
+                item: string | null;
+                name: string;
+                source: string | null;
+                version: string | null;
+            }[];
+            tools: string[] | "all-readable" | null;
+            environment?: {
+                image: string | null;
+                packages: {
+                    apt: string[];
+                    npm: string[];
+                    pip: string[];
+                } | null;
+            } | undefined;
+        };
+        created_at: string;
+        is_current: boolean;
+        tags: string[];
+        version: number;
+    }[]>;
+};
+
+// @public
 export const AlertTriangleIcon: IconComponent;
 
 // @public (undocumented)
@@ -2395,6 +2441,29 @@ export interface MoveToFolderDialogProps {
     readonly onFoldersChanged: FoldersChanged;
     readonly toolName: string;
 }
+
+// @public
+export const myLimitsKey: readonly ["me", "limits"];
+
+// @public
+export function myLimitsQuery(api: ApiClient): {
+    queryKey: readonly ["me", "limits"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        idle_shutdown_seconds: number;
+        max_agents: {
+            limit: number;
+            used: number;
+        };
+        max_lifetime_seconds: number;
+        max_open_sessions: {
+            limit: number;
+            used: number;
+        };
+        network_reach: "open" | "tools-only";
+    }>;
+};
 
 // @public
 export const NAV_ICONS: Readonly<Record<Exclude<RouteToken, 'login'>, IconComponent>>;
