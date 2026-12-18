@@ -131,8 +131,8 @@ function stateDeclarationMethods(t: Transport) {
     getState: (name: string, signal?: AbortSignal) =>
       req(buildPath(apiRoutes.get_api_states_name.path, { name }), s.stateDetail, { signal }),
     // A plain declaration upsert — no `replace` flag. With records present the server
-    // accepts additive schema changes and refuses with a 409 any change that removes or
-    // alters an existing field, or a subject-kind removal that would strand records. The
+    // accepts a compatible schema every record fits and refuses with a 409 a schema that
+    // narrows the stored one, or a subject-kind removal that would strand records. The
     // answer is the stored declaration plus the held pending saves it was accepted beside.
     putState: (name: string, body: StateDeclarationBody) =>
       req(buildPath(apiRoutes.put_api_states_name.path, { name }), s.stateDeclarationSaved, {
