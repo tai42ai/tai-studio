@@ -2,8 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createApiClient } from './client';
+import { makeTransport } from './client/transport';
 import { ApiError, ApiSchemaError, ApiUnauthorizedError } from './errors';
-import { type ApiConfig, apiRequest, apiText, encodePathPart, encodeSegment } from './http';
+import {
+  type ApiConfig,
+  apiDownload,
+  apiRequest,
+  apiText,
+  apiUpload,
+  encodePathPart,
+  encodeSegment,
+} from './http';
 import { servedConstants } from './schemas';
 
 function textResponse(body: string, status = 200): Response {
@@ -178,6 +187,182 @@ describe('apiText', () => {
     const fetchImpl = vi.fn(async () => textResponse('OK'));
     const client = createApiClient(config(fetchImpl));
     expect(await client.getHealth()).toBe('OK');
+  });
+});
+
+/** A fetch that records each call as the `Request` the platform builds from it, so a test
+ *  reads the content type `fetch` derives from the body and not only the headers passed. */
+function recordingFetch(respond: () => Response) {
+  const requests: Request[] = [];
+  const fetchImpl = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+    const path = url instanceof Request ? url.url : url;
+    requests.push(new Request(new URL(path, 'http://host.test'), init));
+    return Promise.resolve(respond());
+  });
+  return { fetchImpl, requests };
+}
+
+function only(requests: Request[]): Request {
+  const [request, ...rest] = requests;
+  if (!request || rest.length > 0)
+    throw new Error(`expected one request, got ${String(requests.length)}`);
+  return request;
+}
+
+/** The refusals every sender throws typed: the response and the error it stands for. */
+const REFUSALS = [
+  { status: 401, name: 'ApiUnauthorizedError', body: { error: 'nope' }, fields: {} },
+  {
+    status: 409,
+    name: 'ApiConflictError',
+    body: { error: 'the session is closed', code: 'session_closed' },
+    fields: { message: 'the session is closed', code: 'session_closed' },
+  },
+  {
+    status: 413,
+    name: 'ApiError',
+    body: { error: 'the file exceeds the bound' },
+    fields: { message: 'the file exceeds the bound', status: 413 },
+  },
+] as const;
+
+describe('RequestOptions.accept', () => {
+  const senders = {
+    apiRequest: (c: ApiConfig, accept?: string) => apiRequest(c, '/api/x', z.number(), { accept }),
+    apiText: (c: ApiConfig, accept?: string) => apiText(c, '/api/x', { accept }),
+    apiDownload: (c: ApiConfig, accept?: string) => apiDownload(c, '/api/x', { accept }),
+    apiUpload: (c: ApiConfig, accept?: string) =>
+      apiUpload(c, '/api/x', z.number(), new FormData(), { accept }),
+  };
+
+  it.each(Object.entries(senders))('%s sends it, and no header without it', async (_name, send) => {
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: 1 }));
+    await send(config(fetchImpl), 'application/json');
+    await send(config(fetchImpl));
+    expect(requests.map((request) => request.headers.get('accept'))).toEqual([
+      'application/json',
+      null,
+    ]);
+  });
+
+  it.each(REFUSALS)('throws a $status answer as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(
+      apiRequest(config(fetchImpl), '/api/x', z.unknown(), { accept: 'application/json' }),
+    ).rejects.toMatchObject({ name, ...fields });
+  });
+});
+
+describe('a raw Blob body', () => {
+  const bytes = new Uint8Array([0, 255, 10]);
+
+  it.each([
+    ['application/x-tar', 'application/x-tar'],
+    ['', null],
+  ])('of type %j is sent byte for byte with the content type %j', async (type, contentType) => {
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: 3 }));
+    const out = await apiRequest(config(fetchImpl), '/api/x', z.number(), {
+      method: 'PUT',
+      body: new Blob([bytes], { type }),
+    });
+    expect(out).toBe(3);
+    const request = only(requests);
+    expect(request.method).toBe('PUT');
+    expect(request.headers.get('content-type')).toBe(contentType);
+    expect(request.headers.get('x-api-key')).toBe('k');
+    expect(new Uint8Array(await request.arrayBuffer())).toEqual(bytes);
+  });
+
+  it.each(REFUSALS)('throws a $status answer as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(
+      apiRequest(config(fetchImpl), '/api/x', z.unknown(), {
+        method: 'PUT',
+        body: new Blob([bytes]),
+      }),
+    ).rejects.toMatchObject({ name, ...fields });
+  });
+});
+
+describe('apiDownload', () => {
+  it('sends a JSON body with its content type, and neither without a body', async () => {
+    const { fetchImpl, requests } = recordingFetch(() => textResponse('document'));
+    const blob = await apiDownload(config(fetchImpl), '/api/x', {
+      method: 'POST',
+      body: { sections: ['a'] },
+    });
+    await apiDownload(config(fetchImpl), '/api/x');
+    expect(await blob.text()).toBe('document');
+    expect(requests.map((request) => request.headers.get('content-type'))).toEqual([
+      'application/json',
+      null,
+    ]);
+    expect(await requests[0]?.json()).toEqual({ sections: ['a'] });
+  });
+});
+
+describe('apiUpload', () => {
+  function form(): FormData {
+    const out = new FormData();
+    out.append('file', new File(['hello'], 'note.txt', { type: 'text/plain' }));
+    return out;
+  }
+
+  it('posts the file as multipart, with the auth header and no JSON content type', async () => {
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: { id: 'm1' } }));
+    const schema = z.object({ id: z.string() });
+    const out = await makeTransport(config(fetchImpl)).upload('/api/x', schema, form());
+    expect(out).toEqual({ id: 'm1' });
+    const request = only(requests);
+    expect(request.method).toBe('POST');
+    expect(request.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/);
+    expect(request.headers.get('x-api-key')).toBe('k');
+    const file = (await request.formData()).get('file') as File;
+    expect(file.name).toBe('note.txt');
+    expect(file.type).toBe('text/plain');
+    expect(await file.text()).toBe('hello');
+  });
+
+  it('refuses an answer that misses its schema', async () => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse({ data: { id: 1 } }));
+    await expect(
+      apiUpload(config(fetchImpl), '/api/x', z.object({ id: z.string() }), form()),
+    ).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+
+  it.each(REFUSALS)('throws a $status answer as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(apiUpload(config(fetchImpl), '/api/x', z.unknown(), form())).rejects.toMatchObject(
+      { name, ...fields },
+    );
+  });
+
+  it('hands its signal to the fetch', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: 1 }));
+    await apiUpload(config(fetchImpl), '/api/x', z.number(), form(), {
+      signal: controller.signal,
+    });
+    expect(only(requests).signal.aborted).toBe(true);
+  });
+
+  it('propagates what the config callbacks throw', async () => {
+    const refused = new Error('the key store is locked');
+    const getToken = () => {
+      throw refused;
+    };
+    const { fetchImpl } = recordingFetch(() => jsonResponse({ data: 1 }));
+    await expect(
+      apiUpload({ getToken, fetch: fetchImpl }, '/api/x', z.number(), form()),
+    ).rejects.toBe(refused);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    const offline = new TypeError('fetch failed');
+    const failingFetch = vi.fn(() => Promise.reject(offline));
+    await expect(apiUpload(config(failingFetch), '/api/x', z.number(), form())).rejects.toBe(
+      offline,
+    );
   });
 });
 

@@ -25,7 +25,11 @@ export interface ApiConfig {
 
 export interface RequestOptions {
   readonly method?: string;
+  // A `Blob` or `FormData` is sent as it is, under the content type `fetch` derives from it
+  // (a blob's own `type`, a form's multipart boundary); any other value is sent as JSON.
   readonly body?: unknown;
+  // The `Accept` header, for a route that answers more than one media type.
+  readonly accept?: string;
   // An array value is sent as REPEATED params, one occurrence per element (e.g.
   // `tags=a&tags=b`); a scalar is sent once. `undefined` values are dropped.
   readonly query?: Record<string, string | number | string[] | undefined>;
@@ -93,11 +97,47 @@ function buildUrl(base: string, path: string, query?: RequestOptions['query']): 
   return qs ? `${url}?${qs}` : url;
 }
 
+/** The content headers and the wire body one `RequestOptions.body` stands for. */
+interface EncodedBody {
+  readonly headers: Record<string, string>;
+  readonly body: BodyInit | undefined;
+}
+
+const NO_BODY: EncodedBody = { headers: {}, body: undefined };
+
+function encodeBody(body: unknown): EncodedBody {
+  // An explicit content type here would lose the form's boundary.
+  if (body instanceof Blob || body instanceof FormData) return { headers: {}, body };
+  return { headers: JSON_HEADERS, body: body === undefined ? undefined : JSON.stringify(body) };
+}
+
 /**
- * Send a request and validate the unwrapped `data` against `schema`. The auth
- * header is `X-Api-Key` (the skeleton's access-control middleware also accepts
- * `Authorization: Bearer`; we use the dedicated key header).
+ * Send one request with the auth header and return its response; a 401 throws
+ * `ApiUnauthorizedError`. The auth header is `X-Api-Key` (the skeleton's access-control
+ * middleware also accepts `Authorization: Bearer`; we use the dedicated key header).
  */
+async function sendRequest(
+  config: ApiConfig,
+  path: string,
+  options: RequestOptions,
+  encoded: EncodedBody,
+): Promise<Response> {
+  const doFetch = config.fetch ?? globalThis.fetch;
+  const token = config.getToken();
+  const headers: Record<string, string> = { ...encoded.headers };
+  if (options.accept !== undefined) headers.accept = options.accept;
+  if (token) headers[API_KEY_HEADER] = token;
+
+  const response = await doFetch(buildUrl(config.baseUrl ?? '', path, options.query), {
+    method: options.method ?? 'GET',
+    headers,
+    body: encoded.body,
+    signal: options.signal,
+  });
+  if (response.status === 401) throw new ApiUnauthorizedError();
+  return response;
+}
+
 /** The `Retry-After` header as whole seconds; `undefined` when absent or not a
  *  delay-seconds value (the HTTP-date form is not used by these routes). */
 function retryAfterSeconds(header: string | null): number | undefined {
@@ -169,25 +209,14 @@ function validateEnvelope<S extends z.ZodType>(
   return parsed.data;
 }
 
+/** Send a request and validate the unwrapped `data` against `schema`. */
 export async function apiRequest<S extends z.ZodType>(
   config: ApiConfig,
   path: string,
   schema: S,
   options: RequestOptions = {},
 ): Promise<z.infer<S>> {
-  const doFetch = config.fetch ?? globalThis.fetch;
-  const token = config.getToken();
-  const headers: Record<string, string> = { ...JSON_HEADERS };
-  if (token) headers[API_KEY_HEADER] = token;
-
-  const response = await doFetch(buildUrl(config.baseUrl ?? '', path, options.query), {
-    method: options.method ?? 'GET',
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: options.signal,
-  });
-
-  if (response.status === 401) throw new ApiUnauthorizedError();
+  const response = await sendRequest(config, path, options, encodeBody(options.body));
 
   // `Retry-After` rides on the error so a retrying caller waits the delay the server
   // named (the gated routes' reloading 503 carries one) instead of guessing.
@@ -205,18 +234,8 @@ export async function apiText(
   path: string,
   options: RequestOptions = {},
 ): Promise<string> {
-  const doFetch = config.fetch ?? globalThis.fetch;
-  const token = config.getToken();
-  const headers: Record<string, string> = {};
-  if (token) headers[API_KEY_HEADER] = token;
-
-  const response = await doFetch(buildUrl(config.baseUrl ?? '', path, options.query), {
-    method: options.method ?? 'GET',
-    headers,
-    signal: options.signal,
-  });
-
-  if (response.status === 401) throw new ApiUnauthorizedError();
+  const encoded = options.body === undefined ? NO_BODY : encodeBody(options.body);
+  const response = await sendRequest(config, path, options, encoded);
   if (!response.ok) throw new ApiError(response.statusText || 'request failed', response.status);
   return response.text();
 }
@@ -224,7 +243,7 @@ export async function apiText(
 /**
  * Fetch a raw file download (the skeleton's backup export and observability
  * exports stream a document, NOT a `{ data }` envelope). Attaches the auth
- * header, serializes a JSON body when one is given (POST exports), and returns
+ * header, sends the body when one is given (POST exports), and returns
  * the response as a `Blob`. Non-2xx throws loudly with the server's failure text, as
  * {@link throwResponseError} says — no silent empty download.
  */
@@ -233,20 +252,8 @@ export async function apiDownload(
   path: string,
   options: RequestOptions = {},
 ): Promise<Blob> {
-  const doFetch = config.fetch ?? globalThis.fetch;
-  const token = config.getToken();
-  const headers: Record<string, string> = {};
-  if (options.body !== undefined) Object.assign(headers, JSON_HEADERS);
-  if (token) headers[API_KEY_HEADER] = token;
-
-  const response = await doFetch(buildUrl(config.baseUrl ?? '', path, options.query), {
-    method: options.method ?? 'GET',
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: options.signal,
-  });
-
-  if (response.status === 401) throw new ApiUnauthorizedError();
+  const encoded = options.body === undefined ? NO_BODY : encodeBody(options.body);
+  const response = await sendRequest(config, path, options, encoded);
   if (!response.ok) {
     await throwResponseError(
       response,
@@ -255,6 +262,20 @@ export async function apiDownload(
     );
   }
   return response.blob();
+}
+
+/**
+ * POST a multipart form (a file upload) and validate the answer as {@link apiRequest}
+ * does: the `{ data }` envelope, the schema, and the same typed errors.
+ */
+export function apiUpload<S extends z.ZodType>(
+  config: ApiConfig,
+  path: string,
+  schema: S,
+  form: FormData,
+  options: Omit<RequestOptions, 'method' | 'body'> = {},
+): Promise<z.infer<S>> {
+  return apiRequest(config, path, schema, { ...options, method: 'POST', body: form });
 }
 
 function isDataEnvelope(value: unknown): value is { data: unknown } {
