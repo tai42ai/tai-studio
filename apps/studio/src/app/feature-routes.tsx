@@ -19,6 +19,7 @@ import { NotificationsPage } from '@tai42/feature-notifications';
 import { ObservabilityPage } from '@tai42/feature-observability';
 import { PresetsPage } from '@tai42/feature-presets';
 import { SchedulingPage } from '@tai42/feature-scheduling';
+import { SessionsPage } from '@tai42/feature-sessions';
 import { SettingsPage } from '@tai42/feature-settings';
 import { StatesPage } from '@tai42/feature-states';
 import { StoragePage } from '@tai42/feature-storage';
@@ -34,13 +35,15 @@ import {
   parseAgentsSearch,
   parseEnum,
   parseMarketplaceSearch,
+  parseName,
   parseNumber,
   parseObservabilitySearch,
+  parseSessionsSearch,
   parseTags,
 } from './route-search';
 import type { AuthedLayoutRoute } from './shell-routes';
 
-/** The authoring surfaces: tools, agents, presets, states. */
+/** The authoring surfaces: tools, agents, sessions, presets, states. */
 function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
   const toolsRoute = createRoute({
     getParentRoute: () => authedLayout,
@@ -61,6 +64,15 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     validateSearch: parseAgentsSearch,
     component: function AgentsRoute(): ReactNode {
       return <AgentsPage search={useSearch({ from: '/authed/agents' })} />;
+    },
+  });
+
+  const sessionsRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/sessions',
+    validateSearch: parseSessionsSearch,
+    component: function SessionsRoute(): ReactNode {
+      return <SessionsPage search={useSearch({ from: '/authed/sessions' })} />;
     },
   });
 
@@ -93,7 +105,7 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     },
   });
 
-  return [toolsRoute, agentsRoute, presetsRoute, statesRoute];
+  return [toolsRoute, agentsRoute, sessionsRoute, presetsRoute, statesRoute];
 }
 
 /** The activity surfaces: interactions, notifications, conversations, observability. */
@@ -143,15 +155,13 @@ function buildActivityRoutes(authedLayout: AuthedLayoutRoute) {
 
 /** The integration surfaces: connections, doors, served endpoints, hooks, storage, manifest. */
 function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
-  const optionalString = (value: unknown): string | undefined =>
-    typeof value === 'string' && value !== '' ? value : undefined;
   const connectionsRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/connections',
     validateSearch: (search: Record<string, unknown>): RouteSearch<'connections'> => ({
-      connection: optionalString(search.connection),
-      connect: optionalString(search.connect),
-      ask: optionalString(search.ask),
+      connection: parseName(search.connection),
+      connect: parseName(search.connect),
+      ask: parseName(search.ask),
     }),
     component: function ConnectionsRoute(): ReactNode {
       return <ConnectionsPage search={useSearch({ from: '/authed/connections' })} />;
@@ -163,7 +173,7 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
     getParentRoute: () => authedLayout,
     path: '/connections/connect/$connectorId',
     validateSearch: (search: Record<string, unknown>): { ask?: string } => ({
-      ask: optionalString(search.ask),
+      ask: parseName(search.ask),
     }),
     beforeLoad: ({ params, search }) => {
       // TanStack's redirect() is a control-flow signal designed to be thrown.

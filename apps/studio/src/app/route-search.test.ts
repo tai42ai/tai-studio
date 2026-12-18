@@ -3,12 +3,17 @@
  * unambiguous same-origin root-relative path may be redirected to after login; every
  * backslash, protocol-relative, control-character, or absolute-URL variant a browser could
  * normalize into a cross-origin open redirect must fall back to the root `/`, where the
- * capability-gated landing route picks the destination — the tags parser and the `/agents`
- * search parser.
+ * capability-gated landing route picks the destination — the tags parser and the
+ * `/agents` and `/sessions` search parsers.
  */
 import { describe, expect, it } from 'vitest';
 
-import { parseAgentsSearch, parseTags, safeInternalPath } from './route-search';
+import {
+  parseAgentsSearch,
+  parseSessionsSearch,
+  parseTags,
+  safeInternalPath,
+} from './route-search';
 
 describe('safeInternalPath', () => {
   it('passes unambiguous internal paths through unchanged', () => {
@@ -114,5 +119,29 @@ describe('parseAgentsSearch', () => {
       q: undefined,
     });
     expect(parseAgentsSearch({ create: false }).create).toBeUndefined();
+  });
+});
+
+describe('parseSessionsSearch', () => {
+  const NOTHING = { session: undefined, state: undefined, agent: undefined, open: undefined };
+
+  it('parses the session opened, the two filters and the agent the dialog opens on', () => {
+    expect(
+      parseSessionsSearch({ session: 'ses-1', state: 'waiting', agent: 'writer', open: 'reader' }),
+    ).toStrictEqual({ session: 'ses-1', state: 'waiting', agent: 'writer', open: 'reader' });
+  });
+
+  it.each(['opening', 'idle', 'running', 'waiting', 'failed', 'expired', 'closing', 'closed'])(
+    'knows the state %s',
+    (state) => {
+      expect(parseSessionsSearch({ state }).state).toBe(state);
+    },
+  );
+
+  it('drops a state the server does not have, a value that is no string and an empty one', () => {
+    expect(
+      parseSessionsSearch({ session: 5, state: 'asleep', agent: '', open: true }),
+    ).toStrictEqual(NOTHING);
+    expect(parseSessionsSearch({})).toStrictEqual(NOTHING);
   });
 });

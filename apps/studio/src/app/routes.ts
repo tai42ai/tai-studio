@@ -18,6 +18,7 @@ export const PATH: Record<RouteToken, string> = {
   login: '/login',
   tools: '/tools',
   agents: '/agents',
+  sessions: '/sessions',
   presets: '/presets',
   states: '/states',
   interactions: '/interactions',
@@ -50,7 +51,7 @@ export const DASHBOARD_TOKEN = 'observability' as const satisfies RouteToken;
  * no section lists, so every page appears in the nav once.
  */
 export const NAV_SECTIONS = [
-  { label: 'Capabilities', tokens: ['tools', 'agents', 'presets'] },
+  { label: 'Capabilities', tokens: ['tools', 'agents', 'sessions', 'presets'] },
   { label: 'Connections', tokens: ['connections'] },
   { label: 'Doors', tokens: ['doors'] },
   { label: 'Activity', tokens: ['interactions', 'notifications', 'states'] },

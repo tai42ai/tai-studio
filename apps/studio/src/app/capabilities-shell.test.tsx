@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FEATURE_TOKENS } from './routes';
 import { landAuthed, meHandler, okChannels, okPlugins, scoped } from './test-capabilities-support';
-import { CORE_DOOR_REGISTRY } from './test-door-registry';
+import { CORE_DOOR_REGISTRY, doorNaming } from './test-door-registry';
 import { FULL_PROJECTION, installServer, renderStudio, server } from './test-harness';
 import { contributionCovered, TOKEN_REQUIREMENTS, tokenCovered } from './token-requirements';
 
@@ -159,7 +159,7 @@ describe('grouped nav structure', () => {
   const SECTIONS = ['Capabilities', 'Connections', 'Doors', 'Activity', 'Administration'] as const;
 
   const SECTION_LINKS: Record<(typeof SECTIONS)[number], readonly string[]> = {
-    Capabilities: ['Tools', 'Agents', 'Presets'],
+    Capabilities: ['Tools', 'Agents', 'Sessions', 'Presets'],
     Connections: ['Connections'],
     Doors: ['Doors', 'Conversations', 'Scheduling', 'Served endpoints', 'Hooks'],
     Activity: ['Interactions', 'Notifications', 'States'],
@@ -240,6 +240,11 @@ describe('grouped nav structure', () => {
 });
 
 describe('the Doors group', () => {
+  /** The core's doors and a plugin's, whose page the Studio does not hold. */
+  const REGISTRY_WITH_RELAY = {
+    doors: [...CORE_DOOR_REGISTRY.doors, doorNaming('channel:relay', 'relayLines')],
+  };
+
   const doorsList = (): HTMLElement => screen.getByRole('list', { name: 'Doors' });
 
   /** The registry answers its first read, and every read after it fails with "registry down". */
@@ -251,16 +256,17 @@ describe('the Doors group', () => {
       http.get('*/api/doors', () => {
         attempts += 1;
         return attempts === 1
-          ? HttpResponse.json({ data: CORE_DOOR_REGISTRY })
+          ? HttpResponse.json({ data: REGISTRY_WITH_RELAY })
           : HttpResponse.json({ error: 'registry down' }, { status: 500 });
       }),
     );
   };
 
   it("shows a token the Studio has no page for as itself, disabled, after the registry's pages", async () => {
+    server.use(http.get('*/api/doors', () => HttpResponse.json({ data: REGISTRY_WITH_RELAY })));
     landAuthed();
     await screen.findByRole('link', { name: 'Conversations' });
-    const noPage = within(doorsList()).getByText('sessions (no page)');
+    const noPage = within(doorsList()).getByText('relayLines (no page)');
     expect(noPage).toHaveAttribute('aria-disabled', 'true');
     expect(noPage.closest('a')).toBeNull();
     // Every page appears once: a page a section lists is never repeated in the group.
@@ -311,19 +317,19 @@ describe('the Doors group', () => {
     serveRegistryThenFailReads();
     const { studio } = renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
     const group = await screen.findByRole('list', { name: 'Doors' });
-    expect(await within(group).findByText('sessions (no page)')).toBeInTheDocument();
+    expect(await within(group).findByText('relayLines (no page)')).toBeInTheDocument();
     refocusWindow();
     await waitFor(() => {
       expect(studio.queryClient.getQueryState(doorsListKey)?.status).toBe('error');
     });
-    expect(within(doorsList()).getByText('sessions (no page)')).toBeInTheDocument();
+    expect(within(doorsList()).getByText('relayLines (no page)')).toBeInTheDocument();
   });
 
   it("says a failed re-read of the registry once on the Doors screen, on the page's line under its header", async () => {
     serveRegistryThenFailReads();
     renderStudio({ initialPath: '/doors', sessionKey: 'k-cap' });
-    expect(await screen.findByText('door:sessions')).toBeInTheDocument();
-    expect(await within(doorsList()).findByText('sessions (no page)')).toBeInTheDocument();
+    expect(await screen.findByText('channel:relay')).toBeInTheDocument();
+    expect(await within(doorsList()).findByText('relayLines (no page)')).toBeInTheDocument();
     refocusWindow();
     expect(await screen.findAllByRole('alert')).toHaveLength(1);
     const line = within(screen.getByRole('alert')).getByText(
@@ -331,8 +337,8 @@ describe('the Doors group', () => {
     );
     const heading = screen.getByRole('heading', { level: 1, name: 'Doors' });
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(doorsList()).getByText('sessions (no page)')).toBeInTheDocument();
-    expect(screen.getByText('door:sessions')).toBeInTheDocument();
+    expect(within(doorsList()).getByText('relayLines (no page)')).toBeInTheDocument();
+    expect(screen.getByText('channel:relay')).toBeInTheDocument();
   });
 
   it("lists the registry's pages a scoped session reaches", async () => {

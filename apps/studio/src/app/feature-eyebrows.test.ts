@@ -8,7 +8,7 @@
  * that moves a token to a new section leaves the page's eyebrow naming the OLD one, a
  * silent drift a reader on the page sees but no compile step catches.
  *
- * This is a STATIC SOURCE SCAN, not a mount: rendering all eighteen pages would need
+ * This is a STATIC SOURCE SCAN, not a mount: rendering every page would need
  * every page's provider stack and data stubs, so instead each page's source is read
  * from disk and its `eyebrow="…"` literal is compared to the section its token maps to.
  * The token→source map is checked against {@link FEATURE_TOKENS} first, so a feature
@@ -42,6 +42,7 @@ const featuresDir = resolve(repoRoot, 'packages/features');
 const PAGE_SOURCES: Record<FeatureToken, string> = {
   tools: 'tools/src/ToolsPage.tsx',
   agents: 'agents/src/agents.tsx',
+  sessions: 'sessions/src/SessionsPage.tsx',
   presets: 'presets/src/PresetsPage.tsx',
   states: 'states/src/StatesPage.tsx',
   connections: 'connections/src/connections-screen.tsx',

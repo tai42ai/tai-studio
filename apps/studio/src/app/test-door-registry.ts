@@ -1,6 +1,6 @@
 /**
  * The door registry the shell tests serve: the page tokens the core's doors name, in the
- * registry's order, one door per page. `sessions` names a page this Studio does not hold.
+ * registry's order, one door per page.
  */
 import type { DoorDeclaration } from '@tai42/api-client';
 

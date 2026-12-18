@@ -43,6 +43,11 @@ export function parseNumber(raw: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** A name or an id: a string as typed, an empty one dropped, since it names nothing. */
+export function parseName(raw: unknown): string | undefined {
+  return typeof raw === 'string' && raw !== '' ? raw : undefined;
+}
+
 /** Tags accepted as a JSON string array or a comma-separated list; blanks dropped. */
 export function parseTags(raw: unknown): string[] | undefined {
   const fromString = (value: string): string[] => {
@@ -98,6 +103,20 @@ export function parseAgentsSearch(search: Record<string, unknown>): RouteSearch<
     visibility: parseEnum(search.visibility, ['private', 'shared'] as const),
     tags: parseTags(search.tags),
     q: typeof search.q === 'string' ? search.q : undefined,
+  };
+}
+
+/**
+ * Parse the `/sessions` URL search into its typed shape: the session opened, the state and
+ * agent filters, and the agent the open dialog starts on. A value of the wrong shape is
+ * dropped.
+ */
+export function parseSessionsSearch(search: Record<string, unknown>): RouteSearch<'sessions'> {
+  return {
+    session: parseName(search.session),
+    state: parseEnum(search.state, schemas.sessionState.options),
+    agent: parseName(search.agent),
+    open: parseName(search.open),
   };
 }
 

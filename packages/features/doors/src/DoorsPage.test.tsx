@@ -56,6 +56,14 @@ const DOORS: DoorDeclaration[] = [
     owner: 'the sessions operation',
   },
   {
+    name: 'channel:relay',
+    identity: 'record',
+    thread: 'session',
+    may_start: [],
+    studio_page: 'relayLines',
+    owner: 'the relay plugin',
+  },
+  {
     name: 'system',
     identity: 'platform',
     thread: 'one-shot',
@@ -105,6 +113,7 @@ describe('DoorsPage', () => {
     expect(rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
       'api:conversations-messages',
       'api:sessions',
+      'channel:relay',
       'system',
     ]);
   });
@@ -135,10 +144,14 @@ describe('DoorsPage', () => {
     expect(
       within(rowOf('api:conversations-messages')).getByRole('link', { name: 'Conversations' }),
     ).toHaveAttribute('href', '/conversations');
-    const sessions = within(rowOf('api:sessions')).getAllByRole('cell');
-    expect(sessions[4]).toHaveTextContent('sessions (no page)');
-    expect(within(cellOf('api:sessions', 4)).queryByRole('link')).toBeNull();
-    expect(sessions[3]).toHaveTextContent('—');
+    expect(within(rowOf('api:sessions')).getByRole('link', { name: 'Sessions' })).toHaveAttribute(
+      'href',
+      '/sessions',
+    );
+    const relay = within(rowOf('channel:relay')).getAllByRole('cell');
+    expect(relay[4]).toHaveTextContent('relayLines (no page)');
+    expect(within(cellOf('channel:relay', 4)).queryByRole('link')).toBeNull();
+    expect(relay[3]).toHaveTextContent('—');
     expect(within(rowOf('system')).getAllByRole('cell')[4]).toHaveTextContent('—');
   });
 

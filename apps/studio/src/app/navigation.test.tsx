@@ -52,8 +52,26 @@ describe('shell navigation', () => {
   it('resolvePath encodes typed search params into the href', () => {
     const nav = makeNav();
     expect(nav.resolvePath('tools', { tool: 'echo' })).toBe('/tools?tool=echo');
+    expect(nav.resolvePath('sessions', { open: 'writer' })).toBe('/sessions?open=writer');
     expect(nav.resolvePath('connections', { connection: 'c1' })).toBe('/connections?connection=c1');
     expect(nav.resolvePath('storage', { id: 'welcome.md' })).toBe('/storage?id=welcome.md');
+  });
+
+  it('mounts the Sessions page on the filters its address holds', async () => {
+    const queries: string[] = [];
+    server.use(
+      http.get('*/api/sessions', ({ request }) => {
+        queries.push(new URL(request.url).search);
+        return HttpResponse.json({ data: { items: [], total: 0 } });
+      }),
+      http.get('*/api/me/limits', () => HttpResponse.json({ error: 'away' }, { status: 503 })),
+      http.get('*/api/agents', () => HttpResponse.json({ data: { items: [], total: 0 } })),
+    );
+    renderStudio({ initialPath: '/sessions?state=idle&agent=writer', sessionKey: 'k-nav' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sessions' })).toBeVisible();
+    expect(await screen.findByText('No sessions match these filters')).toBeVisible();
+    expect(queries).toEqual(['?state=idle&agent=writer']);
+    expect(screen.getByRole('link', { name: 'Sessions' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('resolvePluginPath builds a plugin deep-link href with the sub-path and search', () => {

@@ -30,6 +30,7 @@ export type TokenRequirement = 'always' | { readonly anyOf: readonly string[] };
 export const TOKEN_REQUIREMENTS = {
   tools: { anyOf: ['/api/tools'] },
   agents: { anyOf: ['/api/agents'] },
+  sessions: { anyOf: ['/api/sessions'] },
   presets: { anyOf: ['/api/presets'] },
   states: { anyOf: ['/api/states', '/api/state-templates'] },
   interactions: { anyOf: ['/api/interactions'] },
