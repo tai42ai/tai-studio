@@ -1,4 +1,5 @@
 /** Public barrel for the api-client response/DTO schemas. */
+export { agentKindList, agentList } from '../agents';
 export { toolRunList, toolRunRecord, toolRunSubmitResult } from '../tool-runs';
 export * from './agents';
 export * from './api-keys';

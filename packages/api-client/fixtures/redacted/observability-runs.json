@@ -31,6 +31,59 @@
       "door": "api:sessions",
       "outcome": "running",
       "startedAt": "2026-07-05T12:00:00Z"
+    },
+    {
+      "runId": "turn-ses_5e6f7a8b-2",
+      "traceId": "trace_5e6f7a8b",
+      "kind": "turn",
+      "door": "api:sessions",
+      "tool": null,
+      "preset": null,
+      "version": null,
+      "outcome": "success",
+      "principal": "alice",
+      "key": null,
+      "session": "ses_5e6f7a8b",
+      "turn": 2,
+      "startedAt": "2026-07-05T11:50:00Z",
+      "endedAt": "2026-07-05T11:50:21Z",
+      "costUsd": 0.12,
+      "inputTokens": 8400,
+      "outputTokens": 610,
+      "interactionId": null,
+      "resumedInteractions": [],
+      "attempts": [
+        { "attempt": 1, "outcome": "error", "error_kind": "unavailable", "retried": true },
+        { "attempt": 2, "outcome": "success" }
+      ],
+      "calls": [
+        {
+          "call_id": "call_1",
+          "name": "lookup",
+          "arguments_digest": "a85b3e95631f4fa1cf0972ec7388b4a03be7f66d93106ef49709d63dccdca64b",
+          "ok": true,
+          "result": "***",
+          "attempts": [{ "attempt": 1, "outcome": "success" }],
+          "cost_usd": 0.002,
+          "connection": { "connection_id": "conn_9f8e7d6c", "shared": false }
+        },
+        {
+          "call_id": "call_2",
+          "name": "notify",
+          "arguments_digest": "582e563bcfc79ccfd5a86a0bdbfb35bcac20a0250ef84a399be3370ce4ae1abf",
+          "ok": false,
+          "error": "***",
+          "attempts": [
+            { "attempt": 1, "outcome": "error", "error_kind": "unavailable", "retried": false }
+          ],
+          "cost_usd": null,
+          "connection": null
+        }
+      ],
+      "connections": [
+        { "connection_id": "conn_9f8e7d6c", "shared": false },
+        { "setting": "ASSISTANT_API_KEY" }
+      ]
     }
   ],
   "next_cursor": "MjAyNi0wNy0wNVQxMjowMDowMCswMDowMAAzZjJjOGExZS01YjdkLTRlOWEtOWM0MS03ZDJlNmIwZjhhNTM"

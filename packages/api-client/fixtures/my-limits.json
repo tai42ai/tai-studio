@@ -1,0 +1,13 @@
+{
+  "max_open_sessions": {
+    "limit": 5,
+    "used": 0
+  },
+  "max_agents": {
+    "limit": 20,
+    "used": 0
+  },
+  "max_lifetime_seconds": 604800,
+  "idle_shutdown_seconds": 1800,
+  "network_reach": "open"
+}

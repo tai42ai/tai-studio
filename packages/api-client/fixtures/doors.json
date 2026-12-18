@@ -1,0 +1,364 @@
+{
+  "doors": [
+    {
+      "name": "api:agents",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": "agents",
+      "owner": "tai42_skeleton.operations.sessions.doors"
+    },
+    {
+      "name": "api:auth",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.login"
+    },
+    {
+      "name": "api:backup",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.backup"
+    },
+    {
+      "name": "api:channels",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.channels"
+    },
+    {
+      "name": "api:config",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": "settings",
+      "owner": "tai42_skeleton.routers.config"
+    },
+    {
+      "name": "api:connections",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": "connections",
+      "owner": "tai42_skeleton.routers.connections"
+    },
+    {
+      "name": "api:conversations",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": "conversations",
+      "owner": "tai42_skeleton.routers.conversations.routes"
+    },
+    {
+      "name": "api:conversations-messages",
+      "identity": "record",
+      "thread": "session",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": "conversations",
+      "owner": "tai42_skeleton.routers.conversations.submissions"
+    },
+    {
+      "name": "api:doors",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": "doors",
+      "owner": "tai42_skeleton.routers.doors"
+    },
+    {
+      "name": "api:extensions",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.extensions"
+    },
+    {
+      "name": "api:hooks",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.hooks"
+    },
+    {
+      "name": "api:interactions",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.interactions.family_door"
+    },
+    {
+      "name": "api:keys",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.api_keys"
+    },
+    {
+      "name": "api:limits",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": "members",
+      "owner": "tai42_skeleton.routers.limits"
+    },
+    {
+      "name": "api:login",
+      "identity": "public",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.login"
+    },
+    {
+      "name": "api:manifest",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": "manifest",
+      "owner": "tai42_skeleton.routers.manifest"
+    },
+    {
+      "name": "api:observability",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.observability"
+    },
+    {
+      "name": "api:plugins",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.plugins"
+    },
+    {
+      "name": "api:presets",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": "presets",
+      "owner": "tai42_skeleton.routers.presets"
+    },
+    {
+      "name": "api:principals",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.principals"
+    },
+    {
+      "name": "api:runs",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.runs"
+    },
+    {
+      "name": "api:schedules",
+      "identity": "caller",
+      "thread": "session",
+      "may_start": ["tool-run"],
+      "studio_page": "scheduling",
+      "owner": "tai42_skeleton.routers.schedules"
+    },
+    {
+      "name": "api:sessions",
+      "identity": "caller",
+      "thread": "session",
+      "may_start": [],
+      "studio_page": "sessions",
+      "owner": "tai42_skeleton.operations.sessions.doors"
+    },
+    {
+      "name": "api:setup",
+      "identity": "public",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.setup"
+    },
+    {
+      "name": "api:states",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": "states",
+      "owner": "tai42_skeleton.routers.states"
+    },
+    {
+      "name": "api:storage",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": "storage",
+      "owner": "tai42_skeleton.operations.storage"
+    },
+    {
+      "name": "api:sub-mcp",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.sub_mcp"
+    },
+    {
+      "name": "api:system-kinds",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.system_kinds"
+    },
+    {
+      "name": "api:templates",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": "storage",
+      "owner": "tai42_skeleton.routers.templates"
+    },
+    {
+      "name": "api:tool-extensions",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.tool_extensions"
+    },
+    {
+      "name": "api:tool-meta",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.tool_meta"
+    },
+    {
+      "name": "api:tools",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run", "tool-submit", "model-call"],
+      "studio_page": "tools",
+      "owner": "tai42_skeleton.operations.tools"
+    },
+    {
+      "name": "api:trigger-links",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.hooks"
+    },
+    {
+      "name": "channel:synthetic",
+      "identity": "record",
+      "thread": "session",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": "conversations",
+      "owner": "reference_plugin"
+    },
+    {
+      "name": "client-identity",
+      "identity": "public",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.client_identity"
+    },
+    {
+      "name": "continuation",
+      "identity": "continuation",
+      "thread": "one-shot",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": "interactions",
+      "owner": "tai42_skeleton.interactions.continuation"
+    },
+    {
+      "name": "engine",
+      "identity": "record",
+      "thread": "session",
+      "may_start": [],
+      "studio_page": "sessions",
+      "owner": "tai42_skeleton.sessions.engine_door"
+    },
+    {
+      "name": "hook",
+      "identity": "record",
+      "thread": "session",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": "hooks",
+      "owner": "tai42_skeleton.hooks.managers.base_hooks_manager"
+    },
+    {
+      "name": "mcp",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": null,
+      "owner": "tai42_skeleton.app.serving_core"
+    },
+    {
+      "name": "schedule",
+      "identity": "record",
+      "thread": "session",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": "scheduling",
+      "owner": "tai42_kit.backend.schedule_fire"
+    },
+    {
+      "name": "studio",
+      "identity": "public",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.plugins"
+    },
+    {
+      "name": "sub-mcp",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": "servedEndpoints",
+      "owner": "tai42_skeleton.app.sub_mcp_app"
+    },
+    {
+      "name": "system",
+      "identity": "platform",
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
+      "studio_page": null,
+      "owner": "tai42_skeleton.app.lifecycle.lifespan"
+    },
+    {
+      "name": "trigger-link",
+      "identity": "record",
+      "thread": "session",
+      "may_start": ["tool-run", "model-call"],
+      "studio_page": "hooks",
+      "owner": "tai42_skeleton.routers.hooks"
+    },
+    {
+      "name": "well-known",
+      "identity": "public",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.well_known"
+    }
+  ]
+}

@@ -32,6 +32,11 @@ export const FIXTURE_ENDPOINTS = [
   { name: 'tool-meta', path: '/api/tool-meta', schema: 'toolMetaOverlay' },
   { name: 'mcp-status', path: '/api/mcp-status', schema: 'mcpStatus' },
   { name: 'plugins', path: '/api/plugins', schema: 'studioPluginRegistry' },
+  { name: 'sessions', path: '/api/sessions', schema: 'sessionListing' },
+  { name: 'my-limits', path: '/api/me/limits', schema: 'myLimits' },
+  { name: 'doors', path: '/api/doors', schema: 'doorListing' },
+  { name: 'agents', path: '/api/agents', schema: 'agentList' },
+  { name: 'agent-kinds', path: '/api/agent-kinds', schema: 'agentKindList' },
 ];
 
 /**
@@ -574,7 +579,7 @@ export const EXCLUDED_FROM_CAPTURE = [
   '/api/schedules',
   '/api/presets', // preset fixed_kwargs can embed credentials — excluded outright
   '/api/observability', // run inputs/outputs can carry secrets — excluded outright
-  '/api/runs', // runs-index rows carry each run's calls and attempts — excluded outright
+  '/api/runs', // a turn row's calls carry each tool's result or error — excluded outright
   '/api/tool-runs', // background run records embed tool arguments/output — secret-bearing
 ];
 

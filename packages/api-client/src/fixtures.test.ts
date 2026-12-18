@@ -31,8 +31,31 @@ describe('fixtures capture guard', () => {
   it('excludes env-config and every connection endpoint outright', () => {
     expect(EXCLUDED_FROM_CAPTURE).toContain('/api/config/env');
     expect(isExcluded('/api/config/env')).toBe(true);
+    expect(isExcluded('/api/connections')).toBe(true);
     expect(isExcluded('/api/connections/connectors')).toBe(true);
     expect(isExcluded('/api/connections/abc')).toBe(true);
+  });
+
+  it('excludes the runs index, whose turn rows carry tool results', () => {
+    expect(isExcluded('/api/runs')).toBe(true);
+    expect(() => {
+      assertCaptureSetSafe([
+        ...FIXTURE_ENDPOINTS,
+        { name: 'runs', path: '/api/runs', schema: 'runsPage' },
+      ]);
+    }).toThrow(/EXCLUDED/);
+  });
+
+  it('captures the sessions, limits, doors, agents and agent kinds reads', () => {
+    expect(FIXTURE_ENDPOINTS.map((endpoint) => endpoint.path)).toEqual(
+      expect.arrayContaining([
+        '/api/sessions',
+        '/api/me/limits',
+        '/api/doors',
+        '/api/agents',
+        '/api/agent-kinds',
+      ]),
+    );
   });
 
   it('never captures an excluded endpoint (the current capture set is safe)', () => {
