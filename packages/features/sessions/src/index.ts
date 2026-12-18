@@ -1,2 +1,2 @@
 // @tai42/feature-sessions — the `/sessions` feature surface: the caller's agent sessions.
-export {};
+export { SessionsPage } from './SessionsPage';

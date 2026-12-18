@@ -18,7 +18,13 @@ interface ReadContext {
 }
 
 /** The caller's sessions the filter admits; with none, the read every feature shares. */
-export function sessionsQuery(api: ApiClient, filter: SessionsFilter) {
+export function sessionsQuery(
+  api: ApiClient,
+  filter: SessionsFilter,
+): {
+  readonly queryKey: readonly unknown[];
+  readonly queryFn: (context: ReadContext) => ReturnType<ApiClient['listSessions']>;
+} {
   const { state, agent } = filter;
   if (state === undefined && agent === undefined) return callerSessionsQuery(api);
   return {

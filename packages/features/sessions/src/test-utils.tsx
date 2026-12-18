@@ -79,6 +79,24 @@ export function renderWithProviders(
   return Object.assign(render(ui, { wrapper }), { navigate, queryClient });
 }
 
+/** A scoped caller's projection that reaches the sessions with `methods`. */
+export function sessionsProjection(...methods: string[]): MeProjection {
+  return {
+    access_control_enabled: true,
+    user_id: 'u-test',
+    owner_user_id: null,
+    principal: null,
+    admin: false,
+    public_resource_id: 'public',
+    scopes: [],
+    routes: [{ path: '/api/sessions', methods }],
+    route_patterns: [],
+    sub_mcp: [],
+    tools: [],
+    mintable: false,
+  };
+}
+
 /** One of the caller's sessions, as the listing and the open answer it. */
 export function makeSession(overrides: Partial<schemas.Session> = {}): schemas.Session {
   return schemas.session.parse({
