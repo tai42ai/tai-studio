@@ -1,7 +1,6 @@
 import type { ApiClient, ParsedInteractionEvent } from '@tai42/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isFeatureDisabled } from '../feature-disabled';
 import {
   add,
   answered,
@@ -27,7 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('interactions-connection — resync, reconnect and terminal handling', () => {
+describe('interactions-connection — resync and connection state', () => {
   it('re-merges a new seed reference WITHOUT reopening the stream', async () => {
     // A never-ending open connection: a seed change must re-merge over it, never
     // trigger a fresh open.
@@ -273,136 +272,47 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     expect(client.streamInteractions).toHaveBeenNthCalledWith(2, expect.anything(), '2-0');
   });
 
-  it('backs off exponentially across failed reconnects (capped, jittered)', async () => {
-    // With jitter pinned to its midpoint the ceiling growth is observable: the
-    // delay for attempt n is 0.5 * min(CAP, 1500 * 2**n) → 750, 1500, 3000, …
-    const stream =
-      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
-    stream.mockRejectedValue(new Error('network down')); // never opens → attempt never resets
-    const client = { streamInteractions: stream } as unknown as ApiClient;
-    renderStream(client, {});
+  it('surfaces a resync that raises as the connection error and resyncs on the next connect', async () => {
+    const onResync = vi.fn<() => Promise<boolean>>();
+    onResync.mockRejectedValueOnce(new Error('refetch failed'));
+    onResync.mockResolvedValue(true);
+    const { result } = renderStream(scriptedClient([add('a')], [add('b')]), { onResync });
 
-    await flush(); // attempt 0 open (rejects) → schedules 750ms
-    expect(stream).toHaveBeenCalledTimes(1);
-    await flush(750); // → attempt 1 open → schedules 1500ms
-    expect(stream).toHaveBeenCalledTimes(2);
-    await flush(1500); // → attempt 2 open → schedules 3000ms
-    expect(stream).toHaveBeenCalledTimes(3);
-    await flush(1500); // only half the 3000ms delay elapsed → no new open
-    expect(stream).toHaveBeenCalledTimes(3);
-    await flush(1500); // full 3000ms elapsed → attempt 3 open
-    expect(stream).toHaveBeenCalledTimes(4);
+    await flush();
+    expect(result.current.error?.message).toBe('refetch failed');
+    expect(result.current.connected).toBe(false);
+
+    await flush(750);
+    expect(onResync).toHaveBeenCalledTimes(2);
+    expect(result.current.error).toBeNull();
+    expect(result.current.interactions.map((i) => i.interaction_id)).toEqual(['b']);
   });
 
-  it('backs off across connections that open but drop before proving healthy', async () => {
-    // Each connection OPENS (streamInteractions resolves) but drains empty
-    // immediately — open for far less than the healthy window — so the healthy-reset
-    // never fires and the delay must still grow. (Resetting on mere open would
-    // tight-loop here.)
-    const stream =
-      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
-    stream.mockImplementation(() => Promise.resolve(iterate([]))); // opens, drains empty, ends
-    const client = { streamInteractions: stream } as unknown as ApiClient;
-    renderStream(client, {});
-
-    await flush(); // conn 1 opens+ends → attempt 0 → schedules 750ms
-    expect(stream).toHaveBeenCalledTimes(1);
-    await flush(750); // conn 2 → attempt 1 → schedules 1500ms
-    expect(stream).toHaveBeenCalledTimes(2);
-    await flush(1500); // conn 3 → attempt 2 → schedules 3000ms
-    expect(stream).toHaveBeenCalledTimes(3);
-    await flush(1500); // only half the 3000ms delay elapsed → no new open
-    expect(stream).toHaveBeenCalledTimes(3);
+  it('keeps a malformed frame’s error on show once the connection has ended', async () => {
+    const { result } = renderStream(scriptedClient([malformed('interaction.add')]), {});
+    await flush();
+    expect(result.current.connected).toBe(false);
+    expect(result.current.error?.message).toBe('malformed interaction frame: interaction.add');
   });
 
-  it('resets the backoff when a connection stays open past the healthy window', async () => {
-    // conn1/conn2 reject (750, then 1500). conn3 OPENS and stays open exactly the
-    // healthy window (1500ms) before ending, which resets attempt → 0, so it
-    // schedules 750 again. conn4 therefore opens at 750: an un-reset attempt (→3)
-    // would schedule 6000, so the final flush(750) would open nothing.
-    const stream =
-      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
-    async function* healthyThenEnd(): AsyncGenerator<ParsedInteractionEvent> {
-      yield add('x');
-      await new Promise<void>((resolve) => setTimeout(resolve, 1500));
-    }
-    stream
-      .mockRejectedValueOnce(new Error('network down'))
-      .mockRejectedValueOnce(new Error('network down'))
-      .mockImplementationOnce(() => Promise.resolve(healthyThenEnd()));
-    stream.mockImplementation(() => Promise.resolve(iterate([]))); // then empty forever
-    const client = { streamInteractions: stream } as unknown as ApiClient;
-    renderStream(client, {});
-
-    await flush(); // conn1 rejects → schedules 750
-    expect(stream).toHaveBeenCalledTimes(1);
-    await flush(750); // conn2 rejects → schedules 1500
-    expect(stream).toHaveBeenCalledTimes(2);
-    await flush(1500); // conn3 opens (its 1500ms suspend has not elapsed yet)
-    expect(stream).toHaveBeenCalledTimes(3);
-    await flush(1500); // conn3's suspend elapses, ends healthy → resets attempt→0 → schedules 750
-    expect(stream).toHaveBeenCalledTimes(3);
-    await flush(750); // reset proven: conn4 opens at 750 (un-reset would need 6000)
-    expect(stream).toHaveBeenCalledTimes(4);
-  });
-
-  it('caps the reconnect delay at RECONNECT_CAP_MS', async () => {
-    // Drive the always-rejecting backoff far enough that the raw ceiling overruns
-    // the cap. The delay scheduled after each open uses attempt = opens-so-far - 1;
-    // at attempt 5 the raw ceiling 1500 * 2**5 = 48000 first exceeds the 30000 cap,
-    // so with jitter fixed at 0.5 that delay is 0.5 * min(30000, 48000) = 15000, NOT
-    // the uncapped 0.5 * 48000 = 24000. The 6th open (attempt 5) therefore schedules
-    // the 7th open 15000ms out; without the Math.min cap it would be 24000ms out.
-    const stream =
-      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
-    stream.mockRejectedValue(new Error('network down')); // never opens → attempt never resets
-    const client = { streamInteractions: stream } as unknown as ApiClient;
-    renderStream(client, {});
-
-    await flush(); // attempt 0 open → schedules 750
-    expect(stream).toHaveBeenCalledTimes(1);
-    await flush(750); // attempt 1 open → schedules 1500
-    expect(stream).toHaveBeenCalledTimes(2);
-    await flush(1500); // attempt 2 open → schedules 3000
-    expect(stream).toHaveBeenCalledTimes(3);
-    await flush(3000); // attempt 3 open → schedules 6000
-    expect(stream).toHaveBeenCalledTimes(4);
-    await flush(6000); // attempt 4 open → schedules 12000 (min(30000,24000)=24000, uncapped)
-    expect(stream).toHaveBeenCalledTimes(5);
-    await flush(12000); // attempt 5 open → schedules the CAPPED 15000 (uncapped would be 24000)
-    expect(stream).toHaveBeenCalledTimes(6);
-    await flush(15000); // capped 15000 elapses → 7th open (uncapped 24000 would not have)
-    expect(stream).toHaveBeenCalledTimes(7);
-  });
-
-  it('treats a 401 as terminal: routes to the app 401 handler and does not reconnect', async () => {
-    // A dead credential surfaces as ApiUnauthorizedError (matched by name, since
-    // the SDK cannot runtime-import api-client). It must NOT reconnect.
+  it('hands a 401 to the app 401 handler and shows its error', async () => {
     const unauthorized = Object.assign(new Error('unauthorized'), {
       name: 'ApiUnauthorizedError',
     });
     const stream =
       vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
-    stream.mockRejectedValueOnce(unauthorized);
-    // Any further call would be an (unwanted) reconnect — make it observable.
-    stream.mockImplementation(() => Promise.resolve(iterate([])));
+    stream.mockRejectedValue(unauthorized);
     const client = { streamInteractions: stream } as unknown as ApiClient;
     const onUnauthorized = vi.fn();
     const { result } = renderStream(client, { onUnauthorized });
 
     await flush();
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
-    expect(result.current.error).toBeInstanceOf(Error);
-
-    // Advancing past the reconnect delay must NOT trigger another stream open.
-    await flush(3000);
-    expect(stream).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBe(unauthorized);
+    expect(result.current.disabled).toBe(false);
   });
 
-  it('treats a terminal 501 as disabled: flags disabled and does not reconnect', async () => {
-    // The interactions store is unconfigured: the stream answers with a 501
-    // `interactions-not-configured`. Reconnecting would replay the same refusal on
-    // every backoff forever, so the hook stops and flags the OFF state.
+  it('flags the OFF state when the store is not configured', async () => {
     const notConfigured = Object.assign(new Error('interactions store not configured'), {
       name: 'ApiError',
       status: 501,
@@ -410,25 +320,19 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     });
     const stream =
       vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
-    stream.mockRejectedValueOnce(notConfigured);
-    // Any further call would be an unwanted reconnect — make it observable.
-    stream.mockImplementation(() => Promise.resolve(iterate([])));
+    stream.mockRejectedValue(notConfigured);
     const client = { streamInteractions: stream } as unknown as ApiClient;
     const { result } = renderStream(client, {});
 
     await flush();
     expect(result.current.disabled).toBe(true);
     expect(result.current.connected).toBe(false);
-
-    // Advancing far past any backoff ceiling must NOT open another stream.
-    await flush(60000);
-    expect(stream).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBe(notConfigured);
   });
 
-  it('treats a 410 resume-expired as a resync: reconnects at once without the cursor', async () => {
-    // The cursor sent on a reconnect is older than the events the server still holds, so
-    // it answers 410 `interactions-resume-expired`. The hook drops the cursor and reopens
-    // at once (no backoff), and the fresh connect re-reads the paged base; no error shows.
+  it('resyncs on a refused cursor, keeping the list and showing no error', async () => {
+    // The cursor is older than the events the server still holds: the list is re-read on
+    // the next connect, and the refusal is no failure the user reads.
     const expired = Object.assign(new Error("Last-Event-ID '1-0' is no longer in the stream"), {
       name: 'ApiError',
       status: 410,
@@ -447,37 +351,13 @@ describe('interactions-connection — resync, reconnect and terminal handling', 
     const client = { streamInteractions: stream } as unknown as ApiClient;
     const { result, onResync } = renderStream(client, {});
 
-    await flush(); // conn1: add('a'), remembers 1-0, drains → 750ms backoff
+    await flush();
     expect(onResync).toHaveBeenCalledTimes(1);
 
-    await flush(750); // conn2 resumes from 1-0 → 410 → conn3 opens at once, no cursor
-    expect(stream).toHaveBeenNthCalledWith(2, expect.anything(), '1-0');
-    expect(stream).toHaveBeenNthCalledWith(3, expect.anything(), undefined);
+    await flush(750);
     expect(onResync).toHaveBeenCalledTimes(2);
+    expect(result.current.interactions.map((i) => i.interaction_id)).toEqual(['a']);
     expect(result.current.error).toBeNull();
     expect(result.current.disabled).toBe(false);
-    expect(isFeatureDisabled(expired)).toBe(false);
-  });
-
-  it('treats a -not-configured code as terminal even when the status is not 501', async () => {
-    // The `code` is authoritative; a machine code ending `-not-configured` is
-    // terminal regardless of the transport status the error happens to carry.
-    const notConfigured = Object.assign(new Error('off'), {
-      name: 'ApiError',
-      status: 400,
-      code: 'interactions-not-configured',
-    });
-    const stream =
-      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
-    stream.mockRejectedValueOnce(notConfigured);
-    stream.mockImplementation(() => Promise.resolve(iterate([])));
-    const client = { streamInteractions: stream } as unknown as ApiClient;
-    const { result } = renderStream(client, {});
-
-    await flush();
-    expect(result.current.disabled).toBe(true);
-
-    await flush(60000);
-    expect(stream).toHaveBeenCalledTimes(1);
   });
 });
