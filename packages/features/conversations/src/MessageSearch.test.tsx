@@ -1,8 +1,8 @@
 /**
  * The route-wide message search: it reads the search door with the needle, renders
  * each hit with a link into its thread, surfaces a LOUD partial-set notice when the
- * result set is capped, shows the empty copy when nothing matches, retries a failed
- * read, and pages forward through the matches without blanking the hits on screen
+ * result set is capped, shows the empty copy when nothing matches, reads a 403 as the
+ * role's refusal, retries a failed read, and pages forward through the matches without blanking the hits on screen
  * even when a further page fails.
  */
 import { ApiError } from '@tai42/api-client';
@@ -49,6 +49,15 @@ describe('MessageSearch', () => {
     expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
       'Showing a partial set',
     );
+  });
+
+  it("reads a 403 as the role's refusal, not a failure", async () => {
+    renderSearch(vi.fn().mockRejectedValue(new ApiError('forbidden', 403)));
+    expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
+    expect(
+      screen.getByText("Searching a route's messages needs your role to read conversations."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('retries the initial read after a failure', async () => {

@@ -454,8 +454,8 @@ describe('the OFF deployment', () => {
   });
 });
 
-describe('the admin-cluster tabs', () => {
-  /** A landing client serving the route picker plus the two admin surfaces. */
+describe('the landing tabs', () => {
+  /** A landing client serving the route picker plus the two surfaces no one route scopes. */
   function landingClient() {
     return {
       listConversationRoutes: vi.fn().mockResolvedValue({ items: [makeRoute()], total: 1 }),

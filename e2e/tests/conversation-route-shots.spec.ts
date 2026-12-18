@@ -432,7 +432,7 @@ async function openDeliveryDetail(page: Page, text: string): Promise<void> {
   await page
     .getByTestId('conversation-exchange')
     .filter({ hasText: text })
-    .getByTestId('exchange-admin-detail')
+    .getByTestId('exchange-owner-detail')
     .locator('summary')
     .click();
 }

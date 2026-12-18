@@ -66,13 +66,13 @@ export function ConversationsPage({ search }: PageProps<'conversations'>): React
       <PageWriteLine line={ends.line.line} view={view} />
       <FailedRefreshBoundary noun="conversations">
         {route === undefined ? (
-          // The monitor's landing: the route picker plus the two admin surfaces that
-          // span every route — the per-target config editor and the failed-delivery
-          // listing. They are tabs (not stacked sections) so only the open one reads
+          // The monitor's landing: the route picker plus the two surfaces no one route
+          // scopes — the per-target config editor and the failed-delivery listing of
+          // every route the session reads. They are tabs (not stacked sections) so only the open one reads
           // its door: on a no-backend deployment each shows its own "off" note, and
           // three of those stacked would be noise; and the picker stays the default,
           // so a drill back always lands on it. A `config` link opens the configs tab
-          // on that config's row; otherwise the open tab is ephemeral admin state.
+          // on that config's row; otherwise the open tab is ephemeral view state.
           <Tabs
             key={config ?? ''}
             defaultValue={config !== undefined ? 'configs' : 'routes'}

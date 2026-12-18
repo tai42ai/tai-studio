@@ -1,13 +1,14 @@
 /**
- * The admin failed-delivery view: every answer record whose delivery ended
- * `failed`, across every route and caller. A read-only surface — the door is
- * admin-only server-side (a failed listing spans every caller), so a scoped
- * session's 403 reads as a capability boundary, not a failure.
+ * The failed-delivery view: every answer record whose delivery ended `failed` on
+ * the routes the session reads — its own routes and those shared with it. A
+ * read-only surface; a role without the conversations read grant is refused 403,
+ * which reads as a capability boundary, not a failure.
  *
  * Each failure renders through the shared {@link Exchange} — the visitor's message,
- * the answer the send failed on, its delivery chip and (behind a disclosure) the
- * admin-only `error` detail — prefaced with which route and address it belongs to,
- * because this listing is not scoped to one route the way a transcript is.
+ * the answer the send failed on, its delivery chip and (behind a disclosure, on a
+ * route the session owns) the owner's `error` detail — prefaced with which route and
+ * address it belongs to, because this listing is not scoped to one route the way a
+ * transcript is.
  *
  * It REFRESHES on its own ({@link FAILED_REFRESH_MS}): a delivery that has just
  * failed, or one that a retry has cleared, must not keep the standing it had when
@@ -61,7 +62,7 @@ export function FailedMessages(): ReactNode {
       <ReadFailure
         error={failed.error}
         onRetry={() => void failed.refetch()}
-        forbiddenDescription="The failed-delivery listing spans every caller, so it is available to administrators only."
+        forbiddenDescription="The failed-delivery listing needs your role to read conversations."
         notFoundDescription="Failed deliveries are not reachable on this deployment."
       />
     );

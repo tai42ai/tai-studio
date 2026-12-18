@@ -80,7 +80,7 @@ export function TranscriptBody({
       <ReadFailure
         error={error}
         onRetry={onRetry}
-        forbiddenDescription="Reading conversation transcripts needs authority over this deployment's conversations."
+        forbiddenDescription="Reading a conversation's transcript needs your role to read conversations."
         notFoundDescription="This thread is not available to you, or is no longer in the route's index — retention may have expired it."
       />
     );

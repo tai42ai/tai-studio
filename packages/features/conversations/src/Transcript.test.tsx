@@ -451,7 +451,7 @@ describe('Transcript', () => {
     expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Reading conversation transcripts needs authority over this deployment's conversations.",
+        "Reading a conversation's transcript needs your role to read conversations.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();

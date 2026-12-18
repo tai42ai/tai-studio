@@ -164,7 +164,7 @@ export function useBulkResetResult(route: string | undefined, line: WriteLineEnd
     held.current = on;
   }, [on]);
 
-  // The route's thread listing and the admin failed-delivery audit both lose a row when any
+  // The route's thread listing and the failed-delivery listing both lose a row when any
   // thread is forgotten, and a forgotten thread's transcript no longer exists.
   const invalidateForgotten = (at: string, threadIds: readonly string[]): void => {
     void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads', at] });

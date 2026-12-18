@@ -5,9 +5,9 @@
  * `failed` in the danger tint with the word beside it, so it reads as a problem
  * without relying on colour.
  *
- * The door is ADMIN-ONLY server-side: the listing spans every caller on the route.
- * A scoped session's 403 is therefore a capability boundary, not a failure, and
- * renders as an empty state.
+ * The door is the route's readers': its owner and those it is shared with. A role
+ * without the conversations read grant is refused 403, a capability boundary, not a
+ * failure, and renders as an empty state.
  *
  * The list REFRESHES on its own ({@link THREADS_REFRESH_MS}): a reader sitting in
  * a transcript is looking at the same route's master list, and a thread that has

@@ -1,5 +1,5 @@
 /**
- * The thread list: the row's four columns, the admin-only 403 copy, paging
+ * The thread list: the row's four columns, the role's 403 copy, paging
  * through a long route, the failure a page-load can hit without blanking the
  * rows already on screen, the self-refresh that keeps a list left open beside a
  * transcript from going stale — and what that refresh may never do: list one
@@ -106,14 +106,12 @@ describe('ThreadList', () => {
     expect(await screen.findByText('No threads yet')).toBeInTheDocument();
   });
 
-  it('reads a 403 as the admin-only boundary it is', async () => {
+  it("reads a 403 as the role's refusal it is", async () => {
     renderList(vi.fn().mockRejectedValue(new ApiError('forbidden', 403)));
 
     expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        'A thread listing spans every caller on the route, so it is available to administrators only.',
-      ),
+      screen.getByText("Listing a route's threads needs your role to read conversations."),
     ).toBeInTheDocument();
   });
 

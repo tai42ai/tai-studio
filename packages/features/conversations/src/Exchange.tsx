@@ -9,7 +9,7 @@
  * as markdown, and a structured reply renders as its JSON through `CodeBlock`, so
  * a message can neither restyle the operator's screen nor become an HTML sink. The agent's `answer` is prose the platform
  * authored and renders through the SDK `Markdown`, which is escaped by
- * construction. The admin-only internal detail (`error`) goes through `CodeBlock`,
+ * construction. The route owner's internal detail (`error`) goes through `CodeBlock`,
  * also text-only. Nothing here ever reaches `dangerouslySetInnerHTML`.
  *
  * A send bubble's label never names an author the record does not prove. Only a
@@ -252,17 +252,17 @@ function SendBubbles({ record }: { readonly record: ConversationMessage }): Reac
 }
 
 /**
- * The record fields the caller-scoped projection withholds, read as `null` there (and
- * `sends` as an empty list). A set value means the reader is an admin and the record
- * carries that detail.
+ * The record fields the caller projection withholds, read as `null` there (and
+ * `sends` as an empty list). A set value means the reader owns the record's route and
+ * the record carries that detail.
  */
-function hasAdminDetail(record: ConversationMessage): boolean {
+function hasOwnerDetail(record: ConversationMessage): boolean {
   return record.attempts !== null || record.error !== null || record.sends.length > 0;
 }
 
-function AdminDetail({ record }: { readonly record: ConversationMessage }): ReactNode {
+function OwnerDetail({ record }: { readonly record: ConversationMessage }): ReactNode {
   return (
-    <details className="tai-stack tai-stack-2" data-testid="exchange-admin-detail">
+    <details className="tai-stack tai-stack-2" data-testid="exchange-owner-detail">
       <summary>Delivery detail</summary>
       {record.attempts === null ? null : (
         <div style={metaRowStyle}>
@@ -348,7 +348,7 @@ function MidTurnSend({
     >
       <SendBubbles record={record} />
       <MetaRow record={record} now={now} />
-      {hasAdminDetail(record) ? <AdminDetail record={record} /> : null}
+      {hasOwnerDetail(record) ? <OwnerDetail record={record} /> : null}
     </div>
   );
 }
@@ -405,7 +405,7 @@ export function Exchange({
         </>
       )}
       <MetaRow record={record} now={now} />
-      {hasAdminDetail(record) ? <AdminDetail record={record} /> : null}
+      {hasOwnerDetail(record) ? <OwnerDetail record={record} /> : null}
     </li>
   );
 }

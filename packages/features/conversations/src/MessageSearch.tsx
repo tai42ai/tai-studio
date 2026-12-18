@@ -63,7 +63,7 @@ export function MessageSearch({
       <ReadFailure
         error={query.error}
         onRetry={() => void query.refetch()}
-        forbiddenDescription="Searching a route's messages spans every caller on it, so it is available to administrators only."
+        forbiddenDescription="Searching a route's messages needs your role to read conversations."
         notFoundDescription="This route no longer exists."
       />
     );
