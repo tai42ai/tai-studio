@@ -40,6 +40,8 @@ export interface DialogFormProps {
   readonly submitVariant?: 'primary' | 'danger';
   /** The Cancel button's label. */
   readonly cancelLabel?: string;
+  /** Hold the Cancel button disabled, for a caller whose `onClose` takes no close meanwhile. */
+  readonly cancelDisabled?: boolean;
   /** The write the failure's report names as its scope. */
   readonly errorScope: string;
   /** The form body — the caller's fields. */
@@ -83,6 +85,7 @@ export function DialogForm({
   submitDisabled = false,
   submitVariant = 'primary',
   cancelLabel = 'Cancel',
+  cancelDisabled = false,
   errorScope,
   children,
 }: DialogFormProps): ReactNode {
@@ -128,7 +131,7 @@ export function DialogForm({
       {children}
       {submitError != null ? <WriteFailure error={submitError} scope={errorScope} /> : null}
       <div className="tai-dialog-actions">
-        <Button type="button" onClick={onClose}>
+        <Button type="button" disabled={cancelDisabled} onClick={onClose}>
           {cancelLabel}
         </Button>
         <Button

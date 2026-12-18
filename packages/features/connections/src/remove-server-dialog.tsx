@@ -50,6 +50,7 @@ export function RemoveServerDialog({
       confirmLabel="Remove"
       pendingLabel="Removing"
       cancelLabel={report === null ? 'Cancel' : 'Close'}
+      cancelDisabled={remove.isPending}
       onConfirm={() => {
         remove.mutate(undefined, {
           onSuccess: (result) => {

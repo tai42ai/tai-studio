@@ -59,6 +59,7 @@ describe('the remove confirm', () => {
     const { onClose } = open(vi.fn(() => answer.promise));
     remove();
     expect(await screen.findByRole('button', { name: 'Removing…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
     answer.reject(new ApiError('2 connections of remote_files are still in use', 409));

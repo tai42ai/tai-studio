@@ -14,29 +14,13 @@ import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
 import {
   connector,
   connectorsAnswer,
+  discovered,
   installReceipt,
   makeClient,
   renderWithProviders,
 } from './test-utils';
 
 const ADDRESS = 'https://mcp.example.com/mcp';
-
-function discovered(overrides: Partial<DiscoveredServer> = {}): DiscoveredServer {
-  return {
-    url: ADDRESS,
-    resource: ADDRESS,
-    resource_name: 'Remote files',
-    issuer: 'https://login.example.com',
-    authorization_servers: ['https://login.example.com'],
-    registration_supported: true,
-    automatic_client: true,
-    scopes_supported: ['files.read', 'files.write'],
-    suggested_id: 'remote_files',
-    suggested_display_name: 'Remote files',
-    redirect_uri: null,
-    ...overrides,
-  };
-}
 
 const added = connector({
   id: 'remote_files',

@@ -25,6 +25,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
+import { lookUpServer, openAddServerDialog, serveLookUp } from './added-server-stubs';
 import { openSessionDialog } from './agent-session-stubs';
 import {
   FEATURE_ROUTES,
@@ -133,6 +134,12 @@ for (const scheme of ['light', 'dark'] as const) {
           // The connect dialog: the ways' chooser above the chosen way's body.
           await openConnectDialog(page);
           await audit(`${route} (connect dialog)`);
+          // The add dialog: the address, then what its look-up found over the fields.
+          await serveLookUp(page);
+          const adding = await openAddServerDialog(page);
+          await audit(`${route} (add server, address)`);
+          await lookUpServer(adding);
+          await audit(`${route} (add server, found)`);
         }
         if (route === '/presets') {
           // The delete confirm with the holder list that keeps Delete disabled.

@@ -11,11 +11,21 @@
  * listed connection is a replaced record, and of one listing several private records,
  * each opening Reconnect over the record a Connect reconnects; the connect page's three
  * lines; a popup-blocked sign-in's redirect and its completion; a sign-in no page
- * awaits, completed by the screen; and install and connect with its "Everyone" line.
+ * awaits, completed by the screen; install and connect with its "Everyone" line; the
+ * sign-in words of a connector an agent kind signs in through, its chooser's among them;
+ * and a server added by its address, given its client credentials and removed.
  */
 import { expect, type Page, type Route } from '@playwright/test';
 
 import { needs, test } from '../needs';
+import {
+  installReceipt,
+  lookUpServer,
+  openAddServerDialog,
+  serveAddedServer,
+  SERVER_ADDRESS,
+  SERVER_NAME,
+} from './added-server-stubs';
 import { seedCredential, TWO_WAY_CONNECTOR } from './helpers';
 import { stubSession } from './session-stubs';
 
@@ -25,6 +35,7 @@ const CONNECTORS_PATH = '/api/connections/connectors';
 /** The administrator the sessions here act as, and so the owner of the caller's records. */
 const ADMIN = 'e2e-admin';
 const CONNECTIONS_PATH = '/api/connections';
+const KINDS_PATH = '/api/agent-kinds';
 
 const ONE_WAY_CONNECTOR = {
   ...TWO_WAY_CONNECTOR,
@@ -68,6 +79,8 @@ const THEIRS = record({
 interface Scene {
   readonly connectors?: readonly unknown[];
   readonly connections?: readonly unknown[];
+  /** The agent kinds listed; the live skeleton's where a scene names none. */
+  readonly kinds?: readonly unknown[];
 }
 
 /** Sign in as {@link ADMIN}, an administrator acting as a principal of its own. */
@@ -100,6 +113,14 @@ async function stubScene(page: Page, scene: Scene): Promise<void> {
       }
       const items = scene.connections ?? [];
       await route.fulfill({ json: { data: { items, total: items.length, unhealthy: 0 } } });
+    },
+  );
+  const { kinds } = scene;
+  if (kinds === undefined) return;
+  await page.route(
+    (url) => url.pathname === KINDS_PATH,
+    async (route) => {
+      await route.fulfill({ json: { data: { items: kinds, total: kinds.length } } });
     },
   );
 }
@@ -531,25 +552,7 @@ test.describe('install and connect', () => {
       installed = true;
       await route.fulfill({
         json: {
-          data: {
-            ref: 'acme/mail',
-            version: '1.0.0',
-            notes: [],
-            advisories: [],
-            routes: [],
-            package: null,
-            pip_output: null,
-            reload: {
-              span_release_error: null,
-              status: 'reloaded',
-              env_keys: 0,
-              recycle: null,
-              awaiting_respawn: [],
-              roll_deferred: false,
-              roll_deferred_to: null,
-              fanout: { mode: 'local-only', note: 'only this worker reloaded' },
-            },
-          },
+          data: installReceipt('acme/mail'),
         },
       });
     });
@@ -584,5 +587,207 @@ test.describe('install and connect', () => {
     await expect.poll(() => shared.length).toBe(1);
     expect(shared[0]).toEqual({ with: '*' });
     await expect(page.getByText('Connected.', { exact: true })).toBeVisible();
+  });
+});
+
+test.describe('the sign-in words', () => {
+  /** An agent kind that signs in through `acme_files`. */
+  const KIND = {
+    name: 'acme-agent',
+    description: 'An agent of Acme.',
+    signin_connector: 'acme_files',
+    skills_path: '.acme/skills',
+    kind_settings_schema: {},
+    capabilities: { custom_image: false, images: false, structured_output: false },
+  };
+
+  test("a kind's sign-in connector signs in through the chooser, each way's values kept", async ({
+    page,
+  }) => {
+    await stubScene(page, { connectors: [TWO_WAY_CONNECTOR, ONE_WAY_CONNECTOR], kinds: [KIND] });
+    const sent = await capture(page, `${CONNECTIONS_PATH}/start`, flowAnswer());
+    await page.goto('/connections');
+    await expect(
+      page.getByText(
+        'Your sign-in for sessions of acme-agent. Each session runs the agent as you.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Connect Acme mail' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in to Acme files' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sign in to Acme files' });
+    const chooser = dialog.getByRole('radiogroup', { name: 'How do you want to sign in?' });
+    await expect(chooser.getByRole('radio', { name: 'Sign in with Acme' })).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Continue to Acme files' })).toBeVisible();
+    await chooser.getByRole('radio', { name: 'Access token' }).click();
+    await dialog.getByLabel('Token *').fill('s3cret');
+    await chooser.getByRole('radio', { name: 'Sign in with Acme' }).click();
+    await expect(dialog.getByLabel('Token *')).toHaveCount(0);
+    await chooser.getByRole('radio', { name: 'Access token' }).click();
+    await expect(dialog.getByLabel('Token *')).toHaveValue('s3cret');
+    await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByText('Signed in.', { exact: true })).toBeVisible();
+    expect(sent).toEqual([
+      { connector_id: 'acme_files', way: 'token', fields: { token: 's3cret' } },
+    ]);
+  });
+
+  test("a kind's sign-in connector of one way shows no chooser", async ({ page }) => {
+    await stubScene(page, {
+      connectors: [ONE_WAY_CONNECTOR],
+      kinds: [{ ...KIND, signin_connector: 'acme_mail' }],
+    });
+    await page.goto('/connections');
+    await page.getByRole('button', { name: 'Sign in to Acme mail' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sign in to Acme mail' });
+    await expect(dialog.getByRole('button', { name: 'Continue to Acme mail' })).toBeVisible();
+    await expect(dialog.getByRole('radiogroup')).toHaveCount(0);
+  });
+
+  /** Open the row menu of the caller's sign-in and choose `act`. */
+  async function choose(page: Page, act: string): Promise<void> {
+    await page
+      .getByRole('region', { name: 'Your connections' })
+      .getByRole('button', { name: 'Actions for Acme files' })
+      .click();
+    await page.getByRole('menuitem', { name: act, exact: true }).click();
+  }
+
+  test("signing in again preselects the record's way and reconnects", async ({ page }) => {
+    await stubScene(page, {
+      connections: [record({ way: 'token', kind: 'form', state: 'expired' })],
+      kinds: [KIND],
+    });
+    const sent = await capture(page, `${CONNECTIONS_PATH}/conn-1/reconnect`, flowAnswer());
+    await page.goto('/connections');
+    await expect(
+      page.getByText('Sign-in expired. Sign in again to keep your sessions running.'),
+    ).toBeVisible();
+    await choose(page, 'Sign in again');
+    const dialog = page.getByRole('dialog', { name: 'Sign in again to Acme files' });
+    const chooser = dialog.getByRole('radiogroup', { name: 'How do you want to sign in?' });
+    await expect(chooser.getByRole('radio', { name: 'Access token' })).toBeChecked();
+    await dialog.getByLabel('Token *').fill('fresh');
+    await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect.poll(() => sent).toEqual([{ way: 'token', fields: { token: 'fresh' } }]);
+  });
+
+  test('signing out confirms in its words and deletes the connection', async ({ page }) => {
+    await stubScene(page, { connections: [record()], kinds: [KIND] });
+    const deleted: string[] = [];
+    await page.route(
+      (url) => url.pathname === `${CONNECTIONS_PATH}/conn-1`,
+      async (route) => {
+        deleted.push(route.request().method());
+        await route.fulfill({
+          json: {
+            data: {
+              connection_id: 'conn-1',
+              upstream_revoke_outcome: 'success',
+              upstream_revoke_status: 200,
+            },
+          },
+        });
+      },
+    );
+    await page.goto('/connections');
+    await expect(page.getByText('Signed in as alice@acme.example')).toBeVisible();
+    await choose(page, 'Sign out');
+    const dialog = page.getByRole('dialog', { name: 'Sign out of Acme files?' });
+    await expect(
+      dialog.getByText(
+        'This removes your sign-in and revokes its grant at the vendor where the vendor allows it.',
+      ),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(deleted).toEqual(['DELETE']);
+  });
+});
+
+test.describe('a server added by its address', () => {
+  const services = (page: Page) => page.getByRole('region', { name: 'Services' });
+  const INSTALL_BODY = {
+    address: SERVER_ADDRESS,
+    name: 'remote_files',
+    display_name: SERVER_NAME,
+    scopes: ['files.read', 'files.write'],
+  };
+
+  test('that registers apps by itself is looked up, added and listed', async ({ page }) => {
+    await signInAsAdmin(page);
+    const writes = await serveAddedServer(page, { automatic: true });
+    const dialog = await openAddServerDialog(page);
+    await lookUpServer(dialog);
+    await expect(dialog.getByText('login.example.com')).toBeVisible();
+    await expect(dialog.getByText('Automatic', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      services(page).getByRole('button', { name: `Connect ${SERVER_NAME}` }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add MCP server' })).toBeFocused();
+    expect(writes.lookUps).toEqual([{ address: SERVER_ADDRESS }]);
+    expect(writes.installs).toEqual([INSTALL_BODY]);
+    expect(writes.vendorApps).toEqual([]);
+  });
+
+  test('that does not is handed on to its client credentials', async ({ page }) => {
+    await signInAsAdmin(page);
+    const writes = await serveAddedServer(page, { automatic: false });
+    const adding = await openAddServerDialog(page);
+    await lookUpServer(adding);
+    await expect(adding.getByText('Needs client credentials', { exact: true })).toBeVisible();
+    await adding.getByRole('button', { name: 'Add', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: `Client credentials for ${SERVER_NAME}` });
+    await dialog.getByLabel('Client ID').fill('the-id');
+    await dialog.getByLabel('Client secret').fill('s3cret');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.installs).toEqual([INSTALL_BODY]);
+    expect(writes.vendorApps).toEqual([
+      { client_id: 'the-id', client_secret: 's3cret', issuer: 'https://login.example.com' },
+    ]);
+  });
+
+  test("whose look-up is refused shows the server's text under the address", async ({ page }) => {
+    await signInAsAdmin(page);
+    await serveAddedServer(page, { automatic: true });
+    const refusal = 'mcp.example.com publishes no sign-in metadata';
+    await page.route('**/api/marketplace/discover', async (route) => {
+      await route.fulfill({ status: 400, json: { error: refusal } });
+    });
+    const dialog = await openAddServerDialog(page);
+    await dialog.getByLabel('Server address').fill(SERVER_ADDRESS);
+    await dialog.getByRole('button', { name: 'Look up', exact: true }).click();
+    await expect(dialog.getByText(refusal)).toBeVisible();
+    await expect(dialog.getByLabel('Server address')).toHaveValue(SERVER_ADDRESS);
+  });
+
+  test("is removed from its card's menu, a refusal shown in the confirm", async ({ page }) => {
+    await signInAsAdmin(page);
+    const writes = await serveAddedServer(page, { automatic: true, added: true });
+    const refusal = '1 connection of remote_files is still in use';
+    let refused = false;
+    await page.route('**/api/marketplace/uninstall', async (route) => {
+      if (refused) {
+        await route.fallback();
+        return;
+      }
+      refused = true;
+      await route.fulfill({ status: 409, json: { error: refusal } });
+    });
+    await page.goto('/connections');
+    await services(page)
+      .getByRole('button', { name: `Actions for ${SERVER_NAME}` })
+      .click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Client credentials', 'Remove']);
+    await page.getByRole('menuitem', { name: 'Remove' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Remove this server?' });
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(dialog.getByText(refusal)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(services(page).getByText(SERVER_NAME)).toHaveCount(0);
+    expect(writes.removals).toEqual([{ ref: 'remote_files' }]);
   });
 });

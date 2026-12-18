@@ -1,6 +1,7 @@
 /**
  * The one dialog the Connections screen holds open: connect or reconnect, install
- * and connect, the share that replaces a listed shared connection, or the disconnect.
+ * and connect, the share that replaces a listed shared connection, the disconnect, the
+ * add of a server by its address, a connector's client credentials, or a server's removal.
  */
 import type {
   ConnectionView,
@@ -11,12 +12,15 @@ import type {
 import type { ActEnd, ActFailure, RefreshableRead } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { AddServerDialog } from './add-server-dialog';
+import { ClientCredentialsDialog } from './client-credentials-dialog';
 import { ConnectDialog } from './connect-dialog';
 import type { FlowAnswer } from './connect-outcome';
 import { DisconnectDialog, ReplaceSharedDialog } from './connection-dialogs';
 import type { ConnectionWords } from './connection-words';
 import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
+import { RemoveServerDialog } from './remove-server-dialog';
 import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
 import type { ConnectionActFailure } from './use-connection-acts';
@@ -35,7 +39,10 @@ export type ScreenDialog =
       readonly connection: ConnectionView;
       readonly replaced: ConnectionView;
     }
-  | { readonly kind: 'disconnect'; readonly connection: ConnectionView };
+  | { readonly kind: 'disconnect'; readonly connection: ConnectionView }
+  | { readonly kind: 'add-server' }
+  | { readonly kind: 'credentials'; readonly connector: ConnectorView }
+  | { readonly kind: 'remove'; readonly connector: ConnectorView };
 
 export function ScreenDialogView({
   dialog,
@@ -46,6 +53,7 @@ export function ScreenDialogView({
   shared,
   ends,
   onConnected,
+  onNeedsCredentials,
   onClose,
 }: {
   readonly dialog: ScreenDialog;
@@ -65,6 +73,8 @@ export function ScreenDialogView({
   };
   /** A finished connect's answer, the connector it was made on, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, connectorId: string, ask: string | null) => void;
+  /** An added server's connector waits for its client credentials: their dialog takes this one's place. */
+  readonly onNeedsCredentials: (connector: ConnectorView) => void;
   /** Closes this dialog where it is still the one open. */
   readonly onClose: () => void;
 }): ReactNode {
@@ -122,5 +132,11 @@ export function ScreenDialogView({
           onClose={onClose}
         />
       );
+    case 'add-server':
+      return <AddServerDialog onNeedsCredentials={onNeedsCredentials} onClose={onClose} />;
+    case 'credentials':
+      return <ClientCredentialsDialog connector={dialog.connector} onClose={onClose} />;
+    case 'remove':
+      return <RemoveServerDialog connector={dialog.connector} onClose={onClose} />;
   }
 }

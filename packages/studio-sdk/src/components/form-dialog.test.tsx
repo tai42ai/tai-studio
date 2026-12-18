@@ -69,6 +69,15 @@ describe('FormDialog', () => {
     expect(submit).toHaveAttribute('type', 'submit');
   });
 
+  it('holds the Cancel disabled while cancelDisabled is set', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderFormDialog({ cancelDisabled: true });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toBeDisabled();
+    await user.click(cancel);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('says a failed re-read of the reads it shows on its own line, under the title', () => {
     const refetch = vi.fn(() => Promise.resolve());
     renderFormDialog({

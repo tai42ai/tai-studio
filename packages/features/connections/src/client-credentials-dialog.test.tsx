@@ -213,6 +213,7 @@ describe('the save', () => {
     await fill();
     save();
     expect(await screen.findByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
     const cached = JSON.stringify([

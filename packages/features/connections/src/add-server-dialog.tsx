@@ -18,7 +18,7 @@ import {
   TextInput,
   WriteFailure,
 } from '@tai42/studio-sdk';
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
 import { type DiscoveredServer, issuerHost } from './add-server-model';
 import { ConnectorWait } from './connector-wait';
@@ -42,23 +42,31 @@ const SUMMARY: CSSProperties = {
 
 const SUMMARY_VALUE: CSSProperties = { margin: 0, minWidth: 0, overflowWrap: 'anywhere' };
 
-/** A text input that takes the focus as its step opens. */
-function useFocusOnMount() {
-  const ref = useRef<HTMLInputElement>(null);
+/**
+ * The first field of the step drawn, focused as one step gives way to the other. The
+ * dialog itself focuses its first step: a field taking the focus before it would stand
+ * for the opener the dialog returns the focus to.
+ */
+function useStepFocus(found: DiscoveredServer | null): RefObject<HTMLInputElement | null> {
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const drawn = useRef(found);
   useEffect(() => {
-    ref.current?.focus();
-  }, []);
-  return ref;
+    if (drawn.current === found) return;
+    drawn.current = found;
+    fieldRef.current?.focus();
+  }, [found]);
+  return fieldRef;
 }
 
 function AddressStep({
   step,
+  fieldRef,
   onClose,
 }: {
   readonly step: AddressStepModel;
+  readonly fieldRef: RefObject<HTMLInputElement | null>;
   readonly onClose: () => void;
 }): ReactNode {
-  const inputRef = useFocusOnMount();
   const storeOff = readConnectorRefusal(step.refusal);
   const refusal =
     step.refusal === null || storeOff !== null ? undefined : errorMessage(step.refusal);
@@ -76,7 +84,7 @@ function AddressStep({
         error={step.fieldError ?? refusal}
       >
         <TextInput
-          ref={inputRef}
+          ref={fieldRef}
           value={step.address}
           onChange={(event) => {
             step.change(event.target.value);
@@ -145,13 +153,14 @@ function FoundSummary({
 function DetailsStep({
   step,
   found,
+  fieldRef,
   onChangeAddress,
 }: {
   readonly step: DetailsStepModel;
   readonly found: DiscoveredServer;
+  readonly fieldRef: RefObject<HTMLInputElement | null>;
   readonly onChangeAddress: () => void;
 }): ReactNode {
-  const identifierRef = useFocusOnMount();
   const { draft, edit, errors, pending } = step;
   return (
     <form
@@ -168,7 +177,7 @@ function DetailsStep({
         error={errors.identifier ?? undefined}
       >
         <TextInput
-          ref={identifierRef}
+          ref={fieldRef}
           value={draft.identifier}
           onChange={(event) => {
             edit({ identifier: event.target.value });
@@ -266,11 +275,19 @@ export function AddServerDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const { found, address, details, changeAddress, pending } = useAddServerDialog(onClose);
+  const fieldRef = useStepFocus(found);
   let step: ReactNode;
   if (found === null) {
-    step = <AddressStep step={address} onClose={onClose} />;
+    step = <AddressStep step={address} fieldRef={fieldRef} onClose={onClose} />;
   } else if (details.receipt === null) {
-    step = <DetailsStep step={details} found={found} onChangeAddress={changeAddress} />;
+    step = (
+      <DetailsStep
+        step={details}
+        found={found}
+        fieldRef={fieldRef}
+        onChangeAddress={changeAddress}
+      />
+    );
   } else {
     step = (
       <AddedStep

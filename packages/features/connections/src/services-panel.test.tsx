@@ -31,6 +31,7 @@ function Panel(): ReactNode {
       reads={useConnectionsReads()}
       canConnect
       onConnect={onConnect}
+      offersOf={() => []}
       onInstall={vi.fn()}
     />
   );

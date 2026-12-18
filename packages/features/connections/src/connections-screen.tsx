@@ -1,7 +1,7 @@
 /**
  * The Connections screen's list: Services, Your connections and Shared connections,
- * the one dialog their actions and the connect page open, and the lines a finished act
- * leaves.
+ * the one dialog their actions, the header's "Add MCP server" and the connect page open,
+ * and the lines a finished act leaves.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 
 import { type ActLine, ActLineNotice } from './act-line';
+import { AddServerButton, useAddServerFocus } from './add-server-button';
 import type { FlowAnswer } from './connect-outcome';
 import { connectionNamesOf } from './connection-names';
 import {
@@ -34,6 +35,7 @@ import { type ConnectDialog, notInstalledLine, useConnectPage } from './use-conn
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
+import { useServiceOffers } from './use-service-offers';
 
 /** The line under Shared connections: an administrator's, in both states, once the list is read. */
 function sharedLineOf(isAdmin: boolean, reads: ConnectionsReads, sharedCount: number) {
@@ -85,6 +87,8 @@ export function ConnectionsScreen({
     },
     [openDialog, onDismissLine],
   );
+  const addFocus = useAddServerFocus(dialog !== null);
+  const serviceOffers = useServiceOffers(reads.installed, openDialog);
   const page = useConnectPage({
     connector: connectPage.connector,
     ask: connectPage.ask,
@@ -111,7 +115,18 @@ export function ConnectionsScreen({
 
   return (
     <Stack gap={6}>
-      <PageHeader eyebrow="Connections" title="Connections" />
+      <PageHeader
+        eyebrow="Connections"
+        title="Connections"
+        actions={
+          <AddServerButton
+            ref={addFocus.buttonRef}
+            onOpen={() => {
+              openDialog({ kind: 'add-server' });
+            }}
+          />
+        }
+      />
       <ActLineNotice
         line={page.dialogAwaited ? null : line}
         names={connectionNamesOf(reads)}
@@ -140,6 +155,7 @@ export function ConnectionsScreen({
               settled: null,
             });
           }}
+          offersOf={serviceOffers}
           onInstall={(listing) => {
             openDialog({ kind: 'install', listing });
           }}
@@ -179,6 +195,10 @@ export function ConnectionsScreen({
               install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
             }}
             onConnected={onConnected}
+            onNeedsCredentials={(connector) => {
+              addFocus.onHandOff();
+              openDialog({ kind: 'credentials', connector });
+            }}
             onClose={() => {
               if (dialogs.close(dialog)) connectPage.leave(connectPage.connector);
             }}

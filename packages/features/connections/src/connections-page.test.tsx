@@ -612,7 +612,10 @@ describe('Share with everyone', () => {
       screen.queryByRole('button', { name: 'Sharing…', hidden: true }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Actions for Acme Files', hidden: true }),
+      within(screen.getByRole('region', { name: 'Your connections', hidden: true })).getByRole(
+        'button',
+        { name: 'Actions for Acme Files', hidden: true },
+      ),
     ).not.toHaveAttribute('aria-disabled');
   });
 

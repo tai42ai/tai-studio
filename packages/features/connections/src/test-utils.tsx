@@ -14,6 +14,7 @@ import type {
   ApiClient,
   ConnectionView,
   ConnectorView,
+  MarketplaceInstalledPlugin,
   MarketplaceInstallResult,
   MarketplacePluginDetail,
   MarketplaceSearchPage,
@@ -37,6 +38,7 @@ import { act, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 
+import type { DiscoveredServer } from './add-server-model';
 import { OAUTH_MESSAGE_TYPE } from './oauth';
 
 export interface RenderOptions {
@@ -389,5 +391,44 @@ export function installReceipt(): MarketplaceInstallResult {
       roll_deferred_to: null,
       fanout: { mode: 'local-only', note: 'only this worker reloaded' },
     },
+  };
+}
+
+/** What the look-up of `https://mcp.example.com/mcp` answers: a server that registers apps by itself. */
+export function discovered(overrides: Partial<DiscoveredServer> = {}): DiscoveredServer {
+  return {
+    url: 'https://mcp.example.com/mcp',
+    resource: 'https://mcp.example.com/mcp',
+    resource_name: 'Remote files',
+    issuer: 'https://login.example.com',
+    authorization_servers: ['https://login.example.com'],
+    registration_supported: true,
+    automatic_client: true,
+    scopes_supported: ['files.read', 'files.write'],
+    suggested_id: 'remote_files',
+    suggested_display_name: 'Remote files',
+    redirect_uri: null,
+    ...overrides,
+  };
+}
+
+/** The installed row of the server added by its address as `remote_files`. */
+export function installedServer(
+  overrides: Partial<MarketplaceInstalledPlugin> = {},
+): MarketplaceInstalledPlugin {
+  return {
+    ref: 'remote_files',
+    version: '1',
+    source: 'address',
+    delivery: 'descriptor',
+    installed_at: '2026-07-01T00:00:00Z',
+    items: [{ kind: 'mcp-server', name: 'remote_files' }],
+    route_mounts: {},
+    compat: { status: 'compatible', reason: null },
+    latest: null,
+    update_available: false,
+    missing_upstream: false,
+    incompatible_newer: null,
+    ...overrides,
   };
 }

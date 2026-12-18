@@ -47,6 +47,8 @@ export interface ConfirmDialogProps {
   /** The cancel button's label; defaults to `Cancel`. Set it when the negative
    * choice reads better as a specific verb (e.g. `Keep existing`). */
   readonly cancelLabel?: string;
+  /** Hold the cancel button disabled, for a caller whose `onClose` takes no close meanwhile. */
+  readonly cancelDisabled?: boolean;
   /** The prompt body — what the operator is confirming. */
   readonly children: ReactNode;
   /**
@@ -73,6 +75,7 @@ export function ConfirmDialog({
   confirmDisabled = false,
   confirmVariant = 'danger',
   cancelLabel = 'Cancel',
+  cancelDisabled = false,
   children,
   failure,
   refreshNoun,
@@ -94,7 +97,7 @@ export function ConfirmDialog({
           <WriteFailure error={failure.error} scope={failure.scope} />
         ) : null)}
       <div className="tai-dialog-actions">
-        <Button type="button" onClick={onClose}>
+        <Button type="button" disabled={cancelDisabled} onClick={onClose}>
           {cancelLabel}
         </Button>
         <Button

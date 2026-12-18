@@ -162,6 +162,7 @@ function CredentialsForm({
       pendingLabel="Saving"
       errorScope="client credentials"
       submitDisabled={issuer === null || missingId}
+      cancelDisabled={saving}
       onSubmit={save}
       onClose={onClose}
     >

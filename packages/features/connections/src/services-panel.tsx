@@ -1,12 +1,14 @@
 /**
  * The Services part: one card per installed service that carries a connector — its
  * name, its line, one badge per way its connector declares, its act ("Connect", or
- * "Sign in" for an agent kind's sign-in connector) — and, for an administrator, one card
- * per uninstalled marketplace listing that ships one, with "Install and connect". The
+ * "Sign in" for an agent kind's sign-in connector), and the menu of what else it offers
+ * — and, for an administrator, one card per uninstalled marketplace listing that ships one, with "Install and connect". The
  * kinds' failed read is said above the cards, which keep the generic words meanwhile.
  */
 import type { ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 import {
+  ActionMenu,
+  type ActionMenuItem,
   Badge,
   Button,
   Card,
@@ -16,7 +18,7 @@ import {
   ErrorState,
   Skeleton,
 } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useId } from 'react';
 
 import { READ_REFUSED_LINE } from './connection-text';
@@ -25,6 +27,14 @@ import type { ConnectionsReads, ReadState } from './use-connections-reads';
 
 export const SERVICES_EMPTY =
   'No services carry a connector yet. Install one from the Marketplace.';
+
+/** A card's acts: its Connect at the start, its menu at the end. */
+const ACTS: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 'var(--tai-space-2)',
+};
 
 /** A read's failure with its fixed lead and its own Retry; nothing otherwise. */
 export function ReadFailure({
@@ -44,11 +54,14 @@ function ServiceCard({
   words,
   canConnect,
   onConnect,
+  offers,
 }: {
   readonly connector: ConnectorView;
   readonly words: ConnectionWords;
   readonly canConnect: boolean;
   readonly onConnect: (connector: ConnectorView) => void;
+  /** The card's menu; none is drawn where it offers nothing. */
+  readonly offers: readonly ActionMenuItem[];
 }): ReactNode {
   const line = words.serviceLine(connector);
   return (
@@ -64,16 +77,23 @@ function ServiceCard({
               <Badge key={way.id}>{way.label}</Badge>
             ))}
           </div>
-          {canConnect ? (
-            <div>
-              <Button
-                aria-label={words.connect.title(connector.display_name)}
-                onClick={() => {
-                  onConnect(connector);
-                }}
-              >
-                {words.connect.act}
-              </Button>
+          {canConnect || offers.length > 0 ? (
+            <div style={ACTS}>
+              {canConnect ? (
+                <Button
+                  aria-label={words.connect.title(connector.display_name)}
+                  onClick={() => {
+                    onConnect(connector);
+                  }}
+                >
+                  {words.connect.act}
+                </Button>
+              ) : null}
+              {offers.length > 0 ? (
+                <span style={{ marginInlineStart: 'auto' }}>
+                  <ActionMenu label={`Actions for ${connector.display_name}`} items={offers} />
+                </span>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -120,11 +140,14 @@ export function ServicesPanel({
   reads,
   canConnect,
   onConnect,
+  offersOf,
   onInstall,
 }: {
   readonly reads: ConnectionsReads;
   readonly canConnect: boolean;
   readonly onConnect: (connector: ConnectorView) => void;
+  /** What each service's card offers in its menu. */
+  readonly offersOf: (connector: ConnectorView) => readonly ActionMenuItem[];
   readonly onInstall: (listing: MarketplaceSearchRow) => void;
 }): ReactNode {
   const headingId = useId();
@@ -155,6 +178,7 @@ export function ServicesPanel({
             words={wordsOf(connector.id)}
             canConnect={canConnect}
             onConnect={onConnect}
+            offers={offersOf(connector)}
           />
         ))}
         {listingRows.map((listing) => (

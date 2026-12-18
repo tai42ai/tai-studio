@@ -152,6 +152,15 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it('holds the cancel disabled while cancelDisabled is set', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderConfirm({ cancelDisabled: true });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toBeDisabled();
+    await user.click(cancel);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('names a failure that carries a recycle roll with the scope the caller gives it', () => {
     const failed = new Error('boom');
     renderWithRefusalReaders(

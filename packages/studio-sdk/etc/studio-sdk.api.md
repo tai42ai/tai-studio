@@ -831,6 +831,7 @@ export function ConfirmDialog(input: ConfirmDialogProps): ReactNode;
 
 // @public (undocumented)
 export interface ConfirmDialogProps {
+    readonly cancelDisabled?: boolean;
     readonly cancelLabel?: string;
     readonly children: ReactNode;
     readonly confirmDisabled?: boolean;
@@ -1025,6 +1026,7 @@ export function DialogForm(input: DialogFormProps): ReactNode;
 
 // @public (undocumented)
 export interface DialogFormProps {
+    readonly cancelDisabled?: boolean;
     readonly cancelLabel?: string;
     readonly children: ReactNode;
     readonly errorScope: string;
