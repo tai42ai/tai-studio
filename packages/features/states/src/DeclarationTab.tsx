@@ -8,8 +8,8 @@
  * the Templates tab, never here (an attachment composes into the effective schema, so
  * editing the base never rewrites a template's fragment).
  *
- * A save is a plain declaration PUT. With records present the server accepts only
- * additive schema changes; a change that removes or alters an existing field (or a
+ * A save is a plain declaration PUT. With records present the server accepts only a
+ * compatible schema every record fits; a schema that narrows the stored one (or a
  * stranding subject-kind removal) is refused with a 409 whose message is shown inline.
  */
 import { servedConstants, type StateDeclarationBody, type StateDetail } from '@tai42/api-client';
