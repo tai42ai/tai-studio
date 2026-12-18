@@ -6,9 +6,8 @@
  * by the tail-only SSE stream. This page renders that state (loading → skeleton,
  * settled-empty → EmptyState, otherwise the grouped list). The two writes:
  *
- *   - ANSWER: each pending card's own `useMutation` (`InboxCard`) sends
- *     `answerInteraction(id, { answer })`; a 409 (`ApiConflictError`) surfaces the specific
- *     "already answered elsewhere" copy on that card.
+ *   - ANSWER: each pending card's own `useAnswerInteraction` (`InboxCard`); a refusal shows
+ *     the server's text on that card.
  *   - WITHDRAW: each pending card's quiet "Cancel question" ghost opens the house
  *     `ConfirmDialog`; on confirm `cancelInteraction(id)` withdraws the ask without
  *     answering it and refetches the paged base. A failed cancel keeps the dialog
@@ -128,8 +127,9 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
           }}
         >
           <p style={{ margin: 0 }}>
-            Withdraw this question without answering it? The ask is cancelled and the run that asked
-            it will not resume. This cannot be undone.
+            Withdraw this question without answering it? The ask ends unanswered: a run that asked
+            it will not resume; a session&apos;s agent is told the question was withdrawn. This
+            cannot be undone.
           </p>
         </ConfirmDialog>
       ) : null}

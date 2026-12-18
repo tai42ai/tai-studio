@@ -10,17 +10,16 @@ import { useCallback, useState } from 'react';
 import { errorMessage } from '../errors';
 import { useApi } from './useApi';
 
-interface AnswerState {
+export interface AnswerInteraction {
   readonly pending: boolean;
   /** The last send's refusal; `null` when it landed, or none was made since `reset`. */
   readonly failure: string | null;
-}
-
-export interface AnswerInteraction extends AnswerState {
   readonly submit: (body: InteractionAnswerBody) => void;
   /** Back to idle, with no refusal of an earlier send. */
   readonly reset: () => void;
 }
+
+type AnswerState = Pick<AnswerInteraction, 'pending' | 'failure'>;
 
 const IDLE: AnswerState = { pending: false, failure: null };
 const PENDING: AnswerState = { pending: true, failure: null };

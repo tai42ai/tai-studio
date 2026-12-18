@@ -1,8 +1,5 @@
-/** The specific, non-retryable copy the inbox shows for answer and cancel failures. */
+/** The messages the inbox shows for a failed withdraw and a failed read. */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
-
-/** Shown when a 409 says the question was resolved elsewhere (not a generic error). */
-const ALREADY_ANSWERED_MESSAGE = 'This question was already answered elsewhere.';
 
 /**
  * The withdraw-confirm's specific failure copy. A 409 means the question was answered
@@ -21,16 +18,6 @@ export function resolveCancelError(error: Error | null): string | null {
   if (error === null) return null;
   if (error instanceof ApiConflictError) return CANCEL_CONFLICT_MESSAGE;
   if (error instanceof ApiError && error.status === 404) return CANCEL_GONE_MESSAGE;
-  return error.message;
-}
-
-/**
- * Resolve the message a card shows for its refused answer: a 409 maps to the specific
- * "already answered elsewhere" copy, any other failure to its own message.
- */
-export function resolveAnswerError(error: Error | null): string | null {
-  if (error === null) return null;
-  if (error instanceof ApiConflictError) return ALREADY_ANSWERED_MESSAGE;
   return error.message;
 }
 

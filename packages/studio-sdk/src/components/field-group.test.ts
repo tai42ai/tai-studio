@@ -296,8 +296,6 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
     'RevealInput for a secret field, TextInput otherwise — both are the SDK TextInput, which claims the control id; no marker needed.',
   'packages/features/hooks/src/VerifierSelectField.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
-  'packages/features/interactions/src/renderers/select-answer.tsx':
-    'RadioGroup at or below RADIO_MAX_OPTIONS, Select above — group is branch-conditional.',
   'packages/studio-sdk/src/components/interaction-card/select-answer.tsx':
     'RadioGroup at or below RADIO_MAX_OPTIONS, Select above — group is branch-conditional.',
   'packages/studio-sdk/src/components/named-list-picker.tsx':

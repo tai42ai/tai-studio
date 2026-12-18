@@ -27,6 +27,7 @@ import { FunctionComponentElement } from 'react';
 import type { HTMLAttributes } from 'react';
 import type { InputHTMLAttributes } from 'react';
 import { Interaction } from '@tai42/api-client';
+import { InteractionAnswerBody } from '@tai42/api-client';
 import { JSX } from 'react';
 import type { KeyboardEvent as KeyboardEvent_2 } from 'react';
 import { KindStatus } from '@tai42/api-client';
@@ -53,11 +54,11 @@ import { RefObject } from 'react';
 import { RunAnswer } from '@tai42/api-client';
 import type { RunOutcome } from '@tai42/api-client';
 import { ServedConstants } from '@tai42/api-client';
-import { Session } from '@tai42/api-client';
 import { SessionInput } from '@tai42/api-client';
 import { SessionListing } from '@tai42/api-client';
+import { SessionSummary } from '@tai42/api-client';
 import { SetStateAction } from 'react';
-import { ShareAudience } from '@tai42/api-client';
+import type { ShareAudience } from '@tai42/api-client';
 import { StateAttach } from '@tai42/api-client';
 import { StateBinding } from '@tai42/api-client';
 import { StateInjection } from '@tai42/api-client';
@@ -206,6 +207,16 @@ export function agentsQuery(api: ApiClient): {
 // @public
 export const AlertTriangleIcon: IconComponent;
 
+// @public (undocumented)
+export interface AnswerInteraction {
+    readonly failure: string | null;
+    // (undocumented)
+    readonly pending: boolean;
+    readonly reset: () => void;
+    // (undocumented)
+    readonly submit: (body: InteractionAnswerBody) => void;
+}
+
 export { ApiClient }
 
 // @public (undocumented)
@@ -251,6 +262,59 @@ export interface AttachInjections {
     // (undocumented)
     readonly value: readonly StateInjection[];
 }
+
+// @public
+export function AttachmentChip(input: AttachmentChipProps): ReactNode;
+
+// @public (undocumented)
+export interface AttachmentChipProps {
+    // (undocumented)
+    readonly disabled?: boolean;
+    readonly error?: string;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly onRemove: () => void;
+    readonly size?: number;
+    readonly word?: string;
+}
+
+// @public
+export type AttachmentItem = {
+    readonly id: string;
+    readonly name: string;
+    readonly size: number;
+} & AttachmentState;
+
+// @public (undocumented)
+export function AttachmentPicker(input: AttachmentPickerProps): ReactNode;
+
+// @public (undocumented)
+export interface AttachmentPickerProps {
+    readonly children?: ReactNode;
+    // (undocumented)
+    readonly disabled?: boolean;
+    // (undocumented)
+    readonly items: readonly AttachmentItem[];
+    readonly onItemsChange: (update: (current: readonly AttachmentItem[]) => readonly AttachmentItem[]) => void;
+}
+
+// @public
+export function attachmentsReady(items: readonly AttachmentItem[]): boolean;
+
+// @public
+export type AttachmentState = {
+    readonly state: 'uploading';
+} | {
+    readonly state: 'attached';
+    readonly media: {
+        readonly media_id: string;
+        readonly kind: string;
+    };
+} | {
+    readonly state: 'failed';
+    readonly error: string;
+};
 
 // @public (undocumented)
 export function AuthProvider(input: {
@@ -1020,6 +1084,9 @@ export interface ElicitationFormProps {
 }
 
 // @public (undocumented)
+export const EMPTY_PLACEHOLDER = "\u2014";
+
+// @public (undocumented)
 export function EmptyState(input: EmptyStateProps): JSX.Element;
 
 // @public (undocumented)
@@ -1592,16 +1659,31 @@ export type FoldersChanged = () => Promise<void>;
 export function foldersForView(folders: readonly Folder[], rows: readonly Pick<ToolMetaRecord, 'tool_name' | 'folder_id'>[], population: ReadonlySet<string>): Folder[];
 
 // @public
+export function formatBytes(bytes: number): string;
+
+// @public
+export function formatCost(value: number | null | undefined): string;
+
+// @public
 export function formatEnvMarker(key: string, defaultValue?: string): string;
 
 // @public
 export function formatInstant(value: string): string;
+
+// @public
+export function formatLatencyMs(value: number | null | undefined): string;
 
 // @public (undocumented)
 export function formatRangeLabel(value: DateRangeValue, presets?: readonly DateRangePreset[]): string;
 
 // @public
 export function formatReadbackValue(value: unknown, words: ReadbackWords | undefined): string;
+
+// @public
+export function formatTimestamp(value: string | null | undefined): string;
+
+// @public
+export function formatTokenCount(value: number | null | undefined): string;
 
 // @public
 export interface FormChoice {
@@ -1817,6 +1899,22 @@ export function InstallFailure(input: {
 }): ReactNode;
 
 export { Interaction }
+
+export { InteractionAnswerBody }
+
+// @public
+export function InteractionCard(input: InteractionCardProps): ReactNode;
+
+// @public (undocumented)
+export interface InteractionCardProps {
+    readonly failure: string | null;
+    // (undocumented)
+    readonly interaction: StreamInteraction;
+    readonly onCancel?: () => void;
+    readonly onSubmit: (body: InteractionAnswerBody) => void;
+    readonly onSubmitStart: () => void;
+    readonly pending: boolean;
+}
 
 // @public
 export const InteractionsIcon: IconComponent;
@@ -2569,8 +2667,7 @@ export function PageHeader(input: PageHeaderProps): ReactElement;
 export interface PageHeaderProps {
     // (undocumented)
     readonly actions?: ReactNode;
-    // (undocumented)
-    readonly description?: string;
+    readonly description?: ReactNode;
     readonly eyebrow?: string;
     readonly id?: string;
     readonly title: string;
@@ -3108,6 +3205,24 @@ export function resolveRef(schema: JsonSchema, root: JsonSchema): JsonSchema;
 // @public
 export function resolveTemplateJq(templateNames: readonly string[], catalog: readonly BindingTemplateOption[], purpose?: 'input' | 'update'): ResolvedTemplateJq[];
 
+// @public
+export interface ResumableFrame {
+    // (undocumented)
+    readonly id?: string | undefined;
+}
+
+// @public
+export interface ResumableStreamDeps<Frame extends ResumableFrame> {
+    readonly onConnect: (signal: AbortSignal) => void | Promise<void>;
+    readonly onDisabled: () => void;
+    readonly onDisconnect: (error: Error | null) => void;
+    // (undocumented)
+    readonly onFrame: (frame: Frame) => void;
+    readonly onReplay: () => void;
+    readonly onUnauthorized: () => void;
+    readonly open: (signal: AbortSignal, lastEventId: string | undefined) => Promise<AsyncIterable<Frame>>;
+}
+
 // @public (undocumented)
 export function RevealInput(input: RevealInputProps): JSX.Element;
 
@@ -3608,16 +3723,14 @@ export type ServedMediaGrammar = {
     readonly [K in keyof Pick<ServedConstants, 'MEDIA_ROUTE_PREFIX' | 'MEDIA_ID_PATTERN'>]: string;
 };
 
-export { Session }
-
 // @public
 export const SESSION_INPUT_INVALID = "Enter a JSON object.";
 
 // @public
-export const sessionAgentLabel: (session: Session) => string;
+export const sessionAgentLabel: (session: SessionSummary) => string;
 
 // @public
-export function sessionHasEnded(session: Session, now: number): boolean;
+export function sessionHasEnded(session: SessionSummary, now: number): boolean;
 
 export { SessionInput }
 
@@ -3641,7 +3754,7 @@ export interface SessionListQuery extends CallerSessionsRead {
 }
 
 // @public
-export function sessionOptionLabel(session: Session): string;
+export function sessionOptionLabel(session: SessionSummary): string;
 
 // @public (undocumented)
 export function SessionPicker(input: SessionPickerProps): ReactNode;
@@ -3726,6 +3839,8 @@ export type SessionsReadFailure = {
     readonly retry: () => void;
 } | null;
 
+export { SessionSummary }
+
 // @public
 export interface SessionTargets<R extends TargetedRecord> {
     // (undocumented)
@@ -3748,7 +3863,7 @@ export type SessionTargetView = {
 };
 
 // @public (undocumented)
-export function sessionTargetView(sessionId: string, callerSessions: readonly Session[], now: number): SessionTargetView;
+export function sessionTargetView(sessionId: string, callerSessions: readonly SessionSummary[], now: number): SessionTargetView;
 
 // @public
 export const SettingsIcon: IconComponent;
@@ -3772,8 +3887,6 @@ export interface SettingsTabProps {
 
 // @public
 export const SHARE_NEVER_SHARED_NOTE = "Your sessions, files and connections are never shared.";
-
-export { ShareAudience }
 
 // @public (undocumented)
 export function ShareDialog(input: ShareDialogProps): ReactNode;
@@ -3867,6 +3980,9 @@ export interface StackProps extends LayoutElementProps {
     readonly children: ReactNode;
     readonly gap?: 2 | 3 | 4 | 6;
 }
+
+// @public
+export function startResumableStream<Frame extends ResumableFrame>(deps: ResumableStreamDeps<Frame>): () => void;
 
 export { StateAttach }
 
@@ -4876,6 +4992,9 @@ export interface UpdateListProps {
     // (undocumented)
     readonly updates: readonly StateUpdate[];
 }
+
+// @public (undocumented)
+export function useAnswerInteraction(interactionId: string): AnswerInteraction;
 
 // @public (undocumented)
 export function useApi(): ApiClient;

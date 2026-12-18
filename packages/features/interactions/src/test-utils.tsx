@@ -37,7 +37,6 @@ import { vi } from 'vitest';
 // Aliased so the `InteractionsPage` response TYPE (above) is not shadowed by the page
 // component the inbox render helper mounts.
 import { InteractionsPage as InteractionsPageComponent } from './interactions';
-import { InteractionReactionConfigProvider } from './reaction-config';
 
 // -- provider stack ----------------------------------------------------------
 
@@ -212,30 +211,21 @@ export function interactionsPage(
  * `answerInteraction`, `cancelInteraction` (the withdraw door — defaults to a
  * resolved cancelled reply), and `listChannels` (the delivery-channels catalog card
  * — defaults to an empty catalog so a plain inbox test needs no channel data).
- * `baseUrl` mirrors the real client's read-only field (default '' for same-origin).
+ * `baseUrl` mirrors the real client's read-only field, '' for same-origin.
  */
 export function stubClient(parts: {
   channel: StreamChannel;
   listInteractions?: ApiClient['listInteractions'];
   answerInteraction?: ApiClient['answerInteraction'];
-  reactInteraction?: ApiClient['reactInteraction'];
   cancelInteraction?: ApiClient['cancelInteraction'];
   listChannels?: ApiClient['listChannels'];
-  baseUrl?: string;
 }): ApiClient {
   return {
-    // '' for a same-origin deployment, an absolute API origin for a cross-origin
-    // one; served-media refs resolve against it in the display media card.
-    baseUrl: parts.baseUrl ?? '',
+    baseUrl: '',
     constants: servedConstants,
     streamInteractions: (_signal?: AbortSignal) => Promise.resolve(parts.channel.iterator),
     listInteractions: parts.listInteractions ?? vi.fn().mockResolvedValue(interactionsPage()),
     answerInteraction: parts.answerInteraction ?? vi.fn().mockResolvedValue(undefined),
-    // The reaction door (a reacting form's on-change round-trip): defaults to an empty,
-    // no-op update so a non-reacting form never needs to script it.
-    reactInteraction:
-      parts.reactInteraction ??
-      vi.fn().mockResolvedValue({ values: {}, options: {}, errors: {}, display: {} }),
     cancelInteraction:
       parts.cancelInteraction ??
       vi.fn().mockResolvedValue({ interaction_id: 'stub', status: 'cancelled' }),
@@ -351,45 +341,19 @@ export async function settle(): Promise<void> {
 export function renderInbox(
   answerInteraction?: ApiClient['answerInteraction'],
   projection: MeProjection = fullProjection(),
-  baseUrl = '',
-  reactInteraction?: ApiClient['reactInteraction'],
-  reactionEndpoint?: string,
-): {
-  channel: StreamChannel;
-  answer: ApiClient['answerInteraction'];
-  react: ApiClient['reactInteraction'];
-  container: HTMLElement;
-} {
+): { channel: StreamChannel } {
   const channel = makeChannel();
   const answer = answerInteraction ?? vi.fn().mockResolvedValue(undefined);
-  const react =
-    reactInteraction ??
-    vi.fn().mockResolvedValue({ values: {}, options: {}, errors: {}, display: {} });
   // A populated channel catalog so the delivery-channels chrome renders badges, not
   // its empty-state marketplace anchor — these tests scan the page for the interaction
   // card's own anchor (the empty-state link is covered in ChannelsCard.test.tsx).
   const client = stubClient({
     channel,
     answerInteraction: answer,
-    reactInteraction: react,
     listChannels: vi
       .fn()
       .mockResolvedValue({ channels: [{ name: 'telegram', identity_hint: null }] }),
-    baseUrl,
   });
-  // When a host reaction endpoint is given, mount the page beneath the config provider the
-  // serving page would set (the web channel surface); otherwise the inbox default holds.
-  const page =
-    reactionEndpoint === undefined ? (
-      <InteractionsPageComponent search={{}} />
-    ) : (
-      <InteractionReactionConfigProvider value={{ reactionEndpoint }}>
-        <InteractionsPageComponent search={{}} />
-      </InteractionReactionConfigProvider>
-    );
-  const { container } = renderWithProviders(page, { client, projection });
-  return { channel, answer, react, container };
+  renderWithProviders(<InteractionsPageComponent search={{}} />, { client, projection });
+  return { channel };
 }
-
-/** An inert markup payload the XSS pins assert is never mounted as a live sink. */
-export const XSS = "<script>window.__xss='pwned'</script>";
