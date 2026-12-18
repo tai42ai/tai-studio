@@ -58,6 +58,12 @@ export const channelsListKey = ['channels'] as const;
 export const agentsListKey = ['agents', 'list'] as const;
 
 /**
+ * The installed agent kinds (`GET /api/agent-kinds`): the agents feature's kind select, and
+ * the connections feature's sign-in words, which it takes from each kind's sign-in connector.
+ */
+export const agentKindsKey = ['agents', 'kinds'] as const;
+
+/**
  * One agent's version history (`GET /api/agents/{name}/versions`): the agents feature's editor
  * and every form that chooses the version a session opens on.
  */

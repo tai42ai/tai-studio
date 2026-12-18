@@ -10,12 +10,11 @@ import { Button, Field, RadioGroup, RevealInput, TextInput, WriteFailure } from 
 import type { ReactNode } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
+import type { ConnectionWords } from './connection-words';
 import type { PendingAct } from './finish-flow';
 import { ConnectorRefusalNotice, Notice } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
 import { type ConnectSubject, useConnectFlow } from './use-connect-flow';
-
-export const CHOOSER_LABEL = 'How do you want to connect?';
 
 function FormFields({
   way,
@@ -66,17 +65,19 @@ function FormFields({
   );
 }
 
-/** The chosen way's submit: an `oauth` way's "Continue to <service>", a `form` way's Connect or Reconnect. */
+/** The chosen way's submit: an `oauth` way's "Continue to <service>", a `form` way's in its connector's words. */
 function SubmitButton({
   way,
   service,
-  reconnecting,
+  submit,
+  submitting,
   pending,
   onSubmit,
 }: {
   readonly way: ConnectorWayView;
   readonly service: string;
-  readonly reconnecting: boolean;
+  readonly submit: string;
+  readonly submitting: string;
   readonly pending: boolean;
   readonly onSubmit: () => void;
 }): ReactNode {
@@ -87,21 +88,16 @@ function SubmitButton({
       </Button>
     );
   }
-  const idle = reconnecting ? 'Reconnect' : 'Connect';
   return (
-    <Button
-      variant="primary"
-      onClick={onSubmit}
-      pending={pending}
-      pendingLabel={reconnecting ? 'Reconnecting' : 'Connecting'}
-    >
-      {idle}
+    <Button variant="primary" onClick={onSubmit} pending={pending} pendingLabel={submitting}>
+      {submit}
     </Button>
   );
 }
 
 export function ConnectBody({
   subject,
+  words,
   ask,
   pendingAct = null,
   finishing = false,
@@ -111,6 +107,8 @@ export function ConnectBody({
   onCancel,
 }: {
   readonly subject: ConnectSubject;
+  /** The words of the subject's connector. */
+  readonly words: ConnectionWords;
   /** The session's connect ask the flow completes, from the connect page's `?ask=`. */
   readonly ask: string | null;
   /** What the flow still owes once the connection is made; a blocked popup's redirect carries it. */
@@ -129,7 +127,7 @@ export function ConnectBody({
 }): ReactNode {
   const flow = useConnectFlow(subject, ask, onConnected, onNotConnected, pendingAct, settled);
   const { connector } = subject;
-  const reconnecting = subject.mode === 'reconnect';
+  const { submit, submitting, failed } = words[subject.mode];
   const pending = flow.pending || finishing;
   const { way } = flow;
   if (way === undefined) return null;
@@ -138,7 +136,7 @@ export function ConnectBody({
     <div className="tai-stack">
       {connector.ways.length > 1 ? (
         <RadioGroup
-          label={CHOOSER_LABEL}
+          label={words.chooser}
           options={connector.ways.map((candidate) => ({
             value: candidate.id,
             label: candidate.label,
@@ -159,7 +157,7 @@ export function ConnectBody({
       {flow.refusal !== null ? (
         <ConnectorRefusalNotice refusal={flow.refusal} />
       ) : flow.failure !== null ? (
-        <WriteFailure error={flow.failure} scope={reconnecting ? 'reconnect' : 'connect'} />
+        <WriteFailure error={flow.failure} scope={failed} />
       ) : null}
       {flow.oauthNotice !== null ? (
         <Notice notice={flow.oauthNotice} onDismiss={flow.clearOAuthNotice} scope={OAUTH_WRITE} />
@@ -169,7 +167,8 @@ export function ConnectBody({
         <SubmitButton
           way={way}
           service={connector.display_name}
-          reconnecting={reconnecting}
+          submit={submit}
+          submitting={submitting}
           pending={pending}
           onSubmit={flow.submit}
         />

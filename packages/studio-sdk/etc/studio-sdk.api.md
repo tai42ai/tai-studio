@@ -139,6 +139,9 @@ export interface AdapterMappingProps {
     readonly value: string;
 }
 
+// @public
+export const agentKindsKey: readonly ["agents", "kinds"];
+
 export { AgentListing }
 
 // @public

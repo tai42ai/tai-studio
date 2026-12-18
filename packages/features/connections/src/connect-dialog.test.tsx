@@ -3,14 +3,17 @@
  * connector's order, the first preselected, a reconnect's own way preselected, each
  * way's typed values kept across a switch), no chooser for a connector of one way,
  * the way sent as the body's `way` only where the connector declares several, the
- * lines under the title, and the flow's answer handed on.
+ * lines under the title, the flow's answer handed on, and the sign-in words of an agent
+ * kind's sign-in connector over the same bodies.
  */
 import type { RefreshableRead } from '@tai42/studio-sdk';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectDialog } from './connect-dialog';
 import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
+import { GENERIC_WORDS, signInWords } from './connection-words';
 import {
   connection,
   connector,
@@ -41,12 +44,14 @@ function open(
   client = makeClient({}),
   ask: string | null = null,
   servicesRead = SERVICES_READ,
+  words = GENERIC_WORDS,
 ) {
   const onConnected = vi.fn();
   const onClose = vi.fn();
   const utils = renderWithProviders(
     <ConnectDialog
       subject={subject}
+      words={words}
       servicesRead={servicesRead}
       ask={ask}
       settled={null}
@@ -277,5 +282,111 @@ describe('the lines under the title', () => {
     });
     expect(screen.getByText(SHARED_LINE)).toBeInTheDocument();
     expect(screen.queryByText(PRIVATE_LINE)).not.toBeInTheDocument();
+  });
+});
+
+describe("the words of a kind's sign-in connector", () => {
+  const signIn = (subject: ConnectSubject, client = makeClient({})) =>
+    open(subject, client, null, SERVICES_READ, signInWords(['acme-agent']));
+  const fill = (value: string): void => {
+    fireEvent.change(screen.getByLabelText('Token *'), { target: { value } });
+  };
+
+  it('title a new connection, its chooser and its form, over the same body sent', async () => {
+    const answer = deferred<typeof formAnswer>();
+    const startConnect = vi.fn(() => answer.promise);
+    const { onConnected } = signIn(
+      { mode: 'connect', connector: twoWayConnector() },
+      makeClient({ startConnect }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Sign in to Acme Files' });
+    expect(within(dialog).getByText(PRIVATE_LINE)).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('radiogroup', { name: 'How do you want to sign in?' }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Continue to Acme Files' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fill('s3cret');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent('Signing in…');
+    });
+    expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+      connector_id: 'acme_files',
+      way: 'token',
+      fields: { token: 's3cret' },
+    });
+    answer.resolve(formAnswer);
+    await waitFor(() => {
+      expect(onConnected).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('title a reconnect, its state and its form, over the same route and body', async () => {
+    const answer = deferred<typeof formAnswer>();
+    const reconnect = vi.fn(() => answer.promise);
+    const { onConnected } = signIn(
+      {
+        mode: 'reconnect',
+        connector: twoWayConnector(),
+        connection: connection({ way: 'token', kind: 'form', state: 'expired' }),
+      },
+      makeClient({ reconnect }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Sign in again to Acme Files' });
+    expect(
+      within(dialog).getByText('Sign-in expired. Sign in again to keep your sessions running.'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('radiogroup', { name: 'How do you want to sign in?' }),
+    ).toBeInTheDocument();
+    fill('fresh');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent('Signing in…');
+    });
+    expect(reconnect).toHaveBeenCalledExactlyOnceWith('conn-1', {
+      way: 'token',
+      fields: { token: 'fresh' },
+    });
+    answer.resolve(formAnswer);
+    await waitFor(() => {
+      expect(onConnected).toHaveBeenCalledOnce();
+    });
+  });
+
+  it.each([
+    { act: 'sign in', subject: { mode: 'connect', connector: twoWayConnector() } as const },
+    {
+      act: 'sign in again',
+      subject: {
+        mode: 'reconnect',
+        connector: twoWayConnector(),
+        connection: connection({ way: 'token', kind: 'form' }),
+      } as const,
+    },
+  ])('name a refused "$act"', async ({ act, subject }) => {
+    const refused = vi.fn().mockRejectedValue(new Error('token refused'));
+    const recycle = {
+      recycle: [],
+      skipped: [],
+      fresh: [],
+      recycle_stopped: { kind: 'serve', name: 'serve-a', detail: 'timed out' },
+    };
+    signIn(
+      subject,
+      makeClient({
+        startConnect: refused,
+        reconnect: refused,
+        failedReplyRoll: () => ({ summary: null, recycle }),
+      }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Access token' }));
+    fill('x');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('token refused')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: `Worker recycle — ${act}` })).toBeInTheDocument();
   });
 });

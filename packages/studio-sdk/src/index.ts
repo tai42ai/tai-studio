@@ -155,6 +155,7 @@ export { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from './fe
 
 // -- Cross-feature query keys ------------------------------------------------
 export {
+  agentKindsKey,
   agentsListKey,
   agentVersionsKey,
   callerSessionsKey,

@@ -1,8 +1,9 @@
 /**
  * The Services part: one card per installed service that carries a connector — its
- * name, one badge per way its connector declares, "Connect" — and, for an
- * administrator, one card per uninstalled marketplace listing that ships one, with
- * "Install and connect".
+ * name, its line, one badge per way its connector declares, its act ("Connect", or
+ * "Sign in" for an agent kind's sign-in connector) — and, for an administrator, one card
+ * per uninstalled marketplace listing that ships one, with "Install and connect". The
+ * kinds' failed read is said above the cards, which keep the generic words meanwhile.
  */
 import type { ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 import {
@@ -19,6 +20,7 @@ import type { ReactNode } from 'react';
 import { useId } from 'react';
 
 import { READ_REFUSED_LINE } from './connection-text';
+import { type ConnectionWords, connectionWordsOf } from './connection-words';
 import type { ConnectionsReads, ReadState } from './use-connections-reads';
 
 export const SERVICES_EMPTY =
@@ -39,18 +41,24 @@ export function ReadFailure({
 
 function ServiceCard({
   connector,
+  words,
   canConnect,
   onConnect,
 }: {
   readonly connector: ConnectorView;
+  readonly words: ConnectionWords;
   readonly canConnect: boolean;
   readonly onConnect: (connector: ConnectorView) => void;
 }): ReactNode {
+  const line = words.serviceLine(connector);
   return (
     <div role="listitem">
       <Card>
         <div className="tai-stack">
           <strong>{connector.display_name}</strong>
+          {line !== '' ? (
+            <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>{line}</p>
+          ) : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--tai-space-1)' }}>
             {connector.ways.map((way) => (
               <Badge key={way.id}>{way.label}</Badge>
@@ -59,12 +67,12 @@ function ServiceCard({
           {canConnect ? (
             <div>
               <Button
-                aria-label={`Connect ${connector.display_name}`}
+                aria-label={words.connect.title(connector.display_name)}
                 onClick={() => {
                   onConnect(connector);
                 }}
               >
-                Connect
+                {words.connect.act}
               </Button>
             </div>
           ) : null}
@@ -120,7 +128,8 @@ export function ServicesPanel({
   readonly onInstall: (listing: MarketplaceSearchRow) => void;
 }): ReactNode {
   const headingId = useId();
-  const { connectors, listings } = reads;
+  const { connectors, listings, signInKinds } = reads;
+  const wordsOf = connectionWordsOf(signInKinds);
   const listingRows = listings.status === 'ready' ? listings.data : [];
   let body: ReactNode;
   if (connectors.status === 'loading') {
@@ -143,6 +152,7 @@ export function ServicesPanel({
           <ServiceCard
             key={connector.id}
             connector={connector}
+            words={wordsOf(connector.id)}
             canConnect={canConnect}
             onConnect={onConnect}
           />
@@ -158,6 +168,7 @@ export function ServicesPanel({
       <h2 id={headingId} className="tai-section-title" style={{ margin: 0 }}>
         Services
       </h2>
+      <ReadFailure lead="Could not load the agent kinds" state={signInKinds} />
       {body}
       <ReadFailure lead="Could not load marketplace listings" state={listings} />
     </section>

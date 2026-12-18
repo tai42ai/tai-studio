@@ -9,6 +9,7 @@ import { type ActEnd, ConfirmDialog } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { replaceSharedLine } from './connection-text';
+import type { ConnectionWords } from './connection-words';
 import { type ConnectionActFailure, useDisconnectAct, useShareAct } from './use-connection-acts';
 
 export function ReplaceSharedDialog({
@@ -45,31 +46,33 @@ export function ReplaceSharedDialog({
 export function DisconnectDialog({
   connection,
   service,
+  words,
   end,
   onClose,
 }: {
   readonly connection: ConnectionView;
   readonly service: string;
+  /** The words of the connection's connector. */
+  readonly words: ConnectionWords;
   readonly end: ActEnd<DisconnectResult, ConnectionActFailure>;
   readonly onClose: () => void;
 }): ReactNode {
   const disconnect = useDisconnectAct(end);
+  const { act, title, line, confirming, failed } = words.disconnect;
   return (
     <ConfirmDialog
-      title={`Disconnect ${service}?`}
-      confirmLabel="Disconnect"
-      pendingLabel="Disconnecting"
+      title={title(service)}
+      confirmLabel={act}
+      pendingLabel={confirming}
       onConfirm={() => {
         disconnect.mutate(connection.connection_id, { onSuccess: onClose });
       }}
       onClose={onClose}
       isPending={disconnect.isPending}
-      failure={{ error: disconnect.error, scope: 'disconnect' }}
+      failure={{ error: disconnect.error, scope: failed }}
       confirmVariant="danger"
     >
-      <p style={{ margin: 0 }}>
-        This removes the connection and revokes its grant at the vendor where the vendor allows it.
-      </p>
+      <p style={{ margin: 0 }}>{line}</p>
     </ConfirmDialog>
   );
 }

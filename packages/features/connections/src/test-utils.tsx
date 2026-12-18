@@ -10,6 +10,7 @@
  * projection a test passes to open them.
  */
 import type {
+  AgentKind,
   ApiClient,
   ConnectionView,
   ConnectorView,
@@ -93,13 +94,14 @@ export function renderWithProviders(
 /**
  * Build a mock `ApiClient` from a partial set of methods; unused ones throw if hit.
  * The screen's reads default to QUIET empty answers (no connector, no connection,
- * nothing installed, no listing); a caller overrides any of them.
+ * no agent kind, nothing installed, no listing); a caller overrides any of them.
  */
 export function makeClient(overrides: Partial<ApiClient>): ApiClient {
   const quietDefaults: Partial<ApiClient> = {
     ...refusalReaders,
     listConnectors: vi.fn().mockResolvedValue({ connectors: [], categories: [] }),
     listConnections: vi.fn().mockResolvedValue({ items: [], total: 0, unhealthy: 0 }),
+    listAgentKinds: vi.fn().mockResolvedValue(kindsAnswer([])),
     listInstalledMarketplacePlugins: vi.fn().mockResolvedValue({ installed: [] }),
     searchMarketplace: vi.fn().mockResolvedValue(searchPage([])),
   };
@@ -265,6 +267,24 @@ export function firstAnswerHeld<T>(load: () => T) {
     return readsDelivered();
   };
   return { read, release };
+}
+
+/** An agent kind that signs in through the connector `acme_files`. */
+export function agentKind(overrides: Partial<AgentKind> = {}): AgentKind {
+  return {
+    name: 'acme-agent',
+    description: 'An agent of Acme.',
+    signin_connector: 'acme_files',
+    skills_path: '.acme/skills',
+    kind_settings_schema: {},
+    capabilities: { custom_image: false, images: false, structured_output: false },
+    ...overrides,
+  };
+}
+
+/** The agent kinds read's answer. */
+export function kindsAnswer(items: AgentKind[]) {
+  return { items, total: items.length };
 }
 
 /** The connectors read's answer. */

@@ -1,6 +1,6 @@
 /**
- * The connect and reconnect dialog: "Connect <service>" for a new connection, or
- * "Reconnect <service>" over one record, with the record's state badge and its text
+ * The connect and reconnect dialog, in its connector's words: "Connect <service>" for a
+ * new connection, or "Reconnect <service>" over one record, with the record's state badge and its text
  * under the title. The line under the title says whose the connection is: the
  * caller's own, or, over a record of Shared connections, the deployment's shared
  * fallback.
@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { ConnectBody } from './connect-body';
 import type { FlowAnswer } from './connect-outcome';
 import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
+import type { ConnectionWords } from './connection-words';
 import type { OAuthNotice } from './oauth';
 import { StateBadge } from './state-badge';
 import type { ConnectSubject } from './use-connect-flow';
@@ -23,12 +24,21 @@ export function subjectLine(subject: ConnectSubject): string {
 }
 
 /** A reconnect subject's record state, shown under the title; a new connection has none. */
-export function SubjectState({ subject }: { readonly subject: ConnectSubject }): ReactNode {
-  return subject.mode === 'reconnect' ? <StateBadge connection={subject.connection} /> : null;
+export function SubjectState({
+  subject,
+  words,
+}: {
+  readonly subject: ConnectSubject;
+  readonly words: ConnectionWords;
+}): ReactNode {
+  return subject.mode === 'reconnect' ? (
+    <StateBadge connection={subject.connection} words={words} />
+  ) : null;
 }
 
 export function ConnectDialog({
   subject,
+  words,
   servicesRead,
   ask,
   settled,
@@ -37,6 +47,8 @@ export function ConnectDialog({
   onClose,
 }: {
   readonly subject: ConnectSubject;
+  /** The words of the subject's connector. */
+  readonly words: ConnectionWords;
   /** The services read the dialog's ways come from; its failed re-read is the dialog's line. */
   readonly servicesRead: RefreshableRead;
   readonly ask: string | null;
@@ -48,10 +60,9 @@ export function ConnectDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const service = subject.connector.display_name;
-  const title = subject.mode === 'reconnect' ? `Reconnect ${service}` : `Connect ${service}`;
   return (
     <Dialog
-      title={title}
+      title={words[subject.mode].title(service)}
       refreshNoun={service}
       refreshReads={[servicesRead]}
       open
@@ -59,10 +70,11 @@ export function ConnectDialog({
         if (!open) onClose();
       }}
     >
-      <SubjectState subject={subject} />
+      <SubjectState subject={subject} words={words} />
       <p style={{ margin: 0 }}>{subjectLine(subject)}</p>
       <ConnectBody
         subject={subject}
+        words={words}
         ask={ask}
         settled={settled}
         onConnected={onConnected}
