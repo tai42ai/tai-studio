@@ -12,10 +12,10 @@ export interface VersionFieldProps {
   readonly onChange: (version: number) => void;
 }
 
-function versionLabel({ version, tags }: AgentTemplateVersion, newest: boolean): string {
+function versionLabel({ version, is_current, tags }: AgentTemplateVersion): string {
   return [
     `v${String(version)}`,
-    ...(newest ? ['(newest)'] : []),
+    ...(is_current ? ['(active)'] : []),
     ...(tags.length > 0 ? [`(${tags.join(', ')})`] : []),
   ].join(' ');
 }
@@ -35,9 +35,9 @@ export function VersionField({ versions, value, onChange }: VersionFieldProps): 
   return (
     <Field label="Version">
       <Select
-        options={versions.data.map((entry, index) => ({
+        options={versions.data.map((entry) => ({
           value: String(entry.version),
-          label: versionLabel(entry, index === 0),
+          label: versionLabel(entry),
         }))}
         value={value === undefined ? '' : String(value)}
         onValueChange={(next) => {

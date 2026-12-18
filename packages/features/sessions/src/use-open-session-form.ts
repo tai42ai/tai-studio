@@ -1,7 +1,7 @@
 /**
  * What the open dialog holds: the person's choices over the three reads they are made from, and
  * the body the open sends. A choice the person has not made follows its read: the agent the
- * address names, the newest version, the version's own "keep running".
+ * address names, its active version, the version's own "keep running".
  */
 import type { AgentListing, AgentTemplateVersion, ApiClient } from '@tai42/api-client';
 import { agentsQuery, agentVersionsQuery, type RefreshableRead, useApi } from '@tai42/studio-sdk';
@@ -57,8 +57,11 @@ export function useOpenSessionForm(asked: string | undefined): OpenSessionForm {
   const versions = newestFirst(
     useOpeningRead({ ...agentVersionsQuery(api, agent), enabled: agent !== '' }),
   );
-  const newest = versions.status === 'landed' ? versions.data[0]?.version : undefined;
-  const version = pickedVersion ?? newest;
+  const active =
+    versions.status === 'landed'
+      ? versions.data.find((entry) => entry.is_current)?.version
+      : undefined;
+  const version = pickedVersion ?? active;
 
   const versionRead = useOpeningRead({
     ...agentVersionQuery(api, agent, version ?? 0),

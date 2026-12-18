@@ -15,7 +15,7 @@ import { agentListing, agentVersion, makeSession, renderWithProviders } from './
 const VERSIONS = [
   agentVersion(1),
   agentVersion(2, { tags: ['stable', 'reviewed'], keepRunning: true }),
-  agentVersion(3),
+  agentVersion(3, { active: true }),
 ];
 
 type Stubs = Record<
@@ -37,7 +37,7 @@ beforeEach(() => {
       ),
     ),
     listAgentVersions: vi.fn((name: string) =>
-      Promise.resolve(name === 'reader' ? [agentVersion(7)] : VERSIONS),
+      Promise.resolve(name === 'reader' ? [agentVersion(7, { active: true })] : VERSIONS),
     ),
     getAgentVersion: vi.fn((_name: string, version: number) =>
       Promise.resolve(VERSIONS.find((entry) => entry.version === version) ?? agentVersion(version)),
@@ -199,23 +199,37 @@ describe('the Agent field', () => {
 });
 
 describe('the Version field', () => {
-  it('lists the versions newest first with their tags, the newest chosen', async () => {
+  it('lists the versions newest first with their tags, the active one chosen', async () => {
     const { user } = await openedOnWriter();
-    expect(await versionControl()).toHaveTextContent('v3 (newest)');
+    expect(await versionControl()).toHaveTextContent('v3 (active)');
     await user.click(await versionControl());
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
-      'v3 (newest)',
+      'v3 (active)',
       'v2 (stable, reviewed)',
       'v1',
     ]);
   });
 
-  it('starts again from the newest of another agent', async () => {
+  it('after a rollback chooses the active version, not the newest, and opens on it', async () => {
+    api.listAgentVersions.mockResolvedValue([
+      agentVersion(1),
+      agentVersion(2, { tags: ['stable'], active: true }),
+      agentVersion(3),
+    ]);
+    const { user } = await openedOnWriter();
+    expect(await versionControl()).toHaveTextContent('v2 (active) (stable)');
+    expect(api.getAgentVersion).toHaveBeenCalledTimes(1);
+    expect(api.getAgentVersion).toHaveBeenCalledWith('writer', 2, expect.any(AbortSignal));
+    await user.click(openButton());
+    expect(api.openSession).toHaveBeenCalledWith({ agent: 'writer', agent_version: 2 });
+  });
+
+  it('starts again from the active one of another agent', async () => {
     const { user } = await openedOnWriter();
     await choose(user, 'Version', 'v1');
     await choose(user, 'Agent', 'reader');
     await waitFor(async () => {
-      expect(await versionControl()).toHaveTextContent('v7 (newest)');
+      expect(await versionControl()).toHaveTextContent('v7 (active)');
     });
   });
 
@@ -236,7 +250,7 @@ describe('the Version field', () => {
     expect(await screen.findByText('versions are away')).toBeVisible();
     expect(screen.queryByText(/Could not refresh/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await versionControl()).toHaveTextContent('v3 (newest)');
+    expect(await versionControl()).toHaveTextContent('v3 (active)');
   });
 });
 
@@ -305,7 +319,7 @@ describe('a failed re-read', () => {
       refocusWindow();
       const line = await screen.findByText('Could not refresh agents: away for now');
       expect(await agentControl()).toHaveTextContent('writer');
-      expect(await versionControl()).toHaveTextContent('v3 (newest)');
+      expect(await versionControl()).toHaveTextContent('v3 (active)');
       expect(keepRunning()).toBeEnabled();
       await user.click(
         within(line.closest<HTMLElement>('[role="alert"]') ?? line).getByRole('button', {

@@ -135,13 +135,17 @@ export function agentListing(
 /** One version of an agent, as the history and the version's own read answer it. */
 export function agentVersion(
   version: number,
-  { tags = [], keepRunning = false }: { tags?: string[]; keepRunning?: boolean } = {},
+  {
+    tags = [],
+    keepRunning = false,
+    active = false,
+  }: { tags?: string[]; keepRunning?: boolean; active?: boolean } = {},
 ): AgentTemplateVersion {
   return agentTemplateVersion.parse({
     version,
     body: { kind: 'claude-code', instructions: 'Write the notes.', keep_running: keepRunning },
     created_at: '2026-12-01T00:00:00Z',
-    is_current: false,
+    is_current: active,
     tags,
   });
 }
