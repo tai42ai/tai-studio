@@ -9,17 +9,19 @@ import type { ReactNode } from 'react';
 
 import { type DraftSkill, type DraftStoredFolder, isInstalledSkill } from './agent-draft';
 import { useInstalledSkills, useStoredFolders } from './agent-reads';
+import { draftEntryKey } from './draft-entry-key';
 import { EditorSection } from './EditorSection';
+import { installedSkillOption, installedSkillReading } from './installed-skill-display';
+import { pickerReadState } from './skill-and-folder-picker-state';
+import { type SkillAndFolderChip, SkillAndFolderChipList } from './SkillAndFolderChipList';
 import {
-  installedSkillOption,
-  installedSkillReading,
-  pickerReadState,
-} from './folder-picker-model';
-import { type FolderChip, FolderChipList } from './FolderChipList';
-import { FolderPicker, type FolderPickerGroup, type FolderPickerWords } from './FolderPicker';
-import { storedFolderChip, yourFoldersGroup } from './stored-folder-picking';
+  SkillAndFolderPicker,
+  type SkillAndFolderPickerGroup,
+  type SkillAndFolderPickerWords,
+} from './SkillAndFolderPicker';
+import { storedFolderChip, yourFoldersGroup } from './stored-folders';
 
-const PICKER_WORDS: FolderPickerWords = {
+const PICKER_WORDS: SkillAndFolderPickerWords = {
   label: 'Add a skill',
   placeholder: 'Add an installed skill or a folder from your storage…',
   searchLabel: 'Search skills and folders',
@@ -46,7 +48,7 @@ export function AgentSkillsSection({
     onChange([...skills, skill]);
   };
   const added = new Set(skills.filter(isInstalledSkill).map((skill) => skill.item));
-  const installedGroup: FolderPickerGroup = {
+  const installedGroup: SkillAndFolderPickerGroup = {
     label: 'Installed skills',
     read: pickerReadState(installed),
     error: installed.error,
@@ -66,13 +68,13 @@ export function AgentSkillsSection({
   const storedSkills = skills.filter(
     (skill): skill is DraftStoredFolder => !isInstalledSkill(skill),
   );
-  const chips = skills.map((skill): FolderChip => {
+  const chips = skills.map((skill): SkillAndFolderChip => {
     const remove = (): void => {
       onChange(skills.filter((other) => other !== skill));
     };
     if (!isInstalledSkill(skill)) return storedFolderChip(skill, 'skill', remove);
     return {
-      key: `item:${skill.item}`,
+      key: draftEntryKey(skill),
       name: skill.name,
       reading: installedSkillReading(skill, installed.data),
       removeLabel: `Remove skill ${skill.item}`,
@@ -83,13 +85,13 @@ export function AgentSkillsSection({
     <EditorSection id="agent-skills" title="Skills">
       <Field label="Skills" group error={error}>
         <div className="tai-stack tai-stack-2">
-          <FolderChipList
+          <SkillAndFolderChipList
             title="Skills"
             empty="No skills. Add an installed skill or a folder from your storage."
             chips={chips}
             disabled={disabled}
           />
-          <FolderPicker
+          <SkillAndFolderPicker
             words={PICKER_WORDS}
             groups={[installedGroup, yourFoldersGroup(folders, storedSkills, add)]}
             disabled={disabled}

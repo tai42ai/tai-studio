@@ -293,6 +293,45 @@ describe.each(PICKER_SECTIONS)('the $title picker', (words) => {
   });
 });
 
+/** The console's duplicate-key warnings React logged. */
+function duplicateKeyWarnings(spy: { mock: { calls: unknown[][] } }): unknown[][] {
+  return spy.mock.calls.filter((call) =>
+    call.some((part) => typeof part === 'string' && part.includes('same key')),
+  );
+}
+
+describe.each(PICKER_SECTIONS)('the $title chips', ({ title, member, noun }) => {
+  it('keys two entries of one source apart, and removing one removes that one', async () => {
+    const consoleError = vi.spyOn(console, 'error');
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: savedWith(member, [
+          { name: 'guide', item: null, source: 'docs/guide', version: null, files: null },
+          { name: 'manual', item: null, source: 'docs/guide', version: null, files: null },
+        ]),
+      }),
+      asOwner,
+    );
+    const list = await screen.findByRole('list', { name: title });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((chip) => chip.textContent),
+    ).toEqual(['guidedocs/guide', 'manualdocs/guide']);
+    const [, second] = within(list).getAllByRole('button', { name: `Remove ${noun} docs/guide` });
+    expect(second).toBeDefined();
+    if (second !== undefined) await userEvent.setup().click(second);
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((chip) => chip.textContent),
+    ).toEqual(['guidedocs/guide']);
+    expect(duplicateKeyWarnings(consoleError)).toEqual([]);
+    consoleError.mockRestore();
+  });
+});
+
 describe('the Skills picker', () => {
   it("Tab reaches the chip's remove, the field, then the failed read's Retry, which Enter runs", async () => {
     const { recover } = renderWithFailedFiles('skills');
@@ -389,7 +428,7 @@ describe('the Skills picker', () => {
     expect(within(section).getByText(SKILLS.empty)).toBeInTheDocument();
   });
 
-  it('a skill chosen in this edit keeps the version it was chosen at once a re-read drops its item, saved as {name, item}', async () => {
+  it('a skill chosen in this edit reads "installed · v<its chosen version> · no longer installed" once a re-read drops its item, and saves as {name, item}', async () => {
     let listed = [installedSkill({ version: '1.2.0' })];
     const listSkills = vi.fn(() => Promise.resolve(listed));
     const createAgent = vi.fn((name: string, _body: AgentTemplateBody) =>
@@ -638,6 +677,37 @@ describe('a saved installed skill', () => {
     expect(saveAgentVersion.mock.calls[0]?.[1]?.skills).toEqual([
       { name: 'notes-helper', item: 'helper' },
     ]);
+  });
+
+  it('keys two entries of one item apart, and removing one removes that one', async () => {
+    const consoleError = vi.spyOn(console, 'error');
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: savedWith('skills', [
+          savedSkill('helper', '1.0.0'),
+          savedSkill('helper', '1.0.0', 'notes-helper'),
+        ]),
+        listSkills: skills(installedSkill()),
+      }),
+      asOwner,
+    );
+    const list = await screen.findByRole('list', { name: 'Skills' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((chip) => chip.textContent),
+    ).toEqual(['helperinstalled · v1.0.0', 'notes-helperinstalled · v1.0.0']);
+    const [first] = within(list).getAllByRole('button', { name: 'Remove skill helper' });
+    expect(first).toBeDefined();
+    if (first !== undefined) await userEvent.setup().click(first);
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((chip) => chip.textContent),
+    ).toEqual(['notes-helperinstalled · v1.0.0']);
+    expect(duplicateKeyWarnings(consoleError)).toEqual([]);
+    consoleError.mockRestore();
   });
 
   it('is not offered again while it is chosen', async () => {

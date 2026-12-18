@@ -1,5 +1,6 @@
 /**
- * The add field of a skill or folder picker: a searchable select over its groups, each drawn once
+ * The add field of the agent editor's skill-and-folder picker, which offers installed skills,
+ * stored folders or both: a searchable select over its groups, each drawn once
  * its read has loaded with an option left to add, and under the field one line per read not
  * loaded, in group order — its loading line, or the error state of its failure with Retry.
  */
@@ -16,10 +17,10 @@ import {
   pickerFieldState,
   type PickerFieldWords,
   type PickerReadState,
-} from './folder-picker-model';
+} from './skill-and-folder-picker-state';
 
 /** One group of the picker, over one read. */
-export interface FolderPickerGroup {
+export interface SkillAndFolderPickerGroup {
   readonly label: string;
   readonly read: PickerReadState;
   readonly error: unknown;
@@ -35,14 +36,14 @@ export interface FolderPickerGroup {
   readonly onAdd: (value: string) => void;
 }
 
-export interface FolderPickerWords extends PickerFieldWords {
+export interface SkillAndFolderPickerWords extends PickerFieldWords {
   readonly label: string;
   readonly searchLabel: string;
 }
 
-export interface FolderPickerProps {
-  readonly words: FolderPickerWords;
-  readonly groups: readonly FolderPickerGroup[];
+export interface SkillAndFolderPickerProps {
+  readonly words: SkillAndFolderPickerWords;
+  readonly groups: readonly SkillAndFolderPickerGroup[];
   readonly disabled: boolean;
 }
 
@@ -51,7 +52,7 @@ function optionValue(group: number, value: string): string {
   return `${String(group)}:${value}`;
 }
 
-function PickerReadLine({ group }: { readonly group: FolderPickerGroup }): ReactNode {
+function PickerReadLine({ group }: { readonly group: SkillAndFolderPickerGroup }): ReactNode {
   if (group.read === 'loading') {
     return (
       <p role="status" className="tai-muted">
@@ -67,7 +68,11 @@ function PickerReadLine({ group }: { readonly group: FolderPickerGroup }): React
   );
 }
 
-export function FolderPicker({ words, groups, disabled }: FolderPickerProps): ReactNode {
+export function SkillAndFolderPicker({
+  words,
+  groups,
+  disabled,
+}: SkillAndFolderPickerProps): ReactNode {
   const field = pickerFieldState(
     groups.map((group) => ({
       read: group.read,

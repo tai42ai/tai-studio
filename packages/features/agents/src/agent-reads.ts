@@ -8,7 +8,6 @@ import type { StoredFileRow } from '@tai42/api-client';
 import { storedFileIds, storedFilesQuery, useApi } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 
-import { storedFolders } from './folder-picker-model';
 import {
   agentDefaultsKey,
   agentKindsKey,
@@ -18,6 +17,7 @@ import {
   myLimitsKey,
   sandboxKey,
 } from './keys';
+import { storedFolders } from './stored-folders';
 
 export function useAgentTemplate(name: string | null) {
   const api = useApi();

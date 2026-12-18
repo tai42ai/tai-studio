@@ -1,12 +1,12 @@
 /**
- * The chosen skills or folders of a picker, each a chip reading its name then what it takes, with
- * remove; the section's empty line while none is chosen.
+ * The chosen skills and folders of the agent editor's skill-and-folder picker, each a chip
+ * reading its name then what it takes, with remove; the section's empty line while none is chosen.
  */
 import { CloseIcon } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 /** One chosen skill or folder as its chip shows it. */
-export interface FolderChip {
+export interface SkillAndFolderChip {
   readonly key: string;
   readonly name: string;
   readonly reading: string;
@@ -15,15 +15,20 @@ export interface FolderChip {
   readonly onRemove: () => void;
 }
 
-export interface FolderChipListProps {
+export interface SkillAndFolderChipListProps {
   /** The list's accessible name. */
   readonly title: string;
   readonly empty: string;
-  readonly chips: readonly FolderChip[];
+  readonly chips: readonly SkillAndFolderChip[];
   readonly disabled: boolean;
 }
 
-export function FolderChipList({ title, empty, chips, disabled }: FolderChipListProps): ReactNode {
+export function SkillAndFolderChipList({
+  title,
+  empty,
+  chips,
+  disabled,
+}: SkillAndFolderChipListProps): ReactNode {
   if (chips.length === 0) {
     return <p className="tai-muted">{empty}</p>;
   }

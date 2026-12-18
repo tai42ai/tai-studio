@@ -9,11 +9,11 @@ import type { ReactNode } from 'react';
 import type { DraftStoredFolder } from './agent-draft';
 import { useStoredFolders } from './agent-reads';
 import { EditorSection } from './EditorSection';
-import { FolderChipList } from './FolderChipList';
-import { FolderPicker, type FolderPickerWords } from './FolderPicker';
-import { storedFolderChip, yourFoldersGroup } from './stored-folder-picking';
+import { SkillAndFolderChipList } from './SkillAndFolderChipList';
+import { SkillAndFolderPicker, type SkillAndFolderPickerWords } from './SkillAndFolderPicker';
+import { storedFolderChip, yourFoldersGroup } from './stored-folders';
 
-const PICKER_WORDS: FolderPickerWords = {
+const PICKER_WORDS: SkillAndFolderPickerWords = {
   label: 'Add a folder',
   placeholder: 'Add a folder from your storage…',
   searchLabel: 'Search your folders',
@@ -44,13 +44,13 @@ export function AgentKindFoldersSection({
     <EditorSection id="agent-kind-folders" title="Kind folders">
       <Field label="Kind folders" group error={error}>
         <div className="tai-stack tai-stack-2">
-          <FolderChipList
+          <SkillAndFolderChipList
             title="Kind folders"
             empty="No kind folders. Add a folder from your storage."
             chips={chips}
             disabled={disabled}
           />
-          <FolderPicker
+          <SkillAndFolderPicker
             words={PICKER_WORDS}
             groups={[
               yourFoldersGroup(folders, kindFolders, (folder) => {
