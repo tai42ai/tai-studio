@@ -297,3 +297,40 @@ describe('classifySchema — x-tai42-expression beside a $ref', () => {
     ).toBe('definition words');
   });
 });
+
+describe('classifySchema — x-tai42-attachment items', () => {
+  const marked: JsonSchema = {
+    'x-tai42-attachment': true,
+    anyOf: [{ type: 'string' }, { type: 'object', properties: { file: { type: 'string' } } }],
+  };
+
+  it('marks an array whose referenced item definition carries the mark', () => {
+    const root: JsonSchema = {
+      type: 'array',
+      items: { $ref: '#/$defs/Attachment' },
+      $defs: { Attachment: marked },
+    };
+    expect(classify(root).model).toEqual({
+      kind: 'array',
+      items: { $ref: '#/$defs/Attachment' },
+      attachments: true,
+    });
+  });
+
+  it('marks an array whose inline items carry the mark', () => {
+    expect(classify({ type: 'array', items: marked }).model).toMatchObject({
+      kind: 'array',
+      attachments: true,
+    });
+  });
+
+  it('leaves an array of unmarked items, and a mark that is not `true`, a plain list', () => {
+    expect(classify({ type: 'array', items: { type: 'string' } }).model).toMatchObject({
+      kind: 'array',
+      attachments: false,
+    });
+    expect(
+      classify({ type: 'array', items: { ...marked, 'x-tai42-attachment': 'yes' } }).model,
+    ).toMatchObject({ kind: 'array', attachments: false });
+  });
+});

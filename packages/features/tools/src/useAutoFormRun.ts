@@ -74,6 +74,10 @@ export interface AutoFormRun {
   readonly activeRunId: string | undefined;
   readonly canRunSync: boolean;
   readonly canRunBackground: boolean;
+  /** Whether the form's value is whole: no field holds an upload in flight or failed, or
+   *  a typed entry it refused. Neither run door starts while it is not. */
+  readonly formReady: boolean;
+  readonly onFormReadyChange: (ready: boolean) => void;
   readonly noRunDoor: boolean;
   readonly showSyncButton: boolean;
   readonly showBackgroundButton: boolean;
@@ -100,6 +104,7 @@ export function useAutoFormRun({
   const { state } = useCapabilities();
   const [value, setValue] = useState<unknown>(() => defaultValueForSchema(schema));
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  const [formReady, setFormReady] = useState(true);
   const [activeRunId, setActiveRunId] = useState<string | undefined>(undefined);
 
   const subject = useRunSubject();
@@ -138,8 +143,8 @@ export function useAutoFormRun({
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
     // Guard the door too, not only the button: a form submit (Enter) must not fire a
-    // run the gate denies.
-    if (!canRunSync) return;
+    // run the gate denies, or one whose value is not whole yet.
+    if (!canRunSync || !formReady) return;
     const kwargs = validateKwargs(schema, value, setErrors);
     const subjectOk = stampRunSubject(subject, runSubjectRef);
     if (kwargs === null || !subjectOk) return;
@@ -149,7 +154,7 @@ export function useAutoFormRun({
   };
 
   const onRunInBackground = (): void => {
-    if (!canRunBackground) return;
+    if (!canRunBackground || !formReady) return;
     const kwargs = validateKwargs(schema, value, setErrors);
     const subjectOk = stampRunSubject(subject, runSubjectRef);
     if (kwargs === null || !subjectOk) return;
@@ -169,6 +174,8 @@ export function useAutoFormRun({
     activeRunId,
     canRunSync,
     canRunBackground,
+    formReady,
+    onFormReadyChange: setFormReady,
     noRunDoor,
     showSyncButton: !(ready && !canRunSync),
     showBackgroundButton: !((ready && !canRunBackground) || backgroundDisabled),

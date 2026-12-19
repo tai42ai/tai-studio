@@ -76,7 +76,7 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
         <Button
           type="submit"
           variant="primary"
-          disabled={!run.canRunSync}
+          disabled={!run.canRunSync || !run.formReady}
           pending={run.run.isPending}
           pendingLabel="Running"
         >
@@ -88,7 +88,7 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
           type="button"
           variant="secondary"
           onClick={run.onRunInBackground}
-          disabled={!run.canRunBackground}
+          disabled={!run.canRunBackground || !run.formReady}
           pending={run.background.isPending}
           pendingLabel="Submitting"
         >
@@ -167,7 +167,13 @@ export function AutoFormRunPanel({
       ) : null}
 
       <form onSubmit={run.onSubmit} className="tai-stack">
-        <SchemaForm schema={schema} value={run.value} onChange={run.setValue} errors={run.errors} />
+        <SchemaForm
+          schema={schema}
+          value={run.value}
+          onChange={run.setValue}
+          errors={run.errors}
+          onReadyChange={run.onFormReadyChange}
+        />
         <SubjectSection
           open={run.subject.open}
           onToggle={() => {

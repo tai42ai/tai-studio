@@ -11,6 +11,7 @@ import { Field } from '../components/field';
 import { NumberInput, TextInput } from '../components/inputs';
 import { isRecord, ownValue } from '../guards';
 import { ArrayField } from './array-field';
+import { AttachmentsField } from './attachments-field';
 import { classifySchema } from './classify';
 import { CollapsedObjectField } from './collapsed-object-field';
 import { ExpandedShapesContext } from './context';
@@ -235,6 +236,17 @@ function renderCompositeField(
   const { fieldWording } = args;
   switch (model.kind) {
     case 'array':
+      if (model.attachments) {
+        return (
+          <AttachmentsField
+            heading={heading}
+            description={description}
+            error={error}
+            value={value}
+            onChange={onChange}
+          />
+        );
+      }
       return (
         <ArrayField
           heading={heading}

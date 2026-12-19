@@ -19,6 +19,7 @@ import {
 } from './resolve';
 import {
   expressionAnnotation,
+  isAttachment,
   isTemplatedText,
   mediaUpload,
   withSiteExpression,
@@ -335,7 +336,8 @@ function classifyArray(
     };
   }
   return {
-    model: { kind: 'array', items: resolved.items },
+    // The attachment mark sits on the (ref-resolved) items, the type's own schema.
+    model: { kind: 'array', items: resolved.items, attachments: isAttachment(items) },
     nullable,
     schema: resolved,
     title,

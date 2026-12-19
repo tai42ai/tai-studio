@@ -3,8 +3,9 @@
  * editor: the media-upload annotations (`contentEncoding`/`contentMediaType`/
  * `format: "data-url"`) on a string, the `x-tai42-expression` expression-editor
  * annotation on a string or templated-text property (or on a union of them, where
- * it governs every member), and the `x-tai42-templated-text` mark the platform's
- * templated-text type carries. The first two degrade to
+ * it governs every member), the `x-tai42-templated-text` mark the platform's
+ * templated-text type carries, and the `x-tai42-attachment` mark the platform's
+ * attachment type carries. The first two degrade to
  * `undefined` on anything malformed, so an annotated field never renders differently
  * from the plain field it falls back to.
  */
@@ -19,6 +20,7 @@ import type { JsonSchema } from './types';
 
 const EXPRESSION_KEYWORD = 'x-tai42-expression';
 const TEMPLATED_TEXT_KEYWORD = 'x-tai42-templated-text';
+const ATTACHMENT_KEYWORD = 'x-tai42-attachment';
 
 /**
  * Is this (ref-resolved) schema the platform's templated-text type? The type stamps
@@ -27,6 +29,15 @@ const TEMPLATED_TEXT_KEYWORD = 'x-tai42-templated-text';
  */
 export function isTemplatedText(schema: JsonSchema): boolean {
   return isRecord(schema[TEMPLATED_TEXT_KEYWORD]);
+}
+
+/**
+ * Is this (ref-resolved) schema the platform's attachment type: a media id, a stored
+ * file `{file}`, or an image by its URL `{url}`? The type stamps `x-tai42-attachment:
+ * true` on its own schema, so it is recognised by the mark alone.
+ */
+export function isAttachment(schema: JsonSchema): boolean {
+  return schema[ATTACHMENT_KEYWORD] === true;
 }
 
 /**

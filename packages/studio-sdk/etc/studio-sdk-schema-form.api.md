@@ -328,6 +328,7 @@ export interface SchemaFormProps {
     readonly maxUploadBytes?: number;
     // (undocumented)
     readonly onChange: (value: unknown) => void;
+    readonly onReadyChange?: (ready: boolean) => void;
     // (undocumented)
     readonly schema: JsonSchema;
     // (undocumented)
