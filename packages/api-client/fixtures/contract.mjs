@@ -515,9 +515,9 @@ export const REDACTED_FIXTURES = [
     schema: 'dashboardMetrics',
   },
   {
-    name: 'observability-runs',
+    name: 'runs',
     path: '/api/runs',
-    file: 'redacted/observability-runs.json',
+    file: 'redacted/runs.json',
     schema: 'runsPage',
   },
   {

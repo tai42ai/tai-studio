@@ -63,7 +63,7 @@ describe('redacted fixtures validate against their zod schemas', () => {
 
   it('a turn row carries every entry shape of the runs index, each one known', () => {
     const raw: unknown = JSON.parse(
-      readFileSync(resolve(fixturesDir, 'redacted/observability-runs.json'), 'utf8'),
+      readFileSync(resolve(fixturesDir, 'redacted/runs.json'), 'utf8'),
     );
     const turn = schemas.runsPage.parse(raw).items.find((row) => row.calls !== null);
     const attempts = turn?.attempts ?? [];
