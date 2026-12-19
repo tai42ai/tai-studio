@@ -25,7 +25,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import type { SessionsFilter } from './keys';
-import { limitsLine } from './limits-line';
+import { LimitsLine } from './LimitsLine';
 import { OpenSessionDialog } from './OpenSessionDialog';
 import { sessionsQuery } from './session-reads';
 import { ClearFiltersButton, isFiltered, SessionsFilterRow } from './SessionsFilterRow';
@@ -99,7 +99,7 @@ export function SessionsPage({ search }: PageProps<'sessions'>): ReactNode {
       <PageHeader
         eyebrow="Capabilities"
         title="Sessions"
-        description={limitsLine(limits)}
+        description={<LimitsLine limits={limits} />}
         actions={openButton}
       />
       {opening.refusal === null ? null : (

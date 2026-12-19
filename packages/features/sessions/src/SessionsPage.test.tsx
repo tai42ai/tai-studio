@@ -360,6 +360,62 @@ describe('the filters', () => {
   });
 });
 
+describe('the keyboard focus, once the control pressed has left', () => {
+  const pressFocused = async (user: ReturnType<typeof userEvent.setup>, control: HTMLElement) => {
+    control.focus();
+    await user.keyboard('{Enter}');
+  };
+
+  it('stays on the filters after their Clear filters', async () => {
+    const { user, navigate, rerender } = renderPage({ state: 'idle' });
+    await rows();
+    await pressFocused(user, screen.getByRole('button', { name: 'Clear filters' }));
+    expect(navigate).toHaveBeenLastCalledWith('sessions', {});
+    rerender(<SessionsPage search={{}} />);
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Filter sessions' })).toHaveFocus();
+    });
+  });
+
+  it("stays on the page after the empty list's Clear filters", async () => {
+    api.listSessions.mockResolvedValueOnce(listingOf());
+    const { user, rerender } = renderPage({ state: 'idle' });
+    const empty = await blockOf('No sessions match these filters');
+    const page = screen.getByRole('group', { name: 'Filter sessions' }).parentElement;
+    await pressFocused(user, within(empty).getByRole('button', { name: 'Clear filters' }));
+    rerender(<SessionsPage search={{}} />);
+    await waitFor(() => {
+      expect(page).toHaveFocus();
+    });
+    expect(await rows()).toHaveLength(1);
+    expect(page).toHaveFocus();
+  });
+
+  it("stays on the limits line after its Retry, through the read's answer", async () => {
+    api.getMyLimits.mockRejectedValueOnce(away('limits'));
+    const { user } = renderPage();
+    const failed = await blockOf('limits are away');
+    const line = failed.parentElement;
+    await pressFocused(user, within(failed).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('2 of 5 sessions open')).toBeVisible();
+    await waitFor(() => {
+      expect(line).toHaveFocus();
+    });
+    expect(line).toHaveTextContent('2 of 5 sessions open');
+  });
+
+  it("stays on the filters after the Agent filter's Retry", async () => {
+    api.listAgents.mockRejectedValueOnce(away('agents'));
+    const { user } = renderPage();
+    await screen.findByText('agents are away');
+    await pressFocused(user, screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Filter sessions' })).toHaveFocus();
+    });
+  });
+});
+
 describe('the dialog', () => {
   const dialog = () => screen.findByRole('dialog', { name: 'Open a session' });
 
