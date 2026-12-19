@@ -3,18 +3,27 @@
  * its connector — once, when the connector is read and the caller's connections are
  * known, never while a redirect sign-in is still being resumed or a dialog the person
  * opened is open — carrying the notice of a sign-in that returned to it; what the page
- * shows while the dialog is awaited; the ask its link names, for every connect to its
- * connector; and the close of the screen's dialogs, which ends the page where it is done.
+ * shows while the dialog is awaited; the ask its link names, read for every connect call
+ * made to its connector while the page stands; and the page's end — a connection made to
+ * its connector by a call that named its ask, from whichever dialog, or its own dialog left
+ * without one.
  */
 import type { useOpenDialog } from '@tai42/studio-sdk';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import type { FlowAnswer } from './connect-outcome';
 import type { OAuthNotice } from './oauth';
 import type { ScreenDialog } from './screen-dialog';
 import { carriageOf, connectSubjectOf, partitionConnections } from './services';
 import type { ConnectionsReads } from './use-connections-reads';
 
 type ConnectDialog = Extract<ScreenDialog, { kind: 'connect' }>;
+
+/** The link a connect page is: its connector and the ask it names. */
+export interface ConnectLink {
+  readonly connector: string;
+  readonly ask: string | null;
+}
 
 /** The connect page the route names, as the screen opens its dialog. */
 export interface ConnectPage {
@@ -26,8 +35,8 @@ export interface ConnectPage {
   readonly resuming: boolean;
   /** The notice of the sign-in that returned to this connect page, while its line stands. */
   readonly carried: OAuthNotice | null;
-  /** End the connect page for `connector` where the person is still on it. */
-  readonly leave: (connector: string | null) => void;
+  /** End the connect page where the person is still on `link`; whether it ended. */
+  readonly leave: (link: ConnectLink | null) => boolean;
 }
 
 /** The line of a connect page naming a connector no installed service carries. */
@@ -61,13 +70,19 @@ export function useConnectPage({
   readonly dialogAwaited: boolean;
   /** The connector the route names where no installed service carries it; `null` otherwise. */
   readonly notInstalled: string | null;
-  /** The ask a connect to `connectorId` completes, whichever dialog makes it: the link's, on its connector. */
+  /** The session ask a connect call to `connectorId` carries now: the link's, on its connector. */
   readonly askOf: (connectorId: string | null) => string | null;
   /**
-   * Closes `closed` where it is still the one open. That ends the connect page where `closed`
-   * is the page's own, or closed on a connection made to the page's connector, `connectedTo`.
+   * A connection to `connectorId` is made, `answer` its flow's answer: where it carries the
+   * page's ask on the page's connector, the page ends — its route leaves, and its own
+   * dialog, where it is the one open, closes.
    */
-  readonly close: (closed: ScreenDialog, connectedTo: string | null) => void;
+  readonly connected: (answer: FlowAnswer, connectorId: string) => void;
+  /**
+   * Closes `closed`, left without a connection, where it is still the one open; the page
+   * ends where `closed` is its own dialog.
+   */
+  readonly close: (closed: ScreenDialog) => void;
 } {
   // Whether the dialog has opened on the connect page the route names now — another connect
   // page on the same mount starts with none — and the last dialog a connect page opened.
@@ -79,6 +94,11 @@ export function useConnectPage({
   if (page.connector !== pageConnector) {
     setPage({ connector: pageConnector, opened: false, own: page.own });
   }
+
+  // The page's dialog as the last open set it, for `connected`, which a dialog already left calls.
+  const ownRef = useRef<ConnectDialog | null>(null);
+  const link: ConnectLink | null =
+    pageConnector === null ? null : { connector: pageConnector, ask };
 
   const carriage = pageConnector === null ? null : carriageOf(reads.connectors)(pageConnector);
   const connectorsSettled = reads.connectors.status !== 'loading';
@@ -97,10 +117,10 @@ export function useConnectPage({
     const own: ConnectDialog = {
       kind: 'connect',
       subject: connectSubjectOf(connector, yours),
-      ask,
       settled: carried,
     };
     setPage({ connector: pageConnector, opened: true, own });
+    ownRef.current = own;
     openDialog(own);
     if (carried !== null) onCarriedTaken();
   }, [
@@ -111,7 +131,6 @@ export function useConnectPage({
     connector,
     connectionsSettled,
     reads.connections,
-    ask,
     carried,
     openDialog,
     onCarriedTaken,
@@ -120,11 +139,13 @@ export function useConnectPage({
   const notInstalled = carriage?.status === 'uncarried' && !resuming ? pageConnector : null;
   const askOf = (connectorId: string | null): string | null =>
     connectorId !== null && connectorId === pageConnector ? ask : null;
-  const close = (closed: ScreenDialog, connectedTo: string | null): void => {
-    const done =
-      (page.opened && closed === page.own) ||
-      (connectedTo !== null && connectedTo === pageConnector);
-    if (dialogs.close(closed) && done) leave(pageConnector);
+  const connected = (answer: FlowAnswer, connectorId: string): void => {
+    if (leave({ connector: connectorId, ask: answer.ask }) && ownRef.current !== null) {
+      dialogs.close(ownRef.current);
+    }
   };
-  return { dialogAwaited, notInstalled, askOf, close };
+  const close = (closed: ScreenDialog): void => {
+    if (dialogs.close(closed) && page.opened && closed === page.own) leave(link);
+  };
+  return { dialogAwaited, notInstalled, askOf, connected, close };
 }

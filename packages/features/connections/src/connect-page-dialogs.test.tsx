@@ -1,13 +1,15 @@
 /**
  * A connect page beside the dialogs a person opens on it: its own dialog waits for theirs
  * to be gone, so each end of an add or an install is read where it is told, and then opens
- * for the connector and the ask its link names, unless that connect is already made.
+ * for the connector its link names; every connect call made to that connector while the page
+ * stands carries the link's ask, and the connection made whose call named that ask, from
+ * whichever dialog, ends the page.
  */
-import type { ConnectorView } from '@tai42/api-client';
+import { ApiError, type ConnectorView } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { cancelDialog } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
 import { OAUTH_RESUME_PARAMS } from './oauth';
@@ -59,7 +61,7 @@ const theDialog = () => within(screen.getByRole('dialog'));
 /** The routed connect page at `search`, listing `added` once the install went through. */
 async function pageBeforeInstall(
   added: ConnectorView,
-  search: { connect: string; ask?: string },
+  search: { connect?: string; ask?: string },
   overrides: Parameters<typeof renderRoutedPage>[0] = {},
   reload = installReceipt().reload,
 ) {
@@ -160,6 +162,19 @@ describe("a server added on its connector's connect page", () => {
     expect(screen.getByText(NOT_INSTALLED)).toBeInTheDocument();
     expect(search()).toEqual({ connect: 'remote_files' });
   });
+
+  it("the Cancel of a former connect page's dialog over a page whose connector no service carries leaves that page standing, saying so", async () => {
+    const { visit, search } = renderRoutedPage(
+      { listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])) },
+      { connect: 'acme_files' },
+    );
+    const former = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    visit({ connect: 'remote_files' });
+    await cancelDialog(former);
+    expect(await screen.findByText(NOT_INSTALLED)).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'remote_files' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });
 
 describe("Install and connect on its connector's connect page", () => {
@@ -170,11 +185,23 @@ describe("Install and connect on its connector's connect page", () => {
     ask_closed: null,
   };
 
-  async function install(search: { connect: string; ask?: string }, reload?: typeof short) {
-    const startConnect = vi.fn().mockResolvedValue(made);
-    const shareConnection = vi
-      .fn()
-      .mockResolvedValue({ name: 'mail-1', shared_with: '*', visibility: 'shared' });
+  const shared = { name: 'mail-1', shared_with: '*', visibility: 'shared' };
+
+  /** Install and connect, through its Install step; `visited` is the page visited once it is open. */
+  async function install(
+    search: { connect?: string; ask?: string },
+    {
+      reload,
+      visited,
+      startConnect = vi.fn().mockResolvedValue(made),
+      shareConnection = vi.fn().mockResolvedValue(shared),
+    }: {
+      reload?: typeof short;
+      visited?: { connect: string; ask: string };
+      startConnect?: Mock;
+      shareConnection?: Mock;
+    } = {},
+  ) {
     const page = await pageBeforeInstall(
       mail,
       search,
@@ -203,6 +230,7 @@ describe("Install and connect on its connector's connect page", () => {
       reload,
     );
     fireEvent.click(await screen.findByRole('button', { name: INSTALL }));
+    if (visited !== undefined) page.visit(visited);
     fireEvent.click(await theDialog().findByRole('button', { name: /^Install/ }));
     await screen.findByRole('radiogroup', { name: WHO_LABEL });
     await readsDelivered();
@@ -236,7 +264,7 @@ describe("Install and connect on its connector's connect page", () => {
   });
 
   it('whose reload fell short still reports it once the connector is listed', async () => {
-    await install({ connect: 'acme_mail' }, short);
+    await install({ connect: 'acme_mail' }, { reload: short });
     expect(openTitles()).toEqual([INSTALL]);
     expect(theDialog().getByText('serve-a')).toBeInTheDocument();
   });
@@ -257,6 +285,103 @@ describe("Install and connect on its connector's connect page", () => {
       fields: { key: 'k' },
     });
     expect(search()).toEqual({ connect: 'nowhere', ask: 'ask-9' });
+  });
+
+  it('ends the page as its connection is made; a refused share and its Cancel open nothing more', async () => {
+    const { search } = await install(
+      { connect: 'acme_mail', ask: 'ask-9' },
+      { shareConnection: vi.fn().mockRejectedValue(new ApiError('share refused', 409)) },
+    );
+    await connectEveryone();
+    expect(await theDialog().findByText(/share refused/)).toBeInTheDocument();
+    expect(search()).toEqual({});
+    await cancelDialog(screen.getByRole('dialog'));
+    await readsDelivered();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/share refused|Connected\./)).not.toBeInTheDocument();
+    expect(search()).toEqual({});
+  });
+
+  it("left while its share runs ends the page at its connection, and the share's end leaves its line", async () => {
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    const { search } = await install({ connect: 'acme_mail', ask: 'ask-9' }, { shareConnection });
+    await connectEveryone();
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledExactlyOnceWith('mail-1');
+    });
+    await cancelDialog(screen.getByRole('dialog'));
+    await readsDelivered();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(search()).toEqual({});
+    await act(async () => {
+      share.resolve(shared);
+      await share.promise;
+    });
+    expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("left while its connect runs: the answer ends the page and closes the page's own dialog opened meanwhile", async () => {
+    const connect = deferred<unknown>();
+    const startConnect = vi.fn().mockReturnValue(connect.promise);
+    const { search } = await install({ connect: 'acme_mail', ask: 'ask-9' }, { startConnect });
+    await connectEveryone();
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.click(theDialog().getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('dialog', { name: 'Connect Acme Mail' })).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_mail', ask: 'ask-9' });
+    await act(async () => {
+      connect.resolve(made);
+      await connect.promise;
+    });
+    expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(search()).toEqual({});
+  });
+
+  it('opened on the list carries the ask of a connect page visited since, and ends it', async () => {
+    const { startConnect, search } = await install(
+      {},
+      { visited: { connect: 'acme_mail', ask: 'ask-9' } },
+    );
+    await connectEveryone();
+    expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+      connector_id: 'acme_mail',
+      fields: { key: 'k' },
+      ask: 'ask-9',
+    });
+    expect(search()).toEqual({});
+  });
+});
+
+describe('a connect dialog opened on the list', () => {
+  it('carries the ask of a connect page visited since, and ends it', async () => {
+    const startConnect = vi
+      .fn()
+      .mockResolvedValue({ ...connection({ way: 'key' }), ask_held: null, ask_closed: null });
+    const { visit, search } = renderRoutedPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector({ ways: keyWay })])),
+      startConnect,
+    });
+    await readsDelivered();
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    visit({ connect: 'acme_files', ask: 'ask-9' });
+    await readsDelivered();
+    fireEvent.change(theDialog().getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(theDialog().getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+      connector_id: 'acme_files',
+      fields: { key: 'k' },
+      ask: 'ask-9',
+    });
+    await readsDelivered();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(search()).toEqual({});
   });
 });
 

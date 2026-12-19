@@ -27,13 +27,7 @@ import {
 } from './connection-rows';
 import { connectionWordsOf } from './connection-words';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
-import {
-  carriageOf,
-  connectorIdOf,
-  connectorsById,
-  connectSubjectOf,
-  partitionConnections,
-} from './services';
+import { carriageOf, connectorsById, connectSubjectOf, partitionConnections } from './services';
 import { ServicesPanel } from './services-panel';
 import { type ConnectPage, notInstalledLine, useConnectPage } from './use-connect-page';
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
@@ -81,8 +75,8 @@ export function ConnectionsScreen({
 }: {
   readonly reads: ConnectionsReads;
   readonly connectPage: ConnectPage;
-  /** A finished connect's answer, the connector it was made on, and the ask its dialog named. */
-  readonly onConnected: (answer: FlowAnswer, connectorId: string, ask: string | null) => void;
+  /** A finished connect's answer and the connector it was made on. */
+  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
@@ -115,7 +109,6 @@ export function ConnectionsScreen({
     wordsOf,
     shared,
     acts,
-    askOf: page.askOf,
     openDialog,
   });
 
@@ -157,13 +150,12 @@ export function ConnectionsScreen({
             openDialog({
               kind: 'connect',
               subject: connectSubjectOf(connector, yours),
-              ask: page.askOf(connector.id),
               settled: null,
             });
           }}
           offersOf={serviceOffers}
           onInstall={(listing) => {
-            openDialog({ kind: 'install', listing, ask: page.askOf(connectorIdOf(listing)) });
+            openDialog({ kind: 'install', listing });
           }}
         />
         <ConnectionsPart
@@ -192,19 +184,21 @@ export function ConnectionsScreen({
             connectors={connectors}
             wordsOf={wordsOf}
             servicesRead={reads.rereads.services}
+            askOf={page.askOf}
             yours={yours}
             shared={shared}
             ends={endsOfDialog(dialogs, dialog, ends)}
-            onConnected={(answer, connectorId, ask) => {
-              page.close(dialog, connectorId);
-              onConnected(answer, connectorId, ask);
+            onConnected={page.connected}
+            onFinished={(answer, connectorId) => {
+              dialogs.close(dialog);
+              onConnected(answer, connectorId);
             }}
             onNeedsCredentials={(connector) => {
               addFocus.onHandOff();
               openDialog({ kind: 'credentials', connector });
             }}
             onClose={() => {
-              page.close(dialog, null);
+              page.close(dialog);
             }}
           />
         ) : null}

@@ -23,7 +23,7 @@ import { isSafeHttpUrl, useApi } from '@tai42/studio-sdk';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { FlowAnswer } from './connect-outcome';
+import type { ConnectionMade } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
 import type { OAuthCallbackMessage, OAuthNotice } from './oauth-callback';
 import {
@@ -46,9 +46,9 @@ export {
 export interface UseOAuthPopupOptions {
   /**
    * Runs after a `success` outcome, after the connection is refreshed, with the
-   * flow's answer; the caller shows what the person reads.
+   * connection made; the caller shows what the person reads.
    */
-  readonly onSuccess: (answer: FlowAnswer) => void;
+  readonly onSuccess: (made: ConnectionMade) => void;
   /**
    * Runs with every notice of a flow that ends without a connection — failed, cancelled
    * (its popup closed, or the next flow opened it) or refused — whatever became of the
@@ -109,7 +109,7 @@ let liveFlow: { readonly abandon: () => void } | null = null;
 function completeCallback(
   api: ApiClient,
   queryClient: QueryClient,
-  onSuccess: (answer: FlowAnswer) => void,
+  onSuccess: (made: ConnectionMade) => void,
   { code, state, error, iss }: OAuthCallbackMessage,
 ): Promise<OAuthNotice | null> {
   if (state === null) {
@@ -279,10 +279,10 @@ export interface UseOAuthRedirectResumeResult {
 
 export interface UseOAuthRedirectResumeOptions {
   /**
-   * Runs after a `success` outcome, after the connection is refreshed, with the flow's
-   * answer and the act its redirect stash says it still owes (`null` for none).
+   * Runs after a `success` outcome, after the connection is refreshed, with the
+   * connection made and the act its redirect stash says it still owes (`null` for none).
    */
-  readonly onSuccess: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
+  readonly onSuccess: (made: ConnectionMade, pendingAct: PendingAct | null) => void;
   /**
    * Runs where the completion ends without a connection — the sign-in failed or was
    * cancelled, its completion could not be made, or its stash could not be read — with
@@ -358,8 +358,8 @@ export function useOAuthRedirectResume(
       )
       .then((result) => {
         end(
-          applyCompletion(result, queryClient, (answer) => {
-            onSuccess(answer, pendingAct);
+          applyCompletion(result, queryClient, (made) => {
+            onSuccess(made, pendingAct);
           }),
         );
       })

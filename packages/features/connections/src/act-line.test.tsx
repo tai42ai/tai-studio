@@ -131,13 +131,13 @@ describe('the line of an install the marketplace refused as not configured', () 
 });
 
 describe('the line of a finished connect', () => {
-  const answer = { connectionId: 'conn-1', askHeld: null, askClosed: null };
+  const answer = { connectionId: 'conn-1', askHeld: null, askClosed: null, ask: null };
 
   it('is headed and opened by the sign-in words of a sign-in connector', () => {
     render(
       <ActLineNotice
         names={names}
-        line={{ kind: 'connected', answer, asked: true, connectorId: null }}
+        line={{ kind: 'connected', answer: { ...answer, ask: 'ask-9' }, connectorId: null }}
         onDismiss={vi.fn()}
       />,
     );
@@ -153,7 +153,6 @@ describe('the line of a finished connect', () => {
         line={{
           kind: 'connected',
           answer: { ...answer, connectionId: 'mail-1' },
-          asked: false,
           connectorId: 'acme_mail',
         }}
         onDismiss={vi.fn()}

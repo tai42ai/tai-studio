@@ -7,7 +7,7 @@
 import type { OAuthCompleteResult } from '@tai42/api-client';
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { FlowAnswer } from './connect-outcome';
+import type { ConnectionMade } from './connect-outcome';
 import { isPendingAct, type PendingAct } from './finish-flow';
 import { refreshConnection } from './refresh-connection';
 
@@ -129,14 +129,14 @@ export function readCallback(data: unknown): OAuthCallbackMessage | null {
 
 /**
  * Apply a settled `completeOAuth` result: a success refreshes its connection and hands
- * the flow's answer to `onSuccess`, whose caller says what the person reads, so no
+ * the connection made to `onSuccess`, whose caller says what the person reads, so no
  * notice is returned for it; every other result is the notice to surface. Shared by
  * the popup and the redirect-resume paths so both settle a completion identically.
  */
 export function applyCompletion(
   result: OAuthCompleteResult,
   queryClient: QueryClient,
-  onSuccess: (answer: FlowAnswer) => void,
+  onSuccess: (made: ConnectionMade) => void,
 ): OAuthNotice | null {
   switch (result.kind) {
     case 'success':

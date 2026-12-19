@@ -21,7 +21,7 @@ import type { ConnectionWords } from './connection-words';
 import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
 import { RemoveServerDialog } from './remove-server-dialog';
-import { serviceNameOf } from './services';
+import { connectorIdOf, serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
 import type { ConnectionActFailure } from './use-connection-acts';
 import type { ServerActEnds } from './use-server-act';
@@ -30,16 +30,10 @@ export type ScreenDialog =
   | {
       readonly kind: 'connect';
       readonly subject: ConnectSubject;
-      readonly ask: string | null;
       /** The outcome of the subject's sign-in that settled before the dialog opened. */
       readonly settled: OAuthNotice | null;
     }
-  | {
-      readonly kind: 'install';
-      readonly listing: MarketplaceSearchRow;
-      /** The session ask its connect completes. */
-      readonly ask: string | null;
-    }
+  | { readonly kind: 'install'; readonly listing: MarketplaceSearchRow }
   | {
       readonly kind: 'replace';
       readonly connection: ConnectionView;
@@ -55,10 +49,12 @@ export function ScreenDialogView({
   connectors,
   wordsOf,
   servicesRead,
+  askOf,
   yours,
   shared,
   ends,
   onConnected,
+  onFinished,
   onNeedsCredentials,
   onClose,
 }: {
@@ -68,6 +64,8 @@ export function ScreenDialogView({
   readonly wordsOf: (connectorId: string) => ConnectionWords;
   /** The services read the connect dialog's ways come from. */
   readonly servicesRead: RefreshableRead;
+  /** The session ask a connect call to a connector carries now: the connect page's, on its connector. */
+  readonly askOf: (connectorId: string | null) => string | null;
   readonly yours: readonly ConnectionView[];
   readonly shared: readonly ConnectionView[];
   /** The ends of this dialog's acts, a failure held back while this dialog is the one open. */
@@ -79,13 +77,19 @@ export function ScreenDialogView({
     readonly server: ServerActEnds;
   };
   /**
-   * A finished connect's answer, the connector it was made on, and the ask its dialog named;
-   * closes this dialog where it is still the one open.
+   * A connection to `connectorId` is made, `answer` its flow's answer, the ask its call
+   * named among it — whatever the dialog still does.
    */
-  readonly onConnected: (answer: FlowAnswer, connectorId: string, ask: string | null) => void;
+  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
+  /**
+   * The flow is finished — the connection made and, in Install and connect, shared where
+   * chosen: the caller closes this dialog where it is still the one open and leaves the
+   * answer's line.
+   */
+  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   /** An added server's connector waits for its client credentials: their dialog takes this one's place. */
   readonly onNeedsCredentials: (connector: ConnectorView) => void;
-  /** Closes this dialog, its act aside, where it is still the one open. */
+  /** Closes this dialog, left without a connection, where it is still the one open. */
   readonly onClose: () => void;
 }): ReactNode {
   switch (dialog.kind) {
@@ -95,10 +99,11 @@ export function ScreenDialogView({
           subject={dialog.subject}
           words={wordsOf(dialog.subject.connector.id)}
           servicesRead={servicesRead}
-          ask={dialog.ask}
+          ask={askOf(dialog.subject.connector.id)}
           settled={dialog.settled}
           onConnected={(answer) => {
-            onConnected(answer, dialog.subject.connector.id, dialog.ask);
+            onConnected(answer, dialog.subject.connector.id);
+            onFinished(answer, dialog.subject.connector.id);
           }}
           onNotConnected={ends.signIn.onFailed}
           onClose={onClose}
@@ -108,13 +113,12 @@ export function ScreenDialogView({
       return (
         <InstallAndConnectDialog
           listing={dialog.listing}
-          ask={dialog.ask}
+          ask={askOf(connectorIdOf(dialog.listing))}
           wordsOf={wordsOf}
           yours={yours}
           shared={shared}
-          onConnected={(answer, connectorId) => {
-            onConnected(answer, connectorId, dialog.ask);
-          }}
+          onConnected={onConnected}
+          onFinished={onFinished}
           onShareFailed={ends.share.onFailed}
           onNotConnected={ends.signIn.onFailed}
           onInstallFailed={ends.install.onFailed}

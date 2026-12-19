@@ -2,10 +2,10 @@
  * The connect or reconnect of one connector: the way chosen, each way's typed values
  * (kept while the dialog is open, whichever way is shown), and the flow — the start or
  * the reconnect call, then, for an `oauth` way, the sign-in popup. The way is sent as
- * the body's `way` only for a connector that declares several. A finished flow hands
- * its answer to `onConnected`, and a sign-in that ends without a connection its notice
- * to `onNotConnected`, whatever became of the dialog; a sign-in starts only while the
- * dialog that asked for it is open.
+ * the body's `way` only for a connector that declares several. A finished flow hands its
+ * answer, the ask its call named among it, to `onConnected`, and a sign-in that ends
+ * without a connection its notice to `onNotConnected`, whatever became of the dialog; a
+ * sign-in starts only while the dialog that asked for it is open.
  */
 import type {
   ConnectionView,
@@ -89,20 +89,28 @@ export function useConnectFlow(
   const [values, setValues] = useState<Readonly<Record<string, Record<string, string>>>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const oauth = useOAuthPopup({ onSuccess: onConnected, onFailure: onNotConnected, settled });
+  const oauth = useOAuthPopup({
+    // The popup's completion answers the call submit started; this closure holds that call's ask.
+    onSuccess: (made) => {
+      onConnected({ ...made, ask });
+    },
+    onFailure: onNotConnected,
+    settled,
+  });
 
   const flow = useMutation({
     mutationFn: (args: ConnectWayArgs) =>
       subject.mode === 'connect'
         ? api.startConnect({ connector_id: connector.id, ...args })
         : api.reconnectConnection(subject.connection.connection_id, args),
-    onSuccess: (result) => {
+    onSuccess: (result, args) => {
       if (isAuthorize(result)) return;
       refreshConnection(queryClient, result.connection_id);
       onConnected({
         connectionId: result.connection_id,
         askHeld: result.ask_held,
         askClosed: result.ask_closed,
+        ask: args.ask ?? null,
       });
     },
   });

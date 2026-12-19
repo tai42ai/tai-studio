@@ -42,8 +42,8 @@ export function ConnectionSubServices({
   const queryClient = useQueryClient();
   const id = connection.connection_id;
   const oauth = useOAuthPopup({
-    onSuccess: (answer) => {
-      ends.connected(answer, connection.connector_id);
+    onSuccess: (made) => {
+      ends.connected({ ...made, ask: null }, connection.connector_id);
     },
     onFailure: ends.notConnected,
   });

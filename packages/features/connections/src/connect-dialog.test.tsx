@@ -152,6 +152,7 @@ describe('the body sent', () => {
         connectionId: 'conn-1',
         askHeld: null,
         askClosed: null,
+        ask: 'ask-7',
       });
     });
   });
@@ -176,7 +177,7 @@ describe('the body sent', () => {
 
   it('reconnects the record over its reconnect route', async () => {
     const reconnectConnection = vi.fn().mockResolvedValue(formAnswer);
-    open(
+    const { onConnected } = open(
       {
         mode: 'reconnect',
         connector: twoWayConnector(),
@@ -190,6 +191,14 @@ describe('the body sent', () => {
       expect(reconnectConnection).toHaveBeenCalledWith('conn-1', {
         way: 'token',
         fields: { token: 'fresh' },
+      });
+    });
+    await waitFor(() => {
+      expect(onConnected).toHaveBeenCalledWith({
+        connectionId: 'conn-1',
+        askHeld: null,
+        askClosed: null,
+        ask: null,
       });
     });
   });

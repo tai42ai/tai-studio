@@ -5,19 +5,29 @@
  */
 import type { ConnectionWords } from './connection-words';
 
-/** The flow's answer: the connection made, and what the flow says of the connect ask it named. */
-export interface FlowAnswer {
+/**
+ * What the server says of a connection made: its record, and what it says of the connect
+ * ask named at the start, where one was.
+ */
+export interface ConnectionMade {
   readonly connectionId: string;
   readonly askHeld: string | null;
   readonly askClosed: string | null;
 }
 
 /**
- * The line a finished flow shows, opening on its connector's `words`. `asked` is whether the flow named a session's
- * connect ask (the connect page's `?ask=`); an answer that carries a held or a closed
- * ask says so whether or not this page named it.
+ * The flow's answer: the connection made, and the session's connect ask the flow named in
+ * its call; `null` where it named none.
  */
-export function outcomeLine(answer: FlowAnswer, asked: boolean, words: ConnectionWords): string {
+export interface FlowAnswer extends ConnectionMade {
+  readonly ask: string | null;
+}
+
+/**
+ * The line a finished flow shows, opening on its connector's `words`; an answer that
+ * carries a held or a closed ask says so whether or not this page named it.
+ */
+export function outcomeLine(answer: FlowAnswer, words: ConnectionWords): string {
   const { connected } = words;
   if (answer.askHeld !== null) {
     return `${connected}. Your session's question is still open: ${answer.askHeld}.`;
@@ -25,5 +35,5 @@ export function outcomeLine(answer: FlowAnswer, asked: boolean, words: Connectio
   if (answer.askClosed !== null) {
     return `${connected}. The question this answered is no longer open: ${answer.askClosed}.`;
   }
-  return asked ? `${connected}. Your session continues.` : `${connected}.`;
+  return answer.ask !== null ? `${connected}. Your session continues.` : `${connected}.`;
 }

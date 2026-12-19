@@ -1955,7 +1955,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     },
   );
 
-  it("a connect page's Connect that goes through after the same connect page opened again leaves that dialog open and the person on that page", async () => {
+  it("a connect page's Connect that goes through after the same link opened again ends that page too, closing the dialog opened since", async () => {
     const first = deferred<unknown>();
     const startConnect = vi
       .fn()
@@ -1976,7 +1976,7 @@ describe("a dialog's act that ends after its Cancel", () => {
     });
     await cancelDialog(cancelled);
     visit({ connect: 'acme_files' });
-    const opened = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    expect(await screen.findByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
     await act(async () => {
       first.resolve({
         ...connection({ way: 'key', kind: 'form', connection_id: 'conn-9' }),
@@ -1986,8 +1986,47 @@ describe("a dialog's act that ends after its Cancel", () => {
       await first.promise;
     });
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(search()).toEqual({});
+  });
+
+  it("a connect page's Connect that goes through after its connector's page opened again under another ask leaves that dialog open and the person on that page", async () => {
+    const first = deferred<unknown>();
+    const startConnect = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValue(new Promise(() => undefined));
+    const { visit, search } = renderRoutedPage(
+      {
+        startConnect,
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
+      },
+      { connect: 'acme_files', ask: 'ask-1' },
+    );
+    const cancelled = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.change(within(cancelled).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(cancelled).getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+        connector_id: 'acme_files',
+        fields: { key: 'k' },
+        ask: 'ask-1',
+      });
+    });
+    await cancelDialog(cancelled);
+    visit({ connect: 'acme_files', ask: 'ask-2' });
+    const opened = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    await act(async () => {
+      first.resolve({
+        ...connection({ way: 'key', kind: 'form', connection_id: 'conn-9' }),
+        ask_held: null,
+        ask_closed: null,
+      });
+      await first.promise;
+    });
+    expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Connect Acme Files' })).toBe(opened);
-    expect(search()).toEqual({ connect: 'acme_files' });
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-2' });
   });
 });
 

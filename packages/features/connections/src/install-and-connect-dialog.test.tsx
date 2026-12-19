@@ -11,7 +11,8 @@ import { cancelDialog } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
+import { GENERIC_WORDS } from './connection-words';
+import { EVERYONE, InstallAndConnectDialog, WHO_LABEL } from './install-and-connect-dialog';
 import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
@@ -21,11 +22,14 @@ import {
   connectorsAnswer,
   type FakePopup,
   follows,
+  fullProjection,
   installReceipt,
   listing,
   listingDetail,
+  makeClient,
   makeFakePopup,
   postMessageFrom,
+  renderWithProviders,
   searchPage,
   signedIn,
   trustedCallback,
@@ -100,9 +104,9 @@ const mail = connector({
   ],
 });
 
-/** The page with Acme Mail's listing uninstalled, its install answering, and `overrides` on top. */
-function renderInstallScene(overrides: Parameters<typeof renderPage>[0]) {
-  return renderPage({
+/** The reads with Acme Mail's listing uninstalled, its install answering, and `overrides` on top. */
+function installScene(overrides: Parameters<typeof renderPage>[0]) {
+  return {
     listConnectors: vi
       .fn()
       .mockResolvedValueOnce(connectorsAnswer([]))
@@ -127,16 +131,25 @@ function renderInstallScene(overrides: Parameters<typeof renderPage>[0]) {
     }),
     installMarketplacePlugin: vi.fn().mockResolvedValue(installReceipt()),
     ...overrides,
-  });
+  };
+}
+
+function renderInstallScene(overrides: Parameters<typeof renderPage>[0]) {
+  return renderPage(installScene(overrides));
+}
+
+/** Install Acme Mail in its open Install and connect; the dialog, at Who uses it. */
+async function installOpened(): Promise<HTMLElement> {
+  const dialog = await screen.findByRole('dialog', { name: 'Install and connect Acme Mail' });
+  fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
+  await within(dialog).findByRole('radiogroup', { name: WHO_LABEL });
+  return dialog;
 }
 
 /** Open Install and connect on Acme Mail and install it; the dialog, at Who uses it. */
 async function installMail(): Promise<HTMLElement> {
   fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Install and connect Acme Mail' });
-  fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
-  await within(dialog).findByRole('radiogroup', { name: WHO_LABEL });
-  return dialog;
+  return installOpened();
 }
 
 const shared = { name: 'mail-1', shared_with: '*', visibility: 'shared' };
@@ -148,14 +161,18 @@ const made = {
   ask_closed: null,
 };
 
-/** Install Acme Mail, choose Everyone, and press Connect with a key; the dialog. */
-async function connectEveryone(): Promise<HTMLElement> {
-  const dialog = await installMail();
+/** At Who uses it, choose Everyone, and press Connect with a key; the dialog. */
+async function connectForEveryone(dialog: HTMLElement): Promise<HTMLElement> {
   fireEvent.click(within(dialog).getByRole('radio', { name: EVERYONE }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
   fireEvent.change(await within(dialog).findByLabelText('Key *'), { target: { value: 'k' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
   return dialog;
+}
+
+/** Install Acme Mail, choose Everyone, and press Connect with a key; the dialog. */
+async function connectEveryone(): Promise<HTMLElement> {
+  return connectForEveryone(await installMail());
 }
 
 describe('install and connect', () => {
@@ -294,6 +311,53 @@ describe('install and connect', () => {
     });
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Connect Acme Mail' })).toBe(opened);
+  });
+
+  it("tells the connection made at the connect's answer, before the share", async () => {
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    const onConnected = vi.fn();
+    const onFinished = vi.fn();
+    renderWithProviders(
+      <InstallAndConnectDialog
+        listing={listing()}
+        ask={null}
+        wordsOf={() => GENERIC_WORDS}
+        yours={[]}
+        shared={[]}
+        onConnected={onConnected}
+        onFinished={onFinished}
+        onShareFailed={vi.fn()}
+        onNotConnected={vi.fn()}
+        onInstallFailed={vi.fn()}
+        onClose={vi.fn()}
+      />,
+      {
+        client: makeClient(
+          installScene({
+            listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([mail])),
+            startConnect: vi.fn().mockResolvedValue(made),
+            shareConnection,
+          }),
+        ),
+        projection: fullProjection(),
+      },
+    );
+    await connectForEveryone(await installOpened());
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledExactlyOnceWith('mail-1');
+    });
+    const answer = { connectionId: 'mail-1', askHeld: null, askClosed: null, ask: null };
+    expect(onConnected).toHaveBeenCalledExactlyOnceWith(answer, 'acme_mail');
+    expect(onFinished).not.toHaveBeenCalled();
+    await act(async () => {
+      share.resolve(shared);
+      await share.promise;
+    });
+    await waitFor(() => {
+      expect(onFinished).toHaveBeenCalledExactlyOnceWith(answer, 'acme_mail');
+    });
+    expect(onConnected).toHaveBeenCalledTimes(1);
   });
 
   it('closes once its share went through, leaving its line', async () => {

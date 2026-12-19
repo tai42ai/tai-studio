@@ -7,7 +7,8 @@
  * server sees two acts, the install and the connect (or reconnect), then the share act
  * where "Everyone" was chosen, owed across a redirected sign-in; for a `one` connector
  * that share replaces the shared connection the deployment holds, so where the screen
- * lists one the "Everyone" choice carries the share confirmation's line. The report of an
+ * lists one the "Everyone" choice carries the share confirmation's line. The connection is
+ * told as it is made; the finish once the share is through. The report of an
  * install whose reload did not reach every worker stands over the steps after it. The
  * Connect step speaks in the connector's words, so the agent kinds are read again once the
  * installed connector is listed.
@@ -122,6 +123,7 @@ function ConnectStep({
   words,
   yours,
   onConnected,
+  onFinished,
   onShareFailed,
   onNotConnected,
   onCancel,
@@ -133,12 +135,13 @@ function ConnectStep({
   readonly words: ConnectionWords;
   readonly yours: readonly ConnectionView[];
   readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
+  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   readonly onShareFailed: (failure: ConnectionActFailure) => void;
   readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onCancel: () => void;
 }): ReactNode {
   const finishing = useFinishFlow((answer) => {
-    onConnected(answer, connector.id);
+    onFinished(answer, connector.id);
   }, onShareFailed);
   const subject = connectSubjectOf(connector, yours);
   const pendingAct: PendingAct | null = who === 'everyone' ? { kind: 'share' } : null;
@@ -154,6 +157,7 @@ function ConnectStep({
         pendingAct={pendingAct}
         finishing={finishing.pending}
         onConnected={(answer) => {
+          onConnected(answer, connector.id);
           finishing.finish(answer, pendingAct);
         }}
         onNotConnected={onNotConnected}
@@ -170,6 +174,7 @@ export function InstallAndConnectDialog({
   yours,
   shared,
   onConnected,
+  onFinished,
   onShareFailed,
   onNotConnected,
   onInstallFailed,
@@ -184,11 +189,13 @@ export function InstallAndConnectDialog({
   readonly yours: readonly ConnectionView[];
   /** The Shared connections part's rows. */
   readonly shared: readonly ConnectionView[];
-  /**
-   * The flow's answer and the connector it was made on, once the connection is made (and
-   * shared, where "Everyone" was chosen).
-   */
+  /** The Connect step's connection is made: told at the flow's answer, before the share. */
   readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
+  /**
+   * The flow's answer and the connector it was made on, once the connection is made and,
+   * where "Everyone" was chosen, shared.
+   */
+  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   /** The share's refusal; this dialog shows it itself while it is open. */
   readonly onShareFailed: (failure: ConnectionActFailure) => void;
   /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
@@ -243,6 +250,7 @@ export function InstallAndConnectDialog({
           words={wordsOf(step.connector.id)}
           yours={yours}
           onConnected={onConnected}
+          onFinished={onFinished}
           onShareFailed={onShareFailed}
           onNotConnected={onNotConnected}
           onCancel={onClose}

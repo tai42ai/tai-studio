@@ -31,15 +31,13 @@ interface OfferInputs {
   readonly wordsOf: (connectorId: string) => ConnectionWords;
   readonly shared: readonly ConnectionView[];
   readonly acts: ReturnType<typeof useRowActs>;
-  /** The session ask a connect to a connector completes. */
-  readonly askOf: (connectorId: string) => string | null;
   readonly openDialog: (dialog: ScreenDialog) => void;
 }
 
 function reconnectAct(
   connection: ConnectionView,
   connector: ConnectorView,
-  { wordsOf, askOf, openDialog }: OfferInputs,
+  { wordsOf, openDialog }: OfferInputs,
 ): ActionMenuItem {
   return {
     id: 'reconnect',
@@ -48,7 +46,6 @@ function reconnectAct(
       openDialog({
         kind: 'connect',
         subject: { mode: 'reconnect', connector, connection },
-        ask: askOf(connector.id),
         settled: null,
       });
     },

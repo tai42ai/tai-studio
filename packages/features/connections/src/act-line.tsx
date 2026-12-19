@@ -33,8 +33,6 @@ export type ActLine =
   | {
       readonly kind: 'connected';
       readonly answer: FlowAnswer;
-      /** Whether the flow named a session's connect ask. */
-      readonly asked: boolean;
       /** The connector the flow was started on, where the view that lands the line knows it. */
       readonly connectorId: string | null;
     }
@@ -97,7 +95,7 @@ export function ActLineNotice({
           notice={{
             kind: 'success',
             title: words.connected,
-            message: outcomeLine(line.answer, line.asked, words),
+            message: outcomeLine(line.answer, words),
           }}
           onDismiss={onDismiss}
         />

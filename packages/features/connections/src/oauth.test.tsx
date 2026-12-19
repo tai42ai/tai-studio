@@ -14,7 +14,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { act, useState } from 'react';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import type { FlowAnswer } from './connect-outcome';
+import type { ConnectionMade } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
 import { Notice } from './notice';
 import {
@@ -47,7 +47,7 @@ function Harness({
 }: {
   url: string;
   name?: string;
-  onSuccess?: (answer: FlowAnswer) => void;
+  onSuccess?: (made: ConnectionMade) => void;
   onFailure?: (notice: OAuthNotice) => void;
   pendingAct?: PendingAct | null;
   settled?: OAuthNotice | null;
@@ -75,7 +75,7 @@ function ResumeHarness({
   onSuccess = () => undefined,
   onFailure = () => undefined,
 }: {
-  onSuccess?: (answer: FlowAnswer, pendingAct: PendingAct | null) => void;
+  onSuccess?: (made: ConnectionMade, pendingAct: PendingAct | null) => void;
   onFailure?: (notice: OAuthNotice) => void;
 }): React.ReactNode {
   const resume = useOAuthRedirectResume({ onSuccess, onFailure });
@@ -474,10 +474,10 @@ describe('useOAuthPopup — one flow per window', () => {
   /** Two starters, A and B, of the window's one named popup. */
   function renderTwoStarters(
     completeOAuth: Mock,
-    a: { onSuccess?: (answer: FlowAnswer) => void; onFailure?: (notice: OAuthNotice) => void },
+    a: { onSuccess?: (made: ConnectionMade) => void; onFailure?: (notice: OAuthNotice) => void },
     b: {
       url?: string;
-      onSuccess?: (answer: FlowAnswer) => void;
+      onSuccess?: (made: ConnectionMade) => void;
       pendingAct?: PendingAct | null;
     },
   ): FakePopup {

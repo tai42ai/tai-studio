@@ -5,10 +5,11 @@
  * The connect page (`connect`, and the session ask a link names in `ask`) is the
  * connect dialog opened on this screen for that connector — Connect, or Reconnect
  * where the caller's connections decide so — ending in the line the flow's answer
- * says. It waits while a dialog the person opened there is open, and opens once that is
- * gone; a connect to its connector made from such a dialog completes the ask and ends the
- * connect page itself. A sign-in returning here with its result on the URL — a
- * popup-blocked flow, or one no page of the Studio awaits, which the callback page forwards here — is
+ * says. Its dialog waits while a dialog the person opened there is open, and opens once
+ * that is gone; every connect call made to its connector while the page stands carries the
+ * ask, and the connection made whose call named the page's ask, from whichever dialog, ends
+ * the connect page, its own dialog with it. A sign-in returning here with its result on
+ * the URL — a popup-blocked flow, or one no page of the Studio awaits, which the callback page forwards here — is
  * completed on arrival, makes the act its redirect stash says the flow still owes
  * (install and connect's share), and leaves the same line on the view it returned to;
  * an owed share that fails leaves its failure instead. Either way the connection is
@@ -36,7 +37,7 @@ import {
   useLeaveWhereStillOn,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { ActLine } from './act-line';
 import type { FlowAnswer } from './connect-outcome';
@@ -46,8 +47,12 @@ import type { SubServicesSaved } from './connection-sub-services';
 import { ConnectionsScreen, type ListActEnds } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
+import type { ConnectLink } from './use-connect-page';
 import type { ConnectionAct, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
+
+const sameLink = (now: ConnectLink, named: ConnectLink): boolean =>
+  now.connector === named.connector && now.ask === named.ask;
 
 export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode {
   const reads = useConnectionsReads();
@@ -62,18 +67,18 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   const toList = useCallback(() => {
     navigate('connections', {});
   }, [navigate]);
-  const leaveConnectPage = useLeaveWhereStillOn(pageConnector, toListReplacing);
+  const link = useMemo<ConnectLink | null>(
+    () => (pageConnector === null ? null : { connector: pageConnector, ask: pageAsk }),
+    [pageConnector, pageAsk],
+  );
+  const leaveConnectPage = useLeaveWhereStillOn(link, toListReplacing, sameLink);
   const leaveDetail = useLeaveWhereStillOn(detailId, toList);
   const line = useLandedOn<string | null, ActLine>(detailId);
   const lineEnded = (): void => {
     line.land(null);
   };
-  const connected = (
-    answer: FlowAnswer,
-    connectorId: string | null,
-    ask: string | null = null,
-  ): void => {
-    line.land({ kind: 'connected', answer, asked: ask !== null, connectorId });
+  const connected = (answer: FlowAnswer, connectorId: string | null): void => {
+    line.land({ kind: 'connected', answer, connectorId });
   };
   const notConnected = (notice: OAuthNotice): void => {
     line.land({ kind: 'not-connected', notice });
@@ -139,25 +144,29 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     },
   };
 
-  // The view the sign-in returned to, read once as the redirect resume reads its result.
-  const [returnedTo] = useState(() => ({ connector: pageConnector, ask: pageAsk }));
+  // The link the sign-in returned to, read once as the redirect resume reads its result.
+  const [returnedTo] = useState<ConnectLink | null>(() => link);
   const resumed = useFinishFlow(
     (answer) => {
-      connected(answer, returnedTo.connector, returnedTo.ask);
-      leaveConnectPage(returnedTo.connector);
+      connected(answer, returnedTo?.connector ?? null);
+      leaveConnectPage(returnedTo);
     },
     (failure) => {
       failed('share')(failure);
-      leaveConnectPage(returnedTo.connector);
+      leaveConnectPage(returnedTo);
     },
   );
   const resume = useOAuthRedirectResume({
-    onSuccess: resumed.finish,
+    onSuccess: (made, pendingAct) => {
+      resumed.finish({ ...made, ask: returnedTo?.ask ?? null }, pendingAct);
+    },
     onFailure: notConnected,
   });
   // The connect page's dialog carries the notice of the sign-in that returned to it.
   const carried =
-    pageConnector === returnedTo.connector && line.on?.kind === 'not-connected'
+    returnedTo !== null &&
+    pageConnector === returnedTo.connector &&
+    line.on?.kind === 'not-connected'
       ? line.on.notice
       : null;
 
