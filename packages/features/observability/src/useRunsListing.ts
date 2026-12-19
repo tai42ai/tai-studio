@@ -14,7 +14,7 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 
-import { type ObservabilitySearch, type RunsFilter, runsFilter, runsQuery } from './filters';
+import { type ObservabilitySearch, runsFilter, runsQuery } from './filters';
 import { runsKey } from './keys';
 
 type RunsIndexPage = Awaited<ReturnType<ApiClient['listRuns']>>;
@@ -36,7 +36,6 @@ const FIRST_PAGE: RunPageParam = { window: null };
 export interface RunsListing {
   readonly query: UseInfiniteQueryResult<InfiniteData<RunPage>>;
   readonly items: Run[];
-  readonly filter: RunsFilter;
 }
 
 export function useRunsListing(search: ObservabilitySearch): RunsListing {
@@ -54,5 +53,5 @@ export function useRunsListing(search: ObservabilitySearch): RunsListing {
       last.next_cursor === null ? undefined : { window: last.window, cursor: last.next_cursor },
   });
   const items: Run[] = query.data?.pages.flatMap((page) => page.items) ?? [];
-  return { query, items, filter };
+  return { query, items };
 }

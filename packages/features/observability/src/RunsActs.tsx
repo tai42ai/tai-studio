@@ -6,18 +6,19 @@
 import { Button, ErrorState } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import type { RunsFilter } from './filters';
-import { useRunsExport } from './useRunsExport';
+import type { RunsExports } from './useRunsExports';
 
 export interface RunsActsProps {
-  readonly filter: RunsFilter;
+  readonly exports: RunsExports;
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
 }
 
-export function RunsActs({ filter, refreshing, onRefresh }: RunsActsProps): ReactNode {
-  const csv = useRunsExport(filter, 'csv');
-  const json = useRunsExport(filter, 'json');
+export function RunsActs({
+  exports: { csv, json },
+  refreshing,
+  onRefresh,
+}: RunsActsProps): ReactNode {
   const failures = new Set([csv.failureText, json.failureText].filter((text) => text !== null));
 
   return (

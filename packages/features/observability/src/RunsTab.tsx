@@ -6,11 +6,11 @@
 import { useAppNavigate } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import { mergeSearch, type ObservabilitySearch } from './filters';
-import { RunsTable } from './RunsTable';
+import { mergeSearch } from './filters';
+import { RunsTable, type RunsTableProps } from './RunsTable';
 import { TraceView } from './TraceView';
 
-export function RunsTab({ search }: { readonly search: ObservabilitySearch }): ReactNode {
+export function RunsTab({ search, exports }: RunsTableProps): ReactNode {
   const navigate = useAppNavigate();
 
   if (search.trace !== undefined) {
@@ -24,5 +24,5 @@ export function RunsTab({ search }: { readonly search: ObservabilitySearch }): R
     );
   }
 
-  return <RunsTable search={search} />;
+  return <RunsTable search={search} exports={exports} />;
 }

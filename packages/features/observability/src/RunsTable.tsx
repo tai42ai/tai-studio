@@ -26,6 +26,7 @@ import { mergeSearch, type ObservabilitySearch } from './filters';
 import { RUN_COLUMNS, RunRow } from './RunRow';
 import { RunsActs } from './RunsActs';
 import { RunsPagination } from './RunsPagination';
+import type { RunsExports } from './useRunsExports';
 import { type RunsListing, useRunsListing } from './useRunsListing';
 
 function LoadingRows(): ReactNode {
@@ -111,10 +112,15 @@ function RunsResult({
   return <LoadedRuns runs={runs} search={search} onOpen={onOpen} />;
 }
 
-export function RunsTable({ search }: { readonly search: ObservabilitySearch }): ReactNode {
+export interface RunsTableProps {
+  readonly search: ObservabilitySearch;
+  readonly exports: RunsExports;
+}
+
+export function RunsTable({ search, exports }: RunsTableProps): ReactNode {
   const navigate = useAppNavigate();
   const runs = useRunsListing(search);
-  const { query, filter } = runs;
+  const { query } = runs;
   // Until a read settles the query holds the error of the read before it, under the flag of
   // the one running: a failure is said once no read runs, so it is never said as another's.
   const refresh = {
@@ -131,7 +137,7 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
     <div className="tai-stack">
       <FilterBar search={search} />
       <RunsActs
-        filter={filter}
+        exports={exports}
         refreshing={query.isFetching}
         onRefresh={() => void query.refetch()}
       />

@@ -19,13 +19,15 @@ import {
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import { activeTab, mergeSearch, type TabId } from './filters';
+import { activeTab, mergeSearch, runsFilter, type TabId } from './filters';
 import { RunsTab } from './RunsTab';
 import { StatsTab } from './StatsTab';
+import { useRunsExports } from './useRunsExports';
 
 export function ObservabilityPage({ search }: PageProps<'observability'>): ReactNode {
   const navigate = useAppNavigate();
   const current = activeTab(search);
+  const runsExports = useRunsExports(runsFilter(search));
 
   return (
     <div data-testid="observability-page" className="tai-stack tai-stack-6">
@@ -39,7 +41,11 @@ export function ObservabilityPage({ search }: PageProps<'observability'>): React
           }}
           items={[
             { value: 'dashboard', label: 'Dashboard', content: <StatsTab search={search} /> },
-            { value: 'runs', label: 'Runs', content: <RunsTab search={search} /> },
+            {
+              value: 'runs',
+              label: 'Runs',
+              content: <RunsTab search={search} exports={runsExports} />,
+            },
           ]}
         />
       </FailedRefreshBoundary>

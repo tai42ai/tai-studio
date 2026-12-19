@@ -243,4 +243,61 @@ describe('RunsExport', () => {
     expect(await screen.findByText('refused under Parked')).toBeInTheDocument();
     expect(screen.queryByText('refused under every outcome')).toBeNull();
   });
+
+  const heldExport = async () => {
+    const user = userEvent.setup();
+    const download = deferred<Blob>();
+    const exportRuns = vi.fn(() => download.promise);
+    const unsettled = () => new Promise<never>(() => undefined);
+    const client = runsClient({
+      listRuns: onePage([ownRun('r1', 't1')]),
+      exportRuns,
+      getRunTrace: vi.fn(unsettled),
+      getObservabilityMetrics: vi.fn(unsettled),
+    });
+    renderWithLiveUrl<'observability'>((search) => <ObservabilityPage search={search} />, {
+      client,
+      initialSearch: { tab: 'runs' },
+    });
+    await screen.findByTestId('run-row-r1');
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    const refuse = () =>
+      act(async () => {
+        download.reject(new ApiError('narrow the filters', 413));
+        await Promise.resolve();
+      });
+    return { user, exportRuns, refuse };
+  };
+
+  it.each([
+    ['a trace', ['link', 'View'], ['button', 'Back to runs']],
+    ['the Dashboard tab', ['tab', 'Dashboard'], ['tab', 'Runs']],
+  ] as const)(
+    'runs on through %s opened and left, and keeps its refusal',
+    async (_, [leaveBy, leave], [returnBy, comeBack]) => {
+      const { user, exportRuns, refuse } = await heldExport();
+      const leaveAndReturn = async () => {
+        await user.click(screen.getByRole(leaveBy, { name: leave }));
+        expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+        await user.click(screen.getByRole(returnBy, { name: comeBack }));
+      };
+
+      await leaveAndReturn();
+      await user.click(await screen.findByRole('button', { name: 'Exporting…' }));
+      expect(exportRuns).toHaveBeenCalledTimes(1);
+
+      await refuse();
+      await leaveAndReturn();
+      expect(await screen.findByText('narrow the filters')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
+    },
+  );
+
+  it('shows a refusal that arrived while a trace was open', async () => {
+    const { user, refuse } = await heldExport();
+    await user.click(screen.getByRole('link', { name: 'View' }));
+    await refuse();
+    await user.click(screen.getByRole('button', { name: 'Back to runs' }));
+    expect(await screen.findByText('narrow the filters')).toBeInTheDocument();
+  });
 });

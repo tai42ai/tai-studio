@@ -1,7 +1,9 @@
 /**
- * One format's export of the runs table: it downloads the filters' rows, and a failed export's
- * text belongs to the filters it was made under, so it goes when they change and one that
- * arrives after the change is not shown.
+ * The exports of the runs table, one per format: each downloads the filters' rows, and a failed
+ * export's text belongs to the filters it was made under, so it goes when they change and one
+ * that arrives after the change is not shown. An export is known as long as the component that
+ * calls the hook stands, so the page calls it: the acts leave with the tab and while a trace is
+ * open.
  */
 import { downloadBlob, errorMessage, useApi } from '@tai42/studio-sdk';
 import { hashKey } from '@tanstack/react-query';
@@ -11,7 +13,7 @@ import { type RunsFilter, runsQuery } from './filters';
 import { runsKey } from './keys';
 
 /** A format the runs index exports. */
-export type RunsExportFormat = 'csv' | 'json';
+type RunsExportFormat = 'csv' | 'json';
 
 interface ExportFailure {
   /** The filters in view, as their listing's key. */
@@ -19,7 +21,7 @@ interface ExportFailure {
   readonly text: string | null;
 }
 
-export interface RunsExport {
+interface RunsExport {
   /** The download runs, whatever filters are in view by now. */
   readonly exporting: boolean;
   /** The text of the failed export of the filters in view, or `null`. */
@@ -27,7 +29,10 @@ export interface RunsExport {
   readonly start: () => void;
 }
 
-export function useRunsExport(filter: RunsFilter, format: RunsExportFormat): RunsExport {
+/** Each format's export. */
+export type RunsExports = Readonly<Record<RunsExportFormat, RunsExport>>;
+
+function useRunsExport(filter: RunsFilter, format: RunsExportFormat): RunsExport {
   const api = useApi();
   const under = hashKey(runsKey(filter));
   const [exporting, setExporting] = useState(false);
@@ -53,4 +58,8 @@ export function useRunsExport(filter: RunsFilter, format: RunsExportFormat): Run
       });
   };
   return { exporting, failureText: failure.under === under ? failure.text : null, start };
+}
+
+export function useRunsExports(filter: RunsFilter): RunsExports {
+  return { csv: useRunsExport(filter, 'csv'), json: useRunsExport(filter, 'json') };
 }
