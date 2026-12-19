@@ -108,9 +108,9 @@ function retryAfterSeconds(header: string | null): number | undefined {
 
 /**
  * Read the JSON body of a request response, applying the transport's error
- * policy: a non-2xx status throws (a 409 as `ApiConflictError` carrying the
- * parsed body, every other as `ApiError` with the server message/code and the
- * named `Retry-After` delay), a non-2xx whose recycle roll does not match its schema
+ * policy: a non-2xx status throws with the server message/code and the parsed body
+ * (a 409 as `ApiConflictError`, every other as `ApiError` with the named
+ * `Retry-After` delay), a non-2xx whose recycle roll does not match its schema
  * throws `ApiSchemaError`, and a body that is not JSON throws `ApiSchemaError` on a
  * 2xx or `ApiError` otherwise. Returns the parsed payload only for a 2xx.
  */
@@ -138,7 +138,7 @@ async function readJsonPayload(
     const text = message ?? (response.statusText || 'request failed');
     // The parsed body rides the error so a caller can key a follow-up on its structured
     // fields (e.g. a reconcile refusal's `orphans`), never on the message prose.
-    if (response.status === 409) throw new ApiConflictError(text, payload);
+    if (response.status === 409) throw new ApiConflictError(text, payload, code);
     throw new ApiError(text, response.status, code, retryAfter, payload);
   }
 

@@ -49,6 +49,40 @@ describe('BindingJqField', () => {
     expect(screen.getByLabelText('door Subject')).toBeInTheDocument();
   });
 
+  it('describes the fallback control with a description that holds markup', () => {
+    render(
+      <BindingJqField
+        label="Subject"
+        value=""
+        onChange={vi.fn()}
+        description={
+          <>
+            <code>.</code> is the note.
+          </>
+        }
+      />,
+    );
+    expect(screen.getByLabelText('Subject')).toHaveAccessibleDescription('. is the note.');
+  });
+
+  it('hands the injected expression door the shape of its input', () => {
+    const shape = {
+      id: 'note',
+      label: 'note document',
+      blurb: 'The note.',
+      keys: [],
+      returns: 'the note',
+      variables: [{ name: 'subject', blurb: 'Its subject.', keys: [] }],
+    };
+    const Door = vi.fn((_props: ExpressionFieldProps) => null);
+    render(
+      <ExpressionFieldContext.Provider value={Door}>
+        <BindingJqField label="Subject" value=".id" onChange={vi.fn()} shape={shape} />
+      </ExpressionFieldContext.Provider>,
+    );
+    expect(Door.mock.calls[0]?.[0].shape).toBe(shape);
+  });
+
   it('offers only input-purpose suggestions as inserts — an update jq is never offered', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

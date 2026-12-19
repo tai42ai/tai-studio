@@ -1,10 +1,15 @@
 /**
- * The record-page subject-param codec. A record's four-part identity rides two URL
- * params (`subject=<kind>:<key>`, `target=<target_kind>:<target_name>`); each splits
- * on its FIRST `:` only (a key or a name may itself contain colons) and the tail is
- * URL-decoded, so the identity survives a deep link and a reload.
+ * A record subject's printed label and its record-page param codec. A record's four-part
+ * identity rides two URL params (`subject=<kind>:<key>`, `target=<target_kind>:<target_name>`);
+ * each splits on its FIRST `:` only (a key or a name may itself contain colons) and the tail
+ * is URL-decoded, so the identity survives a deep link and a reload.
  */
 import type { StateSubjectRef } from '@tai42/api-client';
+
+/** The subject's label, `<kind> <key> · <target_kind> <target_name>`, as the record page heads it. */
+export function subjectLabel(subject: StateSubjectRef): string {
+  return `${subject.kind} ${subject.key} · ${subject.target_kind} ${subject.target_name}`;
+}
 
 /** Split a `<head>:<tail>` param on the FIRST colon; the tail is URL-decoded. */
 export function parseColonPair(raw: string): { head: string; tail: string } | null {

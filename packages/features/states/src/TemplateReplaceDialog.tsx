@@ -1,20 +1,27 @@
 /**
  * The name-clash Replace confirm shared by the states and state-template upload doors. It says
  * what happens to the template's jq file: an uploaded one replaces it; with none uploaded the
- * stored one is kept unless the operator ticks `Remove its jq file`. Owns the in-dialog
+ * stored one is kept unless the operator ticks `Remove its jq file`. A document that narrows an
+ * attached state's schema over stored records takes a migration program. Owns the in-dialog
  * busy/error state so a failed replace renders in place rather than closing.
  */
+import type { StateMigrationBody } from '@tai42/api-client';
 import { ConfirmDialog } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
+import { MigrationProgramSection } from './MigrationProgramSection';
 import type { PendingTemplateReplace } from './state-template-upload';
+import { useMigrationProgram } from './useMigrationProgram';
 
 export interface TemplateReplaceDialogProps {
   readonly pending: PendingTemplateReplace;
   readonly onClose: () => void;
   /** Run the replace. `jq` follows `StateTemplateUpload.jq`: the uploaded file's text, `null`
    * to remove the stored file, omitted to keep it. */
-  readonly onReplace: (jq: string | null | undefined) => Promise<void>;
+  readonly onReplace: (
+    jq: string | null | undefined,
+    migration: StateMigrationBody | undefined,
+  ) => Promise<void>;
 }
 
 const MONO = { fontFamily: 'var(--tai-font-mono)' } as const;
@@ -30,7 +37,7 @@ function JqFileNote({
 }): ReactNode {
   if (pending.jq !== undefined) {
     return (
-      <p>
+      <p style={{ margin: 0 }}>
         The uploaded <span style={MONO}>{pending.jq.fileName}</span>{' '}
         {pending.storedJq ? 'replaces its jq file.' : 'becomes its jq file.'}
       </p>
@@ -39,7 +46,7 @@ function JqFileNote({
   if (!pending.storedJq) return null;
   return (
     <>
-      <p>
+      <p style={{ margin: 0 }}>
         {removeJq
           ? 'Its jq file is removed; the replace is refused while a program still calls its defs.'
           : 'Its jq file is kept.'}
@@ -63,6 +70,7 @@ export function TemplateReplaceDialog({
   onClose,
   onReplace,
 }: TemplateReplaceDialogProps): ReactNode {
+  const migration = useMigrationProgram();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [removeJq, setRemoveJq] = useState(false);
@@ -75,25 +83,36 @@ export function TemplateReplaceDialog({
       cancelLabel="Keep existing"
       confirmVariant="danger"
       isPending={busy}
-      failure={{ error, scope: 'replace template' }}
+      failure={{ error: migration.refused === null ? error : null, scope: 'replace template' }}
       onConfirm={() => {
         setBusy(true);
         setError(null);
-        onReplace(jq).catch((err: unknown) => {
-          setError(err);
-          setBusy(false);
-        });
+        migration
+          .run((body) => onReplace(jq, body))
+          .catch((err: unknown) => {
+            setError(err);
+            setBusy(false);
+          });
       }}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <div style={{ overflowWrap: 'anywhere' }}>
-        <p>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 'var(--tai-space-3)',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        <p style={{ margin: 0 }}>
           A template named <strong>{pending.name}</strong> exists. Replacing it rewrites the
-          document; attached states keep their values and are re-validated.
+          document and re-validates the attached states; their records keep their values unless a
+          migration program rewrites them.
         </p>
         <JqFileNote pending={pending} removeJq={removeJq} onRemoveJqChange={setRemoveJq} />
+        <MigrationProgramSection migration={migration} input="template-subtree" />
       </div>
     </ConfirmDialog>
   );

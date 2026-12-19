@@ -58,10 +58,50 @@ describe('client refusal readers', () => {
     const client = createApiClient({ getToken: () => null });
     expect(client.holdersFromError(new Error('boom'))).toBeNull();
     expect(client.storedPresetFaultFromError(new Error('boom'))).toBeNull();
+    expect(client.stateMigrationRefusalFromError(new Error('boom'))).toBeNull();
     expect(client.isMcpStartingError(new Error('boom'))).toBe(false);
     expect(client.isMcpNotLoadedError(new Error('boom'))).toBe(false);
     expect(client.isReloadingError(new Error('boom'))).toBe(false);
     expect(client.isWorkerLeavingError(new Error('boom'))).toBe(false);
+  });
+
+  const declaration = {
+    name: 'notes',
+    schema: { type: 'object' },
+    subject_kinds: ['thread'],
+    default_subject_kind: 'thread',
+  };
+
+  it('reads the narrowing 409 this client raised as the refusal a migration resolves', async () => {
+    const client = clientAnswering(409, {
+      error: 'the schema narrows the stored one',
+      code: 'state-schema-narrows',
+      state: 'notes',
+      reasons: ['body is removed'],
+    });
+    const error = await rejectionOf(client.putState('notes', declaration));
+    expect(client.stateMigrationRefusalFromError(error)).toEqual({
+      kind: 'narrows',
+      state: 'notes',
+    });
+  });
+
+  it('reads the record a failed migration this client raised names', async () => {
+    const subject = { target_kind: 'agent', target_name: 'assistant', kind: 'thread', key: 't-1' };
+    const client = clientAnswering(409, {
+      error: 'the migration failed',
+      code: 'state-migration-failed',
+      state: 'notes',
+      subject,
+      reason: 'title is required',
+    });
+    const error = await rejectionOf(client.putState('notes', declaration, { program: '.' }));
+    expect(client.stateMigrationRefusalFromError(error)).toEqual({
+      kind: 'failed',
+      state: 'notes',
+      subject,
+      reason: 'title is required',
+    });
   });
 
   it("reads the reload gate's 503 this client raised as the gate's refusal", async () => {

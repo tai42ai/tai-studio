@@ -1,7 +1,8 @@
 /**
- * The declaration editor: the create dialog PUTs a new state, and every save is a plain
- * declaration PUT. A schema change over existing records that the server refuses (a 409
- * for removing or altering a declared field) surfaces the refusal message inline.
+ * The declaration editor: the create dialog PUTs a new state, and every save is a
+ * declaration PUT. A schema that narrows the stored one is refused, which opens the
+ * migration program; the program travels with the next save, whose answer says how many
+ * records it rewrote or which record it failed on. Any other refusal shows by Save.
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
@@ -9,7 +10,16 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeclarationTab, DeclareStateDialog } from './DeclarationTab';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { stateDetailKey } from './keys';
+import {
+  badProgram,
+  migrationFailed,
+  narrows,
+  NARROWS_MESSAGE,
+  PROGRAM_MESSAGE,
+} from './migration-refusals-fixtures';
+import { seedSchemaViews } from './schema-views-fixtures';
+import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
 
 function detail(over: Record<string, unknown> = {}): StateDetail {
   return {
@@ -25,6 +35,11 @@ function detail(over: Record<string, unknown> = {}): StateDetail {
     updated_at: null,
     ...over,
   };
+}
+
+/** The declaration PUT's answer. */
+function saved(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return { ...detail(), held: [], version: 1, migrated: null, ...over };
 }
 
 /** Storage-presence + template-list stubs the schema field's picker reads. Absent by default
@@ -44,7 +59,7 @@ function withStorage(
 describe('DeclareStateDialog', () => {
   it('PUTs a new state and reports the created name', async () => {
     const user = userEvent.setup({ delay: null });
-    const putState = vi.fn().mockResolvedValue(detail());
+    const putState = vi.fn().mockResolvedValue(saved());
     const onCreated = vi.fn();
     renderWithProviders(<DeclareStateDialog onClose={vi.fn()} onCreated={onCreated} />, {
       client: withStorage({ putState }),
@@ -69,9 +84,10 @@ describe('DeclarationTab', () => {
 
   it('a change on an empty state saves through the declaration PUT', async () => {
     const user = userEvent.setup({ delay: null });
-    const putState = vi.fn().mockResolvedValue(detail());
+    const putState = vi.fn().mockResolvedValue(saved());
     renderWithProviders(<DeclarationTab state={detail()} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
+      projection: fullProjection(),
     });
     await user.type(await screen.findByLabelText('Retention (days)'), '30');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -89,6 +105,7 @@ describe('DeclarationTab', () => {
       );
     renderWithProviders(<DeclarationTab state={detail()} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 3 }), putState }),
+      projection: fullProjection(),
     });
 
     fireEvent.change(await screen.findByLabelText('Base schema JSON'), {
@@ -109,9 +126,10 @@ describe('DeclarationTab', () => {
 
   it('a subject change over existing records saves through the declaration PUT', async () => {
     const user = userEvent.setup({ delay: null });
-    const putState = vi.fn().mockResolvedValue(detail());
+    const putState = vi.fn().mockResolvedValue(saved());
     renderWithProviders(<DeclarationTab state={detail()} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 3 }), putState }),
+      projection: fullProjection(),
     });
     await user.type(await screen.findByLabelText('Subject kinds'), 'thread{Enter}');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -140,13 +158,14 @@ describe('DeclarationTab', () => {
 
   it('round-trips a stored-reference base schema through the declaration PUT', async () => {
     const user = userEvent.setup({ delay: null });
-    const putState = vi.fn().mockResolvedValue(detail());
+    const putState = vi.fn().mockResolvedValue(saved());
     const state = detail({
       schema: { id: 'profile-schema' },
       effective_schema: { type: 'object', properties: { nickname: { type: 'string' } } },
     });
     renderWithProviders(<DeclarationTab state={state} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
+      projection: fullProjection(),
     });
     // A dirty change elsewhere enables Save; the untouched stored-reference schema is written
     // back to the wire body verbatim (the union arm, not a resolved dict).
@@ -173,5 +192,145 @@ describe('DeclarationTab', () => {
     expect(await screen.findByText('profile-schema')).toBeInTheDocument();
     expect(screen.getByText('Resolved from the stored template.')).toBeInTheDocument();
     expect(screen.getByText('Resolved schema')).toBeInTheDocument();
+  });
+});
+
+describe('DeclarationTab migration program', () => {
+  const NARROWED_SCHEMA = '{"type":"object","properties":{}}';
+
+  function renderTab(putState: StubApiClient['putState']) {
+    return renderWithProviders(<DeclarationTab state={detail()} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 2 }), putState }),
+      projection: fullProjection(),
+    });
+  }
+
+  async function narrow(): Promise<void> {
+    fireEvent.change(await screen.findByLabelText('Base schema JSON'), {
+      target: { value: NARROWED_SCHEMA },
+    });
+  }
+
+  async function save(): Promise<void> {
+    await userEvent.setup({ delay: null }).click(screen.getByRole('button', { name: 'Save' }));
+  }
+
+  function typeProgram(program: string): void {
+    fireEvent.change(screen.getByLabelText('Migration program'), { target: { value: program } });
+  }
+
+  it('is collapsed and labelled none until opened', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderTab(vi.fn());
+    const label = await screen.findByText('Migration program · none');
+    expect(screen.getByTestId('migration-program')).not.toHaveAttribute('open');
+    await user.click(label);
+    expect(screen.getByTestId('migration-program')).toHaveAttribute('open');
+    expect(screen.getByLabelText('Migration program')).toHaveAccessibleDescription(
+      "A jq program that rewrites every stored record to fit the new schema. It reads the document as . and the record's subject as $subject. Nothing changes unless every record fits.",
+    );
+    typeProgram('.');
+    expect(screen.queryByText('Migration program · none')).not.toBeInTheDocument();
+  });
+
+  it('opens on the narrowing refusal, which shows above it', async () => {
+    const putState = vi.fn().mockRejectedValue(narrows());
+    renderTab(putState);
+    await narrow();
+    await save();
+    const refusal = await screen.findByText(NARROWS_MESSAGE);
+    const section = screen.getByTestId('migration-program');
+    expect(section).toHaveAttribute('open');
+    expect(refusal.compareDocumentPosition(section)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText('Migration program · none')).toHaveFocus();
+    // No program was typed: the save named no migration.
+    expect(putState.mock.calls[0]?.[2]).toBeUndefined();
+  });
+
+  it('stays collapsed on another 409', async () => {
+    renderTab(vi.fn().mockRejectedValue(new ApiError('saves are held', 409)));
+    await narrow();
+    await save();
+    expect(await screen.findByText('saves are held')).toBeInTheDocument();
+    expect(screen.getByTestId('migration-program')).not.toHaveAttribute('open');
+  });
+
+  it('sends the program, says what it rewrote, clears it and refreshes every view of the state', async () => {
+    const putState = vi
+      .fn()
+      .mockRejectedValueOnce(narrows())
+      .mockResolvedValueOnce(saved({ version: 2, migrated: 2 }));
+    const { queryClient } = renderTab(putState);
+    await narrow();
+    const notRefreshed = seedSchemaViews(queryClient, 'profile');
+    await save();
+    await screen.findByText(NARROWS_MESSAGE);
+    typeProgram('del(.note)');
+    await save();
+
+    expect(await screen.findByText('Saved. 2 records rewritten to version 2.')).toBeInTheDocument();
+    expect(putState.mock.calls[1]?.[2]).toEqual({ program: 'del(.note)' });
+    expect(screen.getByLabelText('Migration program')).toHaveValue('');
+    expect(screen.queryByText(NARROWS_MESSAGE)).not.toBeInTheDocument();
+    expect(notRefreshed()).toEqual([]);
+  });
+
+  it('says one record in the singular', async () => {
+    renderTab(vi.fn().mockResolvedValue(saved({ version: 4, migrated: 1 })));
+    await narrow();
+    await save();
+    expect(await screen.findByText('Saved. 1 record rewritten to version 4.')).toBeInTheDocument();
+  });
+
+  it.each([null, 0])('shows no saved line when the save rewrote %s records', async (migrated) => {
+    const putState = vi.fn().mockResolvedValue(saved({ migrated }));
+    const { queryClient } = renderTab(putState);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await narrow();
+    await save();
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: stateDetailKey('profile') });
+    });
+    expect(screen.queryByText(/^Saved\./)).not.toBeInTheDocument();
+  });
+
+  it('names the record a program failed on and keeps the program', async () => {
+    renderTab(vi.fn().mockRejectedValueOnce(narrows()).mockRejectedValueOnce(migrationFailed()));
+    await narrow();
+    await save();
+    await screen.findByText(NARROWS_MESSAGE);
+    typeProgram('.');
+    await save();
+    expect(
+      await screen.findByText(
+        'Migration failed on subject thread t-1 · agent assistant: title is required. Nothing was changed.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Migration program')).toHaveValue('.');
+    expect(screen.getByTestId('migration-program')).toHaveAttribute('open');
+  });
+
+  it('shows a program that does not compile on the field, and keeps it', async () => {
+    renderTab(vi.fn().mockRejectedValue(badProgram()));
+    await narrow();
+    fireEvent.click(screen.getByText('Migration program · none'));
+    typeProgram('.title =');
+    await save();
+    const message = await screen.findByText(PROGRAM_MESSAGE);
+    expect(screen.getByTestId('migration-program')).toContainElement(message);
+    expect(screen.getAllByText(PROGRAM_MESSAGE)).toHaveLength(1);
+    expect(screen.getByLabelText('Migration program')).toHaveValue('.title =');
+  });
+
+  it('offers neither Save nor a program to a caller without the write', async () => {
+    renderWithProviders(<DeclarationTab state={detail()} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 2 }) }),
+      projection: fullProjection({ admin: false }),
+    });
+    expect(
+      await screen.findByText('Saving a declaration is outside your access.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('migration-program')).not.toBeInTheDocument();
   });
 });

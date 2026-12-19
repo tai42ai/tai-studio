@@ -210,7 +210,7 @@ export interface ApiConfig {
 
 // @public
 export class ApiConflictError extends ApiError {
-    constructor(message: string, body?: unknown);
+    constructor(message: string, body?: unknown, code?: string);
 }
 
 // @public (undocumented)
@@ -841,6 +841,10 @@ export const apiRoutes: {
     readonly get_api_states_name_consumers: {
         readonly method: "GET";
         readonly path: "/api/states/{name}/consumers";
+    };
+    readonly get_api_states_name_migrations: {
+        readonly method: "GET";
+        readonly path: "/api/states/{name}/migrations";
     };
     readonly get_api_states_name_records_check: {
         readonly method: "GET";
@@ -8756,10 +8760,11 @@ export function createApiClient(config: ApiConfig): {
             kwargs?: Record<string, unknown> | undefined;
         } | undefined;
     }>;
-    readonly putState: (name: string, body: StateDeclarationBody) => Promise<{
+    readonly putState: (name: string, declaration: StateDeclarationBody, migration?: StateMigrationBody) => Promise<{
         default_subject_kind: string;
         description: string;
         effective_schema: Record<string, unknown> | null;
+        migrated: number | null;
         name: string;
         regimes: {
             path: string[];
@@ -8768,6 +8773,7 @@ export function createApiClient(config: ApiConfig): {
         retention_days: number | null;
         subject_kinds: string[];
         updated_at: string | null;
+        version: number;
         held?: {
             held_by: string;
             save_id: string;
@@ -8784,6 +8790,17 @@ export function createApiClient(config: ApiConfig): {
             kwargs?: Record<string, unknown> | undefined;
         } | undefined;
     }>;
+    readonly listStateMigrations: (name: string, signal?: AbortSignal) => Promise<{
+        actor: string | null;
+        applied_at: string;
+        door: "api" | "tool" | "conversation" | "hook" | "schedule" | "operator";
+        from_version: number;
+        path: string[] | null;
+        program: string;
+        records: number;
+        template: string | null;
+        to_version: number;
+    }[]>;
     readonly deleteState: (name: string) => Promise<{
         deleted: boolean;
         name: string;
@@ -8817,10 +8834,12 @@ export function createApiClient(config: ApiConfig): {
         path: string[];
         template: string;
     }>;
-    readonly attachStateTemplate: (name: string, template: string, body: StateAttachmentBody) => Promise<{
+    readonly attachStateTemplate: (name: string, template: string, body: StateAttachBody) => Promise<{
         attached: boolean;
+        migrated: number | null;
         state: string;
         template: string;
+        version: number;
         held?: {
             held_by: string;
             save_id: string;
@@ -8847,10 +8866,12 @@ export function createApiClient(config: ApiConfig): {
             tag: string;
         }[];
     }>;
-    readonly detachStateTemplate: (name: string, template: string) => Promise<{
+    readonly detachStateTemplate: (name: string, template: string, migration?: StateMigrationBody) => Promise<{
         detached: boolean;
+        migrated: number | null;
         state: string;
         template: string;
+        version: number;
     }>;
     readonly listStateSubjects: (name: string, params: {
         kind?: string;
@@ -9206,11 +9227,9 @@ export function createApiClient(config: ApiConfig): {
         } | null;
         description: string;
         kind: "state-template";
+        migrated: number | null;
         name: string;
-        parameters: Record<string, {
-            schema: Record<string, unknown>;
-            default?: unknown;
-        }>;
+        parameters: Record<string, Record<string, unknown>>;
         reads: "free" | "programs";
         reconcile: {
             close: {
@@ -9233,18 +9252,8 @@ export function createApiClient(config: ApiConfig): {
             path: string[];
             regime: "single" | "composing" | "free";
         }[];
-        template_jq: Record<string, {
-            description: string;
-            jq: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            params: string[];
-            purpose: "input" | "update";
-            reads: string[][];
-            writes: string[][];
-        }> | null;
+        template_jq: Record<string, Record<string, unknown>> | null;
+        version: number;
         schema?: Record<string, unknown> | {
             content?: string | undefined;
             id?: string | undefined;
@@ -9937,6 +9946,7 @@ export function createApiClient(config: ApiConfig): {
     readonly request: <S extends Parameters<apiRequest>[2]>(path: string, schema: S, options?: Parameters<apiRequest>[3]) => Promise<output<S>>;
     readonly holdersFromError: (error: unknown) => ReferenceHolder[] | null;
     readonly storedPresetFaultFromError: (error: unknown) => string | null;
+    readonly stateMigrationRefusalFromError: (error: unknown) => StateMigrationRefusal | null;
     readonly isMcpStartingError: (error: unknown) => boolean;
     readonly isMcpNotLoadedError: (error: unknown) => boolean;
     readonly isReloadingError: (error: unknown) => boolean;
@@ -15685,6 +15695,10 @@ declare namespace schemas {
         StateDetail,
         stateDeclarationSaved,
         StateDeclarationSaved,
+        stateMigrationList,
+        StateMigration,
+        stateSchemaNarrowing,
+        stateMigrationFailure,
         stateStats,
         StateStats,
         stateTemplateListItem,
@@ -15692,6 +15706,8 @@ declare namespace schemas {
         stateTemplateList,
         stateTemplateInstall,
         StateTemplateInstall,
+        stateTemplateSaved,
+        StateTemplateSaved,
         stateRecord,
         StateRecord,
         applyResult,
@@ -22956,6 +22972,12 @@ const stateAttach: z.ZodObject<{
     }, z.core.$strict>>>;
 }, z.core.$strict>;
 
+// @public
+export interface StateAttachBody extends StateAttachmentBody {
+    // (undocumented)
+    readonly migration?: StateMigrationBody;
+}
+
 // @public (undocumented)
 export type StateAttached = z.infer<typeof stateAttached>;
 
@@ -22975,8 +22997,10 @@ const stateAttached: z.ZodObject<{
             target_name: z.ZodString;
         }, z.core.$strict>>>;
     }, z.core.$strict>>>;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     state: z.ZodString;
     template: z.ZodString;
+    version: z.ZodNumber;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -23158,6 +23182,7 @@ const stateDeclarationSaved: z.ZodObject<{
             target_name: z.ZodString;
         }, z.core.$strict>>>;
     }, z.core.$strict>>>;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     name: z.ZodString;
     regimes: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
         path: z.ZodArray<z.ZodString>;
@@ -23175,6 +23200,7 @@ const stateDeclarationSaved: z.ZodObject<{
     }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>;
     subject_kinds: z.ZodArray<z.ZodString>;
     updated_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    version: z.ZodNumber;
 }, z.core.$strict>;
 
 // @public
@@ -23189,8 +23215,10 @@ export type StateDetached = z.infer<typeof stateDetached>;
 // @public
 const stateDetached: z.ZodObject<{
     detached: z.ZodBoolean;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     state: z.ZodString;
     template: z.ZodString;
+    version: z.ZodNumber;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -23318,6 +23346,63 @@ const stateListItem: z.ZodObject<{
     updated_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
 }, z.core.$strict>;
 
+// @public (undocumented)
+export type StateMigration = z.infer<typeof stateMigrationList>[number];
+
+// @public
+export interface StateMigrationBody {
+    // (undocumented)
+    readonly program: string;
+}
+
+// @public
+const stateMigrationFailure: z.ZodObject<{
+    state: z.ZodString;
+    subject: z.ZodObject<{
+        key: z.ZodString;
+        kind: z.ZodString;
+        target_kind: z.ZodEnum<{
+            agent: "agent";
+            tool: "tool";
+        }>;
+        target_name: z.ZodString;
+    }, z.core.$strict>;
+    reason: z.ZodString;
+}, z.core.$strip>;
+
+// @public
+const stateMigrationList: z.ZodArray<z.ZodObject<{
+    actor: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    applied_at: z.ZodString;
+    door: z.ZodEnum<{
+        api: "api";
+        tool: "tool";
+        conversation: "conversation";
+        hook: "hook";
+        schedule: "schedule";
+        operator: "operator";
+    }>;
+    from_version: z.ZodNumber;
+    path: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+    program: z.ZodString;
+    records: z.ZodNumber;
+    template: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    to_version: z.ZodNumber;
+}, z.core.$strict>>;
+
+// @public
+export type StateMigrationRefusal = {
+    readonly kind: 'narrows';
+    readonly state: string;
+} | {
+    readonly kind: 'failed';
+    readonly state: string;
+    readonly subject: StateSubject;
+    readonly reason: string;
+} | {
+    readonly kind: 'program';
+};
+
 // @public
 export interface StatePageQuery {
     // (undocumented)
@@ -23405,6 +23490,11 @@ const stateRetentionPruned: z.ZodObject<{
         }, z.core.$strict>>>;
     }, z.core.$strict>>>;
     pruned: z.ZodRecord<z.ZodString, z.ZodNumber>;
+}, z.core.$strip>;
+
+// @public
+const stateSchemaNarrowing: z.ZodObject<{
+    state: z.ZodString;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -23638,6 +23728,8 @@ export interface StateTemplateInstallBody {
     readonly document: StateTemplateBody;
     // (undocumented)
     readonly jq?: string | null;
+    // (undocumented)
+    readonly migration?: StateMigrationBody;
 }
 
 // @public (undocumented)
@@ -23796,6 +23888,65 @@ export type StateTemplateParameter = z.infer<typeof stateTemplateParameter>;
 const stateTemplateParameter: z.ZodObject<{
     default: z.ZodOptional<z.ZodUnknown>;
     schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type StateTemplateSaved = z.infer<typeof stateTemplateSaved>;
+
+// @public
+const stateTemplateSaved: z.ZodObject<{
+    declarations: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>>>;
+        schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }, z.core.$strict>>>;
+    description: z.ZodDefault<z.ZodString>;
+    kind: z.ZodDefault<z.ZodLiteral<"state-template">>;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    name: z.ZodString;
+    parameters: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+    reads: z.ZodDefault<z.ZodEnum<{
+        free: "free";
+        programs: "programs";
+    }>>;
+    reconcile: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        close: z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>;
+        orphans: z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>;
+        resolutions: z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>;
+    }, z.core.$strict>>>;
+    regimes: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        path: z.ZodArray<z.ZodString>;
+        regime: z.ZodEnum<{
+            single: "single";
+            composing: "composing";
+            free: "free";
+        }>;
+    }, z.core.$strict>>>;
+    schema: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+        content: z.ZodOptional<z.ZodString>;
+        id: z.ZodOptional<z.ZodString>;
+        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>;
+    template_jq: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
+    trace: z.ZodOptional<z.ZodObject<{
+        enabled: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>>;
+    version: z.ZodNumber;
 }, z.core.$strict>;
 
 // @public (undocumented)

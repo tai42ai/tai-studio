@@ -1,11 +1,11 @@
 /**
  * The per-state detail pane: the header (name, description, subject-kind badges, and a
- * Delete-state danger action) over the four tabs — Declaration, Templates, Records,
- * Consumers — driven by `?tab=`. The composite read (`GET /api/states/{name}`) feeds
+ * Delete-state danger action, drawn only for a caller who may delete one) over the five tabs — Declaration, Templates, Records,
+ * Consumers, History — driven by `?tab=`. The composite read (`GET /api/states/{name}`) feeds
  * every tab, so a feature that is OFF surfaces once here as the muted `FeatureDisabled`
  * note; a name that does not resolve shows a not-found empty state.
  */
-import { ApiError, servedConstants } from '@tai42/api-client';
+import { ApiError, apiRoutes, servedConstants } from '@tai42/api-client';
 import {
   AppLink,
   ArrowLeftIcon,
@@ -24,12 +24,14 @@ import {
   Tabs,
   useApi,
   useAppNavigate,
+  useCanWrite,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { ConsumersTab } from './ConsumersTab';
 import { DeclarationTab } from './DeclarationTab';
+import { HistoryTab } from './HistoryTab';
 import { stateDetailKey, statesListKey } from './keys';
 import { RecordsTab } from './RecordsTab';
 import { TemplatesTab } from './TemplatesTab';
@@ -55,6 +57,7 @@ export function StateDetail({
     queryFn: ({ signal }) => api.getState(name, signal),
   });
 
+  const canDelete = useCanWrite(apiRoutes.delete_api_states_name.path, 'DELETE');
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteState(name),
     onSuccess: () => {
@@ -124,14 +127,16 @@ export function StateDetail({
           }}
         >
           <h2 style={{ margin: 0, fontSize: 'var(--tai-text-lg)' }}>{state.name}</h2>
-          <DeleteStateButton
-            name={state.name}
-            pending={deleteMutation.isPending}
-            error={deleteMutation.error}
-            onConfirm={() => {
-              deleteMutation.mutate();
-            }}
-          />
+          {canDelete ? (
+            <DeleteStateButton
+              name={state.name}
+              pending={deleteMutation.isPending}
+              error={deleteMutation.error}
+              onConfirm={() => {
+                deleteMutation.mutate();
+              }}
+            />
+          ) : null}
         </div>
         {state.description !== '' ? (
           <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>{state.description}</p>
@@ -159,6 +164,7 @@ export function StateDetail({
           { value: 'templates', label: 'Templates', content: <TemplatesTab state={state} /> },
           { value: 'records', label: 'Records', content: <RecordsTab state={state} /> },
           { value: 'consumers', label: 'Consumers', content: <ConsumersTab state={state} /> },
+          { value: 'history', label: 'History', content: <HistoryTab state={state} /> },
         ]}
       />
     </div>

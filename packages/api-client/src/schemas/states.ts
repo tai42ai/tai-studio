@@ -47,11 +47,32 @@ export type StateDetail = z.infer<typeof stateDetail>;
 
 /**
  * `PUT /api/states/{name}` — a create or re-declare's answer: the stored declaration's fields
- * plus `held`, the held pending saves an accepted re-declare names (absent when none). The
- * answer carries no attachments; a caller that needs them reads `getState`.
+ * plus `held`, the held pending saves an accepted re-declare names (absent when none), the
+ * `version` it was stored at, and `migrated`, how many records its migration rewrote (`null`
+ * when it carried none). The answer carries no attachments; a caller that needs them reads
+ * `getState`.
  */
 export const stateDeclarationSaved = openapi.stateDeclarationPutResponse;
 export type StateDeclarationSaved = z.infer<typeof stateDeclarationSaved>;
+
+/**
+ * `GET /api/states/{name}/migrations` — every migration applied to the state, newest first:
+ * the versions it moved between, its jq `program`, the `records` it rewrote, and when, through
+ * which `door` and by which `actor` it was applied. `template` and `path` name the attachment
+ * whose attach, detach or template replace carried the program; a re-declare has neither.
+ */
+export const stateMigrationList = openapi.stateMigrationList;
+export type StateMigration = z.infer<typeof stateMigrationList>[number];
+
+/** What a narrowing 409's body names: the state whose stored schema the new one narrows. */
+export const stateSchemaNarrowing = z.object({ state: z.string() });
+
+/** What a failed migration's 409 body names: the state, the first record it failed on, and why. */
+export const stateMigrationFailure = z.object({
+  state: z.string(),
+  subject: stateSubject,
+  reason: z.string(),
+});
 
 /**
  * `GET /api/states/{name}/stats` — `records` (total documents), `per_field` (the count
@@ -86,6 +107,14 @@ export const stateTemplateInstall = z.object({
   jq: openapi.stateTemplateInstall.shape.jq,
 });
 export type StateTemplateInstall = z.infer<typeof stateTemplateInstall>;
+
+/**
+ * `PUT /api/state-templates/{name}` — the stored template document, plus the `version` the
+ * template was stored at and `migrated`, how many records its migration rewrote over every
+ * state it is attached to (`null` when it carried none).
+ */
+export const stateTemplateSaved = openapi.stateTemplatePutResponse;
+export type StateTemplateSaved = z.infer<typeof stateTemplateSaved>;
 
 /** A read record: the state, its subject, the document + monotonic seq, and any fold. */
 export const stateRecord = openapi.stateRecord;

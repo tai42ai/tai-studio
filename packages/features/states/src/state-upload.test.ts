@@ -39,22 +39,19 @@ function fileEvent(...files: File[]): { target: { files: File[]; value: string }
 }
 
 function setup(client: Partial<ApiClient>) {
-  const onRefetch = vi.fn().mockResolvedValue(undefined);
-  const view = renderHook(() => useStateUpload({ onRefetch }), { wrapper: wrapper(client) });
-  return { view, onRefetch };
+  return { view: renderHook(() => useStateUpload(), { wrapper: wrapper(client) }) };
 }
 
 describe('useStateUpload — kind resolution', () => {
-  it('PUTs a state document by its declaration shape and refetches', async () => {
+  it('PUTs a state document by its declaration shape', async () => {
     const putState = vi.fn().mockResolvedValue({ name: 'profile' });
-    const { view, onRefetch } = setup({ putState });
+    const { view } = setup({ putState });
     await act(async () => {
       await view.result.current.onFile(
         fileEvent(jsonFile({ kind: 'state', name: 'profile', description: 'd' })) as never,
       );
     });
     expect(putState).toHaveBeenCalledWith('profile', expect.objectContaining({ name: 'profile' }));
-    expect(onRefetch).toHaveBeenCalled();
     expect(view.result.current.uploadError).toBeNull();
   });
 
@@ -71,7 +68,7 @@ describe('useStateUpload — kind resolution', () => {
 
   it('PUTs a state-template document together with its .jq file', async () => {
     const putStateTemplate = vi.fn().mockResolvedValue({ name: 't' });
-    const { view, onRefetch } = setup({ putStateTemplate });
+    const { view } = setup({ putStateTemplate });
     const document = { kind: 'state-template', name: 't' };
     await act(async () => {
       await view.result.current.onFile(
@@ -79,7 +76,6 @@ describe('useStateUpload — kind resolution', () => {
       );
     });
     expect(putStateTemplate).toHaveBeenCalledWith('t', { document, jq: 'def t_n: 1;' }, false);
-    expect(onRefetch).toHaveBeenCalled();
   });
 
   it('refuses a .jq file with a state document, sending nothing', async () => {
@@ -147,13 +143,13 @@ describe('useStateUpload — 409 handling', () => {
     );
   });
 
-  it('a confirmed replace sends the jq choice, clears the confirm and refetches', async () => {
+  it('a confirmed replace sends the jq choice and clears the confirm', async () => {
     const putStateTemplate = vi
       .fn()
       .mockRejectedValueOnce(new ApiError('exists', 409))
-      .mockResolvedValueOnce({ name: 't' });
+      .mockResolvedValueOnce({ name: 't', version: 3, migrated: 2 });
     const getStateTemplate = vi.fn().mockResolvedValue({ document: {}, jq: 'def old: 1;' });
-    const { view, onRefetch } = setup({ putStateTemplate, getStateTemplate });
+    const { view } = setup({ putStateTemplate, getStateTemplate });
     const document = { kind: 'state-template', name: 't' };
     await act(async () => {
       await view.result.current.onFile(fileEvent(jsonFile(document)) as never);
@@ -161,11 +157,15 @@ describe('useStateUpload — 409 handling', () => {
     const pending = view.result.current.pendingReplace;
     if (pending === null) throw new Error('no pending replace');
     await act(async () => {
-      await view.result.current.replaceTemplate(pending, null);
+      await view.result.current.replaceTemplate(pending, null, { program: 'del(.draft)' });
     });
-    expect(putStateTemplate).toHaveBeenLastCalledWith('t', { document, jq: null }, true);
+    expect(putStateTemplate).toHaveBeenLastCalledWith(
+      't',
+      { document, jq: null, migration: { program: 'del(.draft)' } },
+      true,
+    );
+    expect(view.result.current.installed).toMatchObject({ version: 3, migrated: 2 });
     expect(view.result.current.pendingReplace).toBeNull();
-    expect(onRefetch).toHaveBeenCalled();
   });
 
   it('surfaces a state 409 loudly (no replace flag for a declaration)', async () => {

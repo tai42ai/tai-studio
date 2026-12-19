@@ -35,7 +35,7 @@ export interface RouteSearchByToken {
   // for deep-linking and reload.
   states: {
     state?: string;
-    tab?: 'declaration' | 'templates' | 'records' | 'consumers';
+    tab?: 'declaration' | 'templates' | 'records' | 'consumers' | 'history';
     subject?: string;
     target?: string;
     // `template` opens one state-template document (its Template / Jq tabs) in place

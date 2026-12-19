@@ -3,7 +3,8 @@
  * Edit-declarations and Detach actions and an `Attach template` door; below,
  * {@link TemplateCatalog} lists every platform template with an upload door and a
  * guarded delete. Attach / edit run through {@link AttachTemplateDialog} and
- * {@link EditDeclarationsDialog}.
+ * {@link EditDeclarationsDialog}. An attach or detach closes its dialog, so the records its
+ * migration rewrote are reported here, until the next attach, detach or edit starts.
  */
 import type { StateAttachment, StateDetail } from '@tai42/api-client';
 import {
@@ -12,18 +13,20 @@ import {
   isFeatureDisabled,
   useApi,
 } from '@tai42/studio-sdk';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { AttachmentsTable } from './AttachmentsTable';
 import { AttachTemplateDialog } from './AttachTemplateDialog';
 import { EditDeclarationsDialog } from './EditDeclarationsDialog';
-import { stateAttachmentsKey, stateDetailKey, statesListKey, stateTemplatesKey } from './keys';
+import { stateTemplatesKey } from './keys';
+import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
 import { TemplateCatalog } from './TemplateCatalog';
+import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
 
 export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
+  const refresh = useSchemaChangeRefresh();
 
   const templatesQuery = useQuery({
     queryKey: stateTemplatesKey,
@@ -32,14 +35,10 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
 
   const [attachOpen, setAttachOpen] = useState(false);
   const [editAttachment, setEditAttachment] = useState<StateAttachment | null>(null);
+  const [changed, setChanged] = useState<MigrationSaved | null>(null);
 
-  const invalidateState = (): void => {
-    void queryClient.invalidateQueries({ queryKey: stateDetailKey(state.name) });
-    void queryClient.invalidateQueries({ queryKey: statesListKey });
-    void queryClient.invalidateQueries({ queryKey: stateAttachmentsKey(state.name) });
-    // Attach/detach changes the catalog's server-derived `attached_to` count (and the
-    // Delete gating that reads it), so the catalog query must refetch too.
-    void queryClient.invalidateQueries({ queryKey: stateTemplatesKey });
+  const clearChanged = (): void => {
+    setChanged(null);
   };
 
   if (templatesQuery.isError && isFeatureDisabled(templatesQuery.error)) {
@@ -58,8 +57,13 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
           setAttachOpen(true);
         }}
         onEdit={setEditAttachment}
-        onInvalidate={invalidateState}
+        onDetachAttempt={clearChanged}
+        onDetached={(detached) => {
+          setChanged(detached);
+          void refresh(state.name);
+        }}
       />
+      <MigrationSavedLine saved={changed} />
 
       <TemplateCatalog
         templates={templates}
@@ -76,9 +80,11 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
           onClose={() => {
             setAttachOpen(false);
           }}
-          onAttached={() => {
+          onAttempt={clearChanged}
+          onAttached={(attached) => {
             setAttachOpen(false);
-            invalidateState();
+            setChanged(attached);
+            void refresh(state.name);
           }}
         />
       ) : null}
@@ -91,9 +97,10 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
           onClose={() => {
             setEditAttachment(null);
           }}
+          onAttempt={clearChanged}
           onSaved={() => {
             setEditAttachment(null);
-            invalidateState();
+            void refresh(state.name);
           }}
         />
       ) : null}

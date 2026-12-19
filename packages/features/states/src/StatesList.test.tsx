@@ -4,16 +4,18 @@
  * row navigates `?state=`, the four render states hold, and the Upload door routes a
  * document by its `kind` (a missing kind is a loud alert; a name clash prompts Replace).
  */
-import { ApiError } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { ApiError, apiRoutes } from '@tai42/api-client';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { narrows } from './migration-refusals-fixtures';
 import { StatesList } from './StatesList';
 import {
   clickWhenInteractable,
   fileInput,
-  renderWithProviders,
+  grantedProjection,
+  renderWithFullAccess,
   type StubApiClient,
 } from './test-utils';
 
@@ -53,7 +55,7 @@ function listClient(rows: readonly unknown[], over: Partial<StubApiClient> = {})
 
 describe('StatesList', () => {
   it('renders every column, with person as a primary badge and the lazy consumers count', async () => {
-    renderWithProviders(<StatesList selected={undefined} />, { client: listClient([stateRow()]) });
+    renderWithFullAccess(<StatesList selected={undefined} />, { client: listClient([stateRow()]) });
 
     const row = await screen.findByTestId('state-row-profile');
     expect(within(row).getByText('person')).toBeInTheDocument();
@@ -65,7 +67,7 @@ describe('StatesList', () => {
   });
 
   it('the lazy Templates cell renders the attachments count', async () => {
-    renderWithProviders(<StatesList selected={undefined} />, { client: listClient([stateRow()]) });
+    renderWithFullAccess(<StatesList selected={undefined} />, { client: listClient([stateRow()]) });
     const row = await screen.findByTestId('state-row-profile');
     expect(screen.getByRole('columnheader', { name: 'Templates' })).toBeInTheDocument();
     // The stub attaches two templates; the cell resolves to that count.
@@ -77,7 +79,7 @@ describe('StatesList', () => {
     const pending = new Promise((resolve) => {
       resolveAttachments = resolve;
     });
-    renderWithProviders(<StatesList selected={undefined} />, {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], {
         listStateAttachments: vi.fn().mockReturnValue(pending),
       }),
@@ -90,7 +92,7 @@ describe('StatesList', () => {
   });
 
   it('a failing attachments read degrades the Templates cell to — with the error on title', async () => {
-    renderWithProviders(<StatesList selected={undefined} />, {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], {
         listStateAttachments: vi.fn().mockRejectedValue(new Error('attachments down')),
       }),
@@ -100,7 +102,7 @@ describe('StatesList', () => {
   });
 
   it('a failing consumers read degrades that cell to — with the error on title', async () => {
-    renderWithProviders(<StatesList selected={undefined} />, {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], {
         stateConsumers: vi.fn().mockRejectedValue(new Error('consumers down')),
       }),
@@ -112,7 +114,7 @@ describe('StatesList', () => {
 
   it('selecting a row navigates to ?state=', async () => {
     const user = userEvent.setup({ delay: null });
-    const { navigate } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { navigate } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()]),
     });
     await user.click(await screen.findByRole('link', { name: 'Open state profile' }));
@@ -120,7 +122,7 @@ describe('StatesList', () => {
   });
 
   it('the empty state offers Declare state', async () => {
-    renderWithProviders(<StatesList selected={undefined} />, { client: listClient([]) });
+    renderWithFullAccess(<StatesList selected={undefined} />, { client: listClient([]) });
     expect(await screen.findByText('No states declared')).toBeInTheDocument();
   });
 
@@ -130,7 +132,7 @@ describe('StatesList', () => {
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce([stateRow()]);
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<StatesList selected={undefined} />, {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
       client: {
         listStates,
         getStateStats: vi.fn().mockResolvedValue({ records: 4 }),
@@ -145,7 +147,7 @@ describe('StatesList', () => {
   it('Upload rejects a document with no kind (loud alert)', async () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn();
-    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], { putState }),
     });
     await screen.findByTestId('state-row-profile');
@@ -165,7 +167,7 @@ describe('StatesList', () => {
     const putState = vi
       .fn()
       .mockRejectedValue(new ApiError('state has records; cannot change a declared field', 409));
-    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], { putState }),
     });
     await screen.findByTestId('state-row-profile');
@@ -187,13 +189,14 @@ describe('StatesList', () => {
     expect(putState).toHaveBeenCalledTimes(1);
   });
 
-  it('a state-template upload prompts Replace on a 409 and retries with replace=true', async () => {
+  it('a state-template upload prompts Replace on a 409 and retries with replace=true, reporting what its migration rewrote', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi
       .fn()
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
-      .mockResolvedValueOnce({ kind: 'state-template', name: 'notes' });
-    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+      .mockRejectedValueOnce(narrows())
+      .mockResolvedValueOnce({ kind: 'state-template', name: 'notes', version: 3, migrated: 2 });
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], { putStateTemplate }),
     });
     await screen.findByTestId('state-row-profile');
@@ -214,12 +217,20 @@ describe('StatesList', () => {
     });
     // The second call carried the replace flag.
     expect(putStateTemplate.mock.calls[1]?.[2]).toBe(true);
+
+    fireEvent.change(await screen.findByLabelText('Migration program'), {
+      target: { value: 'del(.draft)' },
+    });
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Replace template' }));
+    expect(
+      await screen.findByText('Template saved as version 3. 2 records rewritten.'),
+    ).toBeInTheDocument();
   });
 
   it('Upload says it takes a template .jq file and sends it with the document', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue({ kind: 'state-template', name: 'notes' });
-    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], { putStateTemplate }),
     });
     await screen.findByTestId('state-row-profile');
@@ -243,7 +254,7 @@ describe('StatesList', () => {
   it('Upload routes a state-template document to putStateTemplate', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue({ kind: 'state-template', name: 'notes' });
-    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], { putStateTemplate }),
     });
     await screen.findByTestId('state-row-profile');
@@ -263,7 +274,7 @@ describe('StatesList', () => {
   });
 
   it("the consumers count excludes families that can't be listed", async () => {
-    renderWithProviders(<StatesList selected={undefined} />, {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], {
         stateConsumers: vi.fn().mockResolvedValue([
           {
@@ -281,7 +292,7 @@ describe('StatesList', () => {
   });
 
   it('the master pane is compact when a state is open (numeric/time columns dropped)', async () => {
-    renderWithProviders(<StatesList selected="profile" />, { client: listClient([stateRow()]) });
+    renderWithFullAccess(<StatesList selected="profile" />, { client: listClient([stateRow()]) });
     const row = await screen.findByTestId('state-row-profile');
     expect(within(row).getByText('person')).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Updated' })).toBeNull();
@@ -291,7 +302,7 @@ describe('StatesList', () => {
   });
 
   it('a failing records read degrades that cell to — with the error on title', async () => {
-    renderWithProviders(<StatesList selected={undefined} />, {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], {
         getStateStats: vi.fn().mockRejectedValue(new Error('stats down')),
       }),
@@ -301,7 +312,7 @@ describe('StatesList', () => {
   });
 
   it('formats the Updated cell, falling back for a null or unparseable value', async () => {
-    renderWithProviders(<StatesList selected={undefined} />, {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([
         stateRow({ name: 'never', updated_at: null }),
         stateRow({ name: 'bad', updated_at: 'not-a-date' }),
@@ -316,7 +327,7 @@ describe('StatesList', () => {
   it('Declare state opens the create dialog and navigates on success', async () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn().mockResolvedValue({ name: 'newone', attachments: [] });
-    const { navigate } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { navigate } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], { putState }),
     });
     await screen.findByTestId('state-row-profile');
@@ -331,7 +342,7 @@ describe('StatesList', () => {
 
   it('the empty state opens the create dialog', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<StatesList selected={undefined} />, { client: listClient([]) });
+    renderWithFullAccess(<StatesList selected={undefined} />, { client: listClient([]) });
     await user.click(await screen.findByText('No states declared'));
     // The empty-state action button is present and opens the dialog.
     const [firstBtn] = screen.getAllByRole('button', { name: 'Declare state' });
@@ -342,7 +353,7 @@ describe('StatesList', () => {
 
   it('Upload rejects a file that is not JSON', async () => {
     const user = userEvent.setup({ delay: null });
-    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()]),
     });
     await screen.findByTestId('state-row-profile');
@@ -357,7 +368,7 @@ describe('StatesList', () => {
       .fn()
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockRejectedValueOnce(new Error('replace denied'));
-    const { container } = renderWithProviders(<StatesList selected={undefined} />, {
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
       client: listClient([stateRow()], { putStateTemplate }),
     });
     await screen.findByTestId('state-row-profile');
@@ -372,5 +383,54 @@ describe('StatesList', () => {
       await screen.findByRole('button', { name: 'Replace template' }),
     );
     expect(await screen.findByText('replace denied')).toBeInTheDocument();
+  });
+});
+
+describe('StatesList access', () => {
+  it.each([
+    ['a state', apiRoutes.put_api_states_name],
+    ['a template', apiRoutes.put_api_state_templates_name],
+  ])('offers Upload to a caller who may write only %s', async (_what, route) => {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
+      client: listClient([stateRow()]),
+      projection: grantedProjection(route),
+    });
+    expect(await screen.findByRole('button', { name: 'Upload' })).toBeInTheDocument();
+  });
+
+  it('draws no Upload, hint or file input for a caller who may write neither', async () => {
+    const { container } = renderWithFullAccess(<StatesList selected={undefined} />, {
+      client: listClient([stateRow()]),
+      projection: grantedProjection(apiRoutes.get_api_states),
+    });
+    await screen.findByTestId('state-row-profile');
+    expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Upload takes/)).not.toBeInTheDocument();
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  const DECLARE_NOTE = 'Declaring a state is outside your access.';
+
+  it('offers Declare state, in the header and the empty state, to a caller who may write one', async () => {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
+      client: listClient([]),
+      projection: grantedProjection(apiRoutes.put_api_states_name),
+    });
+    await screen.findByText('No states declared');
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: 'Declare state' })).toHaveLength(2);
+    });
+    expect(screen.queryByText(DECLARE_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('says declaring is outside the access of a caller who may write only a template', async () => {
+    renderWithFullAccess(<StatesList selected={undefined} />, {
+      client: listClient([]),
+      projection: grantedProjection(apiRoutes.put_api_state_templates_name),
+    });
+    expect(await screen.findByRole('button', { name: 'Upload' })).toBeInTheDocument();
+    expect(await screen.findByText('No states declared')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Declare state' })).not.toBeInTheDocument();
+    expect(screen.getByText(DECLARE_NOTE)).toBeInTheDocument();
   });
 });

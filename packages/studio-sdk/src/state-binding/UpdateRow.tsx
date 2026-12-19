@@ -235,7 +235,13 @@ function UpdateRowEditor({
         <BindingTemplatedJqField
           label={`Custom update jq ${String(index + 1)}`}
           required
-          description="A jq over the tool output (`.`), with `$input` and `$record` bound, returning an op batch whose paths start at the record root."
+          description={
+            <>
+              A jq over the tool output (<code className="tai-mono">.</code>), with{' '}
+              <code className="tai-mono">$input</code> and <code className="tai-mono">$record</code>{' '}
+              bound, returning an op batch whose paths start at the record root.
+            </>
+          }
           value={update.jq}
           onChange={(next) => {
             onChange({ ...update, jq: next ?? { content: '' } });

@@ -241,10 +241,13 @@ export function AdapterMapping({
       ) : (
         <BindingJqField
           label="Adapter"
-          description={[
-            "Maps the run's output into what this update expects as `.input`.",
-            ...platformInput.map(platformInputAdapterHelp),
-          ].join(' ')}
+          description={
+            <>
+              Maps the run&apos;s output into what this update expects as{' '}
+              <code className="tai-mono">.input</code>.
+              {platformInput.map((entry) => ` ${platformInputAdapterHelp(entry)}`)}
+            </>
+          }
           value={value}
           onChange={onJqChange}
           suggestions={suggestions}

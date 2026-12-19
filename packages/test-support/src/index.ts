@@ -7,6 +7,7 @@ import { type ApiClient, ApiError, createApiClient } from '@tai42/api-client';
 const {
   holdersFromError,
   storedPresetFaultFromError,
+  stateMigrationRefusalFromError,
   isMcpStartingError,
   isMcpNotLoadedError,
   isReloadingError,
@@ -22,6 +23,7 @@ export const refusalReaders: Pick<
   ApiClient,
   | 'holdersFromError'
   | 'storedPresetFaultFromError'
+  | 'stateMigrationRefusalFromError'
   | 'isMcpStartingError'
   | 'isMcpNotLoadedError'
   | 'isReloadingError'
@@ -30,6 +32,7 @@ export const refusalReaders: Pick<
 > = {
   holdersFromError,
   storedPresetFaultFromError,
+  stateMigrationRefusalFromError,
   isMcpStartingError,
   isMcpNotLoadedError,
   isReloadingError,

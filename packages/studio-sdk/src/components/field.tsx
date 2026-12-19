@@ -61,7 +61,7 @@ export function useFieldLabelId(): string | undefined {
 
 export interface FieldProps {
   readonly label: string;
-  readonly description?: string;
+  readonly description?: ReactNode;
   readonly error?: string;
   readonly children: ReactNode;
   readonly style?: CSSProperties;
