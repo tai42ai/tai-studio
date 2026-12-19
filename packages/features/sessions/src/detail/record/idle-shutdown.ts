@@ -1,5 +1,4 @@
-const counted = (count: number, unit: string): string =>
-  `${String(count)} ${unit}${count === 1 ? '' : 's'}`;
+import { counted } from '../counted';
 
 /** How long a session idles before its sandbox stops: whole minutes, seconds where under one. */
 export function idleShutdownWords(seconds: number): string {

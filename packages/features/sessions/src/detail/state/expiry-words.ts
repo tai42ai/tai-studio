@@ -1,6 +1,8 @@
 /** Why a session expired, in words: the one wording of the cause on the detail. */
 import type { schemas } from '@tai42/api-client';
 
+import { counted } from '../counted';
+
 const MINUTE_MS = 60_000;
 
 /** Largest first, each with its length in minutes. */
@@ -13,8 +15,7 @@ const UNITS = [
 function lengthWords(from: string, to: string): string {
   const minutes = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / MINUTE_MS));
   const [unit, span] = UNITS.find(([, length]) => minutes % length === 0) ?? ['minute', 1];
-  const count = minutes / span;
-  return `${String(count)} ${unit}${count === 1 ? '' : 's'}`;
+  return counted(minutes / span, unit);
 }
 
 export interface Expiry {
