@@ -44,6 +44,10 @@ function renderTimeline(
   };
 }
 
+function present(found: Element | null): Element {
+  if (found === null) throw new Error('not on screen');
+  return found;
+}
 const text = () => document.body.textContent;
 const badge = (words: string) => screen.getByText(words, { selector: '.tai-badge' });
 
@@ -761,6 +765,16 @@ describe('the tail', () => {
     expect(region.scrollTop).toBe(50);
   });
 
+  it('stays in view when the rows above it take their height', () => {
+    const { container } = renderTimeline(log);
+    const { region, grow } = laidOut(container);
+    grow(700);
+    act(() => {
+      flushResizeObserversFor(present(region.lastElementChild));
+    });
+    expect(region.scrollTop).toBe(700);
+  });
+
   it("keeps a refusal drawn under the tail's row in view", () => {
     const refused = [sessionFrame('error', { code: 'close_refused', message: 'busy' })];
     const { rows } = propsOver(refused);
@@ -786,6 +800,48 @@ describe('the tail', () => {
     expect(within(region).getByRole('button', jump)).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Fork from here' })).toHaveFocus();
+  });
+});
+
+describe('a long log', () => {
+  const turns = (count: number) =>
+    foldSessionEvents(
+      EMPTY_TIMELINE,
+      Array.from({ length: count }, (_, at) => turnStarted(at + 1)),
+    ).rows;
+  const shown = () => screen.queryAllByText(/^Turn \d+$/).map((label) => label.textContent);
+  const named = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, at) => `Turn ${String(from + at)}`);
+
+  it('shows its tail at once, and then every row before it, in log order', async () => {
+    renderTimeline([], { rows: turns(320) });
+    expect(shown()).toEqual(named(251, 320));
+    await waitFor(() => {
+      expect(shown()).toEqual(named(1, 320));
+    });
+  });
+
+  it('keeps the rows it shows where many more arrive at once', () => {
+    const { show } = renderTimeline([], { rows: turns(60) });
+    const first = screen.getByText('Turn 1');
+    show([], { rows: turns(320) });
+    expect(first).toBeInTheDocument();
+    expect(shown()).toEqual([...named(1, 100), ...named(251, 320)]);
+  });
+
+  it('shows its tail at once again where the history is read again from its start', () => {
+    const { show } = renderTimeline([], { rows: turns(100) });
+    show([], { rows: turns(1) });
+    show([], { rows: turns(320) });
+    expect(shown()).toEqual([...named(1, 50), ...named(251, 320)]);
+  });
+
+  it('draws no row of a timeline that left', () => {
+    const frame = vi.spyOn(globalThis, 'cancelAnimationFrame');
+    const { unmount } = renderTimeline([], { rows: turns(320) });
+    unmount();
+    expect(frame).toHaveBeenCalledTimes(1);
+    frame.mockRestore();
   });
 });
 

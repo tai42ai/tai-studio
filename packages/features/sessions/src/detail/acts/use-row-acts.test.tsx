@@ -78,12 +78,22 @@ describe("the rows' controls", () => {
   it('stay one object through the events of the timeline, a new one where an offer changes', async () => {
     const view = renderActs({ api });
     await settleReads();
-    const before = view.controls.at(-1);
+    const before = view.rows.at(-1)?.rowControls;
     view.receive(sessionFrame('message.delta', { text: 'a' }, { turn: 1 }));
     view.receive(sessionFrame('session.asleep', {}));
-    expect(view.controls.at(-1)).toBe(before);
+    expect(view.rows.at(-1)?.rowControls).toBe(before);
     view.become({ state: 'expired' });
-    expect(view.controls.at(-1)).not.toBe(before);
-    expect(view.controls.at(-1)?.rewindTo).toBeUndefined();
+    expect(view.rows.at(-1)?.rowControls).not.toBe(before);
+    expect(view.rows.at(-1)?.rowControls.rewindTo).toBeUndefined();
+  });
+
+  it('say how the acts stand in one object through the events of the timeline', async () => {
+    api.closeSession.mockRejectedValueOnce(new ApiError('the session is held', 503));
+    const view = renderActs({ api });
+    await view.user.click(await force());
+    expect(row()).toHaveTextContent('the session is held');
+    const before = view.rows.at(-1)?.rowActs;
+    view.receive(sessionFrame('message.delta', { text: 'a' }, { turn: 1 }));
+    expect(view.rows.at(-1)?.rowActs).toBe(before);
   });
 });

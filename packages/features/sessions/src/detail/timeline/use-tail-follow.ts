@@ -1,5 +1,12 @@
 /** The autoscroll of a log read from its tail: it follows the tail until the reader leaves it. */
-import { type RefCallback, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type RefCallback,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 /** How near the bottom edge, in pixels, still counts as at the tail. */
 const TAIL_SLACK_PX = 32;
@@ -19,14 +26,20 @@ function scrollToTail(region: HTMLElement): void {
 export interface TailFollow {
   /** For the scrolling element itself. */
   readonly regionRef: RefCallback<HTMLDivElement>;
+  /** For the element inside it that holds the rows, mounted as long as the region is. */
+  readonly rowsRef: RefObject<HTMLDivElement | null>;
   readonly following: boolean;
   /** Back to the tail, the focus on the region. */
   readonly jumpToTail: () => void;
 }
 
-/** Follow the tail at each change of `rows` or of what `acts` draws under them, and at each resize. */
+/**
+ * Follow the tail at each change of `rows` or of what `acts` draws under them, and at each resize
+ * of the region or of the rows.
+ */
 export function useTailFollow(rows: unknown, acts: unknown): TailFollow {
   const region = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState(true);
   // The resize reads it outside a render.
   const followingNow = useRef(true);
@@ -42,12 +55,13 @@ export function useTailFollow(rows: unknown, acts: unknown): TailFollow {
       const onScroll = (): void => {
         follow(isAtTail(element));
       };
-      // A region that shrinks keeps its offset and sends no scroll event.
+      // A region that shrinks keeps its offset and sends no scroll event, nor do rows that grow.
       const resized = new ResizeObserver(() => {
         if (followingNow.current) scrollToTail(element);
       });
       element.addEventListener('scroll', onScroll);
       resized.observe(element);
+      if (rowsRef.current !== null) resized.observe(rowsRef.current);
       return () => {
         element.removeEventListener('scroll', onScroll);
         resized.disconnect();
@@ -70,5 +84,5 @@ export function useTailFollow(rows: unknown, acts: unknown): TailFollow {
     element.focus({ preventScroll: true });
   }, [follow]);
 
-  return { regionRef, following, jumpToTail };
+  return { regionRef, rowsRef, following, jumpToTail };
 }

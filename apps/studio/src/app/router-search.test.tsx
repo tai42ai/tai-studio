@@ -7,7 +7,7 @@
  */
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createPluginLoader } from './plugin-loader';
 import { buildRouter } from './router';
@@ -189,9 +189,14 @@ describe("a session's own address", () => {
     return { router, auth };
   }
 
-  it('is replaced in history by the detail', async () => {
+  it('is replaced in history by the detail, once and with no read', async () => {
     const { router } = routerAt('/sessions/ses-1', true);
+    const replace = vi.spyOn(router.history, 'replace');
+    const fetched = vi.spyOn(globalThis, 'fetch');
     await router.load();
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(fetched).not.toHaveBeenCalled();
+    fetched.mockRestore();
     expect(router.state.location.pathname).toBe('/sessions');
     expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
     expect(router.history.length).toBe(1);

@@ -535,6 +535,50 @@ describe('the questions', () => {
   });
 });
 
+describe('the reads', () => {
+  /** The session's reads beside its record, each made so many times. */
+  const othersMade = () => [
+    api.listAgentKinds.mock.calls.length,
+    api.listConnections.mock.calls.length,
+    api.getSandbox.mock.calls.length,
+    api.listAgentVersions.mock.calls.length,
+  ];
+  const EVENTS = [
+    TURN,
+    asked('a'),
+    asked('b'),
+    sessionFrame('session.asleep', {}),
+    sessionFrame('session.woke', {}),
+    sessionFrame('message.final', { text: 'done' }, { turn: 1 }),
+  ];
+
+  it('beside the record are one of each per open and per focus regained, none by an event', async () => {
+    await open({ events: EVENTS });
+    expect(othersMade()).toEqual([1, 1, 1, 1]);
+    expect(api.getSession.mock.calls.length).toBeGreaterThan(1);
+    refocusWindow();
+    await settle();
+    expect(othersMade()).toEqual([2, 2, 2, 2]);
+    expect(api.streamSessionEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('of the questions are one connection and its two reads per open, however many cards', async () => {
+    inbox.hold(question('a'), question('b'));
+    await open({ events: EVENTS });
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+    expect(inbox.stream).toHaveBeenCalledTimes(1);
+    expect(inbox.list).toHaveBeenCalledTimes(2);
+    refocusWindow();
+    await settle();
+    expect(inbox.stream).toHaveBeenCalledTimes(1);
+    expect(inbox.list).toHaveBeenCalledTimes(3);
+    await inbox.drop();
+    await settle();
+    expect(inbox.stream).toHaveBeenCalledTimes(2);
+    expect(inbox.list).toHaveBeenCalledTimes(4);
+  });
+});
+
 describe('the focus between the list and a session', () => {
   it("lands on the session's title, and on the list's on the way back; an address moves none", async () => {
     const { rerender } = await open();

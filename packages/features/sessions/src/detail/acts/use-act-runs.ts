@@ -3,7 +3,7 @@
  * refusal on the screen, at the place its act was asked, until the next act begins. A row's are
  * known by its position, so they leave with the rows when the history is read again.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 /** The header, or the timeline's row at a position. */
 export type ActPlace = 'header' | number;
@@ -32,8 +32,13 @@ interface Placed<Held> {
   readonly replays: number;
 }
 
+/** The header stands through a history read again, a row does not. */
+const stands = ({ replays }: Placed<unknown>, place: ActPlace, replaysNow: number): boolean =>
+  place === 'header' || replays === replaysNow;
+
 /**
- * Its functions stay the same ones through every render.
+ * Its functions stay the same ones through every render, and `running` the same list until an act
+ * begins or ends or the history is read again.
  *
  * @param replays - How many times the history was read again from its start.
  */
@@ -65,10 +70,13 @@ export function useActRuns(replays: number): ActRuns {
     [begin, refuse],
   );
 
-  const stands = (place: ActPlace, of: number): boolean => place === 'header' || of === replays;
+  const places = useMemo(
+    () => running.filter((write) => stands(write, write.held, replays)).map(({ held }) => held),
+    [running, replays],
+  );
   return {
-    running: running.filter((write) => stands(write.held, write.replays)).map(({ held }) => held),
-    refusal: refusal !== null && stands(refusal.held.place, refusal.replays) ? refusal.held : null,
+    running: places,
+    refusal: refusal !== null && stands(refusal, refusal.held.place, replays) ? refusal.held : null,
     begin,
     refuse,
     run,

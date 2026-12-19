@@ -5,12 +5,9 @@
 import { ArrowDownIcon, Button, ScrollRegion, Skeleton } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-import type { TimelineRow } from '../fold';
 import type { SessionConnection } from '../stream';
-import type { RowAct, RowControls } from './row-controls';
-import type { ExpiryWords } from './rows/EventLine';
+import { RowGroups, type RowGroupsProps } from './RowGroups';
 import { StreamFoot } from './StreamFoot';
-import { TimelineRowView } from './TimelineRowView';
 import { useTailFollow } from './use-tail-follow';
 
 const columnStyle: CSSProperties = { minHeight: 0 };
@@ -23,12 +20,6 @@ const frameStyle: CSSProperties = {
 };
 
 const regionStyle: CSSProperties = { minHeight: 0, overflowY: 'auto' };
-
-/**
- * Positioned, to hold what the rows hide from sight, which would else be placed against the
- * frame; padded, so the region does not clip the focus ring of a control at a row's edge.
- */
-const rowsStyle: CSSProperties = { position: 'relative', padding: 'var(--tai-space-1)' };
 
 /**
  * Inside the region, so the tab order meets it before the rows' controls, and placed against the
@@ -44,41 +35,28 @@ const jumpStyle: CSSProperties = {
   pointerEvents: 'none',
 };
 
-export interface TimelineProps {
-  readonly rows: readonly TimelineRow[];
+/** The rows' own padding, so the first ones take the place of the loading ones. */
+const loadingStyle: CSSProperties = { padding: 'var(--tai-space-1)' };
+
+export interface TimelineProps extends RowGroupsProps {
   readonly connection: SessionConnection;
   /** The session is being opened, so its log may hold nothing yet. */
   readonly opening: boolean;
-  /** One object until an act's offer changes: every row is drawn again with a new one. */
-  readonly controls: RowControls;
-  /** How the acts asked at the rows stand, by the row's position. */
-  readonly acts: ReadonlyMap<number, RowAct>;
-  /** The questions whose card is on the screen, by `ask_id`. */
-  readonly shownCards: ReadonlySet<string>;
-  /** One function until its words change, as `controls` is. */
-  readonly expiryWords: ExpiryWords;
 }
 
 function LoadingRows(): ReactNode {
   return (
-    <>
+    <div className="tai-stack tai-stack-3" style={loadingStyle}>
       <Skeleton height={48} />
       <Skeleton height={48} />
       <Skeleton height={48} />
-    </>
+    </div>
   );
 }
 
-export function Timeline({
-  rows,
-  connection,
-  opening,
-  controls,
-  acts,
-  shownCards,
-  expiryWords,
-}: TimelineProps): ReactNode {
-  const { regionRef, following, jumpToTail } = useTailFollow(rows, acts);
+export function Timeline({ connection, opening, ...log }: TimelineProps): ReactNode {
+  const { rows, acts } = log;
+  const { regionRef, rowsRef, following, jumpToTail } = useTailFollow(rows, acts);
   const logIsEmpty = opening && connection.state === 'live';
   return (
     <div className="tai-stack tai-stack-2" style={columnStyle}>
@@ -97,19 +75,9 @@ export function Timeline({
               </Button>
             </div>
           )}
-          <div className="tai-stack tai-stack-3" style={rowsStyle}>
+          <div ref={rowsRef} className="tai-stack tai-stack-1">
             {rows.length === 0 && !logIsEmpty ? <LoadingRows /> : null}
-            {rows.map((row, position) => (
-              <TimelineRowView
-                key={position}
-                row={row}
-                position={position}
-                controls={controls}
-                act={acts.get(position)}
-                answerable={row.kind === 'question' && shownCards.has(row.ask.ask_id)}
-                expiryWords={expiryWords}
-              />
-            ))}
+            <RowGroups {...log} />
           </div>
         </ScrollRegion>
       </div>

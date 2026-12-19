@@ -17,8 +17,8 @@ import {
 import { EMPTY_TIMELINE, foldSessionEvents, replayedTimeline, type Timeline } from '../fold';
 import { StateLine } from '../state/StateLine';
 import { usePendingActs } from '../state/use-pending-acts';
-import type { RowControls } from '../timeline';
 import { ActDialogs, HeaderActLines, HeaderActs, useSessionActs } from './index';
+import type { RowActs } from './use-row-acts';
 
 /** The position of the row the harness closes by force at. */
 export const REFUSED_ROW = 5;
@@ -52,10 +52,10 @@ export function actsApi(): ActsApi {
 interface ActsProps {
   readonly session: schemas.Session;
   readonly timeline: Timeline;
-  readonly onControls: (controls: RowControls) => void;
+  readonly onRows: (rows: RowActs) => void;
 }
 
-function Acts({ session, timeline, onControls }: ActsProps): ReactNode {
+function Acts({ session, timeline, onRows }: ActsProps): ReactNode {
   const api = useApi();
   const versions = useQuery(agentVersionsQuery(api, session.agent));
   useQuery({
@@ -72,7 +72,7 @@ function Acts({ session, timeline, onControls }: ActsProps): ReactNode {
   });
   const { forkFrom, rewindTo, rewindPending, forceClose, closePending } = acts.rowControls;
   const rowAct = acts.rowActs.get(REFUSED_ROW);
-  onControls(acts.rowControls);
+  onRows({ rowControls: acts.rowControls, rowActs: acts.rowActs });
   return (
     <>
       <div data-testid="header">
@@ -127,8 +127,8 @@ function Acts({ session, timeline, onControls }: ActsProps): ReactNode {
 export interface ActsView {
   readonly user: ReturnType<typeof userEvent.setup>;
   readonly navigate: Mock;
-  /** The rows' controls of every render, in order. */
-  readonly controls: readonly RowControls[];
+  /** What the rows were given at every render, in order. */
+  readonly rows: readonly RowActs[];
   readonly receive: (...events: ParsedSessionEvent[]) => void;
   /** The history is read again from its start. */
   readonly replay: () => void;
@@ -144,12 +144,12 @@ export function renderActs({
   readonly session?: Partial<schemas.Session>;
   readonly projection?: MeProjection;
 }): ActsView {
-  const controls: RowControls[] = [];
+  const rows: RowActs[] = [];
   const listSessions = vi.fn(() => Promise.resolve({ items: [], total: 0 }));
   let props: ActsProps = {
     session: makeSession(session),
     timeline: EMPTY_TIMELINE,
-    onControls: (next) => controls.push(next),
+    onRows: (next) => rows.push(next),
   };
   const view = renderWithProviders(<Acts {...props} />, {
     client: { ...api, listSessions },
@@ -164,7 +164,7 @@ export function renderActs({
   return {
     user: userEvent.setup(),
     navigate: view.navigate,
-    controls,
+    rows,
     receive: (...events: ParsedSessionEvent[]) => {
       show({ timeline: foldSessionEvents(props.timeline, events) });
     },
