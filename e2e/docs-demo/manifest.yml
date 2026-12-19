@@ -80,7 +80,7 @@ routers_modules:
   - tai42_skeleton.routers.media # /api/media            (a file sent with a session's input)
   - tai42_skeleton.routers.sandbox # /api/sandbox          (a session's network row)
   - tai42_skeleton.routers.observability # /api/observability/*   (Dashboard screen)
-  - tai42_skeleton.routers.runs # /api/runs*             (Tracing tab's runs table + export)
+  - tai42_skeleton.routers.runs # /api/runs*             (Runs tab's table + export)
   - tai42_skeleton.routers.marketplace # /api/marketplace/*     (Marketplace screen + install dialog)
   - tai42_skeleton.routers.backend # /api/backend -> present:false (honest System card)
   # Accounts + kind-status surfaces (all BEFORE the SPA catch-all below):

@@ -1,4 +1,4 @@
-"""The runs-index seed writes, for each seeded trace, the row its dispatch writes, once."""
+"""The runs-index seed writes the row of each seeded trace's dispatch, or of each preset run, once."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import pytest
 from tai42_skeleton.operations.tools import API_TOOLS_DOOR
 
 from docs_demo_monitoring.seed import seed_store
@@ -98,6 +99,66 @@ def test_writes_each_row_as_a_tool_dispatch_of_the_principal_through_the_key() -
         "outcome": "success",
         "ended_at": runs[0].ended_at,
         "usage": runs[0].usage,
+    }
+
+
+def test_preset_runs_are_another_principals_dispatches_that_name_no_trace() -> None:
+    runs = seed.preset_runs(["morning_greeting", "shift_handover"], NOW)
+    index = RecordingIndex()
+
+    written = asyncio.run(seed.write_rows(index, runs, principal="member-1", key=None))
+
+    assert written == len(runs) == 4
+    assert [start["preset_name"] for start in index.starts] == ["morning_greeting", "shift_handover"] * 2
+    assert len({start["run_id"] for start in index.starts}) == 4
+    assert index.starts[0] == {
+        "run_id": "docs-demo-morning_greeting-20260309T1205",
+        "kind": "tool",
+        "door": API_TOOLS_DOOR.name,
+        "principal": "member-1",
+        "key": None,
+        "tool_name": "morning_greeting",
+        "preset_name": "morning_greeting",
+        "preset_version": 1,
+        "trace_id": None,
+        "interaction_id": None,
+        "started_at": "2026-03-09T12:05:00+00:00",
+    }
+    assert index.outcomes[0] == {
+        "run_id": "docs-demo-morning_greeting-20260309T1205",
+        "outcome": "success",
+        "ended_at": "2026-03-09T12:05:00.420000+00:00",
+        "usage": None,
+    }
+
+
+def test_each_preset_run_is_listed_between_two_seeded_traces_runs() -> None:
+    traces = seed.seeded_runs(_store())
+    presets = seed.preset_runs(["morning_greeting"], NOW)
+    listed = sorted([*traces, *presets], key=lambda run: run.started_at, reverse=True)
+
+    for place, run in enumerate(listed):
+        if run in presets:
+            assert listed[place - 1] in traces
+            assert listed[place + 1] in traces
+
+
+def test_the_preset_argument_writes_the_presets_runs_in_place_of_the_traces(monkeypatch: pytest.MonkeyPatch) -> None:
+    index = RecordingIndex()
+    monkeypatch.setattr(seed, "get_run_index_store", lambda: index)
+
+    monkeypatch.setattr(sys, "argv", ["seed_run_index.py", "--principal", "member-1", "--preset", "morning_greeting"])
+    seed.main()
+    assert [(start["principal"], start["key"], start["preset_name"]) for start in index.starts] == [
+        ("member-1", None, "morning_greeting")
+    ] * 4
+
+    index.starts.clear()
+    monkeypatch.setattr(sys, "argv", ["seed_run_index.py", "--principal", "owner-1", "--key", "owner-1-key"])
+    seed.main()
+    assert len(index.starts) == 24
+    assert {(start["principal"], start["key"], start["preset_name"]) for start in index.starts} == {
+        ("owner-1", "owner-1-key", None)
     }
 
 

@@ -1,4 +1,4 @@
-"""Write the runs-index rows of the docs-demo dataset's seeded traces.
+"""Write the docs-demo runs-index rows: the seeded traces' runs, or runs of named presets.
 
 The docs-demo monitoring backend seeds its traces in memory when the skeleton builds it, and a
 trace is served only to a caller whose runs-index row names it; only a dispatch writes that index.
@@ -8,6 +8,10 @@ through ``--key``. A row's id is its trace's id and start minute, the start the 
 to today: a re-run the same day writes nothing, and a later day's seed writes the rows of that
 day's traces beside the earlier ones.
 
+With ``--preset`` the rows are ``--principal``'s runs of those presets instead, on the two days
+before today and naming no trace: a reader of such a preset who is another principal lists them as
+facts only.
+
 Run with the skeleton's Python and its database settings (``TAI_DATABASE_DEFAULT_PG_*``).
 """
 
@@ -16,7 +20,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from itertools import cycle
 from typing import Protocol
 
 from tai42_contract.monitoring import MonitoringObservation, SpanKind, TokenUsage
@@ -26,16 +31,25 @@ from tai42_skeleton.runs.store import get_run_index_store
 from docs_demo_monitoring.seed import seed_store
 from docs_demo_monitoring.store import TraceStore
 
+# The starts of the preset runs, as (days before today, UTC hour): each falls between two of the
+# seeded traces' starts, so a newest-first list shows both kinds of row side by side.
+_PRESET_RUN_STARTS: tuple[tuple[int, int], ...] = ((1, 12), (1, 8), (2, 14), (2, 8))
+_PRESET_RUN_DURATION = timedelta(milliseconds=420)
+# The version a preset's create makes active.
+_PRESET_VERSION = 1
+
+
 @dataclass(frozen=True)
 class SeededRun:
-    """One seeded trace as the runs-index row of the tool dispatch that recorded it."""
+    """One seeded tool dispatch as its runs-index row."""
 
     run_id: str
     tool: str
-    trace_id: str
     started_at: str
     ended_at: str
-    usage: TokenUsage
+    preset_version: int | None = None
+    trace_id: str | None = None
+    usage: TokenUsage | None = None
 
 
 class RunIndexWriter(Protocol):
@@ -80,7 +94,24 @@ def seeded_runs(store: TraceStore) -> list[SeededRun]:
     return runs
 
 
-async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal: str, key: str) -> int:
+def preset_runs(presets: list[str], now: datetime) -> list[SeededRun]:
+    """One run per start of ``_PRESET_RUN_STARTS``, newest first, taking ``presets`` in turn."""
+    runs = []
+    for (days_ago, hour), preset in zip(_PRESET_RUN_STARTS, cycle(presets), strict=False):
+        started = (now - timedelta(days=days_ago)).replace(hour=hour, minute=5, second=0, microsecond=0)
+        runs.append(
+            SeededRun(
+                run_id=f"docs-demo-{preset}-{started:%Y%m%dT%H%M}",
+                tool=preset,
+                started_at=started.isoformat(),
+                ended_at=(started + _PRESET_RUN_DURATION).isoformat(),
+                preset_version=_PRESET_VERSION,
+            )
+        )
+    return runs
+
+
+async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal: str, key: str | None) -> int:
     """Write each run's row ``index`` does not hold yet; return how many were written."""
     written = 0
     for run in runs:
@@ -93,8 +124,8 @@ async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal:
             principal=principal,
             key=key,
             tool_name=run.tool,
-            preset_name=None,
-            preset_version=None,
+            preset_name=None if run.preset_version is None else run.tool,
+            preset_version=run.preset_version,
             trace_id=run.trace_id,
             interaction_id=None,
             started_at=run.started_at,
@@ -107,12 +138,20 @@ async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--principal", required=True, help="the principal the rows are the runs of")
-    parser.add_argument("--key", required=True, help="the key those runs acted through")
+    parser.add_argument("--key", help="the key those runs acted through; none on an account-bound run")
+    parser.add_argument(
+        "--preset", action="append", help="write runs of this preset, not the traces' runs (repeatable)"
+    )
     args = parser.parse_args()
 
-    store = TraceStore()
-    seed_store(store, datetime.now(UTC))
-    written = asyncio.run(write_rows(get_run_index_store(), seeded_runs(store), principal=args.principal, key=args.key))
+    now = datetime.now(UTC)
+    if args.preset:
+        runs = preset_runs(args.preset, now)
+    else:
+        store = TraceStore()
+        seed_store(store, now)
+        runs = seeded_runs(store)
+    written = asyncio.run(write_rows(get_run_index_store(), runs, principal=args.principal, key=args.key))
     print(f"runs index: {written} seeded run(s) written for {args.principal}")
 
 

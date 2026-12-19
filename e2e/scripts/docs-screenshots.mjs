@@ -106,8 +106,9 @@
  *   - dashboard-by-model-unavailable — the same Dashboard with the by-model card in
  *                  its degraded state, via a forced `byModelAvailable:false` payload
  *                  the live backend never returns.
- *   - tracing-runs — the Tracing tab over the runs index: the seeded docs-demo runs, the
- *                  owner's own rows read whole, each opening its seeded trace.
+ *   - runs       — the Dashboard's Runs tab over the runs index: the owner's own rows read
+ *                  whole, each seeded one opening its trace, beside a member's runs of the
+ *                  demo presets, read as facts only.
  *   - trace-llm-parts — the newest seeded trace's model-call span: its input and output
  *                  messages in the parts view (the user prompt, the assistant text and the
  *                  "finish: stop" footer).
@@ -579,7 +580,7 @@ const BY_MODEL_UNAVAILABLE_METRICS = {
 // GenAI parts shape, its `summarise` step references that answer, and its `follow_up` step
 // references a record no trace holds.
 const SEEDED_TRACE_ID = 'docs-demo-024';
-const SEEDED_TRACE_PATH = `/observability?tab=tracing&trace=${SEEDED_TRACE_ID}`;
+const SEEDED_TRACE_PATH = `/observability?tab=runs&trace=${SEEDED_TRACE_ID}`;
 const seededSpanRow = (suffix) =>
   `[data-testid="waterfall-row"][data-span-id="${SEEDED_TRACE_ID}-${suffix}"]`;
 // The newest seeded trace's prompt, the model call's input message.
@@ -2864,11 +2865,17 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The runs-index rows seeded for the docs-demo traces: waits on the newest seeded
-    // trace's row.
-    name: 'tracing-runs',
-    path: '/observability?tab=tracing',
+    // Waits on the newest seeded trace's row. The runs the seeding itself made are newer
+    // and listed first, so the newest facts-only row, which follows that trace's row, is
+    // brought into view: the frame always holds both kinds.
+    name: 'runs',
+    path: '/observability?tab=runs',
     wait: `[data-trace-id="${SEEDED_TRACE_ID}"]`,
+    action: async (page) => {
+      const facts = page.getByTestId('run-row-facts').first();
+      await facts.waitFor({ state: 'visible', timeout: 8000 });
+      await facts.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
+    },
   },
   {
     name: 'trace-llm-parts',

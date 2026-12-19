@@ -46,6 +46,7 @@ router plus the real plugins so no screen is empty:
 | sessions                                      | a forced listing of three sessions in three states                                                       |
 | session-open                                  | the seeded `assistant` agent, on the scripted kind; the runner also opens two sessions of it             |
 | dashboard                                     | the seeded `docs_demo_monitoring` backend (real trend + by-model)                                        |
+| runs                                          | the seeded traces' runs as the owner's own rows, and a member's runs of the demo presets as facts only   |
 | manifest                                      | a non-empty `user_tools` set, the loaded `ask_external` and the manifest's extension settings            |
 | storage                                       | `tai42-storage-local` + the files in `templates/`, uploaded through the storage door                     |
 | storage-delete-held                           | the seeded hook `gate-watch`, whose condition names `jq/gate`                                            |

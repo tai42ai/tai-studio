@@ -345,24 +345,28 @@ fi
 # owner key so it authenticates every full-admin shot.
 export STUDIO_API_KEY="${DEMO_KEY}"
 
+# Write seeded rows through the skeleton's own runs-index store into the boot's `default`
+# database; the arguments are seed_run_index.py's.
+seed_run_index() {
+  TAI_DATABASE_DEFAULT_PG_HOST="${TAI_DATABASE_DEFAULT_PG_HOST:-127.0.0.1}" \
+    TAI_DATABASE_DEFAULT_PG_PORT="${PG_HOST_PORT:-55432}" \
+    TAI_DATABASE_DEFAULT_PG_USER="${TAI_DATABASE_DEFAULT_PG_USER:-postgres}" \
+    TAI_DATABASE_DEFAULT_PG_PASSWORD="${TAI_DATABASE_DEFAULT_PG_PASSWORD:-postgres}" \
+    TAI_DATABASE_DEFAULT_PG_DB="${TAI_DATABASE_DEFAULT_PG_DB:-tai}" \
+    "${MONOREPO_DIR}/.venv/bin/python" "${E2E_DIR}/docs-demo/monitoring-plugin/seed_run_index.py" "$@"
+}
+
 # The runs-index rows of the docs-demo backend's seeded traces, as the owner's runs through
-# the key setup minted: the Tracing tab lists them and their traces open, since a trace is
+# the key setup minted: the Runs tab lists them and their traces open, since a trace is
 # served only to the caller whose runs-index row names it and the backend seeds its traces
-# in memory, never through a dispatch. Written through the skeleton's own runs-index store
-# into the boot's `default` database; a target stack keeps its own index.
+# in memory, never through a dispatch. A target stack keeps its own index.
 if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
   read -r SETUP_OWNER_ID SETUP_KEY_ID < <(printf '%s' "${setup_resp}" \
     | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(d["owner_user_id"], d["key_user_id"])')
   [[ -n "${SETUP_OWNER_ID:-}" && -n "${SETUP_KEY_ID:-}" ]] \
     || die "POST /api/setup did not name the owner and its key: ${setup_resp}"
   log "seeding the runs-index rows of the docs-demo traces for ${SETUP_OWNER_ID}"
-  TAI_DATABASE_DEFAULT_PG_HOST="${TAI_DATABASE_DEFAULT_PG_HOST:-127.0.0.1}" \
-    TAI_DATABASE_DEFAULT_PG_PORT="${PG_HOST_PORT:-55432}" \
-    TAI_DATABASE_DEFAULT_PG_USER="${TAI_DATABASE_DEFAULT_PG_USER:-postgres}" \
-    TAI_DATABASE_DEFAULT_PG_PASSWORD="${TAI_DATABASE_DEFAULT_PG_PASSWORD:-postgres}" \
-    TAI_DATABASE_DEFAULT_PG_DB="${TAI_DATABASE_DEFAULT_PG_DB:-tai}" \
-    "${MONOREPO_DIR}/.venv/bin/python" "${E2E_DIR}/docs-demo/monitoring-plugin/seed_run_index.py" \
-    --principal "${SETUP_OWNER_ID}" --key "${SETUP_KEY_ID}" \
+  seed_run_index --principal "${SETUP_OWNER_ID}" --key "${SETUP_KEY_ID}" \
     || die "seeding the runs-index rows of the docs-demo traces failed"
 fi
 
@@ -610,6 +614,14 @@ for preset in morning_greeting shift_handover; do
   api "${BASE_URL}/api/presets" | grep -q "\"${preset}\"" \
     || die "the seeded preset '${preset}' is not in the presets list — the Presets screen would be short"
 done
+
+# The seeded editor's runs of those presets: the owner reads the presets and not the editor's
+# rows, so the Runs tab lists them as facts only. A target stack keeps its own index.
+if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
+  log "seeding the runs-index rows of ${OWNER_USER_ID}'s runs of the demo presets"
+  seed_run_index --principal "${OWNER_USER_ID}" --preset morning_greeting --preset shift_handover \
+    || die "seeding the runs-index rows of the demo presets' runs failed"
+fi
 
 # --- 7e. Seed the conversation route + its threads (Conversations screen) ---
 # The Conversations shot deep-links a route's thread list beside one thread's transcript,
