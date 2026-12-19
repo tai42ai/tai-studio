@@ -85,6 +85,8 @@ describe('RunsTable — states', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not load more runs: page two exploded');
+    // On a narrow screen Retry goes under the text, its word whole.
+    expect(alert).toHaveStyle({ flexWrap: 'wrap' });
     expect(screen.getByTestId('run-row-r1')).toBeInTheDocument();
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
     expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument();

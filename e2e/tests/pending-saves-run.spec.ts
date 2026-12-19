@@ -1,7 +1,7 @@
 /**
  * The Pending saves card's run id, against the LIVE boot skeleton with the pending-saves door
  * (`GET /api/state-pending-saves`) and the runs index (`GET /api/runs`) fulfilled via
- * `page.route` with one run id: the card's Run cell and the Tracing tab's row show that id
+ * `page.route` with one run id: the card's Run cell and the Runs tab's row show that id
  * cut and titled the same way.
  */
 import { expect, type Page } from '@playwright/test';
@@ -85,9 +85,7 @@ async function serve(page: Page): Promise<void> {
   );
 }
 
-test("a pending save's run id reads as the Tracing tab's row shows the same id", async ({
-  page,
-}) => {
+test("a pending save's run id reads as the Runs tab's row shows the same id", async ({ page }) => {
   await seedCredential(page);
   await serve(page);
 
@@ -97,7 +95,7 @@ test("a pending save's run id reads as the Tracing tab's row shows the same id",
   await expect(savedBy).toBeVisible();
   await expect(savedBy).toHaveAttribute('title', RUN_ID);
 
-  await page.goto('/observability?tab=tracing');
+  await page.goto('/observability?tab=runs');
   const listed = page
     .getByTestId(`run-row-${RUN_ID}`)
     .getByRole('cell', { name: RUN_ID_SHOWN, exact: true });

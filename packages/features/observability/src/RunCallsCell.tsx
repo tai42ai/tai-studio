@@ -58,7 +58,7 @@ export function RunCallsCell({ calls }: { readonly calls: Run['calls'] }): React
     <TD>
       <details style={{ cursor: 'auto' }}>
         <summary style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
-          {`${String(calls.length)} calls`}
+          {calls.length === 1 ? '1 call' : `${String(calls.length)} calls`}
         </summary>
         <Table>
           <THead>

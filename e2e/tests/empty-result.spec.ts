@@ -83,7 +83,7 @@ test('a tool span that ended with an empty output says the tool returned an empt
   page,
 }) => {
   await stubTrace(page);
-  await page.goto(`/observability?tab=tracing&trace=${TRACE_ID}`);
+  await page.goto(`/observability?tab=runs&trace=${TRACE_ID}`);
 
   await page.locator('[data-testid="waterfall-row"][data-span-id="empty-tool"]').click();
   const detail = page.getByTestId('span-detail');

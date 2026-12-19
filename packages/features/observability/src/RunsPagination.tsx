@@ -45,6 +45,7 @@ function FailedLoadMore({
       role="alert"
       style={{
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 'var(--tai-space-2)',

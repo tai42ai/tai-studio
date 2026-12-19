@@ -220,21 +220,11 @@ export async function answerInteraction(
   expect(res.status()).toBe(200);
 }
 
-/** The preset the held-delete frame shows, the route that holds it, and its owner. */
-const HELD_PRESET = 'relay-echo';
-const HELD_ROUTE = 'chat-line';
-const HELD_PRESET_OWNER = 'p-e2e';
-
-/**
- * Open the owner's delete confirm for a preset a conversation route still holds, its
- * holder list drawn. The session acts as the preset's owner from here on; the preset
- * list, its detail and its delete-holder read are served here, so the frame needs no
- * seeded preset and writes nothing; every other read falls through to the live skeleton.
- */
-export async function openHeldPresetDelete(page: Page): Promise<Locator> {
-  const record = {
-    name: HELD_PRESET,
-    owner: HELD_PRESET_OWNER,
+/** One of `owner`'s presets, as `GET /api/presets` lists it. */
+export function presetRecord(name: string, owner: string): Record<string, unknown> {
+  return {
+    name,
+    owner,
     shared_with: null,
     enabled: true,
     base_tool: 'studio_demo_echo',
@@ -250,6 +240,21 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
     used_by: [],
     uses: [],
   };
+}
+
+/** The preset the held-delete frame shows, the route that holds it, and its owner. */
+const HELD_PRESET = 'relay-echo';
+const HELD_ROUTE = 'chat-line';
+const HELD_PRESET_OWNER = 'p-e2e';
+
+/**
+ * Open the owner's delete confirm for a preset a conversation route still holds, its
+ * holder list drawn. The session acts as the preset's owner from here on; the preset
+ * list, its detail and its delete-holder read are served here, so the frame needs no
+ * seeded preset and writes nothing; every other read falls through to the live skeleton.
+ */
+export async function openHeldPresetDelete(page: Page): Promise<Locator> {
+  const record = presetRecord(HELD_PRESET, HELD_PRESET_OWNER);
   const served: Record<string, unknown> = {
     '/api/presets': [record],
     [`/api/presets/${HELD_PRESET}`]: { ...record, fixed_kwargs: {} },

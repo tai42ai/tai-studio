@@ -110,6 +110,17 @@ describe('RunRow', () => {
     );
   });
 
+  it('keeps the tool and the preset with its version on one line', async () => {
+    const run = { ...ownRun('r1', null), tool: 'digest-notes', preset: 'nightly-digest' };
+    renderWithProviders(<ObservabilityPage search={{ tab: 'runs' }} />, {
+      client: runsClient({ listRuns: onePage([run]) }),
+    });
+
+    for (const text of ['digest-notes', 'nightly-digest v2']) {
+      expect(await screen.findByRole('cell', { name: text })).toHaveStyle({ whiteSpace: 'nowrap' });
+    }
+  });
+
   it('right-aligns the numeric columns', async () => {
     const client = runsClient({ listRuns: onePage([ownRun('r1', 't1')]) });
     renderWithProviders(<ObservabilityPage search={{ tab: 'runs' }} />, { client });
@@ -173,7 +184,7 @@ describe('RunRow', () => {
       client,
     });
 
-    await user.click(await screen.findByText('1 calls'));
+    await user.click(await screen.findByText('1 call'));
     await user.click(screen.getByRole('columnheader', { name: 'Name' }));
     expect(navigate).not.toHaveBeenCalled();
   });

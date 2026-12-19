@@ -165,7 +165,7 @@ routers_modules:
   # the monitoring backend named under `monitoring_module` below. Listed before
   # `plugins` — the SPA catch-all stays LAST.
   - tai42_skeleton.routers.observability
-  # The runs index (`/api/runs*`). The Tracing tab lists it and exports it; without this
+  # The runs index (`/api/runs*`). The Runs tab lists it and exports it; without this
   # router both answer 404 and the tab shows an error in place of its table. Its rows
   # live in the compose Postgres, where boot.sh seeds one per demo trace.
   - tai42_skeleton.routers.runs
@@ -183,7 +183,7 @@ backend_module: tai42_backend_rq
 # The seeded neutral monitoring backend: a real MonitoringWriter/MonitoringReader
 # over an in-memory store holding a deterministic trace dataset, so the
 # observability suite's live legs read real traces and recorded references through the
-# production `/api/observability/*` routes. The runs the Tracing tab lists
+# production `/api/observability/*` routes. The runs the Runs tab lists
 # are the runs index's, which boot.sh seeds with a row per trace.
 # boot.sh installs the package into the skeleton env.
 monitoring_module: docs_demo_monitoring

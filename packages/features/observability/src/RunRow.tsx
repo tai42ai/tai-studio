@@ -135,8 +135,10 @@ export function RunRow({ run, search, onOpen }: RunRowProps): ReactNode {
         {run.door}
       </TD>
       <PrincipalCell run={run} />
-      <TD className="tai-mono">{run.tool ?? EMPTY_PLACEHOLDER}</TD>
-      <TD>{presetText(run)}</TD>
+      <TD className="tai-mono" style={NOWRAP}>
+        {run.tool ?? EMPTY_PLACEHOLDER}
+      </TD>
+      <TD style={NOWRAP}>{presetText(run)}</TD>
       <TD>
         <Badge variant={OUTCOME_VARIANT[run.outcome]}>{RUN_OUTCOME_LABEL[run.outcome]}</Badge>
       </TD>

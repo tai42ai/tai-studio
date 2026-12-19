@@ -78,6 +78,11 @@ describe('RunCallsCell', () => {
     expect(screen.getByText(/newer/)).toBeVisible();
   });
 
+  it('counts one call in the singular', () => {
+    renderCell([call('echo', {})]);
+    expect(screen.getByText('1 call')).toBeInTheDocument();
+  });
+
   it.each([
     ['no call', []],
     ['a row without the field', null],

@@ -267,16 +267,16 @@ for (const width of LADDER) {
       ).toBeLessThanOrEqual(0);
     });
 
-    test('the observability tracing view never scrolls sideways', async ({ page }) => {
+    test('the observability runs tab never scrolls sideways', async ({ page }) => {
       await seedCredential(page);
       await page.goto('/observability');
       await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-      await page.getByRole('tab', { name: 'Tracing' }).click();
-      // The tracing panel commits its own content region under the tabs.
+      await page.getByRole('tab', { name: 'Runs' }).click();
+      // The runs panel commits its own content region under the tabs.
       await expect(page.getByRole('tabpanel')).toBeVisible();
       expect(
         await horizontalOverflow(page),
-        `observability tracing overflows horizontally at ${String(width)} px`,
+        `observability runs overflows horizontally at ${String(width)} px`,
       ).toBeLessThanOrEqual(0);
     });
   });

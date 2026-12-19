@@ -33,6 +33,7 @@ import {
   openRouteDialog,
   seedCredential,
 } from './helpers';
+import { openRunsTab } from './runs-stubs';
 
 needs();
 
@@ -144,6 +145,12 @@ for (const scheme of ['light', 'dark'] as const) {
           await audit(`${route} (create route, pickers drawn)`);
         }
       }
+
+      // The Runs tab: own and facts-only rows, a turn's calls disclosed. Last, since the reads
+      // it serves stay served.
+      await openRunsTab(page);
+      await waitForFeaturePage(page);
+      await audit('/observability (runs tab)');
 
       const evidenceDir = join(test.info().project.outputDir, 'a11y-evidence');
       mkdirSync(evidenceDir, { recursive: true });
