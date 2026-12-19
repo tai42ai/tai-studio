@@ -14,7 +14,8 @@ export const OUTCOME_ANY = 'any';
 /** The Preset value that stands for no filter: no preset has an empty name. */
 export const PRESET_ANY = '';
 
-const RUN_OUTCOME_LABEL: Readonly<Record<RunOutcome, string>> = {
+/** The word each outcome is shown by. */
+export const RUN_OUTCOME_LABEL: Readonly<Record<RunOutcome, string>> = {
   running: 'Running',
   success: 'Success',
   error: 'Error',
