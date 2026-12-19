@@ -9,9 +9,9 @@ import type { ConnectionView } from '@tai42/api-client';
 import { AppLink, EMPTY_PLACEHOLDER, Skeleton } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import type { DetailReads } from '../reads/use-detail-reads';
 import { OpeningFailure, PanelRow } from './PanelCard';
 import { ownConnectionOf, signInConnectorOf } from './sign-in';
-import type { DetailReads } from './use-detail-reads';
 
 function SignInLink({
   connector,

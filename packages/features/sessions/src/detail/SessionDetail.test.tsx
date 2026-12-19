@@ -18,7 +18,7 @@ import { SessionsPage } from '../SessionsPage';
 import { agentVersion, makeSession, renderWithProviders, sessionsProjection } from '../test-utils';
 import { type Inbox, question, scriptedInbox, settle } from './cards/test-utils';
 import { sessionFrame } from './fold/test-utils';
-import { connectionListing, kindListing, makeDetail, sandboxInfo } from './record/test-utils';
+import { connectionListing, kindListing, makeDetail, sandboxInfo } from './reads/test-utils';
 import { droppedConnection, openConnection, withId } from './stream/test-utils';
 
 const downloadBlob = vi.hoisted(() => vi.fn());

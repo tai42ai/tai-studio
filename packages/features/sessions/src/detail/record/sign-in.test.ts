@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { kindListing, SIGN_IN_CONNECTOR, signInConnection } from '../reads/test-utils';
 import { ownConnectionOf, signInConnectorOf } from './sign-in';
-import { kindListing, SIGN_IN_CONNECTOR, signInConnection } from './test-utils';
 
 describe('the connector a kind signs in through', () => {
   it("is the kind's own entry's", () => {

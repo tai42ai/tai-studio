@@ -12,8 +12,8 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { makeSession, renderWithProviders } from '../../test-utils';
 import { EMPTY_TIMELINE } from '../fold';
-import { kindListing } from '../record/test-utils';
-import { useDetailReads } from '../record/use-detail-reads';
+import { kindListing } from '../reads/test-utils';
+import { useDetailReads } from '../reads/use-detail-reads';
 import { StateLine } from '../state/StateLine';
 import { FilesPanel } from './FilesPanel';
 import { useWorkspaceFiles } from './use-workspace-files';

@@ -13,7 +13,7 @@ import {
 } from '@tai42/studio-sdk';
 import { type ReactNode, useId, useRef } from 'react';
 
-import type { DetailReads } from '../record/use-detail-reads';
+import type { DetailReads } from '../reads/use-detail-reads';
 import { stateRow } from '../state/state-table';
 import { SANDBOX_OFF, SANDBOX_STARTING } from '../state/state-text';
 import { EntriesTable } from './EntriesTable';

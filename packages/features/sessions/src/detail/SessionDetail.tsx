@@ -18,7 +18,7 @@ import type { ReactNode, RefObject } from 'react';
 
 import { sessionDetailKey, type SessionsFilter } from '../keys';
 import { ActDialogs, HeaderActLines, HeaderActs, type SessionActs, useSessionActs } from './acts';
-import { type DetailReads, useDetailReads } from './record/use-detail-reads';
+import { type DetailReads, useDetailReads } from './reads/use-detail-reads';
 import { detailRefusal } from './refusal';
 import { SessionColumns } from './SessionColumns';
 import { usePendingActs } from './state/use-pending-acts';

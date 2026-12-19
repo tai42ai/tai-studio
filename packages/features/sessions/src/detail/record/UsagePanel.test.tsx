@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { makeDetail, rowLabels, rowValue } from './test-utils';
+import { makeDetail } from '../reads/test-utils';
+import { rowLabels, rowValue } from './test-utils';
 import { UsagePanel } from './UsagePanel';
 
 describe('the usage panel', () => {

@@ -11,17 +11,16 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { agentVersion, renderWithProviders } from '../../test-utils';
-import { RecordPanel } from './RecordPanel';
 import {
   connectionListing,
   kindListing,
   makeDetail,
-  rowLabels,
-  rowValue,
   sandboxInfo,
   signInConnection,
-} from './test-utils';
-import { useDetailReads } from './use-detail-reads';
+} from '../reads/test-utils';
+import { useDetailReads } from '../reads/use-detail-reads';
+import { RecordPanel } from './RecordPanel';
+import { rowLabels, rowValue } from './test-utils';
 
 type Reads =
   'getSession' | 'listAgentKinds' | 'listConnections' | 'getSandbox' | 'listAgentVersions';

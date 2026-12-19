@@ -10,11 +10,11 @@ import { AppLink, Badge, CopyField, formatTimestamp } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { sessionComputeWord, sessionStateVariant, sessionStateWord } from '../../session-words';
+import type { DetailReads } from '../reads/use-detail-reads';
 import { ForkedFrom } from './ForkedFrom';
 import { idleShutdownWords } from './idle-shutdown';
 import { OpeningFailure, PanelCard, PanelRow } from './PanelCard';
 import { SignInRow } from './SignInRow';
-import type { DetailReads } from './use-detail-reads';
 
 export interface RecordPanelProps extends Pick<DetailReads, 'kinds' | 'connections' | 'sandbox'> {
   readonly session: SessionDetail;
