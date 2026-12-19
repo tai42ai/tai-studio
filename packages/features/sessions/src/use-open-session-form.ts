@@ -31,10 +31,10 @@ export interface OpenSessionForm {
   readonly body: OpenBody;
 }
 
-/** The agent the address names, where the listing holds it and it can be opened. */
-function askedAgent(agents: OpeningRead<AgentListing>, asked: string | undefined): string {
+/** The wanted agent, where the listing holds it and it can be opened; else `''`. */
+function offeredAgent(agents: OpeningRead<AgentListing>, wanted: string | undefined): string {
   if (agents.status !== 'landed') return '';
-  return agents.data.items.find((item) => item.name === asked && item.enabled)?.name ?? '';
+  return agents.data.items.find((item) => item.name === wanted && item.enabled)?.name ?? '';
 }
 
 function newestFirst(
@@ -52,7 +52,7 @@ export function useOpenSessionForm(asked: string | undefined): OpenSessionForm {
   const [touched, setTouched] = useState<boolean | undefined>(undefined);
 
   const agents = useOpeningRead(agentsQuery(api));
-  const agent = pickedAgent ?? askedAgent(agents, asked);
+  const agent = offeredAgent(agents, pickedAgent ?? asked);
 
   const versions = newestFirst(
     useOpeningRead({ ...agentVersionsQuery(api, agent), enabled: agent !== '' }),
@@ -61,7 +61,7 @@ export function useOpenSessionForm(asked: string | undefined): OpenSessionForm {
     versions.status === 'landed'
       ? versions.data.find((entry) => entry.is_current)?.version
       : undefined;
-  const version = pickedVersion ?? active;
+  const version = agent === '' ? undefined : (pickedVersion ?? active);
 
   const versionRead = useOpeningRead({
     ...agentVersionQuery(api, agent, version ?? 0),

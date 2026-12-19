@@ -358,6 +358,33 @@ describe('a choice gone back to', () => {
   });
 });
 
+describe('an agent that leaves the listing', () => {
+  it.each([
+    ['named by the address', undefined],
+    ['picked', 'reader'],
+  ])('%s is no longer chosen, and nothing is read for it', async (_how, picked) => {
+    const { user, queryClient } = await openedOnWriter();
+    if (picked !== undefined) await choose(user, 'Agent', picked);
+    await choose(user, 'Version', picked === undefined ? 'v1' : 'v7 (active)');
+    await settleReads();
+    const [, versionLists, versions] = readsMade();
+    const left = picked ?? 'writer';
+    api.listAgents.mockResolvedValue(
+      agentListing(
+        ...['writer', 'reader'].filter((name) => name !== left).map((name) => ({ name })),
+      ),
+    );
+    // The listing alone is read again, so every other read counted is one the dialog began.
+    await act(() => queryClient.invalidateQueries({ queryKey: agentsListKey }));
+    await settleReads();
+    expect(await agentControl()).toHaveTextContent('Search agents');
+    expect(screen.queryByRole('combobox', { name: 'Version' })).toBeNull();
+    expect(openButton()).toBeDisabled();
+    expect(keepRunning()).toBePartiallyChecked();
+    expect(readsMade().slice(1)).toEqual([versionLists, versions]);
+  });
+});
+
 describe('the open', () => {
   it('leaves the address without `open`, then moves to the session', async () => {
     const { user, navigate, onClose, onFailed } = renderDialog({ open: 'writer', state: 'idle' });
