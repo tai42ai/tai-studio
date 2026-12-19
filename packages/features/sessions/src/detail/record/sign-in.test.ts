@@ -5,11 +5,11 @@ import { kindListing, SIGN_IN_CONNECTOR, signInConnection } from './test-utils';
 
 describe('the connector a kind signs in through', () => {
   it("is the kind's own entry's", () => {
-    expect(signInConnectorOf(kindListing(), 'claude-code')).toBe(SIGN_IN_CONNECTOR);
+    expect(signInConnectorOf(kindListing(), 'demo')).toBe(SIGN_IN_CONNECTOR);
   });
 
   it('is none where the kind names none or is not installed', () => {
-    expect(signInConnectorOf(kindListing(null), 'claude-code')).toBeNull();
+    expect(signInConnectorOf(kindListing(null), 'demo')).toBeNull();
     expect(signInConnectorOf(kindListing(), 'another-kind')).toBeNull();
   });
 });

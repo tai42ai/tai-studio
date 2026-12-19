@@ -101,7 +101,7 @@ describe("the record's rows", () => {
     expect(rowValue('State')).toHaveTextContent(/^Idle$/);
     expect(rowValue('Compute')).toHaveTextContent(/^Up$/);
     expect(rowValue('Agent')).toHaveTextContent(/^writer v3$/);
-    expect(rowValue('Kind')).toHaveTextContent(/^claude-code$/);
+    expect(rowValue('Kind')).toHaveTextContent(/^demo$/);
     expect(rowValue('Opened')).toHaveTextContent(formatTimestamp('2026-12-01T09:00:00Z'));
     expect(rowValue('Last turn')).toHaveTextContent(/^No turn yet$/);
     expect(rowValue('Runs until').textContent).toBe(formatTimestamp('2999-01-01T00:00:00Z'));
@@ -254,14 +254,14 @@ describe("a read's opening failure", () => {
   it('of the kinds shows once, under the Kind, the Sign-in row reading "—"', async () => {
     api.listAgentKinds.mockRejectedValueOnce(away('kinds'));
     const { user } = await renderPanel();
-    expect(rowValue('Kind')).toHaveTextContent('claude-code');
+    expect(rowValue('Kind')).toHaveTextContent('demo');
     expect(screen.getAllByText('kinds are away')).toHaveLength(1);
     expect(signIn().textContent).toBe('—');
     await user.click(retryIn('Kind'));
     await waitFor(() => {
       expect(signIn().textContent).toBe('Signed in as alice@acme.example');
     });
-    expect(rowValue('Kind').textContent).toBe('claude-code');
+    expect(rowValue('Kind').textContent).toBe('demo');
   });
 
   it('of the sandbox leaves the tier alone, with the text and its Retry', async () => {
@@ -294,7 +294,7 @@ describe('the reads', () => {
     expect(await screen.findByText('Could not refresh session: servers are away')).toBeVisible();
     await settleReads();
     expect(signIn().textContent).toBe('Signed in as alice@acme.example');
-    expect(rowValue('Kind').textContent).toBe('claude-code');
+    expect(rowValue('Kind').textContent).toBe('demo');
     expect(rowValue('Network').textContent).toBe('internal');
   });
 

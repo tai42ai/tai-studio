@@ -29,12 +29,12 @@ export function kindListing(connector: string | null = SIGN_IN_CONNECTOR): Agent
   return {
     items: [
       {
-        name: 'claude-code',
+        name: 'demo',
         description: 'A coding agent.',
         capabilities: { custom_image: false, images: false, structured_output: false },
         kind_settings_schema: {},
         signin_connector: connector,
-        skills_path: '.claude/skills',
+        skills_path: '.demo/skills',
       },
     ],
     total: 1,

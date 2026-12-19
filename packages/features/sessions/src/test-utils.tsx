@@ -115,7 +115,7 @@ export function makeSession(overrides: Partial<schemas.Session> = {}): schemas.S
     idle_shutdown_seconds: 600,
     keep_running: false,
     key: null,
-    kind: 'claude-code',
+    kind: 'demo',
     kind_state_until: null,
     last_files_at: null,
     last_turn_at: null,
@@ -140,7 +140,7 @@ export function agentListing(
 ): AgentListing {
   return {
     items: agents.map((agent) => ({
-      kind: 'claude-code',
+      kind: 'demo',
       version: 1,
       owner: 'u-test',
       visibility: 'private',
@@ -163,7 +163,7 @@ export function agentVersion(
 ): AgentTemplateVersion {
   return agentTemplateVersion.parse({
     version,
-    body: { kind: 'claude-code', instructions: 'Write the notes.', keep_running: keepRunning },
+    body: { kind: 'demo', instructions: 'Write the notes.', keep_running: keepRunning },
     created_at: '2026-12-01T00:00:00Z',
     is_current: active,
     tags,

@@ -50,9 +50,9 @@ describe('a picked file', () => {
 
   it('of a folder’s contents lands without the folder’s name, its row showing all of the path', () => {
     const file = inFolder('mine/review/SKILL.md');
-    expect(placeContents('.claude/skills')(file)).toEqual({
-      to: '.claude/skills/review/SKILL.md',
-      shown: '.claude/skills/review/SKILL.md',
+    expect(placeContents('.demo/skills')(file)).toEqual({
+      to: '.demo/skills/review/SKILL.md',
+      shown: '.demo/skills/review/SKILL.md',
     });
   });
 });

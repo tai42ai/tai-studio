@@ -30,7 +30,7 @@ beforeEach(() => {
     listAgents: vi.fn(() =>
       Promise.resolve(
         agentListing(
-          { name: 'writer', kind: 'claude-code' },
+          { name: 'writer', kind: 'demo' },
           { name: 'reader', kind: 'deep-agent' },
           { name: 'old', enabled: false },
         ),

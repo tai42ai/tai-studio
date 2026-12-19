@@ -25,7 +25,7 @@ vi.mock('@tai42/studio-sdk', async (importOriginal) => ({
 }));
 
 const AT = '2026-12-02T10:00:00Z';
-const SKILLS = '.claude/skills';
+const SKILLS = '.demo/skills';
 const ASLEEP_LINE = 'The workspace is asleep. Listing it wakes the sandbox.';
 const OFF_LINE = 'The sandbox is off. Listing the workspace starts it.';
 
