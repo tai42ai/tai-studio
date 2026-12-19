@@ -143,8 +143,8 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     },
   };
 
-  // The connector of the sign-in that returned here and failed, whose notice the connect
-  // page's dialog carries.
+  // The connector of the sign-in that returned here and failed — its stash's, or this page's
+  // where the stash said nothing readable — whose notice the connect page's dialog carries.
   const [returnedFailed, setReturnedFailed] = useState<string | null>(null);
   const resumed = useFinishFlow<string | null>((answer, connectorId) => {
     connected(answer, connectorId);
@@ -156,7 +156,9 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       resumed.finish(answer, flow?.connector ?? null, flow?.pendingAct ?? null);
     },
     onFailure: (notice, flow) => {
-      setReturnedFailed(flow?.connector ?? null);
+      // A stash that cannot be read still brought the sign-in back here: the page it returned
+      // to is its.
+      setReturnedFailed(flow?.connector ?? pageConnector);
       notConnected(notice);
     },
   });
