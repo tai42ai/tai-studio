@@ -31,7 +31,7 @@ import {
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, type Ref, useMemo, useState } from 'react';
 
 import { traceKey } from './keys';
 import {
@@ -229,9 +229,12 @@ function Loaded({
 export function TraceView({
   traceId,
   onBack,
+  regionRef,
 }: {
   readonly traceId: string;
   readonly onBack: () => void;
+  /** The view whole, which takes the keyboard focus where the trace is opened on the page. */
+  readonly regionRef?: Ref<HTMLElement>;
 }): ReactNode {
   const api = useApi();
   const query = useQuery({
@@ -248,7 +251,12 @@ export function TraceView({
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
+    <section
+      ref={regionRef}
+      tabIndex={-1}
+      aria-label="Trace"
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
+    >
       <div>
         <Button variant="ghost" onClick={onBack}>
           <ArrowLeftIcon />
@@ -270,6 +278,6 @@ export function TraceView({
       ) : (
         <Loaded trace={query.data} traceId={traceId} />
       )}
-    </div>
+    </section>
   );
 }

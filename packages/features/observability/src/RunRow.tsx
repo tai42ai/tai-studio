@@ -107,6 +107,11 @@ function SessionCell({ run }: { readonly run: Run }): ReactNode {
   );
 }
 
+/** The selector of the link that opens a trace, within the runs table. */
+export function traceLinkOf(traceId: string): string {
+  return `[data-trace-id="${CSS.escape(traceId)}"] > td:last-child a`;
+}
+
 export interface RunRowProps {
   readonly run: Run;
   /** The address the row is listed under, which a link to its trace keeps. */

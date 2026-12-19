@@ -81,7 +81,7 @@ function ancestorChain(element: HTMLElement): HTMLElement[] {
  *
  * @returns whether the focus actually landed.
  */
-function focusAsFallback(element: HTMLElement): boolean {
+export function focusAsFallback(element: HTMLElement): boolean {
   const borrowed = !element.hasAttribute('tabindex');
   if (borrowed) element.setAttribute('tabindex', '-1');
   element.focus();

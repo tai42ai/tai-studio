@@ -49,7 +49,7 @@ import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RecycleRoll } from '@tai42/api-client';
 import type { Ref } from 'react';
-import type { RefCallback } from 'react';
+import { RefCallback } from 'react';
 import { ReferenceHolder } from '@tai42/api-client';
 import { RefObject } from 'react';
 import { RunAnswer } from '@tai42/api-client';
@@ -1005,6 +1005,12 @@ export function defaultValueForSchema(schema: JsonSchema, root?: JsonSchema): un
 
 // @public
 export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery;
+
+// @public (undocumented)
+export interface DetailFocus {
+    readonly detailRef: RefCallback<HTMLElement>;
+    readonly listRef: RefObject<HTMLDivElement | null>;
+}
 
 // @public (undocumented)
 export function Dialog(input: DialogProps): JSX.Element;
@@ -5106,6 +5112,9 @@ export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder 
 
 // @public
 export function useDebouncedValue<T>(value: T, delayMs: number): T;
+
+// @public (undocumented)
+export function useDetailFocus(selected: string | undefined, openerOf: (selected: string) => string): DetailFocus;
 
 // @public
 export function useExecutionKeyBinding(): ExecutionKeyBinding;

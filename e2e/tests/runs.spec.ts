@@ -252,7 +252,7 @@ test('Export JSON downloads the rows of the same filters as runs.json', async ({
   ).toEqual([['json', 'success']]);
 });
 
-test("a row's View link opens its trace from the keyboard, and Back to runs keeps the filters", async ({
+test("a row's View link opens its trace from the keyboard, and Back to runs keeps the filters and the focus", async ({
   page,
 }) => {
   await stubObservability(page);
@@ -263,9 +263,10 @@ test("a row's View link opens its trace from the keyboard, and Back to runs keep
 
   await expect(page).toHaveURL((url) => url.searchParams.get('trace') === TRACE_ID);
   await expect(page.getByTestId('trace-summary')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Trace', exact: true })).toBeFocused();
 
-  await page.getByRole('button', { name: 'Back to runs' }).click();
-  await expect(own).toBeVisible();
+  await page.getByRole('button', { name: 'Back to runs' }).press('Enter');
+  await expect(own.getByRole('link', { name: 'View', exact: true })).toBeFocused();
   await expect(page).toHaveURL(
     ({ searchParams }) => !searchParams.has('trace') && searchParams.get('outcome') === 'success',
   );

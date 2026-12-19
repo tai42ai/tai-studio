@@ -52,6 +52,7 @@ import {
   useBreakpoint,
   useCapabilities,
   useCreateFolder,
+  useDetailFocus,
   useReloadToolDisplayNames,
   useReportToolMetaRefusal,
   useSearchCommit,
@@ -59,7 +60,7 @@ import {
   useToolMetaWriteAccess,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useCallback, useRef, useState } from 'react';
 
 import { RunPanel } from './RunPanel';
 import { ToolAdminCard } from './ToolAdminCard';
@@ -189,7 +190,7 @@ function ToolDetailPane({
   readonly selectionAvailable: boolean;
   readonly showBack: boolean;
   readonly onBack: () => void;
-  readonly detailHeadingRef: RefObject<HTMLHeadingElement | null>;
+  readonly detailHeadingRef: Ref<HTMLHeadingElement>;
 }): ReactNode {
   return (
     <Stack gap={6} className="tai-split-detail">
@@ -273,20 +274,10 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
   );
   const createFolder = useCreateFolder(onFoldersChanged);
 
-  const listRef = useRef<HTMLDivElement>(null);
-  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
-  const prevSelected = useRef<string | undefined>(selected);
-
-  useEffect(() => {
-    if (selected === prevSelected.current) return;
-    const previous = prevSelected.current;
-    prevSelected.current = selected;
-    if (selected !== undefined) {
-      detailHeadingRef.current?.focus();
-    } else if (previous !== undefined) {
-      listRef.current?.querySelector<HTMLElement>(`[aria-label="Open tool ${previous}"]`)?.focus();
-    }
-  }, [selected]);
+  const { listRef, detailRef } = useDetailFocus(
+    selected,
+    (name) => `[aria-label="Open tool ${CSS.escape(name)}"]`,
+  );
 
   const selectionAvailable =
     selected === undefined ||
@@ -330,7 +321,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
             selectionAvailable={selectionAvailable}
             showBack={showBack}
             onBack={clearSelection}
-            detailHeadingRef={detailHeadingRef}
+            detailHeadingRef={detailRef}
           />
         </div>
 

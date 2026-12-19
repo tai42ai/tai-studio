@@ -30,6 +30,7 @@ import {
   Skeleton,
   useApi,
   useBreakpoint,
+  useDetailFocus,
   useShareLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -41,7 +42,6 @@ import { ResourceBrowser } from './ResourceBrowser';
 import { monoStyle } from './storage-view';
 import { StorageDetail } from './StorageDetail';
 import { UploadDialog } from './UploadDialog';
-import { useDetailFocus } from './use-detail-focus';
 import { type StorageDoors, useStorageDoors } from './use-storage-doors';
 
 /** The page header every Storage state shares. */
@@ -85,7 +85,10 @@ function StorageBody({
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const selected = search.id;
-  const { listRef, setDetailHeading } = useDetailFocus(selected);
+  const { listRef, detailRef } = useDetailFocus(
+    selected,
+    (id) => `[aria-label="Open ${CSS.escape(id)}"]`,
+  );
   const list = doors.list;
   if (list === null) {
     return (
@@ -127,7 +130,7 @@ function StorageBody({
               id={selected}
               doors={doors}
               filter={filter}
-              headingRef={setDetailHeading}
+              headingRef={detailRef}
               shareEnds={shareEnds}
             />
           ) : (
