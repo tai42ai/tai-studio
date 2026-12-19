@@ -18,9 +18,11 @@ import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 
 import type { StreamInteraction } from '../../hooks/interactions-stream';
+import { seedItem } from '../../hooks/test-interactions-stream';
 import { useAnswerInteraction } from '../../hooks/useAnswerInteraction';
 import { ApiProvider } from '../../hooks/useApi';
 import { UnauthorizedProvider } from '../../hooks/useUnauthorized';
+import { MEDIA_GRAMMAR } from '../test-media-grammar';
 import { InteractionCard } from './interaction-card';
 
 type Malformed = Extract<ParsedBlock<never>, { malformed: true }>;
@@ -94,20 +96,7 @@ export function question({
   ...frame
 }: SentQuestion): StreamInteraction {
   return {
-    interaction_id: 'q-1',
-    group_id: 'g-1',
-    question: '',
-    answer_format: 'text',
-    format_payload: {},
-    created_at: '2026-07-04T00:00:00Z',
-    timeout_at: '2026-07-04T00:05:00Z',
-    sensitive: false,
-    server_verified: null,
-    channel: null,
-    recipient: null,
-    origin: null,
-    audience: null,
-    payload: null,
+    ...seedItem('q-1'),
     answered: false,
     ...frame,
     data: parsed(data, completeData),
@@ -128,12 +117,6 @@ export function question({
       ) ?? null,
   };
 }
-
-/** The served-media grammar the injected client carries. */
-const constants = {
-  MEDIA_ROUTE_PREFIX: '/api/interactions/media/',
-  MEDIA_ID_PATTERN: '[A-Za-z0-9_-]{43}',
-};
 
 function CardHost({
   interaction,
@@ -176,7 +159,7 @@ export function renderCard(
 ): { container: HTMLElement; update: (next: StreamInteraction) => void } {
   const client = {
     baseUrl,
-    constants,
+    constants: MEDIA_GRAMMAR,
     answerInteraction: answer,
     reactInteraction: react,
   } as unknown as ApiClient;

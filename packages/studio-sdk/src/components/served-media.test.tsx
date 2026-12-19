@@ -1,4 +1,4 @@
-import type { ApiClient, ServedConstants } from '@tai42/api-client';
+import type { ApiClient } from '@tai42/api-client';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -12,17 +12,12 @@ import {
   MediaPlayer,
   resolveMediaSrc,
 } from './served-media';
-
-// The served-media grammar the injected client carries: fixture data for the platform's published values.
-const GRAMMAR = {
-  MEDIA_ROUTE_PREFIX: '/api/interactions/media/',
-  MEDIA_ID_PATTERN: '[A-Za-z0-9_-]{43}',
-} satisfies Pick<ServedConstants, 'MEDIA_ROUTE_PREFIX' | 'MEDIA_ID_PATTERN'>;
+import { MEDIA_GRAMMAR } from './test-media-grammar';
 
 // A served-media reference under that grammar: 43 urlsafe-base64 id chars after the route prefix.
 const SERVED = `/api/interactions/media/${'a'.repeat(43)}`;
 
-function withApi(ui: ReactElement, baseUrl: string, grammar: object = GRAMMAR): void {
+function withApi(ui: ReactElement, baseUrl: string, grammar: object = MEDIA_GRAMMAR): void {
   const client = { baseUrl, constants: grammar } as unknown as ApiClient;
   const wrapper = ({ children }: { readonly children: ReactNode }): ReactElement => (
     <ApiProvider value={client}>{children}</ApiProvider>
@@ -32,55 +27,57 @@ function withApi(ui: ReactElement, baseUrl: string, grammar: object = GRAMMAR): 
 
 describe('isRenderableMediaSrc', () => {
   it('admits an https url and the platform served-media reference', () => {
-    expect(isRenderableMediaSrc('https://example.com/a.png', GRAMMAR)).toBe(true);
-    expect(isRenderableMediaSrc(SERVED, GRAMMAR)).toBe(true);
+    expect(isRenderableMediaSrc('https://example.com/a.png', MEDIA_GRAMMAR)).toBe(true);
+    expect(isRenderableMediaSrc(SERVED, MEDIA_GRAMMAR)).toBe(true);
   });
 
   it('rejects http, javascript, data, and a malformed served id', () => {
-    expect(isRenderableMediaSrc('http://example.com/a.png', GRAMMAR)).toBe(false);
-    expect(isRenderableMediaSrc('javascript:alert(1)', GRAMMAR)).toBe(false);
-    expect(isRenderableMediaSrc('data:image/png;base64,AAAA', GRAMMAR)).toBe(false);
-    expect(isRenderableMediaSrc('/api/interactions/media/too-short', GRAMMAR)).toBe(false);
+    expect(isRenderableMediaSrc('http://example.com/a.png', MEDIA_GRAMMAR)).toBe(false);
+    expect(isRenderableMediaSrc('javascript:alert(1)', MEDIA_GRAMMAR)).toBe(false);
+    expect(isRenderableMediaSrc('data:image/png;base64,AAAA', MEDIA_GRAMMAR)).toBe(false);
+    expect(isRenderableMediaSrc('/api/interactions/media/too-short', MEDIA_GRAMMAR)).toBe(false);
   });
 
   it('blocks a data:image by default, admits it only when a raw-storing sink opts in', () => {
-    expect(isRenderableMediaSrc('data:image/png;base64,AAAA', GRAMMAR)).toBe(false);
-    expect(isRenderableMediaSrc('data:image/png;base64,AAAA', GRAMMAR, true)).toBe(true);
+    expect(isRenderableMediaSrc('data:image/png;base64,AAAA', MEDIA_GRAMMAR)).toBe(false);
+    expect(isRenderableMediaSrc('data:image/png;base64,AAAA', MEDIA_GRAMMAR, true)).toBe(true);
   });
 
   it('blocks a non-image data uri even when the opt-in is on', () => {
-    expect(isRenderableMediaSrc('data:text/html,<script>1</script>', GRAMMAR, true)).toBe(false);
+    expect(isRenderableMediaSrc('data:text/html,<script>1</script>', MEDIA_GRAMMAR, true)).toBe(
+      false,
+    );
   });
 });
 
 describe('isServedMediaUrl', () => {
   it('admits only the platform served-media reference, not https/http/data/malformed', () => {
-    expect(isServedMediaUrl(SERVED, GRAMMAR)).toBe(true);
-    expect(isServedMediaUrl('https://example.com/a.png', GRAMMAR)).toBe(false);
-    expect(isServedMediaUrl('http://example.com/a.png', GRAMMAR)).toBe(false);
-    expect(isServedMediaUrl('data:image/png;base64,AAAA', GRAMMAR)).toBe(false);
-    expect(isServedMediaUrl('/api/interactions/media/too-short', GRAMMAR)).toBe(false);
+    expect(isServedMediaUrl(SERVED, MEDIA_GRAMMAR)).toBe(true);
+    expect(isServedMediaUrl('https://example.com/a.png', MEDIA_GRAMMAR)).toBe(false);
+    expect(isServedMediaUrl('http://example.com/a.png', MEDIA_GRAMMAR)).toBe(false);
+    expect(isServedMediaUrl('data:image/png;base64,AAAA', MEDIA_GRAMMAR)).toBe(false);
+    expect(isServedMediaUrl('/api/interactions/media/too-short', MEDIA_GRAMMAR)).toBe(false);
   });
 });
 
 describe('resolveMediaSrc', () => {
   it('returns an https url unchanged', () => {
-    expect(resolveMediaSrc('https://x/y.png', 'https://api.example', GRAMMAR)).toBe(
+    expect(resolveMediaSrc('https://x/y.png', 'https://api.example', MEDIA_GRAMMAR)).toBe(
       'https://x/y.png',
     );
   });
 
   it('joins a served reference to the API base, stripping a trailing slash', () => {
-    expect(resolveMediaSrc(SERVED, 'https://api.example', GRAMMAR)).toBe(
+    expect(resolveMediaSrc(SERVED, 'https://api.example', MEDIA_GRAMMAR)).toBe(
       `https://api.example${SERVED}`,
     );
-    expect(resolveMediaSrc(SERVED, 'https://api.example/', GRAMMAR)).toBe(
+    expect(resolveMediaSrc(SERVED, 'https://api.example/', MEDIA_GRAMMAR)).toBe(
       `https://api.example${SERVED}`,
     );
   });
 
   it('leaves a served reference relative under an empty (same-origin) base', () => {
-    expect(resolveMediaSrc(SERVED, '', GRAMMAR)).toBe(SERVED);
+    expect(resolveMediaSrc(SERVED, '', MEDIA_GRAMMAR)).toBe(SERVED);
   });
 });
 
@@ -218,7 +215,7 @@ describe('MediaPlayer', () => {
 
 describe('the served-media grammar comes from the injected client', () => {
   it('blocks a reference under the default prefix once the client publishes another', () => {
-    const other = { ...GRAMMAR, MEDIA_ROUTE_PREFIX: '/other/' };
+    const other = { ...MEDIA_GRAMMAR, MEDIA_ROUTE_PREFIX: '/other/' };
     expect(isServedMediaUrl(SERVED, other)).toBe(false);
     expect(isServedMediaUrl(`/other/${'a'.repeat(43)}`, other)).toBe(true);
     withApi(<MediaImage url={SERVED} />, '', other);
@@ -226,7 +223,7 @@ describe('the served-media grammar comes from the injected client', () => {
   });
 
   it('reads the id pattern from the client', () => {
-    const shortIds = { ...GRAMMAR, MEDIA_ID_PATTERN: '[a-z]{3}' };
+    const shortIds = { ...MEDIA_GRAMMAR, MEDIA_ID_PATTERN: '[a-z]{3}' };
     expect(isServedMediaUrl('/api/interactions/media/abc', shortIds)).toBe(true);
     expect(isServedMediaUrl(SERVED, shortIds)).toBe(false);
   });
