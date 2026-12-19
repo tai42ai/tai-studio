@@ -26,6 +26,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
+import { vendorAppKey } from './keys';
 import { signInChoice, SignInServiceField, UnlistedService } from './sign-in-service';
 import { type ServerAct, type ServerActEnd, tellServerActEnd } from './use-server-act';
 
@@ -60,7 +61,7 @@ interface VendorAppRead {
 function useVendorAppRead(connector: ConnectorView) {
   const api = useApi();
   return useQuery({
-    queryKey: ['marketplace', 'vendor-app', connector.item, connector.id],
+    queryKey: vendorAppKey(connector.item, connector.id),
     queryFn: async ({ signal }): Promise<VendorAppRead> => {
       const discovery = await api.getVendorAppDiscovery(connector.item, connector.id, signal);
       const stored = discovery.client_set ? await storedIssuer(api, connector, signal) : null;

@@ -16,3 +16,11 @@ export const CONNECTABLE_LISTINGS_KEY = ['marketplace', 'connectable-listings'] 
 export function connectionKey(id: string): readonly ['connection', string] {
   return ['connection', id];
 }
+
+/** The key for what the credentials dialog reads of the connector `connectorId` of `item`. */
+export function vendorAppKey(
+  item: string,
+  connectorId: string,
+): readonly ['marketplace', 'vendor-app', string, string] {
+  return ['marketplace', 'vendor-app', item, connectorId];
+}
