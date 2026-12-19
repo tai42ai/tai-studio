@@ -103,6 +103,7 @@ export function SteppedForm({
   reactionError,
   busy,
   submitting,
+  checking,
   onChange,
   onBack,
   onNext,
@@ -127,6 +128,8 @@ export function SteppedForm({
   readonly busy: boolean;
   /** That round trip is the answer's. */
   readonly submitting: boolean;
+  /** That round trip is this page's own reaction, started by its Next. */
+  readonly checking: boolean;
   readonly onChange: (value: unknown) => void;
   readonly onBack: () => void;
   readonly onNext: () => void;
@@ -171,7 +174,12 @@ export function SteppedForm({
         <div>
           {/* The page's primary button carries the caller's `button_label`, else the
               surface's own word. One element through every step, so it keeps focus. */}
-          <AnswerButton disabled={busy} pending={submitting} onPress={isLast ? onSubmit : onNext}>
+          <AnswerButton
+            disabled={busy}
+            pending={submitting || checking}
+            pendingLabel={checking ? 'Checking' : 'Submitting'}
+            onPress={isLast ? onSubmit : onNext}
+          >
             {currentPage.button_label ?? primaryWord(currentPage, isLast)}
           </AnswerButton>
         </div>

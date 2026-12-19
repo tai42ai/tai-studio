@@ -666,6 +666,76 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
     },
   );
 
+  describe("a page's own reaction", () => {
+    const stepped = question({
+      answer_format: 'form',
+      format_payload: {
+        schema: {
+          type: 'object',
+          properties: { note: { type: 'string' }, more: { type: 'string' } },
+        },
+      },
+      pages: [
+        { title: 'Note', elements: [{ kind: 'field', name: 'note' }] },
+        { title: 'More', elements: [{ kind: 'field', name: 'more' }] },
+        { title: 'Check', kind: 'review', elements: [] },
+      ],
+      reactions: { page_advanced: ['More'], field_changed: ['more'] },
+    });
+    const landed: FormUpdate = { values: {}, options: {}, errors: {}, display: {} };
+
+    /** The second page, with Next pressed by keyboard and its reaction held. */
+    async function pressNext() {
+      const user = userEvent.setup();
+      const reaction = deferred<FormUpdate>();
+      const react = vi.fn(() => reaction.promise);
+      renderCard(stepped, { react });
+      const next = screen.getByRole('button', { name: 'Next' });
+      await user.click(next);
+      expect(next).toHaveAccessibleName('Next');
+      await user.keyboard('{Enter}');
+      return { user, reaction, react, next };
+    }
+
+    it('holds Next in flight, reading "Checking…" once, a second press ignored', async () => {
+      const { user, reaction, react, next } = await pressNext();
+      expect(next).toHaveFocus();
+      expect(next).toHaveAccessibleName('Checking…');
+      expect(next).toHaveAttribute('aria-disabled', 'true');
+      expect(next).not.toHaveAttribute('disabled');
+      const said = screen.getAllByRole('status').filter((r) => r.textContent === 'Checking…');
+      expect(said).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+      await user.keyboard('{Enter}');
+      await user.click(next);
+      expect(react).toHaveBeenCalledTimes(1);
+
+      reaction.resolve(landed);
+      await waitFor(() => {
+        expect(next).toHaveAccessibleName('Confirm');
+      });
+      expect(next).toHaveFocus();
+    });
+
+    it('brings Next back with the focus on it when the reaction fails', async () => {
+      const { reaction, next } = await pressNext();
+      reaction.reject(new Error('handler timed out'));
+      expect(await screen.findByTestId('form-reaction-error')).toBeInTheDocument();
+      expect(next).toHaveAccessibleName('Next');
+      expect(next).toHaveFocus();
+      expect(next).not.toHaveAttribute('aria-disabled');
+      expect(next).toBeEnabled();
+    });
+
+    it("keeps Next's own word while a field's reaction runs", async () => {
+      const user = userEvent.setup();
+      renderCard(stepped, { react: vi.fn(() => new Promise<never>(() => undefined)) });
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+      await user.type(screen.getByLabelText('more'), 'x');
+      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    });
+  });
+
   it('keeps focus on the primary button through the steps', async () => {
     const user = userEvent.setup();
     renderCard(

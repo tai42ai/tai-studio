@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 
 import { isRecord } from '../../guards';
 import { changedTopLevelKeys } from '../../schema-form/changed-fields';
-import { errorPathField, firstPageWithError } from '../../schema-form/error-pages';
+import { firstPageWithError } from '../../schema-form/error-pages';
 import { schemaWithSendOptions, withFoldedUpdate } from '../../schema-form/offered-choices';
 import { fieldNamesOf } from '../../schema-form/page-elements';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
@@ -19,6 +19,7 @@ import { formFieldWording, nonBlankString, wordingOf } from './caller-words';
 import { initialFormValue, parseFormPayload } from './form-payload';
 import { SinglePageForm, SteppedForm } from './form-surfaces';
 import { MalformedPayload } from './malformed-payload';
+import { useFormSteps } from './use-form-steps';
 import { useFormSubmit } from './use-form-submit';
 import { useLatestReaction } from './use-latest-reaction';
 
@@ -121,7 +122,6 @@ function SchemaFormAnswer({
   // The reactions' `display` updates merged so far, keyed by slot — this is how a computed
   // total (a display slot, not a special case) or a changed picture is shown.
   const [reactionDisplay, setReactionDisplay] = useState<FormUpdate['display']>({});
-  const [step, setStep] = useState(0);
 
   const applyUpdate = (update: FormUpdate): void => {
     if (Object.keys(update.values).length > 0 || Object.keys(update.options).length > 0) {
@@ -145,6 +145,17 @@ function SchemaFormAnswer({
 
   const objectValue = isRecord(value) ? value : {};
   const errors: SchemaFormErrors = { ...validationErrors, ...reactionErrors };
+  const { step, turnTo, advance, checking } = useFormSteps({
+    schema,
+    effectiveSchema,
+    options,
+    value,
+    reactions,
+    fieldWording,
+    fireReaction,
+    showErrors: setValidationErrors,
+  });
+
   const handleChange = (next: unknown): void => {
     const changed = changedTopLevelKeys(value, next);
     setValue(next);
@@ -164,7 +175,7 @@ function SchemaFormAnswer({
       pages.map((page) => ({ fields: fieldNamesOf(page.elements) })),
       found,
     );
-    if (target !== -1) setStep(target);
+    if (target !== -1) turnTo(target);
     return false;
   };
 
@@ -180,7 +191,7 @@ function SchemaFormAnswer({
     onSubmit,
     pending,
   });
-  const busy = submitting || reacting;
+  const busy = submitting || checking || reacting;
 
   // No declared pages: the whole form on one surface.
   if (pages.length === 0) {
@@ -207,40 +218,11 @@ function SchemaFormAnswer({
     return <MalformedPayload message="This form question is malformed: it has no pages to show." />;
   }
 
-  /** Validate the current page of `answer`, show what it found, and report whether the page
-   * is clean. The whole answer is judged against `answerSchema`, so a check that reads a
-   * field on another page (a range END against its START) holds on this page too; only the
-   * errors on this page's fields are kept. */
-  const validatePage = (answer: unknown, answerSchema: JsonSchema): boolean => {
-    const pageFields = new Set(fieldNamesOf(currentPage.elements));
-    const found = Object.fromEntries(
-      Object.entries(validateAgainstSchema(answerSchema, answer, { fieldWording })).filter(
-        ([path]) => pageFields.has(errorPathField(path)),
-      ),
-    );
-    setValidationErrors(found);
-    return Object.keys(found).length === 0;
-  };
-
-  const advance = async (): Promise<void> => {
-    if (!validatePage(value, effectiveSchema)) return;
-    if (reactions.page_advanced.includes(currentPage.title)) {
-      const update = await fireReaction({ kind: 'page_advanced', page: currentPage.title }, value);
-      if (update === null || Object.keys(update.errors).length > 0) return;
-      // The page is checked again with the reaction's update folded in: a replaced choice
-      // list can drop entries this page needs, which holds the form here.
-      const folded = withFoldedUpdate(schema, value, update);
-      const foldedSchema = schemaWithSendOptions(schema, { ...options, ...update.options });
-      if (!validatePage(folded, foldedSchema)) return;
-    }
-    setStep(step + 1);
-  };
-
   const back = (): void => {
     setValidationErrors({});
     setReactionErrors({});
     clearFailure();
-    setStep(step - 1);
+    turnTo(step - 1);
   };
 
   return (
@@ -262,9 +244,10 @@ function SchemaFormAnswer({
       reactionError={reactionError}
       busy={busy}
       submitting={submitting}
+      checking={checking}
       onChange={handleChange}
       onBack={back}
-      onNext={() => void advance()}
+      onNext={() => void advance(currentPage)}
       onSubmit={() => void submit()}
     />
   );
