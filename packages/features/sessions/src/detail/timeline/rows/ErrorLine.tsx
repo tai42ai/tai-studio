@@ -29,7 +29,7 @@ export function ErrorLine({
           <Button
             type="button"
             variant="danger"
-            disabled={closePending}
+            aria-disabled={closePending}
             pending={act?.state === 'pending'}
             pendingLabel="Closing"
             onClick={() => {

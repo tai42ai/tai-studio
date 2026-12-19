@@ -209,11 +209,38 @@ describe('"Close with force"', () => {
     });
   });
 
-  it('is disabled while a close is pending', () => {
-    renderTimeline(refused, {
-      controls: { ...NO_CONTROLS, forceClose: vi.fn(), closePending: true },
+  it('is held while a close is pending: no press, the focus kept', async () => {
+    const forceClose = vi.fn();
+    const { user, show } = renderTimeline(refused, { controls: { ...NO_CONTROLS, forceClose } });
+    button().focus();
+    show(refused, { controls: { ...NO_CONTROLS, forceClose, closePending: true } });
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    expect(button()).toHaveFocus();
+    await user.click(button());
+    await user.keyboard('{Enter}');
+    expect(forceClose).not.toHaveBeenCalled();
+    expect(button()).toHaveFocus();
+  });
+
+  it('keeps the focus through an accepted close until its control leaves, then returns it to the row', async () => {
+    const controls = { ...NO_CONTROLS, forceClose: vi.fn(), closePending: true };
+    const { show } = renderTimeline(refused, {
+      controls,
+      acts: new Map([[1, { state: 'pending' }]]),
     });
-    expect(button()).toBeDisabled();
+    screen.getByRole('button', { name: 'Closing…' }).focus();
+    show(refused, { controls });
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    expect(button()).not.toHaveAttribute('disabled');
+    expect(button()).toHaveFocus();
+    show(refused);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.body).not.toHaveFocus();
+    });
+    expect(document.activeElement).toContainElement(
+      screen.getByText('close_refused: a turn is running'),
+    );
   });
 
   it('says "Closing…" on itself while its request is in flight, and takes no second press', async () => {

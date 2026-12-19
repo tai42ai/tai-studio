@@ -81,6 +81,40 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('held by aria-disabled it takes no press and keeps the focus', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    const form = (held: boolean | 'true' | 'false') => (
+      <form onSubmit={onSubmit}>
+        <Button type="submit" onClick={onClick} aria-disabled={held}>
+          Save
+        </Button>
+      </form>
+    );
+    const view = render(form(false));
+    const button = screen.getByRole('button', { name: 'Save' });
+    button.focus();
+    for (const held of [true, 'true'] as const) {
+      view.rerender(form(held));
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toHaveAttribute('disabled');
+      await user.click(button);
+      await user.keyboard('{Enter}');
+      expect(button).toHaveFocus();
+    }
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    view.rerender(form('false'));
+    expect(button).not.toHaveAttribute('aria-disabled');
+    await user.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it('in flight announces its word once through a hidden status beside the button, not inside it', () => {
     render(
       <Button pending pendingLabel="Saving">

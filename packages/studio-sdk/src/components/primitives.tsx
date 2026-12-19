@@ -277,6 +277,9 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
    * The write this button started is in flight: the button keeps focus and takes no press
    * (`aria-disabled`, never `disabled`, even when `disabled` is also set), reads `pendingLabel`
    * alone, and says it once in its status region.
+   *
+   * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus, where
+   * `disabled` would drop it to the page; `pending` is this with its in-flight word.
    */
   readonly pending?: boolean;
   /**
@@ -342,14 +345,17 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
 }
 
 /**
- * A press on a button whose write is in flight: cancelling the click also cancels the
- * form submission it would start, `Enter` in the form's fields included.
+ * A press on a held button, one whose write is in flight included: cancelling the click also
+ * cancels the form submission it would start, `Enter` in the form's fields included.
  */
 function refusePress(event: MouseEvent<HTMLButtonElement>): void {
   event.preventDefault();
 }
 
-/** The action form of `Button`, painted by the caller's `className` alone. */
+/**
+ * The action form of `Button` with no variant, painted by the caller's `className` alone: an act
+ * that looks like a link wears `tai-link tai-link-button`.
+ */
 export function ActionButton({
   pending,
   pendingLabel,
@@ -361,13 +367,14 @@ export function ActionButton({
 }: Omit<ButtonProps, 'variant'>): ReactNode {
   const label = inFlightLabel(pending, pendingLabel, children);
   const inFlight = pending === true;
+  const held = inFlight || ariaDisabled === true || ariaDisabled === 'true';
   return (
     <>
       <button
         {...rest}
         disabled={inFlight ? undefined : disabled}
-        aria-disabled={inFlight ? true : ariaDisabled}
-        onClick={inFlight ? refusePress : onClick}
+        aria-disabled={held ? true : undefined}
+        onClick={held ? refusePress : onClick}
       >
         {label}
       </button>

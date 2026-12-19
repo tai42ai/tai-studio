@@ -41,7 +41,7 @@ function PickButton({
         aria-disabled={uploading || undefined}
         aria-describedby={describedBy}
         onClick={() => {
-          if (!uploading) inputRef.current?.click();
+          inputRef.current?.click();
         }}
       >
         {label}
