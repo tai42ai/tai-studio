@@ -83,6 +83,11 @@ export function connectableListings(
   );
 }
 
+/** The connector Install and connect connects of `listing`: the first it names; `null` where it names none. */
+export function connectorIdOf(listing: MarketplaceSearchRow): string | null {
+  return listing.connectors[0]?.connector ?? null;
+}
+
 /** The service name a connection's row shows: its connector's, else the connector id. */
 export function serviceNameOf(
   connection: ConnectionView,

@@ -13,7 +13,6 @@ import {
   useOpenDialog,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useCallback } from 'react';
 
 import { type ActLine, ActLineNotice } from './act-line';
 import { AddServerButton, useAddServerFocus } from './add-server-button';
@@ -27,11 +26,16 @@ import {
   YOURS_EMPTY,
 } from './connection-rows';
 import { connectionWordsOf } from './connection-words';
-import type { OAuthNotice } from './oauth';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
-import { carriageOf, connectorsById, connectSubjectOf, partitionConnections } from './services';
+import {
+  carriageOf,
+  connectorIdOf,
+  connectorsById,
+  connectSubjectOf,
+  partitionConnections,
+} from './services';
 import { ServicesPanel } from './services-panel';
-import { type ConnectDialog, notInstalledLine, useConnectPage } from './use-connect-page';
+import { type ConnectPage, notInstalledLine, useConnectPage } from './use-connect-page';
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
@@ -42,20 +46,6 @@ import { useServiceOffers } from './use-service-offers';
 function sharedLineOf(isAdmin: boolean, reads: ConnectionsReads, sharedCount: number) {
   if (!isAdmin || reads.connections.status !== 'ready') return {};
   return { line: sharedCount === 0 ? SHARED_ADMIN_LINE_EMPTY : SHARED_ADMIN_LINE_ROWS };
-}
-
-/** The connect page the route names, as the screen opens its dialog. */
-export interface ConnectPage {
-  /** The connector the route names; `null` off the connect page. */
-  readonly connector: string | null;
-  /** The session ask the link named. */
-  readonly ask: string | null;
-  /** Whether the sign-in that returned here is still running; the dialog waits for it. */
-  readonly resuming: boolean;
-  /** The notice of the sign-in that returned to this connect page, while its line stands. */
-  readonly carried: OAuthNotice | null;
-  /** End the connect page for `connector` where the person is still on it. */
-  readonly leave: (connector: string | null) => void;
 }
 
 /** The ends of the acts the list starts: on its connections and on its servers. */
@@ -104,22 +94,13 @@ export function ConnectionsScreen({
   const acts = useRowActs(ends);
   const dialogs = useOpenDialog<ScreenDialog>();
   const { dialog, open: openDialog } = dialogs;
-  const openConnectDialog = useCallback(
-    (next: ConnectDialog): void => {
-      openDialog(next);
-      if (next.settled !== null) onDismissLine();
-    },
-    [openDialog, onDismissLine],
-  );
   const addFocus = useAddServerFocus(dialog !== null);
   const serviceOffers = useServiceOffers(reads.installed, openDialog);
   const page = useConnectPage({
-    connector: connectPage.connector,
-    ask: connectPage.ask,
+    page: connectPage,
     reads,
-    resuming: connectPage.resuming,
-    carried: connectPage.carried,
-    openDialog: openConnectDialog,
+    dialogs,
+    onCarriedTaken: onDismissLine,
   });
 
   const connectors = connectorsById(
@@ -134,6 +115,7 @@ export function ConnectionsScreen({
     wordsOf,
     shared,
     acts,
+    askOf: page.askOf,
     openDialog,
   });
 
@@ -175,13 +157,13 @@ export function ConnectionsScreen({
             openDialog({
               kind: 'connect',
               subject: connectSubjectOf(connector, yours),
-              ask: null,
+              ask: page.askOf(connector.id),
               settled: null,
             });
           }}
           offersOf={serviceOffers}
           onInstall={(listing) => {
-            openDialog({ kind: 'install', listing });
+            openDialog({ kind: 'install', listing, ask: page.askOf(connectorIdOf(listing)) });
           }}
         />
         <ConnectionsPart
@@ -213,13 +195,16 @@ export function ConnectionsScreen({
             yours={yours}
             shared={shared}
             ends={endsOfDialog(dialogs, dialog, ends)}
-            onConnected={onConnected}
+            onConnected={(answer, connectorId, ask) => {
+              page.close(dialog, connectorId);
+              onConnected(answer, connectorId, ask);
+            }}
             onNeedsCredentials={(connector) => {
               addFocus.onHandOff();
               openDialog({ kind: 'credentials', connector });
             }}
             onClose={() => {
-              if (dialogs.close(dialog)) connectPage.leave(connectPage.connector);
+              page.close(dialog, null);
             }}
           />
         ) : null}

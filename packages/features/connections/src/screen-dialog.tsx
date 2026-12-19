@@ -34,7 +34,12 @@ export type ScreenDialog =
       /** The outcome of the subject's sign-in that settled before the dialog opened. */
       readonly settled: OAuthNotice | null;
     }
-  | { readonly kind: 'install'; readonly listing: MarketplaceSearchRow }
+  | {
+      readonly kind: 'install';
+      readonly listing: MarketplaceSearchRow;
+      /** The session ask its connect completes. */
+      readonly ask: string | null;
+    }
   | {
       readonly kind: 'replace';
       readonly connection: ConnectionView;
@@ -73,11 +78,14 @@ export function ScreenDialogView({
     readonly install: ActFailure<unknown>;
     readonly server: ServerActEnds;
   };
-  /** A finished connect's answer, the connector it was made on, and the ask its dialog named. */
+  /**
+   * A finished connect's answer, the connector it was made on, and the ask its dialog named;
+   * closes this dialog where it is still the one open.
+   */
   readonly onConnected: (answer: FlowAnswer, connectorId: string, ask: string | null) => void;
   /** An added server's connector waits for its client credentials: their dialog takes this one's place. */
   readonly onNeedsCredentials: (connector: ConnectorView) => void;
-  /** Closes this dialog where it is still the one open. */
+  /** Closes this dialog, its act aside, where it is still the one open. */
   readonly onClose: () => void;
 }): ReactNode {
   switch (dialog.kind) {
@@ -90,7 +98,6 @@ export function ScreenDialogView({
           ask={dialog.ask}
           settled={dialog.settled}
           onConnected={(answer) => {
-            onClose();
             onConnected(answer, dialog.subject.connector.id, dialog.ask);
           }}
           onNotConnected={ends.signIn.onFailed}
@@ -101,12 +108,12 @@ export function ScreenDialogView({
       return (
         <InstallAndConnectDialog
           listing={dialog.listing}
+          ask={dialog.ask}
           wordsOf={wordsOf}
           yours={yours}
           shared={shared}
           onConnected={(answer, connectorId) => {
-            onClose();
-            onConnected(answer, connectorId, null);
+            onConnected(answer, connectorId, dialog.ask);
           }}
           onShareFailed={ends.share.onFailed}
           onNotConnected={ends.signIn.onFailed}

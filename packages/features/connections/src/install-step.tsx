@@ -23,6 +23,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { ConnectorWait } from './connector-wait';
+import { connectorIdOf } from './services';
 import { listingName } from './services-panel';
 
 export function InstallStep({
@@ -46,7 +47,7 @@ export function InstallStep({
     queryFn: ({ signal }) => api.getMarketplacePlugin(listing.namespace, listing.name, signal),
   });
   const [installed, setInstalled] = useState<MarketplaceInstallResult | null>(null);
-  const connectorId = listing.connectors[0]?.connector ?? null;
+  const connectorId = connectorIdOf(listing);
   useRegisterRefreshableRead(detail);
 
   if (installed === null) {

@@ -5,8 +5,10 @@
  * The connect page (`connect`, and the session ask a link names in `ask`) is the
  * connect dialog opened on this screen for that connector — Connect, or Reconnect
  * where the caller's connections decide so — ending in the line the flow's answer
- * says. A sign-in returning here with its result on the URL — a popup-blocked flow,
- * or one no page of the Studio awaits, which the callback page forwards here — is
+ * says. It waits while a dialog the person opened there is open, and opens once that is
+ * gone; a connect to its connector made from such a dialog completes the ask and ends the
+ * connect page itself. A sign-in returning here with its result on the URL — a
+ * popup-blocked flow, or one no page of the Studio awaits, which the callback page forwards here — is
  * completed on arrival, makes the act its redirect stash says the flow still owes
  * (install and connect's share), and leaves the same line on the view it returned to;
  * an owed share that fails leaves its failure instead. Either way the connection is

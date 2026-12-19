@@ -108,6 +108,7 @@ function WhoStep({
 function ConnectStep({
   connector,
   who,
+  ask,
   words,
   yours,
   onConnected,
@@ -117,6 +118,7 @@ function ConnectStep({
 }: {
   readonly connector: ConnectorView;
   readonly who: Who;
+  readonly ask: string | null;
   /** The words of the connector. */
   readonly words: ConnectionWords;
   readonly yours: readonly ConnectionView[];
@@ -138,7 +140,7 @@ function ConnectStep({
       <ConnectBody
         subject={subject}
         words={words}
-        ask={null}
+        ask={ask}
         pendingAct={pendingAct}
         finishing={finishing.pending}
         onConnected={(answer) => {
@@ -153,6 +155,7 @@ function ConnectStep({
 
 export function InstallAndConnectDialog({
   listing,
+  ask,
   wordsOf,
   yours,
   shared,
@@ -163,6 +166,8 @@ export function InstallAndConnectDialog({
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
+  /** The session ask the Connect step completes. */
+  readonly ask: string | null;
   /** Each connector id's words. */
   readonly wordsOf: (connectorId: string) => ConnectionWords;
   /** The Your connections part's rows. */
@@ -221,6 +226,7 @@ export function InstallAndConnectDialog({
         <ConnectStep
           connector={step.connector}
           who={step.who}
+          ask={ask}
           words={wordsOf(step.connector.id)}
           yours={yours}
           onConnected={onConnected}

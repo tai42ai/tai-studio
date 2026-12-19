@@ -174,7 +174,7 @@ describe('an open over an open connect dialog', () => {
     expect(search()).toEqual({ connect: 'other' });
   });
 
-  it("opened by a connect page over a row's connect dialog once a sign-in returning to it failed is a new dialog, its field empty", async () => {
+  it("of a connect page whose returning sign-in failed waits for the person's own to be gone, then is a new dialog, its field empty, carrying the notice", async () => {
     window.history.replaceState(
       null,
       '',
@@ -196,8 +196,11 @@ describe('an open over an open connect dialog', () => {
       completed.resolve({ kind: 'failed', reason: 'denied' });
       await completed.promise;
     });
+    expect(screen.getAllByRole('dialog')).toEqual([first]);
+    expect(within(first).getByLabelText('Key *')).toHaveValue('secret-of-A');
+    fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
     const second = await screen.findByRole('dialog', { name: 'Connect Other' });
-    expect(second).not.toBe(first);
     expect(within(second).getByLabelText('Key *')).toHaveValue('');
+    expect(within(second).getByText('Sign-in failed')).toBeInTheDocument();
   });
 });
