@@ -92,6 +92,12 @@ describe('InteractionCard — sending, refused, answered', () => {
     ['confirm, yes', { answer_format: 'confirm' }, 'Yes', () => Promise.resolve()],
     ['confirm, no', { answer_format: 'confirm' }, 'No', () => Promise.resolve()],
     [
+      "confirm, the sender's own label",
+      { answer_format: 'confirm', wording: { answer: { confirm: 'Approve' } } },
+      'Approve',
+      () => Promise.resolve(),
+    ],
+    [
       'select',
       { answer_format: 'select', format_payload: { options: ['red', 'green'] } },
       'Submit',
@@ -138,6 +144,21 @@ describe('InteractionCard — sending, refused, answered', () => {
       await user.keyboard('{Enter}');
       await user.click(pressed);
       expect(answer).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(sends)(
+    '%s: a refusal brings the label back, the focus still on it',
+    async (_, sent, name, fill) => {
+      renderCard(question(sent), { answer: refused('Interaction already answered') });
+      await fill();
+      const pressed = screen.getByRole('button', { name });
+      await userEvent.setup().click(pressed);
+      expect(await screen.findByText('Interaction already answered')).toBeInTheDocument();
+      expect(pressed).toHaveAccessibleName(name);
+      expect(pressed).toHaveFocus();
+      expect(pressed).not.toHaveAttribute('aria-disabled');
+      expect(pressed).toBeEnabled();
     },
   );
 
