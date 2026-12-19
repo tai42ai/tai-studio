@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from '../hooks/test-dead-credential';
 import { ApiProvider } from '../hooks/useApi';
+import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import {
   AttachmentChip,
   type AttachmentItem,
@@ -90,12 +92,17 @@ function Host({
   );
 }
 
-function renderHost(props: Parameters<typeof Host>[0] = {}) {
+function renderHost(
+  props: Parameters<typeof Host>[0] = {},
+  onUnauthorized: () => void = () => undefined,
+) {
   const held = heldUploads();
   const { container } = render(
-    <ApiProvider value={held.client}>
-      <Host {...props} />
-    </ApiProvider>,
+    <UnauthorizedProvider value={onUnauthorized}>
+      <ApiProvider value={held.client}>
+        <Host {...props} />
+      </ApiProvider>
+    </UnauthorizedProvider>,
   );
   const input = container.querySelector<HTMLInputElement>('input[type="file"]');
   if (input === null) throw new Error('no file input');
@@ -180,6 +187,15 @@ describe('AttachmentPicker', () => {
     await user.click(remove);
     expect(chips()).toEqual([]);
     expect(screen.getByText('ready')).toBeInTheDocument();
+  });
+
+  it("hands a 401 to the app's unauthorized handler", async () => {
+    const onUnauthorized = vi.fn();
+    const { input, at } = renderHost({}, onUnauthorized);
+    await userEvent.setup().upload(input, png('a.png'));
+    await at(0).refuse(deadCredential());
+    expect(await screen.findByRole('alert')).toHaveTextContent('unauthorized');
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('aborts the upload of a file removed in flight, and leaves the others alone', async () => {
