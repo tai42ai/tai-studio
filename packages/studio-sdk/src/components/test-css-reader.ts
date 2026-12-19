@@ -90,7 +90,7 @@ export function sheetText(source: string): string {
 export interface Rule {
   /** The selector list as written, one string. */
   readonly selector: string;
-  /** That list split on its top-level commas, trimmed, blanks dropped. */
+  /** That list split on its top-level commas, each on one line, blanks dropped. */
   readonly selectors: string[];
   /** The declaration block, without its braces. */
   readonly body: string;
@@ -105,7 +105,8 @@ export interface Rule {
  * `:has()` all take comma-separated arguments, and a comma inside one separates
  * ARGUMENTS rather than selectors. Splitting on every comma turns one such
  * selector into two malformed halves, and every membership test against the
- * result then asks about a string no sheet contains.
+ * result then asks about a string no sheet contains. A selector the sheet wraps
+ * over several lines comes back on one.
  */
 export function selectorsOf(selector: string): string[] {
   const parts: string[] = [];
@@ -122,7 +123,7 @@ export function selectorsOf(selector: string): string[] {
     current += character;
   }
   parts.push(current);
-  return parts.map((part) => part.trim()).filter((part) => part !== '');
+  return parts.map((part) => part.replaceAll(/\s+/g, ' ').trim()).filter((part) => part !== '');
 }
 
 /**
@@ -186,6 +187,20 @@ export function readRules(source: string): Rule[] {
     index += 1;
   }
   return found;
+}
+
+/** The one rule of `rules` that tints a hovered table row, with its selector. */
+export function rowHoverRule(rules: readonly Rule[]): { selector: string; body: string } {
+  const found = rules.flatMap(({ selectors, body }) =>
+    selectors
+      .filter((selector) => /^\.tai-table\b.*\btr\b.*:hover$/.test(selector))
+      .map((selector) => ({ selector, body })),
+  );
+  const [rule] = found;
+  if (rule === undefined || found.length > 1) {
+    throw new Error(`expected one table row hover rule, found ${String(found.length)}`);
+  }
+  return rule;
 }
 
 /**

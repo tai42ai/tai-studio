@@ -24,7 +24,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { JsonDiff } from './json-diff';
-import { declarationsOf, readRules, withoutComments } from './test-css-reader';
+import { declarationsOf, readRules, rowHoverRule, withoutComments } from './test-css-reader';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const tokenSheet = withoutComments(readFileSync(resolve(here, 'tokens.css'), 'utf8'));
@@ -130,12 +130,7 @@ const BADGE_CLASSES = [
 
 /** The ground under a hovered table row, read from the sheet's hover rule. */
 function hoverGround(): string {
-  const rule = sheet.find((one) =>
-    one.selectors.some(
-      (selector) => selector.startsWith('.tai-table tbody tr') && selector.endsWith(':hover'),
-    ),
-  );
-  const value = rule === undefined ? undefined : declarationsOf(rule.body)[0];
+  const value = declarationsOf(rowHoverRule(sheet).body)[0];
   if (value?.property !== 'background') throw new Error('no table row hover ground');
   return value.value;
 }

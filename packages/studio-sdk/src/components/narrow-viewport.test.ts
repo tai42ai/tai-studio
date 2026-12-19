@@ -676,7 +676,7 @@ describe('narrow-viewport contract', () => {
     // this file is named after), and an override for a selector that is not a
     // caller-sized item reddens too (it would mean the two lists have drifted).
     //
-    // `.tai-table td`, `.tai-table th` and `.tai-table tbody tr:hover` are
+    // `.tai-table td`, `.tai-table th` and `.tai-table > tbody > tr:hover` are
     // outside this universe by construction — the pattern wants a CLASS after
     // the descendant combinator, and those are cells and rows, not controls.
     expect(tableOverrideGroup().sort()).toEqual([...CALLER_SIZED_ITEMS].sort());

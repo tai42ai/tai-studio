@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { readRules, type Rule, withoutComments } from './test-css-reader';
+import { readRules, rowHoverRule, type Rule, withoutComments } from './test-css-reader';
 import { productSourcesWithin, tabStopsIn } from './test-tab-stops';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -690,7 +690,7 @@ describe('component sheet contract', () => {
     });
 
     it('lets a semantic row ground survive the pointer', () => {
-      // `.tai-table tbody tr:hover` is (0,1,2) and `.tai-diff-added` is (0,1,0),
+      // `.tai-table > tbody > tr:hover` is (0,2,2) and `.tai-diff-added` is (0,1,0),
       // so a hovered diff row lost its meaning to the accent tint. The exclusion
       // list is reconciled against the sheet's own semantic row grounds, both
       // directions, so a fourth one cannot be added to only one of them.
@@ -698,13 +698,7 @@ describe('component sheet contract', () => {
         .filter((className) => className.startsWith('.tai-diff-'))
         .filter((className) => declaredValues(className, 'background').length > 0)
         .sort();
-      const hoverSelector = sheet
-        .flatMap((rule) => rule.selectors)
-        .find(
-          (selector) => selector.startsWith('.tai-table tbody tr') && selector.endsWith(':hover'),
-        );
-      expect(hoverSelector).toBeDefined();
-      const excluded = [...(hoverSelector ?? '').matchAll(/:not\((\.[\w-]+)\)/g)]
+      const excluded = [...rowHoverRule(sheet).selector.matchAll(/:not\((\.[\w-]+)\)/g)]
         .map((match) => match[1] ?? '')
         .sort();
       expect(semanticRows.length).toBeGreaterThanOrEqual(3);

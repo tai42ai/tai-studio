@@ -1411,12 +1411,20 @@
   /* The row hover is a LOCATOR; a diff row's tint is MEANING, and meaning keeps
      the ground — the same call `.tai-segment[data-state='checked']:hover` makes
      for the one cue an icon-only option has. Written as an exclusion because the
-     arithmetic goes the other way on its own: `.tai-table tbody tr:hover` is
-     (0,1,2) and `.tai-diff-added` is (0,1,0), so every hovered diff row lost its
+     arithmetic goes the other way on its own: `.tai-table > tbody > tr:hover` is
+     (0,2,2) and `.tai-diff-added` is (0,1,0), so every hovered diff row lost its
      colour to the accent tint. `:not()` carries its argument's specificity, so
      naming the three here is also what lifts this rule clear of them. The gate
-     reconciles this list against the sheet's own semantic row grounds. */
-  .tai-table tbody tr:not(.tai-diff-added):not(.tai-diff-removed):not(.tai-diff-changed):hover {
+     reconciles this list against the sheet's own semantic row grounds.
+
+     A row nested in another is hovered together with the row around it, so the
+     tint goes to the innermost: the child combinators keep a table's rule off the
+     rows of a table in its cells, and `:has()` clears the row around a hovered one. */
+  .tai-table
+    > tbody
+    > tr:not(.tai-diff-added):not(.tai-diff-removed):not(.tai-diff-changed):not(
+      :has(.tai-table > tbody > tr:hover)
+    ):hover {
     background: var(--tai-color-accent-tint);
   }
 
