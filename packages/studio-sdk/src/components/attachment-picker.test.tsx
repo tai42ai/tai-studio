@@ -1,5 +1,5 @@
 import type { ApiClient } from '@tai42/api-client';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -110,6 +110,10 @@ function renderHost(
 }
 
 const chips = (): HTMLElement[] => screen.queryAllByRole('listitem');
+
+/** The whole attach control around its button. */
+const controlOf = (attach: HTMLElement): HTMLElement | null =>
+  attach.closest<HTMLElement>('.tai-stack');
 
 const png = (name: string): File => new File(['12345'], name, { type: 'image/png' });
 
@@ -248,6 +252,40 @@ describe('AttachmentPicker', () => {
     }
     await user.keyboard('{Enter}');
     expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the row, where a file's chip stays in it", [attached], () => screen.getByRole('list')],
+    [
+      'the control, where the row leaves too',
+      [],
+      () => controlOf(screen.getByRole('button', { name: 'Attach' })),
+    ],
+  ])("returns the focus of a host's chip that leaves to %s", async (_, files, landing) => {
+    function ChipHost(): ReactNode {
+      const [stored, setStored] = useState(true);
+      return (
+        <AttachmentPicker items={files} onItemsChange={vi.fn()}>
+          {stored ? (
+            <AttachmentChip
+              name="stored.pdf"
+              onRemove={() => {
+                setStored(false);
+              }}
+            />
+          ) : null}
+        </AttachmentPicker>
+      );
+    }
+    render(
+      <ApiProvider value={heldUploads().client}>
+        <ChipHost />
+      </ApiProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Remove stored.pdf' }));
+    await waitFor(() => {
+      expect(landing()).toHaveFocus();
+    });
   });
 
   it("draws the row for a host's chip alone", () => {

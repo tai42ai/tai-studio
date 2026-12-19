@@ -170,6 +170,32 @@ describe('InteractionCard — sending, refused, answered', () => {
   );
 });
 
+describe('InteractionCard — the focus as the answer lands', () => {
+  const ask = question({ answer_format: 'confirm', question: 'Proceed?' });
+
+  it('returns from the pressed button to the card', async () => {
+    const { update } = renderCard(ask, { answer: held() });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Yes' }));
+    update({ ...ask, answered: true });
+    await waitFor(() => {
+      expect(screen.getByTestId('interaction-card')).toHaveFocus();
+    });
+  });
+
+  it('stands where the page placed it', async () => {
+    const placed = document.createElement('button');
+    document.body.append(placed);
+    const { update } = renderCard(ask, { answer: held() });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Yes' }));
+    update({ ...ask, answered: true });
+    placed.focus();
+    await Promise.resolve();
+    expect(placed).toHaveFocus();
+    expect(screen.getByTestId('interaction-card')).not.toHaveAttribute('tabindex');
+    placed.remove();
+  });
+});
+
 describe('InteractionCard — "Cancel question"', () => {
   it('asks the page, sending nothing itself', async () => {
     const user = userEvent.setup();

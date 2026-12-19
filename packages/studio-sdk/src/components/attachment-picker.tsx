@@ -16,6 +16,7 @@ import { errorMessage } from '../errors';
 import { formatBytes } from '../format';
 import { useApi } from '../hooks/useApi';
 import { useRouteUnauthorized } from '../hooks/useUnauthorized';
+import { useFocusReturnOnLeave } from './focus-return';
 import { CloseIcon, XCircleIcon } from './icons';
 import { Button } from './primitives';
 
@@ -76,7 +77,10 @@ export interface AttachmentChipProps {
   readonly onRemove: () => void;
 }
 
-/** One attachment's chip, an item of the picker's list. */
+/**
+ * One attachment's chip, an item of the picker's list. A chip that leaves while it holds the
+ * focus returns it to what is left of the picker.
+ */
 export function AttachmentChip({
   name,
   size,
@@ -86,8 +90,10 @@ export function AttachmentChip({
   onRemove,
 }: AttachmentChipProps): ReactNode {
   const errorId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(rootRef);
   return (
-    <div role="listitem" className="tai-stack tai-stack-2" style={chipItemStyle}>
+    <div ref={rootRef} role="listitem" className="tai-stack tai-stack-2" style={chipItemStyle}>
       <span className="tai-chip tai-chip-static">
         <span title={name} style={nameStyle}>
           {name}

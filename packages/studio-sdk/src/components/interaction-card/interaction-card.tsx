@@ -10,10 +10,12 @@
  */
 import type { AnswerFormat, InteractionAnswerBody } from '@tai42/api-client';
 import type { ReactNode } from 'react';
+import { useRef } from 'react';
 
 import type { StreamInteraction } from '../../hooks/interactions-stream';
 import { Badge } from '../badge';
 import { CodeBlock } from '../code-block';
+import { useFocusReturnOnLeave } from '../focus-return';
 import { Button, Card, ErrorState } from '../primitives';
 import { ConfirmAnswer } from './confirm-answer';
 import { ExternalLinkCard } from './external-link-card';
@@ -160,34 +162,47 @@ export function InteractionCard({
             ) : null}
           </div>
         ) : (
-          <>
-            {interaction.wording?.malformed === true ? (
-              <MalformedPayload message="This question's wording is malformed: the default words are shown." />
-            ) : null}
-            <AnswerControl
-              interaction={interaction}
-              onSubmit={onSubmit}
-              onSubmitStart={onSubmitStart}
-              pending={pending}
-              failure={failure}
-            />
-            {onCancel !== undefined ? (
-              <div style={cancelRowStyle}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={pending}
-                  data-testid="interaction-cancel"
-                  onClick={onCancel}
-                >
-                  Cancel question
-                </Button>
-              </div>
-            ) : null}
-          </>
+          <OpenQuestion
+            interaction={interaction}
+            onSubmit={onSubmit}
+            onSubmitStart={onSubmitStart}
+            onCancel={onCancel}
+            pending={pending}
+            failure={failure}
+          />
         )}
       </div>
     </Card>
+  );
+}
+
+/**
+ * What an open question adds to its card: the notice of a malformed wording, the control, and
+ * the withdraw action. It leaves as the answer lands, and returns the focus it holds to the card.
+ */
+function OpenQuestion({ onCancel, ...control }: InteractionCardProps): ReactNode {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(rootRef);
+  return (
+    <div ref={rootRef} style={cardBodyStyle}>
+      {control.interaction.wording?.malformed === true ? (
+        <MalformedPayload message="This question's wording is malformed: the default words are shown." />
+      ) : null}
+      <AnswerControl {...control} />
+      {onCancel !== undefined ? (
+        <div style={cancelRowStyle}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={control.pending}
+            data-testid="interaction-cancel"
+            onClick={onCancel}
+          >
+            Cancel question
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
