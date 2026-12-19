@@ -19,9 +19,9 @@
  * Polling stops while the tab is in the background (TanStack's default), so a
  * parked Studio tab never holds the reader open.
  */
-import { type ApiClient, Card, useApi } from '@tai42/studio-sdk';
+import { type ApiClient, Card, useApi, useComposedRefs } from '@tai42/studio-sdk';
 import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useRef } from 'react';
+import { type ReactNode, type RefCallback, useRef } from 'react';
 
 import { RELATIVE_TICK_MS, useNow } from './clock';
 import { useFocusHandoff } from './focus';
@@ -85,13 +85,14 @@ export function Transcript({
   route,
   threadId,
   q,
-  headingRef,
+  detailRef,
 }: {
   readonly route: string;
   readonly threadId: string;
   /** The record-text filter from the URL, or `undefined` for the whole transcript. */
   readonly q: string | undefined;
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  /** For this pane's heading, where the focus lands once the pane is opened. */
+  readonly detailRef: RefCallback<HTMLElement>;
 }): ReactNode {
   const api = useApi();
   const now = useNow(RELATIVE_TICK_MS);
@@ -100,12 +101,15 @@ export function Transcript({
   const { queryKey } = options;
   const query = useInfiniteQuery(options);
 
+  const headingNode = useRef<HTMLHeadingElement>(null);
+  const headingRef = useComposedRefs(headingNode, detailRef);
+
   // The two controls that do not survive being used, and where focus goes when
   // each of them is gone: the thread heading, this pane's own top.
   const loadOlderRef = useRef<HTMLButtonElement>(null);
   const jumpRef = useRef<HTMLButtonElement>(null);
-  const loadOlder = useFocusHandoff(loadOlderRef, headingRef);
-  const jump = useFocusHandoff(jumpRef, headingRef);
+  const loadOlder = useFocusHandoff(loadOlderRef, headingNode);
+  const jump = useFocusHandoff(jumpRef, headingNode);
   const live = useLiveRegion('conversation-transcript-announcer');
 
   // Every page is newest-first and each further page is older than the last, so the

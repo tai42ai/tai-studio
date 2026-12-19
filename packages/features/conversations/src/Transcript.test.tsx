@@ -7,7 +7,6 @@
 import { ApiError } from '@tai42/api-client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeMessage, pageNumberAfter, renderWithProviders, transcriptPage } from './test-utils';
@@ -20,12 +19,7 @@ import {
 
 function renderTranscript(readConversationTranscript: unknown, q?: string) {
   return renderWithProviders(
-    <Transcript
-      route="chat"
-      threadId="svc-chat/+15551234567"
-      q={q}
-      headingRef={createRef<HTMLHeadingElement>()}
-    />,
+    <Transcript route="chat" threadId="svc-chat/+15551234567" q={q} detailRef={() => undefined} />,
     { client: { readConversationTranscript } as never },
   );
 }

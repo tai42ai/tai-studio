@@ -82,6 +82,7 @@ import { TokensPayload } from '@tai42/api-client';
 import { ToolMetaRecord } from '@tai42/api-client';
 import type { ToolSchema } from '@tai42/api-client';
 import { ToolTagEntry } from '@tai42/api-client';
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
 
 // @public
 export interface ActEnd<R, F = unknown> extends ActFailure<F> {
@@ -5108,6 +5109,8 @@ export function useCapabilities(): CapabilityContextValue;
 
 // @public
 export function useCloseOnce(onClose: () => void): () => void;
+
+export { useComposedRefs }
 
 // @public
 export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder | undefined;

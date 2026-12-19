@@ -9,12 +9,18 @@
  * never a path this feature composes.
  */
 import type { ConversationDeliveryStatus } from '@tai42/api-client';
-import { AppLink, ArrowLeftIcon, Card, EmptyState, useBreakpoint } from '@tai42/studio-sdk';
-import type { ReactNode, RefObject } from 'react';
+import {
+  AppLink,
+  ArrowLeftIcon,
+  Card,
+  EmptyState,
+  useBreakpoint,
+  useDetailFocus,
+} from '@tai42/studio-sdk';
+import type { ReactNode, RefCallback } from 'react';
 
 import { ComposeMessage } from './ComposeMessage';
 import { ConversationFilters } from './ConversationFilters';
-import { useSelectionFocus } from './focus';
 import { MessageSearch } from './MessageSearch';
 import type { PageEnds } from './page-ends';
 import { RoutePanels } from './RoutePanels';
@@ -42,12 +48,12 @@ export function RouteThreads({
   /** The sanitized page search, for the filter bar's merge-edits. */
   readonly search: ConversationsSearch;
   /** The threads pane's heading — the route drill's focus target. */
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  readonly headingRef: RefCallback<HTMLElement>;
   /** The page's ends of every write here, which outlive the list and the thread's pane. */
   readonly ends: PageEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
-  const focus = useSelectionFocus(thread, threadRowLabel);
+  const focus = useDetailFocus(thread, (id) => `[aria-label="${CSS.escape(threadRowLabel(id))}"]`);
   const pane = thread !== undefined ? 'detail' : 'list';
 
   return (
@@ -84,7 +90,7 @@ export function RouteThreads({
               status={status}
               address={address}
               listRef={focus.listRef}
-              headingRef={headingRef}
+              detailRef={headingRef}
               bulk={ends.bulk}
             />
           </Card>
@@ -123,7 +129,7 @@ export function RouteThreads({
                on; every write's ending is the page's. */
             <div key={thread} className="tai-stack tai-stack-3">
               <ThreadMode route={route} threadId={thread} line={ends.line} />
-              <Transcript route={route} threadId={thread} q={q} headingRef={focus.headingRef} />
+              <Transcript route={route} threadId={thread} q={q} detailRef={focus.detailRef} />
               <ComposeMessage route={route} threadId={thread} line={ends.line} />
               <ThreadActions route={route} threadId={thread} q={q} ends={ends.threadActs} />
             </div>

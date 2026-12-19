@@ -130,6 +130,7 @@ export {
   useReloadToolDisplayNames,
   useToolDisplayNames,
 } from './hooks/useToolDisplayNames';
+export { useComposedRefs } from '@radix-ui/react-compose-refs';
 
 // -- Utilities ---------------------------------------------------------------
 export { downloadBlob } from './download';

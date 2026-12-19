@@ -20,9 +20,9 @@
  * refreshes for. A paused list says so and offers the way back.
  */
 import { apiRoutes, type ConversationDeliveryStatus } from '@tai42/api-client';
-import { useApi, useCanWrite } from '@tai42/studio-sdk';
+import { useApi, useCanWrite, useComposedRefs } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
+import { type ReactNode, type RefCallback, type RefObject, useMemo, useRef } from 'react';
 
 import { type BulkResetEnds, BulkThreadReset } from './BulkThreadReset';
 import { RELATIVE_TICK_MS, useNow } from './clock';
@@ -61,7 +61,7 @@ export function ThreadList({
   status,
   address,
   listRef,
-  headingRef,
+  detailRef,
   bulk,
 }: {
   readonly route: string;
@@ -71,7 +71,8 @@ export function ThreadList({
   /** The address substring filter from the URL, or `undefined` for every address. */
   readonly address: string | undefined;
   readonly listRef: RefObject<HTMLDivElement | null>;
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  /** For this pane's heading, where the focus lands once the pane is opened. */
+  readonly detailRef: RefCallback<HTMLElement>;
   /** The page's ends of this list's bulk reset. */
   readonly bulk: BulkResetEnds;
 }): ReactNode {
@@ -88,12 +89,15 @@ export function ThreadList({
     ...boundedRefresh(THREADS_MAX_PAGES, THREADS_REFRESH_MS),
   });
 
+  const headingNode = useRef<HTMLHeadingElement>(null);
+  const headingRef = useComposedRefs(headingNode, detailRef);
+
   // The two controls that do not survive being used, and where focus goes when
   // each of them is gone: the route heading, this pane's own top.
   const loadMoreRef = useRef<HTMLButtonElement>(null);
   const resumeRef = useRef<HTMLButtonElement>(null);
-  const loadMore = useFocusHandoff(loadMoreRef, headingRef);
-  const resume = useFocusHandoff(resumeRef, headingRef);
+  const loadMore = useFocusHandoff(loadMoreRef, headingNode);
+  const resume = useFocusHandoff(resumeRef, headingNode);
   const live = useLiveRegion('conversation-thread-list-announcer');
 
   // The door returns newest-first; the list keeps that order (unlike the transcript).
@@ -124,14 +128,7 @@ export function ThreadList({
   const selection = useThreadSelection(loadedIds);
 
   return (
-    // Focusable, unreachable by Tab: it is where focus lands on the way back from
-    // a thread whose row is no longer listed.
-    <div
-      ref={listRef}
-      tabIndex={-1}
-      data-testid="conversation-thread-list"
-      className="tai-stack tai-stack-3"
-    >
+    <div ref={listRef} data-testid="conversation-thread-list" className="tai-stack tai-stack-3">
       <h2 className="tai-section-title" tabIndex={-1} ref={headingRef}>
         {route}
       </h2>

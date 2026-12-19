@@ -23,12 +23,12 @@ import {
   Stack,
   Tabs,
   useAppNavigate,
+  useDetailFocus,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useEffect } from 'react';
 
 import { ConfigsTable } from './ConfigsTable';
 import { FailedMessages } from './FailedMessages';
-import { useSelectionFocus } from './focus';
 import { usePageEnds } from './page-ends';
 import { routeRowLabel, RoutesTable } from './RoutesTable';
 import { RouteThreads } from './RouteThreads';
@@ -40,7 +40,10 @@ export function ConversationsPage({ search }: PageProps<'conversations'>): React
   const cleaned = sanitizeSearch(search);
   const repaired = cleaned !== search;
   const { route, thread, status, address, q, config } = cleaned;
-  const focus = useSelectionFocus(route, routeRowLabel);
+  const focus = useDetailFocus(
+    route,
+    (name) => `[aria-label="${CSS.escape(routeRowLabel(name))}"]`,
+  );
   const { view, ends } = usePageEnds(route, thread);
 
   // An illegal pair can only arrive from the URL (a shared or hand-edited link).
@@ -98,7 +101,7 @@ export function ConversationsPage({ search }: PageProps<'conversations'>): React
             address={address}
             q={q}
             search={cleaned}
-            headingRef={focus.headingRef}
+            headingRef={focus.detailRef}
             ends={ends}
           />
         )}

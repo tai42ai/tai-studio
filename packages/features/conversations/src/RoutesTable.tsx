@@ -245,9 +245,7 @@ export function RoutesTable({
   }
 
   return (
-    // Focusable, unreachable by Tab: where focus lands on the way back from a route
-    // whose row is no longer listed. Unnamed on purpose.
-    <div ref={listRef} tabIndex={-1} data-testid="conversation-routes-list">
+    <div ref={listRef} data-testid="conversation-routes-list">
       <Card>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: 'var(--tai-text-lg)' }}>Conversation routes</h2>

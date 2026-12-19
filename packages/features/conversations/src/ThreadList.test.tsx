@@ -35,7 +35,7 @@ function renderList(
           status={filters?.status}
           address={filters?.address}
           listRef={createRef<HTMLDivElement>()}
-          headingRef={createRef<HTMLHeadingElement>()}
+          detailRef={() => undefined}
           bulk={ends.bulk}
         />
       )}

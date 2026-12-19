@@ -103,7 +103,7 @@ function renderList(client: StubApiClient, admin = true) {
           status={undefined}
           address={undefined}
           listRef={createRef<HTMLDivElement>()}
-          headingRef={createRef<HTMLHeadingElement>()}
+          detailRef={() => undefined}
           bulk={ends.bulk}
         />
       )}
