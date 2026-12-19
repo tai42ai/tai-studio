@@ -63,6 +63,21 @@ describe('FilterBar — the filters and the URL', () => {
     });
   });
 
+  it('trims a padded id, and reads spaces alone as no filter', async () => {
+    const user = userEvent.setup();
+    const { navigate } = renderWithProviders(
+      <FilterBar search={{ tab: 'runs', principal: 'alice' }} />,
+      { client: runsClient({}) },
+    );
+
+    const principal = screen.getByRole('textbox', { name: 'Principal' });
+    await user.clear(principal);
+    await user.type(principal, '   ');
+    await user.type(screen.getByRole('textbox', { name: 'Session' }), ' s-1 ');
+    await user.click(button('Apply'));
+    expect(navigate).toHaveBeenCalledWith('observability', { tab: 'runs', session: 's-1' });
+  });
+
   it('writes the chosen preset to the URL on Apply, "Any preset" first in the list', async () => {
     const user = userEvent.setup();
     const { navigate } = renderWithProviders(<FilterBar search={{ tab: 'runs' }} />, {

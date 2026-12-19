@@ -1,8 +1,8 @@
 /**
  * The runs filter bar's local draft: the form state mirrored from the URL search,
- * and the codecs that seed it from a search and fold it back into a search patch. An
- * empty text and the "any" choices drop out (become `undefined`) so an unset filter
- * leaves the URL clean.
+ * and the codecs that seed it from a search and fold it back into a search patch. A text
+ * is written without the spaces around it; an empty one and the "any" choices drop out
+ * (become `undefined`) so an unset filter leaves the URL clean.
  */
 import { schemas } from '@tai42/api-client';
 
@@ -45,9 +45,9 @@ export function draftFromSearch(search: ObservabilitySearch): FilterDraft {
 
 export function draftToPatch(draft: FilterDraft): Partial<ObservabilitySearch> {
   return {
-    principal: filterText(draft.principal),
+    principal: filterText(draft.principal.trim()),
     preset: draft.preset === PRESET_ANY ? undefined : draft.preset,
-    session: filterText(draft.session),
+    session: filterText(draft.session.trim()),
     outcome: RUN_OUTCOMES.find(({ value }) => value === draft.outcome)?.value,
   };
 }
