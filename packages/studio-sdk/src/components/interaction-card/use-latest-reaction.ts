@@ -2,6 +2,7 @@ import type { FormUpdate, ReactionEvent } from '@tai42/api-client';
 import { useRef, useState } from 'react';
 
 import { useApi } from '../../hooks/useApi';
+import { useRouteUnauthorized } from '../../hooks/useUnauthorized';
 import { type ReactionFailure, reactionFailure } from './form-lines';
 
 /** The form's reaction round-trips, of which only the latest one counts. */
@@ -30,6 +31,7 @@ export function useLatestReaction(
   apply: (update: FormUpdate) => void,
 ): LatestReaction {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const [reacting, setReacting] = useState(false);
   const [failure, setFailure] = useState<ReactionFailure | null>(null);
   const seqRef = useRef(0);
@@ -39,7 +41,9 @@ export function useLatestReaction(
     setReacting(true);
     setFailure(null);
     try {
-      const update = await api.reactInteraction(interactionId, event, partial);
+      const update = await routeUnauthorized(() =>
+        api.reactInteraction(interactionId, event, partial),
+      );
       if (seq !== seqRef.current) return update;
       apply(update);
       return update;

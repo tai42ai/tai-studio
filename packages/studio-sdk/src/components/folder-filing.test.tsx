@@ -9,8 +9,10 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from '../hooks/test-dead-credential';
 import { writeSession } from '../hooks/test-write-session';
 import { useFeatureOff } from '../hooks/useSystemKinds';
+import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import { MoveToFolderDialog } from './folder-filing';
 import type { Folder } from './folder-nav';
 
@@ -28,11 +30,15 @@ function StoreOff(): ReactNode {
   return useFeatureOff('tool_meta') ? <span data-testid="store-off" /> : null;
 }
 
-function renderDialog(client: Partial<ApiClient>, currentFolderId: string | null = null) {
+function renderDialog(
+  client: Partial<ApiClient>,
+  currentFolderId: string | null = null,
+  onUnauthorized: () => void = () => undefined,
+) {
   const onFoldersChanged = vi.fn(() => Promise.resolve());
   const onClose = vi.fn();
   render(
-    <>
+    <UnauthorizedProvider value={onUnauthorized}>
       <MoveToFolderDialog
         toolName="echo_agent"
         label="echo-agent"
@@ -42,7 +48,7 @@ function renderDialog(client: Partial<ApiClient>, currentFolderId: string | null
         onClose={onClose}
       />
       <StoreOff />
-    </>,
+    </UnauthorizedProvider>,
     { wrapper: writeSession(client) },
   );
   return { onFoldersChanged, onClose };
@@ -89,6 +95,20 @@ describe('MoveToFolderDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Folder not found');
     expect(onFoldersChanged).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("hands a 401 to the app's unauthorized handler", async () => {
+    const user = userEvent.setup();
+    const onUnauthorized = vi.fn();
+    const upsertToolMeta = vi.fn().mockRejectedValue(deadCredential());
+    renderDialog({ upsertToolMeta }, 'f1', onUnauthorized);
+
+    await user.click(screen.getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: 'No folder' }));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('unauthorized');
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('shows a not-configured refusal as the off note and reports the store off', async () => {

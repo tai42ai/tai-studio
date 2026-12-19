@@ -9,7 +9,9 @@
  * OUTSIDE TanStack Query — notably the raw interactions SSE fetch — lands on the
  * one login-routing path instead of being retried against a known-bad key.
  */
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext } from 'react';
+
+import { isUnauthorizedError } from '../errors';
 
 const UnauthorizedContext = createContext<() => void>(() => undefined);
 
@@ -17,4 +19,27 @@ export const UnauthorizedProvider = UnauthorizedContext.Provider;
 
 export function useOnUnauthorized(): () => void {
   return useContext(UnauthorizedContext);
+}
+
+/** Run one write and settle as it does, its 401 also handed to the app's handler. */
+export type RouteUnauthorized = <T>(write: () => Promise<T>) => Promise<T>;
+
+/**
+ * The runner of a write made outside TanStack Query: a 401 ends the sign-in through the
+ * app's handler, as the shell's mutation cache does for every mutation. The caller still gets
+ * the rejection; a raise of the handler surfaces by itself, as an unhandled rejection.
+ */
+export function useRouteUnauthorized(): RouteUnauthorized {
+  const onUnauthorized = useOnUnauthorized();
+  return useCallback(
+    async <T>(write: () => Promise<T>): Promise<T> => {
+      try {
+        return await write();
+      } catch (error: unknown) {
+        if (isUnauthorizedError(error)) void Promise.resolve().then(onUnauthorized);
+        throw error;
+      }
+    },
+    [onUnauthorized],
+  );
 }

@@ -12,6 +12,7 @@ import { type ReactNode, useState } from 'react';
 
 import { errorMessage, errorStatus } from '../errors';
 import { useApi } from '../hooks/useApi';
+import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import { ActionMenu } from './action-menu';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
@@ -219,46 +220,69 @@ function ChangeRoleDialog({
   );
 }
 
+/**
+ * The principal's write: in flight, refused, or landed, which `onLanded` is told with the
+ * server's text where the completion is owed, else `null`.
+ */
+function usePrincipalWrite(
+  userId: string,
+  onLanded: (owed: string | null) => void,
+): {
+  readonly write: (change: PrincipalWrite) => Promise<void>;
+  readonly isPending: boolean;
+  readonly failure: unknown;
+  readonly clearFailure: () => void;
+} {
+  const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
+  const [isPending, setIsPending] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+
+  const write = async (change: PrincipalWrite): Promise<void> => {
+    setIsPending(true);
+    setFailure(null);
+    try {
+      await routeUnauthorized<unknown>(() =>
+        change === 'remove' ? api.deletePrincipal(userId) : api.updatePrincipal(userId, change),
+      );
+      onLanded(null);
+    } catch (error) {
+      if (landedWithCompletionOwed(error)) onLanded(errorMessage(error));
+      else setFailure(error);
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  const clearFailure = (): void => {
+    setFailure(null);
+  };
+
+  return { write, isPending, failure, clearFailure };
+}
+
 export function PrincipalActionMenu({
   subject,
   roles,
   onRolesNeeded,
   onLanded,
 }: PrincipalActionMenuProps): ReactNode {
-  const api = useApi();
   const [open, setOpen] = useState<PrincipalAct | null>(null);
-  const [isPending, setIsPending] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
 
   const show = (act: PrincipalAct | null): void => {
     setOpen(act);
     onRolesNeeded(act === 'role');
   };
-  const start = (act: PrincipalAct): void => {
-    setFailure(null);
-    show(act);
-  };
   const close = (): void => {
     show(null);
   };
-  const write = async (change: PrincipalWrite): Promise<void> => {
-    setIsPending(true);
-    setFailure(null);
-    try {
-      if (change === 'remove') await api.deletePrincipal(subject.userId);
-      else await api.updatePrincipal(subject.userId, change);
-      show(null);
-      onLanded(null);
-    } catch (error) {
-      if (landedWithCompletionOwed(error)) {
-        show(null);
-        onLanded(errorMessage(error));
-      } else {
-        setFailure(error);
-      }
-    } finally {
-      setIsPending(false);
-    }
+  const { write, isPending, failure, clearFailure } = usePrincipalWrite(subject.userId, (owed) => {
+    show(null);
+    onLanded(owed);
+  });
+  const start = (act: PrincipalAct): void => {
+    clearFailure();
+    show(act);
   };
 
   const { name } = subject;

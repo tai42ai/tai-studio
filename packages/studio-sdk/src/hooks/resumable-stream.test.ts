@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type ResumableStreamDeps, startResumableStream } from './resumable-stream';
+import { deadCredential } from './test-dead-credential';
 
 interface Frame {
   readonly id?: string;
@@ -21,10 +22,6 @@ async function* held(ms: number, ...items: Frame[]): AsyncGenerator<Frame> {
 
 function refusal(status: number, code?: string): Error {
   return Object.assign(new Error(`refused ${String(status)}`), { name: 'ApiError', status, code });
-}
-
-function deadCredential(): Error {
-  return Object.assign(new Error('unauthorized'), { name: 'ApiUnauthorizedError', status: 401 });
 }
 
 /** Start the loop over a scripted `open`, every host callback a spy. */

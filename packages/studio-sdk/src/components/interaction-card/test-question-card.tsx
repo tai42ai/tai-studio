@@ -20,6 +20,7 @@ import { vi } from 'vitest';
 import type { StreamInteraction } from '../../hooks/interactions-stream';
 import { useAnswerInteraction } from '../../hooks/useAnswerInteraction';
 import { ApiProvider } from '../../hooks/useApi';
+import { UnauthorizedProvider } from '../../hooks/useUnauthorized';
 import { InteractionCard } from './interaction-card';
 
 type Malformed = Extract<ParsedBlock<never>, { malformed: true }>;
@@ -159,6 +160,7 @@ export interface CardOptions {
   readonly react?: ApiClient['reactInteraction'];
   readonly baseUrl?: string;
   readonly onCancel?: () => void;
+  readonly onUnauthorized?: () => void;
 }
 
 /** Mount the card of `interaction`; `update` hands it the question's next state. */
@@ -169,6 +171,7 @@ export function renderCard(
     react,
     baseUrl = '',
     onCancel,
+    onUnauthorized = () => undefined,
   }: CardOptions = {},
 ): { container: HTMLElement; update: (next: StreamInteraction) => void } {
   const client = {
@@ -181,7 +184,9 @@ export function renderCard(
     <CardHost interaction={interaction} onCancel={onCancel} />,
     {
       wrapper: ({ children }: { readonly children: ReactNode }) => (
-        <ApiProvider value={client}>{children}</ApiProvider>
+        <UnauthorizedProvider value={onUnauthorized}>
+          <ApiProvider value={client}>{children}</ApiProvider>
+        </UnauthorizedProvider>
       ),
     },
   );

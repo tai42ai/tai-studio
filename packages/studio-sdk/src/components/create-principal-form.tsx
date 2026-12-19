@@ -12,6 +12,7 @@ import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { errorMessage, errorStatus } from '../errors';
 import { useApi } from '../hooks/useApi';
+import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { TextInput } from './inputs';
@@ -63,6 +64,7 @@ export function CreatePrincipalForm({
   onCancel,
 }: CreatePrincipalFormProps): ReactNode {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState('');
   const [userId, setUserId] = useState('');
@@ -74,7 +76,7 @@ export function CreatePrincipalForm({
   const create = async (body: Parameters<typeof api.createPrincipal>[0]): Promise<void> => {
     setIsPending(true);
     try {
-      onCreated(await api.createPrincipal(body));
+      onCreated(await routeUnauthorized(() => api.createPrincipal(body)));
     } catch (error) {
       setFailure(error);
     } finally {

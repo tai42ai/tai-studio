@@ -9,16 +9,24 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from '../hooks/test-dead-credential';
 import { ApiProvider } from '../hooks/useApi';
+import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import { deferred } from '../testing';
 import type { InstallExtras } from './install-mount';
 import { storeOffNote } from './install-shell';
 import { type FakeApiClient, installReceipt, storeOffError } from './test-install-fixtures';
 import { useInstallAction } from './use-install-action';
 
-function renderAction(client: FakeApiClient, verb: 'Install' | 'Update' = 'Install') {
+function renderAction(
+  client: FakeApiClient,
+  verb: 'Install' | 'Update' = 'Install',
+  onUnauthorized: () => void = () => undefined,
+) {
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
-    <ApiProvider value={client as unknown as ApiClient}>{children}</ApiProvider>
+    <UnauthorizedProvider value={onUnauthorized}>
+      <ApiProvider value={client as unknown as ApiClient}>{children}</ApiProvider>
+    </UnauthorizedProvider>
   );
   return renderHook(() => useInstallAction('acme/relay', verb), { wrapper });
 }
@@ -77,6 +85,24 @@ describe('useInstallAction', () => {
     expect(updateMarketplacePlugin).toHaveBeenCalledWith({ ref: 'acme/relay', route_mounts: {} });
     expect(installMarketplacePlugin).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['Install', 'installMarketplacePlugin'],
+    ['Update', 'updateMarketplacePlugin'],
+  ] as const)(
+    "%s: hands a 401 to the app's unauthorized handler, and rejects with it",
+    async (verb, door) => {
+      const onUnauthorized = vi.fn();
+      const dead = deadCredential();
+      const client = { [door]: vi.fn().mockRejectedValue(dead) };
+      const { result } = renderAction(client, verb, onUnauthorized);
+      await act(async () => {
+        await expect(result.current.run({})).rejects.toBe(dead);
+      });
+      expect(onUnauthorized).toHaveBeenCalledTimes(1);
+      expect(result.current.state).toEqual({ status: 'failed', error: dead });
+    },
+  );
 
   it('records the failure and rethrows it to the caller', async () => {
     const failure = new Error('boom: install');

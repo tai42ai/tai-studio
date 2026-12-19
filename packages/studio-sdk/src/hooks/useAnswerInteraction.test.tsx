@@ -3,8 +3,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from './test-dead-credential';
 import { useAnswerInteraction } from './useAnswerInteraction';
 import { ApiProvider } from './useApi';
+import { UnauthorizedProvider } from './useUnauthorized';
 
 type Answer = ApiClient['answerInteraction'];
 
@@ -13,12 +15,14 @@ const landed: Answer = () => Promise.resolve({} as Awaited<ReturnType<Answer>>);
 const refusal = (status: number, message: string): Error =>
   Object.assign(new Error(message), { name: 'ApiError', status });
 
-function renderAnswer(answer: Answer) {
+function renderAnswer(answer: Answer, onUnauthorized: () => void = () => undefined) {
   const answerInteraction = vi.fn(answer);
   const client = { answerInteraction } as unknown as ApiClient;
   const { result } = renderHook(() => useAnswerInteraction('i-1'), {
     wrapper: ({ children }: { readonly children: ReactNode }) => (
-      <ApiProvider value={client}>{children}</ApiProvider>
+      <UnauthorizedProvider value={onUnauthorized}>
+        <ApiProvider value={client}>{children}</ApiProvider>
+      </UnauthorizedProvider>
     ),
   });
   return { result, answerInteraction };
@@ -56,16 +60,30 @@ describe('useAnswerInteraction', () => {
     expect(result.current.pending).toBe(false);
   });
 
-  it('reads an error the client raises before it sends', () => {
+  it("hands a 401 to the app's unauthorized handler, and settles", async () => {
+    const onUnauthorized = vi.fn();
+    const { result } = renderAnswer(() => Promise.reject(deadCredential()), onUnauthorized);
+    act(() => {
+      result.current.submit({ answer: 1 });
+    });
+    await waitFor(() => {
+      expect(result.current).toMatchObject({ pending: false, failure: 'unauthorized' });
+    });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads an error the client raises before it sends', async () => {
     const { result } = renderAnswer(() => {
       throw new Error('URL path segment must not be empty');
     });
     act(() => {
       result.current.submit({ answer: 1 });
     });
-    expect(result.current).toMatchObject({
-      pending: false,
-      failure: 'URL path segment must not be empty',
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        pending: false,
+        failure: 'URL path segment must not be empty',
+      });
     });
   });
 

@@ -4,7 +4,7 @@
  * until it is stopped or the server's answer is terminal. It knows nothing of what
  * a frame carries but its `id`, and holds no React.
  */
-import { errorStatus } from '../errors';
+import { errorStatus, isUnauthorizedError } from '../errors';
 import { isFeatureDisabled } from '../feature-disabled';
 
 // Reconnect backoff: capped exponential with full jitter. The delay for attempt
@@ -82,8 +82,7 @@ type Verdict = 'unauthorized' | 'disabled' | 'cursor-refused' | 'retry';
 
 /** Classify a failure; `refusedCursor` is the cursor a refused connect carried, if any. */
 function classify(error: Error, refusedCursor: string | undefined): Verdict {
-  // Matched by name: this package does not import the api-client at runtime.
-  if (error.name === 'ApiUnauthorizedError') return 'unauthorized';
+  if (isUnauthorizedError(error)) return 'unauthorized';
   if (isFeatureDisabled(error)) return 'disabled';
   // With no cursor sent there is none to drop: reconnecting at once would spin on the refusal.
   if (refusedCursor !== undefined && CURSOR_REFUSED_STATUSES.includes(errorStatus(error)))

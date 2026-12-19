@@ -27,6 +27,7 @@ import {
 } from 'react';
 import { createElement } from 'react';
 
+import { isUnauthorizedError } from '../errors';
 import { useApi } from './useApi';
 import { useAuth } from './useAuth';
 import { useOnUnauthorized } from './useUnauthorized';
@@ -88,7 +89,7 @@ export function CapabilityProvider({ children }: { children: ReactNode }) {
         // app's unauthorized handler (the same seam the api-client's 401 path
         // drives) rather than settling into the retryable `failed` state against a
         // known-bad key. Every other error stays a loud, retryable failure.
-        if (error instanceof Error && error.name === 'ApiUnauthorizedError') {
+        if (isUnauthorizedError(error)) {
           onUnauthorized();
           return;
         }

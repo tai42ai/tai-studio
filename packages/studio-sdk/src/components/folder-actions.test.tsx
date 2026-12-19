@@ -10,8 +10,10 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from '../hooks/test-dead-credential';
 import { projectionReaching, writeSession } from '../hooks/test-write-session';
 import { useCapabilities } from '../hooks/useCapabilities';
+import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import { FolderActionsMenu } from './folder-actions';
 import type { Folder } from './folder-nav';
 
@@ -37,13 +39,18 @@ function ProjectionStatus(): ReactNode {
   return state.status === 'ready' ? <span data-testid="projection">ready</span> : null;
 }
 
-function renderMenu(client: Partial<ApiClient>, folder: Folder = ALPHA, projection?: MeProjection) {
+function renderMenu(
+  client: Partial<ApiClient>,
+  folder: Folder = ALPHA,
+  projection?: MeProjection,
+  onUnauthorized: () => void = () => undefined,
+) {
   const onFoldersChanged = vi.fn(() => Promise.resolve());
   render(
-    <>
+    <UnauthorizedProvider value={onUnauthorized}>
       <FolderActionsMenu folder={folder} folders={FOLDERS} onFoldersChanged={onFoldersChanged} />
       <ProjectionStatus />
-    </>,
+    </UnauthorizedProvider>,
     { wrapper: writeSession(client, { projection }) },
   );
   return { onFoldersChanged };
@@ -142,6 +149,36 @@ describe('FolderActionsMenu', () => {
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Folder is not empty');
     expect(onFoldersChanged).not.toHaveBeenCalled();
+  });
+
+  it("hands a folder write's 401 to the app's unauthorized handler", async () => {
+    const user = userEvent.setup();
+    const onUnauthorized = vi.fn();
+    const deleteFolder = vi.fn().mockRejectedValue(deadCredential());
+    renderMenu({ deleteFolder }, BETA, undefined, onUnauthorized);
+
+    await user.click(await screen.findByRole('button', { name: 'Delete folder Beta' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete folder' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('unauthorized');
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the 401 of a folder created in the picker to the app's handler", async () => {
+    const user = userEvent.setup();
+    const onUnauthorized = vi.fn();
+    const createFolder = vi.fn().mockRejectedValue(deadCredential());
+    renderMenu({ createFolder }, ALPHA, undefined, onUnauthorized);
+
+    await user.click(await screen.findByRole('button', { name: 'Move folder Alpha' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /New folder/ }));
+    await user.type(within(dialog).getByLabelText('New folder name'), 'Dest');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('unauthorized');
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('offers each action only where the caller reaches its own route', async () => {

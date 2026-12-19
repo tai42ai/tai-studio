@@ -11,6 +11,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useApi } from '../hooks/useApi';
+import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 
 export type InstallActionState =
   | { readonly status: 'idle' }
@@ -51,6 +52,7 @@ export function useInstallAction(
   verb: 'Install' | 'Update',
 ): InstallAction<SharedInstallBody> {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const [state, setState] = useState<InstallActionState>({ status: 'idle' });
   // A reply landing after unmount must not set state.
   const mountedRef = useRef(true);
@@ -65,10 +67,11 @@ export function useInstallAction(
     async (body: SharedInstallBody): Promise<MarketplaceInstallResult> => {
       setState({ status: 'pending' });
       try {
-        const result =
+        const result = await routeUnauthorized(() =>
           verb === 'Install'
-            ? await api.installMarketplacePlugin({ ref: refValue, ...body })
-            : await api.updateMarketplacePlugin({ ref: refValue, ...body });
+            ? api.installMarketplacePlugin({ ref: refValue, ...body })
+            : api.updateMarketplacePlugin({ ref: refValue, ...body }),
+        );
         if (mountedRef.current) setState({ status: 'done', result });
         return result;
       } catch (error: unknown) {
@@ -76,7 +79,7 @@ export function useInstallAction(
         throw error;
       }
     },
-    [api, refValue, verb],
+    [api, refValue, routeUnauthorized, verb],
   );
 
   const reset = useCallback(() => {

@@ -22,6 +22,14 @@ export function errorStatus(error: unknown): number | undefined {
 }
 
 /**
+ * True when `error` says the stored credential is dead: the API client's 401. Matched by name,
+ * as this package does not import the client at runtime.
+ */
+export function isUnauthorizedError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'ApiUnauthorizedError';
+}
+
+/**
  * True when `error` is a refusal for want of a grant: it carries a numeric HTTP `status` of
  * `403`, as an `ApiError` does.
  */

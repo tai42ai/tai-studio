@@ -3,6 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from '../hooks/test-dead-credential';
+import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import {
   PrincipalActionMenu,
   type PrincipalActionSubject,
@@ -34,6 +36,7 @@ function renderMenu(
   client: Partial<ApiClient> = {},
   subject: PrincipalActionSubject = SUBJECT,
   roles: RolesRead = ROLES,
+  onUnauthorized: () => void = () => undefined,
 ) {
   const api = {
     updatePrincipal: vi.fn().mockResolvedValue({}),
@@ -43,12 +46,14 @@ function renderMenu(
   const onLanded = vi.fn();
   const onRolesNeeded = vi.fn();
   renderAsAdmin(
-    <PrincipalActionMenu
-      subject={subject}
-      roles={roles}
-      onRolesNeeded={onRolesNeeded}
-      onLanded={onLanded}
-    />,
+    <UnauthorizedProvider value={onUnauthorized}>
+      <PrincipalActionMenu
+        subject={subject}
+        roles={roles}
+        onRolesNeeded={onRolesNeeded}
+        onLanded={onLanded}
+      />
+    </UnauthorizedProvider>,
     api,
   );
   return { api, onLanded, onRolesNeeded };
@@ -112,6 +117,21 @@ describe('PrincipalActionMenu', () => {
     await waitFor(() => {
       expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { disabled: true });
     });
+  });
+
+  it.each([
+    ['Disable', 'updatePrincipal', 'Disable'],
+    ['Remove…', 'deletePrincipal', 'Remove'],
+  ] as const)("%s: hands a 401 to the app's unauthorized handler", async (item, door, confirm) => {
+    const onUnauthorized = vi.fn();
+    const client = { [door]: vi.fn().mockRejectedValue(deadCredential()) };
+    const { onLanded } = renderMenu(client, SUBJECT, ROLES, onUnauthorized);
+    await choose(item);
+    const dialog = screen.getByRole('dialog');
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: confirm }));
+    expect(await within(dialog).findByText(/unauthorized/)).toBeInTheDocument();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(onLanded).not.toHaveBeenCalled();
   });
 
   it("reads the caller's own lines on the caller's own row", async () => {

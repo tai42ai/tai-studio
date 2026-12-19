@@ -3,6 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from '../hooks/test-dead-credential';
+import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import type { TeamThingsSubject } from './team-things';
 import { TeamThingsDialog, type TeamThingsViewRead } from './team-things-dialog';
 import { directoryRead, memberRow, renderAsAdmin } from './test-principal-harness';
@@ -46,6 +48,7 @@ function renderDialog(
   overrides: Partial<ApiClient> = {},
   view: TeamThingsViewRead = viewRead([{ items: [PRIVATE, DISABLED], next: null }]),
   subject: TeamThingsSubject = SUBJECT,
+  onUnauthorized: () => void = () => undefined,
 ) {
   const client = {
     transferTeamThing: vi.fn().mockResolvedValue({}),
@@ -54,12 +57,14 @@ function renderDialog(
     ...overrides,
   };
   renderAsAdmin(
-    <TeamThingsDialog
-      subject={subject}
-      view={view}
-      directory={directoryRead([memberRow('m-0', 'admin@example.com', ['p-admin'])])}
-      onClose={vi.fn()}
-    />,
+    <UnauthorizedProvider value={onUnauthorized}>
+      <TeamThingsDialog
+        subject={subject}
+        view={view}
+        directory={directoryRead([memberRow('m-0', 'admin@example.com', ['p-admin'])])}
+        onClose={vi.fn()}
+      />
+    </UnauthorizedProvider>,
     client,
   );
   return { client, view };
@@ -165,6 +170,17 @@ describe('TeamThingsDialog', () => {
     await waitFor(() => {
       expect(view.refetch).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("hands an act's 401 to the app's unauthorized handler", async () => {
+    const onUnauthorized = vi.fn();
+    const disableTeamThing = vi.fn().mockRejectedValue(deadCredential());
+    renderDialog({ disableTeamThing }, undefined, undefined, onUnauthorized);
+    await openRowAct('digest', 'Disable');
+    const confirm = screen.getByRole('dialog', { name: 'Disable digest' });
+    await userEvent.setup().click(within(confirm).getByRole('button', { name: 'Disable' }));
+    expect(await screen.findByText(/unauthorized/)).toBeInTheDocument();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('transfers to the picked person, the caller preselected and marked', async () => {
