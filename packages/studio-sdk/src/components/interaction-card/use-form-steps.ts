@@ -1,13 +1,12 @@
-import type { FormOption, FormPage, FormReactions } from '@tai42/api-client';
+import type { FormPage, FormReactions } from '@tai42/api-client';
 import { useState } from 'react';
 
 import { errorPathField } from '../../schema-form/error-pages';
-import { schemaWithSendOptions, withFoldedUpdate } from '../../schema-form/offered-choices';
 import { fieldNamesOf } from '../../schema-form/page-elements';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import { validateAgainstSchema } from '../../schema-form/validate';
 import type { FormFieldWords } from './caller-words';
-import type { LatestReaction } from './use-latest-reaction';
+import type { VetAnswer } from './vet-answer';
 
 export interface FormSteps {
   readonly step: number;
@@ -20,23 +19,19 @@ export interface FormSteps {
 
 /** The page a stepped form stands on, and the way to the next one. */
 export function useFormSteps({
-  schema,
   effectiveSchema,
-  options,
   value,
   reactions,
   fieldWording,
-  fireReaction,
+  vetAnswer,
   showErrors,
 }: {
-  /** The published schema, and the one this send's `options` give. */
-  readonly schema: JsonSchema;
+  /** The published schema with this send's choice lists. */
   readonly effectiveSchema: JsonSchema;
-  readonly options: Record<string, readonly FormOption[]>;
   readonly value: unknown;
   readonly reactions: FormReactions;
   readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
-  readonly fireReaction: LatestReaction['fire'];
+  readonly vetAnswer: VetAnswer;
   /** Show what a page's check found, in place of what the last one did. */
   readonly showErrors: (errors: SchemaFormErrors) => void;
 }): FormSteps {
@@ -60,13 +55,8 @@ export function useFormSteps({
 
   /** Run `page`'s own reaction and report whether it lets the form on. */
   const passesReaction = async (page: FormPage): Promise<boolean> => {
-    const update = await fireReaction({ kind: 'page_advanced', page: page.title }, value);
-    if (update === null || Object.keys(update.errors).length > 0) return false;
-    // The page is checked again with the reaction's update folded in: a replaced choice
-    // list can drop entries this page needs, which holds the form here.
-    const folded = withFoldedUpdate(schema, value, update);
-    const foldedSchema = schemaWithSendOptions(schema, { ...options, ...update.options });
-    return validatePage(page, folded, foldedSchema);
+    const vetted = await vetAnswer({ kind: 'page_advanced', page: page.title });
+    return vetted !== null && validatePage(page, vetted.answer, vetted.answerSchema);
   };
 
   const advance = async (page: FormPage): Promise<void> => {

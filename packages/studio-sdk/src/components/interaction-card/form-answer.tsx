@@ -22,6 +22,7 @@ import { MalformedPayload } from './malformed-payload';
 import { useFormSteps } from './use-form-steps';
 import { useFormSubmit } from './use-form-submit';
 import { useLatestReaction } from './use-latest-reaction';
+import { answerVetting } from './vet-answer';
 
 export interface FormAnswerProps extends AnswerRendererProps {
   /** A submit began, before the form's own checks. */
@@ -145,14 +146,13 @@ function SchemaFormAnswer({
 
   const objectValue = isRecord(value) ? value : {};
   const errors: SchemaFormErrors = { ...validationErrors, ...reactionErrors };
+  const vetAnswer = answerVetting({ schema, options, value, fireReaction });
   const { step, turnTo, advance, checking } = useFormSteps({
-    schema,
     effectiveSchema,
-    options,
     value,
     reactions,
     fieldWording,
-    fireReaction,
+    vetAnswer,
     showErrors: setValidationErrors,
   });
 
@@ -180,12 +180,10 @@ function SchemaFormAnswer({
   };
 
   const { submit, submitting } = useFormSubmit({
-    schema,
     effectiveSchema,
-    options,
     value,
     reactions,
-    fireReaction,
+    vetAnswer,
     validateWhole,
     onSubmitStart,
     onSubmit,
