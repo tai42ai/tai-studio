@@ -296,6 +296,10 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
     'RevealInput for a secret field, TextInput otherwise — both are the SDK TextInput, which claims the control id; no marker needed.',
   'packages/features/hooks/src/VerifierSelectField.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
+  'packages/features/sessions/src/AgentField.tsx':
+    'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready SearchableSelect stands in a Field of its own.',
+  'packages/features/sessions/src/VersionField.tsx':
+    'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready Select stands in a Field of its own.',
   'packages/studio-sdk/src/components/interaction-card/select-answer.tsx':
     'RadioGroup at or below RADIO_MAX_OPTIONS, Select above — group is branch-conditional.',
   'packages/studio-sdk/src/components/named-list-picker.tsx':
