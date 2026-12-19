@@ -180,13 +180,13 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
     });
   });
 
-  it('drills through from stats to the runs carrying the current filters', async () => {
+  it('drills through from stats to the runs carrying the current filters and clearing any trace', async () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
     };
     const { navigate } = renderWithProviders(
-      <ObservabilityPage search={{ from: 'F', outcome: 'parked' }} />,
+      <ObservabilityPage search={{ from: 'F', outcome: 'parked', trace: 't1' }} />,
       { client },
     );
 

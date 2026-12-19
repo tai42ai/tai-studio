@@ -1,8 +1,8 @@
 /**
  * The dashboard tab rendered directly: the KPI tiles and their exact formatting,
  * the metric switcher driving the trend chart's accessible summary, the
- * granularity control and window feeding the metrics query, the drill-through to
- * the runs tab, the empty/loading states, and the 501 and loud-error paths.
+ * granularity control and window feeding the metrics query, the drill-through's
+ * press, the empty/loading states, and the 501 and loud-error paths.
  */
 import { ApiError, type DashboardMetrics } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
@@ -40,7 +40,9 @@ describe('StatsTab', () => {
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn(() => new Promise<DashboardMetrics>(() => undefined)),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     expect(screen.getByRole('button', { name: 'View runs' })).toBeInTheDocument();
     expect(screen.queryByText('Total runs')).not.toBeInTheDocument();
@@ -50,7 +52,10 @@ describe('StatsTab', () => {
     const getObservabilityMetrics = vi.fn().mockResolvedValue(metricsFixture());
     const client: StubApiClient = { getObservabilityMetrics };
     renderWithProviders(
-      <StatsTab search={{ tab: 'dashboard', from: '2026-01-01', to: '2026-02-01' }} />,
+      <StatsTab
+        search={{ tab: 'dashboard', from: '2026-01-01', to: '2026-02-01' }}
+        onViewRuns={vi.fn()}
+      />,
       { client },
     );
 
@@ -65,7 +70,9 @@ describe('StatsTab', () => {
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     expect(await screen.findByText('$12.40')).toBeInTheDocument();
     expect(screen.getByText('1.5s')).toBeInTheDocument();
@@ -82,7 +89,9 @@ describe('StatsTab', () => {
           metricsFixture({ summary: { ...metricsFixture().summary, timeToFirstTokenMs: 250 } }),
         ),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     expect(await screen.findByText('Time to first token')).toBeInTheDocument();
     expect(screen.getByText('250ms')).toBeInTheDocument();
@@ -93,7 +102,9 @@ describe('StatsTab', () => {
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     // Defaults to Runs: latest bucket has 5 runs.
     const chart = await screen.findByRole('img');
@@ -110,7 +121,9 @@ describe('StatsTab', () => {
     const user = userEvent.setup();
     const getObservabilityMetrics = vi.fn().mockResolvedValue(metricsFixture());
     const client: StubApiClient = { getObservabilityMetrics };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     await screen.findByText('Total runs');
     await user.click(screen.getByRole('combobox', { name: 'Granularity' }));
@@ -129,27 +142,30 @@ describe('StatsTab', () => {
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
     };
-    const { navigate } = renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, {
-      client,
-    });
+    const { navigate } = renderWithProviders(
+      <StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />,
+      {
+        client,
+      },
+    );
 
     await screen.findByText('Total runs');
     await user.click(screen.getByRole('button', { name: 'Last 24 hours' }));
     expect(navigate).toHaveBeenCalledWith('observability', { tab: 'dashboard', from: '24h' });
   });
 
-  it('drills through to the runs tab, carrying the filters and clearing any trace', async () => {
+  it('hands the press of View runs to the page', async () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
     };
-    const { navigate } = renderWithProviders(
-      <StatsTab search={{ tab: 'dashboard', outcome: 'error' }} />,
-      { client },
-    );
+    const onViewRuns = vi.fn();
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={onViewRuns} />, {
+      client,
+    });
 
     await user.click(screen.getByRole('button', { name: 'View runs' }));
-    expect(navigate).toHaveBeenCalledWith('observability', { tab: 'runs', outcome: 'error' });
+    expect(onViewRuns).toHaveBeenCalledOnce();
   });
 
   it('shows empty states when there is no time-series or per-model data', async () => {
@@ -158,7 +174,9 @@ describe('StatsTab', () => {
         .fn()
         .mockResolvedValue(metricsFixture({ timeSeries: [], byModel: [] })),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     expect(await screen.findByText('No time-series data')).toBeInTheDocument();
     expect(screen.getByText('No per-model breakdown')).toBeInTheDocument();
@@ -168,7 +186,9 @@ describe('StatsTab', () => {
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockRejectedValue(new ApiError('nope', 501)),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     expect(await screen.findByTestId('observability-read-not-supported')).toBeInTheDocument();
   });
@@ -181,7 +201,10 @@ describe('StatsTab', () => {
           new ApiError('unsupported granularity: month', 400, 'monitoring-read-not-served'),
         ),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard', from: '7d' }} />, { client });
+    renderWithProviders(
+      <StatsTab search={{ tab: 'dashboard', from: '7d' }} onViewRuns={vi.fn()} />,
+      { client },
+    );
 
     const notice = await screen.findByTestId('observability-read-not-served');
     expect(notice).toHaveAttribute('role', 'alert');
@@ -203,7 +226,9 @@ describe('StatsTab', () => {
         .mockResolvedValueOnce(metricsFixture())
         .mockRejectedValue(new ApiError('metrics down', 500)),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
     expect(await screen.findByText('$12.40')).toBeInTheDocument();
     refocusWindow();
     expect(
@@ -219,7 +244,9 @@ describe('StatsTab', () => {
         .mockResolvedValueOnce(metricsFixture())
         .mockRejectedValue(new ApiError('reads not supported', 501)),
     };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
     expect(await screen.findByText('$12.40')).toBeInTheDocument();
     refocusWindow();
     expect(await screen.findByText('reads not supported')).toBeInTheDocument();
@@ -230,7 +257,9 @@ describe('StatsTab', () => {
     const user = userEvent.setup();
     const getObservabilityMetrics = vi.fn().mockRejectedValue(new ApiError('metrics down', 500));
     const client: StubApiClient = { getObservabilityMetrics };
-    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} />, { client });
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client,
+    });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('metrics down');
     await user.click(screen.getByRole('button', { name: 'Retry' }));

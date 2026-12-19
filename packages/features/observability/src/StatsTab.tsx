@@ -1,10 +1,10 @@
 /**
  * Dashboard tab — KPI tiles, a trend chart with a metric switcher, and a
  * by-model breakdown, all sourced from `getObservabilityMetrics(from,to,
- * granularity)`. A "View runs" action drills through to the runs tab carrying
- * the current filter set in the URL. A 501 from the reader renders the dedicated
- * read-not-supported state; a not-served refusal renders the backend's message inline
- * beside the range picker; every other failure is a loud, visible error.
+ * granularity)`. A "View runs" action drills through to the runs tab. A 501 from the
+ * reader renders the dedicated read-not-supported state; a not-served refusal renders the
+ * backend's message inline beside the range picker; every other failure is a loud, visible
+ * error.
  */
 import type { DashboardMetrics } from '@tai42/api-client';
 import {
@@ -168,7 +168,13 @@ function Populated({ metrics }: { readonly metrics: DashboardMetrics }): ReactNo
   );
 }
 
-export function StatsTab({ search }: { readonly search: ObservabilitySearch }): ReactNode {
+export function StatsTab({
+  search,
+  onViewRuns,
+}: {
+  readonly search: ObservabilitySearch;
+  readonly onViewRuns: () => void;
+}): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
   const [granularity, setGranularity] = useState<Granularity>('day');
@@ -216,12 +222,7 @@ export function StatsTab({ search }: { readonly search: ObservabilitySearch }): 
             }}
           />
         </div>
-        <Button
-          style={{ marginLeft: 'auto' }}
-          onClick={() => {
-            navigate('observability', mergeSearch(search, { tab: 'runs', trace: undefined }));
-          }}
-        >
+        <Button style={{ marginLeft: 'auto' }} onClick={onViewRuns}>
           View runs
         </Button>
       </div>

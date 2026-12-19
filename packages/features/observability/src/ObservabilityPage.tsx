@@ -17,7 +17,7 @@ import {
   Tabs,
   useAppNavigate,
 } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { activeTab, mergeSearch, runsFilter, type TabId } from './filters';
 import { RunsTab } from './RunsTab';
@@ -28,6 +28,7 @@ export function ObservabilityPage({ search }: PageProps<'observability'>): React
   const navigate = useAppNavigate();
   const current = activeTab(search);
   const runsExports = useRunsExports(runsFilter(search));
+  const [viewRunsPressed, setViewRunsPressed] = useState(false);
 
   return (
     <div data-testid="observability-page" className="tai-stack tai-stack-6">
@@ -37,14 +38,32 @@ export function ObservabilityPage({ search }: PageProps<'observability'>): React
         <Tabs
           value={current}
           onValueChange={(value) => {
+            setViewRunsPressed(false);
             navigate('observability', mergeSearch(search, { tab: value as TabId }));
           }}
           items={[
-            { value: 'dashboard', label: 'Dashboard', content: <StatsTab search={search} /> },
+            {
+              value: 'dashboard',
+              label: 'Dashboard',
+              content: (
+                <StatsTab
+                  search={search}
+                  onViewRuns={() => {
+                    setViewRunsPressed(true);
+                    navigate(
+                      'observability',
+                      mergeSearch(search, { tab: 'runs', trace: undefined }),
+                    );
+                  }}
+                />
+              ),
+            },
             {
               value: 'runs',
               label: 'Runs',
-              content: <RunsTab search={search} exports={runsExports} />,
+              content: (
+                <RunsTab search={search} exports={runsExports} takesFocus={viewRunsPressed} />
+              ),
             },
           ]}
         />

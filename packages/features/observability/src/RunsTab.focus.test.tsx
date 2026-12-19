@@ -1,5 +1,6 @@
 /**
- * The keyboard focus where the runs table and a run's trace take each other's place.
+ * The keyboard focus where the runs table takes the place of the dashboard, and where it and
+ * a run's trace take each other's.
  */
 import { refocusWindow } from '@tai42/test-support';
 import { act, screen, waitFor } from '@testing-library/react';
@@ -16,6 +17,7 @@ function renderPage(initialSearch: ObservabilitySearch) {
     client: runsClient({
       listRuns: onePage([ownRun('r1', 't1'), { ...ownRun('r2', 't2'), kind: 'turn' }]),
       getRunTrace: vi.fn(() => new Promise<never>(() => undefined)),
+      getObservabilityMetrics: vi.fn(() => new Promise<never>(() => undefined)),
     }),
     initialSearch,
   });
@@ -63,6 +65,33 @@ describe('RunsTab — the keyboard focus', () => {
   it('is not taken by a trace the address opens', () => {
     renderPage({ tab: 'runs', trace: 't1' });
     expect(screen.getByRole('region', { name: 'Trace' })).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('goes to the runs View runs opens', async () => {
+    const user = renderPage({});
+    act(() => {
+      screen.getByRole('button', { name: 'View runs' }).focus();
+    });
+    await user.keyboard('{Enter}');
+    const panel = screen.getByRole('tabpanel', { name: 'Runs' });
+    expect(panel).toHaveFocus();
+    expect(panel).toContainElement(await viewOf('r1'));
+    expect(panel).toHaveFocus();
+  });
+
+  it('stays on the Runs tab pressed itself, after View runs was too', async () => {
+    const user = renderPage({});
+    await user.click(screen.getByRole('button', { name: 'View runs' }));
+    await user.click(screen.getByRole('tab', { name: 'Dashboard' }));
+    await user.click(screen.getByRole('tab', { name: 'Runs' }));
+    expect(await viewOf('r1')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Runs' })).toHaveFocus();
+  });
+
+  it('is not taken by runs the address opens', async () => {
+    renderPage({ tab: 'runs' });
+    expect(await viewOf('r1')).toBeInTheDocument();
     expect(document.body).toHaveFocus();
   });
 });
