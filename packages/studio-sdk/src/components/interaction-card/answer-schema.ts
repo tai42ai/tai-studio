@@ -13,7 +13,8 @@ import type { FieldWords, JsonSchema } from '../../schema-form/types';
 export interface AnswerRendererProps {
   readonly interaction: Interaction;
   readonly onSubmit: (answer: unknown) => void;
-  readonly disabled: boolean;
+  /** The answer is being sent. */
+  readonly pending: boolean;
 }
 
 /** A non-blank string of the caller's words, else `undefined` (shows the default). */

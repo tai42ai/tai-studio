@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { Field } from '../field';
-import { Button } from '../primitives';
 import { RadioGroup } from '../radio-group';
 import { Select } from '../select';
+import { AnswerButton } from './answer-button';
 import type { AnswerRendererProps } from './answer-schema';
 import { asStringArray, nonBlankString, wordingOf } from './answer-schema';
 import { MalformedPayload } from './malformed-payload';
@@ -13,7 +13,7 @@ import { answerStackStyle } from './renderer-styles';
 /** At most this many `select` options render as radios; more fall back to a Select. */
 const RADIO_MAX_OPTIONS = 3;
 
-export function SelectAnswer({ interaction, onSubmit, disabled }: AnswerRendererProps): ReactNode {
+export function SelectAnswer({ interaction, onSubmit, pending }: AnswerRendererProps): ReactNode {
   // `''` = nothing chosen yet; the control stays CONTROLLED from first render.
   const [choice, setChoice] = useState('');
   const options = asStringArray(interaction.format_payload.options);
@@ -35,13 +35,13 @@ export function SelectAnswer({ interaction, onSubmit, disabled }: AnswerRenderer
   const items = options.map((option) => ({ value: option, label: option }));
   const control =
     options.length <= RADIO_MAX_OPTIONS ? (
-      <RadioGroup options={items} value={choice} onValueChange={setChoice} disabled={disabled} />
+      <RadioGroup options={items} value={choice} onValueChange={setChoice} disabled={pending} />
     ) : (
       <Select
         options={items}
         value={choice}
         onValueChange={setChoice}
-        disabled={disabled}
+        disabled={pending}
         placeholder={placeholder}
       />
     );
@@ -54,16 +54,15 @@ export function SelectAnswer({ interaction, onSubmit, disabled }: AnswerRenderer
         {control}
       </Field>
       <div>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={disabled || choice === ''}
-          onClick={() => {
+        <AnswerButton
+          disabled={choice === ''}
+          pending={pending}
+          onPress={() => {
             onSubmit(choice);
           }}
         >
           {submitLabel ?? 'Submit'}
-        </Button>
+        </AnswerButton>
       </div>
     </div>
   );

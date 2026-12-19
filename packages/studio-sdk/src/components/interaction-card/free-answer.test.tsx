@@ -64,14 +64,13 @@ describe('FreeAnswer', () => {
     });
   });
 
-  it('while sending, disables the control and Submit, which reads "Submitting…"', async () => {
+  it('while sending, holds the text in the disabled control', async () => {
     const user = userEvent.setup();
     renderCard(ask, { answer: heldAnswer().answer });
     await user.type(control(), 'tomorrow');
     await user.click(submit());
     expect(control()).toBeDisabled();
-    expect(submit()).toBeDisabled();
-    expect(submit()).toHaveTextContent('Submitting…');
+    expect(control()).toHaveValue('tomorrow');
   });
 
   it("refused, shows the server's text under the control, keeps the reply, and sends again", async () => {

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MALFORMED, question, renderCard, XSS } from './test-question-card';
+import { MALFORMED, question, renderCard, type SentQuestion, XSS } from './test-question-card';
 
 type Answer = ApiClient['answerInteraction'];
 
@@ -82,14 +82,64 @@ describe("InteractionCard — each format's value is sent as the answer", () => 
 });
 
 describe('InteractionCard — sending, refused, answered', () => {
-  it('disables every control while the answer is being sent', async () => {
-    const user = userEvent.setup();
-    renderCard(question({ answer_format: 'confirm' }), { answer: held(), onCancel: vi.fn() });
-    await user.click(screen.getByRole('button', { name: 'Yes' }));
-    for (const name of ['Yes', 'No', 'Cancel question']) {
-      expect(screen.getByRole('button', { name })).toBeDisabled();
-    }
-  });
+  const openForm = { schema: { type: 'object', properties: { note: { type: 'string' } } } };
+  const type = async (label: string): Promise<void> => {
+    await userEvent.setup().type(screen.getByLabelText(label), 'x');
+  };
+  const sends: readonly (readonly [string, SentQuestion, string, () => Promise<void>])[] = [
+    ['free', { answer_format: 'free' }, 'Submit', () => type('Your answer')],
+    ['text', { answer_format: 'text' }, 'Submit', () => type('Your answer')],
+    ['confirm, yes', { answer_format: 'confirm' }, 'Yes', () => Promise.resolve()],
+    ['confirm, no', { answer_format: 'confirm' }, 'No', () => Promise.resolve()],
+    [
+      'select',
+      { answer_format: 'select', format_payload: { options: ['red', 'green'] } },
+      'Submit',
+      () => userEvent.setup().click(screen.getByRole('radio', { name: 'red' })),
+    ],
+    [
+      'form',
+      { answer_format: 'form', format_payload: openForm },
+      'Submit',
+      () => Promise.resolve(),
+    ],
+    [
+      'form, stepped',
+      {
+        answer_format: 'form',
+        format_payload: openForm,
+        pages: [{ title: 'Note', elements: [{ kind: 'field', name: 'note' }] }],
+      },
+      'Submit',
+      () => Promise.resolve(),
+    ],
+  ];
+
+  it.each(sends)(
+    '%s: the pressed button keeps focus, takes no press and says "Submitting…" once',
+    async (_, sent, name, fill) => {
+      const user = userEvent.setup();
+      const answer = held();
+      renderCard(question(sent), { answer, onCancel: vi.fn() });
+      await fill();
+      const pressed = screen.getByRole('button', { name });
+      pressed.focus();
+      await user.keyboard('{Enter}');
+
+      expect(pressed).toHaveFocus();
+      expect(pressed).toHaveAccessibleName('Submitting…');
+      expect(pressed).toHaveAttribute('aria-disabled', 'true');
+      const said = screen.getAllByRole('status').filter((region) => region.textContent !== '');
+      expect(said.map((region) => region.textContent)).toEqual(['Submitting…']);
+      for (const other of screen.getAllByRole('button')) {
+        if (other !== pressed) expect(other).toBeDisabled();
+      }
+
+      await user.keyboard('{Enter}');
+      await user.click(pressed);
+      expect(answer).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("shows a refusal in the server's words and stays open", async () => {
     const user = userEvent.setup();
@@ -98,7 +148,9 @@ describe('InteractionCard — sending, refused, answered', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Yes' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Interaction already answered');
-    expect(screen.getByRole('button', { name: 'Yes' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Yes' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Yes' })).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByRole('button', { name: 'No' })).toBeEnabled();
   });
 
   it.each([

@@ -1,11 +1,18 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 
-import { Button } from '../primitives';
+import { AnswerButton } from './answer-button';
 import type { AnswerRendererProps } from './answer-schema';
 import { nonBlankString, wordingOf } from './answer-schema';
 import { buttonRowStyle } from './renderer-styles';
 
-export function ConfirmAnswer({ interaction, onSubmit, disabled }: AnswerRendererProps): ReactNode {
+export function ConfirmAnswer({ interaction, onSubmit, pending }: AnswerRendererProps): ReactNode {
+  // The answer last sent: while it is in flight, its button says so and the other holds.
+  const [sent, setSent] = useState<boolean | null>(null);
+  const send = (value: boolean): void => {
+    setSent(value);
+    onSubmit(value);
+  };
   // The affirmative control carries the caller's `wording.answer.confirm`, else "Yes"; the
   // negative carries `wording.answer.decline`, else "No".
   const answer = wordingOf(interaction)?.answer;
@@ -13,26 +20,25 @@ export function ConfirmAnswer({ interaction, onSubmit, disabled }: AnswerRendere
   const declineLabel = nonBlankString(answer?.decline);
   return (
     <div style={buttonRowStyle}>
-      <Button
-        type="button"
-        variant="primary"
-        disabled={disabled}
-        onClick={() => {
-          onSubmit(true);
+      <AnswerButton
+        disabled={pending}
+        pending={pending && sent === true}
+        onPress={() => {
+          send(true);
         }}
       >
         {confirmLabel ?? 'Yes'}
-      </Button>
-      <Button
-        type="button"
+      </AnswerButton>
+      <AnswerButton
         variant="secondary"
-        disabled={disabled}
-        onClick={() => {
-          onSubmit(false);
+        disabled={pending}
+        pending={pending && sent === false}
+        onPress={() => {
+          send(false);
         }}
       >
         {declineLabel ?? 'No'}
-      </Button>
+      </AnswerButton>
     </div>
   );
 }

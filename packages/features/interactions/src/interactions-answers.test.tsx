@@ -101,9 +101,10 @@ describe('InteractionsPage — each card owns its answer', () => {
     return found;
   }
 
-  function expectControlsDisabled(id: string): void {
+  function expectSending(id: string): void {
     const inCard = within(card(id));
-    expect(inCard.getByRole('button', { name: 'Yes' })).toBeDisabled();
+    const pressed = inCard.getByRole('button', { name: 'Submitting…' });
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
     expect(inCard.getByRole('button', { name: 'No' })).toBeDisabled();
     expect(inCard.getByRole('button', { name: 'Cancel question' })).toBeDisabled();
   }
@@ -129,10 +130,10 @@ describe('InteractionsPage — each card owns its answer', () => {
     await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'g-q-b'));
 
     await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await user.click(within(card('q-b')).getByRole('button', { name: 'Yes' }));
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await refuseA();
     expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
@@ -165,11 +166,11 @@ describe('InteractionsPage — each card owns its answer', () => {
     );
 
     await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await user.click(within(card('q-b')).getByRole('button', { name: 'Submit' }));
     expect(await within(card('q-b')).findByText('"seats" is required')).toBeInTheDocument();
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await refuseA();
     expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
@@ -186,10 +187,10 @@ describe('InteractionsPage — each card owns its answer', () => {
     expect(within(group).getAllByTestId('interaction-card')).toHaveLength(2);
 
     await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await user.click(within(card('q-b')).getByRole('button', { name: 'Yes' }));
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await refuseA();
     expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
@@ -208,7 +209,7 @@ describe('InteractionsPage — each card owns its answer', () => {
     await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
     await user.click(header);
     await user.click(header);
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await refuseA();
     expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
@@ -229,7 +230,7 @@ describe('InteractionsPage — each card owns its answer', () => {
     await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
     await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
     expect(screen.getByTestId('interaction-group')).toBeInTheDocument();
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await refuseA();
     expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
@@ -246,7 +247,7 @@ describe('InteractionsPage — each card owns its answer', () => {
     await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
     await emitFrame(channel, 'interaction.removed', idJson('q-b'));
     expect(screen.queryByTestId('interaction-group')).not.toBeInTheDocument();
-    expectControlsDisabled('q-a');
+    expectSending('q-a');
 
     await refuseA();
     expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();

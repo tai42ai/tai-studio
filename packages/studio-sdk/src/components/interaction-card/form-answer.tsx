@@ -18,6 +18,7 @@ import { formFieldWording, initialFormValue, nonBlankString, wordingOf } from '.
 import { parseFormPayload } from './form-payload';
 import { SinglePageForm, SteppedForm } from './form-surfaces';
 import { MalformedPayload } from './malformed-payload';
+import { useFormSubmit } from './use-form-submit';
 import { useLatestReaction } from './use-latest-reaction';
 
 export interface FormAnswerProps extends AnswerRendererProps {
@@ -29,7 +30,7 @@ export function FormAnswer({
   interaction,
   onSubmit,
   onSubmitStart,
-  disabled,
+  pending,
 }: FormAnswerProps): ReactNode {
   const parsed = parseFormPayload(interaction);
   if ('malformed' in parsed) return <MalformedPayload message={parsed.malformed} />;
@@ -53,7 +54,7 @@ export function FormAnswer({
       fieldWording={formFieldWording(form?.fields)}
       onSubmit={onSubmit}
       onSubmitStart={onSubmitStart}
-      disabled={disabled}
+      pending={pending}
     />
   );
 }
@@ -83,7 +84,8 @@ interface SchemaFormAnswerProps {
   readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
   readonly onSubmit: (answer: unknown) => void;
   readonly onSubmitStart: () => void;
-  readonly disabled: boolean;
+  /** The answer is being sent. */
+  readonly pending: boolean;
 }
 
 function SchemaFormAnswer({
@@ -100,7 +102,7 @@ function SchemaFormAnswer({
   fieldWording,
   onSubmit,
   onSubmitStart,
-  disabled,
+  pending,
 }: SchemaFormAnswerProps): ReactNode {
   // Per-send options may be REPLACED by a reaction while the form is open, so
   // they are state, not a prop: the control re-renders against the current option set.
@@ -142,8 +144,6 @@ function SchemaFormAnswer({
 
   const objectValue = isRecord(value) ? value : {};
   const errors: SchemaFormErrors = { ...validationErrors, ...reactionErrors };
-  const busy = disabled || reacting;
-
   const handleChange = (next: unknown): void => {
     const changed = changedTopLevelKeys(value, next);
     setValue(next);
@@ -167,24 +167,19 @@ function SchemaFormAnswer({
     return false;
   };
 
-  const submit = async (): Promise<void> => {
-    onSubmitStart();
-    if (!validateWhole(value, effectiveSchema)) return;
-    if (!reactions.submitted) {
-      onSubmit(value);
-      return;
-    }
-    const update = await fireReaction({ kind: 'submitted' }, value);
-    // The reaction failed loudly, or the consumer refused with per-field errors: keep
-    // the form open rather than accepting an unvetted answer.
-    if (update === null || Object.keys(update.errors).length > 0) return;
-    // The answer is the vetted one with the reaction's update folded in (choices its returned
-    // lists no longer offer dropped, its values laid over), checked again against the schema
-    // those lists give: a cleared required field holds the form.
-    const answer = withFoldedUpdate(schema, value, update);
-    const answerSchema = schemaWithSendOptions(schema, { ...options, ...update.options });
-    if (validateWhole(answer, answerSchema)) onSubmit(answer);
-  };
+  const { submit, submitting } = useFormSubmit({
+    schema,
+    effectiveSchema,
+    options,
+    value,
+    reactions,
+    fireReaction,
+    validateWhole,
+    onSubmitStart,
+    onSubmit,
+    pending,
+  });
+  const busy = submitting || reacting;
 
   // No declared pages: the whole form on one surface.
   if (pages.length === 0) {
@@ -199,6 +194,7 @@ function SchemaFormAnswer({
         updateFailedLabel={updateFailedLabel}
         reactionError={reactionError}
         busy={busy}
+        submitting={submitting}
         onChange={handleChange}
         onSubmit={() => void submit()}
       />
@@ -264,6 +260,7 @@ function SchemaFormAnswer({
       fieldWording={fieldWording}
       reactionError={reactionError}
       busy={busy}
+      submitting={submitting}
       onChange={handleChange}
       onBack={back}
       onNext={() => void advance()}

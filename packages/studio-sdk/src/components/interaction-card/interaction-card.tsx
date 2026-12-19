@@ -102,7 +102,7 @@ export interface InteractionCardProps {
   readonly onSubmitStart: () => void;
   /** Open the page's withdraw-confirm for this pending question. Omitted → no action. */
   readonly onCancel?: () => void;
-  /** The answer is being sent: every control of the card is disabled. */
+  /** The answer is being sent: the card takes no other, and the pressed button says so. */
   readonly pending: boolean;
   /** The refusal of the last send, shown under the control; `null` for none. */
   readonly failure: string | null;
@@ -222,7 +222,7 @@ function AnswerControl({
           onSubmit({ answer });
         }}
         onSubmitStart={onSubmitStart}
-        disabled={pending}
+        pending={pending}
       />
       {failure !== null ? <ErrorState message={failure} /> : null}
     </>
@@ -235,24 +235,24 @@ function FormatBody({
   format,
   onSubmit,
   onSubmitStart,
-  disabled,
+  pending,
 }: FormAnswerProps & {
   readonly format: Exclude<AnswerFormat, 'free'>;
 }): ReactNode {
   switch (format) {
     case 'text':
-      return <TextAnswer interaction={interaction} onSubmit={onSubmit} disabled={disabled} />;
+      return <TextAnswer interaction={interaction} onSubmit={onSubmit} pending={pending} />;
     case 'confirm':
-      return <ConfirmAnswer interaction={interaction} onSubmit={onSubmit} disabled={disabled} />;
+      return <ConfirmAnswer interaction={interaction} onSubmit={onSubmit} pending={pending} />;
     case 'select':
-      return <SelectAnswer interaction={interaction} onSubmit={onSubmit} disabled={disabled} />;
+      return <SelectAnswer interaction={interaction} onSubmit={onSubmit} pending={pending} />;
     case 'form':
       return (
         <FormAnswer
           interaction={interaction}
           onSubmit={onSubmit}
           onSubmitStart={onSubmitStart}
-          disabled={disabled}
+          pending={pending}
         />
       );
     case 'external':

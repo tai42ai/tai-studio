@@ -1,10 +1,11 @@
-import type { DisplayBlock } from '@tai42/api-client';
+import type { DisplayBlock, FormUpdate } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { StreamInteraction } from '../../hooks/interactions-stream';
 import { deadCredential } from '../../hooks/test-dead-credential';
+import { deferred } from '../../testing';
 import { MALFORMED, question, renderCard, type SentData } from './test-question-card';
 
 describe('Form answer — per-send values, options and pages', () => {
@@ -623,6 +624,85 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
     // The consumer refused: its per-field message shows and the answer is NOT recorded.
     expect(await screen.findByText('the note is not allowed')).toBeInTheDocument();
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['one surface', undefined],
+    ['its last page', [{ title: 'Note', elements: [{ kind: 'field' as const, name: 'note' }] }]],
+  ])(
+    'on %s, Submit stays in flight from the press through the submit reaction to the answer',
+    async (_, pages) => {
+      const user = userEvent.setup();
+      const reaction = deferred<FormUpdate>();
+      const answer = vi.fn(() => new Promise<never>(() => undefined));
+      renderCard(
+        question({
+          answer_format: 'form',
+          format_payload: {
+            schema: { type: 'object', properties: { note: { type: 'string' } } },
+          },
+          pages,
+          reactions: { submitted: true },
+        }),
+        { react: vi.fn(() => reaction.promise), answer },
+      );
+
+      const submit = screen.getByRole('button', { name: 'Submit' });
+      await user.click(submit);
+      expect(submit).toHaveFocus();
+      expect(submit).toHaveAccessibleName('Submitting…');
+      const names: string[] = [];
+      const watch = new MutationObserver(() => names.push(submit.textContent));
+      watch.observe(submit, { childList: true, characterData: true, subtree: true });
+
+      reaction.resolve({ values: {}, options: {}, errors: {}, display: {} });
+      await waitFor(() => {
+        expect(answer).toHaveBeenCalledTimes(1);
+      });
+      expect(submit).toHaveFocus();
+      expect(submit).toHaveAccessibleName('Submitting…');
+      expect(names).toEqual([]);
+      watch.disconnect();
+    },
+  );
+
+  it('keeps focus on the primary button through the steps', async () => {
+    const user = userEvent.setup();
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: { note: { type: 'string' }, more: { type: 'string' } },
+          },
+        },
+        pages: [
+          { title: 'Note', elements: [{ kind: 'field', name: 'note' }] },
+          { title: 'More', elements: [{ kind: 'field', name: 'more' }] },
+        ],
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveFocus();
+  });
+
+  it('gives Submit back when the submit reaction refuses a field', async () => {
+    const user = userEvent.setup();
+    const update = { values: {}, options: {}, errors: { note: 'too short' }, display: {} };
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: { schema: { type: 'object', properties: { note: { type: 'string' } } } },
+        reactions: { submitted: true },
+      }),
+      { react: vi.fn().mockResolvedValue(update) },
+    );
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('too short')).toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(submit).toHaveFocus();
+    expect(submit).not.toHaveAttribute('aria-disabled');
   });
 
   it('surfaces a reaction handler failure loudly, never a stale value', async () => {

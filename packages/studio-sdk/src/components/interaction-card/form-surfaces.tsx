@@ -10,6 +10,7 @@ import { schemaWithRangeFloors } from '../../schema-form/range-floor';
 import { SchemaForm } from '../../schema-form/SchemaForm';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import { Button } from '../primitives';
+import { AnswerButton } from './answer-button';
 import type { FormFieldWords } from './answer-schema';
 import { DisplayBlocks, ReviewReadback } from './form-display';
 import { FormStepStatus, ReactionErrorNotice, type ReactionFailure } from './form-lines';
@@ -35,6 +36,7 @@ export function SinglePageForm({
   updateFailedLabel,
   reactionError,
   busy,
+  submitting,
   onChange,
   onSubmit,
 }: {
@@ -46,7 +48,10 @@ export function SinglePageForm({
   readonly submitLabel: string | undefined;
   readonly updateFailedLabel: string | undefined;
   readonly reactionError: ReactionFailure | null;
+  /** A round trip of the form is in flight, so nothing moves it on. */
   readonly busy: boolean;
+  /** That round trip is the answer's. */
+  readonly submitting: boolean;
   readonly onChange: (value: unknown) => void;
   readonly onSubmit: () => void;
 }): ReactNode {
@@ -63,12 +68,18 @@ export function SinglePageForm({
       <FormSendOptions options={options} />
       <div>
         {/* The terminal button carries the caller's `wording.form.submit`, else "Submit". */}
-        <Button type="button" variant="primary" disabled={busy} onClick={onSubmit}>
+        <AnswerButton disabled={busy} pending={submitting} onPress={onSubmit}>
           {submitLabel ?? 'Submit'}
-        </Button>
+        </AnswerButton>
       </div>
     </div>
   );
+}
+
+/** The surface's own word for a page's primary button. */
+function primaryWord(page: FormPage, isLast: boolean): string {
+  if (!isLast) return 'Next';
+  return page.kind === 'review' ? 'Confirm' : 'Submit';
 }
 
 /** The stepped surface: a step status, the page's elements in drawing order (each stretch
@@ -91,6 +102,7 @@ export function SteppedForm({
   fieldWording,
   reactionError,
   busy,
+  submitting,
   onChange,
   onBack,
   onNext,
@@ -111,7 +123,10 @@ export function SteppedForm({
   readonly updateFailedLabel: string | undefined;
   readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
   readonly reactionError: ReactionFailure | null;
+  /** A round trip of the form is in flight, so nothing moves it on. */
   readonly busy: boolean;
+  /** That round trip is the answer's. */
+  readonly submitting: boolean;
   readonly onChange: (value: unknown) => void;
   readonly onBack: () => void;
   readonly onNext: () => void;
@@ -155,16 +170,10 @@ export function SteppedForm({
         </div>
         <div>
           {/* The page's primary button carries the caller's `button_label`, else the
-              surface's own word ("Confirm"/"Submit" on the last step, "Next" before). */}
-          {isLast ? (
-            <Button type="button" variant="primary" disabled={busy} onClick={onSubmit}>
-              {currentPage.button_label ?? (currentPage.kind === 'review' ? 'Confirm' : 'Submit')}
-            </Button>
-          ) : (
-            <Button type="button" variant="primary" disabled={busy} onClick={onNext}>
-              {currentPage.button_label ?? 'Next'}
-            </Button>
-          )}
+              surface's own word. One element through every step, so it keeps focus. */}
+          <AnswerButton disabled={busy} pending={submitting} onPress={isLast ? onSubmit : onNext}>
+            {currentPage.button_label ?? primaryWord(currentPage, isLast)}
+          </AnswerButton>
         </div>
       </div>
     </div>

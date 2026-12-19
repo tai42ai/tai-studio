@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { Field } from '../field';
 import { Textarea } from '../inputs';
-import { Button } from '../primitives';
+import { AnswerButton } from './answer-button';
 import { answerStackStyle } from './renderer-styles';
 
 /**
@@ -14,41 +14,40 @@ export function TextControl({
   placeholder,
   submitLabel,
   error,
-  disabled,
+  pending,
   onSubmit,
 }: {
   readonly placeholder?: string;
   readonly submitLabel: string;
   /** The refusal of the last send, shown under the control. */
   readonly error?: string;
-  readonly disabled: boolean;
+  /** The text is being sent. */
+  readonly pending: boolean;
   readonly onSubmit: (text: string) => void;
 }): ReactNode {
   const [value, setValue] = useState('');
-  const canSubmit = !disabled && value.trim() !== '';
   return (
     <div style={answerStackStyle}>
       <Field label="Your answer" error={error}>
         <Textarea
           value={value}
           placeholder={placeholder}
-          disabled={disabled}
+          disabled={pending}
           onChange={(event) => {
             setValue(event.target.value);
           }}
         />
       </Field>
       <div>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={!canSubmit}
-          onClick={() => {
+        <AnswerButton
+          disabled={value.trim() === ''}
+          pending={pending}
+          onPress={() => {
             onSubmit(value);
           }}
         >
           {submitLabel}
-        </Button>
+        </AnswerButton>
       </div>
     </div>
   );

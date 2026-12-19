@@ -18,9 +18,9 @@ export function FreeAnswer({
 }): ReactNode {
   return (
     <TextControl
-      submitLabel={pending ? 'Submitting…' : 'Submit'}
+      submitLabel="Submit"
       error={failure ?? undefined}
-      disabled={pending}
+      pending={pending}
       onSubmit={onSubmitText}
     />
   );
