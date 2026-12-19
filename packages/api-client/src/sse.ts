@@ -39,23 +39,15 @@ export class SseFrameParser {
   push(chunk: string): SseFrame[] {
     this.buffer += chunk;
     const frames: SseFrame[] = [];
-    let sep = this.findSeparator();
-    while (sep !== -1) {
-      const raw = this.buffer.slice(0, sep.index);
-      this.buffer = this.buffer.slice(sep.index + sep.length);
-      const frame = parseFrame(raw);
+    let start = 0;
+    // One pass over the text: a search of the rest per frame costs the square of a long log.
+    for (const blank of this.buffer.matchAll(/\r\n\r\n|\n\n/g)) {
+      const frame = parseFrame(this.buffer.slice(start, blank.index));
       if (frame) frames.push(frame);
-      sep = this.findSeparator();
+      start = blank.index + blank[0].length;
     }
+    this.buffer = this.buffer.slice(start);
     return frames;
-  }
-
-  private findSeparator(): { index: number; length: number } | -1 {
-    const lf = this.buffer.indexOf('\n\n');
-    const crlf = this.buffer.indexOf('\r\n\r\n');
-    if (crlf !== -1 && (lf === -1 || crlf < lf)) return { index: crlf, length: 4 };
-    if (lf !== -1) return { index: lf, length: 2 };
-    return -1;
   }
 }
 

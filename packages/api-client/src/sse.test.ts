@@ -29,6 +29,18 @@ describe('SseFrameParser', () => {
     expect(frames).toEqual([{ event: 'x', data: 'y' }]);
   });
 
+  it('ends each frame at its own separator where a chunk holds both', () => {
+    const p = new SseFrameParser();
+    expect(p.push('data: a\r\n\r\ndata: b\n\ndata: c\r\n\r')).toEqual([
+      { event: 'message', data: 'a' },
+      { event: 'message', data: 'b' },
+    ]);
+    expect(p.push('\ndata: d\n\n')).toEqual([
+      { event: 'message', data: 'c' },
+      { event: 'message', data: 'd' },
+    ]);
+  });
+
   it('emits multiple frames from one chunk and strips the leading data space', () => {
     const p = new SseFrameParser();
     const frames = p.push('data: a\n\ndata: b\n\n');
