@@ -828,6 +828,18 @@ describe('the tail', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'Fork from here' })).toHaveFocus();
   });
+
+  it('keeps the focus in the region when "Jump to latest" leaves as the reader reaches the tail', async () => {
+    const { container } = renderTimeline(log);
+    const { region, scrollTo } = laidOut(container);
+    scrollTo(0);
+    screen.getByRole('button', jump).focus();
+    scrollTo(300);
+    expect(screen.queryByRole('button', jump)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(region).toHaveFocus();
+    });
+  });
 });
 
 describe('a long log', () => {

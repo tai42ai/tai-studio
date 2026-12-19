@@ -12,6 +12,7 @@ import {
   Field,
   Textarea,
   useApi,
+  useFocusReturnOnLeave,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
@@ -42,6 +43,8 @@ export interface ComposerProps {
 
 export function Composer({ sessionId, placeholder, disabled, attaches }: ComposerProps): ReactNode {
   const api = useApi();
+  const root = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(root);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
   const [items, setItems] = useState<readonly AttachmentItem[]>([]);
@@ -84,7 +87,7 @@ export function Composer({ sessionId, placeholder, disabled, attaches }: Compose
   };
 
   return (
-    <div className="tai-stack tai-stack-3">
+    <div ref={root} className="tai-stack tai-stack-3">
       <Card>
         <div className="tai-stack tai-stack-3">
           <Field label="Message" hideLabel>

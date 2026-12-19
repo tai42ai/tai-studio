@@ -1,12 +1,15 @@
 /** The three acts that pick files for the workspace. */
-import { Button } from '@tai42/studio-sdk';
-import { type ChangeEvent, type ReactNode, useRef } from 'react';
+import { Button, useFocusReturnOnLeave } from '@tai42/studio-sdk';
+import { type ChangeEvent, type CSSProperties, type ReactNode, useRef } from 'react';
 
 import type { WorkspaceFiles } from './use-workspace-files';
 import { placeContents, placeFile, placeFolder } from './workspace-path';
 
 /** The file input's directory mode, an attribute React's types do not name. */
 const PICKS_A_FOLDER = { webkitdirectory: '' };
+
+/** No box of its own: the row it stands in lays the three buttons out. */
+const rootStyle: CSSProperties = { display: 'contents' };
 
 interface PickButtonProps {
   readonly label: string;
@@ -70,8 +73,10 @@ export interface UploadActsProps {
 
 export function UploadActs({ files, skillsPath, skillsLineId }: UploadActsProps): ReactNode {
   const { path, uploading, upload } = files;
+  const root = useRef<HTMLSpanElement>(null);
+  useFocusReturnOnLeave(root);
   return (
-    <>
+    <span ref={root} style={rootStyle}>
       <PickButton
         label="Upload files…"
         uploading={uploading}
@@ -97,6 +102,6 @@ export function UploadActs({ files, skillsPath, skillsLineId }: UploadActsProps)
           if (skillsPath !== undefined) upload(picked, placeContents(skillsPath), skillsPath);
         }}
       />
-    </>
+    </span>
   );
 }

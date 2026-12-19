@@ -3,8 +3,8 @@
  * session. Too narrow for two, the rail follows the conversation.
  */
 import type { SessionDetail } from '@tai42/api-client';
-import { Stack, useBreakpoint } from '@tai42/studio-sdk';
-import { type CSSProperties, type ReactNode, type RefObject, useCallback } from 'react';
+import { Stack, useBreakpoint, useFocusReturnOnLeave } from '@tai42/studio-sdk';
+import { type CSSProperties, type ReactNode, type RefObject, useCallback, useRef } from 'react';
 
 import type { SessionActs } from './acts';
 import { QuestionCards } from './cards/QuestionCards';
@@ -62,6 +62,8 @@ export function SessionColumns({
   acts,
   titleRef,
 }: SessionColumnsProps): ReactNode {
+  const root = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(root);
   const { isSinglePane } = useBreakpoint();
   const questions = useSessionQuestions(session.id, timeline);
   const files = useWorkspaceFiles(session.id);
@@ -74,7 +76,7 @@ export function SessionColumns({
   const { composer } = stateRow(session.state);
 
   return (
-    <div style={columnsStyle(isSinglePane)}>
+    <div ref={root} style={columnsStyle(isSinglePane)}>
       <Stack>
         <div>
           <div style={timelineStyle}>

@@ -222,6 +222,20 @@ describe('the Sign-in row', () => {
     expect(navigate).toHaveBeenCalledWith('connections', { connect: 'acme_account' });
   });
 
+  it('keeps the focus in the row when "Sign in" leaves with the connection made', async () => {
+    held();
+    await renderPanel();
+    screen.getByRole('link', { name: 'Sign in' }).focus();
+    held(signInConnection());
+    refocusWindow();
+    await waitFor(() => {
+      expect(signIn().textContent).toBe('Signed in as alice@acme.example');
+    });
+    await waitFor(() => {
+      expect(signIn()).toHaveFocus();
+    });
+  });
+
   it('is absent where the kind signs in through no connector', async () => {
     api.listAgentKinds.mockResolvedValue(kindListing(null));
     await renderPanel();

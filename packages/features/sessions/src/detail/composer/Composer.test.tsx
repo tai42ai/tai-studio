@@ -240,3 +240,14 @@ describe('a refused send', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+it('keeps the focus in the page when the session stops taking a message while the person types', async () => {
+  const { user, rerender } = renderComposer();
+  await user.type(message(), 'hel');
+  expect(message()).toHaveFocus();
+  rerender(null);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  await waitFor(() => {
+    expect(document.body).not.toHaveFocus();
+  });
+});

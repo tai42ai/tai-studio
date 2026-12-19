@@ -195,6 +195,25 @@ describe('the opening', () => {
     expect(title()).toHaveTextContent('Session');
   });
 
+  it.each([
+    ['the composer', () => screen.getByRole('textbox', { name: 'Message' })],
+    ['a panel', () => screen.getByRole('button', { name: 'Refresh' })],
+  ])(
+    "keeps the focus on the page when the session's record turns into a 404, from %s",
+    async (_, held) => {
+      const { container } = await open();
+      held().focus();
+      expect(held()).toHaveFocus();
+      api.getSession.mockRejectedValue(new ApiError('no session ses-1', 404));
+      refocusWindow();
+      expect(await screen.findByText('no session ses-1')).toBeVisible();
+      await waitFor(() => {
+        expect(document.body).not.toHaveFocus();
+      });
+      expect(container).toContainElement(document.activeElement as HTMLElement);
+    },
+  );
+
   it('offers Retry for any other failure, the focus kept near', async () => {
     api.getSession.mockRejectedValueOnce(new ApiError('sessions are away', 503));
     const { user } = await open();

@@ -6,8 +6,8 @@
  * ESCAPED text, never an HTML sink.
  */
 import type { ConnectionView } from '@tai42/api-client';
-import { AppLink, EMPTY_PLACEHOLDER, Skeleton } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import { AppLink, EMPTY_PLACEHOLDER, Skeleton, useFocusReturnOnLeave } from '@tai42/studio-sdk';
+import { type ReactNode, useRef } from 'react';
 
 import type { DetailReads } from '../reads/use-detail-reads';
 import { OpeningFailure, PanelRow } from './PanelCard';
@@ -20,10 +20,14 @@ function SignInLink({
   readonly connector: string;
   readonly children: string;
 }): ReactNode {
+  const root = useRef<HTMLSpanElement>(null);
+  useFocusReturnOnLeave(root);
   return (
-    <AppLink to="connections" search={{ connect: connector }} className="tai-link">
-      {children}
-    </AppLink>
+    <span ref={root}>
+      <AppLink to="connections" search={{ connect: connector }} className="tai-link">
+        {children}
+      </AppLink>
+    </span>
   );
 }
 

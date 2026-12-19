@@ -515,6 +515,17 @@ describe('the uploads', () => {
     expect(uploadRows()).toEqual(['c.mdsession ses-1 expired']);
   });
 
+  it('keeps the focus in the panel when the uploads leave with the state', async () => {
+    const { become } = await renderPanel();
+    button('Upload files…').focus();
+    await become({ state: 'closing' });
+    expect(queryButton('Upload files…')).toBeNull();
+    expect(document.body).not.toHaveFocus();
+    expect(
+      screen.getByRole('heading', { name: 'Workspace' }).closest('.tai-card'),
+    ).toContainElement(document.activeElement as HTMLElement);
+  });
+
   it('keep the listing where the read after them is refused', async () => {
     await renderPanel();
     api.listSessionDir.mockRejectedValueOnce(new ApiError('the transfer was interrupted', 503));

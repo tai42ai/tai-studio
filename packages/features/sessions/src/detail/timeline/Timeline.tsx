@@ -2,8 +2,14 @@
  * A session's event log as rows, in a scroll region of its own that follows its tail. It takes
  * the height the column it stands in leaves it, so the host bounds that column.
  */
-import { ArrowDownIcon, Button, ScrollRegion, Skeleton } from '@tai42/studio-sdk';
-import type { CSSProperties, ReactNode } from 'react';
+import {
+  ArrowDownIcon,
+  Button,
+  ScrollRegion,
+  Skeleton,
+  useFocusReturnOnLeave,
+} from '@tai42/studio-sdk';
+import { type CSSProperties, type ReactNode, useRef } from 'react';
 
 import type { SessionConnection } from '../stream';
 import { RowGroups, type RowGroupsProps } from './RowGroups';
@@ -54,6 +60,19 @@ function LoadingRows(): ReactNode {
   );
 }
 
+function JumpToLatest({ onJump }: { readonly onJump: () => void }): ReactNode {
+  const root = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(root);
+  return (
+    <div ref={root} style={jumpStyle}>
+      <Button type="button" variant="secondary" style={{ pointerEvents: 'auto' }} onClick={onJump}>
+        <ArrowDownIcon />
+        Jump to latest
+      </Button>
+    </div>
+  );
+}
+
 export function Timeline({ connection, opening, ...log }: TimelineProps): ReactNode {
   const { rows, acts } = log;
   const { regionRef, rowsRef, following, jumpToTail } = useTailFollow(rows, acts);
@@ -62,19 +81,7 @@ export function Timeline({ connection, opening, ...log }: TimelineProps): ReactN
     <div className="tai-stack tai-stack-2" style={columnStyle}>
       <div style={frameStyle}>
         <ScrollRegion label="Session timeline" axis="vertical" ref={regionRef} style={regionStyle}>
-          {following ? null : (
-            <div style={jumpStyle}>
-              <Button
-                type="button"
-                variant="secondary"
-                style={{ pointerEvents: 'auto' }}
-                onClick={jumpToTail}
-              >
-                <ArrowDownIcon />
-                Jump to latest
-              </Button>
-            </div>
-          )}
+          {following ? null : <JumpToLatest onJump={jumpToTail} />}
           <div ref={rowsRef} className="tai-stack tai-stack-1">
             {rows.length === 0 && !logIsEmpty ? <LoadingRows /> : null}
             <RowGroups {...log} />
