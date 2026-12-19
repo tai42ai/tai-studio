@@ -3,7 +3,7 @@
  * string, an empty array or an object with no keys. `0` and `false` are values, never
  * empty. The tools feature's result viewer and the observability span detail (its
  * input and its output) read through this rule, so both say "empty" for the same
- * values; the observability runs table's one-line previews do not use it.
+ * values.
  */
 export function isEmptyResult(value: unknown): boolean {
   if (value === undefined || value === null) return true;

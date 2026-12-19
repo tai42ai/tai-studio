@@ -26,8 +26,8 @@
  * name `AppLink`) as its accessible activation path and leaving `keyboard` off —
  * the helper yields to that element, so it stays the one keyboard/AT target and
  * the whole-entry click is a pure pointer convenience layered over it. Reach for
- * `keyboard` only when the entry genuinely has no such nested control (a run row
- * of timestamps and badges), where the entry itself must become the focus stop.
+ * `keyboard` only when the entry genuinely has no such nested control, where the
+ * entry itself must become the focus stop.
  *
  * Dependency-free: it reads only the DOM `event.target`, `window.getSelection()`,
  * and returns plain React attributes — nothing to bundle, nothing to mock.
