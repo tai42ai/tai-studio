@@ -778,7 +778,7 @@ test.describe('a server added by its address', () => {
     });
     await page.goto('/connections');
     await services(page)
-      .getByRole('button', { name: `Actions for ${SERVER_NAME}` })
+      .getByRole('button', { name: `Actions for the ${SERVER_NAME} service` })
       .click();
     await expect(page.getByRole('menuitem')).toHaveText(['Client credentials', 'Remove']);
     await page.getByRole('menuitem', { name: 'Remove' }).click();

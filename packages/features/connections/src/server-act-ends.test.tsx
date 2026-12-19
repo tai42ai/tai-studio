@@ -34,7 +34,9 @@ const press = (name: string): void => {
 
 async function chooseOffer(name: string): Promise<void> {
   const services = within(part('Services'));
-  fireEvent.click(await services.findByRole('button', { name: /^Actions for .*Remote files/ }));
+  fireEvent.click(
+    await services.findByRole('button', { name: 'Actions for the Remote files service' }),
+  );
   fireEvent.click(screen.getByRole('menuitem', { name }));
 }
 

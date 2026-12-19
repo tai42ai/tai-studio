@@ -91,7 +91,10 @@ function ServiceCard({
               ) : null}
               {offers.length > 0 ? (
                 <span style={{ marginInlineStart: 'auto' }}>
-                  <ActionMenu label={`Actions for ${connector.display_name}`} items={offers} />
+                  <ActionMenu
+                    label={`Actions for the ${connector.display_name} service`}
+                    items={offers}
+                  />
                 </span>
               ) : null}
             </div>

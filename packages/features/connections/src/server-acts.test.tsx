@@ -79,7 +79,9 @@ const VENDOR_APP = {
 };
 
 function menuOf(service: string): HTMLElement | null {
-  return within(part('Services')).queryByRole('button', { name: `Actions for ${service}` });
+  return within(part('Services')).queryByRole('button', {
+    name: `Actions for the ${service} service`,
+  });
 }
 
 /** The labels of the acts the card of `service` offers, its menu left open. */
