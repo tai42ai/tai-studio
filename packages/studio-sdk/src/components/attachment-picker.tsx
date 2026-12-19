@@ -1,13 +1,14 @@
 /**
  * The attach control: a button that opens the file picker, and a chip for each chosen file.
  * Every file uploads as soon as it is chosen; the host holds the items and gates its submit by
- * {@link attachmentsReady}.
+ * {@link attachmentsReady}. An upload in flight ends with the control: none runs off the screen.
  */
 import {
   type ChangeEvent,
   Children,
   type CSSProperties,
   type ReactNode,
+  useEffect,
   useId,
   useRef,
 } from 'react';
@@ -166,6 +167,13 @@ export function AttachmentPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const attachRef = useRef<HTMLButtonElement>(null);
   const uploads = useRef(new Map<string, AbortController>());
+
+  useEffect(() => {
+    const inFlight = uploads.current;
+    return () => {
+      for (const controller of inFlight.values()) controller.abort();
+    };
+  }, []);
 
   const upload = (id: string, file: File): void => {
     const controller = new AbortController();

@@ -92,14 +92,14 @@ function Host({
 
 function renderHost(props: Parameters<typeof Host>[0] = {}) {
   const held = heldUploads();
-  const { container } = render(
+  const { container, unmount } = render(
     <ApiProvider value={held.client}>
       <Host {...props} />
     </ApiProvider>,
   );
   const input = container.querySelector<HTMLInputElement>('input[type="file"]');
   if (input === null) throw new Error('no file input');
-  return { ...held, input };
+  return { ...held, input, unmount };
 }
 
 const chips = (): HTMLElement[] => screen.queryAllByRole('listitem');
@@ -197,6 +197,14 @@ describe('AttachmentPicker', () => {
     expect(chips().map((chip) => chip.textContent)).toEqual(['b.png5 BUploading…']);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Attach' })).toHaveFocus();
+  });
+
+  it('aborts every upload in flight as it leaves the screen', async () => {
+    const { input, at, unmount } = renderHost();
+    await userEvent.setup().upload(input, [png('a.png'), png('b.png'), png('c.png')]);
+    await at(0).accept({ media_id: 'm-1', kind: 'image', mime: 'image/png' });
+    unmount();
+    expect([0, 1, 2].map((index) => at(index).signal.aborted)).toEqual([false, true, true]);
   });
 
   it('takes the same file again after its chip was removed', async () => {
