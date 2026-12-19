@@ -66,8 +66,8 @@ test.describe(() => {
     await expect(result).toBeVisible();
     await expect(result).toContainText('live e2e');
 
-    // The registered PAGE renders on a cold navigation to the plugin route (its route
-    // loader awaits the load pass, so this resolves even as a full reload).
+    // The registered PAGE renders on a cold navigation to the plugin route (it waits for
+    // the load pass, so this resolves even as a full reload).
     await page.goto('/plugins/reference_plugin/demo');
     await expect(page.getByTestId('reference-demo-page')).toBeVisible();
   });
@@ -201,8 +201,8 @@ test('a COLD deep link to the plugin page as first navigation resolves (no 404 o
 }) => {
   await seedCredential(page);
   // First navigation of the session is straight to the deep link. The skeleton's
-  // SPA history fallback returns index.html (not 404), and the route loader gates
-  // on the plugin load pass, then paints the registered page.
+  // SPA history fallback returns index.html (not 404), and the plugin page waits
+  // for the load pass, then paints what it registered.
   const response = await page.goto('/plugins/reference_plugin/demo');
   expect(response?.status()).toBe(200);
   await expect(page.getByTestId('reference-demo-page')).toBeVisible();

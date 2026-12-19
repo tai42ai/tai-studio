@@ -686,4 +686,120 @@ describe('a load pass across sign-ins', () => {
     expect(await screen.findByRole('link', { name: 'Acme nav' })).toBeInTheDocument();
     expect(registryKeys).toEqual(['old-key', 'new-key']);
   });
+
+  it('a plugin page whose pass loaded nothing is resolved again by the next sign-in’s pass', async () => {
+    const fresh = gate();
+    const registryKeys = serveRegistry({
+      'old-key': forbidden,
+      'new-key': () => fresh.opened.then(() => answer([manifest()])),
+    });
+    renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/plugins/acme/dashboard',
+      importModule: acmeModule,
+    });
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+
+    await signOut();
+    await signIn('new-key');
+    await waitFor(() => {
+      expect(registryKeys).toEqual(['old-key', 'new-key']);
+    });
+    expect(await screen.findByTestId('route-content-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('Page not found')).toBeNull();
+    fresh.open();
+
+    expect(await screen.findByText('acme dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Acme nav' })).toBeInTheDocument();
+    expect(registryKeys).toEqual(['old-key', 'new-key']);
+  });
+
+  it('a plugin page’s registry error gives way to the next sign-in’s page', async () => {
+    const registryKeys = serveRegistry({
+      'old-key': () => HttpResponse.json({ error: 'x' }, { status: 500 }),
+      'new-key': () => answer([manifest()]),
+    });
+    server.use(
+      http.get('*/api/tools', ({ request }) =>
+        request.headers.get('x-api-key') === 'old-key' ? unauthorized() : answer([]),
+      ),
+    );
+    const { studio } = renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/plugins/acme/dashboard',
+      importModule: acmeModule,
+    });
+    expect(
+      await screen.findByText(/The Studio-plugin registry could not be loaded/),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      await expect(studio.apiClient.listTools()).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+    await signIn('new-key');
+
+    expect(await screen.findByText('acme dashboard')).toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(registryKeys).toEqual(['old-key', 'new-key']);
+  });
+
+  it('a credential replacing a live one ends that sign-in’s unloaded pass', async () => {
+    const oldRegistry = gate();
+    const oldProjection = gate();
+    const exchange = gate();
+    const registryKeys = serveRegistry({
+      'old-key': () => oldRegistry.opened.then(unauthorized),
+      'new-key': () => answer([manifest()]),
+    });
+    server.use(
+      http.get('*/api/auth/me', ({ request }) =>
+        request.headers.get('x-api-key') === 'old-key'
+          ? oldProjection.opened.then(unauthorized)
+          : answer(FULL_PROJECTION),
+      ),
+      http.post('*/api/login/sso/exchange', async () => {
+        await exchange.opened;
+        return answer({ token: 'new-key', user_id: 'u9' });
+      }),
+    );
+    const { studio } = renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/login?sso=code&redirect=%2Fplugins%2Facme%2Fdashboard',
+      importModule: acmeModule,
+    });
+    const reads = vi.spyOn(studio.apiClient, 'listStudioPlugins');
+    await waitFor(() => {
+      expect(registryKeys).toEqual(['old-key']);
+    });
+    studio.queryClient.setQueryData(['held-by-old-key'], 1);
+
+    exchange.open();
+    await waitFor(() => {
+      expect(registryKeys).toEqual(['old-key', 'new-key']);
+    });
+    expect(studio.queryClient.getQueryData(['held-by-old-key'])).toBeUndefined();
+    await act(async () => {
+      oldRegistry.open();
+      oldProjection.open();
+      await expect(reads.mock.results[0]?.value).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+
+    expect(await screen.findByRole('link', { name: 'Acme nav' })).toBeInTheDocument();
+    expect(studio.pluginLoader.store.getState().status).toBe('ready');
+    expect(getContributions().pages).toHaveLength(1);
+    expect(registryKeys).toEqual(['old-key', 'new-key']);
+  });
+
+  it('a remembered key’s first mount under StrictMode reads the registry once', async () => {
+    const registryKeys = serveRegistry({ 'old-key': () => answer([manifest()]) });
+    renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/plugins/acme/dashboard',
+      importModule: acmeModule,
+      strictMode: true,
+    });
+
+    expect(await screen.findByText('acme dashboard')).toBeInTheDocument();
+    expect(registryKeys).toEqual(['old-key']);
+  });
 });

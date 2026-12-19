@@ -26,7 +26,7 @@ import {
 } from '@tai42/studio-sdk';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { AppErrorBoundary } from './error-boundary';
 import { JqPrimitivesProvider } from './jq-primitives';
@@ -58,18 +58,24 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
     tokenHolder.current = auth.token;
     authHolder.current = auth;
 
-    // Re-run guards when auth flips: logout bounces the current authed route to
-    // /login; login re-validates the guarded destination. On any transition to
-    // logged-out (explicit sign-out or a 401) the query cache is cleared and a plugin
-    // pass that loaded nothing is forgotten, so a later sign-in on a shared machine
-    // never flashes the prior session's data and reads the registry with its own key.
+    // The credential whose sign-in's data the shell's singletons hold; `null` while none.
+    const heldCredential = useRef<string | null>(null);
+
+    // Re-run guards when the credential changes: a sign-out bounces the current authed
+    // route to /login; a sign-in re-validates the guarded destination. When a sign-in
+    // ends (a sign-out, a 401, or a credential replacing a live one: an SSO or claim
+    // hand-back over a remembered key) the query cache is cleared and a plugin pass that
+    // loaded nothing is forgotten, so a later sign-in on a shared machine never flashes
+    // the prior sign-in's data and reads the registry with its own key. The first run and
+    // a StrictMode re-run of the mount end no sign-in.
     useEffect(() => {
-      if (!auth.isAuthenticated) {
+      if (heldCredential.current !== null && heldCredential.current !== auth.token) {
         queryClient.clear();
         pluginLoader.forgetUnloadedPass();
       }
+      heldCredential.current = auth.token;
       void router.invalidate();
-    }, [auth.isAuthenticated]);
+    }, [auth.token]);
 
     return (
       <NavigationProvider value={navigation}>

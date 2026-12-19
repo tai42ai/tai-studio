@@ -271,8 +271,13 @@ function buildAdminRoutes(authedLayout: AuthedLayoutRoute, plugins: PluginLoader
   const pluginRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/plugins/$pluginId/$',
-    // Gate ONLY plugin-page resolution on the load pass; core routes never wait.
-    loader: () => plugins.ensureLoaded(),
+    // The load pass's second door, beside the eager post-login effect: it starts a pass
+    // where none stands, so a deep link under a projection the eager door skips still gets
+    // its answer. The page draws by the pass's status and waits on no loader; core routes
+    // never start a pass.
+    loader: () => {
+      void plugins.ensureLoaded();
+    },
     component: function PluginRoute(): ReactNode {
       const { pluginId, _splat } = useParams({ from: '/authed/plugins/$pluginId/$' });
       return <PluginPage loader={plugins} pluginId={pluginId} path={_splat ?? ''} />;

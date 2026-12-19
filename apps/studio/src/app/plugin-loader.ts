@@ -28,8 +28,9 @@
  *    error, integrity rejection), or a broken registry response is recorded
  *    LOUDLY and surfaced as an error card on the affected plugin's page — never a
  *    silent skip;
- *  - core routes never wait on this; only `/plugins/*` resolution gates on the
- *    pass having completed via {@link PluginLoader.ensureLoaded}.
+ *  - core routes never start or wait on this; a `/plugins/*` route starts a pass where
+ *    none stands, and the plugin page resolves by the pass's status, never before it is
+ *    `ready`.
  */
 import type { ApiClient } from '@tai42/api-client';
 import { type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
@@ -61,8 +62,8 @@ export interface PluginLoader {
   readonly store: StoreApi<PluginLoaderState>;
   /**
    * Run the load pass once per page load, its in-flight promise shared by the eager
-   * post-login effect and the `/plugins/*` route loader. A pass that has loaded nothing
-   * is forgotten by {@link PluginLoader.forgetUnloadedPass} and by a registry 401; once
+   * post-login effect and the `/plugins/*` route. A pass that has loaded nothing is
+   * forgotten by {@link PluginLoader.forgetUnloadedPass} and by a registry 401; once
    * a bundle load has begun it stands.
    */
   readonly ensureLoaded: () => Promise<void>;
