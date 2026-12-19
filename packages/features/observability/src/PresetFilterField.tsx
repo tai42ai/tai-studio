@@ -4,30 +4,18 @@
  * the server's text, with Retry. A preset the list does not hold still shows by its name.
  */
 import {
-  Button,
   errorMessage,
   Field,
+  LeavingButton,
   presetsListKey,
   SearchableSelect,
   useApi,
-  useFocusReturnOnLeave,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 import { PRESET_ANY } from './filterDraft';
-
-/** Its own press takes it off the page: the keyboard focus stays with what held it. */
-function RetryButton({ onClick }: { readonly onClick: () => void }): ReactNode {
-  const root = useRef<HTMLButtonElement>(null);
-  useFocusReturnOnLeave(root);
-  return (
-    <Button type="button" ref={root} onClick={onClick}>
-      Retry
-    </Button>
-  );
-}
 
 export interface PresetFilterFieldProps {
   readonly value: string;
@@ -60,7 +48,9 @@ export function PresetFilterField({ value, onValueChange }: PresetFilterFieldPro
           ]}
         />
       </Field>
-      {presets.isLoadingError ? <RetryButton onClick={() => void presets.refetch()} /> : null}
+      {presets.isLoadingError ? (
+        <LeavingButton onClick={() => void presets.refetch()}>Retry</LeavingButton>
+      ) : null}
     </>
   );
 }

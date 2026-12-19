@@ -3,17 +3,9 @@
  * their first read fails the Agent filter is disabled under the server's text, with Retry.
  */
 import type { AgentListing } from '@tai42/api-client';
-import {
-  Button,
-  type ButtonProps,
-  errorMessage,
-  Field,
-  SearchableSelect,
-  Select,
-  useFocusReturnOnLeave,
-} from '@tai42/studio-sdk';
+import { errorMessage, Field, LeavingButton, SearchableSelect, Select } from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 import type { SessionsFilter } from './keys';
 import { SESSION_STATES, sessionStateWord } from './session-words';
@@ -32,13 +24,6 @@ export interface SessionsFilterRowProps {
 
 export function isFiltered({ state, agent }: SessionsFilter): boolean {
   return state !== undefined || agent !== undefined;
-}
-
-/** A button its own press takes off the page: the keyboard focus stays with what held it. */
-function LeavingButton(props: Pick<ButtonProps, 'variant' | 'onClick' | 'children'>): ReactNode {
-  const root = useRef<HTMLButtonElement>(null);
-  useFocusReturnOnLeave(root);
-  return <Button type="button" ref={root} {...props} />;
 }
 
 export function ClearFiltersButton({

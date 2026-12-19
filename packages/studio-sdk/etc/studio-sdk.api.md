@@ -2174,6 +2174,12 @@ export interface LayoutElementProps {
 }
 
 // @public
+export function LeavingButton(props: LeavingButtonProps): ReactNode;
+
+// @public (undocumented)
+export type LeavingButtonProps = Omit<ButtonProps, 'ref' | 'type'>;
+
+// @public
 export interface LinkButtonProps extends ButtonVariantProps, AnchorHTMLAttributes<HTMLAnchorElement> {
     // (undocumented)
     readonly href: string;

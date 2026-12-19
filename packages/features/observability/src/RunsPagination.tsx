@@ -4,8 +4,8 @@
  * error so each retries the right fetch). The keyboard focus stays at the end of the
  * rows where the control pressed leaves the page.
  */
-import { Button, errorMessage, useFocusReturnOnLeave } from '@tai42/studio-sdk';
-import { type ReactNode, useRef } from 'react';
+import { errorMessage, LeavingButton } from '@tai42/studio-sdk';
+import type { ReactNode } from 'react';
 
 export interface RunsPaginationProps {
   readonly hasNextPage: boolean;
@@ -19,16 +19,11 @@ function LoadMore({
   isFetchingNextPage,
   onFetchNext,
 }: Pick<RunsPaginationProps, 'isFetchingNextPage' | 'onFetchNext'>): ReactNode {
-  const root = useRef<HTMLDivElement>(null);
-  useFocusReturnOnLeave(root);
   return (
-    <div
-      ref={root}
-      style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--tai-space-3)' }}
-    >
-      <Button onClick={onFetchNext} pending={isFetchingNextPage} pendingLabel="Loading">
+    <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--tai-space-3)' }}>
+      <LeavingButton onClick={onFetchNext} pending={isFetchingNextPage} pendingLabel="Loading">
         Load more
-      </Button>
+      </LeavingButton>
     </div>
   );
 }
@@ -37,11 +32,8 @@ function FailedLoadMore({
   error,
   onFetchNext,
 }: Pick<RunsPaginationProps, 'error' | 'onFetchNext'>): ReactNode {
-  const root = useRef<HTMLDivElement>(null);
-  useFocusReturnOnLeave(root);
   return (
     <div
-      ref={root}
       role="alert"
       style={{
         display: 'flex',
@@ -55,7 +47,7 @@ function FailedLoadMore({
       <span style={{ color: 'var(--tai-color-err-text)' }}>
         Could not load more runs: {errorMessage(error)}
       </span>
-      <Button onClick={onFetchNext}>Retry</Button>
+      <LeavingButton onClick={onFetchNext}>Retry</LeavingButton>
     </div>
   );
 }
