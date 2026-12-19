@@ -54,7 +54,7 @@ export const tokensPayloadKey = ['auth-tokens-payload'] as const;
  * conversations feature's route form read it under this one key. */
 export const channelsListKey = ['channels'] as const;
 
-/** The registered-agent list (`GET /api/agents`): the agents feature and the target picker of every form naming an agent. */
+/** The agents in the caller's reach (`GET /api/agents`), the whole listing unfiltered. */
 export const agentsListKey = ['agents', 'list'] as const;
 
 /**
@@ -72,8 +72,8 @@ export function agentVersionsKey(name: string): readonly ['agents', 'versions', 
 export const myLimitsKey = ['me', 'limits'] as const;
 
 /**
- * The caller's own sessions (`GET /api/sessions`): the target picker of every form naming a
- * session, and each list row naming one.
+ * The caller's own sessions (`GET /api/sessions`), the whole listing; a filtered one sits under
+ * this key, so invalidating it reaches both.
  */
 export const callerSessionsKey = ['sessions', 'caller'] as const;
 
