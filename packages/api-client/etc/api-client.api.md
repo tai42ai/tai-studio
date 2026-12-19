@@ -445,6 +445,7 @@ export interface ApiConfig {
     readonly baseUrl?: string;
     fetch?: typeof fetch;
     getToken: () => string | null;
+    onUnauthorized?: () => void;
 }
 
 // @public

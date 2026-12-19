@@ -20,6 +20,11 @@ export interface ApiConfig {
   readonly baseUrl?: string;
   /** Returns the pre-provisioned API key, or null when unauthenticated. */
   getToken: () => string | null;
+  /**
+   * Called, before the throw, when a 401 answers a request that carried the token; absent, or on
+   * a request that sent no token, the 401 throws alone.
+   */
+  onUnauthorized?: () => void;
   /** Optional fetch impl (tests inject one; defaults to global fetch). */
   fetch?: typeof fetch;
 }
@@ -121,8 +126,9 @@ function encodeBody(body: unknown): EncodedBody {
 
 /**
  * Send one request with the auth header and return its response; a 401 throws
- * `ApiUnauthorizedError`. The auth header is `X-Api-Key` (the skeleton's access-control
- * middleware also accepts `Authorization: Bearer`; we use the dedicated key header).
+ * `ApiUnauthorizedError`, calling `onUnauthorized` first where the request carried the
+ * token. The auth header is `X-Api-Key` (the skeleton's access-control middleware also
+ * accepts `Authorization: Bearer`; we use the dedicated key header).
  */
 async function sendRequest(
   config: ApiConfig,
@@ -142,7 +148,10 @@ async function sendRequest(
     body: encoded.body,
     signal: options.signal,
   });
-  if (response.status === 401) throw new ApiUnauthorizedError();
+  if (response.status === 401) {
+    if (token) config.onUnauthorized?.();
+    throw new ApiUnauthorizedError();
+  }
   return response;
 }
 

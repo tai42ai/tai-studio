@@ -78,6 +78,44 @@ describe('apiRequest', () => {
     );
   });
 
+  it('calls onUnauthorized once when a 401 answers a request that carried the token', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'nope' }, 401));
+    await expect(
+      apiRequest({ ...config(fetchImpl), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects with the raise of an onUnauthorized that throws', async () => {
+    const raised = new Error('the handler failed');
+    const onUnauthorized = () => {
+      throw raised;
+    };
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'nope' }, 401));
+    await expect(
+      apiRequest({ ...config(fetchImpl), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toBe(raised);
+  });
+
+  it('a 401 to a request that carried no token throws alone', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'nope' }, 401));
+    await expect(
+      apiRequest({ ...config(fetchImpl, null), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('a 403 does not call onUnauthorized', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'forbidden' }, 403));
+    await expect(
+      apiRequest({ ...config(fetchImpl), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toMatchObject({ name: 'ApiError', status: 403 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it('throws ApiConflictError on 409 with the server message', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ error: 'already answered elsewhere' }, 409));
     await expect(apiRequest(config(fetchImpl), '/api/x', z.unknown())).rejects.toMatchObject({
@@ -586,10 +624,12 @@ describe('createApiClient', () => {
     expect(captured['x-api-key']).toBeUndefined();
   });
 
-  it('throws ApiUnauthorizedError when the stream opens with 401', async () => {
+  it('throws ApiUnauthorizedError and calls onUnauthorized when the stream opens with 401', async () => {
+    const onUnauthorized = vi.fn();
     const fetchImpl = vi.fn(async () => textResponse('', 401));
-    const client = createApiClient(config(fetchImpl));
+    const client = createApiClient({ ...config(fetchImpl), onUnauthorized });
     await expect(client.streamInteractions()).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('throws ApiError when the stream opens with a non-ok status', async () => {
