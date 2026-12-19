@@ -2,7 +2,7 @@
  * The Sessions page: the limits line, the open button, the two filters, the table, every state of
  * its reads, the dialog from the button and from the address, and the reads it makes.
  */
-import { ApiError, type MeProjection, type MyLimits, type schemas } from '@tai42/api-client';
+import { ApiError, type MeLimits, type MeProjection, type schemas } from '@tai42/api-client';
 import { formatTimestamp, type RouteSearch } from '@tai42/studio-sdk';
 import { refocusWindow, settleReads } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -21,7 +21,7 @@ import {
 /** A caller who may open a session. */
 const WRITER = sessionsProjection('GET', 'POST');
 
-function limitsOf(used: number): MyLimits {
+function limitsOf(used: number): MeLimits {
   return {
     idle_shutdown_seconds: 600,
     max_agents: { limit: 10, used: 1 },

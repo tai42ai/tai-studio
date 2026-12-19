@@ -2,12 +2,12 @@
  * The page header's limits line: the caller's open sessions against its limit, a skeleton of one
  * line while the read loads, and the server's text with Retry where its first read fails.
  */
-import type { MyLimits } from '@tai42/api-client';
+import type { MeLimits } from '@tai42/api-client';
 import { errorMessage, Skeleton } from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-export function limitsLine(limits: UseQueryResult<MyLimits>): ReactNode {
+export function limitsLine(limits: UseQueryResult<MeLimits>): ReactNode {
   if (limits.isLoadingError) {
     return (
       <div role="alert" className="tai-row">
