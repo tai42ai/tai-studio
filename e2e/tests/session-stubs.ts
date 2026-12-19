@@ -153,10 +153,11 @@ export async function stubRead(
   );
 }
 
-/** A write's refusal: its status and its error body, the request member it names among it. */
+/** A write's refusal: its status and its error body, its code and the request member it names among it. */
 interface WriteRefusal {
   readonly status: number;
   readonly error: string;
+  readonly code?: string;
   readonly field?: string;
 }
 

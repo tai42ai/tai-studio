@@ -26,7 +26,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { lookUpServer, openAddServerDialog, serveLookUp } from './added-server-stubs';
-import { openSessionDialog } from './agent-session-stubs';
+import { openSessionDialog, openWaitingSession } from './agent-session-stubs';
 import {
   FEATURE_ROUTES,
   openConnectDialog,
@@ -129,6 +129,12 @@ for (const scheme of ['light', 'dark'] as const) {
             await audit(`${route} (every state)`);
           });
           await audit(`${route} (open dialog)`);
+          // One session's page: its timeline, a question's card, the composer and the rail.
+          await openWaitingSession(page);
+          await waitForFeaturePage(page);
+          await audit(`${route} (a session, waiting)`);
+          // The screens after it are audited over the live server's own reads.
+          await page.unrouteAll();
         }
         if (route === '/connections') {
           // The connect dialog: the ways' chooser above the chosen way's body.

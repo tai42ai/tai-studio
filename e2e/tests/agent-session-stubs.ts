@@ -1,7 +1,7 @@
 /**
  * The caller's agents and agent sessions, for the suites that serve them through `page.route`:
- * the agents listing, an agent's versions, the sessions listing and the caller's limits, each
- * in the shape its door serves.
+ * the agents listing, an agent's versions, the sessions listing, the caller's limits, and one
+ * session's own reads with its event log, each in the shape its door serves.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -185,4 +185,267 @@ export async function openSessionDialog(
   await page.getByRole('option', { name: 'assistant', exact: true }).click();
   await expect(dialog.getByRole('checkbox')).toBeEnabled();
   return dialog;
+}
+
+/** One event of a session's log: what it says, its turn, and the open work it is of. */
+export interface LogEntry {
+  readonly event: string;
+  readonly data: Record<string, unknown>;
+  readonly turn?: number;
+  readonly work_id?: string;
+}
+
+/** A served event log, which a case goes on writing while the page follows it. */
+export interface SessionLog {
+  readonly append: (...entries: readonly LogEntry[]) => void;
+  /** Refuse the next open that resumes the log, so that the page reads it again from its start. */
+  readonly refuseCursor: () => void;
+}
+
+function eventFrame(session: string, entry: LogEntry, seq: number): string {
+  const event = { session_id: session, seq, turn: 0, at: '2026-12-01T09:00:00Z', ...entry };
+  return `event: ${entry.event}\nid: ${String(seq)}\ndata: ${JSON.stringify(event)}\n\n`;
+}
+
+/**
+ * Serve the event stream of the session `id` from a log that starts as `entries`. An open is
+ * answered with what the log holds after its `Last-Event-ID`, and a resumed one waits until there
+ * is some. A fulfilled answer is whole, so each stream ends once read and the page resumes it.
+ */
+export async function stubSessionLog(
+  page: Page,
+  id: string,
+  entries: readonly LogEntry[],
+): Promise<SessionLog> {
+  const log = [...entries];
+  let refusesCursor = false;
+  const waiting: (() => void)[] = [];
+  const change = (): void => {
+    for (const wake of waiting.splice(0)) wake();
+  };
+  await page.route(
+    (url) => url.pathname === `/api/sessions/${id}/events`,
+    async (route) => {
+      const cursor = await route.request().headerValue('last-event-id');
+      const read = Number(cursor ?? 0);
+      if (cursor !== null) {
+        while (log.length === read && !refusesCursor) {
+          await new Promise<void>((wake) => waiting.push(wake));
+        }
+        if (refusesCursor) {
+          refusesCursor = false;
+          await route.fulfill({ status: 409, json: { error: 'the cursor is gone' } });
+          return;
+        }
+      }
+      await route.fulfill({
+        contentType: 'text/event-stream',
+        body: log
+          .slice(read)
+          .map((entry, index) => eventFrame(id, entry, read + index + 1))
+          .join(''),
+      });
+    },
+  );
+  return {
+    append: (...more) => {
+      log.push(...more);
+      change();
+    },
+    refuseCursor: () => {
+      refusesCursor = true;
+      change();
+    },
+  };
+}
+
+/** The first event of every log: the session's own record, which carries no compute. */
+export function openedEntry(session: Record<string, unknown>): LogEntry {
+  const { compute: _compute, ...record } = session;
+  return { event: 'session.opened', data: record };
+}
+
+/** One whole turn of a log: the message sent, a tool's call and result, the answer, its usage. */
+export function turnEntries(turn: number, message: string, answer: string): readonly LogEntry[] {
+  const input = { input_id: `in-${String(turn)}`, text: message, attachments: [] };
+  const call = { call_id: `call-${String(turn)}`, name: 'read_alerts' };
+  return [
+    { event: 'input.received', data: { ...input, door: 'api:sessions' } },
+    { event: 'turn.started', turn, data: { input_id: input.input_id } },
+    { event: 'tool.call', turn, data: { ...call, arguments: { since: 'today' } } },
+    { event: 'tool.result', turn, data: { ...call, ok: true, result: '3 alerts' } },
+    { event: 'message.final', turn, data: { text: answer } },
+    { event: 'usage', turn, data: { input_tokens: 1234, output_tokens: 56, cost_usd: 0.012 } },
+    { event: 'turn.ended', turn, data: { stopped: false, duration_ms: 1200 } },
+  ];
+}
+
+/** One question a session waits on, as the caller's interactions inbox holds it. */
+export function sessionQuestion(
+  id: string,
+  question: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    interaction_id: id,
+    group_id: `group-${id}`,
+    answer_format: 'text',
+    question,
+    format_payload: {},
+    created_at: '2026-12-01T09:00:00Z',
+    timeout_at: '2999-01-01T00:00:00Z',
+    sensitive: false,
+    ...overrides,
+  };
+}
+
+/** The log's event of asking `question`. */
+export function askEntry(turn: number, question: Record<string, unknown>): LogEntry {
+  return {
+    event: 'ask',
+    turn,
+    data: {
+      ask_id: question.interaction_id,
+      question: question.question,
+      answer_format: question.answer_format,
+      expiry_at: question.timeout_at,
+    },
+  };
+}
+
+/** Serve `GET /api/interactions` as `questions`, the caller's pending ones. */
+export async function stubPendingQuestions(
+  page: Page,
+  questions: readonly Record<string, unknown>[],
+): Promise<void> {
+  await stubRead(page, '/api/interactions', {
+    data: {
+      items: questions,
+      total: questions.length,
+      page_size: 200,
+      next_cursor: null,
+      truncated: false,
+    },
+  });
+}
+
+/** Serve the record of `session` and its usage. */
+export async function stubSessionRecord(
+  page: Page,
+  session: Record<string, unknown>,
+): Promise<void> {
+  await stubRead(page, `/api/sessions/${String(session.id)}`, {
+    data: {
+      ...session,
+      usage: { turns: 2, input_tokens: 2468, output_tokens: 112, cost_usd: 0.024 },
+    },
+  });
+}
+
+/** One entry of a workspace directory. */
+export interface WorkspaceEntry {
+  readonly name: string;
+  readonly kind: 'file' | 'dir';
+  readonly bytes: number;
+}
+
+/** Serve the listing of the directory `path` of a session's workspace, its root the empty path. */
+export async function stubWorkspaceListing(
+  page: Page,
+  id: string,
+  path: string,
+  entries: readonly WorkspaceEntry[],
+): Promise<void> {
+  await stubRead(page, `/api/sessions/${id}/files/${path}`, {
+    data: {
+      path,
+      entries: entries.map((entry) => ({ ...entry, modified_at: '2026-12-01T09:00:00Z' })),
+    },
+  });
+}
+
+/** What a session's page shows beside its record. */
+export interface SessionPageStubs {
+  /** The log after the session's opening. */
+  readonly entries?: readonly LogEntry[];
+  readonly questions?: readonly Record<string, unknown>[];
+}
+
+/**
+ * Serve every read the page of `session` makes: its record, its log, its workspace's root, the
+ * caller's questions, and what words its kind, its sign-in, its network and its agent's versions.
+ */
+export async function stubSessionPage(
+  page: Page,
+  session: Record<string, unknown>,
+  { entries = [], questions = [] }: SessionPageStubs = {},
+): Promise<SessionLog> {
+  const id = String(session.id);
+  await stubSessionRecord(page, session);
+  await stubPendingQuestions(page, questions);
+  await stubWorkspaceListing(page, id, '', [
+    { name: 'notes', kind: 'dir', bytes: 0 },
+    { name: 'report.md', kind: 'file', bytes: 1536 },
+  ]);
+  await stubAgentVersions(page, 'assistant', [
+    { version: 1 },
+    { version: 2 },
+    { version: 3, active: true },
+  ]);
+  await stubRead(page, '/api/agent-kinds', {
+    data: {
+      items: [
+        {
+          name: 'demo',
+          description: 'A demo agent.',
+          capabilities: { custom_image: false, images: false, structured_output: false },
+          kind_settings_schema: {},
+          signin_connector: 'acme_account',
+          skills_path: '.demo/skills',
+        },
+      ],
+      total: 1,
+    },
+  });
+  await stubRead(page, '/api/connections', { data: { items: [], total: 0, unhealthy: 0 } });
+  await stubRead(page, '/api/sandbox', {
+    data: {
+      present: true,
+      provider: 'local',
+      module: null,
+      sessions: 1,
+      policy: {
+        egress: 'egress',
+        isolation: 'container',
+        scrub_transcript: true,
+        durable: false,
+      },
+      tiers_enforced: ['none', 'internal', 'egress'],
+      egress_allow_list: true,
+      prepared_environments: 0,
+    },
+  });
+  return stubSessionLog(page, id, [openedEntry(session), ...entries]);
+}
+
+/**
+ * Open the page of a session that waits on a question: two turns of its timeline, the question's
+ * card, the composer, the record and the workspace. The reads are served here, so the frame needs
+ * no session and writes nothing.
+ */
+export async function openWaitingSession(page: Page): Promise<SessionLog> {
+  const session = callerSession('p-e2e', { state: 'waiting' });
+  const question = sessionQuestion('ask-1', 'Which relay do I restart?');
+  const log = await stubSessionPage(page, session, {
+    entries: [
+      ...turnEntries(1, 'Summarise the alerts of today.', 'Three alerts, **one** needs a person.'),
+      ...turnEntries(2, 'Restart the relay.', 'On it.').slice(0, 2),
+      askEntry(2, question),
+    ],
+    questions: [question],
+  });
+  await page.goto('/sessions?session=ses-e2e');
+  await expect(page.getByTestId('interaction-card')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  return log;
 }

@@ -67,6 +67,11 @@
  *                  stamped when the runner opens it), under the count of open sessions.
  *   - session-open — the "Open a session" dialog on the seeded `assistant` agent: its one
  *                  version and the version's "Keep running between turns".
+ *   - session-detail — the page of a running session: its timeline, the card of the question its
+ *                  background work asks, the composer, and the rail of its record, its usage and
+ *                  its workspace (forced reads and a forced event stream).
+ *   - session-expired — the page of an expired session: the line that says why it expired and
+ *                  what is left of it, and its workspace, its files there to download (forced).
  *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
  *                  `studio_demo_echo` presets, the master pane rendered full-width (no
@@ -813,6 +818,122 @@ const LISTED_SESSIONS = [
   },
 ];
 
+/** The running session of the `session-detail` frame: its second turn runs beside a work of its first. */
+const RUNNING_SESSION = {
+  ...LISTED_SESSIONS[0],
+  kind: 'echo',
+  expires_at: '2026-12-04T14:05:00Z',
+  network: 'egress',
+  open_work: { 'work-1': 1 },
+};
+
+/** The question that session's background work waits on, as the caller's inbox holds it. */
+const SESSION_QUESTION = {
+  interaction_id: 'ask-1',
+  group_id: 'group-1',
+  answer_format: 'confirm',
+  question: 'relay-2 has not recovered. Restart it now?',
+  format_payload: {},
+  created_at: '2026-12-03T14:21:00Z',
+  timeout_at: '2026-12-03T15:21:00Z',
+  sensitive: false,
+};
+
+/** A message of the line the session was opened by, as the first event of its turn's log. */
+const lineMessage = (inputId, text) => ({
+  event: 'input.received',
+  data: { input_id: inputId, text, attachments: [], door: 'channel:web' },
+});
+
+/** The session's record as its log opens with it: without its compute. */
+const openedEvent = (session) => ({
+  event: 'session.opened',
+  data: { ...session, compute: undefined },
+});
+
+/** One whole turn over the alerts, up to its end. */
+const ALERTS_TURN = [
+  lineMessage('in-1', 'Which relays raised an alert today?'),
+  { event: 'turn.started', turn: 1, data: { input_id: 'in-1' } },
+  {
+    event: 'tool.call',
+    turn: 1,
+    data: { call_id: 'call-1', name: 'read_alerts', arguments: { since: 'today' } },
+  },
+  {
+    event: 'tool.result',
+    turn: 1,
+    data: { call_id: 'call-1', name: 'read_alerts', ok: true, result: 'relay-1, relay-2' },
+  },
+  { event: 'background.started', turn: 1, data: { work_id: 'work-1', label: 'Watch relay-2' } },
+  {
+    event: 'message.final',
+    turn: 1,
+    data: {
+      text: 'Two relays today:\n\n- **relay-1** recovered by itself\n- **relay-2** is still down; I keep watching it',
+    },
+  },
+  {
+    event: 'usage',
+    turn: 1,
+    data: { input_tokens: 1840, output_tokens: 126, cost_usd: 0.0142 },
+  },
+  { event: 'turn.ended', turn: 1, data: { stopped: false, duration_ms: 4200 } },
+];
+
+const RUNNING_SESSION_EVENTS = [
+  openedEvent(RUNNING_SESSION),
+  ...ALERTS_TURN,
+  lineMessage('in-2', 'Write a short note on relay-1 for the team.'),
+  { event: 'turn.started', turn: 2, data: { input_id: 'in-2' } },
+  {
+    event: 'ask',
+    turn: 1,
+    work_id: 'work-1',
+    data: {
+      ask_id: SESSION_QUESTION.interaction_id,
+      question: SESSION_QUESTION.question,
+      answer_format: SESSION_QUESTION.answer_format,
+      expiry_at: SESSION_QUESTION.timeout_at,
+    },
+  },
+];
+
+/** The expired session of the `session-expired` frame; its sandbox is up for its files. */
+const EXPIRED_SESSION = {
+  ...DOCS_SESSION,
+  id: 'ses-alerts',
+  kind: 'echo',
+  state: 'expired',
+  compute: 'running',
+  network: 'egress',
+  expires_at: '2026-12-02T09:00:00Z',
+  removal_at: '2027-01-01T09:00:00Z',
+  last_turn_at: '2026-12-01T09:30:00Z',
+};
+
+const EXPIRED_SESSION_EVENTS = [
+  openedEvent(EXPIRED_SESSION),
+  ...ALERTS_TURN,
+  {
+    event: 'background.finished',
+    turn: 1,
+    work_id: 'work-1',
+    data: { work_id: 'work-1', ok: true, result: 'relay-2 recovered at 09:28' },
+  },
+  {
+    event: 'session.expired',
+    data: { expires_at: EXPIRED_SESSION.expires_at, cause: EXPIRED_SESSION.expiry_cause },
+  },
+];
+
+/** The root of both sessions' workspaces. */
+const SESSION_FILES = [
+  { name: 'notes', kind: 'dir', bytes: 0, modified_at: '2026-12-01T09:20:00Z' },
+  { name: 'alerts.csv', kind: 'file', bytes: 18432, modified_at: '2026-12-01T09:25:00Z' },
+  { name: 'summary.md', kind: 'file', bytes: 1536, modified_at: '2026-12-01T09:30:00Z' },
+];
+
 /** The picker row `DOCS_SESSION` reads as, in the browser's own date format. */
 const DOCS_SESSION_OPTION = /^assistant v2 · idle · opened /;
 
@@ -1132,6 +1253,118 @@ async function stubGet(page, pathname, data) {
 }
 
 /**
+ * Answer every read of the event stream at `pathname` with the log of `events`, left open after
+ * them as a live stream is. A routed answer is whole, so its stream would end and the page would
+ * say it reconnects: the page's own `fetch` is what answers here.
+ */
+async function stubEventStream(page, pathname, events) {
+  const body = events
+    .map(
+      (event, index) =>
+        `event: ${event.event}\nid: ${index + 1}\ndata: ${JSON.stringify({ seq: index + 1, ...event })}\n\n`,
+    )
+    .join('');
+  await page.addInitScript(
+    ([streamed, log]) => {
+      const { fetch } = globalThis;
+      globalThis.fetch = (input, init) => {
+        const url = input instanceof globalThis.Request ? input.url : input;
+        if (new URL(url, globalThis.location.href).pathname !== streamed) return fetch(input, init);
+        const open = new globalThis.ReadableStream({
+          start: (stream) => stream.enqueue(new globalThis.TextEncoder().encode(log)),
+        });
+        return Promise.resolve(
+          new globalThis.Response(open, { headers: { 'content-type': 'text/event-stream' } }),
+        );
+      };
+    },
+    [pathname, body],
+  );
+}
+
+/**
+ * Serve every read the page of `session` makes: its record and usage, the stream of `events`, its
+ * workspace's root, the caller's pending `questions`, and what words its kind, its network and its
+ * agent's versions.
+ */
+async function stubSessionPage(page, session, events, questions = []) {
+  const path = `/api/sessions/${session.id}`;
+  await stubGet(page, path, {
+    ...session,
+    usage: { turns: 2, input_tokens: 3120, output_tokens: 214, cost_usd: 0.0246 },
+  });
+  await stubEventStream(
+    page,
+    `${path}/events`,
+    events.map((event) => ({
+      session_id: session.id,
+      turn: 0,
+      at: session.last_turn_at,
+      ...event,
+    })),
+  );
+  await stubGet(page, `${path}/files/`, { path: '', entries: SESSION_FILES });
+  await stubGet(page, '/api/interactions', pageOf(questions, { page_size: 200 }));
+  await stubAgentKinds(page);
+  await stubGet(page, '/api/connections', { items: [], total: 0, unhealthy: 0 });
+  await stubGet(page, '/api/sandbox', {
+    present: true,
+    provider: 'local',
+    module: null,
+    sessions: 1,
+    policy: {
+      egress: 'egress',
+      isolation: 'container',
+      scrub_transcript: true,
+      durable: false,
+    },
+    tiers_enforced: ['none', 'internal', 'egress'],
+    egress_allow_list: true,
+    prepared_environments: 0,
+  });
+  await stubGet(
+    page,
+    `/api/agents/${session.agent}/versions`,
+    [1, 2].map((version) => ({
+      version,
+      body: { kind: 'echo', instructions: 'Answer in one line.' },
+      created_at: '2026-11-30T09:00:00Z',
+      is_current: version === 2,
+      tags: [],
+    })),
+  );
+}
+
+/** Wait until the stream of `session`'s page is live and its files are listed, then frame it whole. */
+async function settleSessionPage(page, session) {
+  await page
+    .getByRole('heading', { level: 1, name: `${session.agent} v${session.agent_version}` })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await page
+    .getByText('Live', { exact: true })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await page
+    .getByText('summary.md', { exact: true })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await fitPage(page);
+}
+
+/**
+ * Fit the viewport to the page's whole content: measured under a viewport too tall for anything
+ * to scroll, since a session's timeline takes its height from the viewport's.
+ */
+async function fitPage(page) {
+  await page.setViewportSize({ width: VIEWPORT.width, height: CANVAS_MAX_DIMENSION });
+  const height = await page
+    .locator('#main-content > .tai-page')
+    .evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
+  await page.setViewportSize({
+    width: VIEWPORT.width,
+    height: Math.max(VIEWPORT.height, height),
+  });
+}
+
+/**
  * Answer every later `GET` on `pathnames` with a 503 carrying `message`, then re-read every
  * stale read on the page as its return to the foreground does: a read already on screen
  * keeps its data and its re-read fails.
@@ -1274,9 +1507,8 @@ const AGENT_TEMPLATES = [
   },
 ];
 
-/** Serve the agent templates, the kinds and the caller's limits. */
-async function stubAgentTemplates(page) {
-  await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
+/** Serve the agent kinds: `echo` alone. */
+async function stubAgentKinds(page) {
   await stubGet(page, '/api/agent-kinds', {
     items: [
       {
@@ -1290,6 +1522,12 @@ async function stubAgentTemplates(page) {
     ],
     total: 1,
   });
+}
+
+/** Serve the agent templates, the kinds and the caller's limits. */
+async function stubAgentTemplates(page) {
+  await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
+  await stubAgentKinds(page);
   await stubOwnLimits(page, 1);
 }
 
@@ -2525,6 +2763,25 @@ const AUTHED_PAGES = [
       await page.mouse.move(0, 0);
     },
     frame: (page) => page.getByRole('dialog'),
+  },
+  {
+    // One running session's page, whole: the timeline, the question its background work asks on
+    // its card, the composer, and the rail. Nothing is answered or sent.
+    name: 'session-detail',
+    path: `/sessions?session=${RUNNING_SESSION.id}`,
+    wait: '[data-testid="interaction-card"]',
+    setup: (page) =>
+      stubSessionPage(page, RUNNING_SESSION, RUNNING_SESSION_EVENTS, [SESSION_QUESTION]),
+    action: (page) => settleSessionPage(page, RUNNING_SESSION),
+  },
+  {
+    // An expired session's page: the line that says why, under its history, and its files, which
+    // it still serves.
+    name: 'session-expired',
+    path: `/sessions?session=${EXPIRED_SESSION.id}`,
+    wait: 'p[role="status"]:has-text("Expired")',
+    setup: (page) => stubSessionPage(page, EXPIRED_SESSION, EXPIRED_SESSION_EVENTS),
+    action: (page) => settleSessionPage(page, EXPIRED_SESSION),
   },
   // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the
   // core always registers its doors, so the first row is the settled signal.

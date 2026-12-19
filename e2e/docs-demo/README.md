@@ -45,6 +45,8 @@ router plus the real plugins so no screen is empty:
 | agents                                        | forced agent templates (the demo seeds one)                                                              |
 | sessions                                      | a forced listing of three sessions in three states                                                       |
 | session-open                                  | the seeded `assistant` agent, on the scripted kind; the runner also opens two sessions of it             |
+| session-detail                                | a forced running session: its reads, its event stream and the question it waits on                       |
+| session-expired                               | a forced expired session: its reads and its event stream                                                 |
 | dashboard                                     | the seeded `docs_demo_monitoring` backend (real trend + by-model)                                        |
 | runs                                          | the seeded traces' runs as the owner's own rows, and a member's runs of the demo presets as facts only   |
 | manifest                                      | a non-empty `user_tools` set, the loaded `ask_external` and the manifest's extension settings            |
