@@ -2,14 +2,13 @@
  * The "Add MCP server" dialog's view model: the address and its look-up, then the fields
  * the look-up fills and the install from the address.
  */
-import type { MarketplaceInstallBody } from '@tai42/api-client';
+import type { DiscoveredServer, MarketplaceInstallBody } from '@tai42/api-client';
 import { installedMarketplacePluginsKey, readAgain, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import {
   addressError,
-  type DiscoveredServer,
   type DraftErrors,
   draftErrors,
   draftOf,

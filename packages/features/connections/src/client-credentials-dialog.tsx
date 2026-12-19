@@ -5,7 +5,12 @@
  * it. The ID and secret start empty; the secret lives in this component's state alone,
  * never in a query or mutation, and is gone when the dialog closes.
  */
-import { type ApiClient, ApiError, type ConnectorView } from '@tai42/api-client';
+import {
+  type ApiClient,
+  ApiError,
+  type ConnectorView,
+  type VendorAppDiscovery,
+} from '@tai42/api-client';
 import {
   CopyField,
   Dialog,
@@ -43,7 +48,7 @@ async function storedIssuer(
 }
 
 interface VendorAppRead {
-  readonly discovery: Awaited<ReturnType<ApiClient['getVendorAppDiscovery']>>;
+  readonly discovery: VendorAppDiscovery;
   /** The sign-in service of the stored vendor app, or null where none is stored. */
   readonly stored: string | null;
 }

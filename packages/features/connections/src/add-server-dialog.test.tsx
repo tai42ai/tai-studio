@@ -2,14 +2,13 @@
  * The "Add MCP server" dialog: the address and its look-up, the fields the look-up fills,
  * the install's body and refusal, and what follows an install.
  */
-import { ApiError, type MarketplaceInstallResult } from '@tai42/api-client';
+import { ApiError, type DiscoveredServer, type MarketplaceInstallResult } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AddServerDialog } from './add-server-dialog';
-import type { DiscoveredServer } from './add-server-model';
 import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
 import {
   connector,

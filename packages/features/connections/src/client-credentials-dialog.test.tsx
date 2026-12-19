@@ -2,15 +2,13 @@
  * The "Client credentials" dialog: the discovery it opens on, the service the secret goes
  * to, the save, and the secret kept out of every cache.
  */
-import { type ApiClient, ApiError } from '@tai42/api-client';
+import { ApiError, type VendorAppDiscovery } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ClientCredentialsDialog } from './client-credentials-dialog';
 import { connector, makeClient, renderWithProviders } from './test-utils';
-
-type VendorAppDiscovery = Awaited<ReturnType<ApiClient['getVendorAppDiscovery']>>;
 
 const SECRET = 'typed-client-secret-value';
 const A = 'https://auth-a.example.net';

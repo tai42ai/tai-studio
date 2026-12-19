@@ -6,7 +6,7 @@
  * Studio lists its connector. A reload that did not reach every worker keeps the dialog
  * open on its report.
  */
-import type { ConnectorView, MarketplaceInstallResult } from '@tai42/api-client';
+import type { ConnectorView, DiscoveredServer, MarketplaceInstallResult } from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -20,7 +20,7 @@ import {
 } from '@tai42/studio-sdk';
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
-import { type DiscoveredServer, issuerHost } from './add-server-model';
+import { issuerHost } from './add-server-model';
 import { ConnectorWait } from './connector-wait';
 import { ConnectorRefusalNotice, readConnectorRefusal } from './notice';
 import { reloadOutcome } from './reload-outcome';

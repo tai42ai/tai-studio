@@ -3,10 +3,7 @@
  * the fields a look-up fills, their rules, and the install's body. The server stays the
  * authority on every rule checked here.
  */
-import type { ApiClient, MarketplaceInstallBody } from '@tai42/api-client';
-
-/** What the look-up of an address answers. */
-export type DiscoveredServer = Awaited<ReturnType<ApiClient['lookUpMarketplaceAddress']>>;
+import type { DiscoveredServer, MarketplaceInstallBody } from '@tai42/api-client';
 
 export const ADDRESS_ERROR = 'Enter an https address.';
 export const NAME_ERROR = 'A name is required.';

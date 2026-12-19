@@ -14,6 +14,7 @@ import type {
   ApiClient,
   ConnectionView,
   ConnectorView,
+  DiscoveredServer,
   MarketplaceInstalledPlugin,
   MarketplaceInstallResult,
   MarketplacePluginDetail,
@@ -38,7 +39,6 @@ import { act, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 
-import type { DiscoveredServer } from './add-server-model';
 import { OAUTH_MESSAGE_TYPE } from './oauth';
 
 export interface RenderOptions {
