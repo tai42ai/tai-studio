@@ -25,27 +25,34 @@ import {
 import type { ReactNode } from 'react';
 
 import { ForkedFrom } from './detail/record/ForkedFrom';
+import type { SessionsFilter } from './keys';
 import { sessionLabel } from './session-label';
 import { sessionComputeWord, sessionStateVariant, sessionStateWord } from './session-words';
 
 const COLUMNS = ['Label', 'Agent', 'Forked from', 'State', 'Compute', 'Opened', 'Last turn'];
 
-function SessionRow({ session }: { readonly session: schemas.Session }): ReactNode {
+interface SessionRowProps {
+  readonly session: schemas.Session;
+  readonly filter: SessionsFilter;
+}
+
+function SessionRow({ session, filter }: SessionRowProps): ReactNode {
   const navigate = useAppNavigate();
   const { id, state } = session;
   const label = sessionLabel(session);
+  const search = { ...filter, session: id };
   return (
     <TR
       {...openTargetProps({
         onOpen: () => {
-          navigate('sessions', { session: id });
+          navigate('sessions', search);
         },
       })}
     >
       <TD>
         <AppLink
           to="sessions"
-          search={{ session: id }}
+          search={search}
           className="tai-link tai-mono"
           aria-label={`Open session ${id}, ${label}`}
         >
@@ -63,7 +70,7 @@ function SessionRow({ session }: { readonly session: schemas.Session }): ReactNo
         {session.forked_from === null ? (
           EMPTY_PLACEHOLDER
         ) : (
-          <ForkedFrom source={session.forked_from} />
+          <ForkedFrom source={session.forked_from} filter={filter} />
         )}
       </TD>
       <TD>
@@ -80,8 +87,11 @@ function SessionRow({ session }: { readonly session: schemas.Session }): ReactNo
 
 export function SessionsTable({
   sessions,
+  filter,
 }: {
   readonly sessions: readonly schemas.Session[];
+  /** The list's filters, which every link of a row keeps in the address. */
+  readonly filter: SessionsFilter;
 }): ReactNode {
   return (
     <Card>
@@ -96,7 +106,7 @@ export function SessionsTable({
           </THead>
           <TBody>
             {sessions.map((session) => (
-              <SessionRow key={session.id} session={session} />
+              <SessionRow key={session.id} session={session} filter={filter} />
             ))}
           </TBody>
         </Table>

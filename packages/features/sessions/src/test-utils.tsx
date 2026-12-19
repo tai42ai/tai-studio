@@ -57,7 +57,9 @@ export function renderWithProviders(
   const navigation: NavigationContextValue = {
     navigate,
     resolvePath: (to, search) => {
-      const query = new URLSearchParams(search as Record<string, string> | undefined).toString();
+      // A member that is undefined is left out, as the shell's router leaves it.
+      const given = Object.entries(search ?? {}).filter(([, value]) => value !== undefined);
+      const query = new URLSearchParams(Object.fromEntries(given)).toString();
       return query === '' ? `/${to}` : `/${to}?${query}`;
     },
     navigatePlugin: vi.fn(),

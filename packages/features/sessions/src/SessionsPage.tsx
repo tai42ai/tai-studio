@@ -58,7 +58,9 @@ function SessionsList({ sessions, filter, onFilter, openButton }: SessionsListPr
       <ErrorState message={errorMessage(sessions.error)} onRetry={() => void sessions.refetch()} />
     );
   }
-  if (sessions.data.items.length > 0) return <SessionsTable sessions={sessions.data.items} />;
+  if (sessions.data.items.length > 0) {
+    return <SessionsTable sessions={sessions.data.items} filter={filter} />;
+  }
   return (
     <Card>
       {isFiltered(filter) ? (

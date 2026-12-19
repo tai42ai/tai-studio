@@ -218,6 +218,25 @@ describe('the table', () => {
     expect(navigate.mock.calls[1]?.slice(0, 2)).toEqual(['sessions', { session: 'ses-1' }]);
   });
 
+  it("keeps the address's filters on a row's links and its click", async () => {
+    const filter = { state: 'idle', agent: 'writer' } as const;
+    api.listSessions.mockResolvedValue(
+      listingOf(makeSession({ id: 'ses-2', forked_from: { session: 'ses-1', turn: null } })),
+    );
+    const { user, navigate } = renderPage(filter);
+    const [row] = await rows();
+    expect(
+      within(present(row))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/sessions?state=idle&agent=writer&session=ses-2',
+      '/sessions?state=idle&agent=writer&session=ses-1',
+    ]);
+    await user.click(present(cellsOf(row)[4]));
+    expect(navigate.mock.calls).toEqual([['sessions', { ...filter, session: 'ses-2' }]]);
+  });
+
   it('is reached by the keyboard after the button and the filters', async () => {
     const { user } = renderPage({ state: 'idle' }, WRITER);
     await rows();

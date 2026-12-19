@@ -11,7 +11,6 @@ import {
   FailedRefreshBoundary,
   PageHeader,
   type RefreshableRead,
-  type RouteSearch,
   Skeleton,
   Stack,
 } from '@tai42/studio-sdk';
@@ -26,14 +25,9 @@ import { usePendingActs } from './state/use-pending-acts';
 import { useSessionStream } from './stream';
 
 function BackToSessions({ filter }: { readonly filter: SessionsFilter }): ReactNode {
-  const { state, agent } = filter;
-  const search: RouteSearch<'sessions'> = {
-    ...(state === undefined ? {} : { state }),
-    ...(agent === undefined ? {} : { agent }),
-  };
   return (
     <div>
-      <AppLink to="sessions" search={search} className="tai-btn tai-btn-ghost">
+      <AppLink to="sessions" search={filter} className="tai-btn tai-btn-ghost">
         <ArrowLeftIcon />
         Back to sessions
       </AppLink>
