@@ -1,6 +1,6 @@
 /**
  * Page-level behaviour: the two URL-driven tabs, the metrics params derived from
- * the URL filter set, the stats render, the stats→tracing drill-through (filters
+ * the URL filter set, the stats render, the stats→runs drill-through (filters
  * preserved), and the two dedicated failure states — the monitoring 501 full-page
  * state and a loud error surface for any other failure (e.g. a zod mismatch).
  */
@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ObservabilityPage } from './ObservabilityPage';
 import { renderWithProviders, type StubApiClient } from './test-utils';
+import { runsClient } from './test-utils-runs';
 
 function metricsFixture(): DashboardMetrics {
   return {
@@ -171,15 +172,15 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
       { client },
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Tracing' }));
+    await user.click(screen.getByRole('tab', { name: 'Runs' }));
     expect(navigate).toHaveBeenCalledWith('observability', {
-      tab: 'tracing',
+      tab: 'runs',
       from: 'F',
       outcome: 'error',
     });
   });
 
-  it('drills through from stats to tracing carrying the current filters', async () => {
+  it('drills through from stats to the runs carrying the current filters', async () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture()),
@@ -191,14 +192,14 @@ describe('ObservabilityPage — tab + drill-through URL writes', () => {
 
     await user.click(screen.getByRole('button', { name: 'View runs' }));
     expect(navigate).toHaveBeenCalledWith('observability', {
-      tab: 'tracing',
+      tab: 'runs',
       from: 'F',
       outcome: 'parked',
     });
   });
 });
 
-describe('ObservabilityPage — tracing tab from the URL', () => {
+describe('ObservabilityPage — runs tab from the URL', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -206,10 +207,10 @@ describe('ObservabilityPage — tracing tab from the URL', () => {
   it('renders the runs tab and queries runs with the URL filter set', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T12:00:00.000Z') });
     const listRuns = vi.fn().mockResolvedValue({ items: [], next_cursor: null });
-    const client: StubApiClient = { listRuns };
+    const client = runsClient({ listRuns });
     renderWithProviders(
       <ObservabilityPage
-        search={{ tab: 'tracing', from: '2026-01-01T00:00:00Z', outcome: 'success' }}
+        search={{ tab: 'runs', from: '2026-01-01T00:00:00Z', outcome: 'success' }}
       />,
       { client },
     );

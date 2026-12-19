@@ -12,7 +12,7 @@ import type { DateRangeValue, PageProps } from '@tai42/studio-sdk';
 /** The full observability route search state (tab + drill-in trace + filters). */
 export type ObservabilitySearch = PageProps<'observability'>['search'];
 
-export type TabId = 'dashboard' | 'tracing';
+export type TabId = 'dashboard' | 'runs';
 
 /** A run outcome the runs index filters on. */
 export type RunOutcome = NonNullable<ObservabilitySearch['outcome']>;
@@ -40,19 +40,30 @@ export function metricsParams(
 
 /**
  * The runs-table filter set as the URL holds it: the window as written (a relative
- * token or an instant) and the outcome. An absent `from` is the window the picker
- * shows for it.
+ * token or an instant) and the index's filters. An absent `from` is the window the
+ * picker shows for it.
  */
 export interface RunsFilter {
   readonly from: string;
   readonly to?: string;
+  readonly principal?: string;
+  readonly preset?: string;
+  readonly session?: string;
   readonly outcome?: RunOutcome;
+}
+
+/** A filter's text, an empty one being no filter. */
+export function filterText(value: string | undefined): string | undefined {
+  return value === '' ? undefined : value;
 }
 
 export function runsFilter(search: ObservabilitySearch): RunsFilter {
   return {
-    from: search.from === undefined || search.from === '' ? DEFAULT_RELATIVE_TOKEN : search.from,
-    to: search.to === '' ? undefined : search.to,
+    from: filterText(search.from) ?? DEFAULT_RELATIVE_TOKEN,
+    to: filterText(search.to),
+    principal: filterText(search.principal),
+    preset: filterText(search.preset),
+    session: filterText(search.session),
     outcome: search.outcome,
   };
 }
@@ -66,6 +77,9 @@ export function runsQuery(filter: RunsFilter, now: Date): RunsQuery {
   return {
     from: windowInstant(filter.from, now),
     to: filter.to === undefined ? undefined : windowInstant(filter.to, now),
+    principal: filter.principal,
+    preset: filter.preset,
+    session: filter.session,
     outcome: filter.outcome,
   };
 }

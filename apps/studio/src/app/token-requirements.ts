@@ -51,7 +51,7 @@ export const TOKEN_REQUIREMENTS = {
   settings: 'always',
   system: { anyOf: ['/api/system'] },
   scheduling: { anyOf: ['/api/schedules'] },
-  // The dashboard reads the metrics; its Tracing tab reads the runs index.
+  // The dashboard reads the metrics; its Runs tab reads the runs index.
   observability: { anyOf: ['/api/observability', '/api/runs'] },
   marketplace: { anyOf: ['/api/marketplace'] },
 } satisfies Record<FeatureToken, TokenRequirement>;

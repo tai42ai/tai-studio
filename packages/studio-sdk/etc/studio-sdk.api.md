@@ -3447,9 +3447,12 @@ export interface RouteSearchByToken {
     notifications: Record<string, never>;
     // (undocumented)
     observability: {
-        tab?: 'dashboard' | 'tracing';
+        tab?: 'dashboard' | 'runs';
         from?: string;
         to?: string;
+        principal?: string;
+        preset?: string;
+        session?: string;
         outcome?: RunOutcome;
         trace?: string;
     };

@@ -82,9 +82,12 @@ export function parseObservabilitySearch(
   search: Record<string, unknown>,
 ): RouteSearch<'observability'> {
   return {
-    tab: parseEnum(search.tab, ['dashboard', 'tracing'] as const),
+    tab: parseEnum(search.tab, ['dashboard', 'runs'] as const),
     from: typeof search.from === 'string' ? search.from : undefined,
     to: typeof search.to === 'string' ? search.to : undefined,
+    principal: typeof search.principal === 'string' ? search.principal : undefined,
+    preset: typeof search.preset === 'string' ? search.preset : undefined,
+    session: typeof search.session === 'string' ? search.session : undefined,
     outcome: parseEnum(search.outcome, schemas.runOutcome.options),
     trace: typeof search.trace === 'string' ? search.trace : undefined,
   };

@@ -102,10 +102,15 @@ export interface RouteSearchByToken {
   system: Record<string, never>;
   // `schedule` marks one schedule's row.
   scheduling: { schedule?: string };
+  // `from` and `to` bound the window of both tabs; `principal`, `preset`, `session` and
+  // `outcome` filter the runs; `trace` opens one run's trace.
   observability: {
-    tab?: 'dashboard' | 'tracing';
+    tab?: 'dashboard' | 'runs';
     from?: string;
     to?: string;
+    principal?: string;
+    preset?: string;
+    session?: string;
     outcome?: RunOutcome;
     trace?: string;
   };

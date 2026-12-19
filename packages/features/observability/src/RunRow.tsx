@@ -18,7 +18,7 @@ import {
 } from '@tai42/studio-sdk';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 
-import type { RunOutcome } from './filters';
+import type { ObservabilitySearch, RunOutcome } from './filters';
 
 const MONO: CSSProperties = { fontFamily: 'var(--tai-font-mono)', whiteSpace: 'nowrap' };
 
@@ -66,6 +66,8 @@ function count(entries: readonly unknown[] | null): string {
 
 export interface RunRowProps {
   readonly run: Run;
+  /** The address the row is listed under, which a link to its trace keeps. */
+  readonly search: ObservabilitySearch;
   readonly onOpen: (traceId: string) => void;
 }
 

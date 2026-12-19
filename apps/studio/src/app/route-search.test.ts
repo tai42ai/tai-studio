@@ -21,7 +21,7 @@ describe('safeInternalPath', () => {
       '/',
       '/tools',
       '/tools?tool=demo',
-      '/observability?tab=tracing&outcome=error',
+      '/observability?tab=runs&outcome=error',
       '/plugins/acme/dashboard',
       '/settings#section',
       '/x/%2Fnot-a-separator', // a percent-encoded slash stays a path segment

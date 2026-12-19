@@ -42,9 +42,11 @@ function LoadingRows(): ReactNode {
 
 function LoadedRuns({
   runs,
+  search,
   onOpen,
 }: {
   readonly runs: RunsListing;
+  readonly search: ObservabilitySearch;
   readonly onOpen: (traceId: string) => void;
 }): ReactNode {
   const { query, items } = runs;
@@ -69,7 +71,12 @@ function LoadedRuns({
               </THead>
               <TBody>
                 {items.map((run, index) => (
-                  <RunRow key={run.runId ?? `facts-${String(index)}`} run={run} onOpen={onOpen} />
+                  <RunRow
+                    key={run.runId ?? `facts-${String(index)}`}
+                    run={run}
+                    search={search}
+                    onOpen={onOpen}
+                  />
                 ))}
               </TBody>
             </Table>
@@ -89,9 +96,11 @@ function LoadedRuns({
 
 function RunsResult({
   runs,
+  search,
   onOpen,
 }: {
   readonly runs: RunsListing;
+  readonly search: ObservabilitySearch;
   readonly onOpen: (traceId: string) => void;
 }): ReactNode {
   const { query } = runs;
@@ -101,7 +110,7 @@ function RunsResult({
     // re-read is the page's line and a failed Load-more RunsPagination's retry.
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
-  return <LoadedRuns runs={runs} onOpen={onOpen} />;
+  return <LoadedRuns runs={runs} search={search} onOpen={onOpen} />;
 }
 
 export function RunsTable({ search }: { readonly search: ObservabilitySearch }): ReactNode {
@@ -117,7 +126,7 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
-      <FilterBar search={search} disabled={query.isPending} />
+      <FilterBar search={search} />
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
         <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
@@ -127,7 +136,7 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
       </div>
       {failureText !== null ? <ErrorState message={failureText} /> : null}
 
-      <RunsResult runs={runs} onOpen={openTrace} />
+      <RunsResult runs={runs} search={search} onOpen={openTrace} />
     </div>
   );
 }

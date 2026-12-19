@@ -149,7 +149,7 @@ describe('StatsTab', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'View runs' }));
-    expect(navigate).toHaveBeenCalledWith('observability', { tab: 'tracing', outcome: 'error' });
+    expect(navigate).toHaveBeenCalledWith('observability', { tab: 'runs', outcome: 'error' });
   });
 
   it('shows empty states when there is no time-series or per-model data', async () => {

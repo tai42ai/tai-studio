@@ -11,6 +11,7 @@ import {
   metricsParams,
   type ObservabilitySearch,
   rangeToPatch,
+  type RunsFilter,
   runsFilter,
   runsQuery,
   searchToRange,
@@ -22,7 +23,7 @@ describe('activeTab', () => {
   });
 
   it('returns the explicit tab when present', () => {
-    expect(activeTab({ tab: 'tracing' })).toBe('tracing');
+    expect(activeTab({ tab: 'runs' })).toBe('runs');
     expect(activeTab({ tab: 'dashboard' })).toBe('dashboard');
   });
 });
@@ -48,17 +49,28 @@ describe('metricsParams', () => {
 describe('runsFilter', () => {
   it('projects only the runs-table filter keys, dropping tab and trace', () => {
     const search: ObservabilitySearch = {
-      tab: 'tracing',
+      tab: 'runs',
       trace: 't1',
       from: '24h',
       to: '2026-02-01T00:00:00.000Z',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
       outcome: 'error',
     };
     expect(runsFilter(search)).toEqual({
       from: '24h',
       to: '2026-02-01T00:00:00.000Z',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
       outcome: 'error',
     });
+  });
+
+  it('reads an empty text as no filter', () => {
+    const { principal, preset, session } = runsFilter({ principal: '', preset: '', session: '' });
+    expect([principal, preset, session]).toEqual([undefined, undefined, undefined]);
   });
 
   it('reads an absent window as the picker shows it, the 30-day default', () => {
@@ -84,13 +96,16 @@ describe('runsQuery', () => {
     });
   });
 
-  it('passes an instant through and carries the outcome', () => {
-    expect(
-      runsQuery(
-        { from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z', outcome: 'parked' },
-        NOW,
-      ),
-    ).toEqual({ from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z', outcome: 'parked' });
+  it('passes an instant through and carries every filter', () => {
+    const filter: RunsFilter = {
+      from: '2026-01-01T00:00:00Z',
+      to: '2026-02-01T00:00:00Z',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
+      outcome: 'parked',
+    };
+    expect(runsQuery(filter, NOW)).toEqual(filter);
   });
 
   it('leaves an open upper end open', () => {
@@ -112,12 +127,12 @@ describe('mergeSearch', () => {
   });
 
   it('overwrites an existing key with the patched value', () => {
-    expect(mergeSearch({ tab: 'dashboard' }, { tab: 'tracing' })).toEqual({ tab: 'tracing' });
+    expect(mergeSearch({ tab: 'dashboard' }, { tab: 'runs' })).toEqual({ tab: 'runs' });
   });
 
   it('drops keys the patch sets to undefined', () => {
-    const merged = mergeSearch({ tab: 'tracing', trace: 't1' }, { trace: undefined });
-    expect(merged).toEqual({ tab: 'tracing' });
+    const merged = mergeSearch({ tab: 'runs', trace: 't1' }, { trace: undefined });
+    expect(merged).toEqual({ tab: 'runs' });
     expect(merged).not.toHaveProperty('trace');
   });
 });

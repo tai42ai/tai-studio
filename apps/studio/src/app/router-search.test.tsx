@@ -38,12 +38,15 @@ describe('observability search parsing', () => {
 
   it('parses a tab + filters URL into the typed search', async () => {
     const search = await loadObservabilitySearch(
-      '/observability?tab=tracing&from=24h&to=2026-01-01T00:00:00Z&outcome=parked&trace=t-123',
+      '/observability?tab=runs&from=24h&to=2026-01-01T00:00:00Z&principal=alice&preset=nightly&session=s-1&outcome=parked&trace=t-123',
     );
     expect(search).toEqual({
-      tab: 'tracing',
+      tab: 'runs',
       from: '24h',
       to: '2026-01-01T00:00:00Z',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
       outcome: 'parked',
       trace: 't-123',
     });
@@ -53,6 +56,13 @@ describe('observability search parsing', () => {
     const search = await loadObservabilitySearch('/observability?tab=bogus&outcome=maybe');
     expect(search.tab).toBeUndefined();
     expect(search.outcome).toBeUndefined();
+  });
+
+  it('drops a filter that is not a string', async () => {
+    const search = await loadObservabilitySearch(
+      '/observability?principal=5&preset=true&session=%5B%22s-1%22%5D',
+    );
+    expect(search).toEqual({});
   });
 
   it('treats a bare /observability as valid empty search', async () => {

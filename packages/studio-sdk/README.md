@@ -486,7 +486,7 @@ takes a pattern per tab.
   in cards on the page below them; edit, where a record has one, in a `Dialog`; a
   destructive action confirmed before it runs. Hooks, Served endpoints.
 - **Replaced detail.** A search param swaps the page or the tab for one item. The
-  Marketplace plugin page, a connection, a trace in the Dashboard Tracing tab, a
+  Marketplace plugin page, a connection, a trace in the Dashboard Runs tab, a
   state template or a state's records.
 - **Full-page editor.** A list, then the editor of one record in its place, opened
   by a search param for a record or for a new one. The editor is a
@@ -654,8 +654,7 @@ Enter or an edited blur and replaces the history entry.
 **Run results.** `isEmptyResult(value)` is the rule for a run result that
 carries nothing: absent, `null`, a blank string, `[]` or `{}` (`0` and `false` are
 values). The tools result viewer and the observability span detail read through
-it, so both say "empty" for exactly those; the observability runs table's one-line
-previews do not use it.
+it, so both say "empty" for exactly those.
 
 **Stepper.** An ordered list in a labelled `nav`, with `aria-current="step"` on
 the current step and each step's status spoken in visually hidden text. Done,

@@ -1,5 +1,5 @@
 /**
- * The paginated runs-index read behind the tracing table: an infinite query over
+ * The paginated runs-index read behind the runs table: an infinite query over
  * `listRuns` keyed on the URL filter, plus the flattened item list. The pages are the
  * server's keyset: each later page is read after the `next_cursor` of the page before.
  * The filter's window is resolved against the clock once per listing, by its first

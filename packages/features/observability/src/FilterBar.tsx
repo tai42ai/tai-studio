@@ -1,30 +1,39 @@
 /**
- * The tracing filter bar: the time-range picker plus the Outcome select, with Apply /
- * Clear. The draft is re-seeded from the URL filter set DURING RENDER (React's
- * adjust-state-on-prop-change pattern) rather than by remounting on a `key`, so the
- * focused control keeps its keyboard caret the instant Apply commits (WCAG 2.4.3).
+ * The runs filter bar: the time-range picker, which writes the URL at once, then the
+ * index's filters, which Apply writes and Clear filters drops. The draft is re-seeded from
+ * the URL filter set DURING RENDER (React's adjust-state-on-prop-change pattern) rather
+ * than by remounting on a `key`, and no control is disabled while the runs are read, so
+ * the focused control keeps the keyboard focus the instant Apply commits (WCAG 2.4.3).
  */
-import { Button, Card, DateRangePicker, Field, Select, useAppNavigate } from '@tai42/studio-sdk';
-import { type ReactNode, useState } from 'react';
+import {
+  Button,
+  Card,
+  DateRangePicker,
+  Field,
+  Select,
+  TextInput,
+  useAppNavigate,
+} from '@tai42/studio-sdk';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import {
-  BAR_FILTER_KEYS,
   draftFromSearch,
   draftToPatch,
+  EMPTY_DRAFT,
   type FilterDraft,
   OUTCOME_ANY,
   RUN_OUTCOMES,
 } from './filterDraft';
 import { mergeSearch, type ObservabilitySearch, rangeToPatch, searchToRange } from './filters';
+import { PresetFilterField } from './PresetFilterField';
 
 const OUTCOME_OPTIONS = [{ value: OUTCOME_ANY, label: 'Any outcome' }, ...RUN_OUTCOMES];
 
-export interface FilterBarProps {
-  readonly search: ObservabilitySearch;
-  readonly disabled: boolean;
-}
+const MONO: CSSProperties = { fontFamily: 'var(--tai-font-mono)' };
 
-export function FilterBar({ search, disabled }: FilterBarProps): ReactNode {
+const FIELD: CSSProperties = { flex: '1 1 12rem' };
+
+export function FilterBar({ search }: { readonly search: ObservabilitySearch }): ReactNode {
   const navigate = useAppNavigate();
   const [draft, setDraft] = useState<FilterDraft>(() => draftFromSearch(search));
   const seed = JSON.stringify(draftFromSearch(search));
@@ -34,47 +43,86 @@ export function FilterBar({ search, disabled }: FilterBarProps): ReactNode {
     setDraft(draftFromSearch(search));
   }
 
-  const apply = (): void => {
-    navigate('observability', mergeSearch(search, draftToPatch(draft)));
+  const edit = (change: Partial<FilterDraft>): void => {
+    setDraft((current) => ({ ...current, ...change }));
   };
 
-  const clear = (): void => {
-    const cleared: Partial<ObservabilitySearch> = {};
-    for (const key of BAR_FILTER_KEYS) cleared[key] = undefined;
-    setDraft(draftFromSearch({ tab: search.tab }));
-    navigate('observability', mergeSearch(search, cleared));
-  };
-
-  const onRangeChange = (value: Parameters<typeof rangeToPatch>[0]): void => {
-    navigate('observability', mergeSearch(search, rangeToPatch(value)));
+  const commit = (next: FilterDraft): void => {
+    navigate('observability', mergeSearch(search, draftToPatch(next)));
   };
 
   return (
     <Card>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
+      <div className="tai-stack">
         <DateRangePicker
           aria-label="Run time range"
           value={searchToRange(search)}
-          onValueChange={onRangeChange}
-          disabled={disabled}
+          onValueChange={(value) => {
+            navigate('observability', mergeSearch(search, rangeToPatch(value)));
+          }}
         />
-        <div style={{ width: '12rem' }}>
-          <Field label="Outcome">
+        <div
+          className="tai-row"
+          role="group"
+          aria-label="Filter runs"
+          style={{ alignItems: 'flex-end' }}
+        >
+          <Field
+            label="Principal"
+            description="Matches your own rows. Another person's rows are listed as facts only and never by principal."
+            style={{ flex: '2 1 18rem' }}
+          >
+            <TextInput
+              value={draft.principal}
+              placeholder="Principal id"
+              style={MONO}
+              onChange={(event) => {
+                edit({ principal: event.target.value });
+              }}
+            />
+          </Field>
+          <PresetFilterField
+            value={draft.preset}
+            onValueChange={(preset) => {
+              edit({ preset });
+            }}
+          />
+          <Field label="Session" style={FIELD}>
+            <TextInput
+              value={draft.session}
+              placeholder="Session id"
+              style={MONO}
+              onChange={(event) => {
+                edit({ session: event.target.value });
+              }}
+            />
+          </Field>
+          <Field label="Outcome" style={FIELD}>
             <Select
               options={OUTCOME_OPTIONS}
               value={draft.outcome}
-              onValueChange={(value) => {
-                setDraft({ outcome: value });
+              onValueChange={(outcome) => {
+                edit({ outcome });
               }}
             />
           </Field>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-          <Button variant="primary" onClick={apply} disabled={disabled}>
-            Apply filters
+        <div className="tai-row">
+          <Button
+            variant="primary"
+            onClick={() => {
+              commit(draft);
+            }}
+          >
+            Apply
           </Button>
-          <Button onClick={clear} disabled={disabled}>
-            Clear
+          <Button
+            onClick={() => {
+              setDraft(EMPTY_DRAFT);
+              commit(EMPTY_DRAFT);
+            }}
+          >
+            Clear filters
           </Button>
         </div>
       </div>
