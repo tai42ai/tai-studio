@@ -690,10 +690,8 @@ describe('component sheet contract', () => {
     });
 
     it('lets a semantic row ground survive the pointer', () => {
-      // `.tai-table > tbody > tr:hover` is (0,2,2) and `.tai-diff-added` is (0,1,0),
-      // so a hovered diff row lost its meaning to the accent tint. The exclusion
-      // list is reconciled against the sheet's own semantic row grounds, both
-      // directions, so a fourth one cannot be added to only one of them.
+      // The row hover outranks a diff row's own ground, so it excludes each by name:
+      // the list it excludes is the sheet's semantic row grounds, no more and no fewer.
       const semanticRows = bareClasses()
         .filter((className) => className.startsWith('.tai-diff-'))
         .filter((className) => declaredValues(className, 'background').length > 0)
