@@ -2,15 +2,14 @@
  * The filterable, paginated runs table over the runs index (`GET /api/runs`), newest
  * first. Its page is the caller's scope: the caller's own rows whole, every other row
  * it may read as its facts alone. A row that carries a trace drills into it via the
- * URL. Export CSV downloads the same filters' rows (`GET /api/runs/export`); a failed
- * export shows its error's text under the button until the filters change.
+ * URL. A failed re-read is said above the rows, which stay.
  */
 import {
-  Button,
   Card,
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   ScrollRegion,
   Skeleton,
   Table,
@@ -19,15 +18,14 @@ import {
   THead,
   TR,
   useAppNavigate,
-  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { FilterBar } from './FilterBar';
 import { mergeSearch, type ObservabilitySearch } from './filters';
 import { RUN_COLUMNS, RunRow } from './RunRow';
+import { RunsActs } from './RunsActs';
 import { RunsPagination } from './RunsPagination';
-import { useRunsExport } from './useRunsExport';
 import { type RunsListing, useRunsListing } from './useRunsListing';
 
 function LoadingRows(): ReactNode {
@@ -84,7 +82,7 @@ function LoadedRuns({
           <RunsPagination
             hasNextPage={query.hasNextPage}
             isFetchingNextPage={query.isFetchingNextPage}
-            isFetchNextPageError={query.isFetchNextPageError}
+            isFetchNextPageError={query.isFetchNextPageError && !query.isFetching}
             error={query.error}
             onFetchNext={() => void query.fetchNextPage()}
           />
@@ -107,7 +105,7 @@ function RunsResult({
   if (query.isPending) return <LoadingRows />;
   if (query.isLoadingError) {
     // Only the INITIAL-load failure (no pages retained) blanks the table; a failed
-    // re-read is the page's line and a failed Load-more RunsPagination's retry.
+    // re-read is the line above the rows and a failed Load-more RunsPagination's retry.
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   return <LoadedRuns runs={runs} search={search} onOpen={onOpen} />;
@@ -117,26 +115,29 @@ export function RunsTable({ search }: { readonly search: ObservabilitySearch }):
   const navigate = useAppNavigate();
   const runs = useRunsListing(search);
   const { query, filter } = runs;
-  const { failureText, exportCsv } = useRunsExport(filter);
-  useRegisterRefreshableRead(query);
+  // Until a read settles the query holds the error of the read before it, under the flag of
+  // the one running: a failure is said once no read runs, so it is never said as another's.
+  const refresh = {
+    isRefetchError: query.isRefetchError && !query.isFetching,
+    error: query.error,
+    refetch: query.refetch,
+  };
 
   const openTrace = (traceId: string): void => {
     navigate('observability', mergeSearch(search, { trace: traceId }));
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
+    <div className="tai-stack">
       <FilterBar search={search} />
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
-        <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
-          {query.isFetching ? 'Refreshing…' : 'Refresh'}
-        </Button>
-        <Button onClick={exportCsv}>Export CSV</Button>
-      </div>
-      {failureText !== null ? <ErrorState message={failureText} /> : null}
-
-      <RunsResult runs={runs} search={search} onOpen={openTrace} />
+      <RunsActs
+        filter={filter}
+        refreshing={query.isFetching}
+        onRefresh={() => void query.refetch()}
+      />
+      <FailedRefreshBoundary noun="runs" reads={[refresh]}>
+        <RunsResult runs={runs} search={search} onOpen={openTrace} />
+      </FailedRefreshBoundary>
     </div>
   );
 }

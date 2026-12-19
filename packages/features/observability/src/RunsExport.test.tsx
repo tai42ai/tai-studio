@@ -3,6 +3,7 @@
  * belongs to the filters it was made under.
  */
 import { ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,11 +18,20 @@ afterEach(() => {
 });
 
 describe('RunsExport', () => {
-  it('exports the runs as CSV with the same filters', async () => {
+  it.each([
+    ['CSV', 'csv'],
+    ['JSON', 'json'],
+  ] as const)('exports the runs as %s with the same filters', async (label, format) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T12:00:00.000Z') });
     const user = userEvent.setup();
     stubAnchorDownload();
-    const exportRuns = vi.fn().mockResolvedValue(new Blob(['csv']));
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    const exportRuns = vi.fn().mockResolvedValue(new Blob(['rows']));
     const client = runsClient({ listRuns: onePage([ownRun('r1', 't1')]), exportRuns });
     renderWithProviders(
       <ObservabilityPage
@@ -31,31 +41,117 @@ describe('RunsExport', () => {
     );
 
     await screen.findByTestId('run-row-r1');
-    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await user.click(screen.getByRole('button', { name: `Export ${label}` }));
 
     await waitFor(() => {
-      expect(exportRuns).toHaveBeenCalledWith({
-        from: '2026-01-01T00:00:00Z',
-        outcome: 'error',
-        format: 'csv',
-      });
+      expect(saved).toEqual([`runs.${format}`]);
+    });
+    expect(exportRuns).toHaveBeenCalledExactlyOnceWith({
+      from: '2026-01-01T00:00:00Z',
+      outcome: 'error',
+      format,
     });
   });
 
-  it("shows the server's 413 text where Export was pressed", async () => {
+  it.each([
+    ['Export CSV', 'Export JSON'],
+    ['Export JSON', 'Export CSV'],
+  ])(
+    'reads "Exporting…" on %s alone while it downloads, and keeps the focus',
+    async (pressed, other) => {
+      const user = userEvent.setup();
+      stubAnchorDownload();
+      const download = deferred<Blob>();
+      const exportRuns = vi.fn(() => download.promise);
+      const client = runsClient({ listRuns: onePage([ownRun('r1', 't1')]), exportRuns });
+      renderWithProviders(<ObservabilityPage search={{ tab: 'runs' }} />, { client });
+
+      await screen.findByTestId('run-row-r1');
+      screen.getByRole('button', { name: pressed }).focus();
+      await user.keyboard('{Enter}');
+
+      const busy = screen.getByRole('button', { name: 'Exporting…' });
+      expect(busy).toBeEnabled();
+      expect(busy).toHaveFocus();
+      expect(screen.queryByRole('button', { name: pressed })).toBeNull();
+      expect(screen.getByRole('button', { name: other })).toBeEnabled();
+      await user.keyboard('{Enter}');
+      expect(exportRuns).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        download.resolve(new Blob(['rows']));
+        await download.promise;
+      });
+      expect(await screen.findByRole('button', { name: pressed })).toHaveFocus();
+    },
+  );
+
+  it('says a download the browser refuses, and offers the export again', async () => {
     const user = userEvent.setup();
-    const text = 'the export exceeds TAI_RUNS_EXPORT_MAX_ROWS (10000); narrow the filters';
+    stubAnchorDownload();
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('no object URL');
+    });
     const client = runsClient({
       listRuns: onePage([ownRun('r1', 't1')]),
-      exportRuns: vi.fn().mockRejectedValue(new ApiError(text, 413)),
+      exportRuns: vi.fn().mockResolvedValue(new Blob(['rows'])),
+    });
+    renderWithProviders(<ObservabilityPage search={{ tab: 'runs' }} />, { client });
+
+    await screen.findByTestId('run-row-r1');
+    await user.click(screen.getByRole('button', { name: 'Export JSON' }));
+
+    expect(await screen.findByText('no object URL')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Export JSON' })).toBeEnabled();
+  });
+
+  it.each([
+    ['the 413', 413, 'the export exceeds TAI_RUNS_EXPORT_MAX_ROWS (10000); narrow the filters'],
+    ['another failure', 503, 'the runs index is away'],
+  ])(
+    "shows the server's text of %s once under the acts, both formats failing",
+    async (_, status, text) => {
+      const user = userEvent.setup();
+      const client = runsClient({
+        listRuns: onePage([ownRun('r1', 't1')]),
+        exportRuns: vi.fn().mockRejectedValue(new ApiError(text, status)),
+      });
+      renderWithProviders(<ObservabilityPage search={{ tab: 'runs' }} />, { client });
+
+      await screen.findByTestId('run-row-r1');
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+
+      const failure = await screen.findByText(text);
+      const follows = (first: Element, second: Element) =>
+        (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      expect(follows(screen.getByRole('button', { name: 'Export JSON' }), failure)).toBe(true);
+      expect(follows(failure, screen.getByTestId('run-row-r1'))).toBe(true);
+
+      await user.click(screen.getByRole('button', { name: 'Export JSON' }));
+      await waitFor(() => {
+        expect(client.exportRuns).toHaveBeenCalledTimes(2);
+      });
+      expect(await screen.findByRole('button', { name: 'Export JSON' })).toBeEnabled();
+      expect(screen.getAllByText(text)).toHaveLength(1);
+    },
+  );
+
+  it('shows the text of each format that failed', async () => {
+    const user = userEvent.setup();
+    const client = runsClient({
+      listRuns: onePage([ownRun('r1', 't1')]),
+      exportRuns: vi.fn(({ format }: { format: string }) =>
+        Promise.reject(new ApiError(`${format} is away`, 503)),
+      ),
     });
     renderWithProviders(<ObservabilityPage search={{ tab: 'runs' }} />, { client });
 
     await screen.findByTestId('run-row-r1');
     await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await user.click(screen.getByRole('button', { name: 'Export JSON' }));
 
-    expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.getByTestId('run-row-r1')).toBeInTheDocument();
+    expect(await screen.findByText('json is away')).toBeInTheDocument();
+    expect(screen.getByText('csv is away')).toBeInTheDocument();
   });
 
   it("drops a failed export's text when the filters it was made under change", async () => {
@@ -107,7 +203,7 @@ describe('RunsExport', () => {
     await chooseFilter(user, 'Outcome', 'Parked');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
     await screen.findByTestId('run-row-r1');
-    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await user.click(screen.getByRole('button', { name: 'Export JSON' }));
 
     await act(async () => {
       refusals[1]?.('refused under Parked');
