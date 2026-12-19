@@ -427,11 +427,14 @@ describe('the uploads', () => {
     expect(screen.getByText('a.md')).toBeInTheDocument();
   });
 
-  it('wake a sandbox that is down, as the state line says, and send no listing', async () => {
+  it.each([
+    ['asleep', 'Waking the sandbox for the upload…'],
+    ['none', 'Starting the sandbox for the upload…'],
+  ] as const)('bring up a sandbox that is down (%s) and send no listing', async (compute, line) => {
     api.putSessionFile.mockReturnValueOnce(new Promise(() => undefined));
-    await renderPanel({ compute: 'asleep' });
+    await renderPanel({ compute });
     await pick('Upload files…', ['c.md']);
-    expect(screen.getByText('Waking the sandbox for the upload…')).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
     expect(listed()).toEqual([]);
   });
 });

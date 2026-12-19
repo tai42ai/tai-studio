@@ -50,8 +50,13 @@ describe('the state line', () => {
     expect(lineOf({ state: 'closing' }, { pending: MOVE })).toBe('Closing…');
   });
 
-  it('says an upload wakes the sandbox only where one is down and the session is open', () => {
-    expect(lineOf({ state: 'idle', compute: 'none' }, { uploading: true })).toBe(WAKING);
+  it('says an upload brings the sandbox up only where one is down and the session is open', () => {
+    for (const state of ['idle', 'failed'] as const) {
+      expect(lineOf({ state, compute: 'asleep' }, { uploading: true })).toBe(WAKING);
+      expect(lineOf({ state, compute: 'none' }, { uploading: true })).toBe(
+        'Starting the sandbox for the upload…',
+      );
+    }
     expect(lineOf({ state: 'idle', compute: 'creating' }, { uploading: true })).toBe(
       'The sandbox is starting.',
     );

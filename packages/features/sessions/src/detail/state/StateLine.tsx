@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import type { Timeline } from '../fold';
 import { stateRow } from './state-table';
-import { CLOSING_TEXT } from './state-text';
+import { CLOSING_TEXT, uploadText } from './state-text';
 import type { PendingActs } from './use-pending-acts';
 
 export interface StateLineProps {
@@ -22,11 +22,9 @@ function lineText({ session, timeline, pending, uploading }: StateLineProps): st
   if (pending.rewind !== undefined) {
     return `Rewinding to before turn ${String(pending.rewind.turn)}…`;
   }
-  // While the session opens nothing sleeps: the upload waits for the open.
-  if (uploading && state !== 'opening' && (compute === 'asleep' || compute === 'none')) {
-    return 'Waking the sandbox for the upload…';
-  }
-  return stateRow(state).text(session, timeline);
+  // While the session opens no sandbox is down: the upload waits for the open.
+  const upload = uploading && state !== 'opening' ? uploadText(compute) : null;
+  return upload ?? stateRow(state).text(session, timeline);
 }
 
 /** Stands empty where there is nothing to say, so that the next words are announced. */

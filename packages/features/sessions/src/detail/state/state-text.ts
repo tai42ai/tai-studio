@@ -34,6 +34,19 @@ export function idleText(session: Session): string | null {
   }
 }
 
+/** What an upload does to a sandbox that is down; `null` where it is not. */
+export function uploadText(compute: schemas.SessionCompute): string | null {
+  switch (compute) {
+    case 'running':
+    case 'creating':
+      return null;
+    case 'asleep':
+      return 'Waking the sandbox for the upload…';
+    case 'none':
+      return 'Starting the sandbox for the upload…';
+  }
+}
+
 /** The record carries no failure text: the message is absent until the timeline holds it. */
 export function failedText(timeline: Timeline): string {
   const failure = newestFailure(timeline);

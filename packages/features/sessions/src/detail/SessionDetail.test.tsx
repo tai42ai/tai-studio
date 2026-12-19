@@ -336,15 +336,18 @@ describe('each state', () => {
     ).toBeVisible();
   });
 
-  it('says the sandbox wakes for an upload', async () => {
-    const { container, user } = await open({ session: { compute: 'asleep' } });
+  it.each([
+    ['asleep', 'Waking the sandbox for the upload…'],
+    ['none', 'Starting the sandbox for the upload…'],
+  ] as const)('says what an upload does to a sandbox that is down (%s)', async (compute, line) => {
+    const { container, user } = await open({ session: { compute } });
     const inputs = [...container.querySelectorAll<HTMLInputElement>('input[type="file"]')];
     const files = inputs.find((input) =>
       input.closest('.tai-card')?.textContent.includes('Workspace'),
     );
     await user.upload(region(files ?? null), new File(['a'], 'a.md'));
     await waitFor(() => {
-      expect(stateLine(container)).toBe('Waking the sandbox for the upload…');
+      expect(stateLine(container)).toBe(line);
     });
   });
 });
