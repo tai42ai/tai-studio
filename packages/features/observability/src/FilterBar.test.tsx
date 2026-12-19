@@ -45,6 +45,24 @@ describe('FilterBar — the filters and the URL', () => {
     });
   });
 
+  it.each([
+    ['Principal', 'principal'],
+    ['Session', 'session'],
+  ] as const)('applies the filters on Enter in %s', async (label, field) => {
+    const user = userEvent.setup();
+    const { navigate } = renderWithProviders(
+      <FilterBar search={{ tab: 'runs', outcome: 'error' }} />,
+      { client: runsClient({}) },
+    );
+
+    await user.type(screen.getByRole('textbox', { name: label }), 'abc-1{Enter}');
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('observability', {
+      tab: 'runs',
+      outcome: 'error',
+      [field]: 'abc-1',
+    });
+  });
+
   it('writes the chosen preset to the URL on Apply, "Any preset" first in the list', async () => {
     const user = userEvent.setup();
     const { navigate } = renderWithProviders(<FilterBar search={{ tab: 'runs' }} />, {

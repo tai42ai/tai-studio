@@ -1,9 +1,10 @@
 /**
  * The runs filter bar: the time-range picker, which writes the URL at once, then the
- * index's filters, which Apply writes and Clear filters drops. The draft is re-seeded from
- * the URL filter set DURING RENDER (React's adjust-state-on-prop-change pattern) rather
- * than by remounting on a `key`, and no control is disabled while the runs are read, so
- * the focused control keeps the keyboard focus the instant Apply commits (WCAG 2.4.3).
+ * index's filters, which Apply, or Enter in a text field, writes and Clear filters drops.
+ * The draft is re-seeded from the URL filter set DURING RENDER (React's
+ * adjust-state-on-prop-change pattern) rather than by remounting on a `key`, and no
+ * control is disabled while the runs are read, so the focused control keeps the keyboard
+ * focus the instant Apply commits (WCAG 2.4.3).
  */
 import {
   Button,
@@ -61,70 +62,74 @@ export function FilterBar({ search }: { readonly search: ObservabilitySearch }):
             navigate('observability', mergeSearch(search, rangeToPatch(value)));
           }}
         />
-        <div
-          className="tai-row"
-          role="group"
-          aria-label="Filter runs"
-          style={{ alignItems: 'flex-end' }}
+        <form
+          className="tai-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            commit(draft);
+          }}
         >
-          <Field
-            label="Principal"
-            description="Matches your own rows. Another person's rows are listed as facts only and never by principal."
-            style={{ flex: '2 1 18rem' }}
+          <div
+            className="tai-row"
+            role="group"
+            aria-label="Filter runs"
+            style={{ alignItems: 'flex-end' }}
           >
-            <TextInput
-              value={draft.principal}
-              placeholder="Principal id"
-              style={MONO}
-              onChange={(event) => {
-                edit({ principal: event.target.value });
+            <Field
+              label="Principal"
+              description="Matches your own rows. Another person's rows are listed as facts only and never by principal."
+              style={{ flex: '2 1 18rem' }}
+            >
+              <TextInput
+                value={draft.principal}
+                placeholder="Principal id"
+                style={MONO}
+                onChange={(event) => {
+                  edit({ principal: event.target.value });
+                }}
+              />
+            </Field>
+            <PresetFilterField
+              value={draft.preset}
+              onValueChange={(preset) => {
+                edit({ preset });
               }}
             />
-          </Field>
-          <PresetFilterField
-            value={draft.preset}
-            onValueChange={(preset) => {
-              edit({ preset });
-            }}
-          />
-          <Field label="Session" style={FIELD}>
-            <TextInput
-              value={draft.session}
-              placeholder="Session id"
-              style={MONO}
-              onChange={(event) => {
-                edit({ session: event.target.value });
+            <Field label="Session" style={FIELD}>
+              <TextInput
+                value={draft.session}
+                placeholder="Session id"
+                style={MONO}
+                onChange={(event) => {
+                  edit({ session: event.target.value });
+                }}
+              />
+            </Field>
+            <Field label="Outcome" style={FIELD}>
+              <Select
+                options={OUTCOME_OPTIONS}
+                value={draft.outcome}
+                onValueChange={(outcome) => {
+                  edit({ outcome });
+                }}
+              />
+            </Field>
+          </div>
+          <div className="tai-row">
+            <Button type="submit" variant="primary">
+              Apply
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setDraft(EMPTY_DRAFT);
+                commit(EMPTY_DRAFT);
               }}
-            />
-          </Field>
-          <Field label="Outcome" style={FIELD}>
-            <Select
-              options={OUTCOME_OPTIONS}
-              value={draft.outcome}
-              onValueChange={(outcome) => {
-                edit({ outcome });
-              }}
-            />
-          </Field>
-        </div>
-        <div className="tai-row">
-          <Button
-            variant="primary"
-            onClick={() => {
-              commit(draft);
-            }}
-          >
-            Apply
-          </Button>
-          <Button
-            onClick={() => {
-              setDraft(EMPTY_DRAFT);
-              commit(EMPTY_DRAFT);
-            }}
-          >
-            Clear filters
-          </Button>
-        </div>
+            >
+              Clear filters
+            </Button>
+          </div>
+        </form>
       </div>
     </Card>
   );
