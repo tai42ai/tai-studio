@@ -180,6 +180,32 @@ describe('install and connect', () => {
     expect(startConnect).toHaveBeenCalledWith({ connector_id: 'acme_mail', fields: { key: 'k' } });
   });
 
+  it('whose reload fell short keeps its report through the steps after the install, until it is left', async () => {
+    const receipt = installReceipt();
+    const reload = {
+      ...receipt.reload,
+      awaiting_respawn: [{ name: 'serve-a', keys: ['TAI_KEY'] }],
+    };
+    renderInstallScene({
+      installMarketplacePlugin: vi.fn().mockResolvedValue({ ...receipt, reload }),
+    });
+    const dialog = await installMail();
+    expect(within(dialog).getAllByText('serve-a')).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    expect(await within(dialog).findByLabelText('Key *')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('serve-a')).toHaveLength(1);
+    await cancelDialog(dialog);
+    expect(screen.queryByText('serve-a')).not.toBeInTheDocument();
+  });
+
+  it('whose reload settled reports nothing after the install', async () => {
+    renderInstallScene({});
+    const dialog = await installMail();
+    expect(within(dialog).queryByText(/only this worker reloaded/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('reconnects the private record the caller kept from before the uninstall, then shares it', async () => {
     const kept = connection({
       connection_id: 'mail-old',

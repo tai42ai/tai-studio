@@ -7,15 +7,22 @@
  * server sees two acts, the install and the connect (or reconnect), then the share act
  * where "Everyone" was chosen, owed across a redirected sign-in; for a `one` connector
  * that share replaces the shared connection the deployment holds, so where the screen
- * lists one the "Everyone" choice carries the share confirmation's line. The Connect step
- * speaks in the connector's words, so the agent kinds are read again once the installed
- * connector is listed.
+ * lists one the "Everyone" choice carries the share confirmation's line. The report of an
+ * install whose reload did not reach every worker stands over the steps after it. The
+ * Connect step speaks in the connector's words, so the agent kinds are read again once the
+ * installed connector is listed.
  */
-import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
+import type {
+  ConnectionView,
+  ConnectorView,
+  MarketplaceInstallResult,
+  MarketplaceSearchRow,
+} from '@tai42/api-client';
 import {
   agentKindsKey,
   Button,
   Dialog,
+  FleetOutcomeReport,
   RadioGroup,
   readAgain,
   Stepper,
@@ -33,6 +40,7 @@ import type { ConnectionWords } from './connection-words';
 import { type PendingAct, useFinishFlow } from './finish-flow';
 import { InstallStep } from './install-step';
 import type { OAuthNotice } from './oauth';
+import { reloadOutcome, unsettledReload } from './reload-outcome';
 import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
 import type { ConnectionActFailure } from './use-connection-acts';
@@ -40,6 +48,8 @@ import type { ConnectionActFailure } from './use-connection-acts';
 export const WHO_LABEL = 'Who uses it';
 export const ONLY_ME = 'Only me';
 export const EVERYONE = 'Everyone in this deployment (shared fallback)';
+
+type Reload = MarketplaceInstallResult['reload'];
 
 type Who = 'me' | 'everyone';
 
@@ -189,8 +199,11 @@ export function InstallAndConnectDialog({
 }): ReactNode {
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>({ kind: 'install' });
+  // The install's reload where it leaves something to say.
+  const [short, setShort] = useState<Reload | null>(null);
   const onReady = useCallback(
-    (connector: ConnectorView) => {
+    (connector: ConnectorView, reload: Reload) => {
+      setShort(unsettledReload(reload));
       void readAgain(queryClient, agentKindsKey);
       setStep({ kind: 'who', connector });
     },
@@ -248,6 +261,13 @@ export function InstallAndConnectDialog({
       }}
     >
       <Stepper steps={stepperSteps(step.kind)} aria-label="Install and connect steps" />
+      {short !== null ? (
+        <FleetOutcomeReport
+          summary={reloadOutcome(short).summary}
+          recycle={short.recycle}
+          scope="install"
+        />
+      ) : null}
       {body}
     </Dialog>
   );

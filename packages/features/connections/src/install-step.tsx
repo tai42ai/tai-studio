@@ -33,8 +33,8 @@ export function InstallStep({
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
-  /** The installed listing's connector, once this Studio lists it. */
-  readonly onReady: (connector: ConnectorView) => void;
+  /** The installed listing's connector, once this Studio lists it, and the reload its install ran. */
+  readonly onReady: (connector: ConnectorView, reload: MarketplaceInstallResult['reload']) => void;
   /** The install's refusal, whatever became of this step; the step shows it itself while mounted. */
   readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
@@ -91,7 +91,9 @@ export function InstallStep({
           name={name}
           connectorId={connectorId}
           converged={converged}
-          onReady={onReady}
+          onReady={(connector) => {
+            onReady(connector, reload);
+          }}
           onClose={onClose}
         />
       )}

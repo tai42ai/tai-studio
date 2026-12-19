@@ -170,33 +170,38 @@ describe("Install and connect on its connector's connect page", () => {
     ask_closed: null,
   };
 
-  async function install(search: { connect: string; ask?: string }) {
+  async function install(search: { connect: string; ask?: string }, reload?: typeof short) {
     const startConnect = vi.fn().mockResolvedValue(made);
     const shareConnection = vi
       .fn()
       .mockResolvedValue({ name: 'mail-1', shared_with: '*', visibility: 'shared' });
-    const page = await pageBeforeInstall(mail, search, {
-      startConnect,
-      shareConnection,
-      searchMarketplace: vi.fn().mockResolvedValue(searchPage([listing()])),
-      getMarketplacePlugin: vi
-        .fn()
-        .mockResolvedValue(
-          listingDetail([{ kind: 'mcp-server', name: 'acme_mail', connector: 'acme_mail' }]),
-        ),
-      previewMarketplaceInstall: vi.fn().mockResolvedValue({
-        ref: 'acme/mail',
-        version: '1.0.0',
-        items: [],
-        collisions: [],
-        public_routes: [],
-        new_public_routes: [],
-        requires_public_acceptance: false,
-        required_env: [],
-        missing_env: [],
-        delivery: 'package',
-      }),
-    });
+    const page = await pageBeforeInstall(
+      mail,
+      search,
+      {
+        startConnect,
+        shareConnection,
+        searchMarketplace: vi.fn().mockResolvedValue(searchPage([listing()])),
+        getMarketplacePlugin: vi
+          .fn()
+          .mockResolvedValue(
+            listingDetail([{ kind: 'mcp-server', name: 'acme_mail', connector: 'acme_mail' }]),
+          ),
+        previewMarketplaceInstall: vi.fn().mockResolvedValue({
+          ref: 'acme/mail',
+          version: '1.0.0',
+          items: [],
+          collisions: [],
+          public_routes: [],
+          new_public_routes: [],
+          requires_public_acceptance: false,
+          required_env: [],
+          missing_env: [],
+          delivery: 'package',
+        }),
+      },
+      reload,
+    );
     fireEvent.click(await screen.findByRole('button', { name: INSTALL }));
     fireEvent.click(await theDialog().findByRole('button', { name: /^Install/ }));
     await screen.findByRole('radiogroup', { name: WHO_LABEL });
@@ -228,6 +233,12 @@ describe("Install and connect on its connector's connect page", () => {
     await readsDelivered();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(search()).toEqual({});
+  });
+
+  it('whose reload fell short still reports it once the connector is listed', async () => {
+    await install({ connect: 'acme_mail' }, short);
+    expect(openTitles()).toEqual([INSTALL]);
+    expect(theDialog().getByText('serve-a')).toBeInTheDocument();
   });
 
   it('gives way to the page after its Cancel', async () => {
