@@ -18175,6 +18175,7 @@ const scheduleRecord: z.ZodObject<{
 
 declare namespace schemas {
     export {
+        AgentVisibility,
         agentKindList,
         agentList,
         toolRunList,
@@ -18182,7 +18183,6 @@ declare namespace schemas {
         toolRunSubmitResult,
         jsonSchema,
         jsonValue,
-        AgentVisibility,
         tokensPayload,
         TokensPayload,
         createdApiKey,

@@ -45,6 +45,9 @@ export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
 /** A network tier a template may ask for. */
 export type AgentNetworkTier = NonNullable<AgentTemplate['network']>;
 
+/** Who reads a template: its owner alone, or whom it is shared with too. */
+export type AgentVisibility = AgentSummary['visibility'];
+
 /**
  * One stored folder as a body names it in `skills` or `kind_folders`: the name it is written
  * under and either the folder of stored files it takes (`source`) or, for a skill, the
