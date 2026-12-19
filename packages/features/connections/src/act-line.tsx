@@ -24,9 +24,10 @@ import type { ServerAct, ServerActFailure, ServerChange } from './use-server-act
  * that ended without a connection, its `notice` saying how; `consent-required` a sub-services
  * change that needs the vendor's consent and got no sign-in link; `write-failed` an act the
  * server refused, `error` its rejected value and `about` the act and its subject; `server-act`
- * an act on a server that was refused or whose reload did not reach every worker. A line in a
- * connector's words holds what they are found by, not the words: the reads that decide them may
- * land after it.
+ * an act on a server that was refused or whose reload did not reach every worker. `connected`
+ * and `consent-required` hold what their connector's words are found by, not the words: the
+ * reads that decide them may land after the line. Every other line holds its text, or what it
+ * is made of, as it was when it landed.
  */
 export type ActLine =
   | {
