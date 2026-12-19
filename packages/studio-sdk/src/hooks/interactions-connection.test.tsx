@@ -1,6 +1,7 @@
 import type { ApiClient, ParsedInteractionEvent } from '@tai42/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { deadCredential } from './test-dead-credential';
 import {
   add,
   answered,
@@ -296,9 +297,7 @@ describe('interactions-connection — resync and connection state', () => {
   });
 
   it('shows the error of a 401, and is not disabled', async () => {
-    const unauthorized = Object.assign(new Error('unauthorized'), {
-      name: 'ApiUnauthorizedError',
-    });
+    const unauthorized = deadCredential();
     const stream =
       vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockRejectedValue(unauthorized);

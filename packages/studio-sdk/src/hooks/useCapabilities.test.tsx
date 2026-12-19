@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { deadCredential } from './test-dead-credential';
 import { ApiProvider } from './useApi';
 import { AuthProvider, useAuth } from './useAuth';
 import {
@@ -406,12 +407,10 @@ describe('CapabilityProvider', () => {
     act(() => {
       result.current.auth.login('k', false);
     });
-    // The SDK stays api-client-leaf: it recognizes a 401 by `error.name` (the same
-    // check `useSse` uses), never an `instanceof` of the api-client class. Mirror
-    // that here rather than importing the error type at runtime.
-    const unauthorized = Object.assign(new Error('unauthorized'), {
-      name: 'ApiUnauthorizedError',
-    });
+    // The SDK stays api-client-leaf: `isUnauthorizedError` recognizes a 401 by
+    // `error.name`, never an `instanceof` of the api-client class, so this rejects with
+    // an error of that name rather than importing the error type at runtime.
+    const unauthorized = deadCredential();
     await act(async () => {
       d.reject(unauthorized);
     });
