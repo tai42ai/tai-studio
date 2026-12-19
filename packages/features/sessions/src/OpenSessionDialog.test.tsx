@@ -333,6 +333,31 @@ describe('a failed re-read', () => {
   );
 });
 
+describe('a choice gone back to', () => {
+  it('keeps the value its version was read with where the re-read fails', async () => {
+    const { user } = await openedOnWriter();
+    await choose(user, 'Version', 'v2 (stable, reviewed)');
+    await waitFor(() => {
+      expect(keepRunning()).toBeChecked();
+    });
+    api.getAgentVersion.mockRejectedValueOnce(new ApiError('away for now', 503));
+    await choose(user, 'Version', 'v3 (active)');
+    expect(await screen.findByText('Could not refresh agents: away for now')).toBeVisible();
+    expect(keepRunning()).toBeEnabled();
+    expect(keepRunning()).not.toBeChecked();
+  });
+
+  it('keeps the versions its agent was read with where the re-read fails', async () => {
+    const { user } = await openedOnWriter();
+    await choose(user, 'Agent', 'reader');
+    await settleReads();
+    api.listAgentVersions.mockRejectedValueOnce(new ApiError('away for now', 503));
+    await choose(user, 'Agent', 'writer');
+    expect(await screen.findByText('Could not refresh agents: away for now')).toBeVisible();
+    expect(await versionControl()).toHaveTextContent('v3 (active)');
+  });
+});
+
 describe('the open', () => {
   it('leaves the address without `open`, then moves to the session', async () => {
     const { user, navigate, onClose, onFailed } = renderDialog({ open: 'writer', state: 'idle' });

@@ -1,7 +1,7 @@
 /**
  * A read a form opens on. The form waits for the copy its own opening brings: one an earlier
  * screen left in the cache is not shown as current. Once that copy has landed it stays through
- * every later read, landed or failed.
+ * every later read, landed or failed, also where the form asks for another and comes back to it.
  */
 import { errorMessage, type RefreshableRead } from '@tai42/studio-sdk';
 import { hashKey, type QueryFunctionContext, useQuery } from '@tanstack/react-query';
@@ -21,11 +21,11 @@ export type OpeningRead<T> =
 export function useOpeningRead<T>(options: OpeningReadOptions<T>): OpeningRead<T> {
   const read = useQuery(options);
   const key = hashKey(options.queryKey);
-  const [landedKey, setLandedKey] = useState<string | null>(null);
+  const [landed, setLanded] = useState<ReadonlySet<string>>(new Set());
   const landsNow = read.isSuccess && read.isFetchedAfterMount;
-  if (landsNow && landedKey !== key) setLandedKey(key);
+  if (landsNow && !landed.has(key)) setLanded(new Set([...landed, key]));
 
-  if (read.data !== undefined && (landsNow || landedKey === key)) {
+  if (read.data !== undefined && (landsNow || landed.has(key))) {
     return { status: 'landed', data: read.data, read };
   }
   if (read.isError && !read.isFetching) {
