@@ -4,7 +4,8 @@
  */
 import { ApiError, type schemas, type WorkspaceEntry } from '@tai42/api-client';
 import { FailedRefreshBoundary, formatTimestamp } from '@tai42/studio-sdk';
-import { settleReads } from '@tai42/test-support';
+import { refocusWindow, settleReads } from '@tai42/test-support';
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -97,6 +98,11 @@ async function renderPanel(record: Fields = {}) {
   return {
     ...view,
     user: userEvent.setup(),
+    remount: async () => {
+      view.rerender(<p>Elsewhere</p>);
+      view.rerender(<Host />);
+      await settleReads();
+    },
     become: async (next: Fields) => {
       act(() => {
         become(next);
@@ -270,6 +276,60 @@ describe('a workspace whose sandbox is down', () => {
     expect(screen.getByText('The sandbox is starting…')).toBeInTheDocument();
     await become({});
     expect(screen.getByText('a.md')).toBeInTheDocument();
+    expect(listed()).toEqual(['', '']);
+  });
+});
+
+describe('an asked listing of a sandbox that is down', () => {
+  const refused = () =>
+    api.listSessionDir.mockRejectedValue(
+      new ApiError('session ses-1 failed to wake: no host', 409),
+    );
+
+  it.each([
+    ['refused', refused, 'session ses-1 failed to wake: no host'],
+    ['answered', () => undefined, 'a.md'],
+  ])('is read once where it was %s: no focus or reconnect asks again', async (_, how, shown) => {
+    how();
+    const { user } = await renderPanel({ compute: 'asleep' });
+    await user.click(button('List files'));
+    expect(await screen.findByText(shown)).toBeInTheDocument();
+    refocusWindow();
+    await settleReads();
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await settleReads();
+    expect(listed()).toEqual(['']);
+    expect(screen.getByText(shown)).toBeInTheDocument();
+  });
+
+  it('waits for the person again after a remount', async () => {
+    refused();
+    const { user, remount } = await renderPanel({ compute: 'asleep' });
+    await user.click(button('List files'));
+    await screen.findByRole('alert');
+    await remount();
+    expect(screen.getByText(ASLEEP_LINE)).toBeInTheDocument();
+    expect(listed()).toEqual(['']);
+  });
+
+  it('is asked again by "Retry"', async () => {
+    api.listSessionDir.mockRejectedValueOnce(new ApiError('no host', 409));
+    const { user } = await renderPanel({ compute: 'asleep' });
+    await user.click(button('List files'));
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('a.md')).toBeInTheDocument();
+    expect(listed()).toEqual(['', '']);
+  });
+
+  it('is read again by the focus once the sandbox is up', async () => {
+    const { user, become } = await renderPanel({ compute: 'asleep' });
+    await user.click(button('List files'));
+    await become({});
+    refocusWindow();
+    await settleReads();
     expect(listed()).toEqual(['', '']);
   });
 });

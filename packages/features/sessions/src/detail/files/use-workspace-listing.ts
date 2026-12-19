@@ -1,6 +1,6 @@
 /**
- * The listing of the open directory. A listing wakes a sandbox that is down, so there it is read
- * only once the person asks; it is read by itself while the sandbox is up.
+ * The listing of the open directory. A listing wakes a sandbox that is down, so there each is read
+ * once, as the person asks; it is read by itself only while the sandbox is up.
  */
 import type { WorkspaceEntry, WorkspaceListing } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
@@ -55,11 +55,15 @@ export function useWorkspaceListing(
   // How the sandbox was down when the person asked; `null` while no ask stands.
   const [askedFrom, setAskedFrom] = useState<DownBody | null>(null);
   const asked = askedFrom !== null;
-  const reading = body === 'listing' || (asked && body !== 'opening' && body !== 'removed');
+  const up = body === 'listing';
+  const reading = up || (asked && body !== 'opening' && body !== 'removed');
   const read = useQuery({
     queryKey: [...workspaceFilesKey(sessionId), path],
     queryFn: ({ signal }) => api.listSessionDir(sessionId, path, signal),
     enabled: reading,
+    // A read that follows no press would wake the sandbox again.
+    refetchOnWindowFocus: up,
+    refetchOnReconnect: up,
   });
 
   // The ask ends once it is answered and the record says the sandbox is up; a refusal it met
