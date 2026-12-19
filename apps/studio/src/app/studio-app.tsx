@@ -107,16 +107,16 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
                     caller's projection to the shell. It runs a plain fetch state
                     machine, so the query-cache wipe on auth flips never drops it. */}
                 {/* SystemKindsProvider reads the DB-backed feature states (`GET
-                      /api/system/kinds`) proactively, so a write affordance for an
-                      OFF feature hides before the user acts. Like CapabilityProvider
-                      it runs a plain fetch state machine that the query-cache wipe on
-                      auth flips never drops, and it fails open (not-off) rather than
-                      blocking the shell. */}
+                    /api/system/kinds`) proactively, so a write affordance for an
+                    OFF feature hides before the user acts. Like CapabilityProvider
+                    it runs a plain fetch state machine that the query-cache wipe on
+                    auth flips never drops, and it fails open (not-off) rather than
+                    blocking the shell. */}
                 {/* ToolDisplayNamesProvider reads the tool-meta overlay (`GET
-                      /api/tool-meta`) once per auth flip, so every tool picker labels
-                      raw names with their human display names from one shared read. It
-                      too runs a plain fetch state machine and fails open (empty map ⇒
-                      bare raw names) rather than blocking the shell. */}
+                    /api/tool-meta`) once per auth flip, so every tool picker labels
+                    raw names with their human display names from one shared read. It
+                    too runs a plain fetch state machine and fails open (empty map ⇒
+                    bare raw names) rather than blocking the shell. */}
                 <CapabilityProvider>
                   <SystemKindsProvider>
                     <ToolDisplayNamesProvider>
