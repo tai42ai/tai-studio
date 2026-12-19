@@ -7,7 +7,8 @@
  * payloads, jump-to-error / jump-to-slowest, and the export / resolved-export
  * downloads.
  */
-import { ApiError, type RunSpan, type RunTrace } from '@tai42/api-client';
+import { ApiError, ApiUnauthorizedError, type RunSpan, type RunTrace } from '@tai42/api-client';
+import { UnauthorizedProvider } from '@tai42/studio-sdk';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -463,6 +464,29 @@ describe('TraceView', () => {
       expect(exportTrace).toHaveBeenCalledWith('t1', { resolve: true });
     });
   });
+
+  it.each(['Export trace', 'Download resolved'])(
+    "ends the sign-in on a 401 of '%s', and says it",
+    async (name) => {
+      const user = userEvent.setup();
+      const onUnauthorized = vi.fn();
+      const client: StubApiClient = {
+        getRunTrace: vi.fn().mockResolvedValue(traceFixture()),
+        exportTrace: vi.fn().mockRejectedValue(new ApiUnauthorizedError()),
+      };
+      renderWithProviders(
+        <UnauthorizedProvider value={onUnauthorized}>
+          <TraceView traceId="t1" onBack={vi.fn()} />
+        </UnauthorizedProvider>,
+        { client },
+      );
+
+      await user.click(await screen.findByRole('button', { name }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('unauthorized');
+      expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('surfaces an export failure loudly and re-enables the button', async () => {
     const user = userEvent.setup();

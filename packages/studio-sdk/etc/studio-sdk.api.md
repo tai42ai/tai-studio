@@ -3426,6 +3426,9 @@ export interface RouteSearchByToken {
 export type RouteToken = keyof RouteSearchByToken;
 
 // @public
+export type RouteUnauthorized = <T>(call: () => Promise<T>) => Promise<T>;
+
+// @public
 export function rowActs(row: TeamThing, ownedByCaller: boolean): readonly TeamThingAct[];
 
 // @public
@@ -5129,6 +5132,9 @@ export function useReportToolMetaRefusal(): (error: unknown) => void;
 
 // @public
 export function useResolvePath(): NavigationContextValue['resolvePath'];
+
+// @public
+export function useRouteUnauthorized(): RouteUnauthorized;
 
 // @public
 export function useSearchCommit<T extends RouteToken>(input: SearchCommitParams<T>): void;

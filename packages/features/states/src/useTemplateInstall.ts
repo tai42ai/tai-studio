@@ -4,7 +4,7 @@
  * `replaceTemplate` retries with replace=true and the jq choice the confirm made.
  * `onInstalled` runs after every install that lands.
  */
-import { useApi } from '@tai42/studio-sdk';
+import { useApi, useRouteUnauthorized } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -31,6 +31,7 @@ export function useTemplateInstall({
   onInstalled: () => Promise<unknown>;
 }): TemplateInstall {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const [pendingReplace, setPendingReplace] = useState<PendingTemplateReplace | null>(null);
 
   const uploadMutation = useMutation({
@@ -42,7 +43,7 @@ export function useTemplateInstall({
       name: string;
       upload: StateTemplateUpload;
       replace: boolean;
-    }) => uploadStateTemplate(api, name, upload, replace),
+    }) => uploadStateTemplate(api, routeUnauthorized, name, upload, replace),
   });
 
   const installTemplate = async (name: string, selection: UploadSelection): Promise<void> => {

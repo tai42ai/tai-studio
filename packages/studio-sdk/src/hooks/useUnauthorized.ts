@@ -21,20 +21,20 @@ export function useOnUnauthorized(): () => void {
   return useContext(UnauthorizedContext);
 }
 
-/** Run one write and settle as it does, its 401 also handed to the app's handler. */
-export type RouteUnauthorized = <T>(write: () => Promise<T>) => Promise<T>;
+/** Run one client call and settle as it does, its 401 also handed to the app's handler. */
+export type RouteUnauthorized = <T>(call: () => Promise<T>) => Promise<T>;
 
 /**
- * The runner of a write made outside TanStack Query: a 401 ends the sign-in through the
- * app's handler, as the shell's mutation cache does for every mutation. The caller still gets
+ * The runner of a client call made outside TanStack Query: a 401 ends the sign-in through the
+ * app's handler, as the shell's query and mutation caches do for theirs. The caller still gets
  * the rejection; a raise of the handler surfaces by itself, as an unhandled rejection.
  */
 export function useRouteUnauthorized(): RouteUnauthorized {
   const onUnauthorized = useOnUnauthorized();
   return useCallback(
-    async <T>(write: () => Promise<T>): Promise<T> => {
+    async <T>(call: () => Promise<T>): Promise<T> => {
       try {
-        return await write();
+        return await call();
       } catch (error: unknown) {
         if (isUnauthorizedError(error)) void Promise.resolve().then(onUnauthorized);
         throw error;

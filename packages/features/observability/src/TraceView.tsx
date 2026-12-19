@@ -29,6 +29,7 @@ import {
   Skeleton,
   useApi,
   useRegisterRefreshableRead,
+  useRouteUnauthorized,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
@@ -110,6 +111,7 @@ function Loaded({
   readonly traceId: string;
 }): ReactNode {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const [exporting, setExporting] = useState<'recorded' | 'resolved' | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   // DEBUG spans (e.g. no-op fan-in stand-downs) are hidden by default so they do
@@ -139,7 +141,9 @@ function Loaded({
   const onExport = (resolve: boolean): void => {
     setExporting(resolve ? 'resolved' : 'recorded');
     setExportError(null);
-    (resolve ? api.exportTrace(traceId, { resolve: true }) : api.exportTrace(traceId))
+    routeUnauthorized(() =>
+      resolve ? api.exportTrace(traceId, { resolve: true }) : api.exportTrace(traceId),
+    )
       .then((blob) => {
         downloadBlob(blob, resolve ? `trace-${traceId}-resolved.json` : `trace-${traceId}.json`);
       })

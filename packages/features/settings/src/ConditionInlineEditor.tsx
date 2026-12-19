@@ -14,6 +14,7 @@ import {
   Spinner,
   Textarea,
   useApi,
+  useRouteUnauthorized,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import {
@@ -108,6 +109,7 @@ export function ConditionInlineEditor({
   readonly onTestFailedChange: (failed: boolean) => void;
 }): ReactNode {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const [sampleContext, setSampleContext] = useState(SAMPLE_CONTEXT_SKELETON);
   const [sampleError, setSampleError] = useState<string | null>(null);
   // The known-broken condition message from the last Test (a 400 the guard threw);
@@ -157,7 +159,10 @@ export function ConditionInlineEditor({
     validate.mutate({ content, sample });
   };
 
-  const conditionServerValidate = useMemo(() => makeConditionServerValidate(api), [api]);
+  const conditionServerValidate = useMemo(
+    () => makeConditionServerValidate(api, routeUnauthorized),
+    [api, routeUnauthorized],
+  );
   const provideSampleInput = useCallback(() => liveSampleInput(sampleContext), [sampleContext]);
 
   useEffect(() => {

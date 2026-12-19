@@ -20,7 +20,7 @@
  * count. Mounted whenever the reader may delete on this route; it renders nothing
  * until there is a selection to act on or a result to report.
  */
-import { isCloseRefusal } from '@tai42/api-client';
+import { ApiUnauthorizedError, isCloseRefusal } from '@tai42/api-client';
 import {
   Button,
   ConfirmDialog,
@@ -28,6 +28,7 @@ import {
   useApi,
   useLandedOn,
   useOpenDialog,
+  useRouteUnauthorized,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -238,6 +239,7 @@ export function BulkThreadReset({
   readonly ends: BulkResetEnds;
 }): ReactNode {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
 
   const [confirming, setConfirming] = useState(false);
   const [running, setRunning] = useState(false);
@@ -257,10 +259,12 @@ export function BulkThreadReset({
       const failed: ResetFailure[] = [];
       for (const threadId of ids) {
         try {
-          await api.deleteConversationThread(route, threadId);
+          await routeUnauthorized(() => api.deleteConversationThread(route, threadId));
           succeeded.push(threadId);
         } catch (error) {
           failed.push({ threadId, error });
+          // Every further call would meet the same dead credential.
+          if (error instanceof ApiUnauthorizedError) break;
         }
       }
       setRunning(false);
@@ -280,7 +284,7 @@ export function BulkThreadReset({
     void (async () => {
       setRunning(true);
       try {
-        await api.deleteConversationThread(route, threadId);
+        await routeUnauthorized(() => api.deleteConversationThread(route, threadId));
         recovered(threadId);
       } catch (error) {
         ends.failedAgain(route, threadId, 'reset', error);

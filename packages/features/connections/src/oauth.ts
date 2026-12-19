@@ -19,7 +19,12 @@
  * starter's `onSuccess` or `onFailure` either way.
  */
 import type { ApiClient } from '@tai42/api-client';
-import { isSafeHttpUrl, useApi } from '@tai42/studio-sdk';
+import {
+  isSafeHttpUrl,
+  type RouteUnauthorized,
+  useApi,
+  useRouteUnauthorized,
+} from '@tai42/studio-sdk';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -108,6 +113,7 @@ let liveFlow: { readonly abandon: () => void } | null = null;
  */
 function completeCallback(
   api: ApiClient,
+  routeUnauthorized: RouteUnauthorized,
   queryClient: QueryClient,
   onSuccess: (answer: FlowAnswer) => void,
   { code, state, error, iss }: OAuthCallbackMessage,
@@ -119,8 +125,9 @@ function completeCallback(
       message: 'OAuth callback was missing its state token.',
     });
   }
-  return api
-    .completeOAuth(state, code ?? '', error ?? undefined, iss ?? undefined)
+  return routeUnauthorized(() =>
+    api.completeOAuth(state, code ?? '', error ?? undefined, iss ?? undefined),
+  )
     .then((result) => applyCompletion(result, queryClient, onSuccess))
     .catch(completionFailure);
 }
@@ -174,6 +181,7 @@ function runPopupFlow(
 export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResult {
   const { onSuccess, onFailure, settled = null } = options;
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const queryClient = useQueryClient();
 
   const [notice, setNotice] = useState<OAuthNotice | null>(settled);
@@ -227,7 +235,7 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
       setPending(true);
       runPopupFlow(
         popup,
-        (message) => completeCallback(api, queryClient, onSuccess, message),
+        (message) => completeCallback(api, routeUnauthorized, queryClient, onSuccess, message),
         (outcome) => {
           setPending(false);
           if (outcome === null) setNotice(null);
@@ -235,7 +243,7 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
         },
       );
     },
-    [api, queryClient, onSuccess, onFailure],
+    [api, routeUnauthorized, queryClient, onSuccess, onFailure],
   );
 
   const clearNotice = useCallback(() => {
@@ -306,6 +314,7 @@ export function useOAuthRedirectResume(
 ): UseOAuthRedirectResumeResult {
   const { onSuccess, onFailure } = options;
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const queryClient = useQueryClient();
 
   // Captured once on first render: a later router-driven URL normalisation must not
@@ -349,13 +358,10 @@ export function useOAuthRedirectResume(
       return;
     }
 
-    api
-      .completeOAuth(
-        params.state,
-        params.code ?? '',
-        params.error ?? undefined,
-        params.iss ?? undefined,
-      )
+    const { state, code, error, iss } = params;
+    routeUnauthorized(() =>
+      api.completeOAuth(state, code ?? '', error ?? undefined, iss ?? undefined),
+    )
       .then((result) => {
         end(
           applyCompletion(result, queryClient, (answer) => {
@@ -366,7 +372,7 @@ export function useOAuthRedirectResume(
       .catch((err: unknown) => {
         end(completionFailure(err));
       });
-  }, [api, queryClient, onSuccess, onFailure]);
+  }, [api, routeUnauthorized, queryClient, onSuccess, onFailure]);
 
   return { resuming };
 }

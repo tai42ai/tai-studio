@@ -1,12 +1,14 @@
 /** Page-level tests for the Storage surface: upload (text + files), the detail's
  * download, and the delete / delete-directory confirms with their invalidations. */
-import { type ApiClient, ApiError } from '@tai42/api-client';
+import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
+import { UnauthorizedProvider } from '@tai42/studio-sdk';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StoragePage } from './StoragePage';
 import { renderWithProviders, storedFile } from './test-utils';
+import { UploadDialog } from './UploadDialog';
 
 const downloadBlob = vi.hoisted(() => vi.fn());
 
@@ -191,6 +193,38 @@ describe('StoragePage', () => {
     expect(within(dialog).getByText('Uploaded')).toBeInTheDocument();
     expect(within(dialog).getByText('Failed')).toBeInTheDocument();
   });
+
+  it.each(['storage', 'templates'] as const)(
+    'ends the sign-in at the first 401 of a batch through the %s door, sending no further file',
+    async (door) => {
+      const user = userEvent.setup();
+      const onUnauthorized = vi.fn();
+      const upload = vi.fn().mockRejectedValue(new ApiUnauthorizedError());
+      const onClose = vi.fn();
+      renderWithProviders(
+        <UnauthorizedProvider value={onUnauthorized}>
+          <UploadDialog door={door} existingIds={[]} onClose={onClose} />
+        </UnauthorizedProvider>,
+        { client: stubClient({ uploadStorageResource: upload, uploadTemplate: upload }) },
+      );
+
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('radio', { name: 'Files' }));
+      await user.upload(within(dialog).getByLabelText('Choose files'), [
+        new File(['abc'], 'a.txt', { type: 'text/plain' }),
+        new File(['def'], 'b.txt', { type: 'text/plain' }),
+      ]);
+      await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+
+      expect(await within(dialog).findByText('unauthorized')).toBeInTheDocument();
+      expect(onUnauthorized).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(within(dialog).getByRole('button', { name: 'Upload' })).toBeEnabled();
+      });
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+    },
+  );
 
   it('surfaces a per-file read error on upload and clears it when switching to Text', async () => {
     const user = userEvent.setup();

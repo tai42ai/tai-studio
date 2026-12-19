@@ -11,8 +11,14 @@
  *  - with no contribution the auto-form renders; after a plugin registers a
  *    panel the contributed panel renders instead.
  */
-import { ApiError, ApiSchemaError, toolRunList, toolRunRecord } from '@tai42/api-client';
-import { type ToolPanelProps } from '@tai42/studio-sdk';
+import {
+  ApiError,
+  ApiSchemaError,
+  ApiUnauthorizedError,
+  toolRunList,
+  toolRunRecord,
+} from '@tai42/api-client';
+import { type ToolPanelProps, UnauthorizedProvider } from '@tai42/studio-sdk';
 import { loadPlugin } from '@tai42/studio-sdk/host';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -548,5 +554,50 @@ describe('RunPanel — panel vs auto-form', () => {
 
     expect(await screen.findByText('Custom panel for echo')).toBeInTheDocument();
     expect(screen.queryByTestId('schema-form')).toBeNull();
+  });
+
+  it("ends the sign-in on a 401 of the contributed panel's run, and hands it the rejection", async () => {
+    const caught = vi.fn();
+    function EchoPanel({ run }: ToolPanelProps): ReactNode {
+      return (
+        <button
+          onClick={() => {
+            run({ text: 'hi' }).catch(caught);
+          }}
+        >
+          Echo
+        </button>
+      );
+    }
+    await loadPlugin(
+      'acme',
+      (ctx) => {
+        ctx.registerToolPanel({ toolName: 'echo', component: EchoPanel });
+      },
+      NO_HOST_INPUTS,
+    );
+    const refusal = new ApiUnauthorizedError();
+    const onUnauthorized = vi.fn();
+    const client: StubApiClient = {
+      getToolSchema: vi.fn().mockResolvedValue({
+        input: EMPTY_OBJECT_SCHEMA,
+        output: null,
+        description: null,
+      }),
+      runTool: vi.fn().mockRejectedValue(refusal),
+    };
+    renderWithProviders(
+      <UnauthorizedProvider value={onUnauthorized}>
+        <RunPanel toolName="echo" />
+      </UnauthorizedProvider>,
+      { client },
+    );
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Echo' }));
+
+    await waitFor(() => {
+      expect(caught).toHaveBeenCalledWith(refusal);
+    });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 });

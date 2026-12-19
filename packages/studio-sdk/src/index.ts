@@ -128,7 +128,12 @@ export {
   useReloadToolDisplayNames,
   useToolDisplayNames,
 } from './hooks/useToolDisplayNames';
-export { UnauthorizedProvider, useOnUnauthorized } from './hooks/useUnauthorized';
+export type { RouteUnauthorized } from './hooks/useUnauthorized';
+export {
+  UnauthorizedProvider,
+  useOnUnauthorized,
+  useRouteUnauthorized,
+} from './hooks/useUnauthorized';
 
 // -- Utilities ---------------------------------------------------------------
 export { downloadBlob } from './download';

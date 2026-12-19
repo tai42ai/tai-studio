@@ -8,6 +8,7 @@ import type { MarketplaceInstallPreview } from '@tai42/api-client';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useApi } from '../hooks/useApi';
+import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 
 /** What a preview is asked for; `null` keeps the hook idle. */
 export interface InstallPreviewRequest {
@@ -31,6 +32,7 @@ export function useInstallPreview(request: InstallPreviewRequest | null): {
   readonly refetch: () => void;
 } {
   const api = useApi();
+  const routeUnauthorized = useRouteUnauthorized();
   const [state, setState] = useState<InstallPreviewState>({ status: 'loading', previous: null });
   const [attempt, setAttempt] = useState(0);
   const requestKey = request === null ? null : JSON.stringify(request);
@@ -44,27 +46,27 @@ export function useInstallPreview(request: InstallPreviewRequest | null): {
       previous:
         prev.status === 'ready' ? prev.preview : prev.status === 'loading' ? prev.previous : null,
     }));
-    api
-      .previewMarketplaceInstall(
+    routeUnauthorized(() =>
+      api.previewMarketplaceInstall(
         {
           ref: body.ref,
           version: body.version ?? undefined,
           ...(body.route_mounts !== undefined ? { route_mounts: body.route_mounts } : {}),
         },
         controller.signal,
-      )
-      .then(
-        (preview) => {
-          if (!controller.signal.aborted) setState({ status: 'ready', preview });
-        },
-        (error: unknown) => {
-          if (!controller.signal.aborted) setState({ status: 'failed', error });
-        },
-      );
+      ),
+    ).then(
+      (preview) => {
+        if (!controller.signal.aborted) setState({ status: 'ready', preview });
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) setState({ status: 'failed', error });
+      },
+    );
     return () => {
       controller.abort();
     };
-  }, [api, requestKey, attempt]);
+  }, [api, requestKey, attempt, routeUnauthorized]);
 
   const refetch = useCallback(() => {
     setAttempt((n) => n + 1);

@@ -4,7 +4,7 @@
  * server-validate hook bound to the `validate-condition` guard.
  */
 import { type JqInputShapeDescriptor, type ServerValidateHook } from '@tai42/jq-studio';
-import { errorMessage, type useApi } from '@tai42/studio-sdk';
+import { errorMessage, type RouteUnauthorized, type useApi } from '@tai42/studio-sdk';
 
 import { isPlainObject } from './policy-data';
 
@@ -102,17 +102,23 @@ export const CONDITION_SHAPE: JqInputShapeDescriptor = {
  * The `JqField` `serverValidate` hook for the inline jq condition, bound to the
  * client: the SAME fail-closed `validate-condition` guard the inline Test button
  * hits, so the visual editor validates against exactly what enforcement evaluates.
- * A non-object sample compiles-only (no `sample_context`); a 400 maps to the guard's
- * verbatim message. Exported so the guard mapping is unit-tested directly.
+ * A non-object sample compiles-only (no `sample_context`); a refusal maps to its
+ * verbatim message, a 401 also ending the sign-in. Exported so the guard mapping is
+ * unit-tested directly.
  */
-export function makeConditionServerValidate(api: ReturnType<typeof useApi>): ServerValidateHook {
+export function makeConditionServerValidate(
+  api: ReturnType<typeof useApi>,
+  routeUnauthorized: RouteUnauthorized,
+): ServerValidateHook {
   return async ({ expression, sampleInput }) => {
     try {
       const sample = isPlainObject(sampleInput) ? sampleInput : undefined;
-      const result = await api.validateCondition(
-        sample === undefined
-          ? { condition: expression }
-          : { condition: expression, sample_context: sample },
+      const result = await routeUnauthorized(() =>
+        api.validateCondition(
+          sample === undefined
+            ? { condition: expression }
+            : { condition: expression, sample_context: sample },
+        ),
       );
       return {
         ok: result.ok,

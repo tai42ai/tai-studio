@@ -9,9 +9,11 @@
  * directly against the exported {@link CONDITION_SHAPE}, {@link makeConditionServerValidate},
  * and {@link liveSampleInput} — the real objects/providers the field receives.
  */
-import { type ApiClient, ApiError } from '@tai42/api-client';
+import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
+import { UnauthorizedProvider, useApi, useRouteUnauthorized } from '@tai42/studio-sdk';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CONDITION_SHAPE, liveSampleInput, makeConditionServerValidate } from './policy-condition';
@@ -89,7 +91,9 @@ describe('PolicySection — jq condition field', () => {
 
   it('routes serverValidate to the fail-closed guard and maps its outcomes', async () => {
     const validateCondition = vi.fn();
-    const serverValidate = makeConditionServerValidate(stubClient({ validateCondition }));
+    const serverValidate = makeConditionServerValidate(stubClient({ validateCondition }), (call) =>
+      call(),
+    );
 
     // A sample object rides as sample_context; result:true → "allows the sample".
     validateCondition.mockResolvedValueOnce({ ok: true, result: true });
@@ -131,5 +135,45 @@ describe('PolicySection — jq condition field', () => {
       compiles: false,
       message: 'bad jq',
     });
+  });
+
+  it("ends the sign-in on a 401 of serverValidate, which answers it as the guard's refusal", async () => {
+    const onUnauthorized = vi.fn();
+    const answered = vi.fn();
+    function Validate(): ReactNode {
+      const serverValidate = makeConditionServerValidate(useApi(), useRouteUnauthorized());
+      return (
+        <button
+          onClick={() => {
+            void serverValidate({ expression: '.x', sampleInput: null, sampleVariables: {} }).then(
+              answered,
+            );
+          }}
+        >
+          validate
+        </button>
+      );
+    }
+    renderWithProviders(
+      <UnauthorizedProvider value={onUnauthorized}>
+        <Validate />
+      </UnauthorizedProvider>,
+      {
+        client: stubClient({
+          validateCondition: vi.fn().mockRejectedValue(new ApiUnauthorizedError()),
+        }),
+      },
+    );
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'validate' }));
+
+    await waitFor(() => {
+      expect(answered).toHaveBeenCalledWith({
+        ok: false,
+        compiles: false,
+        message: 'unauthorized',
+      });
+    });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 });

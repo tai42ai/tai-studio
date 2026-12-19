@@ -5,6 +5,7 @@
  * template attached elsewhere cannot be deleted; a 501 shows FeatureDisabled.
  */
 import { ApiError, apiRoutes, ApiUnauthorizedError, type StateDetail } from '@tai42/api-client';
+import { UnauthorizedProvider } from '@tai42/studio-sdk';
 import {
   failureWithRoll,
   refocusWindow,
@@ -660,6 +661,31 @@ describe('TemplatesTab', () => {
     );
     expect(await within(dialog).findByText('unauthorized')).toBeInTheDocument();
     expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
+  });
+
+  it("ends the sign-in on a 401 of the stored template's read, and says it", async () => {
+    const user = userEvent.setup({ delay: null });
+    const onUnauthorized = vi.fn();
+    const { container } = renderWithProviders(
+      <UnauthorizedProvider value={onUnauthorized}>
+        <TemplatesTab state={detail()} />
+      </UnauthorizedProvider>,
+      {
+        client: client({
+          putStateTemplate: vi.fn().mockRejectedValue(new ApiError('template_exists', 409)),
+          getStateTemplate: vi.fn().mockRejectedValue(new ApiUnauthorizedError()),
+        }),
+      },
+    );
+    await screen.findByText('State templates');
+    const file = new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
+      type: 'application/json',
+    });
+    await user.upload(lastFileInput(container), file);
+    expect(
+      await screen.findByText("Could not read the stored template 'notes': unauthorized"),
+    ).toBeInTheDocument();
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('names the replace in the report a failed reply carries', async () => {
