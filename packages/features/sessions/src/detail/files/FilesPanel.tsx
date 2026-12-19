@@ -147,7 +147,7 @@ export function FilesPanel({ session, kinds, files, uploadGranted }: FilesPanelP
             ) : null}
             <Button
               type="button"
-              disabled={!listing.reading}
+              aria-disabled={!listing.reading}
               onClick={() => void listing.read.refetch()}
             >
               Refresh

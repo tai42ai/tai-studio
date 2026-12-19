@@ -170,7 +170,7 @@ describe('the body by state and compute', () => {
     await renderPanel({ state, compute });
     expect(screen.getByText(line)).toBeInTheDocument();
     expect(queryButton('List files') !== null).toBe(line === ASLEEP_LINE || line === OFF_LINE);
-    expect(button('Refresh')).toBeDisabled();
+    expect(button('Refresh')).toHaveAttribute('aria-disabled', 'true');
     expect(listed()).toEqual([]);
   });
 
@@ -250,6 +250,20 @@ describe('a workspace whose sandbox is down', () => {
     await user.click(button('List files'));
     expect(await screen.findByText('a.md')).toBeInTheDocument();
     await become({});
+    expect(listed()).toEqual(['']);
+  });
+
+  it('holds "Refresh" with the focus on it as it goes asleep: no press, the focus kept', async () => {
+    const { user, become } = await renderPanel();
+    const refresh = button('Refresh');
+    refresh.focus();
+    await become(ASLEEP);
+    expect(refresh).toHaveAttribute('aria-disabled', 'true');
+    expect(refresh).not.toHaveAttribute('disabled');
+    expect(refresh).toHaveFocus();
+    await user.click(refresh);
+    await user.keyboard('{Enter}');
+    expect(refresh).toHaveFocus();
     expect(listed()).toEqual(['']);
   });
 
