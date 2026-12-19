@@ -110,9 +110,10 @@ function slotEntry(display: FormUpdate['display'], slot: string | null): SlotVal
 
 /**
  * A review step's generic readback: each visible top-level field's label and the value
- * entered for it, in drawing order (each `timeOf` time right after its date). A field hidden by its `visibleWhen` predicate is absent from
- * the readback, since it is absent from the answer the consumer receives. A yes/no value
- * reads in the field's own `trueLabel` / `falseLabel` words, else "Yes" / "No".
+ * entered for it, in drawing order (each `timeOf` time right after its date). A field hidden
+ * by its `visibleWhen` predicate is absent from the readback, since it is absent from the
+ * answer the consumer receives. A yes/no value reads in the field's own `trueLabel` /
+ * `falseLabel` words, else "Yes" / "No".
  */
 export function ReviewReadback({
   schema,

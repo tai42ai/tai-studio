@@ -2,11 +2,10 @@
  * The card of one question and its per-format dispatch.
  *
  * UNTRUSTED PAYLOADS: `interaction.question`, `interaction.payload`, every `format_payload` value,
- * every typed block and every `interaction.media` item arrive from callbacks and are UNTRUSTED. They render ALWAYS
- * as text through DS components (React escapes them) — never as HTML, never a
- * `dangerouslySetInnerHTML` sink. Images render through a per-item scheme gate
- * (`MediaGallery`); links through the scheme-gated `ExternalLinkButton`. Pinned by the
- * XSS tests.
+ * every typed block and every `interaction.media` item arrive from callbacks and are UNTRUSTED.
+ * They render ALWAYS as text through DS components (React escapes them) — never as HTML, never a
+ * `dangerouslySetInnerHTML` sink. Images render through a per-item scheme gate (`MediaGallery`);
+ * links through the scheme-gated `ExternalLinkButton`. Pinned by the XSS tests.
  */
 import type { AnswerFormat, InteractionAnswerBody } from '@tai42/api-client';
 import type { ReactNode } from 'react';
