@@ -1,7 +1,7 @@
 /** Whether a reload leaves anything to report. */
 import { describe, expect, it } from 'vitest';
 
-import { reloadOutcome } from './reload-outcome';
+import { reloadOutcome, unsettledReload } from './reload-outcome';
 import { installReceipt } from './test-utils';
 
 const { reload } = installReceipt();
@@ -38,5 +38,17 @@ describe('reloadOutcome', () => {
     });
     expect(outcome.settled).toBe(false);
     expect(outcome.summary?.failures.map((failure) => failure.name)).toEqual(['serve-b']);
+  });
+});
+
+describe('unsettledReload', () => {
+  it('is null where no reload ran, and where it settled', () => {
+    expect(unsettledReload(null)).toBeNull();
+    expect(unsettledReload(reload)).toBeNull();
+  });
+
+  it('is the reload that leaves something to say', () => {
+    const short = { ...reload, awaiting_respawn: [{ name: 'serve-a', keys: ['TAI_KEY'] }] };
+    expect(unsettledReload(short)).toBe(short);
   });
 });

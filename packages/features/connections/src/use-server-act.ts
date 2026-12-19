@@ -9,7 +9,7 @@ import type { ActEnd, ActFailure } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { refreshServers } from './refresh-connection';
-import { reloadOutcome } from './reload-outcome';
+import { unsettledReload } from './reload-outcome';
 
 type Reload = MarketplaceInstallResult['reload'];
 
@@ -83,11 +83,12 @@ export function useServerChange<R extends { readonly reload: Reload | null }, V 
   return useMutation<R, Error, V>({
     mutationFn: (body) => {
       const answer = change(body);
-      void tellServerActEnd(ends, { act, service }, answer, ({ reload }) =>
-        reload === null || reloadOutcome(reload).settled
+      void tellServerActEnd(ends, { act, service }, answer, ({ reload }) => {
+        const unsettled = unsettledReload(reload);
+        return unsettled === null
           ? null
-          : { kind: 'reload-short', act, service, reload },
-      );
+          : { kind: 'reload-short', act, service, reload: unsettled };
+      });
       return answer;
     },
     onSuccess: () => {

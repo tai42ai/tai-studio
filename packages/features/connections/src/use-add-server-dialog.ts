@@ -15,7 +15,7 @@ import {
   installBodyOf,
   type ServerDraft,
 } from './add-server-model';
-import { reloadOutcome } from './reload-outcome';
+import { unsettledReload } from './reload-outcome';
 import { type ServerActEnds, useServerChange } from './use-server-act';
 
 const NO_ERRORS: DraftErrors = { identifier: null, name: null };
@@ -78,7 +78,7 @@ function useDetailsStep(found: DiscoveredServer | null, ends: ServerActEnds, onC
       if (errors.identifier !== null || errors.name !== null) return;
       add.mutate(installBodyOf(found.url, draft), {
         onSuccess: ({ reload }) => {
-          if (found.automatic_client && reloadOutcome(reload).settled) onClose();
+          if (found.automatic_client && unsettledReload(reload) === null) onClose();
         },
       });
     },

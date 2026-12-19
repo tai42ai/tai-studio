@@ -8,7 +8,7 @@ import type { ConnectorView } from '@tai42/api-client';
 import { ConfirmDialog, FleetOutcomeReport, useApi } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import { reloadOutcome } from './reload-outcome';
+import { reloadOutcome, unsettledReload } from './reload-outcome';
 import { type ServerActEnds, type ServerChange, useServerChange } from './use-server-act';
 
 const ACT: ServerChange = 'remove server';
@@ -31,12 +31,15 @@ export function RemoveServerDialog({
     change: () => api.uninstallMarketplacePlugin({ ref: connector.item }),
     ends,
   });
-  const reload = remove.data?.reload ?? null;
-  const outcome = reload === null ? null : reloadOutcome(reload);
+  const short = unsettledReload(remove.data?.reload ?? null);
   const report =
-    reload !== null && outcome?.settled === false ? (
-      <FleetOutcomeReport summary={outcome.summary} recycle={reload.recycle} scope={ACT} />
-    ) : null;
+    short === null ? null : (
+      <FleetOutcomeReport
+        summary={reloadOutcome(short).summary}
+        recycle={short.recycle}
+        scope={ACT}
+      />
+    );
   return (
     <ConfirmDialog
       title="Remove this server?"
@@ -47,7 +50,7 @@ export function RemoveServerDialog({
       onConfirm={() => {
         remove.mutate(undefined, {
           onSuccess: (result) => {
-            if (result.reload === null || reloadOutcome(result.reload).settled) onClose();
+            if (unsettledReload(result.reload) === null) onClose();
           },
         });
       }}
