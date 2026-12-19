@@ -30,7 +30,7 @@ const runtimeVerbTakesAddress: 'address' extends keyof RuntimeVerbBody ? true : 
 const mountFieldsFit: InstallExtras extends RuntimeVerbBody ? true : false = true;
 
 describe('useInstallAction', () => {
-  it('takes for a verb known only at run time the fields both routes take, and no other', () => {
+  it('takes for a verb known only at run time the mount fields and never the address', () => {
     expect(runtimeVerbTakesAddress).toBe(false);
     expect(mountFieldsFit).toBe(true);
   });

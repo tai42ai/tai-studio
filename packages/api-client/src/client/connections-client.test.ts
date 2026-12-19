@@ -2,7 +2,8 @@
  * Transport-level tests for the connections client methods: `listConnectors`,
  * `listConnections`, `getConnection`, `startConnect`, `deleteConnection`,
  * `reconnectConnection`, `setSubServices`, `shareConnection`, `unshareConnection`,
- * `completeOAuth` and `reencryptTokens` — URL (+ id encoding), HTTP method, request-body shaping, the `{ data }` envelope unwrap (including the connect-start and oauth-complete
+ * `completeOAuth` and `reencryptTokens` — URL (+ id encoding), HTTP method, request-body
+ * shaping, the `{ data }` envelope unwrap (including the connect-start and oauth-complete
  * unions), and a LOUD error on a 4xx `{error}` plus an `ApiSchemaError` on a drifting
  * response. A fake `fetch` records each request and returns a canned body.
  */

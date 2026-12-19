@@ -157,8 +157,9 @@ function retryAfterSeconds(header: string | null): number | undefined {
 /**
  * Return on a 2xx response and throw the error any other stands for: a 409 as
  * `ApiConflictError` carrying the parsed body and its code, every other as `ApiError` with
- * the server message/code and the named `Retry-After` delay; a failure body that is not JSON throws `ApiError` with the status
- * text, and a recycle roll that does not match its schema throws `ApiSchemaError`.
+ * the server message/code and the named `Retry-After` delay; a failure body that is not
+ * JSON throws `ApiError` with the status text, and a recycle roll that does not match its
+ * schema throws `ApiSchemaError`.
  */
 async function throwUnlessOk(response: Response, path: string): Promise<void> {
   if (response.ok) return;

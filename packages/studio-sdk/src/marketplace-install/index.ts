@@ -12,5 +12,5 @@ export { INSTALL_NO_GRANT, PluginInstallDialog, PluginInstallPanel } from './plu
 export type { RouteItem } from './route-items';
 export { routeItemsOf } from './route-items';
 export { useDebouncedValue } from './use-debounced-value';
-export type { InstallAction, InstallActionState } from './use-install-action';
+export type { InstallAction, InstallActionState, SharedInstallBody } from './use-install-action';
 export { useInstallAction } from './use-install-action';
