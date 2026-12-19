@@ -18,13 +18,10 @@
  * `count` is the live PENDING tally, derived from the same overlay without a
  * refetch, reconciled by EPOCH so a resync never double-counts.
  *
- * The overlay reducer and the derived projections live in
- * `interactions-stream`; the driver that applies events and resyncs lives in
- * `interactions-connection`, over the reconnect loop in `resumable-stream`. This
- * hook holds the React state the driver and the reducer operate on and wires them
- * together: the overlay is a ref (mutated in place by the driver),
- * the published list is `merge(seed, overlay)` held in state and recomputed on
- * every overlay change and every seed change, and the count is derived on render.
+ * The hook holds the React state of the stream and no rule of it: the overlay is a ref the
+ * connection mutates in place, the published list is `merge(seed, overlay)` held in state
+ * and recomputed on every overlay change and every seed change, and the count is derived on
+ * render.
  *
  * The `Interaction` type is imported type-only (no runtime dep on api-client);
  * `answered` is not a wire field — it is a client flag flipped on an
