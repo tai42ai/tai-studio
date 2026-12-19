@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -327,7 +327,7 @@ describe('ErrorState', () => {
     expect(alert).toHaveTextContent('Your role cannot delete scopes.');
   });
 
-  it('that leaves while its Retry holds focus puts the reader back at its container', () => {
+  it('that leaves while its Retry holds focus puts the reader back at its container', async () => {
     const host = (shown: boolean) => (
       <section aria-label="content">
         {shown ? <ErrorState message="it broke" onRetry={vi.fn()} /> : null}
@@ -338,7 +338,9 @@ describe('ErrorState', () => {
     screen.getByRole('button', { name: 'Retry' }).focus();
     rerender(host(false));
     const container = screen.getByRole('region', { name: 'content' });
-    expect(container).toHaveFocus();
+    await waitFor(() => {
+      expect(container).toHaveFocus();
+    });
     expect(container).toHaveAttribute('tabindex', '-1');
     container.blur();
     expect(container).not.toHaveAttribute('tabindex');

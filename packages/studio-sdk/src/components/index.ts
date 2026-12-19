@@ -99,6 +99,7 @@ export type { FleetReloadReportProps } from './fleet-reload-report';
 export { FleetReloadReport } from './fleet-reload-report';
 export type { FleetReportProps } from './fleet-report';
 export { FleetReport } from './fleet-report';
+export { useFocusReturnOnLeave } from './focus-return';
 export type { DialogFormProps, FormDialogProps } from './form-dialog';
 export { DialogForm, FormDialog, useCloseOnce } from './form-dialog';
 export type {

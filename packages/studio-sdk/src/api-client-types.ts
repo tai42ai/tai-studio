@@ -5,6 +5,7 @@
  */
 export type {
   AgentListing,
+  AgentVisibility,
   Channels,
   ConversationDeliveryStatus,
   ConversationRouteView,

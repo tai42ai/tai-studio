@@ -5,6 +5,7 @@
 ```ts
 
 import { AgentListing } from '@tai42/api-client';
+import { AgentVisibility } from '@tai42/api-client';
 import type { AnchorHTMLAttributes } from 'react';
 import type { API_ROUTE_DOOR } from '@tai42/api-client';
 import type { ApiClient } from '@tai42/api-client';
@@ -54,11 +55,11 @@ import { RefObject } from 'react';
 import { RunAnswer } from '@tai42/api-client';
 import type { RunOutcome } from '@tai42/api-client';
 import { ServedConstants } from '@tai42/api-client';
+import { Session } from '@tai42/api-client';
 import { SessionInput } from '@tai42/api-client';
 import { SessionListing } from '@tai42/api-client';
-import { SessionSummary } from '@tai42/api-client';
 import { SetStateAction } from 'react';
-import type { ShareAudience } from '@tai42/api-client';
+import { ShareAudience } from '@tai42/api-client';
 import { StateAttach } from '@tai42/api-client';
 import { StateBinding } from '@tai42/api-client';
 import { StateInjection } from '@tai42/api-client';
@@ -203,6 +204,8 @@ export function agentsQuery(api: ApiClient): {
         total: number;
     }>;
 };
+
+export { AgentVisibility }
 
 // @public
 export const AlertTriangleIcon: IconComponent;
@@ -3328,7 +3331,7 @@ export interface RouteSearchByToken {
         agent?: string;
         create?: boolean;
         kind?: string;
-        visibility?: 'private' | 'shared';
+        visibility?: AgentVisibility;
         tags?: string[];
         q?: string;
     };
@@ -3723,14 +3726,16 @@ export type ServedMediaGrammar = {
     readonly [K in keyof Pick<ServedConstants, 'MEDIA_ROUTE_PREFIX' | 'MEDIA_ID_PATTERN'>]: string;
 };
 
+export { Session }
+
 // @public
 export const SESSION_INPUT_INVALID = "Enter a JSON object.";
 
 // @public
-export const sessionAgentLabel: (session: SessionSummary) => string;
+export const sessionAgentLabel: (session: Session) => string;
 
 // @public
-export function sessionHasEnded(session: SessionSummary, now: number): boolean;
+export function sessionHasEnded(session: Session, now: number): boolean;
 
 export { SessionInput }
 
@@ -3754,7 +3759,7 @@ export interface SessionListQuery extends CallerSessionsRead {
 }
 
 // @public
-export function sessionOptionLabel(session: SessionSummary): string;
+export function sessionOptionLabel(session: Session): string;
 
 // @public (undocumented)
 export function SessionPicker(input: SessionPickerProps): ReactNode;
@@ -3839,8 +3844,6 @@ export type SessionsReadFailure = {
     readonly retry: () => void;
 } | null;
 
-export { SessionSummary }
-
 // @public
 export interface SessionTargets<R extends TargetedRecord> {
     // (undocumented)
@@ -3863,7 +3866,7 @@ export type SessionTargetView = {
 };
 
 // @public (undocumented)
-export function sessionTargetView(sessionId: string, callerSessions: readonly SessionSummary[], now: number): SessionTargetView;
+export function sessionTargetView(sessionId: string, callerSessions: readonly Session[], now: number): SessionTargetView;
 
 // @public
 export const SettingsIcon: IconComponent;
@@ -3887,6 +3890,8 @@ export interface SettingsTabProps {
 
 // @public
 export const SHARE_NEVER_SHARED_NOTE = "Your sessions, files and connections are never shared.";
+
+export { ShareAudience }
 
 // @public (undocumented)
 export function ShareDialog(input: ShareDialogProps): ReactNode;
@@ -5037,6 +5042,9 @@ export function useFieldControl(): FieldControlProps;
 
 // @public
 export function useFillViewport(): void;
+
+// @public
+export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void;
 
 // @public
 export function useFollowCopy<T>(copy: T, holds: (taken: T) => boolean, take: (copy: T) => void): T;

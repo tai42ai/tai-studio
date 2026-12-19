@@ -12,13 +12,13 @@
  */
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
 import { Drawer } from './drawer';
-import { useModalFocusReturn } from './focus-return';
+import { useFocusReturnOnLeave, useModalFocusReturn } from './focus-return';
 import { Button } from './primitives';
 
 /**
@@ -349,5 +349,72 @@ describe('modal focus return when nothing was focused on open', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(document.activeElement).toBe(document.body);
     expect(document.documentElement).not.toHaveAttribute('tabindex');
+  });
+});
+
+/** A block with one control, under the hook. */
+function LeavingBlock() {
+  const root = useRef<HTMLDivElement>(null);
+  useFocusReturnOnLeave(root);
+  return (
+    <div ref={root}>
+      <button type="button">Clear</button>
+    </div>
+  );
+}
+
+function FocusedOnMount() {
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    button.current?.focus();
+  }, []);
+  return (
+    <button ref={button} type="button">
+      Next
+    </button>
+  );
+}
+
+describe('focus return of a block that leaves', () => {
+  it('lands on the nearest ancestor that stays', async () => {
+    const host = (shown: boolean) => (
+      <section aria-label="content">{shown ? <LeavingBlock /> : null}</section>
+    );
+    const { rerender } = render(host(true));
+    screen.getByRole('button', { name: 'Clear' }).focus();
+    rerender(host(false));
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'content' })).toHaveFocus();
+    });
+  });
+
+  it('passes over an ancestor that leaves with the block', async () => {
+    const host = (shown: boolean) => (
+      <section aria-label="content">
+        {shown ? (
+          <div>
+            <LeavingBlock />
+          </div>
+        ) : null}
+      </section>
+    );
+    const { rerender } = render(host(true));
+    screen.getByRole('button', { name: 'Clear' }).focus();
+    rerender(host(false));
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'content' })).toHaveFocus();
+    });
+  });
+
+  it('leaves focus where the page put it in the same commit', async () => {
+    const host = (shown: boolean) => (
+      <section aria-label="content">{shown ? <LeavingBlock /> : <FocusedOnMount />}</section>
+    );
+    const { rerender } = render(host(true));
+    screen.getByRole('button', { name: 'Clear' }).focus();
+    rerender(host(false));
+    await Promise.resolve();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'content' })).not.toHaveAttribute('tabindex');
   });
 });

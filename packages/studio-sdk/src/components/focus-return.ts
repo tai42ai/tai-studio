@@ -109,8 +109,11 @@ function focusFirstConnected(chain: readonly HTMLElement[]): void {
 }
 
 /**
- * While `root` leaves the document with focus inside it, the reader is put back at
- * its nearest ancestor still in the document.
+ * When `root` leaves the document with focus inside it, the reader is put back at its
+ * nearest ancestor still in the document, unless the page itself placed the focus.
+ *
+ * The cleanup runs before React detaches anything, so which ancestors leave too is
+ * known only once the commit is done: the landing waits for the microtask after it.
  */
 export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void {
   useLayoutEffect(
@@ -119,7 +122,12 @@ export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void
       if (element === null) return;
       const active = element.ownerDocument.activeElement;
       if (!(active instanceof HTMLElement) || !element.contains(active)) return;
-      focusFirstConnected(ancestorChain(element));
+      const chain = ancestorChain(element);
+      queueMicrotask(() => {
+        const { activeElement, body } = element.ownerDocument;
+        if (activeElement !== null && activeElement !== body) return;
+        focusFirstConnected(chain);
+      });
     },
     [root],
   );
