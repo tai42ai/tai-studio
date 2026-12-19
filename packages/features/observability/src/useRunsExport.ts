@@ -37,14 +37,14 @@ export function useRunsExport(filter: RunsFilter, format: RunsExportFormat): Run
   const show = (text: string | null): void => {
     setFailure((current) => (current.under === under ? { under, text } : current));
   };
+  const download = async (): Promise<void> => {
+    const blob = await api.exportRuns({ ...runsQuery(filter, new Date()), format });
+    downloadBlob(blob, `runs.${format}`);
+  };
   const start = (): void => {
     show(null);
     setExporting(true);
-    api
-      .exportRuns({ ...runsQuery(filter, new Date()), format })
-      .then((blob) => {
-        downloadBlob(blob, `runs.${format}`);
-      })
+    download()
       .catch((error: unknown) => {
         show(errorMessage(error));
       })

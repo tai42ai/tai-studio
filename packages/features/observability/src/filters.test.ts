@@ -112,6 +112,12 @@ describe('runsQuery', () => {
     expect(runsQuery({ from: '6h' }, NOW).to).toBeUndefined();
   });
 
+  it.each(['999999999d', '999999d'])('says %s reaches back past every date', (token) => {
+    const text = `The time range "${token}" starts before year 1.`;
+    expect(() => runsQuery({ from: token }, NOW)).toThrow(text);
+    expect(() => runsQuery({ from: '7d', to: token }, NOW)).toThrow(text);
+  });
+
   it('passes a malformed hand-edited value through for the server to refuse', () => {
     expect(runsQuery({ from: 'yesterday' }, NOW).from).toBe('yesterday');
   });

@@ -70,8 +70,9 @@ export function runsFilter(search: ObservabilitySearch): RunsFilter {
 
 /**
  * The runs-index query of a filter at `now`. The index reads instants only, so a
- * relative token resolves against `now`; an instant (or a malformed hand-edited
- * value, which the server refuses loudly) passes through. An open upper end stays open.
+ * relative token resolves against `now`, and one that reaches back past year 1 raises;
+ * an instant (or a malformed hand-edited value, which the server refuses loudly) passes
+ * through. An open upper end stays open.
  */
 export function runsQuery(filter: RunsFilter, now: Date): RunsQuery {
   return {
@@ -92,7 +93,12 @@ function windowInstant(value: string, now: Date): string {
   if (match === null) return value;
   const count = Number(match[1]);
   const unit = match[2] as keyof typeof UNIT_MS;
-  return new Date(now.getTime() - count * UNIT_MS[unit]).toISOString();
+  const instant = new Date(now.getTime() - count * UNIT_MS[unit]);
+  // Past the range of `Date` the year is `NaN`, which is no year from 1 on either.
+  if (!(instant.getUTCFullYear() >= 1)) {
+    throw new Error(`The time range "${value}" starts before year 1.`);
+  }
+  return instant.toISOString();
 }
 
 /** Merge a partial edit into the current search, dropping keys set to `undefined`. */

@@ -154,6 +154,32 @@ describe('RunsExport', () => {
     expect(screen.getByText('csv is away')).toBeInTheDocument();
   });
 
+  it('says a window no date reaches, and exports again once the window is mended', async () => {
+    const user = userEvent.setup();
+    stubAnchorDownload();
+    const text = 'The time range "999999999d" starts before year 1.';
+    const exportRuns = vi.fn().mockResolvedValue(new Blob(['rows']));
+    const client = runsClient({ listRuns: onePage([ownRun('r1', 't1')]), exportRuns });
+    renderWithLiveUrl<'observability'>((search) => <ObservabilityPage search={search} />, {
+      client,
+      initialSearch: { tab: 'runs', from: '999999999d' },
+    });
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(await screen.findByRole('button', { name: 'Export CSV' })).toBeEnabled();
+    expect(screen.getAllByText(text)).toHaveLength(2);
+    expect(exportRuns).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Last 7 days' }));
+    await screen.findByTestId('run-row-r1');
+    expect(screen.queryByText(text)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => {
+      expect(exportRuns).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("drops a failed export's text when the filters it was made under change", async () => {
     const user = userEvent.setup();
     const client = runsClient({
