@@ -33,7 +33,10 @@ export interface LoadedPlugin {
  * contributions are complete, and the error fields carry the loud failures.
  */
 export interface PluginLoaderState {
-  /** `idle` before the first pass, `loading` while it runs, `ready` once done. */
+  /**
+   * `idle` while no pass stands: before the first, and after one that loaded nothing
+   * was forgotten; `loading` while it runs, `ready` once done.
+   */
   readonly status: 'idle' | 'loading' | 'ready';
   /** Names of plugins whose bundle imported and registered successfully. */
   readonly loaded: readonly string[];

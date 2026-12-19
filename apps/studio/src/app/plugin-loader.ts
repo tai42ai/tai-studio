@@ -9,9 +9,11 @@
  * runs shell-side; the plugin only receives a closure-bound `context`.
  *
  * Load rules (the loud-error contract):
- *  - a 401 during the registry fetch is a LOGIN REDIRECT, never a plugin error
- *    card — the client has ended the sign-in, and the pass is reset so a
- *    re-authenticated session retries it;
+ *  - a 401 during the registry fetch is a refusal of this pass's key, never a plugin
+ *    error card — the pass is forgotten so the next sign-in's pass re-fetches;
+ *  - a pass that has loaded nothing belongs to the sign-in it started under and is
+ *    forgotten when that sign-in ends; a pass past its first bundle load stands for
+ *    the page's life;
  *  - a 403 during the registry fetch is ABSENCE, never a plugin error card — the
  *    registry route is outside this session's capabilities, so the pass completes
  *    empty and a deep-linked plugin page shows its neutral not-available state;
@@ -58,11 +60,19 @@ export interface PluginLoader {
   /** The zustand store the shell subscribes to for loud plugin state. */
   readonly store: StoreApi<PluginLoaderState>;
   /**
-   * Run the load pass at most once per authenticated session (idempotent: the
-   * in-flight promise is shared by the eager post-login effect and the
-   * `/plugins/*` route loader). A 401 resets the pass so re-auth retries it.
+   * Run the load pass once per page load, its in-flight promise shared by the eager
+   * post-login effect and the `/plugins/*` route loader. A pass that has loaded nothing
+   * is forgotten by {@link PluginLoader.forgetUnloadedPass} and by a registry 401; once
+   * a bundle load has begun it stands.
    */
   readonly ensureLoaded: () => Promise<void>;
+  /**
+   * The sign-in ended: a pass that has loaded nothing (its registry read still out,
+   * refused, absent, failed or empty) is forgotten, its answer, if still out, commits
+   * nothing, and the next `ensureLoaded` reads the registry again; a pass past its first
+   * bundle load stands, since a committed contribution cannot be withdrawn.
+   */
+  readonly forgetUnloadedPass: () => void;
 }
 
 const INITIAL: PluginLoaderState = {
@@ -76,6 +86,9 @@ const INITIAL: PluginLoaderState = {
 export function createPluginLoader(deps: PluginLoaderDeps): PluginLoader {
   const store = createStore<PluginLoaderState>(() => INITIAL);
   let inFlight: Promise<void> | null = null;
+  // The pass that may still be forgotten. A pass stands from its first bundle load,
+  // because the registry commits what cannot be withdrawn.
+  let unloaded: { forgotten: boolean } | null = null;
 
   // The loader stays the single driver of load-pass state; the SDK host-state
   // store is a mirror of it that feature pages subscribe to (they cannot import
@@ -85,19 +98,27 @@ export function createPluginLoader(deps: PluginLoaderDeps): PluginLoader {
     setPluginHostState(state);
   });
 
-  const run = async (): Promise<void> => {
+  const forgetUnloadedPass = (): void => {
+    if (unloaded === null) return;
+    unloaded.forgotten = true;
+    unloaded = null;
+    inFlight = null;
+    store.setState(INITIAL);
+  };
+
+  const run = async (pass: { forgotten: boolean }): Promise<void> => {
     store.setState({ ...INITIAL, status: 'loading' });
 
     let manifests;
     try {
       manifests = await deps.api.listStudioPlugins();
     } catch (error) {
+      if (pass.forgotten) return;
       const disposition = classifyRegistryError(error);
       if (disposition.kind === 'unauthorized') {
-        // The client ended the sign-in on this 401, so it is NOT a plugin error. Reset so
-        // the next authenticated pass re-fetches the registry.
-        inFlight = null;
-        store.setState(INITIAL);
+        // The registry refused this pass's key: the sign-in it was made under has ended,
+        // so the next sign-in's call reads the registry again.
+        forgetUnloadedPass();
         return;
       }
       // A 403 (absence) completes the pass empty; any other failure completes it
@@ -106,6 +127,8 @@ export function createPluginLoader(deps: PluginLoaderDeps): PluginLoader {
       store.setState({ ...INITIAL, status: 'ready', registryError });
       return;
     }
+    if (pass.forgotten) return;
+    if (manifests.length > 0) unloaded = null;
 
     const loaded: string[] = [];
     const plugins: { name: string; version: string }[] = [];
@@ -126,9 +149,13 @@ export function createPluginLoader(deps: PluginLoaderDeps): PluginLoader {
   };
 
   const ensureLoaded = (): Promise<void> => {
-    inFlight ??= run();
+    if (inFlight === null) {
+      const pass = { forgotten: false };
+      unloaded = pass;
+      inFlight = run(pass);
+    }
     return inFlight;
   };
 
-  return { store, ensureLoaded };
+  return { store, ensureLoaded, forgetUnloadedPass };
 }

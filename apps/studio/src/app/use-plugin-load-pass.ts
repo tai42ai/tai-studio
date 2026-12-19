@@ -55,11 +55,11 @@ export function usePluginLoadPass(
 
   useEffect(() => {
     // Eager post-login load so contributed tool panels are ready; loud plugin
-    // errors surface on `/plugins/*`, and a 401 here redirects to /login. The pass
-    // is gated on the capability projection: a full projection always loads; a
-    // scoped session loads only when it can reach the registry route, else it skips
-    // with no plugin nav and no error card (absence is the correct rendering of
-    // "not yours"). On `failed`/`loading` it defers.
+    // errors surface on `/plugins/*`, and a 401 of a live key ends the sign-in and the
+    // pass is forgotten. The pass is gated on the capability projection: a full
+    // projection always loads; a scoped session loads only when it can reach the
+    // registry route, else it skips with no plugin nav and no error card (absence is
+    // the correct rendering of "not yours"). On `failed`/`loading` it defers.
     if (state.status !== 'ready') return;
     const projection = state.projection;
     if (isFullProjection(projection) || coversAnyRoute(projection, [PLUGIN_REGISTRY_ROUTE])) {

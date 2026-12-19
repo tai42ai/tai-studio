@@ -30,6 +30,7 @@ import { type ReactNode, useEffect } from 'react';
 
 import { AppErrorBoundary } from './error-boundary';
 import { JqPrimitivesProvider } from './jq-primitives';
+import type { PluginLoader } from './plugin-loader';
 import type { AppRouter } from './router';
 import { useShellTemplatedTextCatalog } from './templated-text-catalog';
 
@@ -38,6 +39,7 @@ export interface StudioAppConfig {
   readonly apiClient: ApiClient;
   readonly queryClient: QueryClient;
   readonly router: AppRouter;
+  readonly pluginLoader: PluginLoader;
   readonly navigation: NavigationContextValue;
   /** Holders the router/api-client read lazily; `Inner` mirrors live React auth into them. */
   readonly tokenHolder: { current: string | null };
@@ -45,7 +47,8 @@ export interface StudioAppConfig {
 }
 
 export function createStudioApp(config: StudioAppConfig): () => ReactNode {
-  const { apiClient, queryClient, router, navigation, tokenHolder, authHolder } = config;
+  const { apiClient, queryClient, router, pluginLoader, navigation, tokenHolder, authHolder } =
+    config;
 
   function Inner(): ReactNode {
     const auth = useAuth();
@@ -57,10 +60,14 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
 
     // Re-run guards when auth flips: logout bounces the current authed route to
     // /login; login re-validates the guarded destination. On any transition to
-    // logged-out (explicit sign-out or a 401) the query cache is cleared, so a
-    // later sign-in on a shared machine never flashes the prior session's data.
+    // logged-out (explicit sign-out or a 401) the query cache is cleared and a plugin
+    // pass that loaded nothing is forgotten, so a later sign-in on a shared machine
+    // never flashes the prior session's data and reads the registry with its own key.
     useEffect(() => {
-      if (!auth.isAuthenticated) queryClient.clear();
+      if (!auth.isAuthenticated) {
+        queryClient.clear();
+        pluginLoader.forgetUnloadedPass();
+      }
       void router.invalidate();
     }, [auth.isAuthenticated]);
 

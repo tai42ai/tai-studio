@@ -4,16 +4,18 @@
  * bundle with no `register` export, and a `register` that throws each render a LOUD
  * error card; a 401 during the registry fetch is a login redirect, never an error
  * card; and a cold deep link to a plugin page resolves through the gate (no 404 on
- * first paint).
+ * first paint). A pass that has loaded nothing belongs to the sign-in it started under.
  */
+import { ApiUnauthorizedError } from '@tai42/api-client';
 import { type PluginContext, STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
 import { getContributions } from '@tai42/studio-sdk/host';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installServer, renderStudio, server } from './test-harness';
+import { FULL_PROJECTION, installServer, renderStudio, server, signIn } from './test-harness';
 
 installServer();
 
@@ -480,5 +482,208 @@ describe('studio-plugin loader', () => {
     // The injected stylesheet is detached and nothing the register staged commits.
     expect(removeA).toHaveBeenCalledTimes(1);
     expect(getContributions().pages).toHaveLength(0);
+  });
+});
+
+const answer = (data: unknown) => HttpResponse.json({ data });
+const unauthorized = () => HttpResponse.json({ error: 'unauthorized' }, { status: 401 });
+const forbidden = () => HttpResponse.json({ error: 'forbidden' }, { status: 403 });
+
+/** A promise the test settles itself, to hold an answer back. */
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { open, opened };
+}
+
+/** The acme bundle: one page and its nav entry. */
+const acmeModule = () =>
+  pluginModule((ctx) => {
+    ctx.registerPage({
+      path: 'dashboard',
+      title: 'Dashboard',
+      component: () => <div>acme dashboard</div>,
+    });
+    ctx.registerNavEntry({ path: 'dashboard', title: 'Acme nav' });
+  });
+
+/**
+ * Serve the registry per key, recording the key of each read, beside a tools page and a
+ * sign-out with no server session to revoke.
+ */
+function serveRegistry(answers: Record<string, () => Response | Promise<Response>>) {
+  const registryKeys: string[] = [];
+  server.use(
+    http.get('*/api/plugins', ({ request }) => {
+      const key = request.headers.get('x-api-key') ?? '';
+      registryKeys.push(key);
+      return answers[key]?.() ?? unauthorized();
+    }),
+    http.get('*/api/tools', () => answer([])),
+    http.get('*/api/tools/tags', () => answer([])),
+    http.post('*/api/auth/logout', () =>
+      HttpResponse.json({ error: 'not found' }, { status: 404 }),
+    ),
+  );
+  return registryKeys;
+}
+
+async function signOut(): Promise<void> {
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out' }));
+  await screen.findByLabelText('API key');
+}
+
+describe('a load pass across sign-ins', () => {
+  it('a sign-in after the earlier key’s late registry 401 loads its own plugins (deep link)', async () => {
+    const old = gate();
+    const registryKeys = serveRegistry({
+      'old-key': () => old.opened.then(unauthorized),
+      'new-key': () => answer([manifest()]),
+    });
+    server.use(
+      http.get('*/api/auth/me', ({ request }) =>
+        request.headers.get('x-api-key') === 'old-key' ? unauthorized() : answer(FULL_PROJECTION),
+      ),
+    );
+    const { studio } = renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/plugins/acme/dashboard',
+      importModule: acmeModule,
+    });
+    const reads = vi.spyOn(studio.apiClient, 'listStudioPlugins');
+
+    await signIn('new-key');
+    await waitFor(() => {
+      expect(registryKeys).toEqual(['old-key', 'new-key']);
+    });
+    await act(async () => {
+      old.open();
+      await expect(reads.mock.results[0]?.value).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+
+    expect(await screen.findByText('acme dashboard')).toBeInTheDocument();
+    expect(registryKeys).toEqual(['old-key', 'new-key']);
+  });
+
+  it('a sign-in after the earlier key’s late registry 401 loads its own plugins (core page)', async () => {
+    const oldAsked = gate();
+    const old = gate();
+    const fresh = gate();
+    const registryKeys = serveRegistry({
+      'old-key': () => {
+        oldAsked.open();
+        return old.opened.then(unauthorized);
+      },
+      'new-key': () => fresh.opened.then(() => answer([manifest()])),
+    });
+    server.use(
+      http.get('*/api/tools', async ({ request }) => {
+        if (request.headers.get('x-api-key') !== 'old-key') return answer([]);
+        await oldAsked.opened;
+        return unauthorized();
+      }),
+    );
+    const { studio } = renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/tools',
+      importModule: acmeModule,
+    });
+    const reads = vi.spyOn(studio.apiClient, 'listStudioPlugins');
+
+    await signIn('new-key');
+    await waitFor(() => {
+      expect(registryKeys).toEqual(['old-key', 'new-key']);
+    });
+    // The refusal lands while the new sign-in's own read is still out.
+    await act(async () => {
+      old.open();
+      await expect(reads.mock.results[0]?.value).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+    fresh.open();
+
+    expect(await screen.findByRole('link', { name: 'Acme nav' })).toBeInTheDocument();
+    expect(studio.pluginLoader.store.getState().status).toBe('ready');
+    expect(registryKeys).toEqual(['old-key', 'new-key']);
+  });
+
+  it('a forgotten pass’s late registry answer commits nothing', async () => {
+    const old = gate();
+    const registryKeys = serveRegistry({
+      'old-key': () => old.opened.then(() => answer([manifest()])),
+      'new-key': () => answer([manifest()]),
+    });
+    const importModule = vi.fn(acmeModule);
+    const { studio } = renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/tools',
+      importModule,
+    });
+    const reads = vi.spyOn(studio.apiClient, 'listStudioPlugins');
+    await waitFor(() => {
+      expect(registryKeys).toEqual(['old-key']);
+    });
+
+    await signOut();
+    await signIn('new-key');
+    expect(await screen.findByRole('link', { name: 'Acme nav' })).toBeInTheDocument();
+    await act(async () => {
+      old.open();
+      await reads.mock.results[0]?.value;
+    });
+
+    expect(importModule).toHaveBeenCalledTimes(1);
+    expect(getContributions().pages).toHaveLength(1);
+    expect(studio.pluginLoader.store.getState()).toMatchObject({
+      status: 'ready',
+      loaded: ['acme'],
+      errors: {},
+    });
+    expect(registryKeys).toEqual(['old-key', 'new-key']);
+  });
+
+  it('a pass past its first bundle load stands across a sign-out', async () => {
+    const bundle = gate();
+    const registryKeys = serveRegistry({
+      'old-key': () => answer([manifest()]),
+      'new-key': () => answer([manifest()]),
+    });
+    const importModule = vi.fn(() => bundle.opened.then(acmeModule));
+    renderStudio({ sessionKey: 'old-key', initialPath: '/tools', importModule });
+    await waitFor(() => {
+      expect(importModule).toHaveBeenCalledTimes(1);
+    });
+
+    await signOut();
+    await signIn('new-key');
+    await screen.findByRole('button', { name: 'Sign out' });
+    bundle.open();
+
+    expect(await screen.findByRole('link', { name: 'Acme nav' })).toBeInTheDocument();
+    expect(importModule).toHaveBeenCalledTimes(1);
+    expect(registryKeys).toEqual(['old-key']);
+  });
+
+  it('a pass that loaded nothing is forgotten at the sign-out', async () => {
+    const registryKeys = serveRegistry({
+      'old-key': forbidden,
+      'new-key': () => answer([manifest()]),
+    });
+    const { studio } = renderStudio({
+      sessionKey: 'old-key',
+      initialPath: '/tools',
+      importModule: acmeModule,
+    });
+    await waitFor(() => {
+      expect(studio.pluginLoader.store.getState().status).toBe('ready');
+    });
+
+    await signOut();
+    expect(studio.pluginLoader.store.getState().status).toBe('idle');
+    await signIn('new-key');
+
+    expect(await screen.findByRole('link', { name: 'Acme nav' })).toBeInTheDocument();
+    expect(registryKeys).toEqual(['old-key', 'new-key']);
   });
 });

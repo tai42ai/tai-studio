@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installServer, renderStudio, server } from './test-harness';
+import { installServer, renderStudio, server, signIn } from './test-harness';
 
 installServer();
 
@@ -24,13 +24,6 @@ const okTools = http.get('*/api/tools', () => HttpResponse.json({ data: [] }));
 // The tools page additionally reads the per-tool tag map on mount; an empty map
 // keeps the flat list (no grouping) while satisfying the strict unhandled-request guard.
 const okToolTags = http.get('*/api/tools/tags', () => HttpResponse.json({ data: [] }));
-
-async function signIn(key: string): Promise<void> {
-  const user = userEvent.setup();
-  const input = await screen.findByLabelText('API key');
-  await user.type(input, key);
-  await user.click(screen.getByRole('button', { name: 'Sign in' }));
-}
 
 describe('auth flow', () => {
   it('in-memory default: an unauthenticated data route redirects to /login capturing returnTo', async () => {

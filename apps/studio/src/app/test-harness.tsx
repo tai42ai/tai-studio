@@ -10,7 +10,8 @@
  */
 import { type ApiClient, createApiClient, type MeProjection } from '@tai42/api-client';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { cleanup, render, type RenderResult } from '@testing-library/react';
+import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { type SetupServer, setupServer } from 'msw/node';
 import { StrictMode } from 'react';
@@ -189,4 +190,12 @@ export function renderStudio(options: HarnessOptions = {}): HarnessResult {
   );
   const result = render(app);
   return { ...result, studio };
+}
+
+/** Sign in with an API key on the login screen. */
+export async function signIn(key: string): Promise<void> {
+  const user = userEvent.setup();
+  const input = await screen.findByLabelText('API key');
+  await user.type(input, key);
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
 }

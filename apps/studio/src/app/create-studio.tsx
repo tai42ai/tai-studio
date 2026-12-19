@@ -118,6 +118,7 @@ export function createStudio(deps: StudioDeps): Studio {
     apiClient,
     queryClient,
     router,
+    pluginLoader,
     navigation,
     tokenHolder,
     authHolder,

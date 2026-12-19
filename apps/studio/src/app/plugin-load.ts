@@ -1,6 +1,6 @@
 /**
  * The per-plugin load mechanics behind {@link createPluginLoader}: classifying a
- * registry-fetch failure (login redirect vs absence vs loud error), injecting a
+ * registry-fetch failure (refused key vs absence vs loud error), injecting a
  * plugin's SRI'd stylesheets before its JS, and loading one bundle's `register`
  * entry through {@link loadPlugin} with full cleanup on any failure.
  */
@@ -19,16 +19,18 @@ function bundleUrl(name: string, entry: string): string {
   return `/api/plugins/${name}/studio/${entry}`;
 }
 
-/** How a registry-fetch failure is handled: a login redirect, silent absence, or a loud error. */
+/** How a registry-fetch failure is handled: a refusal of the pass's key, silent absence,
+ * or a loud error. */
 export type RegistryDisposition =
   | { readonly kind: 'unauthorized' }
   | { readonly kind: 'absent' }
   | { readonly kind: 'error'; readonly message: string };
 
 /**
- * Classify a registry-fetch error: a 401 is a LOGIN REDIRECT (never a plugin error),
- * a 403 is ABSENCE (the route is outside this session's capabilities — the pass
- * completes empty), and anything else is a loud error surfaced on `/plugins/*`.
+ * Classify a registry-fetch error: a 401 is the refusal of the pass's key (the pass is
+ * forgotten, never a plugin error), a 403 is ABSENCE (the route is outside this
+ * session's capabilities — the pass completes empty), and anything else is a loud
+ * error surfaced on `/plugins/*`.
  */
 export function classifyRegistryError(error: unknown): RegistryDisposition {
   if (error instanceof ApiUnauthorizedError) return { kind: 'unauthorized' };
