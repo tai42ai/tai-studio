@@ -2,9 +2,10 @@
  * The RUN PANEL for a selected tool.
  *
  * PANEL-VS-AUTOFORM: a plugin may contribute a rich run panel for a specific tool via
- * `context.registerToolPanel`. `RunPanel` fetches the tool's params schema, then
- * consults the live plugin registry: if a panel targets this tool it is rendered with
- * `ToolPanelProps`; OTHERWISE — the common case — the schema-driven AUTO-FORM path runs.
+ * `context.registerToolPanel`. `RunPanel` fetches the tool's params schema, then reads
+ * what the plugin load pass committed: if a panel targets this tool it is rendered with
+ * `ToolPanelProps`; OTHERWISE — the common case, and until the pass is `ready` — the
+ * schema-driven AUTO-FORM path runs.
  *
  * The auto-form seeds its value from the schema, renders the `SchemaForm`, and on Run
  * validates BEFORE calling `runTool`. The run is a synchronous POST under a client
@@ -27,7 +28,7 @@ import {
   useApi,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import { getContributions } from '@tai42/studio-sdk/host';
+import { usePluginContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -197,6 +198,7 @@ export function AutoFormRunPanel({
 
 export function RunPanel({ toolName }: { readonly toolName: string }): ReactNode {
   const api = useApi();
+  const { status, contributions } = usePluginContributions();
   const query = useQuery({
     queryKey: toolSchemaKey(toolName),
     queryFn: () => api.getToolSchema(toolName),
@@ -215,7 +217,7 @@ export function RunPanel({ toolName }: { readonly toolName: string }): ReactNode
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
-  const panel = getContributions().toolPanels.get(toolName);
+  const panel = status === 'ready' ? contributions.toolPanels.get(toolName) : undefined;
   if (panel) {
     const PanelComponent = panel.component;
     const panelProps: ToolPanelProps = {

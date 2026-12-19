@@ -8,13 +8,13 @@
  *  - a clean Run renders the typed result viewer;
  *  - a run error surfaces the GENERIC error state;
  *  - a client-timeout expiry surfaces the DISTINCT "still executing" state;
- *  - with no contribution the auto-form renders; after a plugin registers a
- *    panel the contributed panel renders instead.
+ *  - with no contribution the auto-form renders; once the load pass has committed a
+ *    panel for the tool the contributed panel renders instead.
  */
 import { ApiError, ApiSchemaError, toolRunList, toolRunRecord } from '@tai42/api-client';
 import { type ToolPanelProps } from '@tai42/studio-sdk';
-import { loadPlugin } from '@tai42/studio-sdk/host';
-import { __resetContributions } from '@tai42/studio-sdk/testing';
+import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
+import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -54,7 +54,12 @@ const EMPTY_OBJECT_SCHEMA = { type: 'object', properties: {}, required: [] } as 
 
 afterEach(() => {
   __resetContributions();
+  __resetPluginHostState();
 });
+
+function hostState(status: PluginLoaderState['status']): PluginLoaderState {
+  return { status, loaded: [], plugins: [], errors: {}, registryError: null };
+}
 
 describe('RunPanel — auto-form from a fetched schema', () => {
   it('renders the schema-driven form when the schema loads', async () => {
@@ -536,6 +541,7 @@ describe('RunPanel — panel vs auto-form', () => {
       },
       NO_HOST_INPUTS,
     );
+    setPluginHostState(hostState('ready'));
 
     const client: StubApiClient = {
       getToolSchema: vi.fn().mockResolvedValue({
@@ -547,6 +553,33 @@ describe('RunPanel — panel vs auto-form', () => {
     renderWithProviders(<RunPanel toolName="echo" />, { client });
 
     expect(await screen.findByText('Custom panel for echo')).toBeInTheDocument();
+    expect(screen.queryByTestId('schema-form')).toBeNull();
+  });
+
+  it('replaces the auto-form once the load pass commits a panel for the tool', async () => {
+    setPluginHostState(hostState('loading'));
+    const client: StubApiClient = {
+      getToolSchema: vi.fn().mockResolvedValue({
+        input: EMPTY_OBJECT_SCHEMA,
+        output: null,
+        description: null,
+      }),
+    };
+    renderWithProviders(<RunPanel toolName="echo" />, { client });
+    expect(await screen.findByTestId('schema-form')).toBeInTheDocument();
+
+    await loadPlugin(
+      'acme',
+      (ctx) => {
+        ctx.registerToolPanel({ toolName: 'echo', component: () => <div>Echo panel</div> });
+      },
+      NO_HOST_INPUTS,
+    );
+    act(() => {
+      setPluginHostState(hostState('ready'));
+    });
+
+    expect(screen.getByText('Echo panel')).toBeInTheDocument();
     expect(screen.queryByTestId('schema-form')).toBeNull();
   });
 
@@ -570,6 +603,7 @@ describe('RunPanel — panel vs auto-form', () => {
       },
       NO_HOST_INPUTS,
     );
+    setPluginHostState(hostState('ready'));
     const refusal = new ApiError('tool is busy', 503);
     const client: StubApiClient = {
       getToolSchema: vi.fn().mockResolvedValue({
