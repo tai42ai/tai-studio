@@ -1,21 +1,7 @@
-/**
- * Payload-shape guards for the answer renderers: the props every submittable renderer
- * takes, the untrusted-payload coercions, the caller's per-field words, and the form's
- * initial value.
- */
+/** The caller's own words for a question: its `wording` as the answer controls read it. */
 import type { FormWording, Interaction, Wording } from '@tai42/api-client';
 
-import { isRecord } from '../../guards';
-import { defaultValueForSchema } from '../../schema-form/default-value';
-import type { FieldWords, JsonSchema } from '../../schema-form/types';
-
-/** Props every submittable renderer takes. `onSubmit` emits the format's answer. */
-export interface AnswerRendererProps {
-  readonly interaction: Interaction;
-  readonly onSubmit: (answer: unknown) => void;
-  /** The answer is being sent. */
-  readonly pending: boolean;
-}
+import type { FieldWords } from '../../schema-form/types';
 
 /** A non-blank string of the caller's words, else `undefined` (shows the default). */
 export function nonBlankString(value: unknown): string | undefined {
@@ -82,22 +68,4 @@ export function formFieldWording(
   });
   // Built from entries so every field name, `__proto__` included, lands as an own key.
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
-}
-
-/** `value` as a `string[]`, or `null` when it is not an array of only strings. */
-export function asStringArray(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  const strings = value.filter((item): item is string => typeof item === 'string');
-  return strings.length === value.length ? strings : null;
-}
-
-/**
- * The initial form value: the schema's defaults with any per-send `values` laid over
- * the top-level properties. A form schema is object-shaped, so the overlay is a
- * shallow merge; a non-object seed (no valid property to key onto) keeps the default.
- */
-export function initialFormValue(schema: JsonSchema, values: Record<string, unknown>): unknown {
-  const base = defaultValueForSchema(schema);
-  if (Object.keys(values).length === 0) return base;
-  return isRecord(base) ? { ...base, ...values } : base;
 }

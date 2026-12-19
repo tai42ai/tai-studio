@@ -11,7 +11,7 @@ import { SchemaForm } from '../../schema-form/SchemaForm';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import { Button } from '../primitives';
 import { AnswerButton } from './answer-button';
-import type { FormFieldWords } from './answer-schema';
+import type { FormFieldWords } from './caller-words';
 import { DisplayBlocks, ReviewReadback } from './form-display';
 import { FormStepStatus, ReactionErrorNotice, type ReactionFailure } from './form-lines';
 import {

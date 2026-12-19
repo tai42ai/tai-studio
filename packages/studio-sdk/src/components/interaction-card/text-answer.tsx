@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import type { AnswerRendererProps } from './answer-schema';
-import { nonBlankString, wordingOf } from './answer-schema';
+import type { AnswerRendererProps } from './answer-renderer-props';
+import { nonBlankString, wordingOf } from './caller-words';
 import { TextControl } from './text-control';
 
 export function TextAnswer({ interaction, onSubmit, pending }: AnswerRendererProps): ReactNode {

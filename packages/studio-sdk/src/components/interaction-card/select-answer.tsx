@@ -5,13 +5,20 @@ import { Field } from '../field';
 import { RadioGroup } from '../radio-group';
 import { Select } from '../select';
 import { AnswerButton } from './answer-button';
-import type { AnswerRendererProps } from './answer-schema';
-import { asStringArray, nonBlankString, wordingOf } from './answer-schema';
+import type { AnswerRendererProps } from './answer-renderer-props';
+import { nonBlankString, wordingOf } from './caller-words';
 import { MalformedPayload } from './malformed-payload';
 import { answerStackStyle } from './renderer-styles';
 
 /** At most this many `select` options render as radios; more fall back to a Select. */
 const RADIO_MAX_OPTIONS = 3;
+
+/** `value` as a `string[]`, or `null` when it is not an array of only strings. */
+function asStringArray(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const strings = value.filter((item): item is string => typeof item === 'string');
+  return strings.length === value.length ? strings : null;
+}
 
 export function SelectAnswer({ interaction, onSubmit, pending }: AnswerRendererProps): ReactNode {
   // `''` = nothing chosen yet; the control stays CONTROLLED from first render.

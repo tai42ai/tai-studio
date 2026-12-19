@@ -13,9 +13,10 @@ import { schemaWithSendOptions, withFoldedUpdate } from '../../schema-form/offer
 import { fieldNamesOf } from '../../schema-form/page-elements';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import { validateAgainstSchema } from '../../schema-form/validate';
-import type { AnswerRendererProps, FormFieldWords } from './answer-schema';
-import { formFieldWording, initialFormValue, nonBlankString, wordingOf } from './answer-schema';
-import { parseFormPayload } from './form-payload';
+import type { AnswerRendererProps } from './answer-renderer-props';
+import type { FormFieldWords } from './caller-words';
+import { formFieldWording, nonBlankString, wordingOf } from './caller-words';
+import { initialFormValue, parseFormPayload } from './form-payload';
 import { SinglePageForm, SteppedForm } from './form-surfaces';
 import { MalformedPayload } from './malformed-payload';
 import { useFormSubmit } from './use-form-submit';

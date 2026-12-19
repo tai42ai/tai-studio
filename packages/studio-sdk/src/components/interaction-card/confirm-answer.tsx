@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { AnswerButton } from './answer-button';
-import type { AnswerRendererProps } from './answer-schema';
-import { nonBlankString, wordingOf } from './answer-schema';
+import type { AnswerRendererProps } from './answer-renderer-props';
+import { nonBlankString, wordingOf } from './caller-words';
 import { buttonRowStyle } from './renderer-styles';
 
 export function ConfirmAnswer({ interaction, onSubmit, pending }: AnswerRendererProps): ReactNode {

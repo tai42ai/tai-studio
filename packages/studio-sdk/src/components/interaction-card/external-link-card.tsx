@@ -2,7 +2,7 @@ import type { Interaction } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
 import { ExternalLinkButton } from '../external-link';
-import { nonBlankString, wordingOf } from './answer-schema';
+import { nonBlankString, wordingOf } from './caller-words';
 import { MalformedPayload } from './malformed-payload';
 
 export function ExternalLinkCard({

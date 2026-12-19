@@ -18,7 +18,7 @@ import type { JsonSchema } from '../../schema-form/types';
 import { formatReadbackValue, slotValueText } from '../../schema-form/value-text';
 import { isFieldVisible } from '../../schema-form/visibility';
 import { MediaImage } from '../served-media';
-import type { FormFieldWords } from './answer-schema';
+import type { FormFieldWords } from './caller-words';
 import {
   displayBodyStyle,
   displayHeadingStyle,
