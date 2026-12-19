@@ -27,6 +27,7 @@ vi.mock('@tai42/studio-sdk', async (importOriginal) => ({
 const AT = '2026-12-02T10:00:00Z';
 const SKILLS = '.claude/skills';
 const ASLEEP_LINE = 'The workspace is asleep. Listing it wakes the sandbox.';
+const OFF_LINE = 'The sandbox is off. Listing the workspace starts it.';
 
 const dir = (name: string): WorkspaceEntry => ({ name, kind: 'dir', bytes: 0, modified_at: AT });
 const file = (name: string, bytes = 1536): WorkspaceEntry => ({
@@ -155,12 +156,14 @@ describe('the body by state and compute', () => {
     ['closing', 'running', 'The workspace was removed with the close.'],
     ['closed', 'none', 'The workspace was removed with the close.'],
     ['idle', 'asleep', ASLEEP_LINE],
-    ['failed', 'none', ASLEEP_LINE],
     ['expired', 'asleep', ASLEEP_LINE],
+    ['idle', 'none', OFF_LINE],
+    ['failed', 'none', OFF_LINE],
+    ['expired', 'none', OFF_LINE],
   ] as const)('says in %s (%s) its line and sends no read', async (state, compute, line) => {
     await renderPanel({ state, compute });
     expect(screen.getByText(line)).toBeInTheDocument();
-    expect(queryButton('List files') !== null).toBe(line === ASLEEP_LINE);
+    expect(queryButton('List files') !== null).toBe(line === ASLEEP_LINE || line === OFF_LINE);
     expect(button('Refresh')).toBeDisabled();
     expect(listed()).toEqual([]);
   });
@@ -218,6 +221,21 @@ describe('a workspace whose sandbox is down', () => {
     expect(screen.getByText('Waking the sandbox…')).toBeInTheDocument();
     answer.resolve({ entries: [file('woken.md')] });
     expect(await screen.findByText('woken.md')).toBeInTheDocument();
+    expect(listed()).toEqual(['']);
+  });
+
+  it('says one that was off is starting until the answer', async () => {
+    const answer = held<schemas.WorkspaceListing>();
+    api.listSessionDir.mockReturnValueOnce(answer.promise);
+    const { user, become } = await renderPanel({ compute: 'none' });
+    await user.click(button('List files'));
+    for (const compute of ['none', 'creating', 'running'] as const) {
+      await become({ compute });
+      expect(screen.getByText('The sandbox is starting…')).toBeInTheDocument();
+      expect(screen.queryByText('Waking the sandbox…')).toBeNull();
+    }
+    answer.resolve({ entries: [file('started.md')] });
+    expect(await screen.findByText('started.md')).toBeInTheDocument();
     expect(listed()).toEqual(['']);
   });
 

@@ -674,6 +674,7 @@ interface StateCase {
 
 const MESSAGE = 'Message the agent';
 const ASLEEP = 'The workspace is asleep. Listing it wakes the sandbox.';
+const OFF = 'The sandbox is off. Listing the workspace starts it.';
 const REMOVED = 'The workspace was removed with the close.';
 
 const STATE_CASES: readonly StateCase[] = [
@@ -720,7 +721,7 @@ const STATE_CASES: readonly StateCase[] = [
     line: 'The sandbox is off. Your next message starts it.',
     acts: ['Fork…', 'Move to version…', 'Close…'],
     composer: MESSAGE,
-    workspace: ASLEEP,
+    workspace: OFF,
     uploads: true,
   },
   {
@@ -750,7 +751,7 @@ const STATE_CASES: readonly StateCase[] = [
     line: 'The session failed: the engine is away. Your next message retries.',
     acts: ['Fork…', 'Move to version…', 'Close…'],
     composer: 'Send a message to retry',
-    workspace: ASLEEP,
+    workspace: OFF,
     uploads: true,
   },
   {

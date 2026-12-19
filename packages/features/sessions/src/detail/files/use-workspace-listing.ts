@@ -10,6 +10,9 @@ import { useEffect, useState } from 'react';
 import type { FilesBody } from '../state/state-table';
 import { workspaceFilesKey } from './workspace-files-key';
 
+/** A sandbox that is down, which a listing brings up. */
+type DownBody = Extract<FilesBody, 'asleep' | 'off'>;
+
 /** The state's own body, or how far the reading of the listing came. */
 export type ListingView =
   | { readonly is: Exclude<FilesBody, 'listing'> | 'loading' | 'waking' }
@@ -21,19 +24,22 @@ export interface WorkspaceListingRead {
   readonly read: UseQueryResult<WorkspaceListing>;
   /** Whether the directory is being listed: where not, no read is sent. */
   readonly reading: boolean;
-  /** List a workspace whose sandbox is down, which wakes it. */
-  readonly ask: () => void;
+  /** List a workspace whose sandbox is down, which brings it up. */
+  readonly ask: (from: DownBody) => void;
 }
 
 function listingView(
   body: FilesBody,
-  asked: boolean,
+  askedFrom: DownBody | null,
   read: UseQueryResult<WorkspaceListing>,
 ): ListingView {
   if (body === 'opening' || body === 'removed') return { is: body };
-  if (body !== 'listing' && !asked) return { is: body };
+  if (body !== 'listing' && askedFrom === null) return { is: body };
   if (read.data !== undefined) return { is: 'listing', entries: read.data.entries };
-  if (read.isPending) return { is: asked ? 'waking' : 'loading' };
+  if (read.isPending) {
+    if (askedFrom === null) return { is: 'loading' };
+    return { is: askedFrom === 'off' ? 'starting' : 'waking' };
+  }
   // The sandbox starts again after the listing was refused.
   if (body === 'starting') return { is: 'starting' };
   return { is: 'failed', error: read.error };
@@ -46,8 +52,10 @@ export function useWorkspaceListing(
 ): WorkspaceListingRead {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [asked, setAsked] = useState(false);
-  const reading = body === 'listing' || (asked && (body === 'asleep' || body === 'starting'));
+  // How the sandbox was down when the person asked; `null` while no ask stands.
+  const [askedFrom, setAskedFrom] = useState<DownBody | null>(null);
+  const asked = askedFrom !== null;
+  const reading = body === 'listing' || (asked && body !== 'opening' && body !== 'removed');
   const read = useQuery({
     queryKey: [...workspaceFilesKey(sessionId), path],
     queryFn: ({ signal }) => api.listSessionDir(sessionId, path, signal),
@@ -59,18 +67,18 @@ export function useWorkspaceListing(
   const { isPending, isError, refetch } = read;
   useEffect(() => {
     if (!asked || body !== 'listing' || isPending) return;
-    setAsked(false);
+    setAskedFrom(null);
     if (isError) void refetch();
   }, [asked, body, isPending, isError, refetch]);
 
   return {
-    view: listingView(body, asked, read),
+    view: listingView(body, askedFrom, read),
     read,
     reading,
-    ask: () => {
-      // What was listed before the sandbox slept is not the answer.
+    ask: (from) => {
+      // What was listed before the sandbox went down is not the answer.
       void queryClient.resetQueries({ queryKey: workspaceFilesKey(sessionId) });
-      setAsked(true);
+      setAskedFrom(from);
     },
   };
 }

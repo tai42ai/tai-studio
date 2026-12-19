@@ -18,7 +18,7 @@ export interface ComposerMode {
 }
 
 /** What the files panel shows. */
-export type FilesBody = 'listing' | 'starting' | 'asleep' | 'opening' | 'removed';
+export type FilesBody = 'listing' | 'starting' | 'asleep' | 'off' | 'opening' | 'removed';
 
 export interface FilesMode {
   readonly body: FilesBody;
@@ -42,7 +42,7 @@ const BODY_OF_COMPUTE: Readonly<Record<schemas.SessionCompute, FilesBody>> = {
   running: 'listing',
   creating: 'starting',
   asleep: 'asleep',
-  none: 'asleep',
+  none: 'off',
 };
 
 const takesFiles = (compute: schemas.SessionCompute): FilesMode => ({

@@ -9,6 +9,10 @@ type Session = schemas.Session;
 
 export const CLOSING_TEXT = 'Closing…';
 
+/** What a sandbox does, which the files panel says too. */
+export const SANDBOX_STARTING = 'The sandbox is starting';
+export const SANDBOX_OFF = 'The sandbox is off';
+
 function asleepText({ compute_cause, compute_detail }: Session): string {
   const asleep = 'The sandbox is asleep. Your next message wakes it.';
   if (compute_cause !== 'recovered') return asleep;
@@ -22,11 +26,11 @@ export function idleText(session: Session): string | null {
     case 'running':
       return null;
     case 'creating':
-      return 'The sandbox is starting.';
+      return `${SANDBOX_STARTING}.`;
     case 'asleep':
       return asleepText(session);
     case 'none':
-      return 'The sandbox is off. Your next message starts it.';
+      return `${SANDBOX_OFF}. Your next message starts it.`;
   }
 }
 

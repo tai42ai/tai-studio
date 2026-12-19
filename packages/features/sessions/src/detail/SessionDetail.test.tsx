@@ -258,7 +258,7 @@ describe('each state', () => {
       'none',
       'The sandbox is off. Your next message starts it.',
       REST,
-      'The workspace is asleep. Listing it wakes the sandbox.',
+      'The sandbox is off. Listing the workspace starts it.',
     ],
     [
       'running',
@@ -273,7 +273,7 @@ describe('each state', () => {
       'none',
       'The session failed: no engine. Your next message retries.',
       REST,
-      'The workspace is asleep. Listing it wakes the sandbox.',
+      'The sandbox is off. Listing the workspace starts it.',
     ],
     [
       'expired',

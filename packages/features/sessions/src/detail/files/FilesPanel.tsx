@@ -15,6 +15,7 @@ import { type ReactNode, useId, useRef } from 'react';
 
 import type { DetailReads } from '../record/use-detail-reads';
 import { stateRow } from '../state/state-table';
+import { SANDBOX_OFF, SANDBOX_STARTING } from '../state/state-text';
 import { EntriesTable } from './EntriesTable';
 import { PathBreadcrumb } from './PathBreadcrumb';
 import { UploadActs } from './UploadActs';
@@ -44,13 +45,20 @@ function Waiting({ children }: { readonly children: string }): ReactNode {
   );
 }
 
-function Asleep({ onList }: { readonly onList: () => void }): ReactNode {
+/** A workspace whose sandbox is down: what `children` says of it, over the act that lists it. */
+function Down({
+  onList,
+  children,
+}: {
+  readonly onList: () => void;
+  readonly children: string;
+}): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   useFocusReturnOnLeave(root);
   return (
     <div ref={root}>
       <Stack gap={2}>
-        <Line>The workspace is asleep. Listing it wakes the sandbox.</Line>
+        <Line>{children}</Line>
         <div>
           <Button type="button" onClick={onList}>
             List files
@@ -75,9 +83,27 @@ function PanelBody({ sessionId, files, listing }: PanelBodyProps): ReactNode {
     case 'opening':
       return <Line>The workspace is being prepared.</Line>;
     case 'starting':
-      return <Waiting>The sandbox is starting…</Waiting>;
+      return <Waiting>{`${SANDBOX_STARTING}…`}</Waiting>;
     case 'asleep':
-      return <Asleep onList={ask} />;
+      return (
+        <Down
+          onList={() => {
+            ask('asleep');
+          }}
+        >
+          The workspace is asleep. Listing it wakes the sandbox.
+        </Down>
+      );
+    case 'off':
+      return (
+        <Down
+          onList={() => {
+            ask('off');
+          }}
+        >
+          {`${SANDBOX_OFF}. Listing the workspace starts it.`}
+        </Down>
+      );
     case 'waking':
       return <Waiting>Waking the sandbox…</Waiting>;
     case 'loading':

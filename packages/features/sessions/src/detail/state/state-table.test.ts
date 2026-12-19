@@ -46,7 +46,7 @@ describe('the table of states', () => {
   it.each(['idle', 'running', 'waiting', 'failed', 'expired'] as const)(
     'shows the files of a session in %s by its compute',
     (state) => {
-      expect(bodies(state)).toEqual(['listing', 'starting', 'asleep', 'asleep']);
+      expect(bodies(state)).toEqual(['listing', 'starting', 'asleep', 'off']);
     },
   );
 
