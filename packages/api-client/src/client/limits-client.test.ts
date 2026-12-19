@@ -1,4 +1,7 @@
-/** Transport-level tests for `getMyLimits`: its URL and its parse of the caller's limits and counts. */
+/**
+ * Transport-level tests for the limits sub-client: the caller's own limits and counts, and
+ * the read and replacement of one person's override.
+ */
 import { describe, expect, it, vi } from 'vitest';
 
 import { type ApiConfig, ApiSchemaError } from '../index';
