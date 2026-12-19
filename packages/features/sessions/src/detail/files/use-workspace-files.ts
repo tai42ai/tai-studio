@@ -7,7 +7,7 @@ import { errorMessage, readAgain, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
-import { workspaceFilesKey } from './workspace-files-key';
+import { workspaceFilesKey } from '../../keys';
 import type { Placement } from './workspace-path';
 
 type UploadState =

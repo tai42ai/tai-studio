@@ -13,6 +13,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 
+import { sessionQuestionsKey } from '../../keys';
 import type { Timeline } from '../fold';
 import { standingQuestions } from './standing-questions';
 
@@ -55,7 +56,7 @@ export interface SessionQuestions {
 export function useSessionQuestions(sessionId: string, timeline: Timeline): SessionQuestions {
   const api = useApi();
   const queryClient = useQueryClient();
-  const queryKey = useMemo(() => ['sessions', 'questions', sessionId] as const, [sessionId]);
+  const queryKey = useMemo(() => sessionQuestionsKey(sessionId), [sessionId]);
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => readEveryPage(api, signal),

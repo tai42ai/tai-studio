@@ -25,6 +25,16 @@ export function sessionDetailKey(id: string) {
   return ['sessions', 'detail', id] as const;
 }
 
+/** Every listing of a session's workspace; a directory's own adds its path. */
+export function workspaceFilesKey(sessionId: string) {
+  return ['sessions', 'files', sessionId] as const;
+}
+
+/** The caller's pending questions (`GET /api/interactions`), as one session's screen reads them. */
+export function sessionQuestionsKey(sessionId: string) {
+  return ['sessions', 'questions', sessionId] as const;
+}
+
 /** The installed agent kinds (`GET /api/agent-kinds`), under the key every screen reads them by. */
 export const agentKindsKey = ['agents', 'kinds'] as const;
 

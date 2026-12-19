@@ -7,8 +7,8 @@ import { useApi } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
+import { workspaceFilesKey } from '../../keys';
 import type { FilesBody } from '../state/state-table';
-import { workspaceFilesKey } from './workspace-files-key';
 
 /** A sandbox that is down, which a listing brings up. */
 type DownBody = Extract<FilesBody, 'asleep' | 'off'>;
