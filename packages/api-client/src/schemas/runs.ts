@@ -41,7 +41,8 @@ export const runConnection = z.union([
 export type RunConnection = z.infer<typeof runConnection>;
 
 const runCallFields = {
-  call_id: z.string(),
+  /** The engine's own id of the call, `null` where no engine made it. */
+  call_id: z.string().nullable(),
   name: z.string(),
   arguments_digest: z.string(),
   attempts: entriesOf(runAttempt),
@@ -49,9 +50,9 @@ const runCallFields = {
   connection: runConnection.nullable(),
 };
 
-/** One tool call nested in a turn: its result, or its error. */
+/** One tool call nested in a run: its result, absent where the row could not hold it, or its error. */
 export const runCall = z.discriminatedUnion('ok', [
-  z.object({ ...runCallFields, ok: z.literal(true), result: z.unknown() }),
+  z.object({ ...runCallFields, ok: z.literal(true), result: z.unknown().optional() }),
   z.object({ ...runCallFields, ok: z.literal(false), error: z.string() }),
 ]);
 export type RunCall = z.infer<typeof runCall>;

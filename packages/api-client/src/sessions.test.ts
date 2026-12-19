@@ -67,9 +67,14 @@ const LOGGED: Record<string, readonly unknown[]> = {
     { text: 'done' },
   ],
   'tool.call': [{ call_id: 'c-1', name: 'read', arguments: { path: 'a.txt' } }],
-  'bridge.call': [{ call_id: 'c-2', name: 'search', arguments: {} }],
+  // Arguments, or a result, the log could not hold are absent.
+  'bridge.call': [
+    { call_id: 'c-2', name: 'search', arguments: {} },
+    { call_id: 'c-2', name: 'search' },
+  ],
   'bridge.result': [
     { call_id: 'c-2', name: 'search', ok: true, result: null },
+    { call_id: 'c-2', name: 'search', ok: true, cost_usd: 0.01 },
     { call_id: 'c-2', name: 'search', ok: true, result: [1], cost_usd: 0.01 },
     { call_id: 'c-2', name: 'search', ok: false, error: 'refused', cost_usd: 0.01 },
   ],

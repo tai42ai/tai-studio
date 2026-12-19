@@ -5779,8 +5779,7 @@ export function createApiClient(config: ApiConfig): {
                 known: true;
                 entry: {
                     ok: true;
-                    result: unknown;
-                    call_id: string;
+                    call_id: string | null;
                     name: string;
                     arguments_digest: string;
                     attempts: ({
@@ -5807,10 +5806,11 @@ export function createApiClient(config: ApiConfig): {
                     } | {
                         setting: string;
                     } | null;
+                    result?: unknown;
                 } | {
                     ok: false;
                     error: string;
-                    call_id: string;
+                    call_id: string | null;
                     name: string;
                     arguments_digest: string;
                     attempts: ({
@@ -17312,8 +17312,7 @@ const run: z.ZodObject<{
         known: true;
         entry: {
             ok: true;
-            result: unknown;
-            call_id: string;
+            call_id: string | null;
             name: string;
             arguments_digest: string;
             attempts: ({
@@ -17340,10 +17339,11 @@ const run: z.ZodObject<{
             } | {
                 setting: string;
             } | null;
+            result?: unknown;
         } | {
             ok: false;
             error: string;
-            call_id: string;
+            call_id: string | null;
             name: string;
             arguments_digest: string;
             attempts: ({
@@ -17474,8 +17474,8 @@ export type RunCall = z.infer<typeof runCall>;
 // @public
 const runCall: z.ZodDiscriminatedUnion<[z.ZodObject<{
     ok: z.ZodLiteral<true>;
-    result: z.ZodUnknown;
-    call_id: z.ZodString;
+    result: z.ZodOptional<z.ZodUnknown>;
+    call_id: z.ZodNullable<z.ZodString>;
     name: z.ZodString;
     arguments_digest: z.ZodString;
     attempts: z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -17505,7 +17505,7 @@ const runCall: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>, z.ZodObject<{
     ok: z.ZodLiteral<false>;
     error: z.ZodString;
-    call_id: z.ZodString;
+    call_id: z.ZodNullable<z.ZodString>;
     name: z.ZodString;
     arguments_digest: z.ZodString;
     attempts: z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -17615,8 +17615,7 @@ const runsPage: z.ZodObject<{
             known: true;
             entry: {
                 ok: true;
-                result: unknown;
-                call_id: string;
+                call_id: string | null;
                 name: string;
                 arguments_digest: string;
                 attempts: ({
@@ -17643,10 +17642,11 @@ const runsPage: z.ZodObject<{
                 } | {
                     setting: string;
                 } | null;
+                result?: unknown;
             } | {
                 ok: false;
                 error: string;
-                call_id: string;
+                call_id: string | null;
                 name: string;
                 arguments_digest: string;
                 attempts: ({
@@ -26783,7 +26783,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
     data: z.ZodObject<{
         call_id: z.ZodString;
         name: z.ZodString;
-        arguments: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        arguments: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strip>;
     session_id: z.ZodString;
     turn: z.ZodNumber;
@@ -26797,7 +26797,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         call_id: z.ZodString;
         name: z.ZodString;
         ok: z.ZodLiteral<true>;
-        result: z.ZodUnknown;
+        result: z.ZodOptional<z.ZodUnknown>;
     }, z.core.$strip>, z.ZodObject<{
         call_id: z.ZodString;
         name: z.ZodString;
@@ -26815,7 +26815,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
     data: z.ZodObject<{
         call_id: z.ZodString;
         name: z.ZodString;
-        arguments: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        arguments: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strip>;
     session_id: z.ZodString;
     turn: z.ZodNumber;
@@ -26829,7 +26829,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         call_id: z.ZodString;
         name: z.ZodString;
         ok: z.ZodLiteral<true>;
-        result: z.ZodUnknown;
+        result: z.ZodOptional<z.ZodUnknown>;
         cost_usd: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>, z.ZodObject<{
         call_id: z.ZodString;

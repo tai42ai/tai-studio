@@ -25,6 +25,7 @@ export const OWN_RUN = {
   preset: null,
   version: null,
   outcome: 'success',
+  error: null,
   startedAt: '2026-08-01T00:00:00.000Z',
   endedAt: '2026-08-01T00:00:00.240Z',
   costUsd: 0.0123,
@@ -40,13 +41,15 @@ export const OWN_RUN = {
   resumedInteractions: null,
 };
 
-/** The caller's own turn of a session, with one nested call and no trace. */
+/** The caller's own failed turn of a session, with one nested call and no trace. */
 export const TURN_RUN = {
   ...OWN_RUN,
   runId: 'Hd5sQ1jN8kV3mB6zC0fW7x',
   kind: 'turn',
   door: 'api:sessions',
   tool: null,
+  outcome: 'error',
+  error: `turn refused: the model's quota is spent\nrequest ${'0123456789abcdef'.repeat(8)}`,
   startedAt: '2026-07-31T23:59:00.000Z',
   endedAt: '2026-07-31T23:59:09.000Z',
   traceId: null,
@@ -197,10 +200,13 @@ export function recordRunsReads(page: Page): URL[] {
   return reads;
 }
 
-/** Open the Runs tab on the served rows, the calls nested in the caller's turn disclosed. */
+/** Open the Runs tab on the served rows, the error and the nested calls of the caller's turn disclosed. */
 export async function openRunsTab(page: Page): Promise<void> {
   await stubObservability(page);
   await page.goto('/observability?tab=runs');
-  await page.getByTestId(`run-row-${TURN_RUN.runId}`).getByText('1 call', { exact: true }).click();
+  const turn = page.getByTestId(`run-row-${TURN_RUN.runId}`);
+  await turn.locator('summary', { hasText: 'Error' }).click();
+  await expect(turn.getByText(TURN_RUN.error)).toBeVisible();
+  await turn.getByText('1 call', { exact: true }).click();
   await expect(page.getByRole('cell', { name: 'search', exact: true })).toBeVisible();
 }

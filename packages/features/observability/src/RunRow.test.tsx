@@ -189,6 +189,18 @@ describe('RunRow', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('opens no trace from a click on the error disclosure or in its text', async () => {
+    const user = userEvent.setup();
+    const failed: Run = { ...ownRun('r1', 't1'), outcome: 'error', error: 'quota spent' };
+    const { navigate } = renderWithProviders(<ObservabilityPage search={{ tab: 'runs' }} />, {
+      client: runsClient({ listRuns: onePage([failed]) }),
+    });
+
+    await user.click(await screen.findByText('Error', { selector: 'summary' }));
+    await user.click(screen.getByText('quota spent'));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it.each<[string, Partial<Run>, readonly string[]]>([
     ['a model call', { kind: 'model-call' }, ['Model call']],
     ['a run still going', { outcome: 'running', endedAt: null }, ['Running', 'running']],

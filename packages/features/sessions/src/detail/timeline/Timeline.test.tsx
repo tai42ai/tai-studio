@@ -523,6 +523,34 @@ describe('a call', () => {
     expect(screen.getAllByText(/^\$/)).toHaveLength(1);
     expect(badge('$0.500')).toHaveAttribute('data-variant', 'neutral');
   });
+
+  it('says which of its arguments and result were not stored, and stays a success', () => {
+    const named = { call_id: 'b-1', name: 'notify' };
+    const answered = { ...named, ok: true as const, cost_usd: 0.5 };
+    const { show } = renderTimeline([
+      sessionFrame('bridge.call', named, { turn: 1 }),
+      sessionFrame('bridge.result', { ...answered, result: 'sent' }, { turn: 1 }),
+    ]);
+    expect(screen.getByText('Arguments not stored')).toHaveClass('tai-muted');
+    expect(blocks()).toEqual(['sent']);
+
+    show([
+      sessionFrame('bridge.call', { ...named, arguments: { q: 'x' } }, { turn: 1 }),
+      sessionFrame('bridge.result', answered, { turn: 1 }),
+    ]);
+    expect(screen.getByText('Result not stored')).toHaveClass('tai-muted');
+    expect(screen.queryByText('Arguments not stored')).not.toBeInTheDocument();
+    expect(blocks()).toEqual(['{\n  "q": "x"\n}']);
+    expect(badge('Platform tool')).toHaveAttribute('data-variant', 'primary');
+    expect(badge('$0.500')).toBeInTheDocument();
+  });
+
+  it('shows the null result of a tool that returned nothing', () => {
+    const answer = { call_id: 'c-1', name: 'search', ok: true as const, result: null };
+    renderTimeline([call, sessionFrame('tool.result', answer, { turn: 1 })]);
+    expect(blocks()[1]).toBe('null');
+    expect(screen.queryByText('Result not stored')).not.toBeInTheDocument();
+  });
 });
 
 describe('a question', () => {

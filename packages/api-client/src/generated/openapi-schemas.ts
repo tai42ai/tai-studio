@@ -274,14 +274,8 @@ export type HeldPendingSave = z.infer<typeof heldPendingSave>;
 export const heldPendingSaveList = z.array(heldPendingSave);
 export type HeldPendingSaveList = z.infer<typeof heldPendingSaveList>;
 
-export const attachAck = z.object({ "attached": z.boolean(), "held": heldPendingSaveList.optional(), "migrated": z.number().int().nullable().default(null), "state": z.string(), "template": z.string(), "version": z.number().int() });
+export const attachAck = z.object({ "attached": z.boolean(), "held": heldPendingSaveList.optional(), "state": z.string(), "template": z.string() });
 export type AttachAck = z.infer<typeof attachAck>;
-
-export const stateMigration = z.object({ "program": z.string().min(1) }).strict();
-export type StateMigration = z.infer<typeof stateMigration>;
-
-export const attachBody = z.object({ "declarations": z.record(z.string(), z.unknown()).default({}), "migration": stateMigration.nullable().default(null), "options": z.record(z.string(), z.unknown()).default({}), "parameters": z.record(z.string(), z.unknown()).default({}), "path": z.array(z.string()).default([]) }).strict();
-export type AttachBody = z.infer<typeof attachBody>;
 
 export const attachUpdateAck = z.object({ "state": z.string(), "template": z.string(), "updated": z.boolean() });
 export type AttachUpdateAck = z.infer<typeof attachUpdateAck>;
@@ -463,7 +457,7 @@ export type CountedLimitFigure = z.infer<typeof countedLimitFigure>;
 export const crontabCadence = z.object({ "day_of_month": z.string().default("*"), "day_of_week": z.string().default("*"), "hour": z.string().default("*"), "kind": z.literal("crontab").default("crontab"), "minute": z.string().default("*"), "month_of_year": z.string().default("*") }).strict();
 export type CrontabCadence = z.infer<typeof crontabCadence>;
 
-export const detachAck = z.object({ "detached": z.boolean(), "migrated": z.number().int().nullable().default(null), "state": z.string(), "template": z.string(), "version": z.number().int() });
+export const detachAck = z.object({ "detached": z.boolean(), "state": z.string(), "template": z.string() });
 export type DetachAck = z.infer<typeof detachAck>;
 
 export const dirDeleted = z.object({ "deleted": z.boolean(), "dir": z.string() });
@@ -823,7 +817,7 @@ export type UnseenLine = z.infer<typeof unseenLine>;
 export const modelCallInputBody = z.object({ "attachments": z.array(attachment).default([]), "text": z.union([z.string(), templatedText, z.null()]).default(null), "unseen": z.array(unseenLine).default([]) }).strict();
 export type ModelCallInputBody = z.infer<typeof modelCallInputBody>;
 
-export const presetSpec = z.object({ "base_tool": z.string(), "description": z.string().default(""), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().regex(new RegExp("^[A-Za-z0-9_-]{1,64}$")) }).strict();
+export const presetSpec = z.object({ "base_tool": z.string(), "description": z.string().default(""), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().regex(new RegExp("^[A-Za-z0-9_-]{1,64}$")) });
 export type PresetSpec = z.infer<typeof presetSpec>;
 
 export const modelCallRequest = z.object({ "checkpoint": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "checkpoint_provider": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "input": modelCallInputBody.nullable().default(null), "instructions": templatedText.nullable().default(null), "llm_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "llm_provider": z.string().nullable().default(null), "max_steps": z.number().int().gt(0).nullable().default(null), "presets": z.array(presetSpec).nullable().default(null), "response_format": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "subject": stateSubject.nullable().default(null), "system_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "thread": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "user_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
@@ -1288,20 +1282,11 @@ export type StateDeclarationList = z.infer<typeof stateDeclarationList>;
 export const stateRegimeRule = z.object({ "path": z.array(z.string().min(1)), "regime": z.enum(["single","composing","free"]) }).strict();
 export type StateRegimeRule = z.infer<typeof stateRegimeRule>;
 
-export const stateDeclarationPutResponse = z.object({ "default_subject_kind": z.string(), "description": z.string().default(""), "effective_schema": z.record(z.string(), z.unknown()).nullable().default(null), "held": heldPendingSaveList.optional(), "migrated": z.number().int().nullable().default(null), "name": z.string(), "regimes": z.array(stateRegimeRule).nullable().default(null), "retention_days": z.number().int().gt(0).lte(2147483647).nullable().default(null), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "subject_kinds": z.array(z.string()).min(1), "updated_at": z.string().datetime({ offset: true }).nullable().default(null), "version": z.number().int() }).strict();
+export const stateDeclarationPutResponse = z.object({ "default_subject_kind": z.string(), "description": z.string().default(""), "effective_schema": z.record(z.string(), z.unknown()).nullable().default(null), "held": heldPendingSaveList.optional(), "name": z.string(), "regimes": z.array(stateRegimeRule).nullable().default(null), "retention_days": z.number().int().gt(0).lte(2147483647).nullable().default(null), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "subject_kinds": z.array(z.string()).min(1), "updated_at": z.string().datetime({ offset: true }).nullable().default(null) }).strict();
 export type StateDeclarationPutResponse = z.infer<typeof stateDeclarationPutResponse>;
 
 export const stateDeleteResult = z.object({ "deleted": z.boolean(), "name": z.string() });
 export type StateDeleteResult = z.infer<typeof stateDeleteResult>;
-
-export const stateDetachRequest = z.object({ "migration": stateMigration.nullable().default(null) }).strict();
-export type StateDetachRequest = z.infer<typeof stateDetachRequest>;
-
-export const stateMigrationEntry = z.object({ "actor": z.string().nullable().default(null), "applied_at": z.string().datetime({ offset: true }), "door": z.string().min(1), "from_version": z.number().int(), "path": z.array(z.string()).nullable().default(null), "program": z.string(), "records": z.number().int(), "template": z.string().nullable().default(null), "to_version": z.number().int() }).strict();
-export type StateMigrationEntry = z.infer<typeof stateMigrationEntry>;
-
-export const stateMigrationList = z.array(stateMigrationEntry);
-export type StateMigrationList = z.infer<typeof stateMigrationList>;
 
 export const statePendingSaveCall = z.object({ "kind": z.string(), "target": z.string() });
 export type StatePendingSaveCall = z.infer<typeof statePendingSaveCall>;
@@ -1320,9 +1305,6 @@ export type StatePendingSaveRetried = z.infer<typeof statePendingSaveRetried>;
 
 export const statePendingSavesPage = z.object({ "awaiting_outcome": z.number().int(), "failed": z.number().int(), "items": z.array(statePendingSave), "next_cursor": z.string().nullable(), "outstanding": z.number().int(), "parked": z.number().int() });
 export type StatePendingSavesPage = z.infer<typeof statePendingSavesPage>;
-
-export const statePutRequest = z.object({ "declaration": z.record(z.string(), jsonValue), "migration": stateMigration.nullable().default(null) }).strict();
-export type StatePutRequest = z.infer<typeof statePutRequest>;
 
 export const stateRecord = z.object({ "canonical_subject": stateSubject, "data": z.record(z.string(), z.unknown()).default({}), "folded_from": z.array(stateSubject).default([]), "seq": z.number(), "state": z.string(), "subject": stateSubject }).strict();
 export type StateRecord = z.infer<typeof stateRecord>;
@@ -1365,12 +1347,6 @@ export type StateTemplateCatalog = z.infer<typeof stateTemplateCatalog>;
 
 export const stateTemplateInstall = z.object({ "document": stateTemplateDocument, "jq": z.string().nullable() });
 export type StateTemplateInstall = z.infer<typeof stateTemplateInstall>;
-
-export const stateTemplatePutRequest = z.object({ "document": z.record(z.string(), jsonValue), "jq": z.string().nullable().default(null), "migration": stateMigration.nullable().default(null) });
-export type StateTemplatePutRequest = z.infer<typeof stateTemplatePutRequest>;
-
-export const stateTemplatePutResponse = z.object({ "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "migrated": z.number().int().nullable().default(null), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional(), "version": z.number().int() }).strict();
-export type StateTemplatePutResponse = z.infer<typeof stateTemplatePutResponse>;
 
 export const stopAccepted = z.object({ "turn": z.number().int() });
 export type StopAccepted = z.infer<typeof stopAccepted>;
@@ -1761,7 +1737,6 @@ export const responseSchemas = {
   get_api_states_name_attachments_template: stateAttachmentRow,
   get_api_states_name_attachments_template_referees: holdersPreview,
   get_api_states_name_consumers: stateConsumerList,
-  get_api_states_name_migrations: stateMigrationList,
   get_api_states_name_records_check: recordCheckPage,
   get_api_states_name_records_target_kind_target_name_kind_key: stateRecordOrNull,
   get_api_states_name_records_target_kind_target_name_kind_key_template_jq_program: templateJqResult,
@@ -1923,7 +1898,7 @@ export const responseSchemas = {
   put_api_mcp_config_entries_title_tool_filter: applyResponse,
   put_api_presets_name_versions_version_tags: presetVersionTagsResult,
   put_api_sessions_session_id_files_path: filePut,
-  put_api_state_templates_name: stateTemplatePutResponse,
+  put_api_state_templates_name: stateTemplateDocument,
   put_api_states_name: stateDeclarationPutResponse,
   put_api_states_name_attachments_template: attachAck,
   put_api_states_name_records_target_kind_target_name_kind_key: stateRecord,

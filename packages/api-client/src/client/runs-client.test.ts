@@ -140,6 +140,34 @@ describe('runs index', () => {
     expect(item?.connections).toEqual(known(row.connections));
   });
 
+  it('listRuns reads the error text of a failed run, and null on a row without the field', async () => {
+    const failed = { ...runsPage.items[0], outcome: 'error', error: 'quota spent' };
+    const { client } = harness(() =>
+      jsonResponse({ data: { ...runsPage, items: [failed, runsPage.items[0]] } }),
+    );
+    const { items } = await client.listRuns();
+    expect(items.map((item) => item.error)).toEqual(['quota spent', null]);
+  });
+
+  it('listRuns reads a call no engine made and one whose result was not stored', async () => {
+    const made = {
+      name: 'echo',
+      arguments_digest: 'd1',
+      attempts: [],
+      cost_usd: null,
+      connection: null,
+      ok: true,
+    };
+    const calls = [
+      { ...made, call_id: null, result: 'done' },
+      { ...made, call_id: 'c1' },
+    ];
+    const row = { ...runsPage.items[0], calls };
+    const { client } = harness(() => jsonResponse({ data: { ...runsPage, items: [row] } }));
+    const [item] = (await client.listRuns()).items;
+    expect(item?.calls).toEqual(calls.map((entry) => ({ known: true, entry })));
+  });
+
   it('listRuns keeps an entry of another shape in its place and counts it', async () => {
     const attempt = { attempt: 1, outcome: 'skipped' };
     const call = { call_id: 'c1', name: 'echo' };

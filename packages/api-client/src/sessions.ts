@@ -59,16 +59,18 @@ const inputEcho = z.object({
 /** `kind` is the engine's own word for what started the turn, `null` where it has not named it. */
 const engineOrigin = z.object({ source: z.literal('engine'), kind: z.string().nullable() });
 
+/** `arguments` is absent where the log could not hold them. */
 const call = z.object({
   call_id: z.string(),
   name: z.string(),
-  arguments: z.record(z.string(), z.unknown()),
+  arguments: z.record(z.string(), z.unknown()).optional(),
 });
+/** `result` is absent where the log could not hold it, and `null` where the tool returned nothing. */
 const succeededCall = z.object({
   call_id: z.string(),
   name: z.string(),
   ok: z.literal(true),
-  result: z.unknown(),
+  result: z.unknown().optional(),
 });
 const failedCall = z.object({
   call_id: z.string(),

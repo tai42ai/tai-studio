@@ -11,6 +11,14 @@ const UNANSWERED = {
   work: 'No result: the turn and its work ended',
 } as const;
 
+type CallAnswer = Extract<CallOutcome, { readonly state: 'answered' }>['result']['data'];
+
+function Answer({ data }: { readonly data: CallAnswer }): ReactNode {
+  if (!data.ok) return <CodeBlock code={data.error} language="error" />;
+  if (!('result' in data)) return <span className="tai-muted">Result not stored</span>;
+  return <CodeBlock code={jsonText(data.result)} language="result" />;
+}
+
 function Outcome({ outcome }: { readonly outcome: CallOutcome }): ReactNode {
   if (outcome.state === 'running') return <span className="tai-muted">Running…</span>;
   if (outcome.state === 'unanswered') {
@@ -20,11 +28,7 @@ function Outcome({ outcome }: { readonly outcome: CallOutcome }): ReactNode {
   const cost = 'cost_usd' in data ? data.cost_usd : undefined;
   return (
     <>
-      {data.ok ? (
-        <CodeBlock code={jsonText(data.result)} language="result" />
-      ) : (
-        <CodeBlock code={data.error} language="error" />
-      )}
+      <Answer data={data} />
       {cost === undefined ? null : (
         <span>
           <Badge variant="neutral">{formatCost(cost)}</Badge>
@@ -51,7 +55,11 @@ export function CallCard({ row }: { readonly row: CallRow }): ReactNode {
         </>
       }
     >
-      <CodeBlock code={jsonText(call.data.arguments)} language="arguments" />
+      {'arguments' in call.data ? (
+        <CodeBlock code={jsonText(call.data.arguments)} language="arguments" />
+      ) : (
+        <span className="tai-muted">Arguments not stored</span>
+      )}
       <Outcome outcome={outcome} />
     </RowCard>
   );

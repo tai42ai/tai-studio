@@ -8,7 +8,6 @@
 import type { Run } from '@tai42/api-client';
 import {
   AppLink,
-  Badge,
   EMPTY_PLACEHOLDER,
   formatCost,
   formatLatencyMs,
@@ -22,20 +21,12 @@ import {
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { mergeSearch, type ObservabilitySearch, type RunOutcome } from './filters';
-import { RUN_OUTCOME_LABEL } from './run-outcome-words';
+import { mergeSearch, type ObservabilitySearch } from './filters';
 import { RunCallsCell } from './RunCallsCell';
 import { RunConnectionsCell } from './RunConnectionsCell';
+import { RunOutcomeCell } from './RunOutcomeCell';
 
 const NOWRAP: CSSProperties = { whiteSpace: 'nowrap' };
-
-const OUTCOME_VARIANT: Readonly<Record<RunOutcome, string>> = {
-  running: 'primary',
-  success: 'success',
-  error: 'danger',
-  parked: 'warning',
-  aborted: 'neutral',
-};
 
 const KIND_LABEL: Readonly<Record<Run['kind'], string>> = {
   turn: 'Turn',
@@ -151,9 +142,7 @@ export function RunRow({ run, search, onOpen }: RunRowProps): ReactNode {
         {run.tool ?? EMPTY_PLACEHOLDER}
       </TD>
       <TD style={NOWRAP}>{presetText(run)}</TD>
-      <TD>
-        <Badge variant={OUTCOME_VARIANT[run.outcome]}>{RUN_OUTCOME_LABEL[run.outcome]}</Badge>
-      </TD>
+      <RunOutcomeCell outcome={run.outcome} error={run.error} />
       <DurationCell run={run} />
       <TD numeric>{formatCost(run.costUsd)}</TD>
       <TD numeric style={NOWRAP}>
