@@ -436,6 +436,42 @@ describe('the uploads', () => {
     for (const name of UPLOADS) expect(button(name)).not.toHaveAttribute('aria-disabled');
   });
 
+  it('keep their done rows through the listing after an earlier pick', async () => {
+    await renderPanel();
+    const [earlier, own] = [held<schemas.WorkspaceListing>(), held<schemas.WorkspaceListing>()];
+    const last = held<unknown>();
+    api.listSessionDir.mockReturnValueOnce(earlier.promise).mockReturnValueOnce(own.promise);
+    await pick('Upload files…', ['c.md']);
+    expect(uploadRows()).toEqual(['c.mdDone']);
+    api.putSessionFile.mockResolvedValueOnce({}).mockReturnValueOnce(last.promise);
+    await pick('Upload files…', ['d.md', 'e.md']);
+    earlier.resolve({ entries: [] });
+    await settleReads();
+    expect(uploadRows()).toEqual(['d.mdDone', 'e.md — Uploading…']);
+    last.resolve({});
+    await settleReads();
+    expect(uploadRows()).toEqual(['d.mdDone', 'e.mdDone']);
+    own.resolve({ entries: [] });
+    await waitFor(() => {
+      expect(screen.queryByRole('list', { name: 'Uploads' })).toBeNull();
+    });
+  });
+
+  it('keep their done rows where they end before the listing after an earlier pick', async () => {
+    await renderPanel();
+    const own = held<schemas.WorkspaceListing>();
+    api.listSessionDir
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockReturnValueOnce(own.promise);
+    await pick('Upload files…', ['c.md']);
+    await pick('Upload files…', ['d.md']);
+    expect(uploadRows()).toEqual(['d.mdDone']);
+    own.resolve({ entries: [] });
+    await waitFor(() => {
+      expect(screen.queryByRole('list', { name: 'Uploads' })).toBeNull();
+    });
+  });
+
   it('refuse a second pick while one runs', async () => {
     api.putSessionFile.mockReturnValueOnce(new Promise(() => undefined));
     const { user, container } = await renderPanel();

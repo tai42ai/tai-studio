@@ -46,6 +46,7 @@ export function useWorkspaceFiles(sessionId: string): WorkspaceFiles {
   const [uploads, setUploads] = useState<readonly Upload[]>([]);
   const queue = useRef<PickedFile[]>([]);
   const running = useRef(false);
+  const runs = useRef(0);
   const picked = useRef(0);
   const screen = useRef(new AbortController());
 
@@ -71,6 +72,8 @@ export function useWorkspaceFiles(sessionId: string): WorkspaceFiles {
   const run = async (): Promise<void> => {
     const { signal } = screen.current;
     running.current = true;
+    runs.current += 1;
+    const own = runs.current;
     let opens: string | null = null;
     for (let next = queue.current.shift(); next !== undefined; next = queue.current.shift()) {
       const file = next;
@@ -82,8 +85,8 @@ export function useWorkspaceFiles(sessionId: string): WorkspaceFiles {
     running.current = false;
     if (opens !== null) open(opens);
     await readAgain(queryClient, workspaceFilesKey(sessionId));
-    // What landed is in the listing now.
-    setUploads((rows) => rows.filter((row) => row.state !== 'done'));
+    // What landed is in the listing now; a run sent meanwhile waits for its own read.
+    if (own === runs.current) setUploads((rows) => rows.filter((row) => row.state !== 'done'));
   };
 
   const send = (files: readonly PickedFile[]): void => {
