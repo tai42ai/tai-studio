@@ -6,22 +6,9 @@ import { useMemo, useRef } from 'react';
 
 import type { SessionAct } from '../state/state-table';
 import type { PendingActs } from '../state/use-pending-acts';
+import type { RowAct, RowControls } from '../timeline';
 import type { ActRuns } from './use-act-runs';
 import type { ActDialog } from './use-act-writes';
-
-/** An act absent from here is not offered at the rows. */
-export interface RowActControls {
-  readonly forkFrom?: (turn: number) => void;
-  readonly rewindTo?: (turn: number) => void;
-  readonly rewindPending: boolean;
-  /** Close by force, asked at the row at `position`. */
-  readonly forceClose?: (position: number) => void;
-  readonly closePending: boolean;
-}
-
-/** How the act asked at a row stands. */
-export type RowActState =
-  { readonly state: 'pending' } | { readonly state: 'refused'; readonly error: unknown };
 
 export interface RowActsOptions {
   readonly offers: (act: SessionAct) => boolean;
@@ -33,9 +20,9 @@ export interface RowActsOptions {
 }
 
 export interface RowActs {
-  readonly rowControls: RowActControls;
+  readonly rowControls: RowControls;
   /** By the row's position. */
-  readonly rowActs: ReadonlyMap<number, RowActState>;
+  readonly rowActs: ReadonlyMap<number, RowAct>;
 }
 
 export function useRowActs({
@@ -55,7 +42,7 @@ export function useRowActs({
   const rewindPending = pending.rewind !== undefined;
   const closePending = pending.close !== undefined;
   const rowControls = useMemo(
-    (): RowActControls => ({
+    (): RowControls => ({
       rewindPending,
       closePending,
       ...(forks && {
@@ -76,7 +63,7 @@ export function useRowActs({
   );
 
   const rowActs = useMemo(() => {
-    const states = new Map<number, RowActState>();
+    const states = new Map<number, RowAct>();
     if (refusal !== null && refusal.place !== 'header') {
       states.set(refusal.place, { state: 'refused', error: refusal.error });
     }

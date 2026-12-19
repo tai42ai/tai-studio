@@ -47,6 +47,33 @@ describe('the forced close at a row', () => {
   });
 });
 
+describe('a history read again from its start', () => {
+  it("takes a row's refusal with the rows", async () => {
+    api.closeSession.mockRejectedValueOnce(new ApiError('the session is held', 503));
+    const view = renderActs({ api });
+    await view.user.click(await force());
+    expect(row()).toHaveTextContent('the session is held');
+    view.replay();
+    expect(row()).toBeEmptyDOMElement();
+    expect(screen.getByTestId('lines')).toBeEmptyDOMElement();
+  });
+
+  it('leaves the refusal of an act asked before it to the header, whatever row stands there', async () => {
+    const answer = deferred<unknown>();
+    api.closeSession.mockReturnValueOnce(answer.promise);
+    const view = renderActs({ api });
+    await view.user.click(await force());
+    view.replay();
+    expect(row()).toBeEmptyDOMElement();
+    await act(async () => {
+      answer.reject(new ApiError('the session is held', 503));
+      await answer.promise.catch(() => undefined);
+    });
+    expect(row()).toBeEmptyDOMElement();
+    expect(screen.getByTestId('lines')).toHaveTextContent('the session is held');
+  });
+});
+
 describe("the rows' controls", () => {
   it('stay one object through the events of the timeline, a new one where an offer changes', async () => {
     const view = renderActs({ api });

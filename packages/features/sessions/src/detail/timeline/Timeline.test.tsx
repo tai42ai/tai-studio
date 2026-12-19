@@ -675,7 +675,7 @@ describe('the foot', () => {
     [{ state: 'reconnecting', error: null }, 'Reconnecting…'],
     [{ state: 'reconnecting', error: new Error('network down') }, 'Reconnecting… network down'],
     [{ state: 'ended' }, 'Ended: the session is closed.'],
-    [{ state: 'refused' }, ''],
+    [{ state: 'refused', error: new Error('no such session') }, ''],
   ] as const)('%# says how the stream stands', (connection, words) => {
     renderTimeline([sessionFrame('session.asleep', {})], { connection });
     expect(text()).toBe(`Sandbox asleep${words}`);

@@ -272,6 +272,21 @@ describe('Close…', () => {
     expect(onPage('Force at the row')).toBeEnabled();
   });
 
+  it("has the session's record read again once it is accepted, and not where it is refused", async () => {
+    api.closeSession.mockRejectedValueOnce(closeRefusal());
+    const view = renderActs({ api });
+    await openAct(view, 'Close…');
+    expect(api.getSession).toHaveBeenCalledTimes(1);
+    await view.user.click(inDialog('Close session'));
+    expect(await within(dialog()).findByText(TURN_RUNS)).toBeVisible();
+    expect(api.getSession).toHaveBeenCalledTimes(1);
+    await view.user.click(inDialog('Close with force'));
+    await gone();
+    await waitFor(() => {
+      expect(api.getSession).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('offers force under the plain refusal, each button off while the other writes', async () => {
     api.closeSession.mockRejectedValueOnce(closeRefusal());
     const view = renderActs({ api, session: { state: 'running' } });

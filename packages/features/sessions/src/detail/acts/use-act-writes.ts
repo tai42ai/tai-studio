@@ -1,8 +1,9 @@
 /** The routes a session's acts write, and what follows a write made from a dialog. */
 import type { schemas } from '@tai42/api-client';
-import { useApi, useAppNavigate, type useOpenDialog } from '@tai42/studio-sdk';
+import { readAgain, useApi, useAppNavigate, type useOpenDialog } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { sessionDetailKey } from '../../keys';
 import { readAgainAfterSessionWrite } from '../../session-reads';
 import type { PendingActsControl } from '../state/use-pending-acts';
 import type { ActRuns } from './use-act-runs';
@@ -47,6 +48,8 @@ export function useActWrites({ sessionId, send, dialogs, runs }: ActWritesOption
   const close = async (force: boolean): Promise<void> => {
     await send({ act: 'close' }, () => api.closeSession(sessionId, force ? { force } : {}));
     void readAgainAfterSessionWrite(queryClient);
+    // The session takes no more messages from here on, and its record says so.
+    void readAgain(queryClient, sessionDetailKey(sessionId));
   };
   const fork = async (turn: number | undefined): Promise<schemas.Session> => {
     const forked = await api.forkSession(sessionId, turn === undefined ? {} : { turn });

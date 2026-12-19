@@ -19,7 +19,8 @@
  *
  *   1. the element focus left on the way in, when it can still hold focus;
  *   2. the nearest of that element's ancestors still in the document, borrowing
- *      it a `tabindex="-1"` if it has none.
+ *      it a `tabindex="-1"` if it has none — unless the page itself has placed
+ *      the focus, as when the confirmed action moved it to another screen.
  *
  * The second case is the common one, not the exotic one: the action a confirm
  * confirms is usually what removes, disables or hides the control that opened
@@ -101,6 +102,11 @@ export function focusAsFallback(element: HTMLElement): boolean {
   return true;
 }
 
+/** Whether something holds the focus: `<body>` is where it sits when nothing does. */
+function focusIsPlaced({ activeElement, body }: Document): boolean {
+  return activeElement !== null && activeElement !== body;
+}
+
 /** Focuses the first element of `chain` still in the document that will take focus. */
 function focusFirstConnected(chain: readonly HTMLElement[]): void {
   for (const element of chain) {
@@ -124,8 +130,7 @@ export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void
       if (!(active instanceof HTMLElement) || !element.contains(active)) return;
       const chain = ancestorChain(element);
       queueMicrotask(() => {
-        const { activeElement, body } = element.ownerDocument;
-        if (activeElement !== null && activeElement !== body) return;
+        if (focusIsPlaced(element.ownerDocument)) return;
         focusFirstConnected(chain);
       });
     },
@@ -183,6 +188,8 @@ export function useModalFocusReturn(hasTrigger: boolean): ModalFocusReturnHandle
 
       opener.focus();
       if (opener.ownerDocument.activeElement === opener) return;
+
+      if (focusIsPlaced(opener.ownerDocument)) return;
 
       // The opener would not take focus — it was removed, disabled or hidden by
       // the action this modal confirmed. Fall back to the nearest ancestor that

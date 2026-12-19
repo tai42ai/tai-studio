@@ -74,7 +74,68 @@ function activeDescription(): string {
   return testId === null ? active.tagName : `${active.tagName}[data-testid=${testId}]`;
 }
 
+/** A page the confirmed action moves on from: the title of the next one takes the focus. */
+function MovingHost() {
+  const [moved, setMoved] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (moved) title.current?.focus();
+  }, [moved]);
+  return (
+    <main>
+      {moved ? (
+        <h1 ref={title} tabIndex={-1}>
+          The next page
+        </h1>
+      ) : (
+        <MovingForm
+          onMove={() => {
+            setMoved(true);
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function MovingForm({ onMove }: { readonly onMove: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setConfirming(true);
+        }}
+      >
+        Move on
+      </Button>
+      {confirming ? (
+        <ConfirmDialog
+          title="Move on"
+          confirmLabel="Move"
+          pendingLabel="Moving"
+          isPending={false}
+          onConfirm={onMove}
+          onClose={onMove}
+        >
+          <p>This page is left.</p>
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
+
 describe('modal focus return without a trigger', () => {
+  it('leaves the focus where the page placed it when the opener left with its page', async () => {
+    const user = userEvent.setup();
+    render(<MovingHost />);
+    await user.click(screen.getByRole('button', { name: 'Move on' }));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    // The panel's close handler runs a task after it left.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(screen.getByRole('heading', { name: 'The next page' })).toHaveFocus();
+  });
+
   it('lands on the list a removed opener sat in, never on <body>', async () => {
     const user = userEvent.setup();
     render(<ListHost removes />);

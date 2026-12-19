@@ -2,7 +2,7 @@
   "name": "@tai42/feature-sessions",
   "version": "0.2.0",
   "private": true,
-  "description": "Sessions surface: the caller's agent sessions and the act that opens one.",
+  "description": "Sessions surface: the caller's agent sessions, the act that opens one, and a session's own screen.",
   "license": "Apache-2.0",
   "author": "tai42 <oss@tai42.ai>",
   "homepage": "https://tai42.ai",

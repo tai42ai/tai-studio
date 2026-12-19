@@ -1,6 +1,7 @@
 /**
- * The Sessions page: the caller's sessions under the two filters the address keeps, its count of
- * open sessions against its limit, and the dialog that opens one.
+ * The Sessions page: one session's detail where the address names one, else the caller's sessions
+ * under the two filters the address keeps, its count of open sessions against its limit, and the
+ * dialog that opens one.
  */
 import { apiRoutes, type schemas } from '@tai42/api-client';
 import {
@@ -22,8 +23,10 @@ import {
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
+import { useTitleFocus } from './detail/focus';
+import { SessionDetail } from './detail/SessionDetail';
 import type { SessionsFilter } from './keys';
 import { LimitsLine } from './LimitsLine';
 import { OpenSessionDialog } from './OpenSessionDialog';
@@ -74,7 +77,11 @@ function SessionsList({ sessions, filter, onFilter, openButton }: SessionsListPr
   );
 }
 
-export function SessionsPage({ search }: PageProps<'sessions'>): ReactNode {
+interface SessionsListScreenProps extends PageProps<'sessions'> {
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
+}
+
+function SessionsListScreen({ search, titleRef }: SessionsListScreenProps): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
   const canOpen = useCanWrite(apiRoutes.post_api_sessions.path);
@@ -99,6 +106,7 @@ export function SessionsPage({ search }: PageProps<'sessions'>): ReactNode {
       <PageHeader
         eyebrow="Capabilities"
         title="Sessions"
+        titleRef={titleRef}
         description={<LimitsLine limits={limits} />}
         actions={openButton}
       />
@@ -125,5 +133,19 @@ export function SessionsPage({ search }: PageProps<'sessions'>): ReactNode {
         />
       )}
     </Stack>
+  );
+}
+
+export function SessionsPage({ search }: PageProps<'sessions'>): ReactNode {
+  const { session, state, agent } = search;
+  const titleRef = useTitleFocus(session);
+  if (session === undefined) return <SessionsListScreen search={search} titleRef={titleRef} />;
+  return (
+    <SessionDetail
+      key={session}
+      sessionId={session}
+      filter={{ state, agent }}
+      titleRef={titleRef}
+    />
   );
 }

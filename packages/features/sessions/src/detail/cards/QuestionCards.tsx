@@ -55,8 +55,11 @@ export function QuestionCards({ questions, titleRef }: QuestionCardsProps): Reac
   const { cards, firstRead, read, notLive, frameError } = questions;
   useRegisterRefreshableRead(read);
   const report = useAppearanceFocus({ titleRef, firstRead });
+  const empty =
+    cards.length === 0 && !read.isLoadingError && notLive === null && frameError === null;
   return (
-    <div className="tai-stack">
+    // Its space above is its own: with nothing to show it takes none.
+    <div className="tai-stack" style={empty ? undefined : { marginTop: 'var(--tai-space-4)' }}>
       {read.isLoadingError ? (
         <ErrorState message={errorMessage(read.error)} onRetry={() => void read.refetch()} />
       ) : null}

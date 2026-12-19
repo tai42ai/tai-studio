@@ -31,17 +31,25 @@ export interface Timeline {
    * count has its outcome once the count is another.
    */
   readonly outcomes: Readonly<Record<StreamedAct, number>>;
+  /** How many times the history was read again from its start: a position holds within one. */
+  readonly replays: number;
 }
 
 export const EMPTY_TIMELINE: Timeline = {
   rows: [],
   open: [],
   outcomes: { close: 0, move: 0, rewind: 0 },
+  replays: 0,
 };
 
 /** The timeline a history read again from its start begins with. */
 export function replayedTimeline(previous: Timeline): Timeline {
-  return { ...EMPTY_TIMELINE, rows: [{ kind: 'replayed' }], outcomes: previous.outcomes };
+  return {
+    ...EMPTY_TIMELINE,
+    rows: [{ kind: 'replayed' }],
+    outcomes: previous.outcomes,
+    replays: previous.replays + 1,
+  };
 }
 
 interface Draft {
@@ -343,5 +351,5 @@ export function foldSessionEvents(
     if (parsed.known) foldEvent(draft, parsed.event);
     else draft.rows.push({ kind: 'unknown', raw: parsed.raw });
   }
-  return draft;
+  return { ...draft, replays: timeline.replays };
 }

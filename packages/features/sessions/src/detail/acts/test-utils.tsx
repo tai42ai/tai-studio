@@ -7,22 +7,18 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { type Mock, vi } from 'vitest';
 
+import { sessionDetailKey } from '../../keys';
 import {
   agentVersion,
   makeSession,
   renderWithProviders,
   sessionsProjection,
 } from '../../test-utils';
-import { EMPTY_TIMELINE, foldSessionEvents, type Timeline } from '../fold';
+import { EMPTY_TIMELINE, foldSessionEvents, replayedTimeline, type Timeline } from '../fold';
 import { StateLine } from '../state/StateLine';
 import { usePendingActs } from '../state/use-pending-acts';
-import {
-  ActDialogs,
-  HeaderActLines,
-  HeaderActs,
-  type RowActControls,
-  useSessionActs,
-} from './index';
+import type { RowControls } from '../timeline';
+import { ActDialogs, HeaderActLines, HeaderActs, useSessionActs } from './index';
 
 /** The position of the row the harness closes by force at. */
 export const REFUSED_ROW = 5;
@@ -33,7 +29,8 @@ type Writes =
   | 'moveSessionAgentVersion'
   | 'rewindSession'
   | 'closeSession'
-  | 'listAgentVersions';
+  | 'listAgentVersions'
+  | 'getSession';
 
 export type ActsApi = Record<Writes, Mock>;
 
@@ -45,6 +42,7 @@ export function actsApi(): ActsApi {
     moveSessionAgentVersion: vi.fn(() => Promise.resolve(makeSession())),
     rewindSession: vi.fn(() => Promise.resolve(makeSession())),
     closeSession: vi.fn(() => Promise.resolve(makeSession({ state: 'closing' }))),
+    getSession: vi.fn(() => Promise.resolve(makeSession())),
     listAgentVersions: vi.fn(() =>
       Promise.resolve([agentVersion(1), agentVersion(2), agentVersion(3, { active: true })]),
     ),
@@ -54,13 +52,24 @@ export function actsApi(): ActsApi {
 interface ActsProps {
   readonly session: schemas.Session;
   readonly timeline: Timeline;
-  readonly onControls: (controls: RowActControls) => void;
+  readonly onControls: (controls: RowControls) => void;
 }
 
 function Acts({ session, timeline, onControls }: ActsProps): ReactNode {
-  const versions = useQuery(agentVersionsQuery(useApi(), session.agent));
+  const api = useApi();
+  const versions = useQuery(agentVersionsQuery(api, session.agent));
+  useQuery({
+    queryKey: sessionDetailKey(session.id),
+    queryFn: () => api.getSession(session.id),
+  });
   const pendingActs = usePendingActs(timeline);
-  const acts = useSessionActs({ session, versions, pendingActs });
+  const acts = useSessionActs({
+    sessionId: session.id,
+    session,
+    versions,
+    pendingActs,
+    replays: timeline.replays,
+  });
   const { forkFrom, rewindTo, rewindPending, forceClose, closePending } = acts.rowControls;
   const rowAct = acts.rowActs.get(REFUSED_ROW);
   onControls(acts.rowControls);
@@ -119,8 +128,10 @@ export interface ActsView {
   readonly user: ReturnType<typeof userEvent.setup>;
   readonly navigate: Mock;
   /** The rows' controls of every render, in order. */
-  readonly controls: readonly RowActControls[];
+  readonly controls: readonly RowControls[];
   readonly receive: (...events: ParsedSessionEvent[]) => void;
+  /** The history is read again from its start. */
+  readonly replay: () => void;
   readonly become: (overrides: Partial<schemas.Session>) => void;
 }
 
@@ -133,7 +144,7 @@ export function renderActs({
   readonly session?: Partial<schemas.Session>;
   readonly projection?: MeProjection;
 }): ActsView {
-  const controls: RowActControls[] = [];
+  const controls: RowControls[] = [];
   const listSessions = vi.fn(() => Promise.resolve({ items: [], total: 0 }));
   let props: ActsProps = {
     session: makeSession(session),
@@ -156,6 +167,9 @@ export function renderActs({
     controls,
     receive: (...events: ParsedSessionEvent[]) => {
       show({ timeline: foldSessionEvents(props.timeline, events) });
+    },
+    replay: () => {
+      show({ timeline: replayedTimeline(props.timeline) });
     },
     become: (overrides: Partial<schemas.Session>) => {
       show({ session: makeSession(overrides) });

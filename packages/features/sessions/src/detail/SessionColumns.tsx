@@ -1,0 +1,111 @@
+/**
+ * The two columns of a session's screen: the conversation, and the rail of what is known of the
+ * session. Too narrow for two, the rail follows the conversation.
+ */
+import type { SessionDetail } from '@tai42/api-client';
+import { Stack, useBreakpoint } from '@tai42/studio-sdk';
+import { type CSSProperties, type ReactNode, type RefObject, useCallback } from 'react';
+
+import type { SessionActs } from './acts';
+import { QuestionCards } from './cards/QuestionCards';
+import { useSessionQuestions } from './cards/use-session-questions';
+import { Composer } from './composer/Composer';
+import { FilesPanel, useWorkspaceFiles } from './files';
+import type { Timeline as SessionTimeline } from './fold';
+import { RecordPanel } from './record/RecordPanel';
+import { UsagePanel } from './record/UsagePanel';
+import type { DetailReads } from './record/use-detail-reads';
+import { expiryWords } from './state/expiry-words';
+import { stateRow } from './state/state-table';
+import { expiredLine } from './state/state-text';
+import { StateLine } from './state/StateLine';
+import type { SessionConnection } from './stream';
+import { type ExpiryWords, Timeline } from './timeline';
+import { useRowControls } from './use-row-controls';
+
+const RAIL_WIDTH = '360px';
+
+const columnsStyle = (single: boolean): CSSProperties => ({
+  display: 'grid',
+  gridTemplateColumns: single ? 'minmax(0, 1fr)' : `minmax(0, 1fr) ${RAIL_WIDTH}`,
+  gap: 'var(--tai-space-4)',
+  alignItems: 'start',
+});
+
+/**
+ * The timeline's own height: the viewport's less what stands around it, the header above and the
+ * state line and composer below.
+ */
+const timelineStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  maxHeight: 'max(16rem, calc(100dvh - 23rem))',
+};
+
+export interface SessionColumnsProps {
+  readonly session: SessionDetail;
+  readonly reads: DetailReads;
+  readonly timeline: SessionTimeline;
+  readonly connection: SessionConnection;
+  readonly acts: SessionActs;
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
+}
+
+export function SessionColumns({
+  session,
+  reads,
+  timeline,
+  connection,
+  acts,
+  titleRef,
+}: SessionColumnsProps): ReactNode {
+  const { isSinglePane } = useBreakpoint();
+  const questions = useSessionQuestions(session.id, timeline);
+  const files = useWorkspaceFiles(session.id);
+  const controls = useRowControls(session, acts);
+  const { opened_at: openedAt } = session;
+  const wordsOf: ExpiryWords = useCallback(
+    ({ cause, expires_at }) => expiryWords({ cause, openedAt, expiresAt: expires_at }),
+    [openedAt],
+  );
+  const { composer } = stateRow(session.state);
+
+  return (
+    <div style={columnsStyle(isSinglePane)}>
+      <Stack>
+        <div>
+          <div style={timelineStyle}>
+            <Timeline
+              rows={timeline.rows}
+              connection={connection}
+              opening={session.state === 'opening'}
+              controls={controls}
+              acts={acts.rowActs}
+              shownCards={questions.framed}
+              expiryWords={wordsOf}
+            />
+          </div>
+          <QuestionCards questions={questions} titleRef={titleRef} />
+          <StateLine
+            session={session}
+            timeline={timeline}
+            pending={acts.pending}
+            uploading={files.uploading}
+          />
+        </div>
+        {composer === null ? null : <Composer sessionId={session.id} {...composer} />}
+      </Stack>
+      <Stack>
+        <RecordPanel
+          session={session}
+          kinds={reads.kinds}
+          connections={reads.connections}
+          sandbox={reads.sandbox}
+          expiredLine={expiredLine(session)}
+        />
+        <UsagePanel usage={session.usage} />
+        <FilesPanel session={session} kinds={reads.kinds} files={files} />
+      </Stack>
+    </div>
+  );
+}

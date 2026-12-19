@@ -502,6 +502,14 @@ describe('a history read again from its start', () => {
     ]);
     expect(replayed.open).toEqual([]);
   });
+
+  it('counts the readings from the start, over what each adds', () => {
+    const before = fold(startTurn(1));
+    expect(before.replays).toBe(0);
+    const replayed = foldSessionEvents(replayedTimeline(before), [startTurn(1)]);
+    expect(replayed.replays).toBe(1);
+    expect(replayedTimeline(replayed).replays).toBe(2);
+  });
 });
 
 describe('the outcomes of the acts', () => {

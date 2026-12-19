@@ -6,9 +6,10 @@ import { ArrowDownIcon, Button, ScrollRegion, Skeleton } from '@tai42/studio-sdk
 import type { CSSProperties, ReactNode } from 'react';
 
 import type { TimelineRow } from '../fold';
+import type { SessionConnection } from '../stream';
 import type { RowAct, RowControls } from './row-controls';
 import type { ExpiryWords } from './rows/EventLine';
-import { StreamFoot, type TimelineConnection } from './StreamFoot';
+import { StreamFoot } from './StreamFoot';
 import { TimelineRowView } from './TimelineRowView';
 import { useTailFollow } from './use-tail-follow';
 
@@ -45,7 +46,7 @@ const jumpStyle: CSSProperties = {
 
 export interface TimelineProps {
   readonly rows: readonly TimelineRow[];
-  readonly connection: TimelineConnection;
+  readonly connection: SessionConnection;
   /** The session is being opened, so its log may hold nothing yet. */
   readonly opening: boolean;
   /** One object until an act's offer changes: every row is drawn again with a new one. */

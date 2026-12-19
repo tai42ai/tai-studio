@@ -2,13 +2,10 @@
 import { errorMessage } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-/** `error` is what failed the connection, `null` where the stream ended by itself. */
-export type TimelineConnection =
-  | { readonly state: 'opening' | 'live' | 'ended' | 'refused' }
-  | { readonly state: 'reconnecting'; readonly error: Error | null };
+import type { SessionConnection } from '../stream';
 
 /** `null` before the first connection, and where the refusal is the screen's own to show. */
-function footWords(connection: TimelineConnection): string | null {
+function footWords(connection: SessionConnection): string | null {
   switch (connection.state) {
     case 'live':
       return 'Live';
@@ -24,7 +21,7 @@ function footWords(connection: TimelineConnection): string | null {
   }
 }
 
-export function StreamFoot({ connection }: { readonly connection: TimelineConnection }): ReactNode {
+export function StreamFoot({ connection }: { readonly connection: SessionConnection }): ReactNode {
   const words = footWords(connection);
   if (words === null) return null;
   return (

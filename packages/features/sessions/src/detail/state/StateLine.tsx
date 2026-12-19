@@ -31,9 +31,15 @@ function lineText({ session, timeline, pending, uploading }: StateLineProps): st
 
 /** Stands empty where there is nothing to say, so that the next words are announced. */
 export function StateLine(props: StateLineProps): ReactNode {
+  const text = lineText(props);
   return (
-    <p role="status" className="tai-muted">
-      {lineText(props)}
+    <p
+      role="status"
+      className="tai-muted"
+      // Its space above is its own: with nothing to say it takes none.
+      style={{ margin: 0, marginTop: text === null ? 0 : 'var(--tai-space-4)' }}
+    >
+      {text}
     </p>
   );
 }

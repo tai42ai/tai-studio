@@ -1,7 +1,7 @@
 /**
  * The acts of one session: which its state and the caller's grant offer, the dialog each opens
  * and how each stands. One call serves the whole screen, its header, its timeline's rows and its
- * dialogs; the host keys it by the session.
+ * dialogs; the host keys it by the session. Without a record nothing is offered.
  */
 import { type AgentTemplateVersion, apiRoutes, type schemas } from '@tai42/api-client';
 import { useCanWrite, useOpenDialog } from '@tai42/studio-sdk';
@@ -37,9 +37,12 @@ export interface SessionActs extends RowActs {
 }
 
 export interface SessionActsOptions {
-  readonly session: schemas.Session;
+  readonly sessionId: string;
+  readonly session: schemas.Session | undefined;
   readonly versions: UseQueryResult<AgentTemplateVersion[]>;
   readonly pendingActs: PendingActsControl;
+  /** How many times the history was read again from its start, as the timeline counts them. */
+  readonly replays: number;
 }
 
 /** The acts the caller's grant reaches, whatever the session's state. */
@@ -54,17 +57,19 @@ function useGrantedActs(): Readonly<Record<SessionAct, boolean>> {
 }
 
 export function useSessionActs({
+  sessionId,
   session,
   versions,
   pendingActs: { pending, send },
+  replays,
 }: SessionActsOptions): SessionActs {
   const granted = useGrantedActs();
   const dialogs = useOpenDialog<ActDialog>();
-  const runs = useActRuns();
-  const writes = useActWrites({ sessionId: session.id, send, dialogs, runs });
+  const runs = useActRuns(replays);
+  const writes = useActWrites({ sessionId, send, dialogs, runs });
 
   const offers = (act: SessionAct): boolean =>
-    granted[act] && stateRow(session.state).acts.includes(act);
+    session !== undefined && granted[act] && stateRow(session.state).acts.includes(act);
   const rows = useRowActs({
     offers,
     pending,
@@ -77,7 +82,8 @@ export function useSessionActs({
   return {
     ...rows,
     offers,
-    move: offers('move') ? moveOffer(session, versions) : { state: 'absent' },
+    move:
+      session !== undefined && offers('move') ? moveOffer(session, versions) : { state: 'absent' },
     pending,
     stopping: runs.running.includes('header'),
     stop: () => void runs.run('header', writes.stop),

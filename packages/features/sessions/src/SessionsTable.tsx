@@ -24,24 +24,11 @@ import {
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { ForkedFrom } from './detail/record/ForkedFrom';
 import { sessionLabel } from './session-label';
 import { sessionComputeWord, sessionStateVariant, sessionStateWord } from './session-words';
 
 const COLUMNS = ['Label', 'Agent', 'Forked from', 'State', 'Compute', 'Opened', 'Last turn'];
-
-function ForkedFrom({ source }: { readonly source: schemas.Session['forked_from'] }): ReactNode {
-  if (source === null) return EMPTY_PLACEHOLDER;
-  return (
-    <>
-      <AppLink to="sessions" search={{ session: source.session }} className="tai-link tai-mono">
-        {source.session}
-      </AppLink>{' '}
-      <span className="tai-muted" style={{ whiteSpace: 'nowrap' }}>
-        {source.turn === null ? 'as it stood' : `before turn ${String(source.turn)}`}
-      </span>
-    </>
-  );
-}
 
 function SessionRow({ session }: { readonly session: schemas.Session }): ReactNode {
   const navigate = useAppNavigate();
@@ -73,7 +60,11 @@ function SessionRow({ session }: { readonly session: schemas.Session }): ReactNo
         </div>
       </TD>
       <TD>
-        <ForkedFrom source={session.forked_from} />
+        {session.forked_from === null ? (
+          EMPTY_PLACEHOLDER
+        ) : (
+          <ForkedFrom source={session.forked_from} />
+        )}
       </TD>
       <TD>
         <Badge variant={sessionStateVariant(state)}>{sessionStateWord(state)}</Badge>
