@@ -5,6 +5,7 @@
  * whether an installed service carries a connector, and the names a row shows.
  */
 import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
+import { ownConnectionOf } from '@tai42/studio-sdk';
 
 import type { ConnectSubject } from './use-connect-flow';
 import type { ReadState } from './use-connections-reads';
@@ -25,17 +26,15 @@ export function partitionConnections(connections: readonly ConnectionView[]): Co
 
 /**
  * The record a Connect of `connector` reconnects, or `null` where it makes a new
- * connection. A `one` connector with a private connection of the caller's listed
- * reconnects it: the one whose `holds_slot` is `true` where one does, else any of
- * them. A `many` connector always connects anew.
+ * connection. A `one` connector reconnects the caller's own connection of it, where
+ * they have one. A `many` connector always connects anew.
  */
 export function reconnectTargetOf(
   connector: ConnectorView,
   yours: readonly ConnectionView[],
 ): ConnectionView | null {
   if (connector.cardinality !== 'one') return null;
-  const own = yours.filter((connection) => connection.connector_id === connector.id);
-  return own.find((connection) => connection.holds_slot === true) ?? own[0] ?? null;
+  return ownConnectionOf(yours, connector.id);
 }
 
 /**

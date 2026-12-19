@@ -213,6 +213,9 @@ export {
   teamThingsQuery,
 } from './shared-reads';
 
+// -- The caller's own connection of a connector ------------------------------
+export { ownConnectionOf } from './own-connection';
+
 // -- Reading a key again after an event --------------------------------------
 export type { QueryReads } from './read-again';
 export { readAgain } from './read-again';

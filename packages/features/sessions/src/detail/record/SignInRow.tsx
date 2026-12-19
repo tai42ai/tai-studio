@@ -6,12 +6,18 @@
  * ESCAPED text, never an HTML sink.
  */
 import type { ConnectionView } from '@tai42/api-client';
-import { AppLink, EMPTY_PLACEHOLDER, Skeleton, useFocusReturnOnLeave } from '@tai42/studio-sdk';
+import {
+  AppLink,
+  EMPTY_PLACEHOLDER,
+  ownConnectionOf,
+  Skeleton,
+  useFocusReturnOnLeave,
+} from '@tai42/studio-sdk';
 import { type ReactNode, useRef } from 'react';
 
 import type { DetailReads } from '../reads/use-detail-reads';
 import { OpeningFailure, PanelRow } from './PanelCard';
-import { ownConnectionOf, signInConnectorOf } from './sign-in';
+import { signInConnectorOf } from './sign-in';
 
 function SignInLink({
   connector,
@@ -54,7 +60,7 @@ function SignInState({
   readonly connections: readonly ConnectionView[];
 }): ReactNode {
   const connection = ownConnectionOf(connections, connector);
-  if (connection === undefined) {
+  if (connection === null) {
     return (
       <>
         Not signed in <SignInLink connector={connector}>Sign in</SignInLink>

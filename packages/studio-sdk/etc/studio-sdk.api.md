@@ -14,6 +14,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import { Channels } from '@tai42/api-client';
 import { Component } from 'react';
 import type { ComponentType } from 'react';
+import type { ConnectionView } from '@tai42/api-client';
 import { Context } from 'react';
 import { ConversationDeliveryStatus } from '@tai42/api-client';
 import { ConversationRouteView } from '@tai42/api-client';
@@ -2649,6 +2650,9 @@ export interface OwedCompletionLineProps {
     readonly onDismiss: () => void;
     readonly text: string;
 }
+
+// @public
+export function ownConnectionOf(connections: readonly ConnectionView[], connectorId: string): ConnectionView | null;
 
 // @public
 export function OwnershipBadges(input: {
