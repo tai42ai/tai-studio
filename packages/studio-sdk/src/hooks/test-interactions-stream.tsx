@@ -1,7 +1,7 @@
 /**
  * Shared scaffolding for the interactions-stream tests: the scripted SSE client,
  * the parsed-event builders, the seed factory, and the `renderStream` harness
- * that mounts `useInteractionsStream` behind the API + unauthorized providers.
+ * that mounts `useInteractionsStream` behind the API provider.
  */
 import type {
   ApiClient,
@@ -15,7 +15,6 @@ import { vi } from 'vitest';
 
 import { ApiProvider } from './useApi';
 import { useInteractionsStream } from './useSse';
-import { UnauthorizedProvider } from './useUnauthorized';
 
 export function iterate(frames: ParsedInteractionEvent[]): AsyncGenerator<ParsedInteractionEvent> {
   async function* gen(): AsyncGenerator<ParsedInteractionEvent> {
@@ -90,21 +89,15 @@ export interface RenderOpts {
   readonly seed?: readonly Interaction[];
   readonly total?: number;
   readonly onResync?: () => boolean | Promise<boolean>;
-  readonly onUnauthorized?: () => void;
 }
 
 export function renderStream(client: ApiClient, opts: RenderOpts = {}) {
   // The default models a resync whose refetch LANDED (true), so a (re)connect advances
   // the count epoch; a test drives the failed-refetch path by passing its own onResync.
   const onResync = opts.onResync ?? vi.fn(() => true);
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    opts.onUnauthorized !== undefined ? (
-      <ApiProvider value={client}>
-        <UnauthorizedProvider value={opts.onUnauthorized}>{children}</UnauthorizedProvider>
-      </ApiProvider>
-    ) : (
-      <ApiProvider value={client}>{children}</ApiProvider>
-    );
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ApiProvider value={client}>{children}</ApiProvider>
+  );
   const view = renderHook(
     ({ seed, total }: { seed: readonly Interaction[]; total: number }) =>
       useInteractionsStream({ seed, total, onResync }),

@@ -22,7 +22,6 @@ import {
   TemplatedTextCatalogContext,
   ThemeProvider,
   ToolDisplayNamesProvider,
-  UnauthorizedProvider,
   useAuth,
 } from '@tai42/studio-sdk';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -38,7 +37,6 @@ import { useShellTemplatedTextCatalog } from './templated-text-catalog';
 export interface StudioAppConfig {
   readonly apiClient: ApiClient;
   readonly queryClient: QueryClient;
-  readonly handleUnauthorized: () => void;
   readonly router: AppRouter;
   readonly navigation: NavigationContextValue;
   /** Holders the router/api-client read lazily; `Inner` mirrors live React auth into them. */
@@ -47,15 +45,7 @@ export interface StudioAppConfig {
 }
 
 export function createStudioApp(config: StudioAppConfig): () => ReactNode {
-  const {
-    apiClient,
-    queryClient,
-    handleUnauthorized,
-    router,
-    navigation,
-    tokenHolder,
-    authHolder,
-  } = config;
+  const { apiClient, queryClient, router, navigation, tokenHolder, authHolder } = config;
 
   function Inner(): ReactNode {
     const auth = useAuth();
@@ -113,31 +103,27 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
           <AuthProvider>
             <QueryClientProvider client={queryClient}>
               <ApiProvider value={apiClient}>
-                <UnauthorizedProvider value={handleUnauthorized}>
-                  {/* CapabilityProvider consumes the authed ApiProvider (so a 401 on
-                      its `/me` fetch routes through the same unauthorized handling)
-                      and provides the caller's projection to the shell. It runs a
-                      plain fetch state machine, so the query-cache wipe on auth flips
-                      never drops it. */}
-                  {/* SystemKindsProvider reads the DB-backed feature states (`GET
+                {/* CapabilityProvider consumes the authed ApiProvider and provides the
+                    caller's projection to the shell. It runs a plain fetch state
+                    machine, so the query-cache wipe on auth flips never drops it. */}
+                {/* SystemKindsProvider reads the DB-backed feature states (`GET
                       /api/system/kinds`) proactively, so a write affordance for an
                       OFF feature hides before the user acts. Like CapabilityProvider
                       it runs a plain fetch state machine that the query-cache wipe on
                       auth flips never drops, and it fails open (not-off) rather than
                       blocking the shell. */}
-                  {/* ToolDisplayNamesProvider reads the tool-meta overlay (`GET
+                {/* ToolDisplayNamesProvider reads the tool-meta overlay (`GET
                       /api/tool-meta`) once per auth flip, so every tool picker labels
                       raw names with their human display names from one shared read. It
                       too runs a plain fetch state machine and fails open (empty map ⇒
                       bare raw names) rather than blocking the shell. */}
-                  <CapabilityProvider>
-                    <SystemKindsProvider>
-                      <ToolDisplayNamesProvider>
-                        <Inner />
-                      </ToolDisplayNamesProvider>
-                    </SystemKindsProvider>
-                  </CapabilityProvider>
-                </UnauthorizedProvider>
+                <CapabilityProvider>
+                  <SystemKindsProvider>
+                    <ToolDisplayNamesProvider>
+                      <Inner />
+                    </ToolDisplayNamesProvider>
+                  </SystemKindsProvider>
+                </CapabilityProvider>
               </ApiProvider>
             </QueryClientProvider>
           </AuthProvider>

@@ -21,7 +21,6 @@ import type { StreamInteraction } from '../../hooks/interactions-stream';
 import { seedItem } from '../../hooks/test-interactions-stream';
 import { useAnswerInteraction } from '../../hooks/useAnswerInteraction';
 import { ApiProvider } from '../../hooks/useApi';
-import { UnauthorizedProvider } from '../../hooks/useUnauthorized';
 import { MEDIA_GRAMMAR } from '../test-media-grammar';
 import { InteractionCard } from './interaction-card';
 
@@ -143,7 +142,6 @@ export interface CardOptions {
   readonly react?: ApiClient['reactInteraction'];
   readonly baseUrl?: string;
   readonly onCancel?: () => void;
-  readonly onUnauthorized?: () => void;
 }
 
 /** Mount the card of `interaction`; `update` hands it the question's next state. */
@@ -154,7 +152,6 @@ export function renderCard(
     react,
     baseUrl = '',
     onCancel,
-    onUnauthorized = () => undefined,
   }: CardOptions = {},
 ): { container: HTMLElement; update: (next: StreamInteraction) => void } {
   const client = {
@@ -167,9 +164,7 @@ export function renderCard(
     <CardHost interaction={interaction} onCancel={onCancel} />,
     {
       wrapper: ({ children }: { readonly children: ReactNode }) => (
-        <UnauthorizedProvider value={onUnauthorized}>
-          <ApiProvider value={client}>{children}</ApiProvider>
-        </UnauthorizedProvider>
+        <ApiProvider value={client}>{children}</ApiProvider>
       ),
     },
   );

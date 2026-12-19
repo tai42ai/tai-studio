@@ -4,19 +4,18 @@
  * same selection, and the 409 handling — only a state-template clash opens the Replace
  * confirm; a state's 409 surfaces loudly.
  */
-import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
+import { type ApiClient, ApiError } from '@tai42/api-client';
 import { ApiProvider } from '@tai42/studio-sdk';
-import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useStateUpload } from './state-upload';
 
-function wrapper(client: Partial<ApiClient>, onMutationError?: (error: unknown) => void) {
+function wrapper(client: Partial<ApiClient>) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-    mutationCache: new MutationCache({ onError: onMutationError }),
   });
   return ({ children }: { children: ReactNode }): ReactNode =>
     createElement(
@@ -41,10 +40,10 @@ function fileEvent(...files: File[]): { target: { files: File[]; value: string }
   return { target: { files, value: '' } };
 }
 
-function setup(client: Partial<ApiClient>, onMutationError?: (error: unknown) => void) {
+function setup(client: Partial<ApiClient>) {
   const onRefetch = vi.fn().mockResolvedValue(undefined);
   const view = renderHook(() => useStateUpload({ onRefetch }), {
-    wrapper: wrapper(client, onMutationError),
+    wrapper: wrapper(client),
   });
   return { view, onRefetch };
 }
@@ -118,22 +117,17 @@ describe('useStateUpload — kind resolution', () => {
   });
 });
 
-describe('useStateUpload — 401 handling', () => {
+describe('useStateUpload — a refused upload', () => {
   it.each([
     ['state', 'putState'],
     ['state-template', 'putStateTemplate'],
-  ] as const)('a 401 on a %s upload reaches the mutation cache', async (kind, door) => {
-    const refusal = new ApiUnauthorizedError();
-    const onMutationError = vi.fn();
-    const { view, onRefetch } = setup(
-      { [door]: vi.fn().mockRejectedValue(refusal) },
-      onMutationError,
-    );
+  ] as const)('surfaces the refusal of a %s upload inline', async (kind, door) => {
+    const refusal = new ApiError('state store is down', 503);
+    const { view, onRefetch } = setup({ [door]: vi.fn().mockRejectedValue(refusal) });
     await act(async () => {
       await view.result.current.onFile(fileEvent(jsonFile({ kind, name: 'p' })) as never);
     });
-    expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
-    expect(view.result.current.uploadError).toBe('unauthorized');
+    expect(view.result.current.uploadError).toBe('state store is down');
     expect(onRefetch).not.toHaveBeenCalled();
   });
 });

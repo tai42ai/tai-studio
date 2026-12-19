@@ -1,6 +1,6 @@
-import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
+import { type ApiClient, ApiError } from '@tai42/api-client';
 import { refocusWindow, settleReads } from '@tai42/test-support';
-import { MutationCache, onlineManager, QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -363,27 +363,18 @@ describe('ProfileFormDialog — focus', () => {
 });
 
 describe('ProfileFormDialog — a refused save', () => {
-  it('a 401 reaches the mutation cache and keeps the dialog open', async () => {
+  it('is shown in the dialog, which stays open', async () => {
     const { client, putSettingsProfile } = profileServer();
-    const refusal = new ApiUnauthorizedError();
-    putSettingsProfile.mockRejectedValue(refusal);
-    const onMutationError = vi.fn();
+    putSettingsProfile.mockRejectedValue(new ApiError('settings store is down', 503));
     const onClose = vi.fn();
     renderWithProviders(
       <ProfileFormDialog name="prod" ownedSecret={new Map()} onClose={onClose} />,
-      {
-        client,
-        queryClient: new QueryClient({
-          defaultOptions: { queries: { retry: false } },
-          mutationCache: new MutationCache({ onError: onMutationError }),
-        }),
-      },
+      { client },
     );
     const user = userEvent.setup();
     await plainField();
     await user.click(screen.getByRole('button', { name: 'Save profile' }));
-    expect(await screen.findByText('unauthorized')).toBeInTheDocument();
-    expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
+    expect(await screen.findByText('settings store is down')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 });

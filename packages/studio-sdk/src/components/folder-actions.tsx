@@ -24,7 +24,6 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { errorMessage } from '../errors';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
 import { useApi } from '../hooks/useApi';
-import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
 import { Field } from './field';
@@ -52,14 +51,13 @@ export type CreateFolder = (name: string, parentId: string | null) => Promise<st
  */
 export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder | undefined {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const { createFolder: allowed } = useToolMetaWriteAccess();
   const reportRefusal = useReportToolMetaRefusal();
   const create = useCallback(
     async (name: string, parentId: string | null): Promise<string> => {
       let created: { readonly id: string };
       try {
-        created = await routeUnauthorized(() => api.createFolder(name, parentId));
+        created = await api.createFolder(name, parentId);
       } catch (error: unknown) {
         reportRefusal(error);
         throw error;
@@ -67,7 +65,7 @@ export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder 
       await onFoldersChanged();
       return created.id;
     },
-    [api, onFoldersChanged, reportRefusal, routeUnauthorized],
+    [api, onFoldersChanged, reportRefusal],
   );
   return allowed ? create : undefined;
 }
@@ -80,14 +78,13 @@ function useFolderWrite(write: () => Promise<void>): {
   readonly error: unknown;
 } {
   const reportRefusal = useReportToolMetaRefusal();
-  const routeUnauthorized = useRouteUnauthorized();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const run = (): void => {
     if (pending) return;
     setPending(true);
     setError(null);
-    routeUnauthorized(write).then(
+    write().then(
       () => {
         setPending(false);
       },

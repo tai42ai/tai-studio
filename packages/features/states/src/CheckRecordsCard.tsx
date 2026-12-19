@@ -27,7 +27,6 @@ import {
   THead,
   TR,
   useApi,
-  useRouteUnauthorized,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
@@ -45,7 +44,6 @@ type CheckStatus = 'idle' | 'running' | 'done' | 'error' | 'disabled';
  */
 function useRecordCheckWalk(stateName: string, kind: string) {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const [status, setStatus] = useState<CheckStatus>('idle');
   const [checked, setChecked] = useState(0);
   const [misfits, setMisfits] = useState<RecordCheckItem[]>([]);
@@ -88,12 +86,10 @@ function useRecordCheckWalk(stateName: string, kind: string) {
     void (async () => {
       try {
         for (;;) {
-          const page = await routeUnauthorized(() =>
-            api.checkStateRecords(
-              stateName,
-              { kind, page_size: 500, cursor: cursorRef.current },
-              controller.signal,
-            ),
+          const page = await api.checkStateRecords(
+            stateName,
+            { kind, page_size: 500, cursor: cursorRef.current },
+            controller.signal,
           );
           if (controller.signal.aborted) return;
           setChecked((n) => n + page.checked);

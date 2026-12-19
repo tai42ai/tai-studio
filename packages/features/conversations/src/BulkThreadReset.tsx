@@ -28,7 +28,6 @@ import {
   useApi,
   useLandedOn,
   useOpenDialog,
-  useRouteUnauthorized,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -239,7 +238,6 @@ export function BulkThreadReset({
   readonly ends: BulkResetEnds;
 }): ReactNode {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
 
   const [confirming, setConfirming] = useState(false);
   const [running, setRunning] = useState(false);
@@ -259,7 +257,7 @@ export function BulkThreadReset({
       const failed: ResetFailure[] = [];
       for (const threadId of ids) {
         try {
-          await routeUnauthorized(() => api.deleteConversationThread(route, threadId));
+          await api.deleteConversationThread(route, threadId);
           succeeded.push(threadId);
         } catch (error) {
           failed.push({ threadId, error });
@@ -284,7 +282,7 @@ export function BulkThreadReset({
     void (async () => {
       setRunning(true);
       try {
-        await routeUnauthorized(() => api.deleteConversationThread(route, threadId));
+        await api.deleteConversationThread(route, threadId);
         recovered(threadId);
       } catch (error) {
         ends.failedAgain(route, threadId, 'reset', error);

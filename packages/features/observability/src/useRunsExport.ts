@@ -3,7 +3,7 @@
  * text belongs to the filters it was made under, so it goes when they change and one that
  * arrives after the change is not shown.
  */
-import { downloadBlob, errorMessage, useApi, useRouteUnauthorized } from '@tai42/studio-sdk';
+import { downloadBlob, errorMessage, useApi } from '@tai42/studio-sdk';
 import { hashKey } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -24,7 +24,6 @@ export interface RunsExport {
 
 export function useRunsExport(filter: RunsFilter): RunsExport {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const under = hashKey(runsKey(filter));
   const [failure, setFailure] = useState<ExportFailure>({ under, text: null });
   if (failure.under !== under) setFailure({ under, text: null });
@@ -34,7 +33,8 @@ export function useRunsExport(filter: RunsFilter): RunsExport {
   };
   const exportCsv = (): void => {
     show(null);
-    routeUnauthorized(() => api.exportRuns({ ...runsQuery(filter, new Date()), format: 'csv' }))
+    api
+      .exportRuns({ ...runsQuery(filter, new Date()), format: 'csv' })
       .then((blob) => {
         downloadBlob(blob, 'runs.csv');
       })

@@ -32,7 +32,6 @@ function start(open: Open, overrides: Partial<ResumableStreamDeps<Frame>> = {}) 
     onFrame: vi.fn<(frame: Frame) => void>(),
     onDisconnect: vi.fn<(error: Error | null) => void>(),
     onReplay: vi.fn<() => void>(),
-    onUnauthorized: vi.fn<() => void>(),
     onDisabled: vi.fn<() => void>(),
   };
   const stop = startResumableStream<Frame>({ ...deps, ...overrides });
@@ -255,24 +254,22 @@ describe('a refused cursor', () => {
 });
 
 describe('terminal answers', () => {
-  it('stops on a 401 and hands off to onUnauthorized', async () => {
+  it('stops on a 401, the host told the error', async () => {
     const error = deadCredential();
-    const { open, onDisconnect, onUnauthorized, onDisabled } = start(script(error));
+    const { open, onDisconnect, onDisabled } = start(script(error));
     await flush(60000);
     expect(open).toHaveBeenCalledTimes(1);
     expect(onDisconnect.mock.calls).toEqual([[error]]);
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
     expect(onDisabled).not.toHaveBeenCalled();
   });
 
   it('stops on a 501 and tells the host the feature is off', async () => {
     const error = refusal(501);
-    const { open, onDisconnect, onDisabled, onUnauthorized } = start(script(error));
+    const { open, onDisconnect, onDisabled } = start(script(error));
     await flush(60000);
     expect(open).toHaveBeenCalledTimes(1);
     expect(onDisconnect.mock.calls).toEqual([[error]]);
     expect(onDisabled).toHaveBeenCalledTimes(1);
-    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
   it('stops on a -not-configured code whatever the status, a cursor sent or not', async () => {
@@ -332,19 +329,16 @@ describe('stop', () => {
 });
 
 describe('a stop on the disconnect that ends the loop', () => {
-  it.each([deadCredential(), refusal(501)])(
-    'calls no terminal callback: $message',
-    async (error) => {
-      const onDisconnect = vi.fn(() => {
-        stream.stop();
-      });
-      const stream = start(script(error), { onDisconnect });
-      await flush();
-      expect(onDisconnect).toHaveBeenCalledWith(error);
-      expect(stream.onUnauthorized).not.toHaveBeenCalled();
-      expect(stream.onDisabled).not.toHaveBeenCalled();
-    },
-  );
+  it('calls no terminal callback', async () => {
+    const error = refusal(501);
+    const onDisconnect = vi.fn(() => {
+      stream.stop();
+    });
+    const stream = start(script(error), { onDisconnect });
+    await flush();
+    expect(onDisconnect).toHaveBeenCalledWith(error);
+    expect(stream.onDisabled).not.toHaveBeenCalled();
+  });
 });
 
 describe('a host callback that raises', () => {
@@ -417,15 +411,6 @@ describe('a host callback that raises', () => {
       await settle();
       expect(unhandled.mock.calls.map(([reason]) => reason)).toEqual([raised]);
       expect(open).toHaveBeenCalledTimes(2);
-    });
-
-    it('onUnauthorized: surfaces, the 401 already told', async () => {
-      const error = deadCredential();
-      const { open, onDisconnect } = start(script(error), { onUnauthorized: raise });
-      await settle();
-      expect(unhandled.mock.calls.map(([reason]) => reason)).toEqual([raised]);
-      expect(onDisconnect.mock.calls).toEqual([[error]]);
-      expect(open).toHaveBeenCalledTimes(1);
     });
 
     it('onDisabled: surfaces, the refusal already told', async () => {

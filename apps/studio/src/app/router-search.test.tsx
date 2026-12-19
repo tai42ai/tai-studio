@@ -17,7 +17,6 @@ describe('observability search parsing', () => {
       api: { listStudioPlugins: () => Promise.resolve([]) },
       importModule: () => Promise.resolve(undefined),
       loadStylesheet: () => Promise.resolve(() => undefined),
-      onUnauthorized: () => undefined,
     });
     const router = buildRouter({
       plugins: loader,
@@ -70,7 +69,6 @@ describe('storage search parsing', () => {
       api: { listStudioPlugins: () => Promise.resolve([]) },
       importModule: () => Promise.resolve(undefined),
       loadStylesheet: () => Promise.resolve(() => undefined),
-      onUnauthorized: () => undefined,
     });
     const router = buildRouter({
       plugins: loader,
@@ -105,7 +103,6 @@ describe('deep-link search parsing', () => {
       api: { listStudioPlugins: () => Promise.resolve([]) },
       importModule: () => Promise.resolve(undefined),
       loadStylesheet: () => Promise.resolve(() => undefined),
-      onUnauthorized: () => undefined,
     });
     const router = buildRouter({
       plugins: loader,

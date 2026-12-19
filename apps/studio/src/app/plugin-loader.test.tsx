@@ -212,6 +212,15 @@ describe('studio-plugin loader', () => {
     });
     expect(screen.queryByText(/failed to load/i)).toBeNull();
     expect(importModule).not.toHaveBeenCalled();
+    expect(studio.pluginLoader.store.getState()).toMatchObject({
+      status: 'idle',
+      registryError: null,
+    });
+
+    // The pass was reset, so the next one reads the registry again.
+    server.use(http.get('*/api/plugins', () => HttpResponse.json({ data: [] })));
+    await studio.pluginLoader.ensureLoaded();
+    expect(studio.pluginLoader.store.getState().status).toBe('ready');
   });
 
   it('a 403 during the registry fetch is ABSENCE, NOT an error card', async () => {

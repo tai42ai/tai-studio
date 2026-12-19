@@ -10,9 +10,7 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { deadCredential } from '../hooks/test-dead-credential';
 import { ApiProvider } from '../hooks/useApi';
-import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import { deferred } from '../testing';
 import { storeOffNote } from './install-shell';
 import { previewFixture, storeOffError } from './test-install-fixtures';
@@ -20,24 +18,16 @@ import { type InstallPreviewRequest, useInstallPreview } from './use-install-pre
 
 type PreviewCall = ApiClient['previewMarketplaceInstall'];
 
-function wrapperFor(previewMarketplaceInstall: PreviewCall, onUnauthorized: () => void) {
+function wrapperFor(previewMarketplaceInstall: PreviewCall) {
   const client = { previewMarketplaceInstall } as unknown as ApiClient;
   return function Wrapper({ children }: { readonly children: ReactNode }) {
-    return (
-      <ApiProvider value={client}>
-        <UnauthorizedProvider value={onUnauthorized}>{children}</UnauthorizedProvider>
-      </ApiProvider>
-    );
+    return <ApiProvider value={client}>{children}</ApiProvider>;
   };
 }
 
-function renderPreview(
-  call: PreviewCall,
-  request: InstallPreviewRequest | null,
-  onUnauthorized: () => void = () => undefined,
-) {
+function renderPreview(call: PreviewCall, request: InstallPreviewRequest | null) {
   return renderHook(({ req }) => useInstallPreview(req), {
-    wrapper: wrapperFor(call, onUnauthorized),
+    wrapper: wrapperFor(call),
     initialProps: { req: request },
   });
 }
@@ -86,16 +76,6 @@ describe('useInstallPreview', () => {
     await waitFor(() => {
       expect(result.current.state).toEqual({ status: 'failed', error: failure });
     });
-  });
-
-  it('ends the sign-in on a 401, and lands failed with it', async () => {
-    const onUnauthorized = vi.fn();
-    const dead = deadCredential();
-    const { result } = renderPreview(vi.fn().mockRejectedValue(dead), BASE, onUnauthorized);
-    await waitFor(() => {
-      expect(result.current.state).toEqual({ status: 'failed', error: dead });
-    });
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the last ready preview while a changed request loads, and aborts the old one', async () => {

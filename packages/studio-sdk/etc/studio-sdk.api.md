@@ -3222,7 +3222,6 @@ export interface ResumableStreamDeps<Frame extends ResumableFrame> {
     // (undocumented)
     readonly onFrame: (frame: Frame) => void;
     readonly onReplay: () => void;
-    readonly onUnauthorized: () => void;
     readonly open: (signal: AbortSignal, lastEventId: string | undefined) => Promise<AsyncIterable<Frame>>;
 }
 
@@ -3424,9 +3423,6 @@ export interface RouteSearchByToken {
 
 // @public
 export type RouteToken = keyof RouteSearchByToken;
-
-// @public
-export type RouteUnauthorized = <T>(call: () => Promise<T>) => Promise<T>;
 
 // @public
 export function rowActs(row: TeamThing, ownedByCaller: boolean): readonly TeamThingAct[];
@@ -4246,7 +4242,7 @@ export interface StructuredOutputProps {
 }
 
 // @public
-export const STUDIO_PLUGIN_API_VERSION = 5;
+export const STUDIO_PLUGIN_API_VERSION = 6;
 
 // @public
 export const SUBJECT_INCOMPLETE_MESSAGE = "A subject needs a target, a kind, and a key.";
@@ -4972,9 +4968,6 @@ export function TR(input: TableRowProps): JSX.Element;
 // @public (undocumented)
 export function transferLine(kind: string, told: TeamThingsSubject['told']): string;
 
-// @public (undocumented)
-export const UnauthorizedProvider: Provider<() => void>;
-
 // @public
 export const UnplugIcon: IconComponent;
 
@@ -5084,9 +5077,6 @@ export function useNavigationGate(): (href: string) => Promise<boolean>;
 // @public
 export function useNavigationGuard(when: boolean, handler: NavigationGuardHandler): void;
 
-// @public (undocumented)
-export function useOnUnauthorized(): () => void;
-
 // @public
 export function useOpenDialog<D extends object>(): {
     readonly dialog: D | null;
@@ -5132,9 +5122,6 @@ export function useReportToolMetaRefusal(): (error: unknown) => void;
 
 // @public
 export function useResolvePath(): NavigationContextValue['resolvePath'];
-
-// @public
-export function useRouteUnauthorized(): RouteUnauthorized;
 
 // @public
 export function useSearchCommit<T extends RouteToken>(input: SearchCommitParams<T>): void;

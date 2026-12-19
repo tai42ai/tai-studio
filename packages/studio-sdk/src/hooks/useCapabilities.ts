@@ -30,7 +30,6 @@ import { createElement } from 'react';
 import { isUnauthorizedError } from '../errors';
 import { useApi } from './useApi';
 import { useAuth } from './useAuth';
-import { useOnUnauthorized } from './useUnauthorized';
 
 export type CapabilityState =
   | { readonly status: 'loading' }
@@ -48,7 +47,6 @@ const CapabilityContext = createContext<CapabilityContextValue | null>(null);
 export function CapabilityProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, token } = useAuth();
   const api = useApi();
-  const onUnauthorized = useOnUnauthorized();
   const [state, setState] = useState<CapabilityState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -85,14 +83,9 @@ export function CapabilityProvider({ children }: { children: ReactNode }) {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        // A 401 means the stored credential is dead: route to login through the
-        // app's unauthorized handler (the same seam the api-client's 401 path
-        // drives) rather than settling into the retryable `failed` state against a
-        // known-bad key. Every other error stays a loud, retryable failure.
-        if (isUnauthorizedError(error)) {
-          onUnauthorized();
-          return;
-        }
+        // The client ended the sign-in on this 401: this effect runs again unauthenticated
+        // and resets the state.
+        if (isUnauthorizedError(error)) return;
         setState({ status: 'failed', error });
         console.error(error);
       },
@@ -100,7 +93,7 @@ export function CapabilityProvider({ children }: { children: ReactNode }) {
     return () => {
       controller.abort();
     };
-  }, [api, isAuthenticated, credentialVersion, attempt, onUnauthorized]);
+  }, [api, isAuthenticated, credentialVersion, attempt]);
 
   const value = useMemo<CapabilityContextValue>(() => ({ state, retry }), [state, retry]);
 

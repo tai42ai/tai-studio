@@ -9,7 +9,6 @@ import { useCallback, useEffect, useState } from 'react';
 
 import type { PrincipalListQuery, PrincipalOption } from '../components/principal-picker';
 import { useApi } from './useApi';
-import { useRouteUnauthorized } from './useUnauthorized';
 
 type ReadState =
   | { readonly status: 'pending' }
@@ -18,14 +17,13 @@ type ReadState =
 
 export function usePrincipalsRead(): PrincipalListQuery {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const [state, setState] = useState<ReadState>({ status: 'pending' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: 'pending' });
-    routeUnauthorized(() => api.listPrincipals(controller.signal)).then(
+    api.listPrincipals(controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) setState({ status: 'ready', data });
       },
@@ -36,7 +34,7 @@ export function usePrincipalsRead(): PrincipalListQuery {
     return () => {
       controller.abort();
     };
-  }, [api, attempt, routeUnauthorized]);
+  }, [api, attempt]);
 
   const refetch = useCallback(() => {
     setAttempt((n) => n + 1);

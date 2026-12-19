@@ -3,9 +3,10 @@
  * default, the sessionStorage opt-in, the 401→/login redirect, and the invariant
  * that localStorage is NEVER written.
  */
+import { ApiUnauthorizedError } from '@tai42/api-client';
 import { type PluginContext, STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,6 +63,28 @@ describe('auth flow', () => {
     await waitFor(() => {
       expect(studio.router.state.location.pathname).toBe('/login');
     });
+  });
+
+  it('a 401 to a client call made outside the query cache routes back to /login', async () => {
+    server.use(okPlugins, okTools, okToolTags);
+    const { studio } = renderStudio({ initialPath: '/tools', sessionKey: 'expired-key' });
+    await waitFor(() => {
+      expect(studio.router.state.location.pathname).toBe('/tools');
+    });
+
+    // A route no query of the page reads, so the bare call alone answers 401.
+    server.use(
+      http.get('*/api/auth/principals', () =>
+        HttpResponse.json({ error: 'unauthorized' }, { status: 401 }),
+      ),
+    );
+    await act(async () => {
+      await expect(studio.apiClient.listPrincipals()).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+
+    await screen.findByLabelText('API key');
+    expect(studio.router.state.location.pathname).toBe('/login');
+    expect(studio.router.state.location.search).toEqual({ redirect: '/tools' });
   });
 
   it('signing in replaces /login in history, so Back never returns to the credential screen', async () => {

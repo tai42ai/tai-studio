@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { checkPluginApiVersion, STUDIO_PLUGIN_API_VERSION } from './version';
 
 describe('STUDIO_PLUGIN_API_VERSION', () => {
-  it('is 5', () => {
-    expect(STUDIO_PLUGIN_API_VERSION).toBe(5);
+  it('is 6', () => {
+    expect(STUDIO_PLUGIN_API_VERSION).toBe(6);
   });
 });
 

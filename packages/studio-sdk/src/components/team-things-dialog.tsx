@@ -17,7 +17,6 @@ import { type ReactNode, useState } from 'react';
 import { errorMessage } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { ownsRecord, useCapabilities } from '../hooks/useCapabilities';
-import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import { ActionMenu } from './action-menu';
 import { Badge } from './badge';
 import { Dialog } from './dialog';
@@ -125,7 +124,6 @@ export function TeamThingsDialog({
   onClose,
 }: TeamThingsDialogProps): ReactNode {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const { state } = useCapabilities();
   const [active, setActive] = useState<ActiveAct | null>(null);
   const [isPending, setIsPending] = useState(false);
@@ -134,11 +132,9 @@ export function TeamThingsDialog({
   const runAct = async ({ act: which, row }: ActiveAct, to: string): Promise<void> => {
     setIsPending(true);
     try {
-      await routeUnauthorized<unknown>(() => {
-        if (which === 'transfer') return api.transferTeamThing(row.kind, row.name, { to });
-        if (which === 'disable') return api.disableTeamThing(row.kind, row.name);
-        return api.enableTeamThing(row.kind, row.name);
-      });
+      if (which === 'transfer') await api.transferTeamThing(row.kind, row.name, { to });
+      else if (which === 'disable') await api.disableTeamThing(row.kind, row.name);
+      else await api.enableTeamThing(row.kind, row.name);
     } catch (error) {
       setFailure(error);
     } finally {

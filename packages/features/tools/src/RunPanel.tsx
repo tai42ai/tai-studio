@@ -26,7 +26,6 @@ import {
   type ToolPanelProps,
   useApi,
   useRegisterRefreshableRead,
-  useRouteUnauthorized,
 } from '@tai42/studio-sdk';
 import { getContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
@@ -198,7 +197,6 @@ export function AutoFormRunPanel({
 
 export function RunPanel({ toolName }: { readonly toolName: string }): ReactNode {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const query = useQuery({
     queryKey: toolSchemaKey(toolName),
     queryFn: () => api.getToolSchema(toolName),
@@ -223,7 +221,7 @@ export function RunPanel({ toolName }: { readonly toolName: string }): ReactNode
     const panelProps: ToolPanelProps = {
       toolName,
       schema: query.data.input,
-      run: (args) => routeUnauthorized(() => runToolWithTimeout(api, toolName, args)),
+      run: (args) => runToolWithTimeout(api, toolName, args),
     };
     return <PanelComponent {...panelProps} />;
   }

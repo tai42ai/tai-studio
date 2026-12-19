@@ -40,7 +40,6 @@ export interface InteractionsStreamDeps {
   readonly epochRef: RefObject<number>;
   readonly seedRef: RefObject<readonly Interaction[]>;
   readonly onResyncRef: RefObject<() => boolean | Promise<boolean>>;
-  readonly onUnauthorized: () => void;
   readonly setConnectionState: Dispatch<SetStateAction<ConnectionState>>;
   readonly setInteractions: Dispatch<SetStateAction<StreamInteraction[]>>;
   readonly setCountEpoch: Dispatch<SetStateAction<number>>;
@@ -122,7 +121,6 @@ export function startInteractionsStream(deps: InteractionsStreamDeps): () => voi
     },
     // Nothing to clear: the overlay stands, and the next connect refetches the paged base.
     onReplay: () => undefined,
-    onUnauthorized: deps.onUnauthorized,
     onDisabled: () => {
       ctx.setConnectionState((prev) => ({ ...prev, disabled: true }));
     },

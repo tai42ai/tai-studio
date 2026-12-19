@@ -4,8 +4,7 @@
  * hit. Every open navigates `?state=&subject=&target=` with the subject/target params
  * encoded on their first colon.
  */
-import { ApiError, ApiUnauthorizedError, type StateDetail } from '@tai42/api-client';
-import { UnauthorizedProvider } from '@tai42/studio-sdk';
+import { ApiError, type StateDetail } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -416,21 +415,6 @@ describe('RecordsTab — check records against the schema', () => {
     );
     // Muted, not a loud error surface.
     expect(screen.queryByText('Something went wrong')).toBeNull();
-  });
-
-  it('ends the sign-in on a 401 of a page of the check, and says it', async () => {
-    const user = userEvent.setup({ delay: null });
-    const onUnauthorized = vi.fn();
-    const checkStateRecords = vi.fn().mockRejectedValue(new ApiUnauthorizedError());
-    renderWithProviders(
-      <UnauthorizedProvider value={onUnauthorized}>
-        <RecordsTab state={state} />
-      </UnauthorizedProvider>,
-      { client: client({ checkStateRecords }) },
-    );
-    await user.click(await screen.findByRole('button', { name: 'Check records' }));
-    expect(await screen.findByText('unauthorized')).toBeInTheDocument();
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('stops loudly on a mid-walk page error and resumes from the last good cursor on Retry', async () => {

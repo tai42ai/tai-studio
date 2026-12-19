@@ -10,7 +10,7 @@
  *
  * Load rules (the loud-error contract):
  *  - a 401 during the registry fetch is a LOGIN REDIRECT, never a plugin error
- *    card — it is handed to `onUnauthorized` and the pass is reset so a
+ *    card — the client has ended the sign-in, and the pass is reset so a
  *    re-authenticated session retries it;
  *  - a 403 during the registry fetch is ABSENCE, never a plugin error card — the
  *    registry route is outside this session's capabilities, so the pass completes
@@ -29,7 +29,7 @@
  *  - core routes never wait on this; only `/plugins/*` resolution gates on the
  *    pass having completed via {@link PluginLoader.ensureLoaded}.
  */
-import { type ApiClient, type ApiUnauthorizedError } from '@tai42/api-client';
+import type { ApiClient } from '@tai42/api-client';
 import { type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
@@ -52,8 +52,6 @@ export interface PluginLoaderDeps {
   readonly api: Pick<ApiClient, 'listStudioPlugins'>;
   readonly importModule: ImportModule;
   readonly loadStylesheet: LoadStylesheet;
-  /** Called when the registry fetch 401s — the shell redirects to `/login`. */
-  readonly onUnauthorized: (error: ApiUnauthorizedError) => void;
 }
 
 export interface PluginLoader {
@@ -96,11 +94,10 @@ export function createPluginLoader(deps: PluginLoaderDeps): PluginLoader {
     } catch (error) {
       const disposition = classifyRegistryError(error);
       if (disposition.kind === 'unauthorized') {
-        // A 401 is a login redirect, NOT a plugin error. Reset so the next
-        // authenticated pass re-fetches the registry.
+        // The client ended the sign-in on this 401, so it is NOT a plugin error. Reset so
+        // the next authenticated pass re-fetches the registry.
         inFlight = null;
         store.setState(INITIAL);
-        deps.onUnauthorized(disposition.error);
         return;
       }
       // A 403 (absence) completes the pass empty; any other failure completes it

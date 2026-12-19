@@ -1,7 +1,6 @@
 /** Page-level tests for the Storage surface: upload (text + files), the detail's
  * download, and the delete / delete-directory confirms with their invalidations. */
 import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
-import { UnauthorizedProvider } from '@tai42/studio-sdk';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -195,18 +194,14 @@ describe('StoragePage', () => {
   });
 
   it.each(['storage', 'templates'] as const)(
-    'ends the sign-in at the first 401 of a batch through the %s door, sending no further file',
+    'stops at the first 401 of a batch through the %s door, sending no further file',
     async (door) => {
       const user = userEvent.setup();
-      const onUnauthorized = vi.fn();
       const upload = vi.fn().mockRejectedValue(new ApiUnauthorizedError());
       const onClose = vi.fn();
-      renderWithProviders(
-        <UnauthorizedProvider value={onUnauthorized}>
-          <UploadDialog door={door} existingIds={[]} onClose={onClose} />
-        </UnauthorizedProvider>,
-        { client: stubClient({ uploadStorageResource: upload, uploadTemplate: upload }) },
-      );
+      renderWithProviders(<UploadDialog door={door} existingIds={[]} onClose={onClose} />, {
+        client: stubClient({ uploadStorageResource: upload, uploadTemplate: upload }),
+      });
 
       const dialog = await screen.findByRole('dialog');
       await user.click(within(dialog).getByRole('radio', { name: 'Files' }));
@@ -217,7 +212,6 @@ describe('StoragePage', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
 
       expect(await within(dialog).findByText('unauthorized')).toBeInTheDocument();
-      expect(onUnauthorized).toHaveBeenCalledTimes(1);
       await waitFor(() => {
         expect(within(dialog).getByRole('button', { name: 'Upload' })).toBeEnabled();
       });

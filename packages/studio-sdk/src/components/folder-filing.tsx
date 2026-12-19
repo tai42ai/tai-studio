@@ -12,7 +12,6 @@
 import { type ReactNode, useState } from 'react';
 
 import { useApi } from '../hooks/useApi';
-import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import { Dialog } from './dialog';
 import { Field } from './field';
 import { type FoldersChanged, useCreateFolder } from './folder-actions';
@@ -48,7 +47,6 @@ export function MoveToFolderDialog({
   const api = useApi();
   const createFolder = useCreateFolder(onFoldersChanged);
   const reportRefusal = useReportToolMetaRefusal();
-  const routeUnauthorized = useRouteUnauthorized();
   const [folderId, setFolderId] = useState<string | null>(currentFolderId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -57,7 +55,8 @@ export function MoveToFolderDialog({
     if (pending) return;
     setPending(true);
     setError(null);
-    routeUnauthorized(() => api.upsertToolMeta(toolName, { folder_id: folderId }))
+    api
+      .upsertToolMeta(toolName, { folder_id: folderId })
       .then(() => onFoldersChanged())
       .then(
         () => {

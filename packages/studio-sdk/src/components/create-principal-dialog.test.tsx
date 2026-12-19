@@ -3,8 +3,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { deadCredential } from '../hooks/test-dead-credential';
-import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import { CreatePrincipalDialog } from './create-principal-dialog';
 import type { RolesRead } from './principal-action-menu';
 import { stubQuery } from './test-picker-reads';
@@ -26,24 +24,18 @@ const CREATED: Principal = {
 
 const ROLES: RolesRead = stubQuery({ data: [{ name: 'editor' }] });
 
-function renderDialog(
-  client: Partial<ApiClient>,
-  roles: RolesRead = ROLES,
-  onUnauthorized: () => void = () => undefined,
-) {
+function renderDialog(client: Partial<ApiClient>, roles: RolesRead = ROLES) {
   const onCreated = vi.fn();
   const onClose = vi.fn();
   renderAsAdmin(
-    <UnauthorizedProvider value={onUnauthorized}>
-      <CreatePrincipalDialog
-        title="Add a person"
-        description="A line under the title."
-        kind="human"
-        roles={roles}
-        onCreated={onCreated}
-        onClose={onClose}
-      />
-    </UnauthorizedProvider>,
+    <CreatePrincipalDialog
+      title="Add a person"
+      description="A line under the title."
+      kind="human"
+      roles={roles}
+      onCreated={onCreated}
+      onClose={onClose}
+    />,
     client,
   );
   return { onCreated, onClose };
@@ -92,15 +84,6 @@ describe('CreatePrincipalDialog', () => {
     });
     await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada');
     expect(await screen.findByText("unknown role: 'editor'")).toBeInTheDocument();
-  });
-
-  it("hands a 401 to the app's unauthorized handler", async () => {
-    const onUnauthorized = vi.fn();
-    const createPrincipal = vi.fn().mockRejectedValue(deadCredential());
-    renderDialog({ createPrincipal }, ROLES, onUnauthorized);
-    await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada');
-    expect(await screen.findByText('unauthorized')).toBeInTheDocument();
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('asks for a display name before writing', async () => {

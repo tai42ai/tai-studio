@@ -6,8 +6,7 @@
  * trace tree render with XSS escaping pinned, the server's 404, and the runs pane's
  * keyboard reachability once it outruns its column.
  */
-import { ApiError, ApiUnauthorizedError, type Run, type RunTrace } from '@tai42/api-client';
-import { UnauthorizedProvider } from '@tai42/studio-sdk';
+import { ApiError, type Run, type RunTrace } from '@tai42/api-client';
 import { flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/testing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -500,27 +499,6 @@ describe('TracingTab — runs table', () => {
 
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByTestId('run-row-r1')).toBeInTheDocument();
-  });
-
-  it('ends the sign-in on a 401 of the export, and says it', async () => {
-    const user = userEvent.setup();
-    const onUnauthorized = vi.fn();
-    const client: StubApiClient = {
-      listRuns: onePage([ownRun('r1', 't1')]),
-      exportRuns: vi.fn().mockRejectedValue(new ApiUnauthorizedError()),
-    };
-    renderWithProviders(
-      <UnauthorizedProvider value={onUnauthorized}>
-        <ObservabilityPage search={{ tab: 'tracing' }} />
-      </UnauthorizedProvider>,
-      { client },
-    );
-
-    await screen.findByTestId('run-row-r1');
-    await user.click(screen.getByRole('button', { name: 'Export CSV' }));
-
-    expect(await screen.findByText('unauthorized')).toBeInTheDocument();
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   /** Applies the Outcome filter `label` through the filter bar. */

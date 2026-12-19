@@ -53,8 +53,6 @@ export interface ResumableStreamDeps<Frame extends ResumableFrame> {
    * carries none. Called in place of `onDisconnect`.
    */
   readonly onReplay: () => void;
-  /** The credential is dead (a 401): called after `onDisconnect`; the loop has stopped. */
-  readonly onUnauthorized: () => void;
   /** The feature is not configured: called after `onDisconnect`; the loop has stopped. */
   readonly onDisabled: () => void;
 }
@@ -128,10 +126,7 @@ async function runStream<Frame extends ResumableFrame>(
     }
     deps.onDisconnect(failure);
     if (stopped()) return;
-    if (verdict === 'unauthorized') {
-      deps.onUnauthorized();
-      return;
-    }
+    if (verdict === 'unauthorized') return;
     if (verdict === 'disabled') {
       deps.onDisabled();
       return;

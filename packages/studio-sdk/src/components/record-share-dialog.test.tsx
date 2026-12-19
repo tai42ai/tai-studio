@@ -3,8 +3,6 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { deadCredential } from '../hooks/test-dead-credential';
-import { UnauthorizedProvider } from '../hooks/useUnauthorized';
 import { renderWithRefusalReaders } from '../test-listing-refusals';
 import {
   RecordShareDialog,
@@ -12,10 +10,7 @@ import {
   shareRefusalLine,
 } from './record-share-dialog';
 
-function renderDialog(
-  overrides: Partial<RecordShareDialogProps> = {},
-  onUnauthorized: () => void = () => undefined,
-) {
+function renderDialog(overrides: Partial<RecordShareDialogProps> = {}) {
   const api = {
     listPrincipals: vi.fn<ApiClient['listPrincipals']>(() =>
       Promise.resolve([
@@ -41,12 +36,7 @@ function renderDialog(
     onClose: vi.fn(),
     ...overrides,
   };
-  renderWithRefusalReaders(
-    <UnauthorizedProvider value={onUnauthorized}>
-      <RecordShareDialog {...props} />
-    </UnauthorizedProvider>,
-    api,
-  );
+  renderWithRefusalReaders(<RecordShareDialog {...props} />, api);
   return { props, api };
 }
 
@@ -91,32 +81,18 @@ describe('RecordShareDialog', () => {
     expect(props.onClose).not.toHaveBeenCalled();
   });
 
-  it('tells the host a refused write, for its seat once the dialog is gone', async () => {
-    const refusal = new Error('the share store is unavailable');
-    const { props } = renderDialog({ share: vi.fn(() => Promise.reject(refusal)) });
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Share' }));
-    await waitFor(() => {
-      expect(props.onFailed).toHaveBeenCalledExactlyOnceWith({ write: 'share', error: refusal });
-    });
-  });
-
   it.each([
     ['share', null, 'Share'],
     ['unshare', '*', 'Unshare'],
   ] as const)(
-    "hands a 401 of the %s act to the app's unauthorized handler, and to the host",
+    'tells the host a refused %s, for its seat once the dialog is gone',
     async (act, sharedWith, button) => {
-      const onUnauthorized = vi.fn();
-      const dead = deadCredential();
-      const { props } = renderDialog(
-        { sharedWith, [act]: vi.fn(() => Promise.reject(dead)) },
-        onUnauthorized,
-      );
+      const refusal = new Error('the share store is unavailable');
+      const { props } = renderDialog({ sharedWith, [act]: vi.fn(() => Promise.reject(refusal)) });
       await userEvent.setup().click(screen.getByRole('button', { name: button }));
       await waitFor(() => {
-        expect(props.onFailed).toHaveBeenCalledExactlyOnceWith({ write: act, error: dead });
+        expect(props.onFailed).toHaveBeenCalledExactlyOnceWith({ write: act, error: refusal });
       });
-      expect(onUnauthorized).toHaveBeenCalledTimes(1);
       expect(props.onClose).not.toHaveBeenCalled();
     },
   );

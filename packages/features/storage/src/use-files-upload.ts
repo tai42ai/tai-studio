@@ -8,7 +8,7 @@
  * file that does not blocks the batch.
  */
 import { ApiUnauthorizedError } from '@tai42/api-client';
-import { errorMessage, useApi, useRouteUnauthorized } from '@tai42/studio-sdk';
+import { errorMessage, useApi } from '@tai42/studio-sdk';
 import { useState } from 'react';
 
 import { type FileEntry, readFileBase64, readFileUtf8, uploadConflicts } from './upload-data';
@@ -37,7 +37,6 @@ export function useFilesUpload({
   readonly onClose: () => void;
 }): FilesUpload {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const [entries, setEntries] = useState<FileEntry[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [notText, setNotText] = useState<readonly string[]>([]);
@@ -82,12 +81,10 @@ export function useFilesUpload({
       try {
         const text = texts.get(entry.id);
         if (text !== undefined) {
-          await routeUnauthorized(() => api.uploadTemplate(entry.id, text));
+          await api.uploadTemplate(entry.id, text);
         } else {
           const content = await readFileBase64(entry.file);
-          await routeUnauthorized(() =>
-            api.uploadStorageResource({ id: entry.id, content_base64: content }),
-          );
+          await api.uploadStorageResource({ id: entry.id, content_base64: content });
         }
         patch(entry.id, { status: 'done', error: null });
         written.push(entry.id);

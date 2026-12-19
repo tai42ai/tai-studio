@@ -13,7 +13,6 @@ import {
   ApiUnauthorizedError,
   type ConversationThread,
 } from '@tai42/api-client';
-import { UnauthorizedProvider } from '@tai42/studio-sdk';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { cancelDialog } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -94,27 +93,21 @@ function server(refusal: () => ApiConflictError = inFlight, forced?: Promise<nev
   };
 }
 
-function renderList(
-  client: StubApiClient,
-  admin = true,
-  onUnauthorized: () => void = () => undefined,
-) {
+function renderList(client: StubApiClient, admin = true) {
   return renderWithProviders(
-    <UnauthorizedProvider value={onUnauthorized}>
-      <PageWriteEnds route={ROUTE}>
-        {(ends) => (
-          <ThreadList
-            route={ROUTE}
-            selected={undefined}
-            status={undefined}
-            address={undefined}
-            listRef={createRef<HTMLDivElement>()}
-            headingRef={createRef<HTMLHeadingElement>()}
-            bulk={ends.bulk}
-          />
-        )}
-      </PageWriteEnds>
-    </UnauthorizedProvider>,
+    <PageWriteEnds route={ROUTE}>
+      {(ends) => (
+        <ThreadList
+          route={ROUTE}
+          selected={undefined}
+          status={undefined}
+          address={undefined}
+          listRef={createRef<HTMLDivElement>()}
+          headingRef={createRef<HTMLHeadingElement>()}
+          bulk={ends.bulk}
+        />
+      )}
+    </PageWriteEnds>,
     { client, projection: admin ? fullProjection() : scopedProjection() },
   );
 }
@@ -194,11 +187,10 @@ describe('ThreadList — multi-select bulk reset', () => {
     expect(screen.getByText('+3')).toBeInTheDocument();
   });
 
-  it('ends the sign-in at the first 401, trying no further thread', async () => {
-    const onUnauthorized = vi.fn();
+  it('stops at the first 401, trying no further thread', async () => {
     const deleteConversationThread = vi.fn().mockRejectedValue(new ApiUnauthorizedError());
     const user = userEvent.setup();
-    renderList(listClient({ deleteConversationThread }), true, onUnauthorized);
+    renderList(listClient({ deleteConversationThread }));
 
     await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
     await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
@@ -208,26 +200,7 @@ describe('ThreadList — multi-select bulk reset', () => {
     expect(result).toHaveTextContent('1 thread could not be reset:');
     expect(result).toHaveTextContent('Thread chat/+1: unauthorized');
     expect(deleteConversationThread).toHaveBeenCalledTimes(1);
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Reset selected (3)' })).toBeInTheDocument();
-  });
-
-  it("ends the sign-in on a retry's 401", async () => {
-    const onUnauthorized = vi.fn();
-    const deleteConversationThread = vi
-      .fn()
-      .mockRejectedValueOnce(inFlight())
-      .mockRejectedValueOnce(new ApiUnauthorizedError());
-    const user = userEvent.setup();
-    renderList(listClient({ deleteConversationThread }), true, onUnauthorized);
-
-    await user.click(await screen.findByRole('checkbox', { name: 'Select thread chat/+1' }));
-    await user.click(screen.getByRole('button', { name: 'Reset selected (1)' }));
-    await user.click(screen.getByRole('button', { name: 'Reset 1 thread' }));
-    await user.click(await screen.findByRole('button', { name: 'Retry' }));
-
-    expect(await screen.findByText('Thread chat/+1: unauthorized')).toBeInTheDocument();
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('retries a failed thread and forgets it once the turn clears', async () => {

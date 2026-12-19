@@ -26,7 +26,6 @@ function makeNav() {
     api: { listStudioPlugins: () => Promise.resolve([]) },
     importModule: () => Promise.resolve(undefined),
     loadStylesheet: () => Promise.resolve(() => undefined),
-    onUnauthorized: () => undefined,
   });
   const router = buildRouter({
     plugins: loader,

@@ -9,7 +9,6 @@ import { useCallback, useState } from 'react';
 
 import { errorMessage } from '../errors';
 import { useApi } from './useApi';
-import { useRouteUnauthorized } from './useUnauthorized';
 
 export interface AnswerInteraction {
   readonly pending: boolean;
@@ -27,7 +26,6 @@ const PENDING: AnswerState = { pending: true, failure: null };
 
 export function useAnswerInteraction(interactionId: string): AnswerInteraction {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const [state, setState] = useState(IDLE);
 
   const submit = useCallback(
@@ -35,7 +33,7 @@ export function useAnswerInteraction(interactionId: string): AnswerInteraction {
       const send = async (): Promise<void> => {
         setState(PENDING);
         try {
-          await routeUnauthorized(() => api.answerInteraction(interactionId, body));
+          await api.answerInteraction(interactionId, body);
         } catch (error: unknown) {
           setState({ pending: false, failure: errorMessage(error) });
           return;
@@ -44,7 +42,7 @@ export function useAnswerInteraction(interactionId: string): AnswerInteraction {
       };
       void send();
     },
-    [api, interactionId, routeUnauthorized],
+    [api, interactionId],
   );
 
   const reset = useCallback(() => {

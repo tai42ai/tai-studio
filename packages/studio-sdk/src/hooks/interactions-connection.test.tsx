@@ -295,7 +295,7 @@ describe('interactions-connection — resync and connection state', () => {
     expect(result.current.error?.message).toBe('malformed interaction frame: interaction.add');
   });
 
-  it('hands a 401 to the app 401 handler and shows its error', async () => {
+  it('shows the error of a 401, and is not disabled', async () => {
     const unauthorized = Object.assign(new Error('unauthorized'), {
       name: 'ApiUnauthorizedError',
     });
@@ -303,11 +303,9 @@ describe('interactions-connection — resync and connection state', () => {
       vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockRejectedValue(unauthorized);
     const client = { streamInteractions: stream } as unknown as ApiClient;
-    const onUnauthorized = vi.fn();
-    const { result } = renderStream(client, { onUnauthorized });
+    const { result } = renderStream(client, {});
 
     await flush();
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
     expect(result.current.error).toBe(unauthorized);
     expect(result.current.disabled).toBe(false);
   });

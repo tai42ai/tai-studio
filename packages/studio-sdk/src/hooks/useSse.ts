@@ -39,7 +39,6 @@ import {
   type StreamInteraction,
 } from './interactions-stream';
 import { useApi } from './useApi';
-import { useOnUnauthorized } from './useUnauthorized';
 
 export type { StreamInteraction } from './interactions-stream';
 
@@ -92,7 +91,6 @@ export interface InteractionsStreamState {
 export function useInteractionsStream(options: InteractionsStreamOptions): InteractionsStreamState {
   const { seed, total, onResync } = options;
   const api = useApi();
-  const onUnauthorized = useOnUnauthorized();
 
   const [connectionState, setConnectionState] = useState<ConnectionState>({
     connected: false,
@@ -135,12 +133,11 @@ export function useInteractionsStream(options: InteractionsStreamOptions): Inter
         epochRef,
         seedRef,
         onResyncRef,
-        onUnauthorized,
         setConnectionState,
         setInteractions,
         setCountEpoch,
       }),
-    [api, onUnauthorized],
+    [api],
   );
 
   // Derived live, not stored: every overlay mutation republishes `interactions`, and

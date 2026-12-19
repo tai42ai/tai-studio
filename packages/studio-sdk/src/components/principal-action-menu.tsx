@@ -12,7 +12,6 @@ import { type ReactNode, useState } from 'react';
 
 import { errorMessage, errorStatus } from '../errors';
 import { useApi } from '../hooks/useApi';
-import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import { ActionMenu } from './action-menu';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
@@ -234,7 +233,6 @@ function usePrincipalWrite(
   readonly clearFailure: () => void;
 } {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const [isPending, setIsPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
 
@@ -242,9 +240,8 @@ function usePrincipalWrite(
     setIsPending(true);
     setFailure(null);
     try {
-      await routeUnauthorized<unknown>(() =>
-        change === 'remove' ? api.deletePrincipal(userId) : api.updatePrincipal(userId, change),
-      );
+      if (change === 'remove') await api.deletePrincipal(userId);
+      else await api.updatePrincipal(userId, change);
       onLanded(null);
     } catch (error) {
       if (landedWithCompletionOwed(error)) onLanded(errorMessage(error));

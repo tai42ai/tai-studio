@@ -10,7 +10,6 @@ import type { ShareAudience } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
 import { usePrincipalsRead } from '../hooks/usePrincipalsRead';
-import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import type { SharedWith } from './ownership-badges';
 import { ShareDialog, type ShareWriteState } from './share-dialog';
 import type { WriteFailureProps } from './write-failure';
@@ -64,7 +63,6 @@ export function RecordShareDialog({
   onClose,
 }: RecordShareDialogProps): ReactNode {
   const principals = usePrincipalsRead();
-  const routeUnauthorized = useRouteUnauthorized();
   const [shareWrite, setShareWrite] = useState<ShareWriteState>(IDLE);
   const [unshareWrite, setUnshareWrite] = useState<ShareWriteState>(IDLE);
 
@@ -77,7 +75,7 @@ export function RecordShareDialog({
     setOther(IDLE);
     setOwn(PENDING);
     try {
-      await routeUnauthorized(write);
+      await write();
       await onLanded();
     } catch (failure) {
       setOwn({ isPending: false, failure });

@@ -3,7 +3,7 @@
  * declaration PUT. A schema change over existing records that the server refuses (a 409
  * for removing or altering a declared field) surfaces the refusal message inline.
  */
-import { ApiError, ApiUnauthorizedError, type StateDetail } from '@tai42/api-client';
+import { ApiError, type StateDetail } from '@tai42/api-client';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -62,23 +62,21 @@ describe('DeclareStateDialog', () => {
     expect(onCreated).toHaveBeenCalledWith('profile');
   });
 
-  it('a 401 reaches the mutation cache and keeps the dialog open', async () => {
+  it('shows a refused declare in the dialog, which stays open', async () => {
     const user = userEvent.setup({ delay: null });
-    const refusal = new ApiUnauthorizedError();
-    const onMutationError = vi.fn();
     const onCreated = vi.fn();
     const onClose = vi.fn();
     renderWithProviders(<DeclareStateDialog onClose={onClose} onCreated={onCreated} />, {
-      client: withStorage({ putState: vi.fn().mockRejectedValue(refusal) }),
-      onMutationError,
+      client: withStorage({
+        putState: vi.fn().mockRejectedValue(new ApiError('state store is down', 503)),
+      }),
     });
 
     await user.type(screen.getByLabelText('Name'), 'profile');
     await user.type(screen.getByLabelText('Subject kinds'), 'person{Enter}');
     await user.click(screen.getByRole('button', { name: 'Declare' }));
 
-    expect(await screen.findByText('unauthorized')).toBeInTheDocument();
-    expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
+    expect(await screen.findByText('state store is down')).toBeInTheDocument();
     expect(onCreated).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

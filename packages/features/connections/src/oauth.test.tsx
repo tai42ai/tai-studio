@@ -3,8 +3,6 @@
  * message is acted on ONLY when origin + source + type all match; any failure is
  * ignored and `completeOAuth` is never called.
  */
-import { ApiUnauthorizedError } from '@tai42/api-client';
-import { UnauthorizedProvider } from '@tai42/studio-sdk';
 import { deferred } from '@tai42/studio-sdk/testing';
 import {
   failureWithRoll,
@@ -154,27 +152,6 @@ describe('useOAuthPopup — trusted message', () => {
       expect(screen.getByTestId('notice').textContent).toBe('error:exchange boom');
     });
     expect(popup.close).toHaveBeenCalled();
-  });
-
-  it('ends the sign-in on a 401 of the completion, and reports it', async () => {
-    const popup = makeFakePopup();
-    stubOpen(popup);
-    const onUnauthorized = vi.fn();
-    const completeOAuth = vi.fn().mockRejectedValue(new ApiUnauthorizedError());
-    renderWithProviders(
-      <UnauthorizedProvider value={onUnauthorized}>
-        <Harness url="https://provider/auth" />
-      </UnauthorizedProvider>,
-      { client: makeClient({ completeOAuth }) },
-    );
-
-    fireEvent.click(screen.getByText('start'));
-    postMessageFrom(popup, trustedCallback);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('notice').textContent).toBe('error:unauthorized');
-    });
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('reports cancelled on a cancelled result', async () => {
@@ -665,32 +642,6 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
     // unrelated `connection` param is preserved.
     expect(window.location.search).not.toContain(OAUTH_RESUME_PARAMS.state);
     expect(window.location.search).toContain('connection=c1');
-  });
-
-  it('ends the sign-in on a 401 of the completion, and reports it', async () => {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
-    const onUnauthorized = vi.fn();
-    const onFailure = vi.fn();
-    const refusal = new ApiUnauthorizedError();
-    renderWithProviders(
-      <UnauthorizedProvider value={onUnauthorized}>
-        <ResumeHarness onFailure={onFailure} />
-      </UnauthorizedProvider>,
-      { client: makeClient({ completeOAuth: vi.fn().mockRejectedValue(refusal) }) },
-    );
-
-    await waitFor(() => {
-      expect(onFailure).toHaveBeenCalledWith({
-        kind: 'error',
-        message: 'unauthorized',
-        cause: refusal,
-      });
-    });
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('hands back the stashed pending act with the answer and clears the stash', async () => {

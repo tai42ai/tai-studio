@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { StreamInteraction } from '../../hooks/interactions-stream';
-import { deadCredential } from '../../hooks/test-dead-credential';
 import { deferred } from '../../testing';
 import { MALFORMED, question, renderCard, type SentData } from './test-question-card';
 
@@ -799,28 +798,6 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
     const notice = await screen.findByTestId('form-reaction-error');
     expect(notice).toHaveAttribute('role', 'alert');
     expect(notice).toHaveTextContent('handler timed out');
-  });
-
-  it("hands a reaction's 401 to the app's unauthorized handler", async () => {
-    const user = userEvent.setup();
-    const onUnauthorized = vi.fn();
-    renderCard(
-      question({
-        answer_format: 'form',
-        format_payload: {
-          schema: {
-            type: 'object',
-            properties: { plan: { type: 'string', enum: ['basic', 'pro'] } },
-          },
-        },
-        reactions: { field_changed: ['plan'] },
-      }),
-      { react: vi.fn().mockRejectedValue(deadCredential()), onUnauthorized },
-    );
-
-    await user.click(await screen.findByRole('radio', { name: 'pro' }));
-    expect(await screen.findByTestId('form-reaction-error')).toHaveTextContent('unauthorized');
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('shows and hides a conditional field, and submits the shown value', async () => {

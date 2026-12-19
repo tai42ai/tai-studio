@@ -21,7 +21,7 @@ function bundleUrl(name: string, entry: string): string {
 
 /** How a registry-fetch failure is handled: a login redirect, silent absence, or a loud error. */
 export type RegistryDisposition =
-  | { readonly kind: 'unauthorized'; readonly error: ApiUnauthorizedError }
+  | { readonly kind: 'unauthorized' }
   | { readonly kind: 'absent' }
   | { readonly kind: 'error'; readonly message: string };
 
@@ -31,7 +31,7 @@ export type RegistryDisposition =
  * completes empty), and anything else is a loud error surfaced on `/plugins/*`.
  */
 export function classifyRegistryError(error: unknown): RegistryDisposition {
-  if (error instanceof ApiUnauthorizedError) return { kind: 'unauthorized', error };
+  if (error instanceof ApiUnauthorizedError) return { kind: 'unauthorized' };
   if (error instanceof ApiError && error.status === 403) return { kind: 'absent' };
   return { kind: 'error', message: errorMessage(error) };
 }

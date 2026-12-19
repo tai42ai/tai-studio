@@ -16,7 +16,7 @@ import { type SetupServer, setupServer } from 'msw/node';
 import { StrictMode } from 'react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
-import { createStudio, type Studio } from './create-studio';
+import { createStudio, type Studio, type StudioDeps } from './create-studio';
 import type { ImportModule, LoadStylesheet } from './plugin-loader';
 import { CORE_DOOR_REGISTRY } from './test-door-registry';
 
@@ -163,8 +163,8 @@ export function makeStudio(options: HarnessOptions = {}): Studio {
   const streamInteractions =
     options.streamInteractions ??
     ((): Promise<AsyncGenerator<never>> => Promise.resolve(emptyStream()));
-  const createClient = (getToken: () => string | null): ApiClient => {
-    const base = createApiClient({ getToken, fetch: stripSignalFetch });
+  const createClient: StudioDeps['createClient'] = (config) => {
+    const base = createApiClient({ ...config, fetch: stripSignalFetch });
     return { ...base, streamInteractions };
   };
   return createStudio({

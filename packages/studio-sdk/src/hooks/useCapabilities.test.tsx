@@ -17,7 +17,6 @@ import {
   useCanWrite,
   useCapabilities,
 } from './useCapabilities';
-import { UnauthorizedProvider } from './useUnauthorized';
 
 function projection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
@@ -286,24 +285,22 @@ function deferred(): Deferred {
   return { promise, resolve, reject };
 }
 
-function makeWrapper(getMe: ApiClient['getMe'], onUnauthorized: () => void = () => undefined) {
+function makeWrapper(getMe: ApiClient['getMe']) {
   const client = { getMe } as unknown as ApiClient;
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <ApiProvider value={client}>
-        <UnauthorizedProvider value={onUnauthorized}>
-          <AuthProvider>
-            <CapabilityProvider>{children}</CapabilityProvider>
-          </AuthProvider>
-        </UnauthorizedProvider>
+        <AuthProvider>
+          <CapabilityProvider>{children}</CapabilityProvider>
+        </AuthProvider>
       </ApiProvider>
     );
   };
 }
 
-function renderProvider(getMe: ApiClient['getMe'], onUnauthorized?: () => void) {
+function renderProvider(getMe: ApiClient['getMe']) {
   return renderHook(() => ({ auth: useAuth(), caps: useCapabilities() }), {
-    wrapper: makeWrapper(getMe, onUnauthorized),
+    wrapper: makeWrapper(getMe),
   });
 }
 
@@ -401,11 +398,10 @@ describe('CapabilityProvider', () => {
     expect(getMe).toHaveBeenCalledTimes(2);
   });
 
-  it('routes a 401 from /me to the unauthorized handler, NOT the failed state', async () => {
+  it('a 401 from /me is NOT the failed state, and is not logged', async () => {
     const d = deferred();
     const getMe = vi.fn(() => d.promise);
-    const onUnauthorized = vi.fn();
-    const { result } = renderProvider(getMe, onUnauthorized);
+    const { result } = renderProvider(getMe);
 
     act(() => {
       result.current.auth.login('k', false);
@@ -419,12 +415,9 @@ describe('CapabilityProvider', () => {
     await act(async () => {
       d.reject(unauthorized);
     });
-    await waitFor(() => {
-      expect(onUnauthorized).toHaveBeenCalledTimes(1);
-    });
-    // A dead credential routes to login; it never settles into the retryable
-    // `failed` state against a known-bad key, and it is not logged as an error.
-    expect(result.current.caps.state.status).not.toBe('failed');
+    // A dead credential never settles into the retryable `failed` state against a
+    // known-bad key, and it is not logged as an error.
+    expect(result.current.caps.state.status).toBe('loading');
     expect(consoleError).not.toHaveBeenCalled();
   });
 

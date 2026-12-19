@@ -15,7 +15,6 @@ import {
 import { errorMessage } from '../errors';
 import { formatBytes } from '../format';
 import { useApi } from '../hooks/useApi';
-import { useRouteUnauthorized } from '../hooks/useUnauthorized';
 import { useFocusReturnOnLeave } from './focus-return';
 import { CloseIcon, XCircleIcon } from './icons';
 import { Button } from './primitives';
@@ -164,7 +163,6 @@ export function AttachmentPicker({
   children,
 }: AttachmentPickerProps): ReactNode {
   const api = useApi();
-  const routeUnauthorized = useRouteUnauthorized();
   const inputRef = useRef<HTMLInputElement>(null);
   const attachRef = useRef<HTMLButtonElement>(null);
   const uploads = useRef(new Map<string, AbortController>());
@@ -181,7 +179,7 @@ export function AttachmentPicker({
         ),
       );
     };
-    void routeUnauthorized(() => api.uploadMedia(file, controller.signal)).then(
+    void api.uploadMedia(file, controller.signal).then(
       ({ media_id, kind }) => {
         settle({ state: 'attached', media: { media_id, kind } });
       },
