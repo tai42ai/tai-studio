@@ -123,9 +123,16 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       },
     },
     server: {
-      onDone: lineEnded,
-      onFailed: (failure) => {
-        line.land({ kind: 'server-act', failure });
+      act: {
+        onDone: lineEnded,
+        onFailed: (refusal) => {
+          line.land({ kind: 'server-act', said: refusal });
+        },
+      },
+      reload: {
+        onFailed: (short) => {
+          line.land({ kind: 'server-act', said: short });
+        },
       },
     },
   };

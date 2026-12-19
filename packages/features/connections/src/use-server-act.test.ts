@@ -2,47 +2,50 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { installReceipt } from './test-utils';
-import { type ServerActFailure, tellServerActEnd } from './use-server-act';
+import { type ReloadShort, tellServerActEnd } from './use-server-act';
 
 const CREDENTIALS = { act: 'client credentials', service: 'Remote files' } as const;
 const REFUSED = new Error('the server refused it');
 const RAISED = new Error('the end raised');
 
-const SHORT: ServerActFailure = {
+const SHORT: ReloadShort = {
   kind: 'reload-short',
   act: 'add server',
   service: 'Remote files',
   reload: installReceipt().reload,
 };
 
-function makeEnd() {
-  return { onDone: vi.fn(), onFailed: vi.fn() };
+function makeEnds() {
+  return { act: { onDone: vi.fn(), onFailed: vi.fn() }, reload: { onFailed: vi.fn() } };
 }
 
 describe('the end of an act on a server', () => {
   it('is told of one that went through', async () => {
-    const end = makeEnd();
-    await tellServerActEnd(end, CREDENTIALS, Promise.resolve('saved'));
-    expect(end.onDone).toHaveBeenCalledOnce();
-    expect(end.onFailed).not.toHaveBeenCalled();
+    const ends = makeEnds();
+    await tellServerActEnd(ends, CREDENTIALS, Promise.resolve('saved'));
+    expect(ends.act.onDone).toHaveBeenCalledOnce();
+    expect(ends.act.onFailed).not.toHaveBeenCalled();
+    expect(ends.reload.onFailed).not.toHaveBeenCalled();
   });
 
   it('is told what one that went through still leaves to say', async () => {
-    const end = makeEnd();
-    await tellServerActEnd(end, CREDENTIALS, Promise.resolve('added'), () => SHORT);
-    expect(end.onFailed).toHaveBeenCalledExactlyOnceWith(SHORT);
-    expect(end.onDone).not.toHaveBeenCalled();
+    const ends = makeEnds();
+    await tellServerActEnd(ends, CREDENTIALS, Promise.resolve('added'), () => SHORT);
+    expect(ends.act.onDone).toHaveBeenCalledOnce();
+    expect(ends.reload.onFailed).toHaveBeenCalledExactlyOnceWith(SHORT);
+    expect(ends.act.onFailed).not.toHaveBeenCalled();
   });
 
   it('is told of one the server refused', async () => {
-    const end = makeEnd();
-    await tellServerActEnd(end, CREDENTIALS, Promise.reject(REFUSED));
-    expect(end.onFailed).toHaveBeenCalledExactlyOnceWith({
+    const ends = makeEnds();
+    await tellServerActEnd(ends, CREDENTIALS, Promise.reject(REFUSED));
+    expect(ends.act.onFailed).toHaveBeenCalledExactlyOnceWith({
       kind: 'refused',
       ...CREDENTIALS,
       error: REFUSED,
     });
-    expect(end.onDone).not.toHaveBeenCalled();
+    expect(ends.act.onDone).not.toHaveBeenCalled();
+    expect(ends.reload.onFailed).not.toHaveBeenCalled();
   });
 });
 
@@ -53,7 +56,11 @@ describe('an end that raises', () => {
 
   it("leaves the caller the server's refusal, its own error coming out", async () => {
     const answer = Promise.reject(REFUSED);
-    const told = tellServerActEnd({ onDone: vi.fn(), onFailed: raise }, CREDENTIALS, answer);
+    const told = tellServerActEnd(
+      { ...makeEnds(), act: { onDone: vi.fn(), onFailed: raise } },
+      CREDENTIALS,
+      answer,
+    );
     await expect(told).rejects.toBe(RAISED);
     await expect(answer).rejects.toBe(REFUSED);
   });
@@ -61,9 +68,27 @@ describe('an end that raises', () => {
   it('of an act that went through is not told of a refusal, its own error coming out', async () => {
     const onFailed = vi.fn();
     const answer = Promise.resolve('saved');
-    const told = tellServerActEnd({ onDone: raise, onFailed }, CREDENTIALS, answer);
+    const told = tellServerActEnd(
+      { ...makeEnds(), act: { onDone: raise, onFailed } },
+      CREDENTIALS,
+      answer,
+    );
     await expect(told).rejects.toBe(RAISED);
     await expect(answer).resolves.toBe('saved');
     expect(onFailed).not.toHaveBeenCalled();
+  });
+
+  it("of a reload that fell short raises after the act's end was told", async () => {
+    const { act } = makeEnds();
+    const answer = Promise.resolve('added');
+    const told = tellServerActEnd(
+      { act, reload: { onFailed: raise } },
+      CREDENTIALS,
+      answer,
+      () => SHORT,
+    );
+    await expect(told).rejects.toBe(RAISED);
+    expect(act.onDone).toHaveBeenCalledOnce();
+    await expect(answer).resolves.toBe('added');
   });
 });

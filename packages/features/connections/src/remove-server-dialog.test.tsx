@@ -20,14 +20,14 @@ function removed(reload: MarketplaceUninstallResult['reload']): MarketplaceUnins
 
 function open(uninstallMarketplacePlugin: ApiClient['uninstallMarketplacePlugin']) {
   const onClose = vi.fn();
-  const end = { onDone: vi.fn(), onFailed: vi.fn() };
+  const ends = { act: { onDone: vi.fn(), onFailed: vi.fn() }, reload: { onFailed: vi.fn() } };
   const utils = renderWithProviders(
-    <RemoveServerDialog connector={server} end={end} onClose={onClose} />,
+    <RemoveServerDialog connector={server} ends={ends} onClose={onClose} />,
     {
       client: makeClient({ uninstallMarketplacePlugin }),
     },
   );
-  return { ...utils, end, onClose, uninstallMarketplacePlugin };
+  return { ...utils, ends, onClose, uninstallMarketplacePlugin };
 }
 
 const remove = (): void => {
@@ -39,7 +39,7 @@ describe('the remove confirm', () => {
     { what: 'a converged reload', reload: installReceipt().reload },
     { what: 'no reload', reload: null },
   ])('removes the server by its ref and closes on $what', async ({ reload }) => {
-    const { end, onClose, queryClient, uninstallMarketplacePlugin } = open(
+    const { ends, onClose, queryClient, uninstallMarketplacePlugin } = open(
       vi.fn().mockResolvedValue(removed(reload)),
     );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
@@ -50,8 +50,8 @@ describe('the remove confirm', () => {
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledOnce();
     });
-    expect(end.onDone).toHaveBeenCalledOnce();
-    expect(end.onFailed).not.toHaveBeenCalled();
+    expect(ends.act.onDone).toHaveBeenCalledOnce();
+    expect(ends.act.onFailed).not.toHaveBeenCalled();
     expect(uninstallMarketplacePlugin).toHaveBeenCalledExactlyOnceWith({ ref: 'remote_files' });
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       CONNECTORS_KEY,

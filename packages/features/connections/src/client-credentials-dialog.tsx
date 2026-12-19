@@ -28,7 +28,7 @@ import { type ReactNode, useState } from 'react';
 
 import { vendorAppKey } from './keys';
 import { signInChoice, SignInServiceField, UnlistedService } from './sign-in-service';
-import { type ServerAct, type ServerActEnd, tellServerActEnd } from './use-server-act';
+import { type ServerAct, type ServerActEnds, tellServerActEnd } from './use-server-act';
 
 const ACT: ServerAct = 'client credentials';
 
@@ -133,13 +133,13 @@ function CredentialsForm({
   connector,
   saving,
   onSaving,
-  end,
+  ends,
   onClose,
 }: {
   readonly connector: ConnectorView;
   readonly saving: boolean;
   readonly onSaving: (saving: boolean) => void;
-  readonly end: ServerActEnd;
+  readonly ends: ServerActEnds;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -162,7 +162,7 @@ function CredentialsForm({
         client_secret: secret === '' ? null : secret,
         issuer,
       });
-      void tellServerActEnd(end, { act: ACT, service: connector.display_name }, answer);
+      void tellServerActEnd(ends, { act: ACT, service: connector.display_name }, answer);
       await answer;
     } finally {
       onSaving(false);
@@ -235,13 +235,13 @@ function CredentialsForm({
 
 export function ClientCredentialsDialog({
   connector,
-  end,
+  ends,
   onClose,
 }: {
   /** The connector, with the installed item that ships it. */
   readonly connector: ConnectorView;
-  /** How the save ended. */
-  readonly end: ServerActEnd;
+  /** How the save's ends are told. */
+  readonly ends: ServerActEnds;
   /** The credentials were saved, or the dialog dismissed. */
   readonly onClose: () => void;
 }): ReactNode {
@@ -263,7 +263,7 @@ export function ClientCredentialsDialog({
         connector={connector}
         saving={saving}
         onSaving={setSaving}
-        end={end}
+        ends={ends}
         onClose={close}
       />
     </Dialog>

@@ -9,19 +9,19 @@ import { ConfirmDialog, FleetOutcomeReport, useApi } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { reloadOutcome } from './reload-outcome';
-import { type ServerActEnd, type ServerChange, useServerChange } from './use-server-act';
+import { type ServerActEnds, type ServerChange, useServerChange } from './use-server-act';
 
 const ACT: ServerChange = 'remove server';
 
 export function RemoveServerDialog({
   connector,
-  end,
+  ends,
   onClose,
 }: {
   /** The connector the server was added as; its `item` is the installed ref. */
   readonly connector: ConnectorView;
-  /** How the removal ended. */
-  readonly end: ServerActEnd;
+  /** How the removal's ends are told. */
+  readonly ends: ServerActEnds;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -29,7 +29,7 @@ export function RemoveServerDialog({
     act: ACT,
     service: connector.display_name,
     change: () => api.uninstallMarketplacePlugin({ ref: connector.item }),
-    end,
+    ends,
   });
   const reload = remove.data?.reload ?? null;
   const outcome = reload === null ? null : reloadOutcome(reload);

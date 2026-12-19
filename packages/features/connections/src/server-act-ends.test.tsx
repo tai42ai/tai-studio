@@ -83,7 +83,7 @@ const acts = [
 
 /** The page on its list with `started`'s request in flight, its answer the test's to give. */
 async function startOnList({ route, start }: (typeof acts)[number]) {
-  const answer = deferred<unknown>();
+  let answer = deferred<unknown>();
   const request = vi.fn(() => answer.promise);
   const page = renderRoutedPage({
     listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([server])),
@@ -99,10 +99,14 @@ async function startOnList({ route, start }: (typeof acts)[number]) {
     [route]: request,
   });
   await readsDelivered();
-  await start();
-  await waitFor(() => {
-    expect(request).toHaveBeenCalledOnce();
-  });
+  const startAct = async (requests: number): Promise<void> => {
+    answer = deferred<unknown>();
+    await start();
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledTimes(requests);
+    });
+  };
+  await startAct(1);
   const settle = async (end: () => void): Promise<void> => {
     await act(async () => {
       end();
@@ -112,6 +116,7 @@ async function startOnList({ route, start }: (typeof acts)[number]) {
   };
   return {
     ...page,
+    startAgain: () => startAct(2),
     refuse: () =>
       settle(() => {
         answer.reject(new ApiError(REFUSAL, 409));
@@ -121,6 +126,17 @@ async function startOnList({ route, start }: (typeof acts)[number]) {
         answer.resolve(result);
       }),
   };
+}
+
+/** `started` in flight again on the list, over the line its first, refused run left there. */
+async function startOverFormerLine(started: (typeof acts)[number]) {
+  const page = await startOnList(started);
+  page.visit({ connection: 'conn-1' });
+  page.visit({});
+  await page.refuse();
+  expect(screen.getByText(started.refused)).toBeInTheDocument();
+  await page.startAgain();
+  return page;
 }
 
 describe.each(acts)('$what the server refuses', (started) => {
@@ -171,6 +187,21 @@ describe.each([
     expect(screen.getAllByText('serve-a')).toHaveLength(1);
     expect(screen.queryByText(done)).not.toBeInTheDocument();
   });
+
+  it('ends the line a former act left, said by its dialog alone', async () => {
+    const { grant } = await startOverFormerLine(started);
+    await grant({ ...installReceipt(), reload: short });
+    expect(within(screen.getByRole('dialog')).getByText('serve-a')).toBeInTheDocument();
+    expect(screen.queryByText(started.refused)).not.toBeInTheDocument();
+    expect(screen.queryByText(done)).not.toBeInTheDocument();
+    press('Close');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(started.refused)).not.toBeInTheDocument();
+    expect(screen.queryByText(done)).not.toBeInTheDocument();
+    expect(screen.queryByText('serve-a')).not.toBeInTheDocument();
+  });
 });
 
 describe.each(acts)('$what that goes through', (started) => {
@@ -180,5 +211,14 @@ describe.each(acts)('$what that goes through', (started) => {
     await grant(installReceipt());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText(/Remote files/)).not.toBeInTheDocument();
+  });
+
+  it('ends the line a former act left', async () => {
+    const { grant } = await startOverFormerLine(started);
+    await grant(installReceipt());
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(started.refused)).not.toBeInTheDocument();
   });
 });

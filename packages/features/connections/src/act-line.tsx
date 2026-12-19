@@ -16,7 +16,7 @@ import { ConnectorRefusalNotice, Notice, readConnectorRefusal } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
 import { reloadOutcome } from './reload-outcome';
 import type { ViewAct } from './use-connection-acts';
-import type { ServerAct, ServerActFailure, ServerChange } from './use-server-act';
+import type { ServerAct, ServerActSaid, ServerChange } from './use-server-act';
 
 /**
  * A finished act's line, standing on the view the person is on when it lands, or the one the
@@ -47,7 +47,7 @@ export type ActLine =
       readonly about?: string;
       readonly error: unknown;
     }
-  | { readonly kind: 'server-act'; readonly failure: ServerActFailure };
+  | { readonly kind: 'server-act'; readonly said: ServerActSaid };
 
 /** Each act on a server as its failure names it after "Could not". */
 const SERVER_ACT: Record<ServerAct, (service: string) => string> = {
@@ -61,15 +61,15 @@ const SERVER_CHANGED: Record<ServerChange, (service: string) => string> = {
   'remove server': (service) => `${service} was removed.`,
 };
 
-function ServerActLine({ failure }: { readonly failure: ServerActFailure }): ReactNode {
-  const { act, service } = failure;
-  if (failure.kind === 'refused') {
-    return <WriteFailure error={failure.error} scope={act} about={SERVER_ACT[act](service)} />;
+function ServerActLine({ said }: { readonly said: ServerActSaid }): ReactNode {
+  const { act, service } = said;
+  if (said.kind === 'refused') {
+    return <WriteFailure error={said.error} scope={act} about={SERVER_ACT[act](service)} />;
   }
-  const { reload } = failure;
+  const { reload } = said;
   return (
     <div className="tai-stack tai-stack-3">
-      <p style={{ margin: 0 }}>{SERVER_CHANGED[failure.act](service)}</p>
+      <p style={{ margin: 0 }}>{SERVER_CHANGED[said.act](service)}</p>
       <FleetOutcomeReport
         summary={reloadOutcome(reload).summary}
         recycle={reload.recycle}
@@ -119,7 +119,7 @@ export function ActLineNotice({
       );
     }
     case 'server-act':
-      return <ServerActLine failure={line.failure} />;
+      return <ServerActLine said={line.said} />;
     case 'consent-required':
       return (
         <div role="alert" className="tai-warn-state tai-stack tai-stack-2">

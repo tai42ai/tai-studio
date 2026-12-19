@@ -16,7 +16,7 @@ import {
   type ServerDraft,
 } from './add-server-model';
 import { reloadOutcome } from './reload-outcome';
-import { type ServerActEnd, useServerChange } from './use-server-act';
+import { type ServerActEnds, useServerChange } from './use-server-act';
 
 const NO_ERRORS: DraftErrors = { identifier: null, name: null };
 
@@ -46,7 +46,7 @@ function useAddressStep(onFound: (found: DiscoveredServer) => void) {
 }
 
 /** Step 2: the fields and the install. */
-function useDetailsStep(found: DiscoveredServer | null, end: ServerActEnd, onClose: () => void) {
+function useDetailsStep(found: DiscoveredServer | null, ends: ServerActEnds, onClose: () => void) {
   const api = useApi();
   const [draft, setDraft] = useState<ServerDraft>({ identifier: '', name: '', scopes: '' });
   const [submitted, setSubmitted] = useState(false);
@@ -54,7 +54,7 @@ function useDetailsStep(found: DiscoveredServer | null, end: ServerActEnd, onClo
     act: 'add server',
     service: draft.name.trim(),
     change: (body: MarketplaceInstallBody) => api.installMarketplacePlugin(body),
-    end,
+    ends,
   });
   const errors = draftErrors(draft);
   return {
@@ -88,9 +88,9 @@ function useDetailsStep(found: DiscoveredServer | null, end: ServerActEnd, onClo
 export type AddressStepModel = ReturnType<typeof useAddressStep>;
 export type DetailsStepModel = ReturnType<typeof useDetailsStep>;
 
-export function useAddServerDialog(end: ServerActEnd, onClose: () => void) {
+export function useAddServerDialog(ends: ServerActEnds, onClose: () => void) {
   const [found, setFound] = useState<DiscoveredServer | null>(null);
-  const details = useDetailsStep(found, end, onClose);
+  const details = useDetailsStep(found, ends, onClose);
   const address = useAddressStep((next) => {
     setFound(next);
     details.fill(next);

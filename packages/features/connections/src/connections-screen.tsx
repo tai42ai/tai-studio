@@ -35,7 +35,7 @@ import { type ConnectDialog, notInstalledLine, useConnectPage } from './use-conn
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
-import type { ServerActEnd } from './use-server-act';
+import type { ServerActEnds } from './use-server-act';
 import { useServiceOffers } from './use-service-offers';
 
 /** The line under Shared connections: an administrator's, in both states, once the list is read. */
@@ -60,7 +60,25 @@ export interface ConnectPage {
 
 /** The ends of the acts the list starts: on its connections and on its servers. */
 export interface ListActEnds extends ConnectionActEnds {
-  readonly server: ServerActEnd;
+  readonly server: ServerActEnds;
+}
+
+/** The list's `ends` for the acts `dialog` starts, each failure held back while `dialog` shows it. */
+function endsOfDialog(
+  dialogs: ReturnType<typeof useOpenDialog<ScreenDialog>>,
+  dialog: ScreenDialog,
+  ends: ListActEnds,
+) {
+  return {
+    share: dialogs.endOfDialogAct(dialog, ends.share),
+    disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
+    signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
+    install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
+    server: {
+      act: dialogs.endOfDialogAct(dialog, ends.server.act),
+      reload: { onFailed: dialogs.failureOfDialogAct(dialog, ends.server.reload.onFailed) },
+    },
+  };
 }
 
 export function ConnectionsScreen({
@@ -194,13 +212,7 @@ export function ConnectionsScreen({
             servicesRead={reads.rereads.services}
             yours={yours}
             shared={shared}
-            ends={{
-              share: dialogs.endOfDialogAct(dialog, ends.share),
-              disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
-              signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
-              install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
-              server: dialogs.endOfDialogAct(dialog, ends.server),
-            }}
+            ends={endsOfDialog(dialogs, dialog, ends)}
             onConnected={onConnected}
             onNeedsCredentials={(connector) => {
               addFocus.onHandOff();

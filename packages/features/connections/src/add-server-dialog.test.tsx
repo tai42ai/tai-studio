@@ -36,7 +36,7 @@ const AWAITING = { awaiting_respawn: [{ name: 'serve-a', keys: ['TAI_KEY'] }] };
 
 function open(overrides: Parameters<typeof makeClient>[0] = {}) {
   const onClose = vi.fn();
-  const end = { onDone: vi.fn(), onFailed: vi.fn() };
+  const ends = { act: { onDone: vi.fn(), onFailed: vi.fn() }, reload: { onFailed: vi.fn() } };
   const onNeedsCredentials = vi.fn();
   const client = makeClient({
     lookUpMarketplaceAddress: vi.fn().mockResolvedValue(discovered()),
@@ -45,10 +45,10 @@ function open(overrides: Parameters<typeof makeClient>[0] = {}) {
     ...overrides,
   });
   const utils = renderWithProviders(
-    <AddServerDialog end={end} onNeedsCredentials={onNeedsCredentials} onClose={onClose} />,
+    <AddServerDialog ends={ends} onNeedsCredentials={onNeedsCredentials} onClose={onClose} />,
     { client },
   );
-  return { ...utils, client, end, onClose, onNeedsCredentials, user: userEvent.setup() };
+  return { ...utils, client, ends, onClose, onNeedsCredentials, user: userEvent.setup() };
 }
 
 type Opened = ReturnType<typeof open>;
@@ -230,7 +230,7 @@ describe('the details', () => {
 
   it("show the install's refusal under the footer and stay", async () => {
     const error = new ApiError('remote_files is already installed', 409);
-    const { end, onClose } = await openDetails({
+    const { ends, onClose } = await openDetails({
       installMarketplacePlugin: vi.fn().mockRejectedValue(error),
     });
     press('Add');
@@ -238,13 +238,13 @@ describe('the details', () => {
     const add = screen.getByRole('button', { name: 'Add' });
     expect(add.compareDocumentPosition(refusal)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByLabelText('Identifier')).toHaveValue('remote_files');
-    expect(end.onFailed).toHaveBeenCalledExactlyOnceWith({
+    expect(ends.act.onFailed).toHaveBeenCalledExactlyOnceWith({
       kind: 'refused',
       act: 'add server',
       service: 'Remote files',
       error,
     });
-    expect(end.onDone).not.toHaveBeenCalled();
+    expect(ends.act.onDone).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 });
@@ -255,14 +255,14 @@ describe('the added server', () => {
   };
 
   it('closes the dialog where it registers apps by itself, its screen read again', async () => {
-    const { queryClient, end, onClose, onNeedsCredentials } = await openDetails();
+    const { queryClient, ends, onClose, onNeedsCredentials } = await openDetails();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     press('Add');
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledOnce();
     });
-    expect(end.onDone).toHaveBeenCalledOnce();
-    expect(end.onFailed).not.toHaveBeenCalled();
+    expect(ends.act.onDone).toHaveBeenCalledOnce();
+    expect(ends.act.onFailed).not.toHaveBeenCalled();
     expect(onNeedsCredentials).not.toHaveBeenCalled();
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       CONNECTORS_KEY,

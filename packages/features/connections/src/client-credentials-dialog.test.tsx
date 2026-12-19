@@ -36,7 +36,7 @@ function storedAt(issuer: string) {
 
 function open(overrides: Parameters<typeof makeClient>[0] = {}) {
   const onClose = vi.fn();
-  const end = { onDone: vi.fn(), onFailed: vi.fn() };
+  const ends = { act: { onDone: vi.fn(), onFailed: vi.fn() }, reload: { onFailed: vi.fn() } };
   const client = makeClient({
     getVendorAppDiscovery: vi.fn().mockResolvedValue(discovery()),
     getVendorApp: vi.fn().mockResolvedValue(storedAt(A)),
@@ -44,10 +44,10 @@ function open(overrides: Parameters<typeof makeClient>[0] = {}) {
     ...overrides,
   });
   const utils = renderWithProviders(
-    <ClientCredentialsDialog connector={connector()} end={end} onClose={onClose} />,
+    <ClientCredentialsDialog connector={connector()} ends={ends} onClose={onClose} />,
     { client },
   );
-  return { ...utils, client, end, onClose };
+  return { ...utils, client, ends, onClose };
 }
 
 async function fill(clientId = 'the-id', secret = SECRET): Promise<void> {
@@ -180,14 +180,14 @@ describe('the sign-in service', () => {
 
 describe('the save', () => {
   it('sends the id, the secret and the service, and closes', async () => {
-    const { client, end, onClose } = open();
+    const { client, ends, onClose } = open();
     await fill(' the-id ');
     save();
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledOnce();
     });
-    expect(end.onDone).toHaveBeenCalledOnce();
-    expect(end.onFailed).not.toHaveBeenCalled();
+    expect(ends.act.onDone).toHaveBeenCalledOnce();
+    expect(ends.act.onFailed).not.toHaveBeenCalled();
     expect(client.setVendorApp).toHaveBeenCalledExactlyOnceWith('acme-files', 'acme_files', {
       client_id: 'the-id',
       client_secret: SECRET,

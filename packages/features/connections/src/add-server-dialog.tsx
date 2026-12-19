@@ -30,7 +30,7 @@ import {
   type DetailsStepModel,
   useAddServerDialog,
 } from './use-add-server-dialog';
-import type { ServerActEnd, ServerChange } from './use-server-act';
+import type { ServerActEnds, ServerChange } from './use-server-act';
 
 const ACT: ServerChange = 'add server';
 
@@ -268,18 +268,18 @@ function AddedStep({
 }
 
 export function AddServerDialog({
-  end,
+  ends,
   onNeedsCredentials,
   onClose,
 }: {
-  /** How the add ended. */
-  readonly end: ServerActEnd;
+  /** How the add's ends are told. */
+  readonly ends: ServerActEnds;
   /** The added server's connector, listed and waiting for its client credentials; it takes this dialog's place. */
   readonly onNeedsCredentials: (connector: ConnectorView) => void;
   /** The dialog is done: dismissed, or the server was added and needs nothing more. */
   readonly onClose: () => void;
 }): ReactNode {
-  const { found, address, details, changeAddress } = useAddServerDialog(end, onClose);
+  const { found, address, details, changeAddress } = useAddServerDialog(ends, onClose);
   const fieldRef = useStepFocus(found);
   let step: ReactNode;
   if (found === null) {
