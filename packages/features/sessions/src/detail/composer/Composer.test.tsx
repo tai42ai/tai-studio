@@ -75,12 +75,19 @@ describe('the message', () => {
     expect(api.sendSessionInput).not.toHaveBeenCalled();
   });
 
-  it('leaves the Enter that ends a composition to the text', () => {
+  it.each([
+    ['within it', { isComposing: true }],
+    // Safari's order: the key comes after `compositionend`.
+    ['after it', { isComposing: false, keyCode: 229 }],
+  ])('leaves the Enter that ends a composition, sent %s, to the text', (_, sent) => {
     renderComposer();
+    fireEvent.compositionStart(message());
     fireEvent.change(message(), { target: { value: 'にほん' } });
-    const untouched = fireEvent.keyDown(message(), { key: 'Enter', isComposing: true });
+    if (!sent.isComposing) fireEvent.compositionEnd(message());
+    const untouched = fireEvent.keyDown(message(), { key: 'Enter', ...sent });
     expect(untouched).toBe(true);
     expect(api.sendSessionInput).not.toHaveBeenCalled();
+    expect(message()).toHaveValue('にほん');
   });
 
   it('sends once for two Enters in a row', async () => {

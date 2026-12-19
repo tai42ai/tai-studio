@@ -25,6 +25,13 @@ const controlsStyle: CSSProperties = {
 
 const attachStyle: CSSProperties = { flex: 1, minWidth: 0 };
 
+/** The code of a key the input method took, which Safari sends once the composition has ended. */
+const INPUT_METHOD_KEY = 229;
+
+const ofInputMethod = (event: globalThis.KeyboardEvent): boolean =>
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- no other member tells this key
+  event.isComposing || event.keyCode === INPUT_METHOD_KEY;
+
 export interface ComposerProps {
   readonly sessionId: string;
   readonly placeholder: string;
@@ -70,7 +77,7 @@ export function Composer({ sessionId, placeholder, disabled }: ComposerProps): R
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // An Enter that ends an input method's composition is the text's own.
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (event.key !== 'Enter' || event.shiftKey || ofInputMethod(event.nativeEvent)) return;
     event.preventDefault();
     send();
   };
