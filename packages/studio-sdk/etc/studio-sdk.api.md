@@ -1814,6 +1814,13 @@ export const GridIcon: IconComponent;
 export function groupByKind(extensions: readonly Extension[]): ExtensionKindGroup[];
 
 // @public
+export interface GrowingTextareaProps extends TextareaProps {
+    readonly maxRows: number;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public
 export function GuardedTabs(input: {
     readonly items: readonly TabItem[];
     readonly defaultValue?: string;
@@ -4842,15 +4849,12 @@ export interface TemplateNamesQueryLike {
 export function templatesCatalogFromList(items: readonly StateTemplateListItem[]): BindingTemplateOption[];
 
 // @public (undocumented)
-export function Textarea(input: TextareaProps): JSX.Element;
+export function Textarea(input: (TextareaProps & {
+    readonly maxRows?: undefined;
+}) | GrowingTextareaProps): JSX.Element;
 
 // @public (undocumented)
-export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & ControlRefProps<HTMLTextAreaElement> & ({
-    readonly maxRows?: undefined;
-} | {
-    readonly maxRows: number;
-    readonly value: string;
-});
+export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & ControlRefProps<HTMLTextAreaElement>;
 
 // @public (undocumented)
 export function TextInput(input: TextInputProps): JSX.Element;

@@ -106,20 +106,20 @@ export function TextInput({ className, type = 'text', ...props }: TextInputProps
 }
 
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> &
-  ControlRefProps<HTMLTextAreaElement> &
-  (
-    | { readonly maxRows?: undefined }
-    | {
-        /**
-         * Grows with its text, wrapped lines counted, from `rows` lines to `maxRows`, and scrolls
-         * past it. Without it `rows` is the height.
-         */
-        readonly maxRows: number;
-        readonly value: string;
-      }
-  );
+  ControlRefProps<HTMLTextAreaElement>;
 
-export function Textarea({ className, rows = 4, ...props }: TextareaProps) {
+/** The growing form of `Textarea`: its height follows the text, so it takes the text as `value`. */
+export interface GrowingTextareaProps extends TextareaProps {
+  /** The most lines it grows to from `rows`, wrapped lines counted; past them it scrolls. */
+  readonly maxRows: number;
+  readonly value: string;
+}
+
+export function Textarea({
+  className,
+  rows = 4,
+  ...props
+}: (TextareaProps & { readonly maxRows?: undefined }) | GrowingTextareaProps) {
   const field = useFieldControl();
   if (props.maxRows !== undefined) {
     return <GrowingTextarea {...props} rows={rows} className={className} field={field} />;
@@ -135,11 +135,6 @@ export function Textarea({ className, rows = 4, ...props }: TextareaProps) {
   );
 }
 
-type GrowingTextareaProps = Extract<TextareaProps, { readonly maxRows: number }> & {
-  readonly rows: number;
-  readonly field: FieldControlProps;
-};
-
 /** An unseen copy of the text in the control's class and grid cell gives both their height. */
 function GrowingTextarea({
   className,
@@ -148,7 +143,7 @@ function GrowingTextarea({
   style,
   field,
   ...props
-}: GrowingTextareaProps) {
+}: GrowingTextareaProps & { readonly rows: number; readonly field: FieldControlProps }) {
   const growingClass = controlClassName(GROWING_TEXTAREA_CLASS, className);
   const boxStyle: CSSProperties & Record<`--textarea-${string}`, number> = {
     ...style,

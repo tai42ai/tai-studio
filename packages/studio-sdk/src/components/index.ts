@@ -109,7 +109,13 @@ export type {
   HolderPreviewState,
 } from './holder-list';
 export { HolderList, HolderPreview, previewHolders, useHolderHref } from './holder-list';
-export type { ControlRefProps, NumberInputProps, TextareaProps, TextInputProps } from './inputs';
+export type {
+  ControlRefProps,
+  GrowingTextareaProps,
+  NumberInputProps,
+  TextareaProps,
+  TextInputProps,
+} from './inputs';
 export { NumberInput, Textarea, TextInput } from './inputs';
 export type { InteractionCardProps } from './interaction-card/interaction-card';
 export { answeringControlOf, InteractionCard } from './interaction-card/interaction-card';

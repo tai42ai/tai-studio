@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { TextareaProps } from '../index';
 import { Field } from './field';
 import { NumberInput, Textarea, TextInput } from './inputs';
 
@@ -78,6 +79,21 @@ describe('Textarea', () => {
     expect(area).toHaveAttribute('class', 'tai-textarea');
     expect(container.children).toHaveLength(1);
     expect(container.firstElementChild).toBe(area);
+  });
+});
+
+/** A plugin extends the published props, a `maxRows` of its own included: no union, no such member. */
+interface PluginTextareaProps extends TextareaProps {
+  readonly maxRows: 'few' | 'many';
+}
+
+describe('TextareaProps', () => {
+  it('is extended by a plugin and handed to Textarea', () => {
+    const plugin: PluginTextareaProps = { maxRows: 'few', rows: 3 };
+    const { maxRows, ...own } = plugin;
+    const props: TextareaProps = own;
+    render(<Textarea aria-label={maxRows} {...props} />);
+    expect(screen.getByRole('textbox', { name: 'few' })).toHaveAttribute('rows', '3');
   });
 });
 
