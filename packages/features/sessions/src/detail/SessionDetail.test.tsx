@@ -5,6 +5,7 @@
 import {
   ApiConflictError,
   ApiError,
+  type MeProjection,
   type ParsedSessionEvent,
   type schemas,
 } from '@tai42/api-client';
@@ -77,14 +78,19 @@ afterEach(() => {
 interface Opened {
   readonly session?: Partial<schemas.Session>;
   readonly events?: readonly ParsedSessionEvent[];
+  readonly projection?: MeProjection;
 }
 
-async function open({ session, events = [] }: Opened = {}) {
+async function open({
+  session,
+  events = [],
+  projection = { ...sessionsProjection(), admin: true },
+}: Opened = {}) {
   if (session !== undefined) api.getSession.mockResolvedValue(makeDetail(session));
   api.streamSessionEvents.mockImplementation(() => Promise.resolve(openConnection(...events)));
   const view = renderWithProviders(<SessionsPage search={{ session: 'ses-1' }} />, {
     client: { ...api, listAgents: () => new Promise(() => undefined), ...inbox.client },
-    projection: { ...sessionsProjection(), admin: true },
+    projection,
   });
   // Past the paint that shows the frames.
   await settle();
@@ -349,6 +355,51 @@ describe('each state', () => {
     await waitFor(() => {
       expect(stateLine(container)).toBe(line);
     });
+  });
+});
+
+describe("the writes the caller's grant reaches", () => {
+  const INPUT = { path: '/api/sessions/{session_id}/input', methods: ['POST'] };
+  const MEDIA = { path: '/api/media', methods: ['POST'] };
+  const FILES = '/api/sessions/{session_id}/files/{path:path}';
+  const reaching = (...routes: MeProjection['routes']): MeProjection => ({
+    ...sessionsProjection('GET'),
+    routes: [
+      { path: '/api/sessions', methods: ['GET'] },
+      { path: FILES, methods: ['GET'] },
+      ...routes,
+    ],
+  });
+  const UPLOADS = ['Upload files…', 'Upload folder…', 'Upload skills…'];
+  const offered = () =>
+    ['Attach', 'Send', ...UPLOADS].filter(
+      (name) => screen.queryByRole('button', { name }) !== null,
+    );
+
+  it.each([
+    ['none', reaching(), false, []],
+    ['the message', reaching(INPUT), true, ['Send']],
+    ['the message and its attachments', reaching(INPUT, MEDIA), true, ['Attach', 'Send']],
+    ['an attachment alone', reaching(MEDIA), false, []],
+    ['the files', reaching({ path: FILES, methods: ['GET', 'PUT'] }), false, UPLOADS],
+  ])('are offered alone: %s', async (_, projection, composes, names) => {
+    await open({ projection });
+    await screen.findByText('This folder is empty.');
+    expect(message() !== null).toBe(composes);
+    expect(offered()).toEqual(names);
+    expect(screen.queryByText(/^Upload skills takes/) !== null).toBe(names === UPLOADS);
+  });
+
+  it('leave the files to read to a person who may write nothing', async () => {
+    api.listSessionDir.mockResolvedValue({
+      entries: [{ name: 'a.md', kind: 'file', bytes: 1, modified_at: '2026-12-02T10:00:00Z' }],
+    });
+    const { user } = await open({ projection: reaching() });
+    await user.click(await screen.findByRole('button', { name: 'Download' }));
+    await waitFor(() => {
+      expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'a.md');
+    });
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
   });
 });
 

@@ -17,6 +17,7 @@ import {
 import { EMPTY_TIMELINE, foldSessionEvents, replayedTimeline, type Timeline } from '../fold';
 import { StateLine } from '../state/StateLine';
 import { usePendingActs } from '../state/use-pending-acts';
+import { useSessionGrants } from '../use-session-grants';
 import { ActDialogs, HeaderActLines, HeaderActs, useSessionActs } from './index';
 import type { RowActs } from './use-row-acts';
 
@@ -66,6 +67,7 @@ function Acts({ session, timeline, onRows }: ActsProps): ReactNode {
   const acts = useSessionActs({
     sessionId: session.id,
     session,
+    granted: useSessionGrants(),
     versions,
     pendingActs,
     replays: timeline.replays,

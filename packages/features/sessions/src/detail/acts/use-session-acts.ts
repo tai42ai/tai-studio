@@ -3,8 +3,8 @@
  * and how each stands. One call serves the whole screen, its header, its timeline's rows and its
  * dialogs; the host keys it by the session. Without a record nothing is offered.
  */
-import { type AgentTemplateVersion, apiRoutes, type schemas } from '@tai42/api-client';
-import { useCanWrite, useOpenDialog } from '@tai42/studio-sdk';
+import type { AgentTemplateVersion, schemas } from '@tai42/api-client';
+import { useOpenDialog } from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import { type SessionAct, stateRow } from '../state/state-table';
@@ -39,31 +39,21 @@ export interface SessionActs extends RowActs {
 export interface SessionActsOptions {
   readonly sessionId: string;
   readonly session: schemas.Session | undefined;
+  readonly granted: Readonly<Record<SessionAct, boolean>>;
   readonly versions: UseQueryResult<AgentTemplateVersion[]>;
   readonly pendingActs: PendingActsControl;
   /** How many times the history was read again from its start, as the timeline counts them. */
   readonly replays: number;
 }
 
-/** The acts the caller's grant reaches, whatever the session's state. */
-function useGrantedActs(): Readonly<Record<SessionAct, boolean>> {
-  return {
-    stop: useCanWrite(apiRoutes.post_api_sessions_session_id_stop.path),
-    fork: useCanWrite(apiRoutes.post_api_sessions_session_id_fork.path),
-    move: useCanWrite(apiRoutes.post_api_sessions_session_id_agent_version.path),
-    close: useCanWrite(apiRoutes.post_api_sessions_session_id_close.path),
-    rewind: useCanWrite(apiRoutes.post_api_sessions_session_id_rewind.path),
-  };
-}
-
 export function useSessionActs({
   sessionId,
   session,
+  granted,
   versions,
   pendingActs: { pending, send },
   replays,
 }: SessionActsOptions): SessionActs {
-  const granted = useGrantedActs();
   const dialogs = useOpenDialog<ActDialog>();
   const runs = useActRuns(replays);
   const writes = useActWrites({ sessionId, send, dialogs, runs });

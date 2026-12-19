@@ -86,7 +86,7 @@ async function renderPanel(record: Fields = {}) {
           pending={{}}
           uploading={files.uploading}
         />
-        <FilesPanel session={session} kinds={kinds} files={files} />
+        <FilesPanel session={session} kinds={kinds} files={files} uploadGranted />
       </FailedRefreshBoundary>
     );
   }

@@ -23,6 +23,7 @@ import { detailRefusal } from './refusal';
 import { SessionColumns } from './SessionColumns';
 import { usePendingActs } from './state/use-pending-acts';
 import { useSessionStream } from './stream';
+import { useSessionGrants } from './use-session-grants';
 
 function BackToSessions({ filter }: { readonly filter: SessionsFilter }): ReactNode {
   return (
@@ -79,9 +80,11 @@ export function SessionDetail({ sessionId, filter, titleRef }: SessionDetailProp
   const pendingActs = usePendingActs(timeline);
   const refusal = detailRefusal(reads.session.error, connection);
   const session = refusal === null ? reads.session.data : undefined;
+  const grants = useSessionGrants();
   const acts = useSessionActs({
     sessionId,
     session,
+    granted: grants,
     versions: reads.versions,
     pendingActs,
     replays: timeline.replays,
@@ -107,6 +110,7 @@ export function SessionDetail({ sessionId, filter, titleRef }: SessionDetailProp
               reads={reads}
               timeline={timeline}
               connection={connection}
+              grants={grants}
               acts={acts}
               titleRef={titleRef}
             />

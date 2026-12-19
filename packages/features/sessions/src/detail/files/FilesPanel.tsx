@@ -26,6 +26,8 @@ import { useWorkspaceListing, type WorkspaceListingRead } from './use-workspace-
 export interface FilesPanelProps extends Pick<DetailReads, 'kinds'> {
   readonly session: schemas.Session;
   readonly files: WorkspaceFiles;
+  /** Whether the caller may put a file into the workspace. */
+  readonly uploadGranted: boolean;
 }
 
 function Line({ children }: { readonly children: ReactNode }): ReactNode {
@@ -124,8 +126,9 @@ function PanelBody({ sessionId, files, listing }: PanelBodyProps): ReactNode {
   }
 }
 
-export function FilesPanel({ session, kinds, files }: FilesPanelProps): ReactNode {
-  const { body, uploads } = stateRow(session.state).files(session.compute);
+export function FilesPanel({ session, kinds, files, uploadGranted }: FilesPanelProps): ReactNode {
+  const { body, uploads: takesUploads } = stateRow(session.state).files(session.compute);
+  const uploads = takesUploads && uploadGranted;
   const listing = useWorkspaceListing(session.id, files.path, body);
   useRegisterRefreshableReads(listing.view.is === 'listing' ? [listing.read] : []);
   const skillsLineId = useId();

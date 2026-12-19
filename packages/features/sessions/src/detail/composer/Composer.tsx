@@ -37,9 +37,11 @@ export interface ComposerProps {
   readonly placeholder: string;
   /** The session takes no message yet: no control answers. */
   readonly disabled: boolean;
+  /** Whether the caller may store a media, which "Attach" does. */
+  readonly attaches: boolean;
 }
 
-export function Composer({ sessionId, placeholder, disabled }: ComposerProps): ReactNode {
+export function Composer({ sessionId, placeholder, disabled, attaches }: ComposerProps): ReactNode {
   const api = useApi();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
@@ -103,11 +105,13 @@ export function Composer({ sessionId, placeholder, disabled }: ComposerProps): R
           </Field>
           <div className="tai-row" style={controlsStyle}>
             <div style={attachStyle}>
-              <AttachmentPicker
-                items={items}
-                onItemsChange={setItems}
-                disabled={disabled || sending}
-              />
+              {attaches ? (
+                <AttachmentPicker
+                  items={items}
+                  onItemsChange={setItems}
+                  disabled={disabled || sending}
+                />
+              ) : null}
             </div>
             <Button
               type="button"

@@ -22,6 +22,7 @@ import { StateLine } from './state/StateLine';
 import type { SessionConnection } from './stream';
 import { type ExpiryWords, Timeline } from './timeline';
 import { useRowControls } from './use-row-controls';
+import type { SessionGrants } from './use-session-grants';
 
 const RAIL_WIDTH = '360px';
 
@@ -47,6 +48,7 @@ export interface SessionColumnsProps {
   readonly reads: DetailReads;
   readonly timeline: SessionTimeline;
   readonly connection: SessionConnection;
+  readonly grants: SessionGrants;
   readonly acts: SessionActs;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
 }
@@ -56,6 +58,7 @@ export function SessionColumns({
   reads,
   timeline,
   connection,
+  grants,
   acts,
   titleRef,
 }: SessionColumnsProps): ReactNode {
@@ -93,7 +96,9 @@ export function SessionColumns({
             uploading={files.uploading}
           />
         </div>
-        {composer === null ? null : <Composer sessionId={session.id} {...composer} />}
+        {composer === null || !grants.message ? null : (
+          <Composer sessionId={session.id} attaches={grants.attach} {...composer} />
+        )}
       </Stack>
       <Stack>
         <RecordPanel
@@ -104,7 +109,12 @@ export function SessionColumns({
           expiredLine={expiredLine(session)}
         />
         <UsagePanel usage={session.usage} />
-        <FilesPanel session={session} kinds={reads.kinds} files={files} />
+        <FilesPanel
+          session={session}
+          kinds={reads.kinds}
+          files={files}
+          uploadGranted={grants.upload}
+        />
       </Stack>
     </div>
   );

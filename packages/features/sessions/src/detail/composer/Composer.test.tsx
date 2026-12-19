@@ -36,7 +36,13 @@ beforeEach(() => {
 
 function renderComposer(props: Partial<ComposerProps> = {}) {
   const view = renderWithProviders(
-    <Composer sessionId="ses-1" placeholder="Message the agent" disabled={false} {...props} />,
+    <Composer
+      sessionId="ses-1"
+      placeholder="Message the agent"
+      disabled={false}
+      attaches
+      {...props}
+    />,
     { client: api },
   );
   const files = view.container.querySelector<HTMLInputElement>('input[type="file"]');
