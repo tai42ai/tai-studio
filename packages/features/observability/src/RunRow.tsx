@@ -20,8 +20,8 @@ import {
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { RUN_OUTCOME_LABEL } from './filterDraft';
 import { mergeSearch, type ObservabilitySearch, type RunOutcome } from './filters';
+import { RUN_OUTCOME_LABEL } from './run-outcome-words';
 import { RunCallsCell } from './RunCallsCell';
 import { RunConnectionsCell } from './RunConnectionsCell';
 

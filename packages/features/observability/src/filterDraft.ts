@@ -7,21 +7,13 @@
 import { schemas } from '@tai42/api-client';
 
 import { filterText, type ObservabilitySearch, type RunOutcome } from './filters';
+import { RUN_OUTCOME_LABEL } from './run-outcome-words';
 
 /** The Outcome value that stands for no filter; the select refuses an empty one. */
 export const OUTCOME_ANY = 'any';
 
 /** The Preset value that stands for no filter: no preset has an empty name. */
 export const PRESET_ANY = '';
-
-/** The word each outcome is shown by. */
-export const RUN_OUTCOME_LABEL: Readonly<Record<RunOutcome, string>> = {
-  running: 'Running',
-  success: 'Success',
-  error: 'Error',
-  parked: 'Parked',
-  aborted: 'Aborted',
-};
 
 /** The outcomes the runs index records, in the order the Outcome select lists them. */
 export const RUN_OUTCOMES: readonly { readonly value: RunOutcome; readonly label: string }[] =
