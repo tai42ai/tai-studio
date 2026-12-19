@@ -69,6 +69,15 @@ function entryStateBag(state: unknown): Record<string, unknown> {
   return {};
 }
 
+/**
+ * One navigation, as its own step of the browser's history: the history writes the updates of
+ * one tick as a single entry, so what an earlier navigation queued is written first.
+ */
+function go(router: AppRouter, to: NavigateArg): void {
+  router.history.flush();
+  void router.navigate(to);
+}
+
 /** The token twins: `navigate`/`resolvePath` resolve an opaque route TOKEN through {@link PATH}. */
 function createTokenNavigation(
   router: AppRouter,
@@ -82,7 +91,7 @@ function createTokenNavigation(
       // Tokens resolve to paths at runtime via PATH, so the literal-path typing of
       // `router.navigate` cannot express the destination; the option object is
       // asserted to the router's own parameter type (no `any`).
-      void router.navigate({
+      go(router, {
         to: PATH[token],
         search: search ?? {},
         replace: options?.replace ?? false,
@@ -112,7 +121,7 @@ function createPluginNavigation(
       // typing, and `PluginSearch` is an open bag the compile-time search reducer
       // does not overlap; the option object is asserted through `unknown` to the
       // router's own parameter type (no `any`).
-      void router.navigate({
+      go(router, {
         to: PLUGIN_ROUTE,
         params: { pluginId, _splat: pluginSplat(pagePath, params) },
         search: search ?? {},
@@ -143,7 +152,7 @@ function createPluginNavigation(
       // plugin's slot. The state bag rides `history.state` (the router merges it with its
       // own keys), where the browser persists it across back/forward and a hard reload.
       const priorBag = replace ? entryStateBag(router.state.location.state) : {};
-      void router.navigate({
+      go(router, {
         to: PLUGIN_ROUTE,
         params: { pluginId, _splat: pluginSplat(pagePath, params) },
         search: search ?? {},
@@ -157,7 +166,7 @@ function createPluginNavigation(
       // and only `history.state` changes. Other plugins' slots are merge-preserved.
       const current = router.state.location;
       const priorBag = entryStateBag(current.state);
-      void router.navigate({
+      go(router, {
         to: current.pathname,
         search: current.search,
         replace: true,

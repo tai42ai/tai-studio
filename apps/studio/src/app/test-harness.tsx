@@ -9,7 +9,7 @@
  * live interactions, so an empty stream keeps them from needing an SSE mock.
  */
 import { type ApiClient, createApiClient, type MeProjection } from '@tai42/api-client';
-import { createMemoryHistory } from '@tanstack/react-router';
+import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -144,6 +144,8 @@ const stripSignalFetch: typeof fetch = (input, init) => {
 
 export interface HarnessOptions {
   readonly initialPath?: string;
+  /** The history the router drives; a memory history on `initialPath` without it. */
+  readonly history?: RouterHistory;
   /** Seed a "remembered" credential into sessionStorage before the shell mounts. */
   readonly sessionKey?: string | null;
   readonly importModule?: ImportModule;
@@ -172,7 +174,8 @@ export function makeStudio(options: HarnessOptions = {}): Studio {
     createClient,
     importModule: options.importModule,
     loadStylesheet: options.loadStylesheet,
-    history: createMemoryHistory({ initialEntries: [options.initialPath ?? '/'] }),
+    history:
+      options.history ?? createMemoryHistory({ initialEntries: [options.initialPath ?? '/'] }),
   });
 }
 
