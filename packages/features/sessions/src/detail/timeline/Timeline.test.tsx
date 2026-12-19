@@ -6,7 +6,7 @@ import type { ParsedSessionEvent, SseFrame } from '@tai42/api-client';
 import { flushResizeObserversFor } from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeSession, renderWithProviders } from '../../test-utils';
 import { EMPTY_TIMELINE, foldSessionEvents, replayedTimeline } from '../fold';
@@ -713,28 +713,28 @@ describe('the foot', () => {
   });
 });
 
+/** The region with a layout of its own: 100 px of it shown, 400 px the rows' until they grow. */
+function laidOut(container: HTMLElement) {
+  const region = container.querySelector<HTMLElement>('.tai-scroll-region');
+  if (region === null) throw new Error('no region');
+  const extent = { height: 400 };
+  Object.defineProperty(region, 'scrollHeight', { get: () => extent.height });
+  Object.defineProperty(region, 'clientHeight', { get: () => 100 });
+  return {
+    region,
+    grow: (height: number) => {
+      extent.height = height;
+    },
+    scrollTo: (top: number) => {
+      region.scrollTop = top;
+      fireEvent.scroll(region);
+    },
+  };
+}
+
 describe('the tail', () => {
   const log = [sessionFrame('session.asleep', {}), sessionFrame('session.woke', {})];
   const jump = { name: 'Jump to latest' };
-
-  /** The region with a layout of its own: 100 px of it shown, `height` the rows'. */
-  function laidOut(container: HTMLElement) {
-    const region = container.querySelector<HTMLElement>('.tai-scroll-region');
-    if (region === null) throw new Error('no region');
-    const extent = { height: 400 };
-    Object.defineProperty(region, 'scrollHeight', { get: () => extent.height });
-    Object.defineProperty(region, 'clientHeight', { get: () => 100 });
-    return {
-      region,
-      grow: (height: number) => {
-        extent.height = height;
-      },
-      scrollTo: (top: number) => {
-        region.scrollTop = top;
-        fireEvent.scroll(region);
-      },
-    };
-  }
 
   it('is pulled into view by new rows, until the reader scrolls up', () => {
     const { container, show } = renderTimeline(log);
@@ -842,12 +842,142 @@ describe('the tail', () => {
   });
 });
 
+const turns = (count: number) =>
+  foldSessionEvents(
+    EMPTY_TIMELINE,
+    Array.from({ length: count }, (_, at) => turnStarted(at + 1)),
+  ).rows;
+
+describe("the reader's line", () => {
+  const REGION_TOP = 50;
+  const UNDRAWN_GROUP = 4000;
+  const ROW = 90;
+  const GROUP = 50 * ROW;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * A log of 320 turns, its last two groups drawn and the five before them not, where a drawn row
+   * is as tall as the test says and every element stands where those heights put it.
+   */
+  function readLog() {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    const { container } = renderTimeline([], { rows: turns(320) });
+    const { region, grow, scrollTo } = laidOut(container);
+    const rows = present(region.lastElementChild);
+    const tall = new Map<Element, number>();
+    const heightOf = (element: Element): number => {
+      if (element.parentElement !== rows) return tall.get(element) ?? ROW;
+      if (element.childElementCount === 0) return UNDRAWN_GROUP;
+      return heightOfAll([...element.children]);
+    };
+    const heightOfAll = (elements: readonly Element[]): number =>
+      elements.reduce((sum, element) => sum + heightOf(element), 0);
+    const topOf = (element: Element): number => {
+      if (element === region) return REGION_TOP;
+      if (element === rows) return REGION_TOP - region.scrollTop;
+      const parent = present(element.parentElement);
+      const siblings = [...parent.children];
+      return topOf(parent) + heightOfAll(siblings.slice(0, siblings.indexOf(element)));
+    };
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const height = this === region ? 100 : heightOf(this);
+      return new DOMRect(0, topOf(this), 0, height);
+    });
+    const layOut = () => {
+      grow(heightOfAll([...rows.children]));
+      act(() => {
+        flushResizeObserversFor(rows);
+      });
+    };
+    layOut();
+    const drawOneMore = () => {
+      act(() => {
+        frames.shift()?.(0);
+      });
+    };
+    const rowOf = (turn: number): Element => {
+      const name = screen.getByText(`Turn ${String(turn)}`);
+      const row = [...rows.children]
+        .flatMap((group) => [...group.children])
+        .find((each) => each.contains(name));
+      return present(row ?? null);
+    };
+    return {
+      region,
+      scrollTo,
+      topOf: (turn: number) => topOf(rowOf(turn)),
+      drawOneMore,
+      /** The next frame, which draws one more group, and the layout after it. */
+      draw: () => {
+        drawOneMore();
+        layOut();
+      },
+      growRow: (turn: number, height: number) => {
+        tall.set(rowOf(turn), height);
+        layOut();
+      },
+    };
+  }
+
+  it('keeps the line the reader reads where it is while a group above it is drawn', () => {
+    const { region, scrollTo, topOf, draw } = readLog();
+    scrollTo(5 * UNDRAWN_GROUP);
+    expect(topOf(251)).toBe(REGION_TOP);
+    draw();
+    expect(screen.getByText('Turn 201')).toBeInTheDocument();
+    expect(region.scrollTop).toBe(4 * UNDRAWN_GROUP + GROUP);
+    expect(topOf(251)).toBe(REGION_TOP);
+    draw();
+    expect(screen.getByText('Turn 151')).toBeInTheDocument();
+    expect(topOf(251)).toBe(REGION_TOP);
+  });
+
+  it('keeps it where a scroll is told between a group drawn and its resize', () => {
+    const { region, scrollTo, topOf, drawOneMore } = readLog();
+    scrollTo(5 * UNDRAWN_GROUP);
+    drawOneMore();
+    scrollTo(region.scrollTop - 40);
+    expect(topOf(251)).toBe(REGION_TOP + 40);
+  });
+
+  it('keeps it while a row above it in its own group grows', () => {
+    const { scrollTo, topOf, growRow } = readLog();
+    scrollTo(5 * UNDRAWN_GROUP + 10 * ROW + 30);
+    expect(topOf(261)).toBe(REGION_TOP - 30);
+    growRow(255, 400);
+    expect(topOf(261)).toBe(REGION_TOP - 30);
+  });
+
+  it("leaves the reader's place alone while the rows below it grow", () => {
+    const { region, scrollTo, growRow } = readLog();
+    scrollTo(5 * UNDRAWN_GROUP);
+    growRow(320, 900);
+    expect(region.scrollTop).toBe(5 * UNDRAWN_GROUP);
+  });
+
+  it('takes the line drawn where the reader looked at a group not drawn yet', () => {
+    const { region, scrollTo, topOf, draw } = readLog();
+    scrollTo(4 * UNDRAWN_GROUP + 10 * ROW);
+    draw();
+    expect(region.scrollTop).toBe(4 * UNDRAWN_GROUP + 10 * ROW);
+    expect(topOf(211)).toBe(REGION_TOP);
+    draw();
+    expect(topOf(211)).toBe(REGION_TOP);
+  });
+
+  it("switches the region's own anchoring off", () => {
+    const { region } = readLog();
+    expect(region.style.getPropertyValue('overflow-anchor')).toBe('none');
+  });
+});
+
 describe('a long log', () => {
-  const turns = (count: number) =>
-    foldSessionEvents(
-      EMPTY_TIMELINE,
-      Array.from({ length: count }, (_, at) => turnStarted(at + 1)),
-    ).rows;
   const shown = () => screen.queryAllByText(/^Turn \d+$/).map((label) => label.textContent);
   const named = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, at) => `Turn ${String(from + at)}`);

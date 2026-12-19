@@ -14,7 +14,7 @@ import { type CSSProperties, type ReactNode, useRef } from 'react';
 import type { SessionConnection } from '../stream';
 import { RowGroups, type RowGroupsProps } from './RowGroups';
 import { StreamFoot } from './StreamFoot';
-import { useTailFollow } from './use-tail-follow';
+import { useReadingPlace } from './use-reading-place';
 
 const columnStyle: CSSProperties = { minHeight: 0 };
 
@@ -25,7 +25,8 @@ const frameStyle: CSSProperties = {
   minHeight: 0,
 };
 
-const regionStyle: CSSProperties = { minHeight: 0, overflowY: 'auto' };
+/** Its own anchoring is off: `useReadingPlace` keeps the reader's place, in every browser alike. */
+const regionStyle: CSSProperties = { minHeight: 0, overflowY: 'auto', overflowAnchor: 'none' };
 
 /**
  * Inside the region, so the tab order meets it before the rows' controls, and placed against the
@@ -75,7 +76,7 @@ function JumpToLatest({ onJump }: { readonly onJump: () => void }): ReactNode {
 
 export function Timeline({ connection, opening, ...log }: TimelineProps): ReactNode {
   const { rows, acts } = log;
-  const { regionRef, rowsRef, following, jumpToTail } = useTailFollow(rows, acts);
+  const { regionRef, rowsRef, following, jumpToTail } = useReadingPlace(rows, acts);
   const logIsEmpty = opening && connection.state === 'live';
   return (
     <div className="tai-stack tai-stack-2" style={columnStyle}>
