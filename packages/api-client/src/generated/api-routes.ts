@@ -132,6 +132,7 @@ export const apiRoutes = {
   get_api_states_name_attachments_template: { method: "GET", path: "/api/states/{name}/attachments/{template}" },
   get_api_states_name_attachments_template_referees: { method: "GET", path: "/api/states/{name}/attachments/{template}/referees" },
   get_api_states_name_consumers: { method: "GET", path: "/api/states/{name}/consumers" },
+  get_api_states_name_migrations: { method: "GET", path: "/api/states/{name}/migrations" },
   get_api_states_name_records_check: { method: "GET", path: "/api/states/{name}/records/check" },
   get_api_states_name_records_target_kind_target_name_kind_key: { method: "GET", path: "/api/states/{name}/records/{target_kind}/{target_name}/{kind}/{key}" },
   get_api_states_name_records_target_kind_target_name_kind_key_template_jq_program: { method: "GET", path: "/api/states/{name}/records/{target_kind}/{target_name}/{kind}/{key}/template-jq/{program}" },

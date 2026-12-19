@@ -4,7 +4,13 @@
  * comes back as `name-clash`, saying whether the stored template has a jq file, for the
  * caller's Replace confirm. A confirmed replace (replace=true) and every other failure raise.
  */
-import { type ApiClient, ApiError, type StateTemplateBody } from '@tai42/api-client';
+import {
+  type ApiClient,
+  ApiError,
+  type StateMigrationBody,
+  type StateTemplateBody,
+  type StateTemplateSaved,
+} from '@tai42/api-client';
 import { errorMessage } from '@tai42/studio-sdk';
 
 import type { UploadJqFile } from './readUploadSelection';
@@ -12,15 +18,18 @@ import type { UploadJqFile } from './readUploadSelection';
 /**
  * One template upload. `jq` is the text of the jq file to install; `null` installs none (a
  * replace removes the stored one); omitted installs none on a first upload and keeps the stored
- * one on a replace.
+ * one on a replace. `migration` rewrites the attached states' records when a replace narrows
+ * their schema.
  */
 export interface StateTemplateUpload {
   readonly document: Record<string, unknown>;
   readonly jq?: string | null;
+  readonly migration?: StateMigrationBody;
 }
 
 export type StateTemplateUploadOutcome =
-  { readonly kind: 'installed' } | { readonly kind: 'name-clash'; readonly storedJq: boolean };
+  | { readonly kind: 'installed'; readonly template: StateTemplateSaved }
+  | { readonly kind: 'name-clash'; readonly storedJq: boolean };
 
 /**
  * A first upload that clashed with a stored template, waiting on the operator's Replace
@@ -56,12 +65,13 @@ export async function uploadStateTemplate(
   // as stored at the moment of the replace.
   const jq = replace && upload.jq === undefined ? await readStoredJq(api, name) : upload.jq;
   try {
-    await api.putStateTemplate(name, jq === undefined ? { document } : { document, jq }, replace);
+    const { migration } = upload;
+    const template = await api.putStateTemplate(name, { document, jq, migration }, replace);
+    return { kind: 'installed', template };
   } catch (error) {
     if (!replace && error instanceof ApiError && error.status === 409) {
       return { kind: 'name-clash', storedJq: (await readStoredJq(api, name)) !== null };
     }
     throw error;
   }
-  return { kind: 'installed' };
 }

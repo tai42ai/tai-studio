@@ -19,7 +19,7 @@ import { Field } from '../components/field';
 import { PlusIcon } from '../components/icons';
 import { Textarea } from '../components/inputs';
 import { Button } from '../components/primitives';
-import { ExpressionFieldContext } from '../schema-form/context';
+import { ExpressionFieldContext, type ExpressionInputShape } from '../schema-form/context';
 import { generateTemplateCall } from './adapter';
 
 /** One template jq offered as an insertable autocomplete entry. */
@@ -39,6 +39,8 @@ export interface BindingJqFieldProps {
   readonly description?: ReactNode;
   readonly error?: string;
   readonly placeholder?: string;
+  /** What `.` and each `$name` variable hold here, handed to the injected editor. */
+  readonly shape?: ExpressionInputShape;
   /** Template jq offered as `tjq_<callName>({…})` inserts under the field. */
   readonly suggestions?: readonly TemplateJqSuggestion[];
   /**
@@ -67,6 +69,7 @@ export function BindingJqField({
   description,
   error,
   placeholder,
+  shape,
   suggestions = [],
   hideLabel = false,
 }: BindingJqFieldProps): ReactNode {
@@ -93,15 +96,11 @@ export function BindingJqField({
           onChange={onChange}
           description={description}
           error={error}
+          shape={shape}
           multiline
         />
       ) : (
-        <Field
-          label={label}
-          hideLabel={hideLabel}
-          description={typeof description === 'string' ? description : undefined}
-          error={error}
-        >
+        <Field label={label} hideLabel={hideLabel} description={description} error={error}>
           <Textarea
             value={value}
             placeholder={placeholder}

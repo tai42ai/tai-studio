@@ -1,12 +1,12 @@
 /**
- * The States docs frames, captured against the LIVE boot skeleton. This is the
- * e2e-suite twin of the docs-screenshot pipeline's six States frames
+ * The States frames, captured against the LIVE boot skeleton. This is the e2e-suite
+ * twin of the docs-screenshot pipeline's States frames
  * (`e2e/scripts/docs-screenshots.mjs`): it seeds the platform state store through the
- * real HTTP API — the same bodies the `docs-screenshots.sh` state-store seeding writes — then captures
- * each of the six frames the docs "## States" section shows, in BOTH themes at
- * 1440×900. Every frame waits on a POPULATED signal (a seeded row, a tab's own
- * control, the record's audit) and refuses to ship an error card, so a broken screen
- * fails the test rather than producing a misleading shot.
+ * real HTTP API — the same bodies the `docs-screenshots.sh` state-store seeding writes — then
+ * captures each frame in BOTH themes at 1440×900. Every frame waits on a POPULATED signal
+ * (a seeded row, a tab's own control, the record's audit) and refuses to ship an error card
+ * it does not name as its own subject, so a broken screen fails the test rather than
+ * producing a misleading shot.
  *
  * The PNGs land in `STATES_SHOTS_DIR` (default: the gitignored `test-results/`), so a
  * reviewer can point it at any directory for out-of-tree evidence without the shots
@@ -46,6 +46,16 @@ const TARGET_NAME = 'studio_demo_echo';
 const REC_BASE = `/api/states/${STATE}/records/${TARGET_KIND}/${TARGET_NAME}`;
 const CONSUMER_HOOK = 'notes-updater';
 
+/** The template document the seed installs; its one field is what the narrowed one drops. */
+const TEMPLATE_DOCUMENT = {
+  kind: 'state-template',
+  name: TEMPLATE,
+  description: 'Per-subject display preferences.',
+  schema: { type: 'object', properties: { locale: { type: 'string', title: 'Locale' } } },
+  parameters: {},
+  regimes: [],
+};
+
 /** The loud shared error card. Its presence means the capture is broken. */
 const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
@@ -62,27 +72,29 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/states/${STATE}`, {
       data: {
-        name: STATE,
-        description: 'Per-subject notes — a keyed list of items, one document per subject.',
-        schema: {
-          type: 'object',
-          properties: {
-            items: {
-              type: 'array',
-              title: 'Items',
+        declaration: {
+          name: STATE,
+          description: 'Per-subject notes — a keyed list of items, one document per subject.',
+          schema: {
+            type: 'object',
+            properties: {
               items: {
-                type: 'object',
-                properties: {
-                  id: { type: 'string', title: 'Id' },
-                  text: { type: 'string', title: 'Text' },
+                type: 'array',
+                title: 'Items',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', title: 'Id' },
+                    text: { type: 'string', title: 'Text' },
+                  },
+                  required: ['id'],
                 },
-                required: ['id'],
               },
             },
           },
+          subject_kinds: ['thread', 'person'],
+          default_subject_kind: 'thread',
         },
-        subject_kinds: ['thread', 'person'],
-        default_subject_kind: 'thread',
       },
     }),
     'declare state',
@@ -91,21 +103,17 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
       data: {
-        document: {
-          kind: 'state-template',
-          name: TEMPLATE,
-          description: 'Per-subject display preferences.',
-          schema: { type: 'object', properties: { locale: { type: 'string', title: 'Locale' } } },
-          parameters: {},
-          regimes: [],
-        },
+        document: TEMPLATE_DOCUMENT,
       },
     }),
     'upload template document',
   );
 
   await gone(
-    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
+    // The records an earlier seed wrote make the detach a narrowing, so it carries a program.
+    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
+      data: { migration: { program: 'del(.prefs)' } },
+    }),
     'detach the template',
   );
   await ok(
@@ -214,7 +222,7 @@ async function stubGet(page: Page, pathname: string, data: unknown): Promise<voi
   );
 }
 
-/** The six frames the docs "## States" section shows, each with a POPULATED-content
+/** One captured States screen, with a POPULATED-content
  * signal (never a bare timeout) and, where the frame drives the page into a state, the
  * action that gets it there. */
 interface Frame {
@@ -224,6 +232,8 @@ interface Frame {
   readonly action?: (page: Page) => Promise<void>;
   /** Route stubs to install before navigation (a frame the lean boot cannot seed). */
   readonly setup?: (page: Page) => Promise<void>;
+  /** The frame's subject is a refused save, so its one error card belongs in the shot. */
+  readonly showsRefusal?: boolean;
 }
 
 /** A state declared with a stored-reference base schema, plus the platform-resolved
@@ -248,6 +258,28 @@ const RESOLVED_SCHEMA = {
 };
 /** A state-template whose fragment schema is a stored reference. */
 const STORED_TEMPLATE = 'prefs-ref';
+
+/** The program the migration frames show: it drops the one field the narrowed schema drops. */
+const MIGRATION_PROGRAM = 'del(.items)';
+
+/** Remove the `items` field the seeded records carry and save: the server refuses the
+ * narrowing and changes nothing, so the live `notes` state is left as it was seeded. */
+async function saveNarrowedSchema(page: Page): Promise<void> {
+  const detail = page.getByTestId('state-detail');
+  await detail
+    .getByLabel('Base schema JSON')
+    .fill(JSON.stringify({ type: 'object', properties: {} }));
+  await detail.getByRole('button', { name: 'Save', exact: true }).click();
+}
+
+/** Fill the migration program the refusal opened. */
+async function fillMigrationProgram(page: Page): Promise<void> {
+  await page
+    .getByTestId('binding-jq-migration-program')
+    .getByRole('textbox')
+    .first()
+    .fill(MIGRATION_PROGRAM);
+}
 
 const FRAMES: readonly Frame[] = [
   {
@@ -370,6 +402,154 @@ const FRAMES: readonly Frame[] = [
     },
     ready: (page) => page.getByText('The schema is rendered from this stored template.'),
   },
+  {
+    // The Declaration tab after a narrowing save the server refused: the refusal above the
+    // migration section it opened.
+    name: 'states-declaration-narrowing-refused',
+    path: `/states?state=${STATE}`,
+    ready: (page) => page.getByText('Migration program · none'),
+    action: async (page) => {
+      await saveNarrowedSchema(page);
+      await page.locator(ERROR_CARD).scrollIntoViewIfNeeded();
+      await page.getByTestId('binding-jq-migration-program').scrollIntoViewIfNeeded();
+    },
+    showsRefusal: true,
+  },
+  {
+    // The same refusal with the migration program filled in, ready to save again.
+    name: 'states-declaration-migration-program',
+    path: `/states?state=${STATE}`,
+    ready: (page) => page.getByText('Migration program · none'),
+    action: async (page) => {
+      await saveNarrowedSchema(page);
+      await fillMigrationProgram(page);
+      await page.getByTestId('binding-jq-migration-program').scrollIntoViewIfNeeded();
+    },
+    showsRefusal: true,
+  },
+  {
+    // The saved line after a migrating save. The PUT's answer is served here: a live one
+    // would rewrite the records every other frame, and the second theme, reads.
+    name: 'states-declaration-migrated',
+    path: `/states?state=${STATE}`,
+    setup: async (page) => {
+      await page.route(
+        (url) => url.pathname === `/api/states/${STATE}`,
+        async (route) => {
+          if (route.request().method() !== 'PUT') {
+            await route.fallback();
+            return;
+          }
+          await route.fulfill({
+            json: {
+              data: {
+                name: STATE,
+                description: 'Per-subject notes.',
+                schema: { type: 'object', properties: {} },
+                subject_kinds: ['thread', 'person'],
+                default_subject_kind: 'thread',
+                retention_days: null,
+                effective_schema: null,
+                updated_at: null,
+                held: [],
+                version: 4,
+                migrated: 2,
+              },
+            },
+          });
+        },
+      );
+    },
+    ready: (page) => page.getByText('Migration program · none'),
+    action: async (page) => {
+      await saveNarrowedSchema(page);
+      const saved = page.getByText('Saved. 2 records rewritten to version 4.');
+      await saved.waitFor({ state: 'visible' });
+      await saved.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // The detach confirm the server refused: the state has records, so the refusal shows in
+    // the dialog above the migration section it opened.
+    name: 'states-detach-narrowing-refused',
+    path: `/states?state=${STATE}&tab=templates`,
+    ready: (page) => page.getByRole('button', { name: 'Detach' }),
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Detach' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Detach' }).click();
+      await dialog.getByTestId('binding-jq-migration-program').scrollIntoViewIfNeeded();
+    },
+    showsRefusal: true,
+  },
+  {
+    // The template replace the server refused: the uploaded document drops a field the
+    // attached state declares, and the refusal names that state.
+    name: 'states-template-replace-narrowing-refused',
+    path: `/states?state=${STATE}&tab=templates`,
+    ready: (page) => page.getByRole('button', { name: 'Detach' }),
+    action: async (page) => {
+      await page.getByTestId('template-upload-input').setInputFiles({
+        name: `${TEMPLATE}.json`,
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+          JSON.stringify({
+            ...TEMPLATE_DOCUMENT,
+            schema: { type: 'object', properties: {} },
+          }),
+        ),
+      });
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Replace template' }).click();
+      await dialog.getByTestId('binding-jq-migration-program').scrollIntoViewIfNeeded();
+    },
+    showsRefusal: true,
+  },
+  {
+    // The History tab of a state no migration ever ran on. The list is served here: the
+    // seed's detach runs a migration whenever it finds the records of an earlier seed.
+    name: 'states-history-empty',
+    path: `/states?state=${STATE}&tab=history`,
+    setup: (page) => stubGet(page, `/api/states/${STATE}/migrations`, []),
+    ready: (page) => page.getByText('No migrations', { exact: true }),
+  },
+  {
+    // The History tab with migrations, the older one selected and its program beneath. The
+    // list is served here: a migration run by the seed would rewrite the other frames' records.
+    name: 'states-history',
+    path: `/states?state=${STATE}&tab=history`,
+    setup: async (page) => {
+      await stubGet(page, `/api/states/${STATE}/migrations`, [
+        {
+          from_version: 3,
+          to_version: 4,
+          program: MIGRATION_PROGRAM,
+          records: 2,
+          applied_at: '2026-01-02T10:00:00Z',
+          door: 'api',
+          actor: 'alice',
+          template: TEMPLATE,
+          path: ['prefs'],
+        },
+        {
+          from_version: 1,
+          to_version: 2,
+          program: '.items |= map({id, text: (.text // "untitled")})\n| del(.draft)',
+          records: 1,
+          applied_at: '2026-01-01T10:00:00Z',
+          door: 'api',
+          actor: null,
+          template: null,
+          path: null,
+        },
+      ]);
+    },
+    ready: (page) => page.getByRole('row', { name: /3 to 4/ }),
+    action: async (page) => {
+      await page.getByRole('row', { name: /1 to 2/ }).click();
+      await page.getByText('untitled', { exact: false }).waitFor({ state: 'visible' });
+    },
+  },
 ];
 
 for (const theme of ['light', 'dark'] as const) {
@@ -387,7 +567,7 @@ for (const theme of ['light', 'dark'] as const) {
         // The colour-scheme emulation must have resolved to a genuinely themed render,
         // and no error card may be on screen — otherwise the shot is meaningless.
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(page.locator(ERROR_CARD)).toHaveCount(0);
+        await expect(page.locator(ERROR_CARD)).toHaveCount(frame.showsRefusal === true ? 1 : 0);
 
         // Let fonts + layout settle, then capture the fixed-viewport frame.
         await page.waitForTimeout(500);

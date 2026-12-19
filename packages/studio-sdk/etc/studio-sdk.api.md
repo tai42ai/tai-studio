@@ -233,6 +233,7 @@ export interface BindingJqFieldProps {
     readonly onChange: (value: string) => void;
     // (undocumented)
     readonly placeholder?: string;
+    readonly shape?: ExpressionInputShape;
     readonly suggestions?: readonly TemplateJqSuggestion[];
     // (undocumented)
     readonly value: string;
@@ -273,7 +274,7 @@ export function BindingTemplatedJqField(input: BindingTemplatedJqFieldProps): Re
 // @public (undocumented)
 export interface BindingTemplatedJqFieldProps {
     // (undocumented)
-    readonly description?: string;
+    readonly description?: ReactNode;
     // (undocumented)
     readonly disabled?: boolean;
     // (undocumented)
@@ -1183,7 +1184,7 @@ export interface FieldProps {
     readonly children: ReactNode;
     readonly className?: string;
     // (undocumented)
-    readonly description?: string;
+    readonly description?: ReactNode;
     // (undocumented)
     readonly error?: string;
     readonly group?: boolean;
@@ -1377,6 +1378,7 @@ export interface FormDialogProps {
     // (undocumented)
     readonly description?: string;
     readonly errorScope: string;
+    readonly failureShownInBody?: (error: unknown) => boolean;
     readonly onClose: () => void;
     readonly onSubmit: () => void | Promise<void>;
     readonly pendingLabel: string;
@@ -2665,7 +2667,7 @@ export interface RouteSearchByToken {
     // (undocumented)
     states: {
         state?: string;
-        tab?: 'declaration' | 'templates' | 'records' | 'consumers';
+        tab?: 'declaration' | 'templates' | 'records' | 'consumers' | 'history';
         subject?: string;
         target?: string;
         template?: string;
@@ -3482,7 +3484,7 @@ export function TemplatedTextField(input: TemplatedTextFieldProps): ReactNode;
 
 // @public (undocumented)
 export interface TemplatedTextFieldProps {
-    readonly description?: string;
+    readonly description?: ReactNode;
     // (undocumented)
     readonly disabled?: boolean;
     readonly error?: string;

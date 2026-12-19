@@ -52,8 +52,8 @@ export class ApiUnauthorizedError extends ApiError {
 
 /** A duplicate answer / alias collision etc. (HTTP 409). */
 export class ApiConflictError extends ApiError {
-  constructor(message: string, body?: unknown) {
-    super(message, 409, undefined, undefined, body);
+  constructor(message: string, body?: unknown, code?: string) {
+    super(message, 409, code, undefined, body);
     this.name = 'ApiConflictError';
   }
 }

@@ -15,7 +15,7 @@ export interface BindingTemplatedJqFieldProps {
   readonly label: string;
   readonly value: TemplatedText | null;
   readonly onChange: (value: TemplatedText | null) => void;
-  readonly description?: string;
+  readonly description?: ReactNode;
   readonly error?: string;
   /** The adapter slot requires a source; the rest are optional (`null` clears). */
   readonly required?: boolean;

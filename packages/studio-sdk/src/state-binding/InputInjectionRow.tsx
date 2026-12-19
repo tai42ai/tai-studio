@@ -46,11 +46,16 @@ function paramsFor(
   return declared.length > 0 ? (stored ?? EMPTY_PARAMS) : null;
 }
 
-function paramsDescription(entry: ResolvedTemplateJq | undefined): string {
+function paramsDescription(entry: ResolvedTemplateJq | undefined): ReactNode {
   const declared = entry?.params;
   const keys =
     declared !== undefined && declared.length > 0 ? ` with keys: ${declared.join(', ')}` : '';
-  return `A jq over the run input (\`.\`) returning the program's \`$params\` object${keys}.`;
+  return (
+    <>
+      A jq over the run input (<code className="tai-mono">.</code>) returning the program&apos;s{' '}
+      <code className="tai-mono">$params</code> object{keys}.
+    </>
+  );
 }
 
 function InjectionRow({

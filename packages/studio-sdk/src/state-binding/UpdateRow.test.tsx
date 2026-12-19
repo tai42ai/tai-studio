@@ -143,6 +143,9 @@ describe('UpdateList', () => {
     render(<Harness updateJq={[]} />);
     await user.click(screen.getByRole('button', { name: 'Add update' }));
     expect(screen.getByRole('textbox', { name: 'Custom update jq 1' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Custom update jq 1' })).toHaveAccessibleDescription(
+      'A jq over the tool output (.), with $input and $record bound, returning an op batch whose paths start at the record root.',
+    );
   });
 
   it('switches a template update to custom and exposes the op-id field', async () => {

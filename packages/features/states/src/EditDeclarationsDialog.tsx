@@ -17,6 +17,8 @@ export interface EditDeclarationsDialogProps {
   readonly attachment: StateAttachment;
   readonly template: StateTemplateListItem | undefined;
   readonly onClose: () => void;
+  /** Runs as each attempt starts, before its answer. */
+  readonly onAttempt: () => void;
   readonly onSaved: () => void;
 }
 
@@ -25,6 +27,7 @@ export function EditDeclarationsDialog({
   attachment,
   template,
   onClose,
+  onAttempt,
   onSaved,
 }: EditDeclarationsDialogProps): ReactNode {
   const api = useApi();
@@ -37,6 +40,7 @@ export function EditDeclarationsDialog({
   const [resolution, setResolution] = useState('');
 
   const onSubmit = async (): Promise<void> => {
+    onAttempt();
     const body: StateAttachmentBody = {
       declarations: (value ?? {}) as Record<string, unknown>,
       // Once the refusal has surfaced, the retry carries the close directive.

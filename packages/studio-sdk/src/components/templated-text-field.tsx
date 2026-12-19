@@ -67,7 +67,7 @@ export interface TemplatedTextFieldProps {
   readonly value: TemplatedText | null;
   readonly onChange: (value: TemplatedText | null) => void;
   /** Group-level helper shown under the label, above the source toggle. */
-  readonly description?: string;
+  readonly description?: ReactNode;
   /** A field-level error surfaced beneath the control. */
   readonly error?: string;
   /**

@@ -38,3 +38,14 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+
+/*
+ * The visual jq editor paints from its own `--jq-*` tokens, which a host redefines to
+ * hand it its typefaces. Every editor surface, a field in a form or a portalled dialog,
+ * carries `.jq-studio-root`, where the editor's stylesheet declares its defaults; `:root`
+ * in front out-specifies them whichever sheet loads last.
+ */
+:root .jq-studio-root {
+  --jq-font-sans: var(--tai-font-sans);
+  --jq-font-mono: var(--tai-font-mono);
+}

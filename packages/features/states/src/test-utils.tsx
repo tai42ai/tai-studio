@@ -127,6 +127,24 @@ export function fullProjection(overrides: Partial<MeProjection> = {}): MeProject
   };
 }
 
+/** {@link renderWithProviders} for a caller who may use every route, unless `options` says otherwise. */
+export function renderWithFullAccess(
+  ui: ReactElement,
+  options: Parameters<typeof renderWithProviders>[1],
+): RenderWithProvidersResult {
+  return renderWithProviders(ui, { projection: fullProjection(), ...options });
+}
+
+/** The projection of a caller whose grant admits exactly `routes`, each by its method. */
+export function grantedProjection(
+  ...routes: readonly { readonly method: string; readonly path: string }[]
+): MeProjection {
+  return fullProjection({
+    admin: false,
+    routes: routes.map(({ method, path }) => ({ path, methods: [method] })),
+  });
+}
+
 /** A kind-status row marking `states` OFF, for the feature-disabled gating tests. */
 export function statesOffKind(detail = 'No state store is configured.'): KindStatus {
   return { kind: 'states', state: 'off', plugin: null, detail };

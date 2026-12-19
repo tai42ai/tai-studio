@@ -48,8 +48,10 @@ export type {
   SetMcpSecretEnvBody,
   SetProviderClientArgs,
   StartConnectArgs,
+  StateAttachBody,
   StateAttachmentBody,
   StateDeclarationBody,
+  StateMigrationBody,
   StatePageQuery,
   StateSubjectRef,
   StateTemplateBody,
@@ -322,6 +324,7 @@ export type {
   StateFoldReport,
   StateInjection,
   StateListItem,
+  StateMigration,
   StateRecord,
   StateRegimeRule,
   StateRetentionPruned,
@@ -331,6 +334,7 @@ export type {
   StateTemplateInstall,
   StateTemplateListItem,
   StateTemplateParameter,
+  StateTemplateSaved,
   StateTemplateTrace,
   StateUpdate,
   StatusWording,
@@ -378,6 +382,7 @@ export { runAnswer, servedConstants, servedDocumentsJson, servedVectors } from '
 export * as schemas from './schemas';
 export type { SseFrame } from './sse';
 export { readSseFrames, SseFrameParser } from './sse';
+export type { StateMigrationRefusal } from './state-refusals';
 export type {
   SubmitToolRunArgs,
   ToolRunListItem,

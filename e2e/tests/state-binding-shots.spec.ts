@@ -63,14 +63,16 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/states/${STATE}`, {
       data: {
-        name: STATE,
-        description: 'One document per subject — a running tally.',
-        schema: {
-          type: 'object',
-          properties: { label: { type: 'string', title: 'Label' } },
+        declaration: {
+          name: STATE,
+          description: 'One document per subject — a running tally.',
+          schema: {
+            type: 'object',
+            properties: { label: { type: 'string', title: 'Label' } },
+          },
+          subject_kinds: ['item'],
+          default_subject_kind: 'item',
         },
-        subject_kinds: ['item'],
-        default_subject_kind: 'item',
       },
     }),
     'declare state',
@@ -163,14 +165,16 @@ async function seedStaleParamsFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/states/${WINDOW_STATE}`, {
       data: {
-        name: WINDOW_STATE,
-        description: 'One document per subject — a tally over a window.',
-        schema: {
-          type: 'object',
-          properties: { label: { type: 'string', title: 'Label' } },
+        declaration: {
+          name: WINDOW_STATE,
+          description: 'One document per subject — a tally over a window.',
+          schema: {
+            type: 'object',
+            properties: { label: { type: 'string', title: 'Label' } },
+          },
+          subject_kinds: ['item'],
+          default_subject_kind: 'item',
         },
-        subject_kinds: ['item'],
-        default_subject_kind: 'item',
       },
     }),
     'declare the window state',
