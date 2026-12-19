@@ -264,6 +264,9 @@ export { AgentVisibility }
 // @public
 export const AlertTriangleIcon: IconComponent;
 
+// @public
+export function answeringControlOf(card: HTMLElement): HTMLElement | undefined;
+
 // @public (undocumented)
 export interface AnswerInteraction {
     readonly failure: string | null;

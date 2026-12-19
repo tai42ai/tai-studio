@@ -7,6 +7,9 @@ export const cardBodyStyle: CSSProperties = {
   gap: 'var(--tai-space-4)',
 };
 
+/** The element around the answer's control has no box: the card's column lays the control out. */
+export const answerControlStyle: CSSProperties = { display: 'contents' };
+
 export const promptStyle: CSSProperties = {
   margin: 0,
   fontSize: 'var(--tai-text-md)',

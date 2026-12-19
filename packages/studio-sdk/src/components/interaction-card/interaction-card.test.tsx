@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { answeringControlOf } from './interaction-card';
 import { MALFORMED, question, renderCard, type SentQuestion, XSS } from './test-question-card';
 
 type Answer = ApiClient['answerInteraction'];
@@ -214,6 +215,79 @@ describe('InteractionCard — the focus as the answer lands', () => {
     expect(placed).toHaveFocus();
     expect(screen.getByTestId('interaction-card')).not.toHaveAttribute('tabindex');
     placed.remove();
+  });
+});
+
+describe('InteractionCard — the control that answers', () => {
+  const answering = (sent: SentQuestion): HTMLElement | undefined =>
+    answeringControlOf(renderCard(question(sent), { onCancel: vi.fn() }).container);
+
+  it('free: the textarea', () => {
+    expect(answering({ answer_format: 'free' })).toBe(screen.getByLabelText('Your answer'));
+  });
+
+  it('text: the textbox', () => {
+    expect(answering({ answer_format: 'text' })).toBe(screen.getByRole('textbox'));
+  });
+
+  it('confirm: the first button', () => {
+    expect(answering({ answer_format: 'confirm' })).toBe(
+      screen.getByRole('button', { name: 'Yes' }),
+    );
+  });
+
+  it('select: the first choice', () => {
+    expect(
+      answering({ answer_format: 'select', format_payload: { options: ['red', 'green'] } }),
+    ).toBe(screen.getByRole('radio', { name: 'red' }));
+  });
+
+  it('form: the first field', () => {
+    const properties = { name: { type: 'string' }, note: { type: 'string' } };
+    expect(
+      answering({
+        answer_format: 'form',
+        format_payload: { schema: { type: 'object', properties } },
+      }),
+    ).toBe(screen.getByLabelText('name'));
+  });
+
+  const external = {
+    answer_format: 'external',
+    format_payload: { url: 'https://example.com/allow' },
+  } as const;
+
+  it('external: the link', () => {
+    expect(answering(external)).toBe(screen.getByRole('link'));
+  });
+
+  it('a verified external question: none', () => {
+    expect(answering({ ...external, server_verified: true })).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Cancel question' })).toBeInTheDocument();
+  });
+
+  it('a question whose control is malformed: none', () => {
+    expect(answering({ answer_format: 'select', format_payload: {} })).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Cancel question' })).toBeInTheDocument();
+  });
+
+  it('an answered question: none', () => {
+    const { container } = renderCard(
+      question({ answer_format: 'confirm', answered: true, payload: { colour: 'blue' } }),
+    );
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeInTheDocument();
+    expect(answeringControlOf(container)).toBeUndefined();
+  });
+
+  it('passes over the copy button of a structured payload and a link shown with the question', () => {
+    const control = answering({
+      answer_format: 'confirm',
+      payload: { colour: 'blue' },
+      media: [{ kind: 'link', url: 'https://example.com/plan', caption: 'The plan' }],
+    });
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /The plan/ })).toBeInTheDocument();
+    expect(control).toBe(screen.getByRole('button', { name: 'Yes' }));
   });
 });
 

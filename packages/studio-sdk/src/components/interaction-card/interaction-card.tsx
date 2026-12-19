@@ -23,6 +23,7 @@ import { FreeAnswer } from './free-answer';
 import { MalformedPayload } from './malformed-payload';
 import { MediaGallery } from './media-gallery';
 import {
+  answerControlStyle,
   answeredStyle,
   attributionStyle,
   cancelRowStyle,
@@ -175,6 +176,23 @@ export function InteractionCard({
   );
 }
 
+const ANSWERING_CONTROL = [
+  'button:enabled',
+  'input:enabled:not([type="hidden"])',
+  'select:enabled',
+  'textarea:enabled',
+  'a[href]',
+].join(', ');
+
+/**
+ * The control that answers the card's open question: the first of its answer's controls, or
+ * its link; none where the question is answered, resolved by a callback or has no control.
+ */
+export function answeringControlOf(card: HTMLElement): HTMLElement | undefined {
+  const answer = card.querySelector('[data-answer-control]');
+  return answer?.querySelector<HTMLElement>(ANSWERING_CONTROL) ?? undefined;
+}
+
 /**
  * What an open question adds to its card: the notice of a malformed wording, the control, and
  * the withdraw action. It leaves as the answer lands, and returns the focus it holds to the card.
@@ -187,7 +205,9 @@ function OpenQuestion({ onCancel, ...control }: InteractionCardProps): ReactNode
       {control.interaction.wording?.malformed === true ? (
         <MalformedPayload message="This question's wording is malformed: the default words are shown." />
       ) : null}
-      <AnswerControl {...control} />
+      <div data-answer-control="" style={answerControlStyle}>
+        <AnswerControl {...control} />
+      </div>
       {onCancel !== undefined ? (
         <div style={cancelRowStyle}>
           <Button

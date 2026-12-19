@@ -112,7 +112,7 @@ export { HolderList, HolderPreview, previewHolders, useHolderHref } from './hold
 export type { ControlRefProps, NumberInputProps, TextareaProps, TextInputProps } from './inputs';
 export { NumberInput, Textarea, TextInput } from './inputs';
 export type { InteractionCardProps } from './interaction-card/interaction-card';
-export { InteractionCard } from './interaction-card/interaction-card';
+export { answeringControlOf, InteractionCard } from './interaction-card/interaction-card';
 export type { JsonDiffProps, JsonDiffRow } from './json-diff';
 export { diffJson, JsonDiff } from './json-diff';
 export type { JsonTreeProps } from './json-tree';

@@ -2,26 +2,8 @@
  * Which appearing question card takes the keyboard focus. A card appears once while the detail is
  * open, however often it is drawn again.
  */
+import { answeringControlOf } from '@tai42/studio-sdk';
 import { type RefObject, useCallback, useRef } from 'react';
-
-const CONTROL = ['button', 'input:not([type="hidden"])', 'select', 'textarea']
-  .map((control) => `${control}:enabled:not([tabindex="-1"])`)
-  .join(', ');
-
-/** What stands beside a structured question's payload: its copy button. */
-const BESIDE_PAYLOAD = '.tai-code-block ~ *';
-
-/**
- * The first control of the card that answers. A card with none has its link: the last one, since
- * links shown with a question stand before the question's own.
- */
-function answeringControl(card: HTMLElement): HTMLElement | undefined {
-  const controls = [...card.querySelectorAll<HTMLElement>(CONTROL)];
-  return (
-    controls.find((control) => !control.matches(BESIDE_PAYLOAD)) ??
-    [...card.querySelectorAll<HTMLElement>('a[href]')].at(-1)
-  );
-}
 
 export interface AppearanceFocusOptions {
   /** The detail's title, where a move to the detail puts the focus. */
@@ -42,7 +24,7 @@ export function useAppearanceFocus({ titleRef, firstRead }: AppearanceFocusOptio
     (askId, card) => {
       if (appeared.current.has(askId)) return;
       appeared.current.add(askId);
-      const control = answeringControl(card);
+      const control = answeringControlOf(card);
       if (control === undefined) return;
       if (firstRead?.has(askId) === true) {
         const { activeElement, body } = card.ownerDocument;
