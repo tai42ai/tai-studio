@@ -1,12 +1,13 @@
 /**
  * The SSO hand-back: the server-side login callback route 302s to `/login?sso=<code>` after
  * minting a session server-side; exchange the one-time code for a token here, then
- * strip the param. A `useRef` latch runs the exchange exactly once — strict-mode's
- * double effect invoke would otherwise consume the single-use code twice and fail.
+ * strip the param, keeping the `redirect` it arrived with. A `useRef` latch runs the
+ * exchange exactly once — strict-mode's double effect invoke would otherwise consume the
+ * single-use code twice and fail.
  */
 import { ApiLoginFailedError } from '@tai42/api-client';
 import { useApi, useAuth } from '@tai42/studio-sdk';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { type RefObject, useEffect, useRef } from 'react';
 
 import { GENERIC_ERROR } from './login-methods';
@@ -25,6 +26,7 @@ export function useSsoExchange({
   const api = useApi();
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { redirect } = useSearch({ from: '/login' });
   const ssoExchanged = useRef(false);
   useEffect(() => {
     if (ssoCode === undefined || ssoCode === '' || ssoExchanged.current) return;
@@ -40,16 +42,13 @@ export function useSsoExchange({
           console.error(error);
         }
       } finally {
-        // Drop `sso` (single-use, now consumed) while keeping `redirect`.
-        void navigate({
-          to: '/login',
-          search: (prev) => ({ redirect: prev.redirect }),
-          replace: true,
-        });
+        // Drop `sso` (single-use, now consumed) while keeping the `redirect` of the
+        // hand-back: a remembered sign-in may have left /login while the exchange was out.
+        void navigate({ to: '/login', search: { redirect }, replace: true });
       }
     })();
     // The latch guards re-execution; the effect intentionally runs on the mount
-    // `ssoCode` only.
+    // `ssoCode` and `redirect` only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ssoCode]);
 }

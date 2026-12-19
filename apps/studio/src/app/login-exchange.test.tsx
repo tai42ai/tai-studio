@@ -80,6 +80,41 @@ describe('SSO hand-back exchange', () => {
     spy.mockRestore();
   });
 
+  it('lands on returnTo when a remembered key left /login before the exchange answered', async () => {
+    const tools = capturingTools();
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post('*/api/login/sso/exchange', async () => {
+        await released;
+        return HttpResponse.json({ data: { token: 'tai-sess-sso', user_id: 'u9' } });
+      }),
+      okPlugins,
+      tools.handler,
+      okToolTags,
+    );
+    const { studio } = renderStudio({
+      initialPath: '/login?sso=abc&redirect=%2Ftools',
+      sessionKey: 'remembered-key',
+    });
+    await waitFor(() => {
+      expect(studio.router.state.location.pathname).toBe('/tools');
+    });
+    const visited: string[] = [];
+    studio.router.history.subscribe(({ location }) => visited.push(location.pathname));
+
+    release();
+    await waitFor(() => {
+      expect(visited).toHaveLength(2);
+    });
+    expect(visited).toEqual(['/login', '/tools']);
+    await waitFor(() => {
+      expect(tools.header()).toBe('tai-sess-sso');
+    });
+  });
+
   it('NEVER writes localStorage on a form login or an SSO exchange', async () => {
     const setItem = vi.fn();
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
