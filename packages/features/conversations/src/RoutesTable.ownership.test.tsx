@@ -129,7 +129,7 @@ describe('RoutesTable — session targets', () => {
       await within(await rowOf('live')).findByText('Session · assistant v3'),
     ).toBeInTheDocument();
     const gone = await rowOf('gone');
-    expect(within(gone).getByText('Session · assistant v1')).toBeInTheDocument();
+    expect(within(gone).getByRole('link', { name: 'Session · assistant v1' })).toBeInTheDocument();
     expect(within(gone).getByText('Closed')).toBeInTheDocument();
   });
 

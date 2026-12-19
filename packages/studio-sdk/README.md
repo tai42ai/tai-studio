@@ -591,8 +591,8 @@ the tools it offers, an `AgentPicker` (each row "<agent> v<version>") or a
 `SessionPicker` over the caller's sessions that have not ended (empty, it says so
 and links to the Agents page). Each list row names the target through
 `RecordTarget`: the tool's name, "Agent · <agent>", or the session as its agent and
-version with its state; the caller's sessions are one read, `callerSessionsQuery`,
-which the forms and the lists share. A form reads its agent and session pickers'
+version, linked to its detail, with its state; the caller's sessions are one read,
+`callerSessionsQuery`, which the forms and the lists share. A form reads its agent and session pickers'
 lists through `agentPickerQuery` and `sessionPickerQuery`, each only while its kind
 is picked; a list reads the sessions through `ownSessionRowsQuery`, only while a row
 the caller owns targets a session, and `useSessionTargets` reads each row against

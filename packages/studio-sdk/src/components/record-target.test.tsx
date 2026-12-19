@@ -3,7 +3,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { NavigationProvider } from '../navigation/context';
+import type { NavigationContextValue } from '../navigation/types';
 import { RecordTarget, SessionTargetsFailure } from './record-target';
+
+const navigation: NavigationContextValue = {
+  navigate: vi.fn(),
+  resolvePath: (to, search) =>
+    `/${to}?${new URLSearchParams(search as Record<string, string>).toString()}`,
+  navigatePlugin: vi.fn(),
+  resolvePluginPath: () => '/x',
+};
 
 describe('RecordTarget', () => {
   it('a tool by its name', () => {
@@ -23,24 +33,26 @@ describe('RecordTarget', () => {
       <RecordTarget record={{ target_kind: 'session', target_name: 'ses-1' }} session={null} />,
     );
     expect(container.textContent).toBe('Session');
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('a session the caller holds, by its agent and version, Closed once ended', () => {
-    const { rerender } = render(
-      <RecordTarget
-        record={{ target_kind: 'session', target_name: 'ses-1' }}
-        session={{ kind: 'own', label: 'assistant v3', closed: false }}
-      />,
+  it.each([
+    { state: 'open', closed: false },
+    { state: 'ended', closed: true },
+  ])('an $state session the caller holds, linked to it, Closed once ended', ({ closed }) => {
+    render(
+      <NavigationProvider value={navigation}>
+        <RecordTarget
+          record={{ target_kind: 'session', target_name: 'ses-1' }}
+          session={{ kind: 'own', id: 'ses-1', label: 'assistant v3', closed }}
+        />
+      </NavigationProvider>,
     );
-    expect(screen.getByText('Session · assistant v3')).toBeInTheDocument();
-    expect(screen.queryByText('Closed')).toBeNull();
-    rerender(
-      <RecordTarget
-        record={{ target_kind: 'session', target_name: 'ses-1' }}
-        session={{ kind: 'own', label: 'assistant v3', closed: true }}
-      />,
+    expect(screen.getByRole('link', { name: 'Session · assistant v3' })).toHaveAttribute(
+      'href',
+      '/sessions?session=ses-1',
     );
-    expect(screen.getByText('Closed')).toBeInTheDocument();
+    expect(screen.queryAllByText('Closed')).toHaveLength(closed ? 1 : 0);
   });
 
   it('a session the caller does not hold, "not yours" with Needs your session', () => {
@@ -52,6 +64,7 @@ describe('RecordTarget', () => {
     );
     expect(screen.getByText('Session · not yours')).toBeInTheDocument();
     expect(screen.getByText('Needs your session')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });
 

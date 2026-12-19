@@ -67,6 +67,7 @@ describe('sessionTargetView', () => {
   it("reads one of the caller's open sessions by its agent and version", () => {
     expect(sessionTargetView('ses-1', [makeSession()], NOW)).toEqual({
       kind: 'own',
+      id: 'ses-1',
       label: 'assistant v3',
       closed: false,
     });
@@ -96,6 +97,7 @@ describe('sessionTargetsOf', () => {
     const targets = sessionTargetsOf(ownedByCaller, sessionsRead(), NOW);
     expect(targets.targetOf(record())).toEqual({
       kind: 'own',
+      id: 'ses-1',
       label: 'assistant v3',
       closed: false,
     });

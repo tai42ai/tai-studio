@@ -340,6 +340,7 @@ describe('HooksList — each row names its target', () => {
     await waitFor(() => {
       expect(targetRow('to-session')).toHaveTextContent('Session · assistant v3');
     });
+    expect(within(targetRow('to-session')).getByRole('link')).toBeInTheDocument();
     expect(targetRow('to-gone')).toHaveTextContent('Session · not yours');
     expect(targetRow('to-gone')).toHaveTextContent('Needs your session');
     expect(targetRow('theirs').textContent).toBe('Session');

@@ -1,13 +1,15 @@
 /**
  * How a list row names its record's target, the same on every list: a tool by its name,
- * "Agent · <agent>", and a session as its agent and version, Closed once it has ended, or,
- * where the caller's sessions do not hold it, "not yours" with Needs your session. A record
- * the caller does not own names its session target alone: its owner's sessions are nothing
- * the caller reads. Beside it, the list's line for a failed opening read of those sessions.
+ * "Agent · <agent>", and a session as its agent and version, linked to its detail, Closed once
+ * it has ended, or, where the caller's sessions do not hold it, "not yours" with Needs your
+ * session. A record the caller does not own names its session target alone: its owner's sessions
+ * are nothing the caller reads. Beside it, the list's line for a failed opening read of those
+ * sessions.
  */
 import type { ReactNode } from 'react';
 
 import { errorMessage } from '../errors';
+import { AppLink } from '../navigation/app-link';
 import type { SessionsReadFailure, SessionTargetView, TargetedRecord } from '../session-target';
 import { Badge } from './badge';
 import { ErrorState } from './primitives';
@@ -34,7 +36,9 @@ export function RecordTarget({ record, session }: RecordTargetProps): ReactNode 
   }
   return (
     <span className="tai-row">
-      <span>{`Session · ${session.label}`}</span>
+      <AppLink to="sessions" search={{ session: session.id }} className="tai-link">
+        {`Session · ${session.label}`}
+      </AppLink>
       {session.closed ? <Badge variant="neutral">Closed</Badge> : null}
     </span>
   );

@@ -440,6 +440,7 @@ describe('SchedulingPage — each row names its target', () => {
     await waitFor(() => {
       expect(targetCell('to-session')).toHaveTextContent('Session · assistant v3');
     });
+    expect(within(targetCell('to-session')).getByRole('link')).toBeInTheDocument();
     expect(targetCell('theirs').textContent).toBe('Session');
     expect(listSessions).toHaveBeenCalledOnce();
   });

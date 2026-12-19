@@ -3955,6 +3955,7 @@ export function SessionTargetsFailure(input: {
 // @public
 export type SessionTargetView = {
     readonly kind: 'own';
+    readonly id: string;
     readonly label: string;
     readonly closed: boolean;
 } | {

@@ -29,7 +29,12 @@ export function sessionOptionLabel(session: Session): string {
  * which the server answers alike, so the client tells them apart by nothing.
  */
 export type SessionTargetView =
-  | { readonly kind: 'own'; readonly label: string; readonly closed: boolean }
+  | {
+      readonly kind: 'own';
+      readonly id: string;
+      readonly label: string;
+      readonly closed: boolean;
+    }
   | { readonly kind: 'not-yours' };
 
 export function sessionTargetView(
@@ -39,7 +44,12 @@ export function sessionTargetView(
 ): SessionTargetView {
   const session = callerSessions.find((candidate) => candidate.id === sessionId);
   if (session === undefined) return { kind: 'not-yours' };
-  return { kind: 'own', label: sessionAgentLabel(session), closed: sessionHasEnded(session, now) };
+  return {
+    kind: 'own',
+    id: session.id,
+    label: sessionAgentLabel(session),
+    closed: sessionHasEnded(session, now),
+  };
 }
 
 /** A record a list row names the target of. */
