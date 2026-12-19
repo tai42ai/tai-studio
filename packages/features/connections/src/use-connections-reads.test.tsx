@@ -10,7 +10,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CONNECTIONS_KEY } from './keys';
+import { connectionsKey } from './keys';
 import {
   agentKind,
   connection,
@@ -153,7 +153,7 @@ describe('the connections', () => {
       expect(reads().connections).toEqual({ status: 'ready', data: [], rereading: false });
     });
     act(() => {
-      void readAgain(queryClient, CONNECTIONS_KEY);
+      void readAgain(queryClient, connectionsKey);
     });
     await readsDelivered();
     expect(reads().connections).toEqual({ status: 'ready', data: [], rereading: true });

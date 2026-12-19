@@ -1,6 +1,9 @@
 /** TanStack Query keys for the sessions feature. */
 import { agentVersionsKey, callerSessionsKey, type RouteSearch } from '@tai42/studio-sdk';
 
+/** The installed kinds, the connections and the sandbox's policy: other features read them too. */
+export { agentKindsKey, connectionsKey, sandboxKey } from '@tai42/studio-sdk';
+
 /** What narrows the sessions listing: the two filters of the screen's search. */
 export type SessionsFilter = Pick<RouteSearch<'sessions'>, 'state' | 'agent'>;
 
@@ -34,12 +37,3 @@ export function workspaceFilesKey(sessionId: string) {
 export function sessionQuestionsKey(sessionId: string) {
   return ['sessions', 'questions', sessionId] as const;
 }
-
-/** The installed agent kinds (`GET /api/agent-kinds`), under the key every screen reads them by. */
-export const agentKindsKey = ['agents', 'kinds'] as const;
-
-/** The caller's connections (`GET /api/connections`), under the key every screen reads them by. */
-export const connectionsKey = ['connections'] as const;
-
-/** The sandbox's resolved policy (`GET /api/sandbox`), under the key every screen reads it by. */
-export const sandboxKey = ['sandbox'] as const;

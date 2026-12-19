@@ -4,4 +4,4 @@
  * connect and sign-in flows.
  */
 export { ConnectionsPage } from './connections-page';
-export { connectionKey, CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+export { connectionKey, connectionsKey, CONNECTORS_KEY } from './keys';

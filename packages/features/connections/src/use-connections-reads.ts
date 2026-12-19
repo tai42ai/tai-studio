@@ -37,7 +37,7 @@ import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-q
 import { useEffect } from 'react';
 
 import { type SignInKinds, signInKindsOf } from './connection-words';
-import { CONNECTABLE_LISTINGS_KEY, CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { CONNECTABLE_LISTINGS_KEY, connectionsKey, CONNECTORS_KEY } from './keys';
 import { connectableListings } from './services';
 
 export type ReadState<T> =
@@ -172,7 +172,7 @@ export function useConnectionsReads(): ConnectionsReads {
     enabled: connectorsReach === 'reached',
   });
   const connections = useQuery({
-    queryKey: CONNECTIONS_KEY,
+    queryKey: connectionsKey,
     queryFn: ({ signal }) => api.listConnections(signal),
     enabled: connectionsReach === 'reached',
   });

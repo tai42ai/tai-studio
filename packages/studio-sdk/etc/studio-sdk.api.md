@@ -863,6 +863,9 @@ export interface ConfirmDialogProps {
 }
 
 // @public
+export const connectionsKey: readonly ["connections"];
+
+// @public
 export const ConnectorsIcon: IconComponent;
 
 // @public
@@ -3559,6 +3562,9 @@ export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
 
 // @public
 export function safeHttpUrl(href: string): string | undefined;
+
+// @public
+export const sandboxKey: readonly ["sandbox"];
 
 // @public
 export const SchedulingIcon: IconComponent;

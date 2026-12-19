@@ -3,11 +3,13 @@
  * the mutations that invalidate them can never drift apart.
  */
 export const CONNECTORS_KEY = ['connectors'] as const;
-export const CONNECTIONS_KEY = ['connections'] as const;
+
+/** The connections the caller reads, read by the sessions feature too. */
+export { connectionsKey } from '@tai42/studio-sdk';
 
 /**
  * The marketplace listings the screen offers to install. A key matches every key it
- * begins, so this one sits outside {@link CONNECTIONS_KEY}: an act on a connection
+ * begins, so this one sits outside {@link connectionsKey}: an act on a connection
  * changes no listing.
  */
 export const CONNECTABLE_LISTINGS_KEY = ['marketplace', 'connectable-listings'] as const;

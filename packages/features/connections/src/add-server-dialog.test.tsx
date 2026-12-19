@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AddServerDialog } from './add-server-dialog';
-import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { connectionsKey, CONNECTORS_KEY } from './keys';
 import {
   connector,
   connectorsAnswer,
@@ -266,7 +266,7 @@ describe('the added server', () => {
     expect(onNeedsCredentials).not.toHaveBeenCalled();
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       CONNECTORS_KEY,
-      CONNECTIONS_KEY,
+      connectionsKey,
       ['marketplace', 'installed'],
     ]);
   });

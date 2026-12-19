@@ -58,10 +58,23 @@ export const channelsListKey = ['channels'] as const;
 export const agentsListKey = ['agents', 'list'] as const;
 
 /**
- * The installed agent kinds (`GET /api/agent-kinds`): the agents feature's kind select, and
- * the connections feature's sign-in words, which it takes from each kind's sign-in connector.
+ * The installed agent kinds (`GET /api/agent-kinds`): the agents feature's kind select, the
+ * connections feature's sign-in words, which it takes from each kind's sign-in connector, and
+ * the sessions feature's screen of one session.
  */
 export const agentKindsKey = ['agents', 'kinds'] as const;
+
+/**
+ * The connections the caller reads (`GET /api/connections`): the connections feature's screen,
+ * whose acts invalidate it, and the sessions feature's Sign-in row.
+ */
+export const connectionsKey = ['connections'] as const;
+
+/**
+ * The sandbox's resolved policy, the network ceiling among it (`GET /api/sandbox`): the agents
+ * feature's editor and the sessions feature's screen of one session.
+ */
+export const sandboxKey = ['sandbox'] as const;
 
 /**
  * One agent's version history (`GET /api/agents/{name}/versions`): the agents feature's editor

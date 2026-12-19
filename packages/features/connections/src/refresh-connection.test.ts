@@ -8,7 +8,7 @@ import { deferred } from '@tai42/studio-sdk/testing';
 import { QueryClient, type QueryKey, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectionKey, CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { connectionKey, connectionsKey, CONNECTORS_KEY } from './keys';
 import { dropConnection, refreshConnection, refreshServers } from './refresh-connection';
 import { readsDelivered } from './test-utils';
 
@@ -66,7 +66,7 @@ function watchRead(queryClient: QueryClient, queryKey: QueryKey) {
 
 describe.each([
   { read: "the connection's record", queryKey: connectionKey('conn-1') },
-  { read: 'the connections list', queryKey: CONNECTIONS_KEY },
+  { read: 'the connections list', queryKey: connectionsKey },
 ])('an act that changed a connection, on $read', ({ queryKey }) => {
   it('abandons its first read and reads again', async () => {
     const queryClient = makeQueryClient();
@@ -114,7 +114,7 @@ describe('a disconnect', () => {
     const queryClient = makeQueryClient();
     const record = watchRead(queryClient, connectionKey('conn-1'));
     await record.calls[0]?.answer();
-    const list = watchRead(queryClient, CONNECTIONS_KEY);
+    const list = watchRead(queryClient, connectionsKey);
     expect(list.calls).toHaveLength(1);
 
     list.server.holds = AFTER;
@@ -135,7 +135,7 @@ describe('a disconnect', () => {
 describe('a server added or removed', () => {
   it.each([
     { read: 'the services', queryKey: CONNECTORS_KEY },
-    { read: 'the connections list', queryKey: CONNECTIONS_KEY },
+    { read: 'the connections list', queryKey: connectionsKey },
     { read: 'the installed rows', queryKey: installedMarketplacePluginsKey },
   ])('reads $read again', async ({ queryKey }) => {
     const queryClient = makeQueryClient();

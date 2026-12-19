@@ -4,7 +4,7 @@ import { deferred } from '@tai42/studio-sdk/testing';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { connectionsKey, CONNECTORS_KEY } from './keys';
 import { RemoveServerDialog } from './remove-server-dialog';
 import { connector, installReceipt, makeClient, renderWithProviders } from './test-utils';
 
@@ -55,7 +55,7 @@ describe('the remove confirm', () => {
     expect(uninstallMarketplacePlugin).toHaveBeenCalledExactlyOnceWith({ ref: 'remote_files' });
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
       CONNECTORS_KEY,
-      CONNECTIONS_KEY,
+      connectionsKey,
       ['marketplace', 'installed'],
     ]);
   });

@@ -8,20 +8,20 @@
 import { installedMarketplacePluginsKey, readAgain } from '@tai42/studio-sdk';
 import type { QueryClient } from '@tanstack/react-query';
 
-import { connectionKey, CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { connectionKey, connectionsKey, CONNECTORS_KEY } from './keys';
 
 export function refreshConnection(queryClient: QueryClient, id: string): void {
-  void readAgain(queryClient, CONNECTIONS_KEY);
+  void readAgain(queryClient, connectionsKey);
   void readAgain(queryClient, connectionKey(id));
 }
 
 export function dropConnection(queryClient: QueryClient, id: string): void {
   queryClient.removeQueries({ queryKey: connectionKey(id) });
-  void readAgain(queryClient, CONNECTIONS_KEY);
+  void readAgain(queryClient, connectionsKey);
 }
 
 export function refreshServers(queryClient: QueryClient): void {
   void readAgain(queryClient, CONNECTORS_KEY);
-  void readAgain(queryClient, CONNECTIONS_KEY);
+  void readAgain(queryClient, connectionsKey);
   void readAgain(queryClient, installedMarketplacePluginsKey);
 }
