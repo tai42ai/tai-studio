@@ -4929,7 +4929,7 @@ export function useInstallAction(refValue: string, verb: 'Install'): InstallActi
 export function useInstallAction(refValue: string, verb: 'Update'): InstallAction<Omit<MarketplaceUpdateBody, 'ref'>>;
 
 // @public
-export function useInstallAction(refValue: string, verb: 'Install' | 'Update'): InstallAction<Omit<MarketplaceInstallBody, 'ref'> & Omit<MarketplaceUpdateBody, 'ref'>>;
+export function useInstallAction(refValue: string, verb: 'Install' | 'Update'): InstallAction<Pick<MarketplaceInstallBody, Exclude<keyof MarketplaceInstallBody & keyof MarketplaceUpdateBody, 'ref'>>>;
 
 // @public (undocumented)
 export function useInteractionsStream(options: InteractionsStreamOptions): InteractionsStreamState;

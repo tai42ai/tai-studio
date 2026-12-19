@@ -27,6 +27,11 @@ export interface InstallAction<Body> {
   readonly reset: () => void;
 }
 
+type SharedBody = Pick<
+  MarketplaceInstallBody,
+  Exclude<keyof MarketplaceInstallBody & keyof MarketplaceUpdateBody, 'ref'>
+>;
+
 export function useInstallAction(
   refValue: string,
   verb: 'Install',
@@ -35,15 +40,20 @@ export function useInstallAction(
   refValue: string,
   verb: 'Update',
 ): InstallAction<Omit<MarketplaceUpdateBody, 'ref'>>;
-/** A verb known only at run time takes a body both routes take. */
+/** A verb known only at run time takes the fields both routes' bodies have. */
 export function useInstallAction(
   refValue: string,
   verb: 'Install' | 'Update',
-): InstallAction<Omit<MarketplaceInstallBody, 'ref'> & Omit<MarketplaceUpdateBody, 'ref'>>;
+): InstallAction<
+  Pick<
+    MarketplaceInstallBody,
+    Exclude<keyof MarketplaceInstallBody & keyof MarketplaceUpdateBody, 'ref'>
+  >
+>;
 export function useInstallAction(
   refValue: string,
   verb: 'Install' | 'Update',
-): InstallAction<Omit<MarketplaceInstallBody, 'ref'> & Omit<MarketplaceUpdateBody, 'ref'>> {
+): InstallAction<SharedBody> {
   const api = useApi();
   const [state, setState] = useState<InstallActionState>({ status: 'idle' });
   // A reply landing after unmount must not set state.
@@ -56,9 +66,7 @@ export function useInstallAction(
   }, []);
 
   const run = useCallback(
-    async (
-      body: Omit<MarketplaceInstallBody, 'ref'> & Omit<MarketplaceUpdateBody, 'ref'>,
-    ): Promise<MarketplaceInstallResult> => {
+    async (body: SharedBody): Promise<MarketplaceInstallResult> => {
       setState({ status: 'pending' });
       try {
         const result =

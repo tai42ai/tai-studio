@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider } from '../hooks/useApi';
 import { deferred } from '../testing';
+import type { InstallExtras } from './install-mount';
 import { storeOffNote } from './install-shell';
 import { type FakeApiClient, installReceipt, storeOffError } from './test-install-fixtures';
 import { useInstallAction } from './use-install-action';
@@ -22,7 +23,18 @@ function renderAction(client: FakeApiClient, verb: 'Install' | 'Update' = 'Insta
   return renderHook(() => useInstallAction('acme/relay', verb), { wrapper });
 }
 
+type RuntimeVerbBody = Parameters<ReturnType<typeof renderAction>['result']['current']['run']>[0];
+
+/** Type-level, so the typecheck enforces it: an update has no `address` to send. */
+const runtimeVerbTakesAddress: 'address' extends keyof RuntimeVerbBody ? true : false = false;
+const mountFieldsFit: InstallExtras extends RuntimeVerbBody ? true : false = true;
+
 describe('useInstallAction', () => {
+  it('takes for a verb known only at run time the fields both routes take, and no other', () => {
+    expect(runtimeVerbTakesAddress).toBe(false);
+    expect(mountFieldsFit).toBe(true);
+  });
+
   it('starts idle', () => {
     const { result } = renderAction({});
     expect(result.current.state).toEqual({ status: 'idle' });
