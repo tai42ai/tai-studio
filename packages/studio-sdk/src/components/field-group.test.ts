@@ -323,10 +323,11 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
  * The first nine spread `useFieldControl()` straight onto a labelable element
  * (`grep -rl useFieldControl` finds exactly those modules — `UploadDropZone` is
  * split out of `MediaField` for precisely this reason, so its hook call runs
- * inside the `Field`). The last one claims it THROUGH an inner control and is
- * listed with that reason:
+ * inside the `Field`). The others claim it THROUGH an inner control, each listed
+ * with that reason:
  *
  * - `TagsInput` renders the SDK's `TextInput`, which claims the id.
+ * - `GrowingTextarea` renders the SDK's `Textarea`, which claims the id.
  */
 const CLAIMING_CHILDREN = new Set([
   'TextInput',
@@ -339,6 +340,7 @@ const CLAIMING_CHILDREN = new Set([
   'CompletionInput',
   'UploadDropZone',
   'TagsInput',
+  'GrowingTextarea',
 ]);
 
 /**

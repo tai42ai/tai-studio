@@ -1,0 +1,121 @@
+/**
+ * The composer at the detail's foot: a message and its attachments, sent as one input of the
+ * session. What was sent is drawn by the session's own events, never here. A refusal shows under
+ * the composer, which keeps its content. The host keys it by the session.
+ */
+import {
+  type AttachmentItem,
+  AttachmentPicker,
+  attachmentsReady,
+  Button,
+  Card,
+  Field,
+  useApi,
+  WriteFailure,
+} from '@tai42/studio-sdk';
+import { useMutation } from '@tanstack/react-query';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
+
+import { GrowingTextarea } from './GrowingTextarea';
+
+const controlsStyle: CSSProperties = {
+  alignItems: 'flex-start',
+  flexWrap: 'nowrap',
+};
+
+const attachStyle: CSSProperties = { flex: 1, minWidth: 0 };
+
+export interface ComposerProps {
+  readonly sessionId: string;
+  readonly placeholder: string;
+  /** The session takes no message yet: no control answers. */
+  readonly disabled: boolean;
+}
+
+export function Composer({ sessionId, placeholder, disabled }: ComposerProps): ReactNode {
+  const api = useApi();
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState('');
+  const [items, setItems] = useState<readonly AttachmentItem[]>([]);
+  // The mutation's own `isPending` reaches the render a task late, after a second Enter could.
+  const [sending, setSending] = useState(false);
+
+  const input = useMutation({
+    mutationFn: () =>
+      api.sendSessionInput(sessionId, {
+        text: text.trim() === '' ? null : text,
+        attachments: items.flatMap((item) =>
+          item.state === 'attached' ? [item.media.media_id] : [],
+        ),
+      }),
+    onSuccess: () => {
+      setText('');
+      setItems([]);
+    },
+    onSettled: () => {
+      setSending(false);
+    },
+  });
+
+  const empty = text.trim() === '' && items.length === 0;
+  const blocked = disabled || empty || !attachmentsReady(items);
+
+  const send = (): void => {
+    if (blocked || sending) return;
+    setSending(true);
+    // "Send" is disabled once the text clears, which would drop the focus it holds.
+    textRef.current?.focus();
+    input.mutate();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    // An Enter that ends an input method's composition is the text's own.
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    send();
+  };
+
+  return (
+    <div className="tai-stack tai-stack-3">
+      <Card>
+        <div className="tai-stack tai-stack-3">
+          <Field label="Message" hideLabel>
+            <GrowingTextarea
+              ref={textRef}
+              aria-label="Message"
+              value={text}
+              placeholder={placeholder}
+              disabled={disabled}
+              // Not `disabled`, which would drop the focus.
+              readOnly={sending}
+              onKeyDown={onKeyDown}
+              onChange={(event) => {
+                setText(event.target.value);
+              }}
+            />
+          </Field>
+          <div className="tai-row" style={controlsStyle}>
+            <div style={attachStyle}>
+              <AttachmentPicker
+                items={items}
+                onItemsChange={setItems}
+                disabled={disabled || sending}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={blocked}
+              pending={sending}
+              pendingLabel="Sending"
+              onClick={send}
+            >
+              Send
+            </Button>
+          </div>
+        </div>
+      </Card>
+      {input.isError ? <WriteFailure error={input.error} scope="send message" /> : null}
+    </div>
+  );
+}
