@@ -21583,7 +21583,7 @@ export const servedDocumentsJson: {
         readonly $defs: {
             readonly CrontabCadence: {
                 readonly additionalProperties: false;
-                readonly description: "Fire on a five-field crontab (minute, hour, day of month, month, day of week).";
+                readonly description: "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.";
                 readonly properties: {
                     readonly day_of_month: {
                         readonly default: "*";
@@ -22191,7 +22191,7 @@ export const servedDocumentsJson: {
         readonly $defs: {
             readonly CrontabCadence: {
                 readonly additionalProperties: false;
-                readonly description: "Fire on a five-field crontab (minute, hour, day of month, month, day of week).";
+                readonly description: "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.";
                 readonly properties: {
                     readonly day_of_month: {
                         readonly default: "*";
@@ -22414,7 +22414,7 @@ export const servedDocumentsJson: {
         readonly $defs: {
             readonly CrontabCadence: {
                 readonly additionalProperties: false;
-                readonly description: "Fire on a five-field crontab (minute, hour, day of month, month, day of week).";
+                readonly description: "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.";
                 readonly properties: {
                     readonly day_of_month: {
                         readonly default: "*";

@@ -5855,7 +5855,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "CrontabCadence": {
         "additionalProperties": false,
-        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week).",
+        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.",
         "properties": {
           "day_of_month": {
             "default": "*",
@@ -6592,7 +6592,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "CrontabCadence": {
         "additionalProperties": false,
-        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week).",
+        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.",
         "properties": {
           "day_of_month": {
             "default": "*",
@@ -6867,7 +6867,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "CrontabCadence": {
         "additionalProperties": false,
-        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week).",
+        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.",
         "properties": {
           "day_of_month": {
             "default": "*",
