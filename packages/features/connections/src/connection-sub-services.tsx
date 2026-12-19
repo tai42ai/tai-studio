@@ -78,7 +78,13 @@ export function ConnectionSubServices({
         save.mutate([...effective], {
           onSuccess: (result) => {
             setEnabled(new Set(result.enabled_sub_services));
-            if (result.authorize_url !== null) oauth.start(result.authorize_url);
+            if (result.authorize_url !== null) {
+              oauth.start(result.authorize_url, {
+                connector: connection.connector_id,
+                ask: null,
+                pendingAct: null,
+              });
+            }
           },
         });
       }}

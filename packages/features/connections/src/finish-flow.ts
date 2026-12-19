@@ -24,32 +24,35 @@ export function isPendingAct(value: unknown): value is PendingAct {
 }
 
 /**
- * Finish a flow: make its pending act, then hand the answer to `onFinished`; with
- * none, hand it on at once. A share that fails is handed to `onShareFailed` with the
- * connection and its rejected value, whatever became of the caller. `pending` is whether the act is still
- * running and `error` its last refusal, while the caller is mounted.
+ * Finish a flow made on `connectorId`: make its pending act, then hand the answer and the
+ * connector to `onFinished`; with none, hand them on at once. A share that fails is handed
+ * to `onShareFailed` with the connection and its rejected value, whatever became of the
+ * caller. `pending` is whether the act is still running and `error` its last refusal, while
+ * the caller is mounted. `C` is the connector as the finisher knows it: a dialog's, always
+ * named; a redirected sign-in's, `null` where no page of the Studio awaited it.
  */
-export function useFinishFlow(
-  onFinished: (answer: FlowAnswer) => void,
+export function useFinishFlow<C>(
+  onFinished: (answer: FlowAnswer, connectorId: C) => void,
   onShareFailed: (failure: ConnectionActFailure) => void,
 ) {
   const api = useApi();
   const queryClient = useQueryClient();
   const share = useMutation({
-    mutationFn: (answer: FlowAnswer) => api.shareConnection(answer.connectionId),
-    onSuccess: (_record, answer) => {
+    mutationFn: ({ answer }: { answer: FlowAnswer; connectorId: C }) =>
+      api.shareConnection(answer.connectionId),
+    onSuccess: (_record, { answer, connectorId }) => {
       refreshConnection(queryClient, answer.connectionId);
-      onFinished(answer);
+      onFinished(answer, connectorId);
     },
-    onError: (error, answer) => {
+    onError: (error, { answer }) => {
       onShareFailed({ id: answer.connectionId, error });
     },
   });
   const { mutate } = share;
   const finish = useCallback(
-    (answer: FlowAnswer, pendingAct: PendingAct | null) => {
-      if (pendingAct?.kind === 'share') mutate(answer);
-      else onFinished(answer);
+    (answer: FlowAnswer, connectorId: C, pendingAct: PendingAct | null) => {
+      if (pendingAct?.kind === 'share') mutate({ answer, connectorId });
+      else onFinished(answer, connectorId);
     },
     [mutate, onFinished],
   );

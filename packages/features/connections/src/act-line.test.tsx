@@ -16,8 +16,12 @@ import { connection, makeClient, renderWithProviders } from './test-utils';
 /** One listed connection, of the connector the kind `acme-agent` signs in through. */
 const names = connectionNamesOf({
   connectors: { status: 'loading' },
-  connections: { status: 'ready', data: [connection()] },
-  signInKinds: { status: 'ready', data: new Map([['acme_files', ['acme-agent']]]) },
+  connections: { status: 'ready', data: [connection()], rereading: false },
+  signInKinds: {
+    status: 'ready',
+    data: new Map([['acme_files', ['acme-agent']]]),
+    rereading: false,
+  },
 });
 
 const failedOnList: ActLine = {

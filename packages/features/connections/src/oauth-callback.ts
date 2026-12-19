@@ -23,28 +23,47 @@ export const OAUTH_MESSAGE_TYPE = 'tai:oauth:callback';
 export const OAUTH_REDIRECT_STORAGE_KEY = 'tai:oauth:redirect-return';
 
 /**
- * What a redirected flow keeps across the full-page redirect: the in-app path it
- * returns to, and the act it still owes once the connection is made.
+ * What a flow's starter knows of it beyond the authorize URL, and a redirect must keep:
+ * the connector it connects, the session ask its call named, and the act it owes once the
+ * connection is made.
  */
-export interface RedirectStash {
-  readonly path: string;
+export interface StartedFlow {
+  readonly connector: string;
+  readonly ask: string | null;
   readonly pendingAct: PendingAct | null;
 }
 
-/** The stash of a flow redirecting from the current page. */
-export function redirectStash(pendingAct: PendingAct | null): string {
-  const stash: RedirectStash = { path: currentReturnPath(), pendingAct };
+/** What a redirected flow keeps across the full-page redirect: the in-app path it returns to, and the flow as its starter knew it. */
+export interface RedirectStash {
+  readonly path: string;
+  readonly flow: StartedFlow;
+}
+
+/** The stash of `flow` redirecting from the current page. */
+export function redirectStash(flow: StartedFlow): string {
+  const stash: RedirectStash = { path: currentReturnPath(), flow };
   return JSON.stringify(stash);
 }
 
 /** Thrown where the stash holds a value this Studio did not write as a {@link RedirectStash}. */
 export const UNREADABLE_STASH = "The sign-in's stashed page state could not be read.";
 
+/** Whether `value` is a {@link StartedFlow}, read back from storage. */
+function isStartedFlow(value: unknown): value is StartedFlow {
+  if (typeof value !== 'object' || value === null) return false;
+  const { connector, ask, pendingAct } = value as Record<string, unknown>;
+  return (
+    typeof connector === 'string' &&
+    isStringOrNull(ask) &&
+    (pendingAct === null || isPendingAct(pendingAct))
+  );
+}
+
 /**
- * The pending act the stash carries: `null` where nothing is stashed (a sign-in no page
- * awaits) or the record owes none. A stashed value that is no record throws.
+ * The flow the stash says returned: `null` where nothing is stashed (a sign-in no page of
+ * the Studio awaits). A stashed value that is no record throws.
  */
-export function stashedPendingAct(raw: string | null): PendingAct | null {
+export function stashedFlow(raw: string | null): StartedFlow | null {
   if (raw === null) return null;
   let parsed: unknown;
   try {
@@ -52,13 +71,12 @@ export function stashedPendingAct(raw: string | null): PendingAct | null {
   } catch {
     throw new Error(UNREADABLE_STASH);
   }
-  if (typeof parsed !== 'object' || parsed === null || !('pendingAct' in parsed)) {
+  if (typeof parsed !== 'object' || parsed === null || !('flow' in parsed)) {
     throw new Error(UNREADABLE_STASH);
   }
-  const { pendingAct } = parsed;
-  if (pendingAct === null) return null;
-  if (!isPendingAct(pendingAct)) throw new Error(UNREADABLE_STASH);
-  return pendingAct;
+  const { flow } = parsed;
+  if (!isStartedFlow(flow)) throw new Error(UNREADABLE_STASH);
+  return flow;
 }
 
 /**

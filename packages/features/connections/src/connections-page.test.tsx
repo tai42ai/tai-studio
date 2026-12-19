@@ -19,6 +19,7 @@ import {
   YOURS_EMPTY,
 } from './connection-rows';
 import { NO_SERVICE_CARRIES, VENDOR_GRANT_LIVE } from './connection-text';
+import type { PendingAct } from './finish-flow';
 import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
@@ -67,12 +68,22 @@ function returnSignIn(query = ''): void {
 
 const signInFailed = () => vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' });
 
-/** The redirect stash of a sign-in returning to `path`, owing a share. */
-function stashOwedShare(path: string): void {
+/** The redirect stash of a sign-in to `connector` returning to `path`, its call naming `ask`. */
+function stashSignIn(
+  path: string,
+  connector: string,
+  ask: string | null,
+  pendingAct: PendingAct | null = null,
+): void {
   window.sessionStorage.setItem(
     OAUTH_REDIRECT_STORAGE_KEY,
-    JSON.stringify({ path, pendingAct: { kind: 'share' } }),
+    JSON.stringify({ path, flow: { connector, ask, pendingAct } }),
   );
+}
+
+/** The redirect stash of a sign-in returning to `path`, owing a share. */
+function stashOwedShare(path: string, connector: string, ask: string | null): void {
+  stashSignIn(path, connector, ask, { kind: 'share' });
 }
 
 /** The notice headed `title` the accessibility tree exposes; throws where it exposes none. */
@@ -704,6 +715,7 @@ describe('the connect page', () => {
     ['is left for the list, replaced, where the person is still on it', false],
     ['moves no one where the page was left', true],
   ] as const)('when a sign-in returning to it completes, %s', async (_shape, left) => {
+    stashSignIn('/connections?connect=acme_files', 'acme_files', null);
     returnSignIn('connect=acme_files');
     const completed = deferred<unknown>();
     const { nav, unmount } = renderPage(
@@ -757,6 +769,7 @@ describe('the connect page', () => {
   ] as const)(
     'holds its dialog while a sign-in returning to it completes, and opens it naming the ask and carrying the notice where the sign-in %s; a retry that connects leaves none of it',
     async (_name, outcome, title, message) => {
+      stashSignIn('/connections?connect=acme_files&ask=ask-9', 'acme_files', 'ask-9');
       window.history.replaceState(
         null,
         '',
@@ -805,6 +818,7 @@ describe('the connect page', () => {
   );
 
   it('after a sign-in returning to it fails, closes on Cancel and leaves no failure behind', async () => {
+    stashSignIn('/connections?connect=acme_files', 'acme_files', null);
     returnSignIn('connect=acme_files');
     const { nav } = renderPage(
       {
@@ -820,6 +834,7 @@ describe('the connect page', () => {
   });
 
   it('after a sign-in returning to it fails, ends the notice on its Dismiss and keeps the dialog', async () => {
+    stashSignIn('/connections?connect=acme_files', 'acme_files', null);
     returnSignIn('connect=acme_files');
     renderPage(
       {
@@ -835,6 +850,7 @@ describe('the connect page', () => {
   });
 
   it("after a sign-in returning to it fails, ends the notice at the dialog's form Connect, while it runs and after it fails", async () => {
+    stashSignIn('/connections?connect=acme_files', 'acme_files', null);
     returnSignIn('connect=acme_files');
     const start = deferred<unknown>();
     renderPage(
@@ -861,6 +877,7 @@ describe('the connect page', () => {
   });
 
   it("after a sign-in returning to it fails, ends the notice at the dialog's Continue whose start request fails", async () => {
+    stashSignIn('/connections?connect=acme_files', 'acme_files', null);
     returnSignIn('connect=acme_files');
     renderPage(
       {
@@ -889,6 +906,8 @@ describe('the connect page', () => {
       const title = order === 'stash-unreadable' ? 'Something went wrong' : 'Sign-in failed';
       if (order === 'stash-unreadable') {
         window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, 'not json');
+      } else {
+        stashSignIn('/connections?connect=acme_files', 'acme_files', null);
       }
       const completion = deferred<unknown>();
       const reads = deferred<unknown>();
@@ -957,6 +976,7 @@ describe('the connect page', () => {
 
     /** The routed connect page left for the list once the failed sign-in settled, its services read after. */
     async function leaveBeforeTheReads() {
+      stashSignIn('/connections?connect=acme_files', 'acme_files', null);
       returnSignIn('connect=acme_files');
       const completion = deferred<unknown>();
       const reads = deferred<unknown>();
@@ -1047,6 +1067,7 @@ describe('the connect page', () => {
     });
 
     it('opens its dialog after a sign-in returning to the first connected and left it', async () => {
+      stashSignIn('/connections?connect=acme_files', 'acme_files', null);
       returnSignIn('connect=acme_files');
       const { visit } = renderRoutedPage(
         {
@@ -1063,7 +1084,7 @@ describe('the connect page', () => {
   });
 
   it("is left for the list where the share a sign-in returning to it owes fails, the share's failure under the header", async () => {
-    stashOwedShare('/connections?connect=acme_files');
+    stashOwedShare('/connections?connect=acme_files', 'acme_files', null);
     returnSignIn('connect=acme_files');
     const { visit } = renderRoutedPage(
       {
@@ -1085,7 +1106,7 @@ describe('the connect page', () => {
   });
 
   it('holds its dialog while the share a sign-in returning to it owes runs, and opens none once it went through', async () => {
-    stashOwedShare('/connections?connect=acme_files');
+    stashOwedShare('/connections?connect=acme_files', 'acme_files', null);
     returnSignIn('connect=acme_files');
     const share = deferred<unknown>();
     const shareConnection = vi.fn().mockReturnValue(share.promise);
@@ -1179,7 +1200,7 @@ describe('a sign-in no page awaits', () => {
   });
 
   it('says under the header that the share it owes failed', async () => {
-    stashOwedShare('/connections');
+    stashOwedShare('/connections', 'acme_files', null);
     returnSignIn();
     renderPage({
       completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
@@ -1309,7 +1330,7 @@ describe('the line a finished act leaves', () => {
   });
 
   it('of a sign-in owing a share lands on the detail the person is on when the share finishes, gone on return to the list', async () => {
-    stashOwedShare('/connections');
+    stashOwedShare('/connections', 'acme_files', null);
     window.history.replaceState(
       null,
       '',
@@ -1439,7 +1460,7 @@ describe('the line a finished act leaves', () => {
   describe('of a sign-in whose owed share failed', () => {
     /** The URL and the redirect stash of a sign-in returning to the list, owing a share. */
     function returnOwingShare(): void {
-      stashOwedShare('/connections');
+      stashOwedShare('/connections', 'acme_files', null);
       returnSignIn();
     }
 

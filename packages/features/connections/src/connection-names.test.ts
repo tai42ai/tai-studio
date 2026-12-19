@@ -11,10 +11,11 @@ import { connection, connector } from './test-utils';
 const signInKinds = {
   status: 'ready',
   data: new Map([['acme_files', ['acme-agent']]]),
+  rereading: false,
 } as const;
 const listed = connectionNamesOf({
-  connectors: { status: 'ready', data: [connector()] },
-  connections: { status: 'ready', data: [connection()] },
+  connectors: { status: 'ready', data: [connector()], rereading: false },
+  connections: { status: 'ready', data: [connection()], rereading: false },
   signInKinds,
 });
 

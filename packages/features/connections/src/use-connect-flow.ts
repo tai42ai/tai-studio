@@ -139,7 +139,8 @@ export function useConnectFlow(
     oauth.clearNotice();
     flow.mutate(connectArgsOf(connector, way, wayValues, ask), {
       onSuccess: (result) => {
-        if (isAuthorize(result)) oauth.start(result.authorize_url, pendingAct);
+        if (isAuthorize(result))
+          oauth.start(result.authorize_url, { connector: connector.id, ask, pendingAct });
       },
     });
   }, [way, wayValues, oauth, flow, connector, ask, pendingAct]);

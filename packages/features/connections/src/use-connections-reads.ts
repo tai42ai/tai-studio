@@ -1,7 +1,8 @@
 /**
  * The Connections screen's reads. Each runs as its own query and reports its own
- * state: `loading`, `ready`, `refused` (the session's projection does not reach the
- * route, or the route answered 403) or `failed`. A read is not sent until the
+ * state: `loading`, `ready` (the read as last landed, and whether it is being read again),
+ * `refused` (the session's projection does not reach the route, or the route answered 403)
+ * or `failed`. A read is not sent until the
  * capabilities are ready, and a refused route is never sent. A re-read that fails over a
  * read already landed keeps it `ready`; each read's {@link RefreshableRead} hands that
  * failure to the line of the screen or dialog showing it.
@@ -41,7 +42,8 @@ import { connectableListings } from './services';
 
 export type ReadState<T> =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly data: T }
+  /** `data` is the read as last landed; `rereading` while it is being read again. */
+  | { readonly status: 'ready'; readonly data: T; readonly rereading: boolean }
   | { readonly status: 'refused' }
   | { readonly status: 'failed'; readonly error: unknown; readonly retry: () => void };
 
@@ -64,6 +66,7 @@ interface QueryLike<T> {
   /** The read failed with nothing landed to show. */
   readonly isLoadingError: boolean;
   readonly isRefetchError: boolean;
+  readonly isFetching: boolean;
   readonly error: unknown;
   readonly data: T | undefined;
   readonly refetch: () => Promise<unknown>;
@@ -82,7 +85,7 @@ function stateOf<T>(reach: Reach, query: QueryLike<T>): ReadState<T> {
       },
     };
   }
-  return { status: 'ready', data: query.data as T };
+  return { status: 'ready', data: query.data as T, rereading: query.isFetching };
 }
 
 /** A read's failed re-read for a line to say; a refusal is a state of its own. */
@@ -95,7 +98,9 @@ function rereadOf(query: QueryLike<unknown>): RefreshableRead {
 }
 
 function mapped<S, T>(state: ReadState<S>, map: (data: S) => T): ReadState<T> {
-  return state.status === 'ready' ? { status: 'ready', data: map(state.data) } : state;
+  return state.status === 'ready'
+    ? { status: 'ready', data: map(state.data), rereading: state.rereading }
+    : state;
 }
 
 /** Every page of the marketplace search, each fetched as soon as the one before it answers. */

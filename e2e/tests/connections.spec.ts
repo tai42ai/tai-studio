@@ -390,7 +390,10 @@ test.describe('the sign-in redirect', () => {
     const stashed = await page.evaluate(() =>
       window.sessionStorage.getItem('tai:oauth:redirect-return'),
     );
-    expect(JSON.parse(stashed ?? 'null')).toEqual({ path: '/connections', pendingAct: null });
+    expect(JSON.parse(stashed ?? 'null')).toEqual({
+      path: '/connections',
+      flow: { connector: 'acme_mail', ask: null, pendingAct: null },
+    });
   });
 
   test('a sign-in no page awaits is completed by the Connections screen, with its line', async ({

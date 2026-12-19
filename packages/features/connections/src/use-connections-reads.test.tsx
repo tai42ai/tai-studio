@@ -2,11 +2,15 @@
  * The Connections screen's reads. The marketplace's: every search page is read once for
  * the visit, and an act on a connection reads none of them again. The agent kinds': read
  * once as the screen opens and once at each regain of the window's focus, as its siblings.
+ * The connections': a landed list says whether it is being read again.
  */
+import { readAgain } from '@tai42/studio-sdk';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CONNECTIONS_KEY } from './keys';
 import {
   agentKind,
   connection,
@@ -117,27 +121,53 @@ describe('the marketplace listings', () => {
   });
 });
 
-describe('the agent kinds', () => {
-  /** The hook's reads alone, as the last render read them. */
-  async function renderReads(
-    overrides: Parameters<typeof makeClient>[0],
-    projection = fullProjection(),
-  ) {
-    const client = makeClient(overrides);
-    let last: ConnectionsReads | null = null;
-    function Probe(): ReactNode {
-      last = useConnectionsReads();
-      return null;
-    }
-    renderWithProviders(<Probe />, { client, projection });
-    await readsDelivered();
-    const reads = (): ConnectionsReads => {
-      if (last === null) throw new Error('the reads were not rendered');
-      return last;
-    };
-    return { client, reads };
+/** The hook's reads alone, as the last render read them. */
+async function renderReads(
+  overrides: Parameters<typeof makeClient>[0],
+  projection = fullProjection(),
+) {
+  const client = makeClient(overrides);
+  let last: ConnectionsReads | null = null;
+  function Probe(): ReactNode {
+    last = useConnectionsReads();
+    return null;
   }
+  const { queryClient } = renderWithProviders(<Probe />, { client, projection });
+  await readsDelivered();
+  const reads = (): ConnectionsReads => {
+    if (last === null) throw new Error('the reads were not rendered');
+    return last;
+  };
+  return { client, queryClient, reads };
+}
 
+describe('the connections', () => {
+  it('says of a landed list that it is being read again, until the re-read lands', async () => {
+    const again = deferred<ReturnType<typeof connectionsAnswer>>();
+    const listConnections = vi
+      .fn()
+      .mockResolvedValueOnce(connectionsAnswer([]))
+      .mockReturnValueOnce(again.promise);
+    const { queryClient, reads } = await renderReads({ listConnections });
+    await waitFor(() => {
+      expect(reads().connections).toEqual({ status: 'ready', data: [], rereading: false });
+    });
+    act(() => {
+      void readAgain(queryClient, CONNECTIONS_KEY);
+    });
+    await readsDelivered();
+    expect(reads().connections).toEqual({ status: 'ready', data: [], rereading: true });
+    again.resolve(connectionsAnswer([connection()]));
+    await readsDelivered();
+    expect(reads().connections).toEqual({
+      status: 'ready',
+      data: [connection()],
+      rereading: false,
+    });
+  });
+});
+
+describe('the agent kinds', () => {
   async function regainFocus(): Promise<void> {
     act(() => {
       document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
@@ -174,6 +204,7 @@ describe('the agent kinds', () => {
     expect(reads().signInKinds).toEqual({
       status: 'ready',
       data: new Map([['acme_files', ['acme-agent']]]),
+      rereading: false,
     });
     expect(reads().rereads.signInKinds).toMatchObject({
       isRefetchError: true,

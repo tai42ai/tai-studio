@@ -10,7 +10,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ONLY_ME, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import {
   agentKind,
   connection,
@@ -194,6 +194,13 @@ describe('the line of a sign-in that returned here', () => {
   });
 
   it("takes the connect page's connector where its connection is not listed, and says its ask", async () => {
+    window.sessionStorage.setItem(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({
+        path: '/connections?connect=acme_files&ask=a-1',
+        flow: { connector: 'acme_files', ask: 'a-1', pendingAct: null },
+      }),
+    );
     arrive('connect=acme_files&ask=a-1&');
     renderBoth(
       {

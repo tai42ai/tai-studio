@@ -31,7 +31,11 @@ describe('signInKindsOf — the kinds that sign in through each connector', () =
 });
 
 describe("connectionWordsOf — each connector's words", () => {
-  const ready = { status: 'ready', data: signInKindsOf([agentKind()]) } as const;
+  const ready = {
+    status: 'ready',
+    data: signInKindsOf([agentKind()]),
+    rereading: false,
+  } as const;
 
   it("takes the sign-in words for a kind's sign-in connector alone", () => {
     const wordsOf = connectionWordsOf(ready);
@@ -49,7 +53,9 @@ describe("connectionWordsOf — each connector's words", () => {
 
   it('names both kinds of one connector on its card', () => {
     const kinds = signInKindsOf([agentKind({ name: 'writer' }), agentKind({ name: 'reader' })]);
-    const words = connectionWordsOf({ status: 'ready', data: kinds })('acme_files');
+    const words = connectionWordsOf({ status: 'ready', data: kinds, rereading: false })(
+      'acme_files',
+    );
     expect(words.serviceLine(connector())).toBe(
       'Your sign-in for sessions of writer and reader. Each session runs the agent as you.',
     );
@@ -57,9 +63,11 @@ describe("connectionWordsOf — each connector's words", () => {
 });
 
 describe("the words of a view's lines", () => {
-  const signIn = connectionWordsOf({ status: 'ready', data: signInKindsOf([agentKind()]) })(
-    'acme_files',
-  );
+  const signIn = connectionWordsOf({
+    status: 'ready',
+    data: signInKindsOf([agentKind()]),
+    rereading: false,
+  })('acme_files');
 
   it('names a failed act', () => {
     expect(GENERIC_WORDS.disconnect.failedOn('Acme Files')).toBe('disconnect Acme Files');

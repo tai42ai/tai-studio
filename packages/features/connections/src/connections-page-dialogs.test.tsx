@@ -8,7 +8,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
-import { OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { connection, connectionsAnswer, connector, connectorsAnswer, follows } from './test-utils';
 import { part, renderPage, renderRoutedPage } from './test-utils-page';
 
@@ -175,6 +175,13 @@ describe('an open over an open connect dialog', () => {
   });
 
   it("of a connect page whose returning sign-in failed waits for the person's own to be gone, then is a new dialog, its field empty, carrying the notice", async () => {
+    window.sessionStorage.setItem(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({
+        path: '/connections?connect=other',
+        flow: { connector: 'other', ask: null, pendingAct: null },
+      }),
+    );
     window.history.replaceState(
       null,
       '',

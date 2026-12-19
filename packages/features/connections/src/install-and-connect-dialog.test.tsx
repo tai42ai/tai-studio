@@ -46,7 +46,10 @@ afterEach(() => {
 function arriveWithPendingShare(): void {
   window.sessionStorage.setItem(
     OAUTH_REDIRECT_STORAGE_KEY,
-    JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
+    JSON.stringify({
+      path: '/connections',
+      flow: { connector: 'acme_mail', ask: null, pendingAct: { kind: 'share' } },
+    }),
   );
   window.history.replaceState(
     null,
@@ -77,7 +80,10 @@ describe('install and connect on the redirect path', () => {
   it('makes no share where the stash carries no pending act', async () => {
     window.sessionStorage.setItem(
       OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({ path: '/connections', pendingAct: null }),
+      JSON.stringify({
+        path: '/connections',
+        flow: { connector: 'acme_mail', ask: null, pendingAct: null },
+      }),
     );
     window.history.replaceState(
       null,

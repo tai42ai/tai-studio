@@ -77,9 +77,9 @@
   }
 
   // -- Redirect channel (no opener) -------------------------------------------
-  // Read the record stashed before the full-page redirect: `{path, pendingAct}`, the
-  // in-app return path and what the flow still owes. The record stays for the app, which
-  // reads the owed act and clears it on arrival. Its path is trusted only as a SAME-ORIGIN
+  // Read the record stashed before the full-page redirect: `{path, flow}`, the in-app
+  // return path and the flow as its starter knew it. The record stays for the app, which
+  // reads the flow and clears it on arrival. Its path is trusted only as a SAME-ORIGIN
   // relative path (leading single "/", never a protocol-relative "//" or an absolute
   // URL): an unvalidated target would be an open redirect carrying a live OAuth code.
   // With no stash, no page of the Studio awaits this sign-in, and the Connections screen

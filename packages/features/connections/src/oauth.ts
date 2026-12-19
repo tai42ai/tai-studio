@@ -24,15 +24,14 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ConnectionMade } from './connect-outcome';
-import type { PendingAct } from './finish-flow';
-import type { OAuthCallbackMessage, OAuthNotice } from './oauth-callback';
+import type { OAuthCallbackMessage, OAuthNotice, StartedFlow } from './oauth-callback';
 import {
   applyCompletion,
   OAUTH_REDIRECT_STORAGE_KEY,
   OAUTH_RESUME_PARAMS,
   openOAuthWindow,
   redirectStash,
-  stashedPendingAct,
+  stashedFlow,
   watchOAuthPopup,
 } from './oauth-callback';
 
@@ -71,11 +70,11 @@ export const POPUP_BLOCKED_NO_STATE =
 
 export interface UseOAuthPopupResult {
   /**
-   * Open the popup for `authorizeUrl` and begin watching for the callback. `pendingAct`
-   * is what the flow still owes once the connection is made; a blocked popup's redirect
-   * carries it in its stash.
+   * Open the popup for `authorizeUrl` and begin watching for the callback; `flow` is what a
+   * blocked popup's redirect keeps in its stash — the connector, the ask the call named and
+   * the act owed once the connection is made.
    */
-  readonly start: (authorizeUrl: string, pendingAct?: PendingAct | null) => void;
+  readonly start: (authorizeUrl: string, flow: StartedFlow) => void;
   /** The settled outcome of the last flow, or `null` while none has settled. */
   readonly notice: OAuthNotice | null;
   /** End the current notice: dismissed, or the caller's next act begun. */
@@ -180,7 +179,7 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
   const [pending, setPending] = useState(false);
 
   const start = useCallback(
-    (authorizeUrl: string, pendingAct: PendingAct | null = null) => {
+    (authorizeUrl: string, flow: StartedFlow) => {
       setNotice(null);
 
       const fail = (failure: OAuthNotice): void => {
@@ -204,17 +203,17 @@ export function useOAuthPopup(options: UseOAuthPopupOptions): UseOAuthPopupResul
       const popup = openOAuthWindow(authorizeUrl);
       if (popup === null) {
         // Popup blocked — fall back to a full-page redirect. Stash where to resume, and
-        // what the flow still owes, so the callback page can forward the provider's
+        // the flow as its starter knows it, so the callback page can forward the provider's
         // result back into the app; the same signed-state single-use guarantees hold,
         // only the channel differs.
         try {
-          window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, redirectStash(pendingAct));
+          window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, redirectStash(flow));
         } catch {
           // Storage is disabled (private mode / policy). A flow that owes an act would
           // lose it on the way back, so it does not redirect. One that owes none still
           // redirects: the callback page forwards the result to the Connections screen,
           // which completes it. No secret is lost — the code never left the provider yet.
-          if (pendingAct !== null) {
+          if (flow.pendingAct !== null) {
             fail({ kind: 'error', message: POPUP_BLOCKED_NO_STATE });
             return;
           }
@@ -279,17 +278,19 @@ export interface UseOAuthRedirectResumeResult {
 
 export interface UseOAuthRedirectResumeOptions {
   /**
-   * Runs after a `success` outcome, after the connection is refreshed, with the
-   * connection made and the act its redirect stash says it still owes (`null` for none).
+   * Runs after a `success` outcome, after the connection is refreshed, with the connection
+   * made and the flow as its stash kept it: `null` for a sign-in no page of the Studio
+   * awaited, which names no connector and no ask and owes nothing.
    */
-  readonly onSuccess: (made: ConnectionMade, pendingAct: PendingAct | null) => void;
+  readonly onSuccess: (made: ConnectionMade, flow: StartedFlow | null) => void;
   /**
    * Runs where the completion ends without a connection — the sign-in failed or was
    * cancelled, its completion could not be made, or its stash could not be read — with
-   * the notice that says which. As with `onSuccess`, the first render's callback is the
-   * one called, so it reads only values that hold across renders.
+   * the notice that says which and the flow as its stash kept it: `null` also where the
+   * stash could not be read. As with `onSuccess`, the first render's callback is the one
+   * called, so it reads only values that hold across renders.
    */
-  readonly onFailure: (notice: OAuthNotice) => void;
+  readonly onFailure: (notice: OAuthNotice, flow: StartedFlow | null) => void;
 }
 
 /**
@@ -324,8 +325,8 @@ export function useOAuthRedirectResume(
   const startedRef = useRef(false);
 
   useEffect(() => {
-    const end = (failure: OAuthNotice | null): void => {
-      if (failure !== null) onFailure(failure);
+    const end = (failure: OAuthNotice | null, flow: StartedFlow | null): void => {
+      if (failure !== null) onFailure(failure, flow);
       setResuming(false);
     };
     if (startedRef.current) return;
@@ -341,11 +342,11 @@ export function useOAuthRedirectResume(
     url.searchParams.delete(OAUTH_RESUME_PARAMS.error);
     url.searchParams.delete(OAUTH_RESUME_PARAMS.iss);
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-    let pendingAct: PendingAct | null;
+    let flow: StartedFlow | null;
     try {
-      pendingAct = stashedPendingAct(readStash());
+      flow = stashedFlow(readStash());
     } catch (err: unknown) {
-      end(completionFailure(err));
+      end(completionFailure(err), null);
       return;
     }
 
@@ -359,12 +360,13 @@ export function useOAuthRedirectResume(
       .then((result) => {
         end(
           applyCompletion(result, queryClient, (made) => {
-            onSuccess(made, pendingAct);
+            onSuccess(made, flow);
           }),
+          flow,
         );
       })
       .catch((err: unknown) => {
-        end(completionFailure(err));
+        end(completionFailure(err), flow);
       });
   }, [api, queryClient, onSuccess, onFailure]);
 

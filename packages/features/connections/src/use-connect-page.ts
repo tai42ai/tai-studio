@@ -1,8 +1,8 @@
 /**
  * The connect page: the connect dialog the route opens on the Connections screen for
  * its connector — once, when the connector is read and the caller's connections are
- * known, never while a redirect sign-in is still being resumed or a dialog the person
- * opened is open — carrying the notice of a sign-in that returned to it; what the page
+ * known — landed, and not being read again —, never while a redirect sign-in is still being
+ * resumed or a dialog the person opened is open — carrying the notice of a sign-in that returned to it; what the page
  * shows while the dialog is awaited; the ask its link names, read for every connect call
  * made to its connector while the page stands; and the page's end — a connection made to
  * its connector by a call that named its ask, from whichever dialog, or its own dialog left
@@ -102,7 +102,11 @@ export function useConnectPage({
 
   const carriage = pageConnector === null ? null : carriageOf(reads.connectors)(pageConnector);
   const connectorsSettled = reads.connectors.status !== 'loading';
-  const connectionsSettled = reads.connections.status !== 'loading';
+  // The caller's connections are known: the list landed and is not being read again, as every
+  // connection made reads it.
+  const connectionsKnown =
+    reads.connections.status !== 'loading' &&
+    !(reads.connections.status === 'ready' && reads.connections.rereading);
   const connector = carriage?.status === 'carried' ? carriage.connector : undefined;
   const dialogAwaited =
     pageConnector !== null && !page.opened && !(connectorsSettled && connector === undefined);
@@ -110,7 +114,7 @@ export function useConnectPage({
   const held = dialog !== null && dialog !== page.own;
   useEffect(() => {
     if (!dialogAwaited || resuming || held) return;
-    if (connector === undefined || !connectionsSettled) return;
+    if (connector === undefined || !connectionsKnown) return;
     const yours = partitionConnections(
       reads.connections.status === 'ready' ? reads.connections.data : [],
     ).yours;
@@ -129,7 +133,7 @@ export function useConnectPage({
     held,
     pageConnector,
     connector,
-    connectionsSettled,
+    connectionsKnown,
     reads.connections,
     carried,
     openDialog,

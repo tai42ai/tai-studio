@@ -25,7 +25,7 @@ import {
   useOAuthPopup,
   useOAuthRedirectResume,
 } from './oauth';
-import { UNREADABLE_STASH } from './oauth-callback';
+import { type StartedFlow, UNREADABLE_STASH } from './oauth-callback';
 import {
   type FakePopup,
   makeClient,
@@ -57,7 +57,7 @@ function Harness({
     <div>
       <button
         onClick={() => {
-          oauth.start(url, pendingAct);
+          oauth.start(url, { connector: 'acme_files', ask: null, pendingAct });
         }}
       >
         {`start${name}`}
@@ -75,8 +75,8 @@ function ResumeHarness({
   onSuccess = () => undefined,
   onFailure = () => undefined,
 }: {
-  onSuccess?: (made: ConnectionMade, pendingAct: PendingAct | null) => void;
-  onFailure?: (notice: OAuthNotice) => void;
+  onSuccess?: (made: ConnectionMade, flow: StartedFlow | null) => void;
+  onFailure?: (notice: OAuthNotice, flow: StartedFlow | null) => void;
 }): React.ReactNode {
   const resume = useOAuthRedirectResume({ onSuccess, onFailure });
   return <div data-testid="resuming">{String(resume.resuming)}</div>;
@@ -278,7 +278,10 @@ describe('useOAuthPopup — popup lifecycle', () => {
 
     expect(setItemSpy).toHaveBeenCalledWith(
       OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({ path: '/', pendingAct: null }),
+      JSON.stringify({
+        path: '/',
+        flow: { connector: 'acme_files', ask: null, pendingAct: null },
+      }),
     );
     expect(screen.getByTestId('notice').textContent).toBe('');
     expect(completeOAuth).not.toHaveBeenCalled();
@@ -295,7 +298,10 @@ describe('useOAuthPopup — popup lifecycle', () => {
 
     expect(setItemSpy).toHaveBeenCalledWith(
       OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({ path: '/', pendingAct: { kind: 'share' } }),
+      JSON.stringify({
+        path: '/',
+        flow: { connector: 'acme_files', ask: null, pendingAct: { kind: 'share' } },
+      }),
     );
   });
 
@@ -644,10 +650,11 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
     expect(window.location.search).toContain('connection=c1');
   });
 
-  it('hands back the stashed pending act with the answer and clears the stash', async () => {
+  it('hands back the stashed flow with the answer and clears the stash', async () => {
+    const flow = { connector: 'acme_files', ask: 'ask-1', pendingAct: { kind: 'share' } };
     window.sessionStorage.setItem(
       OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({ path: '/connections', pendingAct: { kind: 'share' } }),
+      JSON.stringify({ path: '/connections', flow }),
     );
     window.history.replaceState(
       null,
@@ -663,7 +670,7 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalledWith(
         { connectionId: 'c1', askHeld: null, askClosed: null },
-        { kind: 'share' },
+        { connector: 'acme_files', ask: 'ask-1', pendingAct: { kind: 'share' } },
       );
     });
     expect(window.sessionStorage.getItem(OAUTH_REDIRECT_STORAGE_KEY)).toBeNull();
@@ -734,7 +741,7 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
         expect(screen.getByTestId('resuming').textContent).toBe('false');
       });
       expect(onFailure).toHaveBeenCalledTimes(1);
-      expect(onFailure).toHaveBeenCalledWith(expect.objectContaining(notice));
+      expect(onFailure).toHaveBeenCalledWith(expect.objectContaining(notice), null);
       expect(onSuccess).not.toHaveBeenCalled();
     },
   );
@@ -758,6 +765,33 @@ describe('useOAuthRedirectResume — completing a redirect flow', () => {
     expect(onFailure).toHaveBeenCalledTimes(1);
     expect(onFailure).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'error', message: UNREADABLE_STASH }),
+      null,
+    );
+    expect(completeOAuth).not.toHaveBeenCalled();
+  });
+
+  it('refuses a stash whose flow names no connector', async () => {
+    window.sessionStorage.setItem(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({ path: '/connections', flow: { ask: null, pendingAct: null } }),
+    );
+    window.history.replaceState(
+      null,
+      '',
+      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    const completeOAuth = vi.fn();
+    const onFailure = vi.fn();
+    renderWithProviders(<ResumeHarness onFailure={onFailure} />, {
+      client: makeClient({ completeOAuth }),
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('resuming').textContent).toBe('false');
+    });
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'error', message: UNREADABLE_STASH }),
+      null,
     );
     expect(completeOAuth).not.toHaveBeenCalled();
   });

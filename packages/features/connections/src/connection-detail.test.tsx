@@ -828,7 +828,7 @@ describe('the connection detail', () => {
         OAUTH_REDIRECT_STORAGE_KEY,
         JSON.stringify({
           path: '/connections?connection=conn-1',
-          pendingAct: { kind: 'share' },
+          flow: { connector: 'acme_files', ask: null, pendingAct: { kind: 'share' } },
         }),
       );
       returnToDetail();

@@ -1,9 +1,10 @@
 /**
- * A connect page beside the dialogs a person opens on it: its own dialog waits for theirs
- * to be gone, so each end of an add or an install is read where it is told, and then opens
- * for the connector its link names; every connect call made to that connector while the page
- * stands carries the link's ask, and the connection made whose call named that ask, from
- * whichever dialog, ends the page.
+ * A connect page beside the dialogs a person opens on it: its own dialog opens once, when the
+ * connector is read and the caller's connections are known — landed, and not being read
+ * again —, never while a redirect sign-in is still being resumed or a dialog the person
+ * opened is open, so each end of an add or an install is read where it is told; every connect
+ * call made to that connector while the page stands carries the link's ask, and the
+ * connection made whose call named that ask, from whichever dialog, ends the page.
  */
 import { ApiError, type ConnectorView } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
@@ -12,7 +13,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import type { StartedFlow } from './oauth-callback';
 import {
   connection,
   connectionsAnswer,
@@ -22,13 +24,18 @@ import {
   installReceipt,
   listing,
   listingDetail,
+  makeFakePopup,
+  postMessageFrom,
   readsDelivered,
   searchPage,
+  signedIn,
+  trustedCallback,
 } from './test-utils';
 import { part, renderRoutedPage } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.sessionStorage.clear();
   window.history.replaceState(null, '', '/');
 });
 
@@ -46,6 +53,7 @@ const server = connector({
   display_name: 'Remote files',
 });
 const mail = connector({ id: 'acme_mail', display_name: 'Acme Mail', ways: keyWay });
+const oauthWay = [{ id: 'oauth', label: 'Sign in', kind: 'oauth' as const, fields: [] }];
 
 const short = {
   ...installReceipt().reload,
@@ -382,6 +390,230 @@ describe('a connect dialog opened on the list', () => {
     await readsDelivered();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(search()).toEqual({});
+  });
+
+  /** A connections read whose first answer is none, its second held until `release`, then `listed`. */
+  function connectionsReadAgainHeld() {
+    const again = deferred<ReturnType<typeof connectionsAnswer>>();
+    const listed = connectionsAnswer([connection({ connection_id: 'conn-1' })]);
+    const listConnections = vi
+      .fn()
+      .mockResolvedValueOnce(connectionsAnswer([]))
+      .mockReturnValueOnce(again.promise)
+      .mockResolvedValue(listed);
+    const release = async (): Promise<void> => {
+      await act(async () => {
+        again.resolve(listed);
+        await again.promise;
+      });
+      await readsDelivered();
+    };
+    return { listConnections, release };
+  }
+
+  it("that signed in by popup before the visit names no ask and leaves the page standing, and the page's dialog opens as Reconnect once the connections are read again", async () => {
+    const popup = makeFakePopup();
+    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const { listConnections, release } = connectionsReadAgainHeld();
+    const startConnect = vi
+      .fn()
+      .mockResolvedValue({ authorize_url: 'https://login.example.com/a' });
+    const { visit, search } = renderRoutedPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector({ ways: oauthWay })])),
+      listConnections,
+      startConnect,
+      completeOAuth: vi.fn().mockResolvedValue(signedIn('conn-1')),
+    });
+    await readsDelivered();
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    fireEvent.click(theDialog().getByRole('button', { name: /^Continue to/ }));
+    await waitFor(() => {
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+    await readsDelivered();
+    visit({ connect: 'acme_files', ask: 'ask-9' });
+    await act(async () => {
+      postMessageFrom(popup, trustedCallback);
+      await Promise.resolve();
+    });
+    await readsDelivered();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await release();
+    expect(await screen.findByText('alice@acme.example')).toBeInTheDocument();
+    expect(listConnections).toHaveBeenCalledTimes(2);
+    const reconnect = await screen.findByRole('dialog', { name: 'Reconnect Acme Files' });
+    expect(
+      within(reconnect).getByRole('button', { name: 'Continue to Acme Files' }),
+    ).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+    expect(startConnect).toHaveBeenCalledExactlyOnceWith({ connector_id: 'acme_files' });
+  });
+
+  it("that submitted its form before the visit names no ask, and the page's dialog opens as Reconnect once the connections are read again", async () => {
+    const connect = deferred<unknown>();
+    const startConnect = vi.fn().mockReturnValue(connect.promise);
+    const { listConnections, release } = connectionsReadAgainHeld();
+    const { visit, search } = renderRoutedPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector({ ways: keyWay })])),
+      listConnections,
+      startConnect,
+    });
+    await readsDelivered();
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    fireEvent.change(theDialog().getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(theDialog().getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledTimes(1);
+    });
+    visit({ connect: 'acme_files', ask: 'ask-9' });
+    await act(async () => {
+      connect.resolve({ ...connection({ way: 'key' }), ask_held: null, ask_closed: null });
+      await connect.promise;
+    });
+    await readsDelivered();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await release();
+    expect(await screen.findByRole('dialog', { name: 'Reconnect Acme Files' })).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+    expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+      connector_id: 'acme_files',
+      fields: { key: 'k' },
+    });
+  });
+});
+
+describe("the page's own dialog", () => {
+  it('signs in by popup with the ask of the link and ends the page at its callback', async () => {
+    const popup = makeFakePopup();
+    const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const startConnect = vi
+      .fn()
+      .mockResolvedValue({ authorize_url: 'https://login.example.com/a' });
+    const { search } = renderRoutedPage(
+      {
+        listConnectors: vi
+          .fn()
+          .mockResolvedValue(connectorsAnswer([connector({ ways: oauthWay })])),
+        startConnect,
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('conn-1')),
+      },
+      { connect: 'acme_files', ask: 'ask-9' },
+    );
+    await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.click(theDialog().getByRole('button', { name: /^Continue to/ }));
+    await waitFor(() => {
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+    expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+      connector_id: 'acme_files',
+      ask: 'ask-9',
+    });
+    await act(async () => {
+      postMessageFrom(popup, trustedCallback);
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    await readsDelivered();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(search()).toEqual({});
+  });
+});
+
+describe('a sign-in returning to the page by redirect', () => {
+  const files = connector({ ways: keyWay });
+
+  /** The page at `connect` with the ask `ask-9`, returned to by a redirect whose stash kept `flow`. */
+  function returnTo(
+    connect: string,
+    flow: StartedFlow,
+    overrides: Parameters<typeof renderRoutedPage>[0] = {},
+  ) {
+    const path = `/connections?connect=${connect}&ask=ask-9`;
+    window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, JSON.stringify({ path, flow }));
+    window.history.replaceState(
+      null,
+      '',
+      `${path}&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+    );
+    return renderRoutedPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([files, mail])),
+        completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')),
+        ...overrides,
+      },
+      { connect, ask: 'ask-9' },
+    );
+  }
+  const ofMail: StartedFlow = { connector: 'acme_mail', ask: null, pendingAct: null };
+
+  it("of another service, started where no service carries the page's connector, leaves the page standing and names no ask", async () => {
+    const { search } = returnTo('nowhere', ofMail);
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    await readsDelivered();
+    expect(screen.queryByText('Connected. Your session continues.')).not.toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'nowhere', ask: 'ask-9' });
+    expect(
+      screen.getByText('No installed service carries the connector nowhere.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it("of another service returning to a carried page leaves that page standing, and its dialog opens for the page's connector", async () => {
+    const { search } = returnTo('acme_files', ofMail);
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+    expect(await screen.findByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
+  });
+
+  it("of the page's connector whose call named its ask ends the page, before the share it owes", async () => {
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
+    const { search } = returnTo(
+      'acme_files',
+      { connector: 'acme_files', ask: 'ask-9', pendingAct: { kind: 'share' } },
+      { completeOAuth, shareConnection },
+    );
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledExactlyOnceWith('conn-1');
+    });
+    await readsDelivered();
+    expect(search()).toEqual({});
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await act(async () => {
+      share.resolve({ name: 'conn-1', shared_with: '*', visibility: 'shared' });
+      await share.promise;
+    });
+    expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+  });
+
+  it("of the page's connector whose call named no ask leaves the page standing, and its dialog opens as Reconnect once the connections are read again", async () => {
+    let signedInYet = false;
+    const listConnections = vi.fn(() =>
+      Promise.resolve(connectionsAnswer(signedInYet ? [connection()] : [])),
+    );
+    const completeOAuth = vi.fn(() => {
+      signedInYet = true;
+      return Promise.resolve(signedIn('conn-1'));
+    });
+    const { search } = returnTo(
+      'acme_files',
+      { connector: 'acme_files', ask: null, pendingAct: null },
+      { listConnections, completeOAuth },
+    );
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+    expect(await screen.findByRole('dialog', { name: 'Reconnect Acme Files' })).toBeInTheDocument();
+  });
+
+  it("that failed for another service opens the page's dialog without its notice, the notice standing on the page", async () => {
+    returnTo('acme_files', ofMail, {
+      completeOAuth: vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' }),
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    await readsDelivered();
+    expect(within(dialog).queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
   });
 });
 

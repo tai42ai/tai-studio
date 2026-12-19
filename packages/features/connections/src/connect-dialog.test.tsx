@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectDialog } from './connect-dialog';
 import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
 import { GENERIC_WORDS, signInWords } from './connection-words';
+import { OAUTH_REDIRECT_STORAGE_KEY } from './oauth';
 import {
   connection,
   connector,
@@ -173,6 +174,25 @@ describe('the body sent', () => {
       expect.any(String),
       expect.any(String),
     );
+  });
+
+  it("stashes the call's connector and ask where the popup is blocked", async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const startConnect = vi
+      .fn()
+      .mockResolvedValue({ authorize_url: 'https://login.acme.example/a', flow_id: 'f1' });
+    open({ mode: 'connect', connector: connector() }, makeClient({ startConnect }), 'ask-7');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Acme Files' }));
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(OAUTH_REDIRECT_STORAGE_KEY)).not.toBeNull();
+    });
+    expect(JSON.parse(window.sessionStorage.getItem(OAUTH_REDIRECT_STORAGE_KEY) ?? 'null')).toEqual(
+      {
+        path: window.location.pathname + window.location.search,
+        flow: { connector: 'acme_files', ask: 'ask-7', pendingAct: null },
+      },
+    );
+    window.sessionStorage.removeItem(OAUTH_REDIRECT_STORAGE_KEY);
   });
 
   it('reconnects the record over its reconnect route', async () => {

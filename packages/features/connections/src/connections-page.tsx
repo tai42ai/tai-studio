@@ -10,13 +10,12 @@
  * ask, and the connection made whose call named the page's ask, from whichever dialog, ends
  * the connect page, its own dialog with it. A sign-in returning here with its result on
  * the URL — a popup-blocked flow, or one no page of the Studio awaits, which the callback page forwards here — is
- * completed on arrival, makes the act its redirect stash says the flow still owes
- * (install and connect's share), and leaves the same line on the view it returned to;
- * an owed share that fails leaves its failure instead. Either way the connection is
- * made, and the connect page ends where the person is still on it. A sign-in that ends
- * without a connection leaves its notice there instead. On the connect page the dialog
- * it opens carries the notice, and the page shows nothing of it until that dialog opens
- * or is ruled out.
+ * completed on arrival, ends the connect page where its call named the page's ask on the
+ * page's connector, makes the act its redirect stash says the flow still owes (install and
+ * connect's share), and leaves the same line on the view it returned to; an owed share that
+ * fails leaves its failure instead. A sign-in that ends without a connection leaves its
+ * notice there instead. On the connect page the dialog it opens carries the notice, and the
+ * page shows nothing of it until that dialog opens or is ruled out.
  *
  * The last finished act's line stands on the view the person is on when it lands, or the
  * one the ending moves them to, until the person leaves that view, dismisses it, or
@@ -144,29 +143,25 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     },
   };
 
-  // The link the sign-in returned to, read once as the redirect resume reads its result.
-  const [returnedTo] = useState<ConnectLink | null>(() => link);
-  const resumed = useFinishFlow(
-    (answer) => {
-      connected(answer, returnedTo?.connector ?? null);
-      leaveConnectPage(returnedTo);
-    },
-    (failure) => {
-      failed('share')(failure);
-      leaveConnectPage(returnedTo);
-    },
-  );
+  // The connector of the sign-in that returned here and failed, whose notice the connect
+  // page's dialog carries.
+  const [returnedFailed, setReturnedFailed] = useState<string | null>(null);
+  const resumed = useFinishFlow<string | null>((answer, connectorId) => {
+    connected(answer, connectorId);
+  }, failed('share'));
   const resume = useOAuthRedirectResume({
-    onSuccess: (made, pendingAct) => {
-      resumed.finish({ ...made, ask: returnedTo?.ask ?? null }, pendingAct);
+    onSuccess: (made, flow) => {
+      const answer: FlowAnswer = { ...made, ask: flow?.ask ?? null };
+      leaveConnectPage(flow === null ? null : { connector: flow.connector, ask: flow.ask });
+      resumed.finish(answer, flow?.connector ?? null, flow?.pendingAct ?? null);
     },
-    onFailure: notConnected,
+    onFailure: (notice, flow) => {
+      setReturnedFailed(flow?.connector ?? null);
+      notConnected(notice);
+    },
   });
-  // The connect page's dialog carries the notice of the sign-in that returned to it.
   const carried =
-    returnedTo !== null &&
-    pageConnector === returnedTo.connector &&
-    line.on?.kind === 'not-connected'
+    returnedFailed !== null && pageConnector === returnedFailed && line.on?.kind === 'not-connected'
       ? line.on.notice
       : null;
 

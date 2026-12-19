@@ -140,9 +140,7 @@ function ConnectStep({
   readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onCancel: () => void;
 }): ReactNode {
-  const finishing = useFinishFlow((answer) => {
-    onFinished(answer, connector.id);
-  }, onShareFailed);
+  const finishing = useFinishFlow(onFinished, onShareFailed);
   const subject = connectSubjectOf(connector, yours);
   const pendingAct: PendingAct | null = who === 'everyone' ? { kind: 'share' } : null;
   return (
@@ -158,7 +156,7 @@ function ConnectStep({
         finishing={finishing.pending}
         onConnected={(answer) => {
           onConnected(answer, connector.id);
-          finishing.finish(answer, pendingAct);
+          finishing.finish(answer, connector.id, pendingAct);
         }}
         onNotConnected={onNotConnected}
         onCancel={onCancel}
