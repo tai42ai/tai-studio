@@ -107,6 +107,23 @@ describe('apiRequest', () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
+  it('a 401 to a request that carried an earlier token throws alone', async () => {
+    const onUnauthorized = vi.fn();
+    let token = 'earlier';
+    const fetchImpl = vi.fn(async () => {
+      token = 'current';
+      return jsonResponse({ error: 'nope' }, 401);
+    });
+    await expect(
+      apiRequest(
+        { getToken: () => token, fetch: fetchImpl, onUnauthorized },
+        '/api/x',
+        z.unknown(),
+      ),
+    ).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it('a 403 does not call onUnauthorized', async () => {
     const onUnauthorized = vi.fn();
     const fetchImpl = vi.fn(async () => jsonResponse({ error: 'forbidden' }, 403));

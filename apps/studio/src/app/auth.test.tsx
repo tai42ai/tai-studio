@@ -87,6 +87,47 @@ describe('auth flow', () => {
     expect(studio.router.state.location.search).toEqual({ redirect: '/tools' });
   });
 
+  it('a late 401 to an earlier key leaves the newer sign-in alone', async () => {
+    const unauthorized = () => HttpResponse.json({ error: 'unauthorized' }, { status: 401 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tagKeys: (string | null)[] = [];
+    server.use(
+      okPlugins,
+      http.get('*/api/tools', ({ request }) =>
+        request.headers.get('x-api-key') === 'old-key'
+          ? unauthorized()
+          : HttpResponse.json({ data: [] }),
+      ),
+      http.get('*/api/tools/tags', async ({ request }) => {
+        const key = request.headers.get('x-api-key');
+        tagKeys.push(key);
+        if (key !== 'old-key') return HttpResponse.json({ data: [] });
+        await held;
+        return unauthorized();
+      }),
+    );
+    const { studio } = renderStudio({ initialPath: '/tools', sessionKey: 'old-key' });
+    const lateCall = studio.apiClient.listToolTags();
+    await signIn('new-key');
+    await waitFor(() => {
+      expect(studio.router.state.location.pathname).toBe('/tools');
+    });
+
+    await act(async () => {
+      release();
+      await expect(lateCall).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+
+    await act(async () => {
+      await studio.apiClient.listToolTags();
+    });
+    expect(tagKeys.at(-1)).toBe('new-key');
+    expect(studio.router.state.location.pathname).toBe('/tools');
+  });
+
   it('signing in replaces /login in history, so Back never returns to the credential screen', async () => {
     server.use(okPlugins, okTools, okToolTags);
     const { studio } = renderStudio({ initialPath: '/tools' });
