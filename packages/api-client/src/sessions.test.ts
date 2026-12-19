@@ -9,6 +9,7 @@ const AT = '2026-03-01T10:00:00.123456+00:00';
 const EXPIRES_AT = '2026-03-08T10:00:00Z';
 
 const ECHO = { input_id: 'in-1', text: 'hello', attachments: ['m-1'], door: 'studio' };
+const REPLY_TO = { route: 'alerts', address: 'a-1', message_id: 'msg-1' };
 const ENGINE = { source: 'engine', kind: 'timer' };
 
 /** Data the server writes under each name, the variants of a name's shape one entry each. */
@@ -33,7 +34,8 @@ const LOGGED: Record<string, readonly unknown[]> = {
   'input.received': [
     ECHO,
     { ...ECHO, text: null },
-    { ...ECHO, reply_to: { route: 'alerts', address: 'a-1', message_id: 'msg-1' } },
+    { ...ECHO, reply_to: { ...REPLY_TO, inbound_kind: 'message' } },
+    { ...ECHO, reply_to: { ...REPLY_TO, inbound_kind: 'event' } },
   ],
   'input.queued': [ECHO],
   'input.dropped': [
@@ -206,6 +208,12 @@ describe('parseSessionFrame', () => {
     ['an unknown name', 'session.renamed', { to: 'x' }],
     ['an unknown shape', 'usage', { input_tokens: 'many' }],
     ['an unknown cause', 'background.lost', { work_id: 'w-1', cause: 'bored' }],
+    ['a reply address with no inbound kind', 'input.received', { ...ECHO, reply_to: REPLY_TO }],
+    [
+      'an unknown inbound kind',
+      'input.received',
+      { ...ECHO, reply_to: { ...REPLY_TO, inbound_kind: 'call' } },
+    ],
   ])('surfaces %s whole, with its id', (_case, event, data) => {
     const sent = frame(event, data);
     expect(parseSessionFrame(sent)).toEqual({ known: false, id: '7', raw: sent });

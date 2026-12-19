@@ -26612,6 +26612,10 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             route: z.ZodString;
             address: z.ZodString;
             message_id: z.ZodString;
+            inbound_kind: z.ZodEnum<{
+                message: "message";
+                event: "event";
+            }>;
         }, z.core.$strip>>;
     }, z.core.$strip>;
     session_id: z.ZodString;
@@ -26631,6 +26635,10 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             route: z.ZodString;
             address: z.ZodString;
             message_id: z.ZodString;
+            inbound_kind: z.ZodEnum<{
+                message: "message";
+                event: "event";
+            }>;
         }, z.core.$strip>>;
     }, z.core.$strip>;
     session_id: z.ZodString;
@@ -26650,6 +26658,10 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             route: z.ZodString;
             address: z.ZodString;
             message_id: z.ZodString;
+            inbound_kind: z.ZodEnum<{
+                message: "message";
+                event: "event";
+            }>;
         }, z.core.$strip>>;
         cause: z.ZodEnum<{
             superseded: "superseded";

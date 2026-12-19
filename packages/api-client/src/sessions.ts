@@ -46,7 +46,14 @@ const inputEcho = z.object({
   text: z.string().nullable(),
   attachments: z.array(mediaRef),
   door: z.string(),
-  reply_to: z.object({ route: z.string(), address: z.string(), message_id: z.string() }).optional(),
+  reply_to: z
+    .object({
+      route: z.string(),
+      address: z.string(),
+      message_id: z.string(),
+      inbound_kind: z.enum(['message', 'event']),
+    })
+    .optional(),
 });
 
 /** `kind` is the engine's own word for what started the turn, `null` where it has not named it. */
