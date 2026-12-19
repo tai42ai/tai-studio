@@ -29,8 +29,9 @@ import {
   type DetailsStepModel,
   useAddServerDialog,
 } from './use-add-server-dialog';
+import type { ServerActEnd, ServerChange } from './use-server-act';
 
-const SCOPE = 'add server';
+const ACT: ServerChange = 'add server';
 
 const SUMMARY: CSSProperties = {
   display: 'grid',
@@ -216,7 +217,7 @@ function DetailsStep({
           Add
         </Button>
       </div>
-      {step.refusal !== null ? <WriteFailure error={step.refusal} scope={SCOPE} /> : null}
+      {step.refusal !== null ? <WriteFailure error={step.refusal} scope={ACT} /> : null}
     </form>
   );
 }
@@ -259,22 +260,25 @@ function AddedStep({
   }
   return (
     <div className="tai-stack">
-      <FleetOutcomeReport summary={summary} recycle={reload.recycle} scope={SCOPE} />
+      <FleetOutcomeReport summary={summary} recycle={reload.recycle} scope={ACT} />
       {next}
     </div>
   );
 }
 
 export function AddServerDialog({
+  end,
   onNeedsCredentials,
   onClose,
 }: {
+  /** How the add ended. */
+  readonly end: ServerActEnd;
   /** The added server's connector, listed and waiting for its client credentials; it takes this dialog's place. */
   readonly onNeedsCredentials: (connector: ConnectorView) => void;
   /** The dialog is done: dismissed, or the server was added and needs nothing more. */
   readonly onClose: () => void;
 }): ReactNode {
-  const { found, address, details, changeAddress, pending } = useAddServerDialog(onClose);
+  const { found, address, details, changeAddress, pending } = useAddServerDialog(end, onClose);
   const fieldRef = useStepFocus(found);
   let step: ReactNode;
   if (found === null) {

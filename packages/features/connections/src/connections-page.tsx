@@ -18,9 +18,10 @@
  * The last finished act's line stands on the view the person is on when it lands, or the
  * one the ending moves them to, until the person leaves that view, dismisses it, or
  * finishes another act; a refusal names its act and the connection's service; a share or unshare that
- * goes through leaves none; an act the server refused leaves its failure, and a sign-in
- * that ended without a connection its notice, unless the dialog that started it is
- * still open and shows it; a sub-services change that needs the vendor's consent and got
+ * goes through leaves none; an act the server refused leaves its failure, a server's
+ * add or removal whose reload did not reach every worker its report, and a sign-in that
+ * ended without a connection its notice, unless the dialog that started it is still open
+ * and shows it; a sub-services change that needs the vendor's consent and got
  * no sign-in link says so; a disconnect from a record's detail returns to the list where
  * the person is still on that record.
  */
@@ -40,10 +41,10 @@ import type { FlowAnswer } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
 import { connectionNamesOf } from './connection-names';
 import type { SubServicesSaved } from './connection-sub-services';
-import { ConnectionsScreen } from './connections-screen';
+import { ConnectionsScreen, type ListActEnds } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
-import type { ConnectionAct, ConnectionActEnds, ConnectionActFailure } from './use-connection-acts';
+import type { ConnectionAct, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
 
 export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode {
@@ -111,7 +112,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       });
     },
   });
-  const listEnds: ConnectionActEnds = {
+  const listEnds: ListActEnds = {
     share: { onDone: lineEnded, onFailed: failed('share') },
     unshare: { onDone: lineEnded, onFailed: failed('unshare') },
     disconnect: disconnectOn(null),
@@ -119,6 +120,12 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     install: {
       onFailed: (error) => {
         line.land({ kind: 'write-failed', scope: 'install', error });
+      },
+    },
+    server: {
+      onDone: lineEnded,
+      onFailed: (failure) => {
+        line.land({ kind: 'server-act', failure });
       },
     },
   };

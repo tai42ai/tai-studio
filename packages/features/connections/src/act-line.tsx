@@ -1,7 +1,12 @@
 /**
  * The line a finished act leaves on the Connections page: what it says and how it is shown.
  */
-import { AlertTriangleIcon, InstallFailure, WriteFailure } from '@tai42/studio-sdk';
+import {
+  AlertTriangleIcon,
+  FleetOutcomeReport,
+  InstallFailure,
+  WriteFailure,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { type FlowAnswer, outcomeLine } from './connect-outcome';
@@ -9,14 +14,17 @@ import type { ConnectionNames } from './connection-names';
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectorRefusalNotice, Notice, readConnectorRefusal } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
+import { reloadOutcome } from './reload-outcome';
 import type { ViewAct } from './use-connection-acts';
+import type { ServerAct, ServerActFailure, ServerChange } from './use-server-act';
 
 /**
  * A finished act's line, standing on the view the person is on when it lands, or the one the
  * ending moves them to, and dropped once they leave that view. `not-connected` is a sign-in
  * that ended without a connection, its `notice` saying how; `consent-required` a sub-services
  * change that needs the vendor's consent and got no sign-in link; `write-failed` an act the
- * server refused, `error` its rejected value and `about` the act and its subject. A line in a
+ * server refused, `error` its rejected value and `about` the act and its subject; `server-act`
+ * an act on a server that was refused or whose reload did not reach every worker. A line in a
  * connector's words holds what they are found by, not the words: the reads that decide them may
  * land after it.
  */
@@ -37,7 +45,38 @@ export type ActLine =
       readonly scope: ViewAct;
       readonly about?: string;
       readonly error: unknown;
-    };
+    }
+  | { readonly kind: 'server-act'; readonly failure: ServerActFailure };
+
+/** Each act on a server as its failure names it after "Could not". */
+const SERVER_ACT: Record<ServerAct, (service: string) => string> = {
+  'add server': (service) => `add ${service}`,
+  'remove server': (service) => `remove ${service}`,
+  'client credentials': (service) => `save the client credentials of ${service}`,
+};
+
+const SERVER_CHANGED: Record<ServerChange, (service: string) => string> = {
+  'add server': (service) => `${service} was added.`,
+  'remove server': (service) => `${service} was removed.`,
+};
+
+function ServerActLine({ failure }: { readonly failure: ServerActFailure }): ReactNode {
+  const { act, service } = failure;
+  if (failure.kind === 'refused') {
+    return <WriteFailure error={failure.error} scope={act} about={SERVER_ACT[act](service)} />;
+  }
+  const { reload } = failure;
+  return (
+    <div className="tai-stack tai-stack-3">
+      <p style={{ margin: 0 }}>{SERVER_CHANGED[failure.act](service)}</p>
+      <FleetOutcomeReport
+        summary={reloadOutcome(reload).summary}
+        recycle={reload.recycle}
+        scope={act}
+      />
+    </div>
+  );
+}
 
 export function ActLineNotice({
   line,
@@ -78,6 +117,8 @@ export function ActLineNotice({
         />
       );
     }
+    case 'server-act':
+      return <ServerActLine failure={line.failure} />;
     case 'consent-required':
       return (
         <div role="alert" className="tai-warn-state tai-stack tai-stack-2">

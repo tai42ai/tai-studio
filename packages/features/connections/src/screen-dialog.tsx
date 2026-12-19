@@ -24,6 +24,7 @@ import { RemoveServerDialog } from './remove-server-dialog';
 import { serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
 import type { ConnectionActFailure } from './use-connection-acts';
+import type { ServerActEnd } from './use-server-act';
 
 export type ScreenDialog =
   | {
@@ -70,6 +71,7 @@ export function ScreenDialogView({
     readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
     readonly signIn: ActFailure<OAuthNotice>;
     readonly install: ActFailure<unknown>;
+    readonly server: ServerActEnd;
   };
   /** A finished connect's answer, the connector it was made on, and the ask its dialog named. */
   readonly onConnected: (answer: FlowAnswer, connectorId: string, ask: string | null) => void;
@@ -133,10 +135,20 @@ export function ScreenDialogView({
         />
       );
     case 'add-server':
-      return <AddServerDialog onNeedsCredentials={onNeedsCredentials} onClose={onClose} />;
+      return (
+        <AddServerDialog
+          end={ends.server}
+          onNeedsCredentials={onNeedsCredentials}
+          onClose={onClose}
+        />
+      );
     case 'credentials':
-      return <ClientCredentialsDialog connector={dialog.connector} onClose={onClose} />;
+      return (
+        <ClientCredentialsDialog connector={dialog.connector} end={ends.server} onClose={onClose} />
+      );
     case 'remove':
-      return <RemoveServerDialog connector={dialog.connector} onClose={onClose} />;
+      return (
+        <RemoveServerDialog connector={dialog.connector} end={ends.server} onClose={onClose} />
+      );
   }
 }

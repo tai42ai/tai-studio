@@ -27,6 +27,9 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { signInChoice, SignInServiceField, UnlistedService } from './sign-in-service';
+import { type ServerAct, type ServerActEnd, tellServerActEnd } from './use-server-act';
+
+const ACT: ServerAct = 'client credentials';
 
 const CHOOSE_SERVICE = 'Choose the sign-in service this app belongs to.';
 
@@ -129,11 +132,13 @@ function CredentialsForm({
   connector,
   saving,
   onSaving,
+  end,
   onClose,
 }: {
   readonly connector: ConnectorView;
   readonly saving: boolean;
   readonly onSaving: (saving: boolean) => void;
+  readonly end: ServerActEnd;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -151,11 +156,13 @@ function CredentialsForm({
   const save = async (): Promise<void> => {
     onSaving(true);
     try {
-      await api.setVendorApp(connector.item, connector.id, {
+      const answer = api.setVendorApp(connector.item, connector.id, {
         client_id: clientId.trim(),
         client_secret: secret === '' ? null : secret,
         issuer,
       });
+      void tellServerActEnd(end, { act: ACT, service: connector.display_name }, answer);
+      await answer;
     } finally {
       onSaving(false);
     }
@@ -165,7 +172,7 @@ function CredentialsForm({
     <DialogForm
       submitLabel="Save"
       pendingLabel="Saving"
-      errorScope="client credentials"
+      errorScope={ACT}
       submitDisabled={issuer === null || missingId}
       cancelDisabled={saving}
       onSubmit={save}
@@ -227,15 +234,18 @@ function CredentialsForm({
 
 export function ClientCredentialsDialog({
   connector,
+  end,
   onClose,
 }: {
   /** The connector, with the installed item that ships it. */
   readonly connector: ConnectorView;
+  /** How the save ended. */
+  readonly end: ServerActEnd;
   /** The credentials were saved, or the dialog dismissed. */
   readonly onClose: () => void;
 }): ReactNode {
   const [saving, setSaving] = useState(false);
-  // A refused save has no other seat, so the dialog stays until the answer.
+  // The dialog shows a refused save while it is open: it stays until the answer.
   const close = (): void => {
     if (!saving) onClose();
   };
@@ -248,7 +258,13 @@ export function ClientCredentialsDialog({
         if (!open) close();
       }}
     >
-      <CredentialsForm connector={connector} saving={saving} onSaving={setSaving} onClose={close} />
+      <CredentialsForm
+        connector={connector}
+        saving={saving}
+        onSaving={setSaving}
+        end={end}
+        onClose={close}
+      />
     </Dialog>
   );
 }

@@ -4,7 +4,7 @@
  */
 import type { DiscoveredServer, MarketplaceInstallBody } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import {
@@ -15,8 +15,8 @@ import {
   installBodyOf,
   type ServerDraft,
 } from './add-server-model';
-import { refreshServers } from './refresh-connection';
 import { reloadOutcome } from './reload-outcome';
+import { type ServerActEnd, useServerChange } from './use-server-act';
 
 const NO_ERRORS: DraftErrors = { identifier: null, name: null };
 
@@ -46,16 +46,15 @@ function useAddressStep(onFound: (found: DiscoveredServer) => void) {
 }
 
 /** Step 2: the fields and the install. */
-function useDetailsStep(found: DiscoveredServer | null, onClose: () => void) {
+function useDetailsStep(found: DiscoveredServer | null, end: ServerActEnd, onClose: () => void) {
   const api = useApi();
-  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<ServerDraft>({ identifier: '', name: '', scopes: '' });
   const [submitted, setSubmitted] = useState(false);
-  const add = useMutation({
-    mutationFn: (body: MarketplaceInstallBody) => api.installMarketplacePlugin(body),
-    onSuccess: () => {
-      refreshServers(queryClient);
-    },
+  const add = useServerChange({
+    act: 'add server',
+    service: draft.name.trim(),
+    change: (body: MarketplaceInstallBody) => api.installMarketplacePlugin(body),
+    end,
   });
   const errors = draftErrors(draft);
   return {
@@ -89,9 +88,9 @@ function useDetailsStep(found: DiscoveredServer | null, onClose: () => void) {
 export type AddressStepModel = ReturnType<typeof useAddressStep>;
 export type DetailsStepModel = ReturnType<typeof useDetailsStep>;
 
-export function useAddServerDialog(onClose: () => void) {
+export function useAddServerDialog(end: ServerActEnd, onClose: () => void) {
   const [found, setFound] = useState<DiscoveredServer | null>(null);
-  const details = useDetailsStep(found, onClose);
+  const details = useDetailsStep(found, end, onClose);
   const address = useAddressStep((next) => {
     setFound(next);
     details.fill(next);

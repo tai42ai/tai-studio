@@ -35,6 +35,7 @@ import { type ConnectDialog, notInstalledLine, useConnectPage } from './use-conn
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
+import type { ServerActEnd } from './use-server-act';
 import { useServiceOffers } from './use-service-offers';
 
 /** The line under Shared connections: an administrator's, in both states, once the list is read. */
@@ -57,6 +58,11 @@ export interface ConnectPage {
   readonly leave: (connector: string | null) => void;
 }
 
+/** The ends of the acts the list starts: on its connections and on its servers. */
+export interface ListActEnds extends ConnectionActEnds {
+  readonly server: ServerActEnd;
+}
+
 export function ConnectionsScreen({
   reads,
   connectPage,
@@ -72,8 +78,8 @@ export function ConnectionsScreen({
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
-  /** How each act on a listed connection ended. */
-  readonly ends: ConnectionActEnds;
+  /** How each act the list starts ended. */
+  readonly ends: ListActEnds;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
   const canConnect = useCanWrite(apiRoutes.post_api_connections_start.path);
@@ -193,6 +199,7 @@ export function ConnectionsScreen({
               disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
               signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
               install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
+              server: dialogs.endOfDialogAct(dialog, ends.server),
             }}
             onConnected={onConnected}
             onNeedsCredentials={(connector) => {

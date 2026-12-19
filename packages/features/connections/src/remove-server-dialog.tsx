@@ -6,35 +6,36 @@
  */
 import type { ConnectorView } from '@tai42/api-client';
 import { ConfirmDialog, FleetOutcomeReport, useApi } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { refreshServers } from './refresh-connection';
 import { reloadOutcome } from './reload-outcome';
+import { type ServerActEnd, type ServerChange, useServerChange } from './use-server-act';
 
-const SCOPE = 'remove server';
+const ACT: ServerChange = 'remove server';
 
 export function RemoveServerDialog({
   connector,
+  end,
   onClose,
 }: {
   /** The connector the server was added as; its `item` is the installed ref. */
   readonly connector: ConnectorView;
+  /** How the removal ended. */
+  readonly end: ServerActEnd;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () => api.uninstallMarketplacePlugin({ ref: connector.item }),
-    onSuccess: () => {
-      refreshServers(queryClient);
-    },
+  const remove = useServerChange({
+    act: ACT,
+    service: connector.display_name,
+    change: () => api.uninstallMarketplacePlugin({ ref: connector.item }),
+    end,
   });
   const reload = remove.data?.reload ?? null;
   const outcome = reload === null ? null : reloadOutcome(reload);
   const report =
     reload !== null && outcome?.settled === false ? (
-      <FleetOutcomeReport summary={outcome.summary} recycle={reload.recycle} scope={SCOPE} />
+      <FleetOutcomeReport summary={outcome.summary} recycle={reload.recycle} scope={ACT} />
     ) : null;
   return (
     <ConfirmDialog
@@ -51,11 +52,11 @@ export function RemoveServerDialog({
         });
       }}
       onClose={() => {
-        // The refusal and the report have no other seat, so the confirm stays until the answer.
+        // The confirm shows the refusal and the report while it is open: it stays until the answer.
         if (!remove.isPending) onClose();
       }}
       isPending={remove.isPending}
-      failure={{ error: remove.error, scope: SCOPE }}
+      failure={{ error: remove.error, scope: ACT }}
       disabledNote={report}
     >
       <p style={{ margin: 0 }}>
