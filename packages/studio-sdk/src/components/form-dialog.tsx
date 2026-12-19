@@ -10,10 +10,12 @@
  *
  * The caller owns mount/unmount: mount only while active, and any close gesture
  * (Cancel, Escape, overlay) calls `onClose`. `submitDisabled` blocks submission by
- * click AND by Enter — a disabled default button is not an implicit-submission target.
+ * click AND by Enter — a disabled default button is not an implicit-submission target —
+ * and so does a field of the form holding work its value does not carry yet (an upload).
  */
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 
+import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
 import { Dialog, type DialogProps } from './dialog';
 import { Button } from './primitives';
 import { WriteFailure } from './write-failure';
@@ -94,6 +96,8 @@ export function DialogForm({
 }: DialogFormProps): ReactNode {
   const [isPending, setIsPending] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
+  const readiness = useFormReadiness();
+  const blocked = submitDisabled || !readiness.ready;
   // Guards the post-await branches once a close or the caller has unmounted the form.
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -108,7 +112,7 @@ export function DialogForm({
     event.preventDefault();
     // Also covers a programmatic `requestSubmit` and a second Enter mid-flight, so the
     // action fires at most once per run.
-    if (isPending || submitDisabled) return;
+    if (isPending || blocked) return;
     setSubmitError(null);
     setIsPending(true);
     // `Promise.resolve().then(onSubmit)` routes a synchronous throw into the rejection
@@ -131,7 +135,7 @@ export function DialogForm({
 
   return (
     <form onSubmit={handleSubmit}>
-      {children}
+      <FormReadyScope value={readiness.hold}>{children}</FormReadyScope>
       {submitError != null && failureShownInBody?.(submitError) !== true ? (
         <WriteFailure error={submitError} scope={errorScope} />
       ) : null}
@@ -142,7 +146,7 @@ export function DialogForm({
         <Button
           type="submit"
           variant={submitVariant}
-          disabled={submitDisabled}
+          disabled={blocked}
           pending={isPending}
           pendingLabel={pendingLabel}
         >

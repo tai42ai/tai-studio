@@ -1803,6 +1803,15 @@ export interface FormPageSection {
 }
 
 // @public
+export interface FormReadiness {
+    readonly hold: HoldFormReady;
+    readonly ready: boolean;
+}
+
+// @public
+export const FormReadyScope: Provider<HoldFormReady>;
+
+// @public
 export interface FormValueUpdate {
     // (undocumented)
     readonly options: FormChoiceLists;
@@ -1898,6 +1907,9 @@ export type HolderPreviewState = {
     readonly status: 'ready';
     readonly holders: readonly ReferenceHolder[];
 };
+
+// @public
+export type HoldFormReady = () => () => void;
 
 // @public
 export const HooksIcon: IconComponent;
@@ -3631,7 +3643,6 @@ export interface SchemaFormProps {
     readonly maxUploadBytes?: number;
     // (undocumented)
     readonly onChange: (value: unknown) => void;
-    readonly onReadyChange?: (ready: boolean) => void;
     // (undocumented)
     readonly schema: JsonSchema;
     // (undocumented)
@@ -5175,6 +5186,9 @@ export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void
 
 // @public
 export function useFollowCopy<T>(copy: T, holds: (taken: T) => boolean, take: (copy: T) => void): T;
+
+// @public
+export function useFormReadiness(): FormReadiness;
 
 // @public
 export function useHolderHref(): (holder: ReferenceHolder) => HolderHref | null;

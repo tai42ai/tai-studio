@@ -54,7 +54,6 @@ import {
   MaxUploadBytesContext,
 } from './context';
 import { FieldNode } from './field-node';
-import { FormReadinessContext, useFormReadiness } from './form-readiness';
 import { DEFAULT_MAX_UPLOAD_BYTES } from './media';
 import { stackClass } from './styles';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
@@ -107,13 +106,6 @@ export interface SchemaFormProps {
    * to `validateAgainstSchema` as `fieldWording`, and the errors it returns carry them.
    */
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
-  /**
-   * Optional. Hears whether the value is whole each time that changes: `false` while a
-   * field holds work its value does not carry yet (an attachment uploading or failed, a
-   * typed attachment it refused), `true` once none does. The form starts whole; a caller
-   * holds its submit while it is not.
-   */
-  readonly onReadyChange?: (ready: boolean) => void;
 }
 
 /**
@@ -130,35 +122,31 @@ export function SchemaForm({
   maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
   expressionField,
   fieldWording,
-  onReadyChange,
 }: SchemaFormProps): ReactNode {
   // The prop overrides the ambient door for this form only; omitted, the
   // enclosing one flows through unchanged (providing `undefined` would BLIND the
   // form to a door the host wired above it).
   const ambientExpressionField = useContext(ExpressionFieldContext);
-  const holdReady = useFormReadiness(onReadyChange);
   return (
-    <FormReadinessContext.Provider value={holdReady}>
-      <CompletionProviderContext.Provider value={completionProvider}>
-        <MaxUploadBytesContext.Provider value={maxUploadBytes}>
-          <ExpressionFieldContext.Provider value={expressionField ?? ambientExpressionField}>
-            <div className={stackClass} data-testid={idPrefix}>
-              <FieldNode
-                schema={schema}
-                root={schema}
-                value={value}
-                onChange={onChange}
-                path=""
-                label={undefined}
-                required
-                errors={errors}
-                idPrefix={idPrefix}
-                fieldWording={fieldWording}
-              />
-            </div>
-          </ExpressionFieldContext.Provider>
-        </MaxUploadBytesContext.Provider>
-      </CompletionProviderContext.Provider>
-    </FormReadinessContext.Provider>
+    <CompletionProviderContext.Provider value={completionProvider}>
+      <MaxUploadBytesContext.Provider value={maxUploadBytes}>
+        <ExpressionFieldContext.Provider value={expressionField ?? ambientExpressionField}>
+          <div className={stackClass} data-testid={idPrefix}>
+            <FieldNode
+              schema={schema}
+              root={schema}
+              value={value}
+              onChange={onChange}
+              path=""
+              label={undefined}
+              required
+              errors={errors}
+              idPrefix={idPrefix}
+              fieldWording={fieldWording}
+            />
+          </div>
+        </ExpressionFieldContext.Provider>
+      </MaxUploadBytesContext.Provider>
+    </CompletionProviderContext.Provider>
   );
 }

@@ -538,6 +538,46 @@ describe('the editor of an existing agent', () => {
     });
   });
 
+  it('saves nothing while a kind setting holds a refused attachment link', async () => {
+    const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
+      Promise.resolve(template({ name })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        listAgentKinds: () =>
+          Promise.resolve({
+            items: [
+              kind({
+                kind_settings_schema: {
+                  type: 'object',
+                  properties: {
+                    files: { type: 'array', title: 'Files', items: { 'x-tai42-attachment': true } },
+                  },
+                },
+              }),
+            ],
+            total: 1,
+          }),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const save = await enabledSave('Save as v3');
+    const entry = await screen.findByRole('textbox', { name: 'Image URL or stored file' });
+    await user.type(entry, 'ftp://example.com/a.png{Enter}');
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(saveAgentVersion).not.toHaveBeenCalled();
+
+    await user.clear(entry);
+    await user.click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('re-saves an unchanged template with its kind folders as {name, source} and its kind settings as stored', async () => {
     const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
       Promise.resolve(template({ name, version: 3 })),

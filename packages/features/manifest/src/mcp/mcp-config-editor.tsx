@@ -16,6 +16,7 @@ import {
   ErrorState,
   Field,
   FleetOutcomeReport,
+  FormReadyScope,
   HolderList,
   installedMarketplacePluginsKey,
   mcpConfigSchemaKey,
@@ -27,6 +28,7 @@ import {
   Spinner,
   Textarea,
   useApi,
+  useFormReadiness,
   useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -197,6 +199,8 @@ function McpConfigEditor(props: {
 }): ReactNode {
   const draft = useMcpConfigDraft({ initialEntries: props.initialEntries });
   const { save } = draft;
+  // A form field holding work its value does not carry yet (an upload) holds the save.
+  const readiness = useFormReadiness();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
@@ -205,21 +209,23 @@ function McpConfigEditor(props: {
       {draft.conflict ? <ConflictBanner onLoadServerVersion={draft.loadServerVersion} /> : null}
 
       {draft.view === 'form' ? (
-        <EntryList
-          schema={props.schema}
-          entries={draft.entries}
-          status={props.status}
-          extensions={props.extensions}
-          extensionsError={props.extensionsError}
-          availableSecretKeys={props.availableSecretKeys}
-          keyPickingAvailable={props.keyPickingAvailable}
-          dirty={draft.dirty}
-          secretStoreBlockedReason={draft.secretStoreBlockedReason}
-          installedItems={props.installedItems}
-          refsByTitle={props.refsByTitle}
-          onPasteSecret={draft.onPasteSecret}
-          onChange={draft.setEntries}
-        />
+        <FormReadyScope value={readiness.hold}>
+          <EntryList
+            schema={props.schema}
+            entries={draft.entries}
+            status={props.status}
+            extensions={props.extensions}
+            extensionsError={props.extensionsError}
+            availableSecretKeys={props.availableSecretKeys}
+            keyPickingAvailable={props.keyPickingAvailable}
+            dirty={draft.dirty}
+            secretStoreBlockedReason={draft.secretStoreBlockedReason}
+            installedItems={props.installedItems}
+            refsByTitle={props.refsByTitle}
+            onPasteSecret={draft.onPasteSecret}
+            onChange={draft.setEntries}
+          />
+        </FormReadyScope>
       ) : (
         <>
           <Field
@@ -246,8 +252,12 @@ function McpConfigEditor(props: {
           <Button
             type="button"
             variant="primary"
-            onClick={draft.onSave}
-            disabled={save.isPending || draft.secretStoreBlockedReason !== undefined}
+            onClick={() => {
+              if (readiness.ready) draft.onSave();
+            }}
+            disabled={
+              save.isPending || draft.secretStoreBlockedReason !== undefined || !readiness.ready
+            }
           >
             Save config
           </Button>

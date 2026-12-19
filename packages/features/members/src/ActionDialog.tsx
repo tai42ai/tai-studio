@@ -22,10 +22,12 @@ import {
   Dialog,
   errorMessage,
   ErrorState,
+  FormReadyScope,
   type JsonSchema,
   SchemaForm,
   type SchemaFormErrors,
   useApi,
+  useFormReadiness,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
@@ -72,6 +74,7 @@ export function ActionDialog({
   const [value, setValue] = useState<unknown>(() => defaultValueForSchema(inputSchema));
   const [errors, setErrors] = useState<SchemaFormErrors>({});
   const [confirming, setConfirming] = useState(false);
+  const readiness = useFormReadiness();
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -109,6 +112,7 @@ export function ActionDialog({
   }
 
   const submit = (): void => {
+    if (!readiness.ready) return;
     // A submit starts with no verdict of an earlier save.
     mutation.reset();
     if (hasInput) {
@@ -133,13 +137,15 @@ export function ActionDialog({
       }}
     >
       {hasInput ? (
-        <SchemaForm
-          schema={inputSchema}
-          value={value}
-          onChange={setValue}
-          errors={errors}
-          idPrefix={`member-action-${descriptor.key}`}
-        />
+        <FormReadyScope value={readiness.hold}>
+          <SchemaForm
+            schema={inputSchema}
+            value={value}
+            onChange={setValue}
+            errors={errors}
+            idPrefix={`member-action-${descriptor.key}`}
+          />
+        </FormReadyScope>
       ) : null}
       {confirming ? (
         <p role="alert" style={destructiveStyle} data-testid="member-action-confirm">
@@ -157,6 +163,7 @@ export function ActionDialog({
           type="button"
           variant={descriptor.destructive ? 'danger' : 'primary'}
           onClick={submit}
+          disabled={!readiness.ready}
           pending={mutation.isPending}
           pendingLabel="Working"
         >

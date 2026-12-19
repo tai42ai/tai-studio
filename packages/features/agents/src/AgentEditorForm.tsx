@@ -15,9 +15,11 @@
 import type { AgentTemplate } from '@tai42/api-client';
 import {
   Button,
+  FormReadyScope,
   SectionedFormPage,
   useAppNavigate,
   useFollowCopy,
+  useFormReadiness,
   useRegisterDirty,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
@@ -156,7 +158,9 @@ export function AgentEditorForm({
     control.focus({ preventScroll: true });
   }, [refusal]);
   const disabled = save.isPending || readOnly;
-  const canSave = !disabled && draft.kind !== '' && save.ready;
+  // A kind setting holding work its value does not carry yet (an upload) holds the save.
+  const readiness = useFormReadiness();
+  const canSave = !disabled && draft.kind !== '' && save.ready && readiness.ready;
   const change = (patch: Partial<AgentDraft>): void => {
     setDraft((current) => ({ ...current, ...patch }));
   };
@@ -181,15 +185,17 @@ export function AgentEditorForm({
             Shared with you. Only its owner can change this agent.
           </p>
         ) : null}
-        <AgentEditorSections
-          draft={draft}
-          change={change}
-          isNew={isNew}
-          kind={kind}
-          schema={schema}
-          refusal={refusal}
-          disabled={disabled}
-        />
+        <FormReadyScope value={readiness.hold}>
+          <AgentEditorSections
+            draft={draft}
+            change={change}
+            isNew={isNew}
+            kind={kind}
+            schema={schema}
+            refusal={refusal}
+            disabled={disabled}
+          />
+        </FormReadyScope>
         {readOnly ? null : (
           <EditorFooter
             saveRef={saveRef}
@@ -198,7 +204,7 @@ export function AgentEditorForm({
             canSave={canSave}
             refusal={refusal}
             onSave={() => {
-              save.save(draft);
+              if (canSave) save.save(draft);
             }}
             onReload={
               onReload === undefined

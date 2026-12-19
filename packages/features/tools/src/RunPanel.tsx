@@ -19,6 +19,7 @@ import {
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
+  FormReadyScope,
   type JsonSchema,
   SchemaForm,
   Skeleton,
@@ -76,7 +77,7 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
         <Button
           type="submit"
           variant="primary"
-          disabled={!run.canRunSync || !run.formReady}
+          disabled={!run.canRunSync || !run.readiness.ready}
           pending={run.run.isPending}
           pendingLabel="Running"
         >
@@ -88,7 +89,7 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
           type="button"
           variant="secondary"
           onClick={run.onRunInBackground}
-          disabled={!run.canRunBackground || !run.formReady}
+          disabled={!run.canRunBackground || !run.readiness.ready}
           pending={run.background.isPending}
           pendingLabel="Submitting"
         >
@@ -167,13 +168,14 @@ export function AutoFormRunPanel({
       ) : null}
 
       <form onSubmit={run.onSubmit} className="tai-stack">
-        <SchemaForm
-          schema={schema}
-          value={run.value}
-          onChange={run.setValue}
-          errors={run.errors}
-          onReadyChange={run.onFormReadyChange}
-        />
+        <FormReadyScope value={run.readiness.hold}>
+          <SchemaForm
+            schema={schema}
+            value={run.value}
+            onChange={run.setValue}
+            errors={run.errors}
+          />
+        </FormReadyScope>
         <SubjectSection
           open={run.subject.open}
           onToggle={() => {

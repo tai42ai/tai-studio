@@ -5,10 +5,12 @@
  */
 import type { ApiClient } from '@tai42/api-client';
 import { act, render, screen } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { type SyntheticEvent, useState } from 'react';
 import { type Mock, vi } from 'vitest';
 
 import { ApiProvider } from '../hooks/useApi';
+import { FormReadyScope, useFormReadiness } from './form-readiness';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
 
@@ -93,7 +95,7 @@ function Harness({
   readonly onSubmit: () => void;
 }) {
   const [value, setValue] = useState<unknown>(initial);
-  const [ready, setReady] = useState(true);
+  const readiness = useFormReadiness();
   return (
     <form
       onSubmit={(event: SyntheticEvent) => {
@@ -101,14 +103,11 @@ function Harness({
         onSubmit();
       }}
     >
-      <SchemaForm
-        schema={ATTACHMENT_FORM_SCHEMA}
-        value={value}
-        onChange={setValue}
-        onReadyChange={setReady}
-      />
+      <FormReadyScope value={readiness.hold}>
+        <SchemaForm schema={ATTACHMENT_FORM_SCHEMA} value={value} onChange={setValue} />
+      </FormReadyScope>
       <output data-testid="value">{JSON.stringify(value)}</output>
-      <output data-testid="ready">{ready ? 'ready' : 'not ready'}</output>
+      <output data-testid="ready">{readiness.ready ? 'ready' : 'not ready'}</output>
     </form>
   );
 }
@@ -120,7 +119,7 @@ export interface AttachmentForm {
   readonly submit: Mock;
   readonly fileInput: HTMLInputElement;
   readonly value: () => unknown;
-  /** What the form last reported: `ready` or `not ready`. */
+  /** What the form's readiness scope reads: `ready` or `not ready`. */
   readonly ready: () => string;
 }
 
@@ -145,3 +144,21 @@ export function renderAttachmentForm(initial: unknown = { attachments: [] }): At
 }
 
 export const png = (name: string): File => new File(['12345'], name, { type: 'image/png' });
+
+/** A schema of one attachments field, for a host's test of its submit. */
+export const ATTACHMENTS_ONLY_SCHEMA: JsonSchema = {
+  type: 'object',
+  properties: {
+    files: { type: 'array', title: 'Files', items: { 'x-tai42-attachment': true, type: 'string' } },
+  },
+};
+
+/**
+ * Hold the enclosing form not ready: its typed entry refuses a link of another scheme.
+ * Returns the entry's input, whose clearing releases the hold.
+ */
+export async function refuseTypedEntry(user: UserEvent): Promise<HTMLElement> {
+  const input = screen.getByRole('textbox', { name: 'Image URL or stored file' });
+  await user.type(input, 'ftp://example.com/a.png{Enter}');
+  return input;
+}

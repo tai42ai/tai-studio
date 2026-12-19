@@ -1,7 +1,10 @@
+import type { ApiClient } from '@tai42/api-client';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ApiProvider } from '../hooks/useApi';
+import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../schema-form/test-attachment-form';
 import type { JsonSchema } from '../schema-form/types';
 import { ElicitationForm } from './ElicitationForm';
 
@@ -81,5 +84,24 @@ describe('ElicitationForm', () => {
     expect(screen.getByText('Where to?')).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'City' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Submit' })).toHaveAccessibleName('Submit');
+  });
+
+  it('holds its submit while a field of the answer is not ready', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <ApiProvider value={{} as ApiClient}>
+        <ElicitationForm message="m" schema={ATTACHMENTS_ONLY_SCHEMA} onSubmit={onSubmit} />
+      </ApiProvider>,
+    );
+    const entry = await refuseTypedEntry(user);
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(entry);
+    await user.click(submit);
+    expect(onSubmit).toHaveBeenCalledWith({});
   });
 });

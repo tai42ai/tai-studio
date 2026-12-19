@@ -48,7 +48,8 @@ export function SinglePageForm({
   readonly submitLabel: string | undefined;
   readonly updateFailedLabel: string | undefined;
   readonly reactionError: ReactionFailure | null;
-  /** A round trip of the form is in flight, so nothing moves it on. */
+  /** A round trip of the form is in flight, or a field holds work its value does not carry
+   *  yet, so nothing moves it on. */
   readonly busy: boolean;
   /** That round trip is the answer's. */
   readonly submitting: boolean;
@@ -124,7 +125,8 @@ export function SteppedForm({
   readonly updateFailedLabel: string | undefined;
   readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
   readonly reactionError: ReactionFailure | null;
-  /** A round trip of the form is in flight, so nothing moves it on. */
+  /** A round trip of the form is in flight, or a field holds work its value does not carry
+   *  yet, so nothing moves it on. */
   readonly busy: boolean;
   /** That round trip is the answer's. */
   readonly submitting: boolean;

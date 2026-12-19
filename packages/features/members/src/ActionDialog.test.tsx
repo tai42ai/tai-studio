@@ -262,3 +262,32 @@ describe('ActionDialog provider name', () => {
     expect(screen.getByRole('dialog', { name: 'Invite' })).toHaveAccessibleDescription('Beta');
   });
 });
+
+describe('ActionDialog input not ready', () => {
+  it('invokes nothing while a field of the input holds a refused attachment link', async () => {
+    const user = userEvent.setup();
+    const invokeMemberAction = vi.fn().mockResolvedValue({ result: {} });
+    renderDialog({ invokeMemberAction } as unknown as ApiClient, {
+      descriptor: descriptor({
+        input_schema: {
+          type: 'object',
+          properties: {
+            files: { type: 'array', title: 'Files', items: { 'x-tai42-attachment': true } },
+          },
+        },
+      }),
+    });
+    const entry = await screen.findByRole('textbox', { name: 'Image URL or stored file' });
+    await user.type(entry, 'ftp://example.com/a.png{Enter}');
+    const run = screen.getByRole('button', { name: 'Run action' });
+    expect(run).toBeDisabled();
+    await user.click(run);
+    expect(invokeMemberAction).not.toHaveBeenCalled();
+
+    await user.clear(entry);
+    await user.click(run);
+    await waitFor(() => {
+      expect(invokeMemberAction).toHaveBeenCalledTimes(1);
+    });
+  });
+});

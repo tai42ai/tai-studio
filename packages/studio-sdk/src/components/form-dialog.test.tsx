@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SchemaForm } from '../schema-form/SchemaForm';
+import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../schema-form/test-attachment-form';
 import { listingRefusal, renderWithRefusalReaders } from '../test-listing-refusals';
 import { FormDialog } from './form-dialog';
 
@@ -425,5 +427,30 @@ describe('FormDialog', () => {
     await user.click(submit());
     expect(await screen.findByText('the store is offline')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('holds its submit, by click and by Enter, while a field of its form is not ready', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithRefusalReaders(
+      <FormDialog
+        errorScope="save"
+        title="Attach files"
+        submitLabel="Save"
+        pendingLabel="Saving"
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+      >
+        <SchemaForm schema={ATTACHMENTS_ONLY_SCHEMA} value={{}} onChange={vi.fn()} />
+      </FormDialog>,
+    );
+    const entry = await refuseTypedEntry(user);
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    await user.type(entry, '{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(entry);
+    expect(save).toBeEnabled();
   });
 });

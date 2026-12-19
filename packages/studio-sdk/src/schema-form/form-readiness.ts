@@ -1,41 +1,49 @@
 /**
  * Whether a form's value is whole: a field holding work its value does not carry yet
  * (an upload in flight or failed, a typed text it refused) holds the form not ready
- * until that work settles or leaves, and the form reports each change of the whole.
+ * until that work settles or leaves. The host that submits opens the scope around its
+ * forms and starts nothing while it reads not ready.
  */
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 /** Holds the form not ready; the returned function releases the hold. */
 export type HoldFormReady = () => () => void;
 
 const noHold: HoldFormReady = () => () => undefined;
 
-export const FormReadinessContext = createContext<HoldFormReady>(noHold);
+const FormReadinessContext = createContext<HoldFormReady>(noHold);
 
-/** Holds the enclosing form not ready while `ready` is false. */
+/**
+ * The scope a submitting host opens around its forms, given its readiness's `hold`; a
+ * field outside any scope holds nothing.
+ */
+export const FormReadyScope = FormReadinessContext.Provider;
+
+/** Holds the enclosing scope not ready while `ready` is false. */
 export function useFormReadyHold(ready: boolean): void {
   const hold = useContext(FormReadinessContext);
   useEffect(() => (ready ? undefined : hold()), [ready, hold]);
 }
 
-/**
- * The hold a form hands its fields: `onReadyChange` hears `false` as the first hold is
- * taken and `true` as the last is released.
- */
-export function useFormReadiness(
-  onReadyChange: ((ready: boolean) => void) | undefined,
-): HoldFormReady {
+/** A submitting host's readiness: `ready` while no field in its scope holds it. */
+export interface FormReadiness {
+  /** No field in its scope holds it. */
+  readonly ready: boolean;
+  /** The value its {@link FormReadyScope} carries. */
+  readonly hold: HoldFormReady;
+}
+
+/** The readiness a submitting host holds its submit on, and opens a {@link FormReadyScope} with. */
+export function useFormReadiness(): FormReadiness {
   const holds = useRef(new Set<symbol>());
-  const report = useRef(onReadyChange);
-  useLayoutEffect(() => {
-    report.current = onReadyChange;
-  });
-  return useCallback(() => {
-    const hold = Symbol('hold');
-    holds.current.add(hold);
-    if (holds.current.size === 1) report.current?.(false);
+  const [ready, setReady] = useState(true);
+  const hold = useCallback<HoldFormReady>(() => {
+    const token = Symbol('hold');
+    holds.current.add(token);
+    setReady(false);
     return () => {
-      if (holds.current.delete(hold) && holds.current.size === 0) report.current?.(true);
+      if (holds.current.delete(token) && holds.current.size === 0) setReady(true);
     };
   }, []);
+  return { ready, hold };
 }

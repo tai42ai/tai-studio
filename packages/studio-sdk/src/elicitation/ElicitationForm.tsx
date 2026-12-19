@@ -15,6 +15,7 @@ import { useState } from 'react';
 
 import { Button } from '../components/primitives';
 import { defaultValueForSchema } from '../schema-form/default-value';
+import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
 import { SchemaForm } from '../schema-form/SchemaForm';
 import type { JsonSchema, SchemaFormErrors } from '../schema-form/types';
 import { validateAgainstSchema } from '../schema-form/validate';
@@ -48,8 +49,10 @@ export function ElicitationForm({
 }: ElicitationFormProps): ReactNode {
   const [value, setValue] = useState<unknown>(() => defaultValueForSchema(schema));
   const [errors, setErrors] = useState<SchemaFormErrors>({});
+  const readiness = useFormReadiness();
 
   const submit = () => {
+    if (!readiness.ready) return;
     const found = validateAgainstSchema(schema, value);
     setErrors(found);
     if (Object.keys(found).length === 0) {
@@ -65,15 +68,17 @@ export function ElicitationForm({
       <div className="tai-prose">
         <p>{message}</p>
       </div>
-      <SchemaForm
-        schema={schema}
-        value={value}
-        onChange={setValue}
-        errors={errors}
-        idPrefix="elicit-form"
-      />
+      <FormReadyScope value={readiness.hold}>
+        <SchemaForm
+          schema={schema}
+          value={value}
+          onChange={setValue}
+          errors={errors}
+          idPrefix="elicit-form"
+        />
+      </FormReadyScope>
       <div className="tai-row">
-        <Button variant="primary" onClick={submit} disabled={busy}>
+        <Button variant="primary" onClick={submit} disabled={busy || !readiness.ready}>
           {submitLabel}
         </Button>
         {onCancel && (

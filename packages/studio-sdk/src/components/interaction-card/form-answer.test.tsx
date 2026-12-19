@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { StreamInteraction } from '../../hooks/interactions-stream';
+import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../../schema-form/test-attachment-form';
 import { deferred } from '../../testing';
 import { MALFORMED, question, renderCard, type SentData } from './test-question-card';
 
@@ -2323,6 +2324,33 @@ describe("Form answer — a text slot's value", () => {
     await user.click(screen.getByRole('radio', { name: 's' }));
     await waitFor(() => {
       expect(screen.getByTestId('form-slot-total')).toHaveTextContent('Pending');
+    });
+  });
+});
+
+describe('Form answer — a field not ready', () => {
+  it('holds the Submit while a field of the form is not ready', async () => {
+    const user = userEvent.setup();
+    const answer = vi.fn().mockResolvedValue(undefined);
+    renderCard(
+      question({
+        interaction_id: 'q-form-files',
+        answer_format: 'form',
+        question: 'Add the files',
+        format_payload: { schema: ATTACHMENTS_ONLY_SCHEMA },
+      }),
+      { answer },
+    );
+    const entry = await refuseTypedEntry(user);
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(answer).not.toHaveBeenCalled();
+
+    await user.clear(entry);
+    await user.click(submit);
+    await waitFor(() => {
+      expect(answer).toHaveBeenCalledWith('q-form-files', { answer: {} });
     });
   });
 });

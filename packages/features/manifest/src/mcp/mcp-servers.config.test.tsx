@@ -139,6 +139,37 @@ describe('McpServersSection — config editor', () => {
     expect(await screen.findByText(/Saved \(1 env keys\)/)).toBeInTheDocument();
   });
 
+  it('saves nothing while an entry field holds a refused attachment link', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = vi.fn();
+    const client = {
+      getMcpStatus: vi.fn().mockResolvedValue(status()),
+      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST_CONFIGURED),
+      getMcpConfigSchema: vi.fn().mockResolvedValue({
+        ...MCP_SCHEMA,
+        properties: {
+          ...MCP_SCHEMA.properties,
+          files: { type: 'array', title: 'Files', items: { 'x-tai42-attachment': true } },
+        },
+      }),
+      listExtensions: vi.fn().mockResolvedValue([]),
+      setMcpConfig,
+    };
+    renderWithProviders(<McpServersSection />, { client });
+
+    const entry = await screen.findByTestId('mcp-entry-0');
+    await user.type(within(entry).getByLabelText('Title'), '2');
+    const link = within(entry).getByRole('textbox', { name: 'Image URL or stored file' });
+    await user.type(link, 'ftp://example.com/a.png{Enter}');
+    const save = screen.getByRole('button', { name: /Save config/ });
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(setMcpConfig).not.toHaveBeenCalled();
+
+    await user.clear(link);
+    expect(save).toBeEnabled();
+  });
+
   it('wears the ghost style on an editable entry Remove server, not filled danger', async () => {
     const client = {
       getMcpStatus: vi.fn().mockResolvedValue(status()),

@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { type ApiClient, ApiProvider } from '../hooks/useApi';
 import { JSON_SCHEMA_META_URI } from '../schema-form/json-schema-meta';
+import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../schema-form/test-attachment-form';
 import { ExtensionComboBuilder } from './extension-combo-builder';
 import { AlertTriangleIcon, XCircleIcon } from './icons';
 
@@ -420,5 +422,30 @@ describe('ExtensionComboBuilder', () => {
       'tai-btn',
     );
     expect(screen.getByRole('button', { name: 'Add extension set' })).toBeInTheDocument();
+  });
+});
+
+describe('ExtensionComboBuilder — a settings field not ready', () => {
+  it('keeps Add off while a settings form holds a field that is not ready', async () => {
+    const user = userEvent.setup();
+    const files: Extension = {
+      name: 'files_ext',
+      kind: 'wrapper',
+      multiple: true,
+      config_schema: ATTACHMENTS_ONLY_SCHEMA,
+    };
+    render(
+      <ApiProvider value={{} as ApiClient}>
+        <ExtensionComboBuilder available={[files]} value={[]} onChange={vi.fn()} />
+      </ApiProvider>,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'files_ext' }));
+    const add = screen.getByRole('button', { name: 'Add extension set' });
+    expect(add).toBeEnabled();
+
+    const entry = await refuseTypedEntry(user);
+    expect(add).toBeDisabled();
+    await user.clear(entry);
+    expect(add).toBeEnabled();
   });
 });

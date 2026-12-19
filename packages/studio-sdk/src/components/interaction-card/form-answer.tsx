@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import { isRecord } from '../../guards';
 import { changedTopLevelKeys } from '../../schema-form/changed-fields';
 import { firstPageWithError } from '../../schema-form/error-pages';
+import { FormReadyScope, useFormReadiness } from '../../schema-form/form-readiness';
 import { schemaWithSendOptions, withFoldedUpdate } from '../../schema-form/offered-choices';
 import { fieldNamesOf } from '../../schema-form/page-elements';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
@@ -189,25 +190,29 @@ function SchemaFormAnswer({
     onSubmit,
     pending,
   });
-  const busy = submitting || checking || reacting;
+  // A field holding work its value does not carry yet (an upload) moves nothing on either.
+  const readiness = useFormReadiness();
+  const busy = submitting || checking || reacting || !readiness.ready;
 
   // No declared pages: the whole form on one surface.
   if (pages.length === 0) {
     return (
-      <SinglePageForm
-        schema={effectiveSchema}
-        value={value}
-        errors={errors}
-        options={options}
-        fieldWording={fieldWording}
-        submitLabel={submitLabel}
-        updateFailedLabel={updateFailedLabel}
-        reactionError={reactionError}
-        busy={busy}
-        submitting={submitting}
-        onChange={handleChange}
-        onSubmit={() => void submit()}
-      />
+      <FormReadyScope value={readiness.hold}>
+        <SinglePageForm
+          schema={effectiveSchema}
+          value={value}
+          errors={errors}
+          options={options}
+          fieldWording={fieldWording}
+          submitLabel={submitLabel}
+          updateFailedLabel={updateFailedLabel}
+          reactionError={reactionError}
+          busy={busy}
+          submitting={submitting}
+          onChange={handleChange}
+          onSubmit={() => void submit()}
+        />
+      </FormReadyScope>
     );
   }
 
@@ -224,29 +229,31 @@ function SchemaFormAnswer({
   };
 
   return (
-    <SteppedForm
-      pages={pages}
-      step={step}
-      currentPage={currentPage}
-      isLast={step === pages.length - 1}
-      schema={effectiveSchema}
-      objectValue={objectValue}
-      value={value}
-      errors={errors}
-      options={options}
-      reactionDisplay={reactionDisplay}
-      backLabel={backLabel}
-      stepProgressLabel={stepProgressLabel}
-      updateFailedLabel={updateFailedLabel}
-      fieldWording={fieldWording}
-      reactionError={reactionError}
-      busy={busy}
-      submitting={submitting}
-      checking={checking}
-      onChange={handleChange}
-      onBack={back}
-      onNext={() => void advance(currentPage)}
-      onSubmit={() => void submit()}
-    />
+    <FormReadyScope value={readiness.hold}>
+      <SteppedForm
+        pages={pages}
+        step={step}
+        currentPage={currentPage}
+        isLast={step === pages.length - 1}
+        schema={effectiveSchema}
+        objectValue={objectValue}
+        value={value}
+        errors={errors}
+        options={options}
+        reactionDisplay={reactionDisplay}
+        backLabel={backLabel}
+        stepProgressLabel={stepProgressLabel}
+        updateFailedLabel={updateFailedLabel}
+        fieldWording={fieldWording}
+        reactionError={reactionError}
+        busy={busy}
+        submitting={submitting}
+        checking={checking}
+        onChange={handleChange}
+        onBack={back}
+        onNext={() => void advance(currentPage)}
+        onSubmit={() => void submit()}
+      />
+    </FormReadyScope>
   );
 }
