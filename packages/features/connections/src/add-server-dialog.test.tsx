@@ -68,6 +68,12 @@ const escape = (): void => {
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 };
 
+const pressOverlay = async (): Promise<void> => {
+  const overlay = document.querySelector<HTMLElement>('.tai-overlay');
+  if (overlay === null) throw new Error('the dialog draws no overlay');
+  await userEvent.setup({ pointerEventsCheck: 0 }).click(overlay);
+};
+
 const press = (name: string): void => {
   fireEvent.click(screen.getByRole('button', { name }));
 };
@@ -89,18 +95,31 @@ describe('the address', () => {
     expect(opened.client.lookUpMarketplaceAddress).not.toHaveBeenCalled();
   });
 
-  it('is looked up on Enter once, Escape held until the answer', async () => {
+  it('is looked up on Enter once', async () => {
     const answer = deferred<DiscoveredServer>();
     const opened = open({ lookUpMarketplaceAddress: vi.fn(() => answer.promise) });
     await lookUp(opened);
     expect(await screen.findByRole('status', { name: 'Looking up' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Look up/ }));
     expect(opened.client.lookUpMarketplaceAddress).toHaveBeenCalledExactlyOnceWith(ADDRESS);
-    escape();
-    expect(opened.onClose).not.toHaveBeenCalled();
     answer.resolve(discovered());
     expect(await screen.findByLabelText('Identifier')).toHaveFocus();
-    escape();
+  });
+
+  it.each([
+    { way: 'Escape', leave: (user: Opened['user']) => user.keyboard('{Escape}') },
+    { way: 'the overlay', leave: pressOverlay },
+    {
+      way: 'Cancel',
+      leave: (user: Opened['user']) => user.click(screen.getByRole('button', { name: 'Cancel' })),
+    },
+  ])('may be left by $way while it is looked up', async ({ leave }) => {
+    const opened = open({
+      lookUpMarketplaceAddress: vi.fn(() => new Promise<DiscoveredServer>(() => undefined)),
+    });
+    await lookUp(opened);
+    await screen.findByRole('status', { name: 'Looking up' });
+    await leave(opened.user);
     expect(opened.onClose).toHaveBeenCalledOnce();
   });
 
@@ -198,6 +217,10 @@ describe('the details', () => {
       scopes: ['files.read'],
     });
     escape();
+    await pressOverlay();
+    for (const name of ['Back', 'Change']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
     expect(onClose).not.toHaveBeenCalled();
     answer.resolve(receipt());
     await waitFor(() => {

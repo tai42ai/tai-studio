@@ -103,6 +103,5 @@ export function useAddServerDialog(end: ServerActEnd, onClose: () => void) {
     changeAddress: (): void => {
       setFound(null);
     },
-    pending: address.pending || details.pending,
   };
 }

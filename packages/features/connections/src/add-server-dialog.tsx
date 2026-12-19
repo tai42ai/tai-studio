@@ -1,10 +1,11 @@
 /**
  * The "Add MCP server" dialog, an administrator's, in two steps: the server's address and
  * its look-up; then what the look-up found, the identifier, name and scopes it filled, and
- * the install. A server that registers apps by itself closes the dialog once the install's
- * reload reached every worker; one that needs client credentials is handed on once this
- * Studio lists its connector. A reload that did not reach every worker keeps the dialog
- * open on its report.
+ * the install. The look-up stores nothing, so the dialog may be left while it runs; the
+ * install holds the dialog until its answer. A server that registers apps by itself closes
+ * the dialog once the install's reload reached every worker; one that needs client
+ * credentials is handed on once this Studio lists its connector. A reload that did not
+ * reach every worker keeps the dialog open on its report.
  */
 import type { ConnectorView, DiscoveredServer, MarketplaceInstallResult } from '@tai42/api-client';
 import {
@@ -278,7 +279,7 @@ export function AddServerDialog({
   /** The dialog is done: dismissed, or the server was added and needs nothing more. */
   readonly onClose: () => void;
 }): ReactNode {
-  const { found, address, details, changeAddress, pending } = useAddServerDialog(end, onClose);
+  const { found, address, details, changeAddress } = useAddServerDialog(end, onClose);
   const fieldRef = useStepFocus(found);
   let step: ReactNode;
   if (found === null) {
@@ -307,7 +308,7 @@ export function AddServerDialog({
     <Dialog
       title="Add MCP server"
       open
-      dismissable={!pending}
+      dismissable={!details.pending}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
