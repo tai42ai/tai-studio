@@ -74,11 +74,13 @@
  *                  what is left of it, and its workspace, its files there to download (forced).
  *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
- *                  `studio_demo_echo` presets, the master pane rendered full-width (no
- *                  selection). The version detail is NOT shot — its version panel stamps
- *                  a server `created_at` that would churn every run.
+ *                  `studio_demo_echo` presets and the seeded saved model call, the master
+ *                  pane rendered full-width (no selection). The version detail is NOT shot —
+ *                  its version panel stamps a server `created_at` that would churn every run.
  *   - preset-kwargs-{fields,json} — the create-preset dialog's fixed-kwargs editor, in
  *                  its fields view and its raw JSON view.
+ *   - preset-model-call — the create-preset dialog authoring a saved model call: the base tool
+ *                  `model_call`, its instructions, tools and step bound as the fixed kwargs.
  *   - preset-maps — the create-preset dialog after authoring an input schema, an input
  *                  map and an output map.
  *   - preset-state-updates — the create-preset dialog's state binding: one template update on
@@ -2872,20 +2874,22 @@ const AUTHED_PAGES = [
   { name: 'doors', path: '/doors', wait: 'table tbody tr' },
   {
     // The Presets screen's list — the two seeded `studio_demo_echo` presets (name +
-    // fixed `message`), rendered by the presets router the docs-demo manifest mounts.
-    // With NO `?preset=` selection the list is the FULL-WIDTH master pane; the detail
-    // is deliberately not shot because its version-history panel renders each version's
+    // fixed `message`) and the seeded saved model call, rendered by the presets router the
+    // docs-demo manifest mounts. With NO `?preset=` selection the list is the FULL-WIDTH
+    // master pane; the detail is deliberately not shot because its version-history panel renders each version's
     // server-stamped `created_at` (a per-run churn). The list columns (Name, Base tool,
     // Description, Active version, Tags, Extensions) carry no timestamps, so this shot is
     // deterministic — NO `nondeterministic` flag. Waits on the first seeded name link,
-    // and the action requires the second so the frame is always the full seeded table.
+    // and the action requires the others so the frame is always the full seeded table.
     name: 'presets',
     path: '/presets',
     wait: 'a[aria-label="Open preset morning_greeting"]',
     action: async (page) => {
-      await page
-        .getByRole('link', { name: 'Open preset shift_handover' })
-        .waitFor({ state: 'visible', timeout: 8000 });
+      for (const name of ['shift_handover', 'status_summary']) {
+        await page
+          .getByRole('link', { name: `Open preset ${name}` })
+          .waitFor({ state: 'visible', timeout: 8000 });
+      }
     },
   },
   {
@@ -2910,6 +2914,44 @@ const AUTHED_PAGES = [
       await dialog.getByRole('button', { name: 'JSON' }).click();
       await dialog.getByLabel('Fixed kwargs JSON').waitFor({ state: 'visible', timeout: 8000 });
       await frameKwargsEditor(page);
+    },
+  },
+  {
+    // The create-preset dialog authoring a saved model call, from its Base tool to its fixed
+    // kwargs in the JSON view. The kwargs description lists the model call's inputs once its
+    // schema is read. Nothing is submitted, so no model is called.
+    name: 'preset-model-call',
+    path: '/presets',
+    wait: 'button:has-text("Create preset")',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Create preset' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('release_brief');
+      await dialog
+        .getByRole('textbox', { name: /Description/ })
+        .fill('Writes a short brief of a release.');
+      const baseTool = dialog.getByRole('combobox', { name: /Base tool/ });
+      await baseTool.click();
+      await page.getByRole('option', { name: 'model_call', exact: true }).click();
+      await dialog
+        .getByText('Base tool inputs: input, instructions, tools', { exact: false })
+        .waitFor({ state: 'visible', timeout: 8000 });
+      await dialog.getByRole('button', { name: 'JSON', exact: true }).click();
+      const kwargs = dialog.getByRole('textbox', { name: 'Fixed kwargs JSON' });
+      await kwargs.fill(
+        [
+          '{',
+          '  "instructions": {',
+          '    "content": "Write a brief of the release notes you are given."',
+          '  },',
+          '  "tools": ["studio_demo_echo"],',
+          '  "max_steps": 5',
+          '}',
+        ].join('\n'),
+      );
+      await kwargs.blur();
+      await page.mouse.move(0, 0);
+      await fitInDialogBody(page, dialog.getByText('Base tool', { exact: true }), kwargs);
     },
   },
   {

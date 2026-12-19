@@ -47,8 +47,10 @@ router plus the real plugins so no screen is empty:
 | session-open                                  | the seeded `assistant` agent, on the scripted kind; the runner also opens two sessions of it             |
 | session-detail                                | a forced running session: its reads, its event stream and the question it waits on                       |
 | session-expired                               | a forced expired session: its reads and its event stream                                                 |
+| presets                                       | two seeded presets of the reference plugin's echo tool and a seeded saved model call, `status_summary`   |
+| preset-model-call                             | the create-preset dialog filled over the live `model_call` tool                                          |
 | dashboard                                     | the seeded `docs_demo_monitoring` backend (real trend + by-model)                                        |
-| runs                                          | the seeded traces' runs as the owner's own rows, and a member's runs of the demo presets as facts only   |
+| runs                                          | the seeded model calls as the owner's own rows, and a member's runs of the demo presets as facts only    |
 | manifest                                      | a non-empty `user_tools` set, the loaded `ask_external` and the manifest's extension settings            |
 | storage                                       | `tai42-storage-local` + the files in `templates/`, uploaded through the storage door                     |
 | storage-delete-held                           | the seeded hook `gate-watch`, whose condition names `jq/gate`                                            |
@@ -59,6 +61,10 @@ router plus the real plugins so no screen is empty:
 | hooks-trigger-link / -execution-key           | the hooks page's mint→QR flow and its execution-key + trigger-auth controls                              |
 | scoped-tools / -interactions / -notifications | the runner-minted **owned key** + the inbox rows it writes itself                                        |
 | mint-claim-link                               | the mint flow (a key granted the `studio` scope) driven to the minted-key dialog's claim-link QR step    |
+
+The manifest loads two agent kinds: the agents plugin's `claude_code`, which no capture
+opens a session of, and the monorepo's scripted `e2e-fake-kind`, which runs no model and is
+the kind of the sessions the runner opens.
 
 The runner builds the SPA, boots the docs-demo skeleton via a parametrized
 `e2e/boot/boot.sh` (`MANIFEST_PATH` + `EXTRA_PLUGINS`), warms up the Prometheus

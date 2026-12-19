@@ -585,38 +585,44 @@ fi
 
 # --- 7d2. Seed the presets (Presets screen) ---------------------------------
 # Two named presets over the reference tool `studio_demo_echo` (base tool + fixed
-# `message` kwarg baked in) through the REAL create door, so the Presets screen's
-# list renders a populated, DETERMINISTIC table — the list columns (Name, Base tool,
-# Description, Active version, Tags, Combos) carry no timestamps, so no
-# `nondeterministic` flag. A preset's name IS a live tool name, so these two also
+# `message` kwarg baked in) and one saved model call (a preset over `model_call` with its
+# instructions, tools and step bound baked in) through the REAL create door, which calls no
+# model, so the Presets screen's list renders a populated, DETERMINISTIC table — the list
+# columns (Name, Base tool, Description, Active version, Tags, Combos) carry no timestamps,
+# so no `nondeterministic` flag. A preset's name IS a live tool name, so these three also
 # appear as tools in the tools/scoped-tools shots (an expected regen diff).
 #
 # Create is NOT idempotent (a duplicate name hits the store's name pre-check), so a
 # rerun against the persisted versioning store returns an already-exists error —
 # fine, the record persists. The LIST read below is the shot's own source and is the
-# authoritative post-condition: both names must be present or the table is short.
-log "seeding the demo presets (studio_demo_echo variants)"
+# authoritative post-condition: every name must be present or the table is short.
+log "seeding the demo presets (studio_demo_echo variants + a saved model call)"
 seed_preset() {
-  local name="$1" message="$2" description="$3"
+  local name="$1" base_tool="$2" fixed_kwargs="$3" description="$4"
   api -H "content-type: application/json" -X POST "${BASE_URL}/api/presets" \
-    -d "$(NAME="${name}" MSG="${message}" DESC="${description}" python3 -c '
+    -d "$(NAME="${name}" BASE_TOOL="${base_tool}" KWARGS="${fixed_kwargs}" DESC="${description}" python3 -c '
 import json, os
 print(json.dumps({
     "name": os.environ["NAME"],
-    "base_tool": "studio_demo_echo",
+    "base_tool": os.environ["BASE_TOOL"],
     "description": os.environ["DESC"],
-    "fixed_kwargs": {"message": os.environ["MSG"]},
+    "fixed_kwargs": json.loads(os.environ["KWARGS"]),
 }))')" >/dev/null 2>&1 || true
 }
-seed_preset "morning_greeting" "Good morning — your daily summary is ready." "Posts the morning greeting."
-seed_preset "shift_handover"   "Shift complete. Handover notes are posted."   "Posts the end-of-shift note."
-for preset in morning_greeting shift_handover; do
+seed_preset "morning_greeting" studio_demo_echo \
+  '{"message": "Good morning — your daily summary is ready."}' "Posts the morning greeting."
+seed_preset "shift_handover" studio_demo_echo \
+  '{"message": "Shift complete. Handover notes are posted."}' "Posts the end-of-shift note."
+seed_preset "status_summary" model_call \
+  '{"instructions": {"content": "Summarise the status you are given in one short paragraph, then post it."}, "tools": ["studio_demo_echo"], "max_steps": 5}' \
+  "Summarises a status and posts it."
+for preset in morning_greeting shift_handover status_summary; do
   api "${BASE_URL}/api/presets" | grep -q "\"${preset}\"" \
     || die "the seeded preset '${preset}' is not in the presets list — the Presets screen would be short"
 done
 
-# The seeded editor's runs of those presets: the owner reads the presets and not the editor's
-# rows, so the Runs tab lists them as facts only. A target stack keeps its own index.
+# The seeded editor's runs of the two echo presets: the owner reads the presets and not the
+# editor's rows, so the Runs tab lists them as facts only. A target stack keeps its own index.
 if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
   log "seeding the runs-index rows of ${OWNER_USER_ID}'s runs of the demo presets"
   seed_run_index --principal "${OWNER_USER_ID}" --preset morning_greeting --preset shift_handover \

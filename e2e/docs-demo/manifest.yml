@@ -139,18 +139,17 @@ tools:
     module: tai42_skeleton.tools.builtin.interactions
 
 # --- Agents and sandbox -----------------------------------------------------
-# Registers the agents plugin's `tools_agent` tool. Registration needs no LLM
-# credentials (only running the agent would; the capture never does).
+# Registers the agents plugin's one kind, `claude_code`. Registering it reads none of its
+# settings and needs no model credentials: only a session of it does, and the capture opens
+# none.
 #
 # The monorepo's scripted agent kind, `e2e-fake-kind`, runs no model, so a session of it
 # opens with no vendor account. Its sandbox is the process-based provider beside it.
 # boot.sh installs the package holding both and sets the provider's root, ledger and
 # isolation floor.
 agents:
-  - title: demo-agents
-    module: tai42_agents.tools_agent
-    include:
-      - tools_agent
+  - title: claude-code-kind
+    module: tai42_agents.claude_code
   - title: scripted-agent-kind
     module: tai42_e2e_kinds.fake_kind
 sandbox_module: tai42_e2e_fixtures.sandbox_provider
