@@ -201,6 +201,14 @@ describe('parseSessionFrame', () => {
     });
   });
 
+  it('keeps the mark of an error that fails its turn', () => {
+    const sent = body('error', { code: 'engine_error', message: 'it broke', fails_turn: true });
+    expect(parseSessionFrame({ event: 'error', data: JSON.stringify(sent) })).toEqual({
+      known: true,
+      event: sent,
+    });
+  });
+
   it('reads a frame off the wire', () => {
     const sent = body('session.woke', {});
     const [read] = new SseFrameParser().push(

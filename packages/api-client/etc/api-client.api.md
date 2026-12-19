@@ -26983,6 +26983,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
     data: z.ZodObject<{
         code: z.ZodString;
         message: z.ZodString;
+        fails_turn: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>;
     session_id: z.ZodString;
     turn: z.ZodNumber;

@@ -38,6 +38,9 @@ const noData = z.object({});
 const text = z.object({ text: z.string() });
 const failure = z.object({ code: z.string(), message: z.string() });
 
+/** An error under a turn; `fails_turn` is present, and true, where it ended the turn as failed. */
+const turnError = failure.extend({ fails_turn: z.boolean().optional() });
+
 /** The record alone: the event is logged without the compute a read of the session adds. */
 const openedRecord = session.omit({ compute: true, compute_cause: true, compute_detail: true });
 
@@ -194,7 +197,7 @@ export const sessionEvent = z.discriminatedUnion('event', [
       cost_usd: z.number().nullable(),
     }),
   ),
-  logged('error', failure),
+  logged('error', turnError),
 ]);
 
 /** One event of the vocabulary. */
