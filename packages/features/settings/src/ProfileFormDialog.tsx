@@ -31,7 +31,7 @@ import {
   useFollowCopy,
   useRegisterDirty,
 } from '@tai42/studio-sdk';
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   type CSSProperties,
   type ReactNode,
@@ -237,6 +237,11 @@ function ProfileFormBody({
   // The PUT replaces the whole document, so it waits for a copy that is settled and read.
   const copyUnsettled = read !== null && !isSettledRead(read);
 
+  const saveMutation = useMutation({
+    mutationFn: ({ target, body }: { target: string; body: ProfileBody }) =>
+      api.putSettingsProfile(target, body),
+  });
+
   const submit = async (): Promise<void> => {
     const target = editing ? name : draftName.trim();
     const env: Record<string, string> = {};
@@ -247,7 +252,7 @@ function ProfileFormBody({
     const marks = [...editor.secretKeys]
       .filter((key) => presentKeys.has(key) && !isOwned(key))
       .sort();
-    await api.putSettingsProfile(target, { description, env, secret_keys: marks });
+    await saveMutation.mutateAsync({ target, body: { description, env, secret_keys: marks } });
     onSubmitted(target);
   };
 

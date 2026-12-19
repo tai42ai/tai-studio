@@ -3,7 +3,7 @@
  * object-level path, and set its parameter and up-front declaration values.
  * Declarations can also be edited later on the attachment.
  */
-import type { StateTemplateListItem } from '@tai42/api-client';
+import type { StateAttachmentBody, StateTemplateListItem } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 import {
   defaultValueForSchema,
@@ -16,7 +16,7 @@ import {
   Select,
   useApi,
 } from '@tai42/studio-sdk';
-import type { UseQueryResult } from '@tanstack/react-query';
+import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import {
@@ -133,9 +133,13 @@ export function AttachTemplateDialog({
     label: segments.length === 0 ? '(root)' : segments.join(' / '),
   }));
 
+  const attachMutation = useMutation({
+    mutationFn: (body: StateAttachmentBody) => api.attachStateTemplate(stateName, template, body),
+  });
+
   const onSubmit = async (): Promise<void> => {
     const pathParts = path === '' ? [] : path.split('/');
-    await api.attachStateTemplate(stateName, template, {
+    await attachMutation.mutateAsync({
       path: pathParts,
       parameters: (params ?? {}) as Record<string, unknown>,
       declarations: (declarations ?? {}) as Record<string, unknown>,

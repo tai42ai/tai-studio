@@ -15,7 +15,7 @@ import {
   Skeleton,
   useApi,
 } from '@tai42/studio-sdk';
-import type { UseQueryResult } from '@tanstack/react-query';
+import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { OrphanResolveFields } from './OrphanResolveFields';
@@ -48,6 +48,11 @@ export function EditDeclarationsDialog({
   const [orphans, setOrphans] = useState<readonly OrphanRecord[] | null>(null);
   const [resolution, setResolution] = useState('');
 
+  const editMutation = useMutation({
+    mutationFn: (body: StateAttachmentBody) =>
+      api.patchStateAttachment(stateName, attachment.template, body),
+  });
+
   const onSubmit = async (): Promise<void> => {
     const body: StateAttachmentBody = {
       declarations: (value ?? {}) as Record<string, unknown>,
@@ -55,7 +60,7 @@ export function EditDeclarationsDialog({
       ...(orphans !== null ? { options: { orphans: 'close', resolution } } : {}),
     };
     try {
-      await api.patchStateAttachment(stateName, attachment.template, body);
+      await editMutation.mutateAsync(body);
       onSaved();
     } catch (error) {
       // A reconcile refusal reveals the resolve view from its STRUCTURED payload; any

@@ -1,6 +1,6 @@
-import { type ApiClient, ApiError } from '@tai42/api-client';
+import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
 import { refocusWindow, settleReads } from '@tai42/test-support';
-import { onlineManager, QueryClient } from '@tanstack/react-query';
+import { MutationCache, onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -119,15 +119,26 @@ describe('ProfileFormDialog — what an edit opens on', () => {
   });
 
   it('waits on the skeleton while the re-read after a save is paused offline, then opens on the saved body', async () => {
-    const { client, putSettingsProfile } = profileServer();
+    const { server, client, putSettingsProfile } = profileServer();
+    let land: () => void = () => undefined;
+    putSettingsProfile.mockImplementation(
+      (_name, body) =>
+        new Promise((resolve) => {
+          land = () => {
+            server.stored = body;
+            resolve({ ok: true, version: 2 });
+          };
+        }),
+    );
     renderTab(client);
     const user = userEvent.setup();
     await openDialog(user);
     await user.type(await plainField(), 'x');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
     act(() => {
       onlineManager.setOnline(false);
+      land();
     });
-    await user.click(screen.getByRole('button', { name: 'Save profile' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
@@ -348,6 +359,32 @@ describe('ProfileFormDialog — focus', () => {
     await release();
     expect(within(dialog).getByLabelText('Profile description')).toHaveFocus();
     await escapeTo(user);
+  });
+});
+
+describe('ProfileFormDialog — a refused save', () => {
+  it('a 401 reaches the mutation cache and keeps the dialog open', async () => {
+    const { client, putSettingsProfile } = profileServer();
+    const refusal = new ApiUnauthorizedError();
+    putSettingsProfile.mockRejectedValue(refusal);
+    const onMutationError = vi.fn();
+    const onClose = vi.fn();
+    renderWithProviders(
+      <ProfileFormDialog name="prod" ownedSecret={new Map()} onClose={onClose} />,
+      {
+        client,
+        queryClient: new QueryClient({
+          defaultOptions: { queries: { retry: false } },
+          mutationCache: new MutationCache({ onError: onMutationError }),
+        }),
+      },
+    );
+    const user = userEvent.setup();
+    await plainField();
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect(await screen.findByText('unauthorized')).toBeInTheDocument();
+    expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

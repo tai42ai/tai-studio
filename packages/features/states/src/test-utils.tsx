@@ -22,7 +22,7 @@ import {
   ThemeProvider,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -47,15 +47,19 @@ export function renderWithProviders(
     navigate: navigateOverride,
     systemKinds,
     projection,
+    onMutationError,
   }: {
     client: StubApiClient;
     navigate?: Mock;
     systemKinds?: readonly KindStatus[];
     projection?: MeProjection;
+    /** The mutation cache's error handler, where the shell ends the sign-in on a 401. */
+    onMutationError?: (error: unknown) => void;
   },
 ): RenderWithProvidersResult {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    mutationCache: new MutationCache({ onError: onMutationError }),
   });
   const navigate = navigateOverride ?? vi.fn();
   const navigatePlugin = vi.fn();

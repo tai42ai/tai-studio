@@ -5,7 +5,9 @@
  * genuine conflict (a narrowing over records, or a stranding kind removal) with no replace
  * flag, so it surfaces loudly. Every upload failure is a loud inline message, never swallowed.
  */
+import type { StateDeclarationBody } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';
+import { useMutation } from '@tanstack/react-query';
 
 import type { UploadSelection } from './readUploadSelection';
 import { type TemplateInstall, useTemplateInstall } from './useTemplateInstall';
@@ -29,13 +31,17 @@ export function useStateUpload({ onRefetch }: { onRefetch: () => Promise<unknown
   const api = useApi();
   const install = useTemplateInstall({ onInstalled: onRefetch });
 
+  const putMutation = useMutation({
+    mutationFn: (body: StateDeclarationBody) => api.putState(body.name, body),
+  });
+
   const putState = async (name: string, { document: body, jq }: UploadSelection) => {
     if (jq !== undefined) {
       throw new Error('A .jq file goes with a state-template document, not a state.');
     }
     // The declaration PUT is a plain upsert (no replace flag); it applies a
     // compatible change and refuses a narrowing over records with a 409.
-    await api.putState(name, {
+    await putMutation.mutateAsync({
       name,
       description: typeof body.description === 'string' ? body.description : '',
       schema: (body.schema as Record<string, unknown> | undefined) ?? {},

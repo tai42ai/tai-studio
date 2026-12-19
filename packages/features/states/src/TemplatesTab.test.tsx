@@ -4,7 +4,7 @@
  * Detach confirms and removes it, its confirm listing what still uses the attachment; a
  * template attached elsewhere cannot be deleted; a 501 shows FeatureDisabled.
  */
-import { ApiError, apiRoutes, type StateDetail } from '@tai42/api-client';
+import { ApiError, apiRoutes, ApiUnauthorizedError, type StateDetail } from '@tai42/api-client';
 import {
   failureWithRoll,
   refocusWindow,
@@ -159,6 +159,25 @@ describe('TemplatesTab', () => {
         declarations: {},
       });
     });
+  });
+
+  it('Attach template: a 401 reaches the mutation cache and keeps the dialog open', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = new ApiUnauthorizedError();
+    const onMutationError = vi.fn();
+    renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({ attachStateTemplate: vi.fn().mockRejectedValue(refusal) }),
+      onMutationError,
+    });
+    const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
+    if (attachBtn === undefined) throw new Error('no Attach template button');
+    await user.click(attachBtn);
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(user, within(dialog).getByLabelText('Template'));
+    await user.click(await screen.findByRole('option', { name: 'notes — A notes fragment' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Attach' }));
+    expect(await within(dialog).findByText('unauthorized')).toBeInTheDocument();
+    expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
   });
 
   it('Attach template shows why a template whose parameters admit no finite value cannot be chosen', async () => {
@@ -371,6 +390,29 @@ describe('TemplatesTab', () => {
     await waitFor(() => {
       expect(patchStateAttachment).toHaveBeenCalledWith('profile', 'notes', { declarations: {} });
     });
+  });
+
+  it('Edit declarations: a 401 reaches the mutation cache and keeps the dialog open', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = new ApiUnauthorizedError();
+    const onMutationError = vi.fn();
+    renderWithProviders(
+      <TemplatesTab
+        state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
+      />,
+      {
+        client: client({ patchStateAttachment: vi.fn().mockRejectedValue(refusal) }),
+        onMutationError,
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Edit declarations' }));
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(
+      user,
+      await within(dialog).findByRole('button', { name: 'Save changes' }),
+    );
+    expect(await within(dialog).findByText('unauthorized')).toBeInTheDocument();
+    expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
   });
 
   it('deletes a detached template behind a confirm', async () => {
@@ -592,6 +634,32 @@ describe('TemplatesTab', () => {
       await screen.findByRole('button', { name: 'Replace template' }),
     );
     expect(await screen.findByText('replace denied')).toBeInTheDocument();
+  });
+
+  it('a 401 on a template replace reaches the mutation cache and keeps the dialog open', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = new ApiUnauthorizedError();
+    const onMutationError = vi.fn();
+    const putStateTemplate = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('template_exists', 409))
+      .mockRejectedValueOnce(refusal);
+    const { container } = renderWithProviders(<TemplatesTab state={detail()} />, {
+      client: client({ putStateTemplate }),
+      onMutationError,
+    });
+    await screen.findByText('State templates');
+    const file = new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
+      type: 'application/json',
+    });
+    await user.upload(lastFileInput(container), file);
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(
+      user,
+      within(dialog).getByRole('button', { name: 'Replace template' }),
+    );
+    expect(await within(dialog).findByText('unauthorized')).toBeInTheDocument();
+    expect(onMutationError.mock.calls.map(([error]) => error as unknown)).toEqual([refusal]);
   });
 
   it('names the replace in the report a failed reply carries', async () => {

@@ -177,8 +177,12 @@ export function DeclareStateDialog({
   const nameValid = /^[a-z0-9][a-z0-9_-]*$/.test(name);
   const ready = nameValid && draftReady(draft);
 
+  const declareMutation = useMutation({
+    mutationFn: () => api.putState(name, toBody(name, draft)),
+  });
+
   const submit = async (): Promise<void> => {
-    await api.putState(name, toBody(name, draft));
+    await declareMutation.mutateAsync();
     await queryClient.invalidateQueries({ queryKey: statesListKey });
     onCreated(name);
   };

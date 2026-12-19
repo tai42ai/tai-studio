@@ -5,10 +5,15 @@
  * `onInstalled` runs after every install that lands.
  */
 import { useApi } from '@tai42/studio-sdk';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import type { UploadSelection } from './readUploadSelection';
-import { type PendingTemplateReplace, uploadStateTemplate } from './state-template-upload';
+import {
+  type PendingTemplateReplace,
+  type StateTemplateUpload,
+  uploadStateTemplate,
+} from './state-template-upload';
 
 export interface TemplateInstall {
   readonly pendingReplace: PendingTemplateReplace | null;
@@ -28,9 +33,25 @@ export function useTemplateInstall({
   const api = useApi();
   const [pendingReplace, setPendingReplace] = useState<PendingTemplateReplace | null>(null);
 
+  const uploadMutation = useMutation({
+    mutationFn: ({
+      name,
+      upload,
+      replace,
+    }: {
+      name: string;
+      upload: StateTemplateUpload;
+      replace: boolean;
+    }) => uploadStateTemplate(api, name, upload, replace),
+  });
+
   const installTemplate = async (name: string, selection: UploadSelection): Promise<void> => {
     const { document, jq } = selection;
-    const outcome = await uploadStateTemplate(api, name, { document, jq: jq?.text }, false);
+    const outcome = await uploadMutation.mutateAsync({
+      name,
+      upload: { document, jq: jq?.text },
+      replace: false,
+    });
     if (outcome.kind === 'name-clash') {
       setPendingReplace({ name, document, jq, storedJq: outcome.storedJq });
       return;
@@ -42,7 +63,11 @@ export function useTemplateInstall({
     pending: PendingTemplateReplace,
     jq: string | null | undefined,
   ): Promise<void> => {
-    await uploadStateTemplate(api, pending.name, { document: pending.document, jq }, true);
+    await uploadMutation.mutateAsync({
+      name: pending.name,
+      upload: { document: pending.document, jq },
+      replace: true,
+    });
     setPendingReplace(null);
     await onInstalled();
   };
