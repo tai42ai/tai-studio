@@ -58,6 +58,7 @@ import { ServedConstants } from '@tai42/api-client';
 import { Session } from '@tai42/api-client';
 import { SessionInput } from '@tai42/api-client';
 import { SessionListing } from '@tai42/api-client';
+import type { SessionState } from '@tai42/api-client';
 import { SetStateAction } from 'react';
 import { ShareAudience } from '@tai42/api-client';
 import { StateAttach } from '@tai42/api-client';
@@ -205,8 +206,6 @@ export function agentsQuery(api: ApiClient): {
     }>;
 };
 
-export { AgentVisibility }
-
 // @public
 export function agentVersionsKey(name: string): readonly ['agents', 'versions', string];
 
@@ -252,6 +251,8 @@ export function agentVersionsQuery(api: ApiClient, name: string): {
         version: number;
     }[]>;
 };
+
+export { AgentVisibility }
 
 // @public
 export const AlertTriangleIcon: IconComponent;
@@ -3468,7 +3469,7 @@ export interface RouteSearchByToken {
     // (undocumented)
     sessions: {
         session?: string;
-        state?: SessionSummary['state'];
+        state?: SessionState;
         agent?: string;
         open?: string;
     };
