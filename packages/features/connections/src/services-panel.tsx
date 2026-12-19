@@ -3,7 +3,9 @@
  * name, its line, one badge per way its connector declares, its act ("Connect", or
  * "Sign in" for an agent kind's sign-in connector), and the menu of what else it offers
  * — and, for an administrator, one card per uninstalled marketplace listing that ships one, with "Install and connect". The
- * kinds' failed read is said above the cards, which keep the generic words meanwhile.
+ * kinds' failed read is said above the cards, which keep the generic words meanwhile. The
+ * installed rows' failed read is the listings' own, and is said by itself where the session
+ * is shown none.
  */
 import type { ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
 import {
@@ -154,7 +156,7 @@ export function ServicesPanel({
   readonly onInstall: (listing: MarketplaceSearchRow) => void;
 }): ReactNode {
   const headingId = useId();
-  const { connectors, listings, signInKinds } = reads;
+  const { connectors, installed, listings, signInKinds } = reads;
   const wordsOf = connectionWordsOf(signInKinds);
   const listingRows = listings.status === 'ready' ? listings.data : [];
   let body: ReactNode;
@@ -197,7 +199,11 @@ export function ServicesPanel({
       </h2>
       <ReadFailure lead="Could not load the agent kinds" state={signInKinds} />
       {body}
-      <ReadFailure lead="Could not load marketplace listings" state={listings} />
+      {listings.status === 'refused' ? (
+        <ReadFailure lead="Could not load the installed services" state={installed} />
+      ) : (
+        <ReadFailure lead="Could not load marketplace listings" state={listings} />
+      )}
     </section>
   );
 }

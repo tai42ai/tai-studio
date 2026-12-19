@@ -8,10 +8,11 @@
  *
  * The agent kinds decide words alone: which connectors take the sign-in words.
  *
- * The marketplace reads (the installed plugins and the listings) run for a session
- * that may install alone: the uninstalled listings are an administrator's. The
- * listings are read page by page to the last, since which listing ships a connector
- * is a field of its row, not a filter of the search.
+ * The marketplace's listings run for a session that may install alone: the uninstalled
+ * listings are an administrator's. They are read page by page to the last, since which
+ * listing ships a connector is a field of its row, not a filter of the search. The
+ * installed rows run for the listings, which leave the installed out, and for a session
+ * that may uninstall, whose removals stand on them.
  */
 import type {
   ConnectionView,
@@ -129,7 +130,7 @@ export interface ConnectionsReads {
   readonly connections: ReadState<readonly ConnectionView[]>;
   /** The uninstalled listings that ship a connector; `refused` for a session that may not install. */
   readonly listings: ReadState<ReturnType<typeof connectableListings>>;
-  /** The marketplace's installed rows; `refused` for a session that may not install. */
+  /** The marketplace's installed rows; `refused` for a session that may neither install nor uninstall. */
   readonly installed: ReadState<readonly MarketplaceInstalledPlugin[]>;
   /** The connectors an agent kind signs in through, each with its kinds' names. */
   readonly signInKinds: ReadState<SignInKinds>;
@@ -149,6 +150,7 @@ export function useConnectionsReads(): ConnectionsReads {
   const connectionsReach = useRouteReach(apiRoutes.get_api_connections.path);
   const kindsReach = useRouteReach(apiRoutes.get_api_agent_kinds.path);
   const canInstall = useCanWrite(apiRoutes.post_api_marketplace_install.path);
+  const canUninstall = useCanWrite(apiRoutes.post_api_marketplace_uninstall.path);
   const searchReach = useRouteReach(apiRoutes.get_api_marketplace_search.path);
   const installedReach = useRouteReach(apiRoutes.get_api_marketplace_installed.path);
   const listingsReach: Reach =
@@ -157,6 +159,7 @@ export function useConnectionsReads(): ConnectionsReads {
       : canInstall && searchReach === 'reached' && installedReach === 'reached'
         ? 'reached'
         : 'refused';
+  const rowsReach: Reach = canUninstall ? installedReach : listingsReach;
 
   const connectors = useQuery({
     queryKey: CONNECTORS_KEY,
@@ -176,11 +179,11 @@ export function useConnectionsReads(): ConnectionsReads {
   const installed = useQuery({
     queryKey: installedMarketplacePluginsKey,
     queryFn: ({ signal }) => api.listInstalledMarketplacePlugins(signal),
-    enabled: listingsReach === 'reached',
+    enabled: rowsReach === 'reached',
   });
   const listings = useAllListings(listingsReach === 'reached');
 
-  const installedState = stateOf(listingsReach, installed);
+  const installedOfListings = stateOf(listingsReach, installed);
   const listingsLoading = listings.hasNextPage || listings.isFetchingNextPage;
   // A page after the first that fails ends the walk short of the last listing: the list is
   // not whole, so it fails as the opening read does.
@@ -191,12 +194,12 @@ export function useConnectionsReads(): ConnectionsReads {
   };
   const pagesState = stateOf(listingsReach, pages);
   let listingsState: ConnectionsReads['listings'];
-  if (installedState.status !== 'ready') listingsState = installedState;
+  if (installedOfListings.status !== 'ready') listingsState = installedOfListings;
   else
     listingsState = mapped(pagesState, (data) =>
       connectableListings(
         data.pages.flatMap((page) => page.listings),
-        new Set(installedState.data.installed.map((row) => row.ref)),
+        new Set(installedOfListings.data.installed.map((row) => row.ref)),
       ),
     );
 
@@ -204,7 +207,7 @@ export function useConnectionsReads(): ConnectionsReads {
     connectors: mapped(stateOf(connectorsReach, connectors), (data) => data.connectors),
     connections: mapped(stateOf(connectionsReach, connections), (data) => data.items),
     listings: listingsState,
-    installed: mapped(installedState, (data) => data.installed),
+    installed: mapped(stateOf(rowsReach, installed), (data) => data.installed),
     signInKinds: mapped(stateOf(kindsReach, kinds), (data) => signInKindsOf(data.items)),
     rereads: {
       services: rereadOf(connectors),

@@ -55,20 +55,35 @@ const vendorApp = {
   }),
 };
 
-/** The page for a session reaching the reads and `writes` alone. */
-function renderScoped(writes: readonly { path: string; methods: string[] }[]) {
-  return renderWithProviders(<ConnectionsPage search={{}} />, {
-    client: makeClient(listed),
+interface Route {
+  readonly path: string;
+  readonly methods: string[];
+}
+
+const SEARCH: Route = { path: '/api/marketplace/search', methods: ['GET'] };
+const INSTALLED: Route = { path: '/api/marketplace/installed', methods: ['GET'] };
+
+/** The page for a session reaching the connections' reads, the marketplace's `reads` and `writes` alone. */
+function renderScoped(
+  writes: readonly Route[],
+  {
+    reads = [SEARCH, INSTALLED],
+    overrides = {},
+  }: { reads?: readonly Route[]; overrides?: Parameters<typeof makeClient>[0] } = {},
+) {
+  const client = makeClient({ ...listed, ...overrides });
+  const rendered = renderWithProviders(<ConnectionsPage search={{}} />, {
+    client,
     projection: scopedProjection({
       routes: [
         { path: '/api/connections/connectors', methods: ['GET'] },
         { path: '/api/connections', methods: ['GET'] },
-        { path: '/api/marketplace/search', methods: ['GET'] },
-        { path: '/api/marketplace/installed', methods: ['GET'] },
+        ...reads,
         ...writes,
       ],
     }),
   });
+  return { ...rendered, client };
 }
 
 const INSTALL = { path: '/api/marketplace/install', methods: ['POST'] };
@@ -108,17 +123,51 @@ describe("a service card's menu", () => {
   });
 
   it.each([
-    { what: 'neither route', writes: [INSTALL], offers: [] },
-    { what: 'the uninstall alone', writes: [INSTALL, UNINSTALL], offers: ['Remove'] },
+    { what: 'the install alone', writes: [INSTALL], offers: [] },
+    { what: 'the install and the uninstall', writes: [INSTALL, UNINSTALL], offers: ['Remove'] },
     {
-      what: 'the vendor app alone',
+      what: 'the install and the vendor app',
       writes: [INSTALL, VENDOR_APP],
       offers: ['Client credentials'],
+    },
+    { what: 'nothing', writes: [], offers: [] },
+    { what: 'the uninstall alone', writes: [UNINSTALL], offers: ['Remove'] },
+    { what: 'the vendor app alone', writes: [VENDOR_APP], offers: ['Client credentials'] },
+    {
+      what: 'the uninstall and the vendor app',
+      writes: [UNINSTALL, VENDOR_APP],
+      offers: ['Client credentials', 'Remove'],
     },
   ])('follows what the session may write: $what', async ({ writes, offers }) => {
     renderScoped(writes);
     await servicesRead();
     expect(offersOf('Remote files')).toEqual(offers);
+  });
+
+  it('offers the removal to a session that reaches the installed read and not the search', async () => {
+    const { client } = renderScoped([UNINSTALL], { reads: [INSTALLED] });
+    await servicesRead();
+    expect(offersOf('Remote files')).toEqual(['Remove']);
+    expect(client.searchMarketplace).not.toHaveBeenCalled();
+  });
+
+  it('offers no removal to a session that does not reach the installed read', async () => {
+    const { client } = renderScoped([UNINSTALL], { reads: [SEARCH] });
+    await servicesRead();
+    expect(offersOf('Remote files')).toEqual([]);
+    expect(client.listInstalledMarketplacePlugins).not.toHaveBeenCalled();
+  });
+
+  it('says the installed read it stands on failed, where no listing says it', async () => {
+    renderScoped([UNINSTALL], {
+      overrides: {
+        listInstalledMarketplacePlugins: vi.fn().mockRejectedValue(new Error('rows down')),
+      },
+    });
+    await servicesRead();
+    expect(
+      await within(part('Services')).findByText('Could not load the installed services: rows down'),
+    ).toBeInTheDocument();
   });
 });
 
