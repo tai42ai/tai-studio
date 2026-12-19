@@ -37,9 +37,20 @@
  * its route inputs, where several identical fields sit in one form and only the
  * caller knows which scope a row belongs to.
  */
-import type { AriaAttributes, InputHTMLAttributes, Ref, TextareaHTMLAttributes } from 'react';
+import type {
+  AriaAttributes,
+  CSSProperties,
+  InputHTMLAttributes,
+  Ref,
+  TextareaHTMLAttributes,
+} from 'react';
 
-import { controlClassName, INPUT_CLASS, TEXTAREA_CLASS } from './control-styles';
+import {
+  controlClassName,
+  GROWING_TEXTAREA_CLASS,
+  INPUT_CLASS,
+  TEXTAREA_CLASS,
+} from './control-styles';
 import { type FieldControlProps, useFieldControl } from './field';
 
 /** The three attributes a `Field` and its control can both want to own. */
@@ -95,19 +106,80 @@ export function TextInput({ className, type = 'text', ...props }: TextInputProps
 }
 
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> &
-  ControlRefProps<HTMLTextAreaElement>;
+  ControlRefProps<HTMLTextAreaElement> &
+  (
+    | { readonly maxRows?: undefined }
+    | {
+        /**
+         * Grows with its text, wrapped lines counted, from `rows` lines to `maxRows`, and scrolls
+         * past it. Without it `rows` is the height.
+         */
+        readonly maxRows: number;
+        readonly value: string;
+      }
+  );
 
 export function Textarea({ className, rows = 4, ...props }: TextareaProps) {
   const field = useFieldControl();
+  if (props.maxRows !== undefined) {
+    return <GrowingTextarea {...props} rows={rows} className={className} field={field} />;
+  }
+  const { maxRows: _maxRows, ...attributes } = props;
   return (
     <textarea
-      {...props}
-      {...wireToField(field, props)}
+      {...attributes}
+      {...wireToField(field, attributes)}
       rows={rows}
       className={controlClassName(TEXTAREA_CLASS, className)}
     />
   );
 }
+
+type GrowingTextareaProps = Extract<TextareaProps, { readonly maxRows: number }> & {
+  readonly rows: number;
+  readonly field: FieldControlProps;
+};
+
+/** An unseen copy of the text in the control's class and grid cell gives both their height. */
+function GrowingTextarea({
+  className,
+  rows,
+  maxRows,
+  style,
+  field,
+  ...props
+}: GrowingTextareaProps) {
+  const growingClass = controlClassName(GROWING_TEXTAREA_CLASS, className);
+  const boxStyle: CSSProperties & Record<`--textarea-${string}`, number> = {
+    ...style,
+    gridArea: '1 / 1',
+    minWidth: 0,
+    '--textarea-rows': rows,
+    '--textarea-max-rows': maxRows,
+  };
+  return (
+    <div style={{ display: 'grid' }}>
+      <div aria-hidden="true" className={growingClass} style={{ ...boxStyle, ...copyStyle }}>
+        {/* A last line break draws no line of its own without one after it. */}
+        {`${props.value}\n`}
+      </div>
+      <textarea
+        {...props}
+        {...wireToField(field, props)}
+        rows={rows}
+        className={growingClass}
+        style={boxStyle}
+      />
+    </div>
+  );
+}
+
+const copyStyle: CSSProperties = {
+  visibility: 'hidden',
+  overflow: 'hidden',
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'break-word',
+};
 
 export type NumberInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> &
   ControlRefProps<HTMLInputElement>;

@@ -10,13 +10,12 @@ import {
   Button,
   Card,
   Field,
+  Textarea,
   useApi,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
-
-import { GrowingTextarea } from './GrowingTextarea';
 
 const controlsStyle: CSSProperties = {
   alignItems: 'flex-start',
@@ -89,8 +88,10 @@ export function Composer({ sessionId, placeholder, disabled, attaches }: Compose
       <Card>
         <div className="tai-stack tai-stack-3">
           <Field label="Message" hideLabel>
-            <GrowingTextarea
+            <Textarea
               ref={textRef}
+              rows={2}
+              maxRows={8}
               aria-label="Message"
               value={text}
               placeholder={placeholder}

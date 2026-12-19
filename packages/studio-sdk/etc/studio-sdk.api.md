@@ -4842,7 +4842,12 @@ export function templatesCatalogFromList(items: readonly StateTemplateListItem[]
 export function Textarea(input: TextareaProps): JSX.Element;
 
 // @public (undocumented)
-export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & ControlRefProps<HTMLTextAreaElement>;
+export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & ControlRefProps<HTMLTextAreaElement> & ({
+    readonly maxRows?: undefined;
+} | {
+    readonly maxRows: number;
+    readonly value: string;
+});
 
 // @public (undocumented)
 export function TextInput(input: TextInputProps): JSX.Element;

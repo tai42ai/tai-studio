@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Field } from './field';
 import { NumberInput, Textarea, TextInput } from './inputs';
@@ -37,6 +37,47 @@ describe('Textarea', () => {
   it('is disabled when it says so', () => {
     render(<Textarea aria-label="notes" disabled />);
     expect(screen.getByRole('textbox', { name: 'notes' })).toBeDisabled();
+  });
+
+  it.each(['', 'one', 'one\ntwo\n'])(
+    'grows with its text between rows and maxRows by an unseen copy in its own class and cell: %j',
+    (value) => {
+      const ref = createRef<HTMLTextAreaElement>();
+      render(
+        <Textarea
+          ref={ref}
+          aria-label="notes"
+          className="tai-textarea-mono"
+          rows={2}
+          maxRows={8}
+          value={value}
+          onChange={vi.fn()}
+        />,
+      );
+      const area = screen.getByRole('textbox', { name: 'notes' });
+      expect(ref.current).toBe(area);
+      expect(area).toHaveAttribute('rows', '2');
+      expect(area).not.toHaveAttribute('maxrows');
+      const copy = area.previousElementSibling as HTMLElement;
+      expect(copy.textContent).toBe(`${value}\n`);
+      expect(copy).toHaveAttribute('aria-hidden', 'true');
+      expect(copy).not.toBeVisible();
+      for (const box of [copy, area]) {
+        expect(box).toHaveAttribute('class', 'tai-textarea tai-textarea-grows tai-textarea-mono');
+        expect(box.style.gridArea).toBe('1 / 1');
+        expect(box.style.getPropertyValue('--textarea-rows')).toBe('2');
+        expect(box.style.getPropertyValue('--textarea-max-rows')).toBe('8');
+      }
+    },
+  );
+
+  it('is its rows tall without maxRows', () => {
+    const { container } = render(<Textarea aria-label="notes" rows={2} />);
+    const area = screen.getByRole('textbox', { name: 'notes' });
+    expect(area).toHaveAttribute('rows', '2');
+    expect(area).toHaveAttribute('class', 'tai-textarea');
+    expect(container.children).toHaveLength(1);
+    expect(container.firstElementChild).toBe(area);
   });
 });
 

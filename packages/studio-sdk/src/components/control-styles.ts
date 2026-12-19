@@ -6,6 +6,7 @@
  */
 export const INPUT_CLASS = 'tai-input';
 export const TEXTAREA_CLASS = 'tai-textarea';
+export const GROWING_TEXTAREA_CLASS = 'tai-textarea tai-textarea-grows';
 export const SELECT_TRIGGER_CLASS = 'tai-select-trigger';
 
 /** A control's class plus the caller's, which sorts last so it can override. */

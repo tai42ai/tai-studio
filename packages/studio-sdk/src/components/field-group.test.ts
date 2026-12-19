@@ -327,7 +327,6 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
  * with that reason:
  *
  * - `TagsInput` renders the SDK's `TextInput`, which claims the id.
- * - `GrowingTextarea` renders the SDK's `Textarea`, which claims the id.
  */
 const CLAIMING_CHILDREN = new Set([
   'TextInput',
@@ -340,7 +339,6 @@ const CLAIMING_CHILDREN = new Set([
   'CompletionInput',
   'UploadDropZone',
   'TagsInput',
-  'GrowingTextarea',
 ]);
 
 /**

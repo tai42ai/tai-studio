@@ -479,7 +479,8 @@
     width: 100%;
     background: var(--tai-color-surface-raised);
     color: var(--tai-color-text);
-    border: 1px solid var(--tai-color-control-border);
+    --control-border-width: 1px;
+    border: var(--control-border-width) solid var(--tai-color-control-border);
     border-radius: var(--tai-radius-md);
     font-family: var(--tai-font-sans);
     font-size: var(--tai-text-md);
@@ -527,11 +528,20 @@
   }
 
   .tai-textarea {
+    --textarea-padding-block: var(--tai-space-2);
     display: block;
     min-height: calc(var(--tai-control-height) * 2);
-    padding: var(--tai-space-2) var(--tai-space-3);
+    padding: var(--textarea-padding-block) var(--tai-space-3);
     line-height: 1.5;
     resize: vertical;
+  }
+
+  /* The height is a border box: its lines, its block padding and its border. */
+  .tai-textarea-grows {
+    --textarea-inset: calc(2 * (var(--textarea-padding-block) + var(--control-border-width)));
+    min-height: calc(var(--textarea-rows) * 1lh + var(--textarea-inset));
+    max-height: calc(var(--textarea-max-rows) * 1lh + var(--textarea-inset));
+    resize: none;
   }
 
   .tai-input::placeholder,
