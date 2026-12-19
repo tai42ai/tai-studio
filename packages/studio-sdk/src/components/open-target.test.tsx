@@ -14,12 +14,11 @@ import { type OpenTargetOptions, openTargetProps } from './open-target';
 function Entry({
   onOpen,
   ignoreWithin,
-  keyboard,
-}: Pick<OpenTargetOptions, 'ignoreWithin' | 'keyboard'> & {
+}: Pick<OpenTargetOptions, 'ignoreWithin'> & {
   readonly onOpen: (() => void) | undefined;
 }): ReactNode {
   return (
-    <div data-testid="entry" {...openTargetProps({ onOpen, ignoreWithin, keyboard })}>
+    <div data-testid="entry" {...openTargetProps({ onOpen, ignoreWithin })}>
       <span data-testid="body">body text</span>
       <a
         href="#dest"
@@ -112,51 +111,7 @@ describe('openTargetProps', () => {
     }
   });
 
-  it('wires no handler, cursor, or tab stop when onOpen is undefined', () => {
-    render(<Entry onOpen={undefined} keyboard />);
-    const entry = screen.getByTestId('entry');
-    expect(entry).not.toHaveStyle({ cursor: 'pointer' });
-    expect(entry).not.toHaveAttribute('tabindex');
-  });
-
-  describe('keyboard mode', () => {
-    it('is not a focus stop by default', () => {
-      render(<Entry onOpen={vi.fn()} />);
-      expect(screen.getByTestId('entry')).not.toHaveAttribute('tabindex');
-    });
-
-    it('makes the entry a focus stop and opens on Enter', async () => {
-      const onOpen = vi.fn();
-      render(<Entry onOpen={onOpen} keyboard />);
-      const entry = screen.getByTestId('entry');
-      expect(entry).toHaveAttribute('tabindex', '0');
-      entry.focus();
-      await userEvent.keyboard('{Enter}');
-      expect(onOpen).toHaveBeenCalledTimes(1);
-    });
-
-    it('opens on Space', async () => {
-      const onOpen = vi.fn();
-      render(<Entry onOpen={onOpen} keyboard />);
-      screen.getByTestId('entry').focus();
-      await userEvent.keyboard(' ');
-      expect(onOpen).toHaveBeenCalledTimes(1);
-    });
-
-    it('ignores other keys', async () => {
-      const onOpen = vi.fn();
-      render(<Entry onOpen={onOpen} keyboard />);
-      screen.getByTestId('entry').focus();
-      await userEvent.keyboard('{ArrowDown}a');
-      expect(onOpen).not.toHaveBeenCalled();
-    });
-
-    it('yields Enter that originates on a nested interactive element', async () => {
-      const onOpen = vi.fn();
-      render(<Entry onOpen={onOpen} keyboard />);
-      screen.getByRole('link', { name: 'name link' }).focus();
-      await userEvent.keyboard('{Enter}');
-      expect(onOpen).not.toHaveBeenCalled();
-    });
+  it('gives no props when onOpen is undefined', () => {
+    expect(openTargetProps({ onOpen: undefined })).toEqual({});
   });
 });

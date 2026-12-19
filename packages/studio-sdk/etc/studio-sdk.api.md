@@ -30,7 +30,6 @@ import type { InputHTMLAttributes } from 'react';
 import { Interaction } from '@tai42/api-client';
 import { InteractionAnswerBody } from '@tai42/api-client';
 import { JSX } from 'react';
-import type { KeyboardEvent as KeyboardEvent_2 } from 'react';
 import { KindStatus } from '@tai42/api-client';
 import { MarketplaceDelivery } from '@tai42/api-client';
 import { MarketplaceInstallBody } from '@tai42/api-client';
@@ -2559,7 +2558,6 @@ export interface NumericColumnProps {
 // @public (undocumented)
 export interface OpenTargetOptions {
     readonly ignoreWithin?: string;
-    readonly keyboard?: boolean;
     readonly onOpen: (() => void) | undefined;
 }
 
@@ -2568,13 +2566,9 @@ export interface OpenTargetProps {
     // (undocumented)
     readonly onClick?: (event: MouseEvent_2<HTMLElement>) => void;
     // (undocumented)
-    readonly onKeyDown?: (event: KeyboardEvent_2<HTMLElement>) => void;
-    // (undocumented)
     readonly style?: {
         readonly cursor: 'pointer';
     };
-    // (undocumented)
-    readonly tabIndex?: number;
 }
 
 // @public
