@@ -75,6 +75,17 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
       return <SessionsPage search={useSearch({ from: '/authed/sessions' })} />;
     },
   });
+  // A session's own address, which a channel's link carries: the session's detail on the
+  // Sessions screen.
+  const sessionAddressRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/sessions/$session',
+    beforeLoad: ({ params }) => {
+      // TanStack's redirect() is a control-flow signal designed to be thrown.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw redirect({ to: '/sessions', search: { session: params.session }, replace: true });
+    },
+  });
 
   const presetsRoute = createRoute({
     getParentRoute: () => authedLayout,
@@ -105,7 +116,7 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     },
   });
 
-  return [toolsRoute, agentsRoute, sessionsRoute, presetsRoute, statesRoute];
+  return [toolsRoute, agentsRoute, sessionsRoute, sessionAddressRoute, presetsRoute, statesRoute];
 }
 
 /** The activity surfaces: interactions, notifications, conversations, observability. */

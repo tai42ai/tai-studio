@@ -19,3 +19,17 @@ export function filteredSessionsKey({ state, agent }: SessionsFilter) {
 export function agentVersionKey(name: string, version: number) {
   return [...agentVersionsKey(name), version] as const;
 }
+
+/** One session's record, its compute and its usage (`GET /api/sessions/{id}`). */
+export function sessionDetailKey(id: string) {
+  return ['sessions', 'detail', id] as const;
+}
+
+/** The installed agent kinds (`GET /api/agent-kinds`), under the key every screen reads them by. */
+export const agentKindsKey = ['agents', 'kinds'] as const;
+
+/** The caller's connections (`GET /api/connections`), under the key every screen reads them by. */
+export const connectionsKey = ['connections'] as const;
+
+/** The sandbox's resolved policy (`GET /api/sandbox`), under the key every screen reads it by. */
+export const sandboxKey = ['sandbox'] as const;

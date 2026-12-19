@@ -2,7 +2,8 @@
  * The router's typed URL-search parsing, exercised through the built route tree:
  * each route's `validateSearch` (from `route-search`) lands its parsed shape on the
  * match, and a malformed hand-edited URL is tolerated rather than thrown. The deep
- * links that name one row (a preset version, a hook, a schedule, a config) parse here too.
+ * links that name one row (a preset version, a hook, a schedule, a config) parse here too,
+ * and a session's own address lands on its detail.
  */
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { createMemoryHistory } from '@tanstack/react-router';
@@ -164,5 +165,49 @@ describe('deep-link search parsing', () => {
       config: 'agent:assistant',
       route: undefined,
     });
+  });
+});
+
+describe("a session's own address", () => {
+  function routerAt(url: string, initiallySignedIn: boolean) {
+    const auth = { signedIn: initiallySignedIn };
+    const router = buildRouter({
+      plugins: createPluginLoader({
+        api: { listStudioPlugins: () => Promise.resolve([]) },
+        importModule: () => Promise.resolve(undefined),
+        loadStylesheet: () => Promise.resolve(() => undefined),
+        onUnauthorized: () => undefined,
+      }),
+      getAuth: () => ({
+        token: auth.signedIn ? 't' : null,
+        isAuthenticated: auth.signedIn,
+        login: () => undefined,
+        logout: () => undefined,
+      }),
+      history: createMemoryHistory({ initialEntries: [url] }),
+    });
+    return { router, auth };
+  }
+
+  it('is replaced in history by the detail', async () => {
+    const { router } = routerAt('/sessions/ses-1', true);
+    await router.load();
+    expect(router.state.location.pathname).toBe('/sessions');
+    expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
+    expect(router.history.length).toBe(1);
+    expect(router.history.canGoBack()).toBe(false);
+  });
+
+  it('sends a signed-out person to sign in and back to the detail', async () => {
+    const { router, auth } = routerAt('/sessions/ses-1', false);
+    await router.load();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toEqual({ redirect: '/sessions/ses-1' });
+
+    auth.signedIn = true;
+    await router.navigate({ href: '/sessions/ses-1', replace: true });
+    expect(router.state.location.pathname).toBe('/sessions');
+    expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
+    expect(router.history.length).toBe(1);
   });
 });
