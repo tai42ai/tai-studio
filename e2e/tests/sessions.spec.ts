@@ -10,8 +10,8 @@
  * question cards.
  *
  * Two live legs open a session of the built stack's scripted agent kind, one to find it in the
- * list and one to work with it. No server reports its agent kinds under `/api/system/kinds`, so
- * against a target those legs always skip, whatever kinds the target holds.
+ * list and one to work with it. Only a stack the run builds loads that kind, so those legs never
+ * run against a target.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1146,7 +1146,7 @@ test.describe('the questions a session waits on', () => {
 });
 
 test.describe('on the built stack', () => {
-  needs('kind:agent-kind');
+  needs('setting:scripted-agent-kind');
 
   const headers = { 'x-api-key': API_KEY };
 
