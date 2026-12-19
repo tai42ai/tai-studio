@@ -13,9 +13,8 @@
  * is left on `<body>` with their place in the page gone (WCAG 2.4.3).
  *
  * So with no Trigger this stands in for one and never yields the decision back:
- * it prevents default unconditionally — Radix's restore is a guaranteed no-op
- * here, and a `<body>` if allowed to run — and then lands the focus itself, on
- * the first of these that will take it:
+ * it prevents default unconditionally and then lands the focus itself, on the
+ * first of these that will take it:
  *
  *   1. the element focus left on the way in, when it can still hold focus;
  *   2. the nearest of that element's ancestors still in the document, borrowing
@@ -102,13 +101,16 @@ export function focusAsFallback(element: HTMLElement): boolean {
   return true;
 }
 
-/** Whether something holds the focus: `<body>` is where it sits when nothing does. */
-function focusIsPlaced({ activeElement, body }: Document): boolean {
-  return activeElement !== null && activeElement !== body;
-}
-
-/** Focuses the first element of `chain` still in the document that will take focus. */
-function focusFirstConnected(chain: readonly HTMLElement[]): void {
+/**
+ * Puts the focus back on the first element of `chain` still in the document that will
+ * take it, unless the page has placed the focus: `<body>` is where it sits when nothing
+ * holds it.
+ */
+function returnFocusToChain(
+  { activeElement, body }: Document,
+  chain: readonly HTMLElement[],
+): void {
+  if (activeElement !== null && activeElement !== body) return;
   for (const element of chain) {
     if (element.isConnected && focusAsFallback(element)) return;
   }
@@ -130,8 +132,7 @@ export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void
       if (!(active instanceof HTMLElement) || !element.contains(active)) return;
       const chain = ancestorChain(element);
       queueMicrotask(() => {
-        if (focusIsPlaced(element.ownerDocument)) return;
-        focusFirstConnected(chain);
+        returnFocusToChain(element.ownerDocument, chain);
       });
     },
     [root],
@@ -178,23 +179,18 @@ export function useModalFocusReturn(hasTrigger: boolean): ModalFocusReturnHandle
       openerRef.current = null;
       openedUnderRef.current = [];
 
-      // Radix's handler runs next unless this one prevents default. Its
-      // `triggerRef` is null by definition here, and it cancels the scope's
-      // restore before finding that out, so letting it run is a guaranteed
-      // `<body>`. Take the decision away from it in every case, including the
-      // one where there is nothing to return focus to.
       event.preventDefault();
       if (opener === null) return;
 
       opener.focus();
       if (opener.ownerDocument.activeElement === opener) return;
 
-      if (focusIsPlaced(opener.ownerDocument)) return;
-
       // The opener would not take focus — it was removed, disabled or hidden by
-      // the action this modal confirmed. Fall back to the nearest ancestor that
-      // is still in the document, so the reader keeps their place in the page.
-      focusFirstConnected(opener.isConnected ? ancestorChain(opener) : openedUnder);
+      // the action this modal confirmed.
+      returnFocusToChain(
+        opener.ownerDocument,
+        opener.isConnected ? ancestorChain(opener) : openedUnder,
+      );
     },
   };
 }
