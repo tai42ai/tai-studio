@@ -10,8 +10,9 @@ import { isFeatureDisabled } from '../feature-disabled';
 // Reconnect backoff: capped exponential with full jitter. The delay for attempt
 // n is a random value in [0, min(CAP, BASE * 2**n)); the attempt counter resets
 // only when a connection PROVES HEALTHY — it stayed open at least
-// `HEALTHY_CONNECTION_MS` — not merely when it opens, so a server that accepts the
-// request then drops the body still backs off instead of tight-looping.
+// `HEALTHY_CONNECTION_MS`, counted from when it opened — not merely when it opens, so a
+// server that accepts the request then drops the body still backs off instead of
+// tight-looping, and so does one that is slow to refuse.
 const RECONNECT_BASE_MS = 1500;
 const RECONNECT_CAP_MS = 30000;
 const HEALTHY_CONNECTION_MS = RECONNECT_BASE_MS;
@@ -99,11 +100,13 @@ async function runStream<Frame extends ResumableFrame>(
   let cursor: string | undefined;
   let attempt = 0;
   while (!stopped()) {
-    const openedAt = Date.now();
+    // No age until the connection opens: a connect that fails was never open.
+    let openedAt = Infinity;
     let refusedCursor = cursor;
     let failure: Error | null = null;
     try {
       const frames = await deps.open(signal, cursor);
+      openedAt = Date.now();
       refusedCursor = undefined;
       if (stopped()) return;
       await deps.onConnect(signal);

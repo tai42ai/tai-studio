@@ -154,6 +154,35 @@ describe('backoff', () => {
     expect(open).toHaveBeenCalledTimes(4);
   });
 
+  it('grows across connects that take longer than the healthy window to fail', async () => {
+    const { open } = start(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      throw refusal(504);
+    });
+    await flush(2000); // refused → 750
+    await flush(750 + 2000); // → 1500
+    await flush(1500 + 2000); // → 3000
+    expect(open).toHaveBeenCalledTimes(3);
+    await flush(2999);
+    expect(open).toHaveBeenCalledTimes(3);
+    await flush(1);
+    expect(open).toHaveBeenCalledTimes(4);
+  });
+
+  it('counts no time spent opening towards the healthy window', async () => {
+    const { open } = start(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return held(1499);
+    });
+    await flush(2000 + 1499); // dropped → 750
+    await flush(750 + 2000 + 1499); // → 1500
+    expect(open).toHaveBeenCalledTimes(2);
+    await flush(1499);
+    expect(open).toHaveBeenCalledTimes(2);
+    await flush(1);
+    expect(open).toHaveBeenCalledTimes(3);
+  });
+
   it('caps the delay', async () => {
     const { open } = start(alwaysDown);
     await flush();
