@@ -42,7 +42,9 @@ router plus the real plugins so no screen is empty:
 | settings-env-recycle                          | the Environment tab's save report from a forced worker-recycle roll (the demo stack runs bare)           |
 | profile-apply-recycle-stopped                 | the profile apply report from a forced stopped recycle roll and its awaiting-a-restart verdict           |
 | backup-restore-recycle-stopped                | the Backup import report from a forced stopped env-restore roll and its awaiting-a-restart verdict       |
-| agents                                        | forced agent templates (the demo seeds none)                                                             |
+| agents                                        | forced agent templates (the demo seeds one)                                                              |
+| sessions                                      | a forced listing of three sessions in three states                                                       |
+| session-open                                  | the seeded `assistant` agent, on the scripted kind; the runner also opens two sessions of it             |
 | dashboard                                     | the seeded `docs_demo_monitoring` backend (real trend + by-model)                                        |
 | manifest                                      | a non-empty `user_tools` set, the loaded `ask_external` and the manifest's extension settings            |
 | storage                                       | `tai42-storage-local` + the files in `templates/`, uploaded through the storage door                     |

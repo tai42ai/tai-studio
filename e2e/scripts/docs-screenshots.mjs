@@ -53,7 +53,7 @@
  *                  recycle (a forced save response: the docs-demo stack runs bare): the
  *                  recycle rows, captured as the whole Environment variables card.
  *   - agents     — the agents explorer over three agent templates (`GET /api/agents`, forced:
- *                  the demo seeds none): their kinds, newest versions and sharing.
+ *                  the demo seeds one): their kinds, newest versions and sharing.
  *   - agent-skills-picker — a new agent's *Skills* picker open over its two groups, the
  *                  installed skills (`GET /api/skills`, forced: the demo installs none) and the
  *                  folders of the caller's stored files (forced), the installed skills' place left out.
@@ -62,6 +62,11 @@
  *                  installed skill chosen in the edit, and a folder of stored files.
  *   - agent-kind-folders — a new agent's *Kind folders* section with a folder chosen, its
  *                  picker open over its one group, *Your folders*.
+ *   - sessions   — the sessions list over three sessions in three states, one opened by a route,
+ *                  one by a schedule and one forked (`GET /api/sessions`, forced: a live one is
+ *                  stamped when the runner opens it), under the count of open sessions.
+ *   - session-open — the "Open a session" dialog on the seeded `assistant` agent: its one
+ *                  version and the version's "Keep running between turns".
  *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
  *                  `studio_demo_echo` presets, the master pane rendered full-width (no
@@ -779,6 +784,34 @@ const DOCS_SESSION = {
   origin: null,
 };
 
+/** The sessions the `sessions` frame lists, newest first, with fixed times (forced). */
+const LISTED_SESSIONS = [
+  {
+    ...DOCS_SESSION,
+    id: 'ses-relay',
+    state: 'running',
+    compute: 'running',
+    opened_at: '2026-12-03T14:05:00Z',
+    last_turn_at: '2026-12-03T14:20:00Z',
+    origin: { key: '+15550000001', record: { kind: 'route', name: 'chat-line' } },
+  },
+  {
+    ...DOCS_SESSION,
+    id: 'ses-digest',
+    state: 'waiting',
+    opened_at: '2026-12-02T07:00:00Z',
+    last_turn_at: '2026-12-03T07:00:00Z',
+    origin: { key: 'nightly-digest', record: { kind: 'schedule', name: 'nightly-digest' } },
+  },
+  {
+    ...DOCS_SESSION,
+    id: 'ses-review',
+    opened_at: '2026-12-01T09:00:00Z',
+    last_turn_at: '2026-12-01T09:30:00Z',
+    forked_from: { session: 'ses-notes', turn: 3 },
+  },
+];
+
 /** The picker row `DOCS_SESSION` reads as, in the browser's own date format. */
 const DOCS_SESSION_OPTION = /^assistant v2 · idle · opened /;
 
@@ -1209,7 +1242,7 @@ const DOCS_TEAM_THINGS = [
   { kind: 'presets', name: 'status-summary', owner: 'p-docs', enabled: false },
 ];
 
-/** The agent templates the agents explorer frame draws (forced: the demo seeds none). */
+/** The agent templates the agents explorer frame draws (forced: the demo seeds one). */
 const AGENT_TEMPLATES = [
   {
     name: 'status-digest',
@@ -1256,8 +1289,13 @@ async function stubAgentTemplates(page) {
     ],
     total: 1,
   });
+  await stubOwnLimits(page, 1);
+}
+
+/** Serve the caller's own limits with `openSessions` of its five sessions open. */
+async function stubOwnLimits(page, openSessions) {
   await stubGet(page, '/api/me/limits', {
-    max_open_sessions: { limit: 5, used: 1 },
+    max_open_sessions: { limit: 5, used: openSessions },
     max_agents: { limit: 20, used: 3 },
     max_lifetime_seconds: 86400,
     idle_shutdown_seconds: 600,
@@ -2445,6 +2483,47 @@ const AUTHED_PAGES = [
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
       await openEditorPicker(page, 'Kind folders', 'Add a folder');
     },
+  },
+  {
+    // The sessions list: three sessions in three states under the count of open ones. The
+    // listing and the limits are stubbed, so the rows and their times are fixed.
+    name: 'sessions',
+    path: '/sessions',
+    wait: 'a[aria-label^="Open session ses-review,"]',
+    setup: async (page) => {
+      await stubGet(page, '/api/sessions', {
+        items: LISTED_SESSIONS,
+        total: LISTED_SESSIONS.length,
+      });
+      await stubOwnLimits(page, LISTED_SESSIONS.length);
+    },
+    action: async (page) => {
+      await page
+        .getByText(`${LISTED_SESSIONS.length} of 5 sessions open`)
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+  },
+  {
+    // The open dialog on the seeded agent, its reads live; the box is enabled once the
+    // version's own read lands. Framed as the dialog: the live list behind it carries the
+    // times the runner opened its sessions at. Nothing is submitted.
+    name: 'session-open',
+    path: '/sessions',
+    wait: 'a[aria-label^="Open session "]',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Open a session' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Open a session' });
+      await pickRouteOption(page, dialog, 'Agent', 'assistant');
+      await dialog
+        .getByRole('combobox', { name: 'Version' })
+        .filter({ hasText: 'v1 (active)' })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await dialog
+        .getByRole('checkbox', { name: 'Keep running between turns', disabled: false })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => page.getByRole('dialog'),
   },
   // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the
   // core always registers its doors, so the first row is the settled signal.
