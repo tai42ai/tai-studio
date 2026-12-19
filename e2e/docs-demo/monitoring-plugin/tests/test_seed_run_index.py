@@ -67,13 +67,13 @@ def test_each_seeded_trace_is_one_run_of_its_root_tool_with_the_generation_usage
     assert trace is not None
     root = next(o for o in trace.observations if o.parent_id is None)
     assert newest.run_id == f"docs-demo-024-{root.start:%Y%m%dT%H%M}"
-    assert newest.tool == "tools_agent"
+    assert newest.tool == "model_call"
     assert newest.started_at == root.start.isoformat()
     assert newest.ended_at == root.end.isoformat()
     assert (newest.usage.input_tokens, newest.usage.output_tokens, newest.usage.cost_usd) == (2700, 750, 0.004)
 
 
-def test_writes_each_row_as_a_tool_dispatch_of_the_principal_through_the_key() -> None:
+def test_writes_each_row_as_a_model_call_of_the_principal_through_the_key() -> None:
     runs = seed.seeded_runs(_store())
     index = RecordingIndex()
 
@@ -83,11 +83,11 @@ def test_writes_each_row_as_a_tool_dispatch_of_the_principal_through_the_key() -
     first = index.starts[0]
     assert first == {
         "run_id": runs[0].run_id,
-        "kind": "tool",
+        "kind": "model-call",
         "door": API_TOOLS_DOOR.name,
         "principal": "owner-1",
         "key": "owner-1-key",
-        "tool_name": "tools_agent",
+        "tool_name": "model_call",
         "preset_name": None,
         "preset_version": None,
         "trace_id": runs[0].trace_id,

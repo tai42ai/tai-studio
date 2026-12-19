@@ -347,6 +347,42 @@ describe('ManifestSectionsCard', () => {
     expect(screen.getByRole('button', { name: 'Remove tool entry' })).toBeInTheDocument();
   });
 
+  it('hides the Agents section for a projection without the two agents entry routes', async () => {
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: {
+        addToolsEntries: vi.fn(),
+        removeToolsEntry: vi.fn(),
+        addAgentsEntries: vi.fn(),
+        removeAgentsEntry: vi.fn(),
+      },
+      projection: scopedProjection({
+        routes: [
+          { path: '/api/tools-config/entries', methods: ['POST'] },
+          { path: '/api/tools-config/entries/{title}', methods: ['DELETE'] },
+          { path: '/api/api-tools', methods: ['POST'] },
+        ],
+      }),
+    });
+
+    await screen.findByText('Manifest sections');
+    expect(screen.getByRole('heading', { name: 'Tools' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Agents' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add agent entries' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Remove agent entry')).not.toBeInTheDocument();
+  });
+
+  it('shows the Agents section for a full (admin) projection', async () => {
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { addAgentsEntries: vi.fn(), removeAgentsEntry: vi.fn() },
+      projection: fullProjection(),
+    });
+
+    await screen.findByText('Manifest sections');
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add agent entries' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Remove agent entry')).toBeInTheDocument();
+  });
+
   it('is withdrawn entirely for a reader whose projection cannot reach the doors', async () => {
     renderWithProviders(<ManifestSectionsCard />, {
       client: { addToolsEntries: vi.fn() },

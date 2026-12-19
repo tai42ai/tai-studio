@@ -182,7 +182,8 @@ test.describe('over the seeded monitoring backend', () => {
     // The newest row naming the trace: a kept database holds an earlier day's seed beside it.
     const row = page.locator(`[data-trace-id="${SEEDED_TRACE_ID}"]`).first();
     await expect(row).toBeVisible();
-    await expect(row).toContainText('tools_agent');
+    await expect(row).toContainText('model_call');
+    await expect(row).toContainText('Model call');
     await expect(row).toContainText('api:tools');
 
     const traceRead = page.waitForResponse(
@@ -230,7 +231,7 @@ test.describe('over the seeded monitoring backend', () => {
 
     // A step without references first, then the reference step.
     await row(ROOT_SPAN_ID).click();
-    await expect(detail).toContainText('tools_agent');
+    await expect(detail).toContainText('model_call');
     await expect(detail).not.toContainText('Recorded with');
     await row(SUMMARISE_SPAN_ID).click();
     await expect(detail).toContainText('Recorded with 1 reference to other steps.');

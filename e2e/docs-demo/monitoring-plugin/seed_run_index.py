@@ -2,7 +2,7 @@
 
 The docs-demo monitoring backend seeds its traces in memory when the skeleton builds it, and a
 trace is served only to a caller whose runs-index row names it; only a dispatch writes that index.
-For each seeded trace this writes the row the dispatch that recorded it writes — through the
+For each seeded trace this writes the row the model call that recorded it writes — through the
 skeleton's runs-index store, its START row then its terminal outcome — as ``--principal`` acting
 through ``--key``. A row's id is its trace's id and start minute, the start the seed places relative
 to today: a re-run the same day writes nothing, and a later day's seed writes the rows of that
@@ -26,6 +26,7 @@ from typing import Protocol
 
 from tai42_contract.monitoring import MonitoringObservation, SpanKind, TokenUsage
 from tai42_skeleton.operations.tools import API_TOOLS_DOOR
+from tai42_skeleton.runs.models import RunKind
 from tai42_skeleton.runs.store import get_run_index_store
 
 from docs_demo_monitoring.seed import seed_store
@@ -41,9 +42,10 @@ _PRESET_VERSION = 1
 
 @dataclass(frozen=True)
 class SeededRun:
-    """One seeded tool dispatch as its runs-index row."""
+    """One seeded dispatch as its runs-index row."""
 
     run_id: str
+    kind: RunKind
     tool: str
     started_at: str
     ended_at: str
@@ -70,7 +72,7 @@ def _instant(observation: MonitoringObservation, edge: str) -> datetime:
 
 
 def seeded_runs(store: TraceStore) -> list[SeededRun]:
-    """The runs-index row of each trace ``store`` holds: its root span's tool, times and the generation's usage."""
+    """The runs-index row of each trace ``store`` holds: a model call of its root span's tool, its times and usage."""
     runs = []
     for trace in store.all_traces():
         root = next(o for o in trace.observations if o.parent_id is None)
@@ -79,6 +81,7 @@ def seeded_runs(store: TraceStore) -> list[SeededRun]:
         runs.append(
             SeededRun(
                 run_id=f"{trace.id}-{started:%Y%m%dT%H%M}",
+                kind="model-call",
                 tool=root.name,
                 trace_id=trace.id,
                 started_at=started.isoformat(),
@@ -95,13 +98,17 @@ def seeded_runs(store: TraceStore) -> list[SeededRun]:
 
 
 def preset_runs(presets: list[str], now: datetime) -> list[SeededRun]:
-    """One run per start of ``_PRESET_RUN_STARTS``, newest first, taking ``presets`` in turn."""
+    """One ``tool`` run per start of ``_PRESET_RUN_STARTS``, newest first, taking ``presets`` in turn.
+
+    The presets named are of a tool that declares no run kind.
+    """
     runs = []
     for (days_ago, hour), preset in zip(_PRESET_RUN_STARTS, cycle(presets), strict=False):
         started = (now - timedelta(days=days_ago)).replace(hour=hour, minute=5, second=0, microsecond=0)
         runs.append(
             SeededRun(
                 run_id=f"docs-demo-{preset}-{started:%Y%m%dT%H%M}",
+                kind="tool",
                 tool=preset,
                 started_at=started.isoformat(),
                 ended_at=(started + _PRESET_RUN_DURATION).isoformat(),
@@ -119,7 +126,7 @@ async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal:
             continue
         await index.insert_start(
             run.run_id,
-            kind="tool",
+            kind=run.kind,
             door=API_TOOLS_DOOR.name,
             principal=principal,
             key=key,
