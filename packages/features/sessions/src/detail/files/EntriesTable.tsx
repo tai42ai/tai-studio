@@ -6,6 +6,7 @@
  */
 import type { WorkspaceEntry } from '@tai42/api-client';
 import {
+  ActionButton,
   EMPTY_PLACEHOLDER,
   errorMessage,
   formatBytes,
@@ -35,14 +36,14 @@ function FolderRow({
   return (
     <TR>
       <TD>
-        <button
+        <ActionButton
           type="button"
           className="tai-link tai-link-button tai-mono"
           style={{ textAlign: 'start' }}
           onClick={onOpen}
         >
           {entry.name}
-        </button>
+        </ActionButton>
       </TD>
       <TD numeric>{EMPTY_PLACEHOLDER}</TD>
       <TD>{formatTimestamp(entry.modified_at)}</TD>
@@ -72,18 +73,18 @@ function FileRow({
       <TD numeric>{formatBytes(entry.bytes)}</TD>
       <TD>{formatTimestamp(entry.modified_at)}</TD>
       <TD>
-        <button
+        <ActionButton
           type="button"
           className="tai-link tai-link-button"
           aria-describedby={nameId}
-          // Not `disabled`, which would drop the focus.
-          aria-disabled={download.isPending}
+          pending={download.isPending}
+          pendingLabel="Downloading"
           onClick={() => {
-            if (!download.isPending) download.mutate(path);
+            download.mutate(path);
           }}
         >
-          {download.isPending ? 'Downloading…' : 'Download'}
-        </button>
+          Download
+        </ActionButton>
         {download.isError ? (
           <div role="alert" className="tai-field-error">
             {errorMessage(download.error)}

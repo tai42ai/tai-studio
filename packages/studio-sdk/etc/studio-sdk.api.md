@@ -96,6 +96,9 @@ export interface ActFailure<F> {
     readonly onFailed: (failure: F) => void;
 }
 
+// @public
+export function ActionButton(input: Omit<ButtonProps, 'variant'>): ReactNode;
+
 // @public (undocumented)
 export function ActionMenu(input: ActionMenuProps): ReactNode;
 

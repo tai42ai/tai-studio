@@ -1,4 +1,5 @@
 /** The way from the workspace to the open directory, each segment a link to its directory. */
+import { ActionButton } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { pathSegments } from './workspace-path';
@@ -18,7 +19,7 @@ export function PathBreadcrumb({ path, onOpen }: PathBreadcrumbProps): ReactNode
               {'/ '}
             </span>
           )}
-          <button
+          <ActionButton
             type="button"
             className="tai-link tai-link-button tai-mono"
             style={{ textAlign: 'start', overflowWrap: 'anywhere' }}
@@ -28,7 +29,7 @@ export function PathBreadcrumb({ path, onOpen }: PathBreadcrumbProps): ReactNode
             }}
           >
             {segment.name}
-          </button>
+          </ActionButton>
         </span>
       ))}
     </nav>

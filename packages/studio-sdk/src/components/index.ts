@@ -155,7 +155,15 @@ export type {
   SpinnerProps,
   SurfaceProps,
 } from './primitives';
-export { Button, Card, EmptyState, ErrorState, Skeleton, Spinner } from './primitives';
+export {
+  ActionButton,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  Spinner,
+} from './primitives';
 export { safeHttpUrl } from './primitives';
 export type {
   PrincipalActionMenuProps,

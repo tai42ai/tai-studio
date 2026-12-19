@@ -9,6 +9,7 @@
  */
 import type { NetworkReach, PersonLimits } from '@tai42/api-client';
 import {
+  ActionButton,
   Button,
   Dialog,
   errorMessage,
@@ -62,7 +63,7 @@ function UseDefault({
   readonly disabled: boolean;
 }): ReactNode {
   return (
-    <button
+    <ActionButton
       type="button"
       className="tai-link tai-link-button"
       aria-label={`Use default ${label}`}
@@ -70,7 +71,7 @@ function UseDefault({
       onClick={onClick}
     >
       Use default
-    </button>
+    </ActionButton>
   );
 }
 

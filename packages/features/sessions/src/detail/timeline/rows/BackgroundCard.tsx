@@ -1,6 +1,6 @@
 /** One background work and its end. */
 import type { SessionEventOf } from '@tai42/api-client';
-import { Badge, CodeBlock } from '@tai42/studio-sdk';
+import { ActionButton, Badge, CodeBlock } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import type { BackgroundRow } from '../../fold';
@@ -19,7 +19,6 @@ function ResultPath({
   controls: { download },
   act,
 }: RowPlace & { readonly path: string }): ReactNode {
-  const pending = act?.state === 'pending';
   return (
     <div style={{ overflowWrap: 'anywhere' }}>
       Full result in the workspace:{' '}
@@ -27,18 +26,18 @@ function ResultPath({
         <span className="tai-mono">{path}</span>
       ) : (
         <RowControlGroup inline>
-          <button
+          <ActionButton
             type="button"
             className="tai-link tai-link-button tai-mono"
             style={{ textAlign: 'start', overflowWrap: 'anywhere' }}
-            // Not `disabled`, which would drop the focus.
-            aria-disabled={pending}
+            pending={act?.state === 'pending'}
+            pendingLabel="Downloading"
             onClick={() => {
-              if (!pending) download(position, path);
+              download(position, path);
             }}
           >
-            {pending ? 'Downloading…' : path}
-          </button>
+            {path}
+          </ActionButton>
         </RowControlGroup>
       )}
     </div>
