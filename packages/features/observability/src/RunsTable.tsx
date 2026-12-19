@@ -4,6 +4,7 @@
  * it may read as its facts alone. A row that carries a trace drills into it via the
  * URL. A failed re-read is said above the rows, which stay.
  */
+import type { Run } from '@tai42/api-client';
 import {
   Card,
   EmptyState,
@@ -17,12 +18,11 @@ import {
   TH,
   THead,
   TR,
-  useAppNavigate,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { FilterBar } from './FilterBar';
-import { mergeSearch, type ObservabilitySearch } from './filters';
+import type { ObservabilitySearch } from './filters';
 import { RUN_COLUMNS, RunRow } from './RunRow';
 import { RunsActs } from './RunsActs';
 import { RunsPagination } from './RunsPagination';
@@ -46,7 +46,7 @@ function LoadedRuns({
 }: {
   readonly runs: RunsListing;
   readonly search: ObservabilitySearch;
-  readonly onOpen: (traceId: string) => void;
+  readonly onOpen: (run: Run) => void;
 }): ReactNode {
   const { query, items } = runs;
   return (
@@ -100,7 +100,7 @@ function RunsResult({
 }: {
   readonly runs: RunsListing;
   readonly search: ObservabilitySearch;
-  readonly onOpen: (traceId: string) => void;
+  readonly onOpen: (run: Run) => void;
 }): ReactNode {
   const { query } = runs;
   if (query.isPending) return <LoadingRows />;
@@ -115,10 +115,11 @@ function RunsResult({
 export interface RunsTableProps {
   readonly search: ObservabilitySearch;
   readonly exports: RunsExports;
+  /** A row is opening its trace. */
+  readonly onOpen: (run: Run) => void;
 }
 
-export function RunsTable({ search, exports }: RunsTableProps): ReactNode {
-  const navigate = useAppNavigate();
+export function RunsTable({ search, exports, onOpen }: RunsTableProps): ReactNode {
   const runs = useRunsListing(search);
   const { query } = runs;
   // Until a read settles the query holds the error of the read before it, under the flag of
@@ -127,10 +128,6 @@ export function RunsTable({ search, exports }: RunsTableProps): ReactNode {
     isRefetchError: query.isRefetchError && !query.isFetching,
     error: query.error,
     refetch: query.refetch,
-  };
-
-  const openTrace = (traceId: string): void => {
-    navigate('observability', mergeSearch(search, { trace: traceId }));
   };
 
   return (
@@ -142,7 +139,7 @@ export function RunsTable({ search, exports }: RunsTableProps): ReactNode {
         onRefresh={() => void query.refetch()}
       />
       <FailedRefreshBoundary noun="runs" reads={[refresh]}>
-        <RunsResult runs={runs} search={search} onOpen={openTrace} />
+        <RunsResult runs={runs} search={search} onOpen={onOpen} />
       </FailedRefreshBoundary>
     </div>
   );

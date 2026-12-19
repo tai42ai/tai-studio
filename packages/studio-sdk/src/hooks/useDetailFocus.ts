@@ -2,7 +2,8 @@
  * The keyboard focus of a list whose selection opens a detail (WCAG 2.4.3). The list, or the
  * pane around it, can leave the screen with the link that was just pressed, so the focus moves
  * to the detail, and back to what opened it when the selection is cleared; where that is gone,
- * to the list. Only a selection changed on the page moves it, never one the page opened with.
+ * or nothing listed opened it, to the list. Only a selection changed on the page moves it,
+ * never one the page opened with.
  */
 import { type RefCallback, type RefObject, useCallback, useEffect, useRef } from 'react';
 
@@ -20,11 +21,12 @@ export interface DetailFocus {
 
 /**
  * @param selected - the current selection, `undefined` for none.
- * @param openerOf - the selector, within the list, of what opens a given selection.
+ * @param openerOf - the selector, within the list, of what opened a given selection;
+ *   `undefined` where nothing listed did.
  */
 export function useDetailFocus(
   selected: string | undefined,
-  openerOf: (selected: string) => string,
+  openerOf: (selected: string) => string | undefined,
 ): DetailFocus {
   const listRef = useRef<HTMLDivElement>(null);
   const previousRef = useRef(selected);
@@ -52,7 +54,8 @@ export function useDetailFocus(
     pending.current = false;
     const list = listRef.current;
     if (previous === undefined || list === null) return;
-    const opener = list.querySelector<HTMLElement>(openerOf(previous));
+    const selector = openerOf(previous);
+    const opener = selector === undefined ? null : list.querySelector<HTMLElement>(selector);
     if (opener === null) focusAsFallback(list);
     else opener.focus();
   }, [selected, openerOf]);

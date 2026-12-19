@@ -3,22 +3,30 @@
  * runs index. The filter set and the drilled-in trace id live in the URL, so a view
  * is linkable. Drilling into a run's trace shows the per-run {@link TraceView}.
  */
+import type { Run } from '@tai42/api-client';
 import { useAppNavigate, useDetailFocus } from '@tai42/studio-sdk';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { mergeSearch } from './filters';
-import { traceLinkOf } from './RunRow';
+import { viewLinkOf } from './RunRow';
 import { RunsTable, type RunsTableProps } from './RunsTable';
 import { TraceView } from './TraceView';
 
-export interface RunsTabProps extends RunsTableProps {
+export interface RunsTabProps extends Omit<RunsTableProps, 'onOpen'> {
   /** The tab was opened by a control that left the page with it, so its panel takes the focus. */
   readonly takesFocus: boolean;
 }
 
 export function RunsTab({ search, exports, takesFocus }: RunsTabProps): ReactNode {
   const navigate = useAppNavigate();
-  const { listRef, detailRef } = useDetailFocus(search.trace, traceLinkOf);
+  // The run whose row opened a trace on the page; a trace the address opened has none.
+  const [opener, setOpener] = useState<Run>();
+  const openerOf = useCallback(
+    (traceId: string) =>
+      opener?.traceId === traceId && opener.runId !== null ? viewLinkOf(opener.runId) : undefined,
+    [opener],
+  );
+  const { listRef, detailRef } = useDetailFocus(search.trace, openerOf);
 
   useEffect(() => {
     if (takesFocus) listRef.current?.closest<HTMLElement>('[role="tabpanel"]')?.focus();
@@ -38,7 +46,7 @@ export function RunsTab({ search, exports, takesFocus }: RunsTabProps): ReactNod
 
   return (
     <div ref={listRef}>
-      <RunsTable search={search} exports={exports} />
+      <RunsTable search={search} exports={exports} onOpen={setOpener} />
     </div>
   );
 }

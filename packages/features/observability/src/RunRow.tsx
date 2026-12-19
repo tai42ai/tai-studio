@@ -2,7 +2,8 @@
  * One runs-index row. A row the caller reads whole shows every column; a row it reads
  * as facts alone (another principal's) leaves the whole-row columns at the placeholder.
  * A row that carries a `traceId` opens its trace on a pointer click, and its View link
- * is the keyboard's way there; a row without one offers nothing to open.
+ * is the keyboard's way there; either way the row reports that it opened it. A row
+ * without one offers nothing to open.
  */
 import type { Run } from '@tai42/api-client';
 import {
@@ -17,6 +18,7 @@ import {
   RunIdCell,
   TD,
   TR,
+  useAppNavigate,
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -107,29 +109,34 @@ function SessionCell({ run }: { readonly run: Run }): ReactNode {
   );
 }
 
-/** The selector of the link that opens a trace, within the runs table. */
-export function traceLinkOf(traceId: string): string {
-  return `[data-trace-id="${CSS.escape(traceId)}"] > td:last-child a`;
+/** The selector of the View link of a listed run, within the runs table. */
+export function viewLinkOf(runId: string): string {
+  return `[data-run-id="${CSS.escape(runId)}"] > td:last-child a`;
 }
 
 export interface RunRowProps {
   readonly run: Run;
   /** The address the row is listed under, which a link to its trace keeps. */
   readonly search: ObservabilitySearch;
-  readonly onOpen: (traceId: string) => void;
+  /** The row's trace is being opened from this row. */
+  readonly onOpen: (run: Run) => void;
 }
 
 export function RunRow({ run, search, onOpen }: RunRowProps): ReactNode {
+  const navigate = useAppNavigate();
   const { traceId } = run;
+  const traceSearch = traceId === null ? undefined : mergeSearch(search, { trace: traceId });
   const open =
-    traceId === null
+    traceSearch === undefined
       ? undefined
       : () => {
-          onOpen(traceId);
+          onOpen(run);
+          navigate('observability', traceSearch);
         };
   return (
     <TR
       data-testid={run.runId === null ? 'run-row-facts' : `run-row-${run.runId}`}
+      data-run-id={run.runId ?? undefined}
       data-trace-id={traceId ?? undefined}
       {...openTargetProps({ onOpen: open, ignoreWithin: 'details' })}
     >
@@ -157,13 +164,16 @@ export function RunRow({ run, search, onOpen }: RunRowProps): ReactNode {
       <TD numeric>{run.attempts === null ? EMPTY_PLACEHOLDER : run.attempts.length}</TD>
       <RunCallsCell calls={run.calls} />
       <TD>
-        {traceId === null ? (
+        {traceSearch === undefined ? (
           EMPTY_PLACEHOLDER
         ) : (
           <AppLink
             to="observability"
-            search={mergeSearch(search, { trace: traceId })}
+            search={traceSearch}
             className="tai-link"
+            onClick={() => {
+              onOpen(run);
+            }}
           >
             View
           </AppLink>

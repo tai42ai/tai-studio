@@ -40,6 +40,7 @@ import { MarketplaceUpdateBody } from '@tai42/api-client';
 import type { MemberDirectory } from '@tai42/api-client';
 import { MeProjection } from '@tai42/api-client';
 import type { MouseEvent as MouseEvent_2 } from 'react';
+import { MouseEventHandler } from 'react';
 import { PresetExtensionElement } from '@tai42/api-client';
 import type { Principal } from '@tai42/api-client';
 import { Provider } from 'react';
@@ -287,6 +288,7 @@ export interface AppLinkProps<T extends RouteToken> {
     children: ReactNode;
     // (undocumented)
     className?: string;
+    onClick?: MouseEventHandler<HTMLAnchorElement>;
     // (undocumented)
     search?: RouteSearch<T>;
     style?: CSSProperties;
@@ -5114,7 +5116,7 @@ export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder 
 export function useDebouncedValue<T>(value: T, delayMs: number): T;
 
 // @public (undocumented)
-export function useDetailFocus(selected: string | undefined, openerOf: (selected: string) => string): DetailFocus;
+export function useDetailFocus(selected: string | undefined, openerOf: (selected: string) => string | undefined): DetailFocus;
 
 // @public
 export function useExecutionKeyBinding(): ExecutionKeyBinding;

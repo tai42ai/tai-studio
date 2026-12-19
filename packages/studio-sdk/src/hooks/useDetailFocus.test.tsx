@@ -8,13 +8,13 @@ interface PageProps {
   readonly ids?: readonly string[];
   /** The detail's heading is there, its record read. */
   readonly read?: boolean;
+  readonly openerOf?: (id: string) => string | undefined;
 }
 
-function Page({ selected, ids = ['a', 'b "two"'], read = true }: PageProps) {
-  const { listRef, detailRef } = useDetailFocus(
-    selected,
-    (id) => `[aria-label="Open ${CSS.escape(id)}"]`,
-  );
+const linkOf = (id: string) => `[aria-label="Open ${CSS.escape(id)}"]`;
+
+function Page({ selected, ids = ['a', 'b "two"'], read = true, openerOf = linkOf }: PageProps) {
+  const { listRef, detailRef } = useDetailFocus(selected, openerOf);
   return (
     <>
       <div ref={listRef} data-testid="list">
@@ -65,6 +65,19 @@ describe('useDetailFocus', () => {
   it('returns to the list where what opened the selection is gone', () => {
     const { rerender } = render(<Page selected="a" />);
     rerender(<Page ids={['c']} />);
+    const list = screen.getByTestId('list');
+    expect(list).toHaveFocus();
+    act(() => {
+      list.blur();
+    });
+    expect(list).not.toHaveAttribute('tabindex');
+  });
+
+  it('returns to the list where nothing listed opened the selection', () => {
+    const nothing = () => undefined;
+    const { rerender } = render(<Page openerOf={nothing} />);
+    rerender(<Page selected="a" openerOf={nothing} />);
+    rerender(<Page openerOf={nothing} />);
     const list = screen.getByTestId('list');
     expect(list).toHaveFocus();
     act(() => {
