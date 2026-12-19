@@ -5,17 +5,11 @@
  * try again) and Cancel reading "Close".
  */
 import type { ConnectorView } from '@tai42/api-client';
-import {
-  ConfirmDialog,
-  FleetOutcomeReport,
-  installedMarketplacePluginsKey,
-  readAgain,
-  useApi,
-} from '@tai42/studio-sdk';
+import { ConfirmDialog, FleetOutcomeReport, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { refreshServers } from './refresh-connection';
 import { reloadOutcome } from './reload-outcome';
 
 const SCOPE = 'remove server';
@@ -33,9 +27,7 @@ export function RemoveServerDialog({
   const remove = useMutation({
     mutationFn: () => api.uninstallMarketplacePlugin({ ref: connector.item }),
     onSuccess: () => {
-      void readAgain(queryClient, CONNECTORS_KEY);
-      void readAgain(queryClient, CONNECTIONS_KEY);
-      void readAgain(queryClient, installedMarketplacePluginsKey);
+      refreshServers(queryClient);
     },
   });
   const reload = remove.data?.reload ?? null;

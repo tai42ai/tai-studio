@@ -1,13 +1,15 @@
 /**
- * What an act on a connection does to the screen's reads, whatever each read is doing
- * when the act lands: on its first answer, or loaded and being read again.
+ * What an act on a connection or on the installed servers does to the screen's reads,
+ * whatever each read is doing when the act lands: on its first answer, or loaded and being
+ * read again.
  */
+import { installedMarketplacePluginsKey } from '@tai42/studio-sdk';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { QueryClient, type QueryKey, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectionKey, CONNECTIONS_KEY } from './keys';
-import { dropConnection, refreshConnection } from './refresh-connection';
+import { connectionKey, CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { dropConnection, refreshConnection, refreshServers } from './refresh-connection';
 import { readsDelivered } from './test-utils';
 
 const BEFORE = 'before the act';
@@ -127,5 +129,24 @@ describe('a disconnect', () => {
     await list.calls[0]?.answer();
     expect(list.data()).toBe(AFTER);
     expect(list.everFailed()).toBe(false);
+  });
+});
+
+describe('a server added or removed', () => {
+  it.each([
+    { read: 'the services', queryKey: CONNECTORS_KEY },
+    { read: 'the connections list', queryKey: CONNECTIONS_KEY },
+    { read: 'the installed rows', queryKey: installedMarketplacePluginsKey },
+  ])('reads $read again', async ({ queryKey }) => {
+    const queryClient = makeQueryClient();
+    const read = watchRead(queryClient, queryKey);
+    await read.calls[0]?.answer();
+
+    read.server.holds = AFTER;
+    refreshServers(queryClient);
+    await readsDelivered();
+    expect(read.calls).toHaveLength(2);
+    await read.calls[1]?.answer();
+    expect(read.data()).toBe(AFTER);
   });
 });

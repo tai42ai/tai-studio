@@ -3,7 +3,7 @@
  * the look-up fills and the install from the address.
  */
 import type { DiscoveredServer, MarketplaceInstallBody } from '@tai42/api-client';
-import { installedMarketplacePluginsKey, readAgain, useApi } from '@tai42/studio-sdk';
+import { useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -15,7 +15,7 @@ import {
   installBodyOf,
   type ServerDraft,
 } from './add-server-model';
-import { CONNECTIONS_KEY, CONNECTORS_KEY } from './keys';
+import { refreshServers } from './refresh-connection';
 import { reloadOutcome } from './reload-outcome';
 
 const NO_ERRORS: DraftErrors = { identifier: null, name: null };
@@ -54,9 +54,7 @@ function useDetailsStep(found: DiscoveredServer | null, onClose: () => void) {
   const add = useMutation({
     mutationFn: (body: MarketplaceInstallBody) => api.installMarketplacePlugin(body),
     onSuccess: () => {
-      void readAgain(queryClient, CONNECTORS_KEY);
-      void readAgain(queryClient, CONNECTIONS_KEY);
-      void readAgain(queryClient, installedMarketplacePluginsKey);
+      refreshServers(queryClient);
     },
   });
   const errors = draftErrors(draft);
