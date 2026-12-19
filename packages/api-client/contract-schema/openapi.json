@@ -6384,7 +6384,7 @@
       },
       "CrontabCadence": {
         "additionalProperties": false,
-        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week).",
+        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.",
         "properties": {
           "day_of_month": {
             "default": "*",
@@ -39884,6 +39884,16 @@
               }
             },
             "description": "Request failed validation."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal server error."
           },
           "501": {
             "content": {
