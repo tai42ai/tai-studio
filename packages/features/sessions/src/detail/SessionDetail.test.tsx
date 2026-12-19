@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 
 import { SessionsPage } from '../SessionsPage';
 import { agentVersion, makeSession, renderWithProviders, sessionsProjection } from '../test-utils';
-import { type Inbox, question, scriptedInbox, settle } from './cards/test-inbox';
+import { type Inbox, question, scriptedInbox, settle } from './cards/test-utils';
 import { sessionFrame } from './fold/test-utils';
 import { connectionListing, kindListing, makeDetail, sandboxInfo } from './record/test-utils';
 import { droppedConnection, openConnection, withId } from './stream/test-utils';

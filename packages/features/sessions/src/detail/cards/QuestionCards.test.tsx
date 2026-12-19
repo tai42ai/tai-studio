@@ -10,7 +10,7 @@ import { renderWithProviders } from '../../test-utils';
 import { EMPTY_TIMELINE, foldSessionEvents, replayedTimeline, type Timeline } from '../fold';
 import { sessionFrame } from '../fold/test-utils';
 import { QuestionCards } from './QuestionCards';
-import { type Inbox, notConfigured, page, question, scriptedInbox, settle } from './test-inbox';
+import { type Inbox, notConfigured, page, question, scriptedInbox, settle } from './test-utils';
 import { useSessionQuestions } from './use-session-questions';
 
 const asked = (id: string): ParsedSessionEvent =>
