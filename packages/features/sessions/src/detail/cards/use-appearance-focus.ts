@@ -4,12 +4,24 @@
  */
 import { type RefObject, useCallback, useRef } from 'react';
 
-const CONTROL = [
-  'a[href]',
-  ...['button', 'input:not([type="hidden"])', 'select', 'textarea'].map((tag) => `${tag}:enabled`),
-]
-  .map((control) => `${control}:not([tabindex="-1"])`)
+const CONTROL = ['button', 'input:not([type="hidden"])', 'select', 'textarea']
+  .map((control) => `${control}:enabled:not([tabindex="-1"])`)
   .join(', ');
+
+/** What stands beside a structured question's payload: its copy button. */
+const BESIDE_PAYLOAD = '.tai-code-block ~ *';
+
+/**
+ * The first control of the card that answers. A card with none has its link: the last one, since
+ * links shown with a question stand before the question's own.
+ */
+function answeringControl(card: HTMLElement): HTMLElement | undefined {
+  const controls = [...card.querySelectorAll<HTMLElement>(CONTROL)];
+  return (
+    controls.find((control) => !control.matches(BESIDE_PAYLOAD)) ??
+    [...card.querySelectorAll<HTMLElement>('a[href]')].at(-1)
+  );
+}
 
 export interface AppearanceFocusOptions {
   /** The detail's title, where a move to the detail puts the focus. */
@@ -18,7 +30,7 @@ export interface AppearanceFocusOptions {
   readonly firstRead: ReadonlySet<string> | undefined;
 }
 
-/** Report a drawn card; the first report of its question may move the focus to its first control. */
+/** Report a drawn card; the first report of its question may move the focus to what answers it. */
 export type ReportCard = (askId: string, card: HTMLElement) => void;
 
 export function useAppearanceFocus({ titleRef, firstRead }: AppearanceFocusOptions): ReportCard {
@@ -30,8 +42,8 @@ export function useAppearanceFocus({ titleRef, firstRead }: AppearanceFocusOptio
     (askId, card) => {
       if (appeared.current.has(askId)) return;
       appeared.current.add(askId);
-      const control = card.querySelector<HTMLElement>(CONTROL);
-      if (control === null) return;
+      const control = answeringControl(card);
+      if (control === undefined) return;
       if (firstRead?.has(askId) === true) {
         const { activeElement, body } = card.ownerDocument;
         const unmoved =

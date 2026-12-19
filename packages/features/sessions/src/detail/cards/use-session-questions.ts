@@ -13,7 +13,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 
-import { pendingQuestions, type Timeline } from '../fold';
+import type { Timeline } from '../fold';
+import { standingQuestions } from './standing-questions';
 
 /** The most questions the server puts on one page. */
 const PAGE_SIZE = 200;
@@ -33,7 +34,10 @@ async function readEveryPage(api: ApiClient, signal: AbortSignal): Promise<reado
 }
 
 export interface SessionQuestions {
-  /** The frame of each pending question that has one, the newest last. */
+  /**
+   * The frame of each question with a card, the newest last. A card stands until the log ends its
+   * question or the inbox drops its frame, through a history read again from its start too.
+   */
   readonly cards: readonly StreamInteraction[];
   /** Every `ask_id` whose frame is held: a pending question outside it still waits for its card. */
   readonly framed: ReadonlySet<string>;
@@ -47,6 +51,7 @@ export interface SessionQuestions {
   readonly frameError: Error | null;
 }
 
+/** The caller is keyed by the session: the cards that stand and the first read are its own. */
 export function useSessionQuestions(sessionId: string, timeline: Timeline): SessionQuestions {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -81,13 +86,19 @@ export function useSessionQuestions(sessionId: string, timeline: Timeline): Sess
     [interactions],
   );
   const framed = useMemo(() => new Set(frames.keys()), [frames]);
+  const [previous, setPrevious] = useState<readonly string[]>([]);
+  const standing = useMemo(
+    () => standingQuestions(previous, timeline, framed),
+    [previous, timeline, framed],
+  );
+  if (standing !== previous) setPrevious(standing);
   const cards = useMemo(
     () =>
-      pendingQuestions(timeline).flatMap((row) => {
-        const frame = frames.get(row.ask.ask_id);
+      standing.flatMap((id) => {
+        const frame = frames.get(id);
         return frame === undefined ? [] : [frame];
       }),
-    [timeline, frames],
+    [standing, frames],
   );
 
   return {

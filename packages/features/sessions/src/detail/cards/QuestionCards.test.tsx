@@ -31,6 +31,9 @@ const answered = (id: string): ParsedSessionEvent =>
 const withdrawn = (id: string): ParsedSessionEvent =>
   sessionFrame('ask.withdrawn', { ask_id: id, cause: 'stopped' }, { turn: 1 });
 
+const expired = (id: string): ParsedSessionEvent =>
+  sessionFrame('ask.expired', { ask_id: id }, { turn: 1 });
+
 const log = (...events: readonly ParsedSessionEvent[]): Timeline =>
   foldSessionEvents(EMPTY_TIMELINE, events);
 
@@ -336,17 +339,18 @@ describe('the focus', () => {
     expect(screen.getByLabelText('Message')).toHaveFocus();
   });
 
-  it('is left alone by a card drawn again when the history replays', async () => {
-    const inbox = scriptedInbox();
-    const timeline = log(asked('a'));
-    const { show } = await open(inbox, timeline);
+  it('is left alone by a card that comes back with its frame', async () => {
+    const inbox = scriptedInbox(question('a'));
+    await open(inbox, log(asked('a')));
     await settle();
-    await inbox.emit('interaction.add', question('a'));
     await userEvent.click(screen.getByLabelText('Message'));
-    const replayed = replayedTimeline(timeline);
-    await show(replayed);
+    inbox.hold();
+    await inbox.drop();
+    await settle();
     expect(cards()).toHaveLength(0);
-    await show(foldSessionEvents(replayed, [asked('a')]));
+    inbox.hold(question('a'));
+    await inbox.drop();
+    await settle();
     expect(cardIds()).toEqual(['a']);
     expect(screen.getByLabelText('Message')).toHaveFocus();
   });
@@ -372,6 +376,41 @@ describe('the focus', () => {
     expect(screen.getByRole('link', { name: /example\.com/ })).toHaveFocus();
   });
 
+  it('passes over what only copies the payload of a structured question', async () => {
+    await open(
+      scriptedInbox(question('a', { payload: { colour: 'blue' }, answer_format: 'confirm' })),
+      log(asked('a')),
+    );
+    await settle();
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yes' })).toHaveFocus();
+  });
+
+  it('goes to the answering control past a link shown with the question', async () => {
+    const media = [
+      {
+        malformed: false as const,
+        value: {
+          kind: 'link' as const,
+          url: 'https://example.com/plan',
+          caption: 'The plan',
+          filename: null,
+        },
+      },
+    ];
+    const link = {
+      answer_format: 'external' as const,
+      format_payload: { url: 'https://example.com/allow' },
+    };
+    const inbox = scriptedInbox(question('a', { media }), question('b', { media, ...link }));
+    const { show } = await open(inbox);
+    await settle();
+    await show(log(asked('a')));
+    expect(answerOf('a')).toHaveFocus();
+    await show(log(asked('a'), asked('b')));
+    expect(within(cardOf('b')).getByRole('link', { name: /allow/ })).toHaveFocus();
+  });
+
   it('stays where it is when the card holds no control', async () => {
     const awaited = question('a', {
       answer_format: 'external',
@@ -383,5 +422,66 @@ describe('the focus', () => {
     await settle();
     expect(cards()).toHaveLength(1);
     expect(screen.getByRole('heading')).toHaveFocus();
+  });
+});
+
+describe('a card that stood before the history replays', () => {
+  const timeline = log(asked('a'), asked('b'));
+  const replayed = replayedTimeline(timeline);
+
+  /** The detail replaying its history, with an answer half typed on the card of `b`. */
+  async function replaying(client: Parameters<typeof open>[2] = {}) {
+    const inbox = scriptedInbox(question('a'), question('b'));
+    const { show } = await open(inbox, timeline, client);
+    await settle();
+    await userEvent.type(answerOf('b'), 'Blu');
+    const field = answerOf('b');
+    await show(replayed);
+    return { inbox, show, field };
+  }
+
+  it('keeps its draft and its focus while the replay passes its question', async () => {
+    const { show, field } = await replaying();
+    expect(cardIds()).toEqual(['a', 'b']);
+    expect(field).toHaveFocus();
+    await show(foldSessionEvents(replayed, [asked('a')]));
+    expect(cardIds()).toEqual(['a', 'b']);
+    await show(foldSessionEvents(replayed, [asked('a'), asked('b')]));
+    expect(cardIds()).toEqual(['a', 'b']);
+    expect(answerOf('b')).toBe(field);
+    expect(field).toHaveValue('Blu');
+    expect(field).toHaveFocus();
+  });
+
+  it.each([
+    ['answered', answered('b')],
+    ['withdrawn', withdrawn('b')],
+    ['expired', expired('b')],
+  ])('leaves when the replay passes its question %s', async (_ending, ending) => {
+    const { show } = await replaying();
+    await show(foldSessionEvents(replayed, [asked('a'), asked('b')]));
+    expect(cardIds()).toEqual(['a', 'b']);
+    await show(foldSessionEvents(replayed, [asked('a'), asked('b'), ending]));
+    expect(cardIds()).toEqual(['a']);
+  });
+
+  it('leaves at its ending where the log holds its question no more', async () => {
+    const { show } = await replaying();
+    await show(foldSessionEvents(replayed, [answered('b')]));
+    expect(cardIds()).toEqual(['a']);
+  });
+
+  it('leaves when the inbox holds its question no more', async () => {
+    const { inbox } = await replaying();
+    await inbox.emit('interaction.removed', { interaction_id: 'b', group_id: 'g-b' });
+    expect(cardIds()).toEqual(['a']);
+  });
+
+  it('sends an answer given before the replay reached its question', async () => {
+    const answerInteraction = vi.fn().mockResolvedValue(undefined);
+    await replaying({ answerInteraction });
+    await userEvent.type(answerOf('b'), 'e');
+    await userEvent.click(within(cardOf('b')).getByRole('button', { name: 'Submit' }));
+    expect(answerInteraction).toHaveBeenCalledExactlyOnceWith('b', { answer: 'Blue' });
   });
 });
