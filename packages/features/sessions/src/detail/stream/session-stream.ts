@@ -43,7 +43,6 @@ export interface SessionStreamDeps {
   ) => Promise<AsyncIterable<ParsedSessionEvent>>;
   /** Read the record again, settling once the new read has. */
   readonly readRecord: () => Promise<void>;
-  readonly onUnauthorized: () => void;
   readonly publish: (stream: SessionStream) => void;
 }
 
@@ -100,7 +99,6 @@ export function startSessionStream(deps: SessionStreamDeps): () => void {
     onReplay: () => {
       show({ timeline: replayedTimeline(foldArrived()) });
     },
-    onUnauthorized: deps.onUnauthorized,
     // The disconnect before it stopped the loop.
     onDisabled: () => undefined,
   });

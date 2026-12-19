@@ -35,11 +35,9 @@ function start(steps: readonly Step[], overrides: Partial<SessionStreamDeps> = {
   });
   const published: SessionStream[] = [];
   const readRecord = vi.fn<SessionStreamDeps['readRecord']>(() => Promise.resolve());
-  const onUnauthorized = vi.fn<() => void>();
   const stop = startSessionStream({
     open,
     readRecord,
-    onUnauthorized,
     publish: (stream) => published.push(stream),
     ...overrides,
   });
@@ -47,7 +45,6 @@ function start(steps: readonly Step[], overrides: Partial<SessionStreamDeps> = {
     open,
     published,
     readRecord,
-    onUnauthorized,
     stop,
     cursors: () => open.mock.calls.map(([, lastEventId]) => lastEventId),
     connection: () => published.at(-1)?.connection,
@@ -128,10 +125,9 @@ describe('the connection', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it('hands a dead credential to the sign-in path and stops', async () => {
-    const { open, onUnauthorized } = start([new ApiUnauthorizedError()]);
+  it('stops on a dead credential', async () => {
+    const { open } = start([new ApiUnauthorizedError()]);
     await pass(RECONNECT);
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenCalledTimes(1);
   });
 });
@@ -239,12 +235,6 @@ describe('a callback that raises', () => {
     await pass(PAINT);
     expect(stands()).toEqual({ state: 'live' });
     expect(kinds()).toEqual(['event']);
-    expect(await unhandled()).toEqual([raised]);
-  });
-
-  it('onUnauthorized: surfaces', async () => {
-    start([new ApiUnauthorizedError()], { onUnauthorized: raise });
-    await pass(PAINT);
     expect(await unhandled()).toEqual([raised]);
   });
 

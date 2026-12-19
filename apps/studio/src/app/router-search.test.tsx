@@ -176,7 +176,6 @@ describe("a session's own address", () => {
         api: { listStudioPlugins: () => Promise.resolve([]) },
         importModule: () => Promise.resolve(undefined),
         loadStylesheet: () => Promise.resolve(() => undefined),
-        onUnauthorized: () => undefined,
       }),
       getAuth: () => ({
         token: auth.signedIn ? 't' : null,
