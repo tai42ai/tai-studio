@@ -155,16 +155,16 @@ function retryAfterSeconds(header: string | null): number | undefined {
 }
 
 /**
- * Throw the error a non-2xx response stands for: a 409 as `ApiConflictError` carrying the
- * parsed body and its code, every other as `ApiError` with the server message/code and the named
- * `Retry-After` delay; a failure body that is not JSON throws `ApiError` with the status
+ * Return on a 2xx response and throw the error any other stands for: a 409 as
+ * `ApiConflictError` carrying the parsed body and its code, every other as `ApiError` with
+ * the server message/code and the named `Retry-After` delay; a failure body that is not JSON throws `ApiError` with the status
  * text, and a recycle roll that does not match its schema throws `ApiSchemaError`.
  */
-async function throwResponseError(
-  response: Response,
-  path: string,
-  retryAfter: number | undefined,
-): Promise<never> {
+async function throwUnlessOk(response: Response, path: string): Promise<void> {
+  if (response.ok) return;
+  // `Retry-After` rides on the error so a retrying caller waits the delay the server
+  // named (the gated routes' reloading 503 carries one) instead of guessing.
+  const retryAfter = retryAfterSeconds(response.headers.get('Retry-After'));
   let payload: unknown;
   try {
     payload = await response.json();
@@ -187,14 +187,10 @@ async function throwResponseError(
 
 /**
  * Read the JSON body of a 2xx request response; a non-2xx throws as
- * {@link throwResponseError} says, and a 2xx body that is not JSON throws `ApiSchemaError`.
+ * {@link throwUnlessOk} says, and a 2xx body that is not JSON throws `ApiSchemaError`.
  */
-async function readJsonPayload(
-  response: Response,
-  path: string,
-  retryAfter: number | undefined,
-): Promise<unknown> {
-  if (!response.ok) return throwResponseError(response, path, retryAfter);
+async function readJsonPayload(response: Response, path: string): Promise<unknown> {
+  await throwUnlessOk(response, path);
   try {
     return await response.json();
   } catch {
@@ -225,11 +221,7 @@ export async function apiRequest<S extends z.ZodType>(
   options: RequestOptions = {},
 ): Promise<z.infer<S>> {
   const response = await sendRequest(config, path, options, encodeBody(options.body));
-
-  // `Retry-After` rides on the error so a retrying caller waits the delay the server
-  // named (the gated routes' reloading 503 carries one) instead of guessing.
-  const retryAfter = retryAfterSeconds(response.headers.get('Retry-After'));
-  const payload = await readJsonPayload(response, path, retryAfter);
+  const payload = await readJsonPayload(response, path);
   return validateEnvelope(schema, path, payload);
 }
 
@@ -253,7 +245,7 @@ export async function apiText(
  * exports stream a document, NOT a `{ data }` envelope). Attaches the auth
  * header, sends the body when one is given (POST exports), and returns
  * the response as a `Blob`. Non-2xx throws loudly with the server's failure text, as
- * {@link throwResponseError} says — no silent empty download.
+ * {@link throwUnlessOk} says — no silent empty download.
  */
 export async function apiDownload(
   config: ApiConfig,
@@ -262,13 +254,7 @@ export async function apiDownload(
 ): Promise<Blob> {
   const encoded = options.body === undefined ? NO_BODY : encodeBody(options.body);
   const response = await sendRequest(config, path, options, encoded);
-  if (!response.ok) {
-    await throwResponseError(
-      response,
-      path,
-      retryAfterSeconds(response.headers.get('Retry-After')),
-    );
-  }
+  await throwUnlessOk(response, path);
   return response.blob();
 }
 
@@ -288,7 +274,7 @@ export function apiUpload<S extends z.ZodType>(
 
 /**
  * Open an SSE endpoint and return its frames. The open is a distinct URL each time, as
- * {@link sseOpenToken} requires. A refused open throws as {@link throwResponseError} says,
+ * {@link sseOpenToken} requires. A refused open throws as {@link throwUnlessOk} says,
  * before any frame, so a caller reads the status of a refused cursor.
  */
 export async function apiStream(
@@ -304,13 +290,7 @@ export async function apiStream(
     { accept: 'text/event-stream', query: { _: sseOpenToken() }, signal },
     { headers: resume, body: undefined },
   );
-  if (!response.ok) {
-    await throwResponseError(
-      response,
-      path,
-      retryAfterSeconds(response.headers.get('Retry-After')),
-    );
-  }
+  await throwUnlessOk(response, path);
   return readSseFrames(response, signal);
 }
 
