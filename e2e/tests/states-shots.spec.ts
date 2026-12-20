@@ -62,10 +62,10 @@ const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 /**
  * Seed the platform state store exactly as the docs pipeline does: one declared state,
  * one template document attached to it, two subject records (one written whole, one grown
- * by a `set_by_key` delta so its Writes audit carries an `api`-origin row), and one
+ * by a `set_by_key` delta so its Writes audit carries an `api:states`-origin row), and one
  * consumer hook whose subject kind the state declares. Idempotent against a persisted
  * backend — the declaration/record PUTs upsert, the template PUT carries `replace=true`,
- * the delta's fixed `op_id` dedupes, and the attachment + hook are re-created after a
+ * the delta carries a fresh `op_id` so it re-applies after the record PUT resets it, and the attachment + hook are re-created after a
  * delete that tolerates only a 404. Each step's response is asserted, so a broken seed fails here.
  */
 async function seedStateStore(api: APIRequestContext): Promise<void> {

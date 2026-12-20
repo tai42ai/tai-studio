@@ -3,7 +3,7 @@
  * skeleton (the `states` router + the packaged states chain the boot recipe now serves).
  * One composed scenario, several serial legs: declare a state through the Declare dialog;
  * upload a template document and attach it (the Attach dialog's Declarations group); look up a
- * subject and CREATE its record through the schema form; EDIT it and read the `api`-door
+ * subject and CREATE its record through the schema form; EDIT it and read the `api:states`-door
  * write back off the Writes audit with the platform-stamped actor; FOLD the subject into
  * another behind its danger confirm; see a hook bind the state on the Consumers tab with its
  * Open link; confirm the 409 Replace on a duplicate template upload; and ERASE the record
