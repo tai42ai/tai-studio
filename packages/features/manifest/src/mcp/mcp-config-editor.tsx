@@ -35,8 +35,9 @@ import type { ReactNode } from 'react';
 
 import type { ConfigView } from './mcp-config-draft';
 import { useMcpConfigDraft } from './mcp-config-draft';
-import { asRecord, type InstalledItem, type InstalledItems } from './mcp-config-parse';
+import { asRecord } from './mcp-config-parse';
 import { EntryList } from './mcp-entry-list';
+import { buildInstalledItems, type InstalledItems } from './mcp-installed-items';
 import { JsonToolNamesCheck } from './mcp-json-tool-check';
 import type { McpStatusRead } from './mcp-server-tools';
 
@@ -304,22 +305,6 @@ function McpConfigEditor(props: {
       />
     </div>
   );
-}
-
-/** item name → the kind and listing ref of every installed item of that name. */
-function buildInstalledItems(
-  installed: { installed?: { ref: string; items: { kind: string; name: string }[] }[] } | undefined,
-): InstalledItems {
-  const items = new Map<string, InstalledItem[]>();
-  for (const row of installed?.installed ?? []) {
-    for (const item of row.items) {
-      const found = { kind: item.kind, ref: row.ref };
-      const existing = items.get(item.name);
-      if (existing === undefined) items.set(item.name, [found]);
-      else existing.push(found);
-    }
-  }
-  return items;
 }
 
 /** title → its `!ENV` marker refs. The refs' `/mcp/<i>/...` pointer indexes the SAVED

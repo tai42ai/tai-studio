@@ -54,28 +54,6 @@ export function managedItemName(entry: unknown, managed: ConnectorRef): string |
     : undefined;
 }
 
-/** One installed item: its kind and the listing ref it was installed from. */
-export interface InstalledItem {
-  readonly kind: string;
-  readonly ref: string;
-}
-
-/** item name → every installed item of that name. */
-export type InstalledItems = ReadonlyMap<string, readonly InstalledItem[]>;
-
-/** The listing ref of the one installed item named `name` (of `kind`, where given), or
- *  `undefined` where none or several match. */
-export function installedRefOf(
-  items: InstalledItems,
-  name: string,
-  kind?: string,
-): string | undefined {
-  const matches = (items.get(name) ?? []).filter(
-    (item) => kind === undefined || item.kind === kind,
-  );
-  return matches.length === 1 ? matches[0]?.ref : undefined;
-}
-
 /** The base tool name a composed `tool:ext[:ext]` token was built from. */
 export function baseToolOf(token: string): string {
   const separator = token.indexOf(':');

@@ -8,13 +8,12 @@ import { type ReactNode, useState } from 'react';
 import {
   asRecord,
   connectorRefOf,
-  type InstalledItems,
-  installedRefOf,
   managedItemName,
   STRIPPED_FIELDS,
   stripSchemaFields,
 } from './mcp-config-parse';
 import { EditableEntryCard, InstalledEntryCard, ManagedEntryCard } from './mcp-entry-cards';
+import { type InstalledItems, installedRefOf } from './mcp-installed-items';
 import type { McpStatusRead } from './mcp-server-tools';
 
 export function EntryList({

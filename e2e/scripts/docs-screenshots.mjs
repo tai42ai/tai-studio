@@ -127,6 +127,12 @@
  *   - manifest   — the manifest document, its "MCP servers" block and its Extensions
  *                  section (non-empty `user_tools`, the loaded `ask_external`, the
  *                  manifest's extension settings).
+ *   - manifest-managed-entries — the "MCP servers" block's configuration over three
+ *                  connector-managed entries (`GET /api/manifest/preserved`, the installed
+ *                  listing and the env refs, forced: the demo installs no connector): a
+ *                  connector item's sub-service entry and an mcp-server item's entry that uses
+ *                  a connector, each naming its install, the second with its env checklist,
+ *                  and an entry whose item the listing does not hold.
  *   - served-endpoints — the Served endpoints registry: the sub-MCP list (empty, the
  *                  runner seeds none) above its inline create form.
  *   - storage    — the Storage browser over the seeded files, with the seeded
@@ -1629,6 +1635,76 @@ async function openEditorPicker(page, section, field) {
   await add.scrollIntoViewIfNeeded();
   await add.click();
   await page.getByRole('listbox').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+}
+
+/** The manifest MCP section the managed-entries frame shows, in the shapes the install writes:
+ * a connector item's sub-service entry `<item>_<sub_service>`, an mcp-server item's own entry
+ * that uses a connector (no sub-service), and a sub-service entry whose item is not installed. */
+const MANAGED_MANIFEST = {
+  mcp: [
+    {
+      title: 'tracker_issues',
+      config: { type: 'http', url: 'https://mcp.example.com/issues' },
+      include: ['create_issue', 'list_issues'],
+      managed: { connector_id: 'tracker-oauth', sub_service: 'issues' },
+    },
+    {
+      title: 'relay',
+      config: { command: 'relay-server', env: { RELAY_REGION: '!ENV ${RELAY_REGION}' } },
+      managed: { connector_id: 'tracker-oauth', sub_service: null },
+    },
+    {
+      title: 'archive_files',
+      config: { type: 'http', url: 'https://mcp.example.com/files' },
+      managed: { connector_id: 'archive-oauth', sub_service: 'files' },
+    },
+  ],
+  user_tools: [],
+  extension_settings: {
+    extensions_modules: [],
+    backend_module: null,
+    tools: [],
+    mcp: [],
+    api_tools: {},
+  },
+};
+
+/** One installed-listing row of `ref` holding `items`. */
+function installedListingRow(ref, items) {
+  return {
+    ref,
+    version: '1.0.0',
+    source: 'marketplace',
+    delivery: 'package',
+    installed_at: '2026-01-01T00:00:00Z',
+    items,
+    route_mounts: {},
+    compat: { status: 'compatible', reason: null },
+    latest: null,
+    update_available: false,
+    missing_upstream: false,
+    incompatible_newer: null,
+  };
+}
+
+/** Serve the MCP config editor's managed entries, the installs that wrote two of them, and the
+ * uses-connector entry's env ref. */
+async function stubManagedEntries(page) {
+  await stubGet(page, '/api/manifest/preserved', MANAGED_MANIFEST);
+  await stubGet(page, '/api/marketplace/installed', {
+    installed: [
+      installedListingRow('acme/tracker-connector', [{ kind: 'tool', name: 'tracker' }]),
+      installedListingRow('acme/relay-mcp', [{ kind: 'mcp-server', name: 'relay' }]),
+    ],
+  });
+  await stubGet(page, '/api/manifest/mcp-env-refs', [
+    {
+      var: 'RELAY_REGION',
+      pointer: '/mcp/1/config/env/RELAY_REGION',
+      has_default: false,
+      set: false,
+    },
+  ]);
 }
 
 /** The forced channel route the stubbed conversation frames list. The live seeded routes'
@@ -3189,6 +3265,28 @@ const AUTHED_PAGES = [
       await section.getByText('Loaded extensions').waitFor({ state: 'visible', timeout: 8000 });
       await section.getByText('ask_external').first().waitFor({ state: 'visible', timeout: 8000 });
     },
+  },
+  {
+    // The MCP configuration over three managed entries, each read-only with its note: two
+    // naming their install, the uses-connector one with its env checklist, and one whose
+    // item the listing does not hold; framed as the "MCP servers" block.
+    name: 'manifest-managed-entries',
+    path: '/manifest',
+    wait: 'text=Installed from acme/relay-mcp, uses connector tracker-oauth — uninstall to remove',
+    setup: stubManagedEntries,
+    action: async (page) => {
+      const section = page.getByRole('region', { name: 'MCP servers' });
+      await section
+        .getByText(
+          'Installed from acme/tracker-connector, uses connector tracker-oauth (sub-service issues) — uninstall to remove',
+        )
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await section.getByText('RELAY_REGION').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await section
+        .getByText('uninstall the item that installed this entry to remove', { exact: false })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+    frame: (page) => page.getByRole('region', { name: 'MCP servers' }),
   },
   {
     // The Served endpoints registry: the sub-MCP list above its inline create form. The
