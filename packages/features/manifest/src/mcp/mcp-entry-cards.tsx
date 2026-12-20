@@ -262,7 +262,7 @@ export function ManagedEntryCard({
       <ReadOnlyEntryHeader title={entryTitle(record, index)} badge="Managed" index={index} />
       <p role="note" style={NOTE_TEXT}>
         {installedRef === undefined
-          ? `Uses ${connector} — uninstall the item that installed it to remove`
+          ? `Uses ${connector} — uninstall the item that installed this entry to remove`
           : `Installed from ${installedRef}, uses ${connector} — uninstall to remove`}
       </p>
       <IncludeBadges include={stringArray(record.include)} />

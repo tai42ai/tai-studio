@@ -17,20 +17,20 @@ export function stringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
+/** A managed entry's marker: absent or `null` on a hand-authored entry. */
+const managedMarker = schemas.connectorRef.nullish();
+
 /** The connector back-reference on a managed entry, or `null` for a hand-authored one (no
  *  marker, or `null`). A present marker that is not a `ConnectorRef` throws: entries reach
  *  here from the validated manifest read or through `parseEntries`, which refuses one. */
 export function connectorRefOf(entry: unknown): ConnectorRef | null {
-  const managed = asRecord(entry).managed;
-  return managed === undefined || managed === null ? null : schemas.connectorRef.parse(managed);
+  return managedMarker.parse(asRecord(entry).managed) ?? null;
 }
 
 /** Why the entry's present `managed` marker is not a `ConnectorRef`, or `undefined` when it
  *  is one or the entry carries none. */
 function managedMarkerProblem(entry: unknown): string | undefined {
-  const managed = asRecord(entry).managed;
-  if (managed === undefined || managed === null) return undefined;
-  const parsed = schemas.connectorRef.safeParse(managed);
+  const parsed = managedMarker.safeParse(asRecord(entry).managed);
   if (parsed.success) return undefined;
   return parsed.error.issues
     .map((issue) =>

@@ -509,7 +509,7 @@ describe('McpServersSection — config editor', () => {
 
     expect(
       await screen.findByText(
-        'Uses connector tracker-oauth (sub-service issues) — uninstall the item that installed it to remove',
+        'Uses connector tracker-oauth (sub-service issues) — uninstall the item that installed this entry to remove',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
