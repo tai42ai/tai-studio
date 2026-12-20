@@ -15,7 +15,7 @@ import * as openapi from '../generated/openapi-schemas';
 export const conversationDoor = openapi.conversationRecordView.shape.door;
 export type ConversationDoor = z.infer<typeof conversationDoor>;
 
-/** What a route's turn runs: a registered agent, or a tool dispatch. */
+/** What a route's turn runs: a registered agent, a tool dispatch, or a session. */
 export const conversationTargetKind = openapi.conversationConfigSetResult.shape.target_kind;
 export type ConversationTargetKind = z.infer<typeof conversationTargetKind>;
 
