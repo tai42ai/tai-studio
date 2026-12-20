@@ -76,6 +76,7 @@ function detail(overrides: Partial<MarketplacePluginDetail> = {}): MarketplacePl
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
       items: [
         {
           kind: 'mcp-server',
@@ -93,6 +94,18 @@ function detail(overrides: Partial<MarketplacePluginDetail> = {}): MarketplacePl
   };
 }
 
+/** A descriptor plugin: it names no package and the registry delivers it as a `descriptor`. */
+function descriptorDetail(): MarketplacePluginDetail {
+  const base = detail();
+  if (base.latest === null) throw new Error('the base detail has no latest version');
+  return {
+    ...base,
+    package: null,
+    source: 'spec',
+    latest: { ...base.latest, delivery: 'descriptor' },
+  };
+}
+
 /** A plugin with one route-carrying channel item, so it installs through the mount form. */
 function routedDetail(): MarketplacePluginDetail {
   return detail({
@@ -101,6 +114,7 @@ function routedDetail(): MarketplacePluginDetail {
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
       items: [
         {
           kind: 'channel',
@@ -167,7 +181,7 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
       <PluginInstallPanel
         refValue="acme/relay"
         version={null}
-        detail={detail({ package: null })}
+        detail={descriptorDetail()}
         onInstalled={noop}
         onDismiss={noop}
       />,

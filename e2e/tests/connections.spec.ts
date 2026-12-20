@@ -467,6 +467,7 @@ test.describe('install and connect', () => {
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'descriptor',
       items: [
         {
           kind: 'mcp-server',

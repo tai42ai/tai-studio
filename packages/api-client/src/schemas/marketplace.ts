@@ -182,14 +182,13 @@ export type MarketplaceVersion = z.infer<typeof marketplaceVersion>;
 
 /**
  * The listing's latest published version as embedded in its detail: the version
- * (with the `marketplaceVersion` lifecycle fields) and the items it contains. The
- * registry's detail body carries NO per-version `delivery` field — delivery is
- * server-computed from whether the spec names a package, and the detail surface
- * derives it from the listing's `package` (null ⇒ `descriptor`, else `package`).
- * Env to collect comes from the install preview (`required_env` / `missing_env`),
- * never from these items.
+ * (with the `marketplaceVersion` lifecycle fields), how it is delivered, and the
+ * items it contains. `delivery` is the registry's word for the version's stored
+ * spec, `null` where the version stores no spec. Env to collect comes from the
+ * install preview (`required_env` / `missing_env`), never from these items.
  */
 export const marketplaceLatestVersion = marketplaceVersion.extend({
+  delivery: marketplaceDelivery.nullable(),
   items: z.array(marketplaceItem),
 });
 export type MarketplaceLatestVersion = z.infer<typeof marketplaceLatestVersion>;

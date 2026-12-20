@@ -321,6 +321,7 @@ describe('PluginDetail — update and uninstall flows', () => {
           contract_range: '>=1.0',
           status: 'published',
           published_at: '2026-07-01T00:00:00Z',
+          delivery: 'descriptor',
           // No routes and no required_env → the plain update confirm path.
           items: [
             {

@@ -104,6 +104,21 @@ describe('PluginDetail — content', () => {
     expect(within(card).getByText('tai42-toolbox')).toBeInTheDocument();
   });
 
+  it('shows no delivery badge where the registry sends no delivery for the latest version', async () => {
+    const base = detailFixture();
+    if (base.latest === null) throw new Error('the base detail has no latest version');
+    const client = reads({ ...base, latest: { ...base.latest, delivery: null } }, []);
+    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+
+    const title = await screen.findByRole('heading', { name: 'Toolbox' });
+    const cardEl = title.closest('.tai-card');
+    if (cardEl === null) throw new Error('no listing card');
+    const card = cardEl as HTMLElement;
+    expect(within(card).getByText('tai42-toolbox')).toBeInTheDocument();
+    expect(within(card).queryByText('package')).toBeNull();
+    expect(within(card).queryByText('descriptor')).toBeNull();
+  });
+
   it('a descriptor listing badges "descriptor", shows an em dash for its null package, and offers no copy control', async () => {
     const client = reads(
       detailFixture({
@@ -113,6 +128,7 @@ describe('PluginDetail — content', () => {
           contract_range: '>=1.0',
           status: 'published',
           published_at: '2026-07-01T00:00:00Z',
+          delivery: 'descriptor',
           items: [
             {
               kind: 'mcp-server',
@@ -149,6 +165,7 @@ describe('PluginDetail — content', () => {
           contract_range: '>=1.0',
           status: 'published',
           published_at: '2026-07-01T00:00:00Z',
+          delivery: 'package',
           items: [
             {
               kind: 'tool',
@@ -375,6 +392,7 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
           contract_range: '>=1.0',
           status: 'published',
           published_at: '2026-07-01T00:00:00Z',
+          delivery: 'descriptor',
           // No routes and no required_env → the plain one-click confirm path.
           items: [
             {

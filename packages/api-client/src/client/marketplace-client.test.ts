@@ -124,10 +124,9 @@ const PLUGIN_DETAIL = {
     contract_range: '>=0.1,<0.2',
     status: 'published',
     published_at: '2026-07-12T00:00:00Z',
-    // The registry's plugin-detail `latest` carries NO per-version `delivery`:
-    // delivery is derived from the listing's package (see the real-shape pin
-    // below). Extra registry keys (artifact_ref/sha256/tag/spec) ride through and
-    // are stripped by the non-strict schema.
+    delivery: 'package',
+    // Extra registry keys (artifact_ref/sha256/tag/spec) ride through and are
+    // stripped by the non-strict schema.
     artifact_ref: 'https://wheels.example/tai42_toolbox-0.1.0-py3-none-any.whl',
     sha256: 'deadbeef',
     tag: null,
@@ -217,10 +216,9 @@ describe('marketplace client transport', () => {
     expect(out.latest?.items[0]?.name).toBe('generate_uuid');
     expect(out.latest?.items[0]?.group).toBeNull();
     expect(out.latest?.items[0]?.connector).toBeNull();
-    // The registry detail carries NO per-version `delivery`: it is not in the schema
-    // and the extra registry keys (delivery is not even sent; artifact_ref/sha256/
-    // tag/spec/module ARE) ride through and are stripped by the non-strict schema.
-    expect((out.latest as unknown as Record<string, unknown>).delivery).toBeUndefined();
+    expect(out.latest?.delivery).toBe('package');
+    // The extra registry keys (artifact_ref/sha256/tag/spec/module) ride through and
+    // are stripped by the non-strict schema.
     expect((out.latest as unknown as Record<string, unknown>).spec).toBeUndefined();
     expect(out.latest?.items[0]?.required_env).toEqual([]);
     expect(out.versions[0]?.version).toBe('0.1.0');
@@ -740,9 +738,8 @@ describe('marketplace client — real skeleton response shapes', () => {
   };
 
   // GET /api/marketplace/plugins/tai42/e2e-beta — a registry passthrough. Its
-  // `latest` carries a full `spec` plus artifact_ref/sha256/tag and per-item
-  // module/routes/required_env, and carries NO per-version `delivery` (server-computed,
-  // it rides the installed rows / install preview, never this detail body).
+  // `latest` carries its `delivery`, a full `spec` plus artifact_ref/sha256/tag and
+  // per-item module/routes/required_env.
   const REAL_DETAIL = {
     namespace: 'tai42',
     name: 'e2e-beta',
@@ -774,6 +771,7 @@ describe('marketplace client — real skeleton response shapes', () => {
       tag: null,
       status: 'published',
       published_at: '2026-08-21T19:23:14.764438Z',
+      delivery: 'package',
       spec: { name: 'e2e-beta', package: 'tai-e2e-market-beta', provides: [] },
       items: [
         {
@@ -825,14 +823,13 @@ describe('marketplace client — real skeleton response shapes', () => {
     ]);
   });
 
-  it('parses the real /api/marketplace/plugins detail body (no latest.delivery, each item with its required_env)', async () => {
+  it('parses the real /api/marketplace/plugins detail body (latest.delivery, each item with its required_env)', async () => {
     const { client } = harness(() => jsonResponse({ data: REAL_DETAIL }));
     const out = await client.getMarketplacePlugin('tai42', 'e2e-beta');
     expect(out.package).toBe('tai-e2e-market-beta');
     expect(out.latest?.version).toBe('0.1.0');
-    // The wire never sends `delivery` on the detail; the non-strict schema strips the
-    // extra registry keys.
-    expect((out.latest as unknown as Record<string, unknown>).delivery).toBeUndefined();
+    expect(out.latest?.delivery).toBe('package');
+    // The non-strict schema strips the extra registry keys.
     expect((out.latest as unknown as Record<string, unknown>).spec).toBeUndefined();
     expect(out.latest?.items[0]?.name).toBe('e2e_market_beta_probe');
     expect(out.latest?.items[0]?.required_env).toEqual([]);

@@ -107,6 +107,7 @@ _LISTING = {
         "contract_range": _SPEC["contract"],
         "status": "published",
         "published_at": _PUBLISHED_AT,
+        "delivery": "package",
         "items": [_ITEM],
         "spec": _SPEC,
     },

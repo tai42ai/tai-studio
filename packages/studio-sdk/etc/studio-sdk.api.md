@@ -1020,7 +1020,7 @@ export function defaultRowsForInput(params: readonly string[]): MappingRow[];
 export function defaultValueForSchema(schema: JsonSchema, root?: JsonSchema): unknown;
 
 // @public
-export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery;
+export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery | null;
 
 // @public (undocumented)
 export interface DetailFocus {

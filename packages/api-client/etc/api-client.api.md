@@ -5337,12 +5337,17 @@ export function createApiClient(config: ApiConfig): {
             contract_range: string | null;
             status: string;
             published_at: string | null;
+            delivery: "package" | "descriptor" | null;
             items: {
                 kind: string;
                 name: string;
                 description: string;
                 tags: string[];
                 group: string | null;
+                required_env: {
+                    name: string;
+                    secret: boolean;
+                }[];
                 connector: string | null;
                 routes?: {
                     base: string;
@@ -5352,10 +5357,6 @@ export function createApiClient(config: ApiConfig): {
                         public: boolean;
                     }[];
                 } | null | undefined;
-                required_env?: {
-                    name: string;
-                    secret: boolean;
-                }[] | undefined;
             }[];
         } | null;
         versions: {
@@ -14314,10 +14315,10 @@ const marketplaceItem: z.ZodObject<{
             public: z.ZodBoolean;
         }, z.core.$strip>>;
     }, z.core.$strip>>>;
-    required_env: z.ZodOptional<z.ZodArray<z.ZodObject<{
+    required_env: z.ZodArray<z.ZodObject<{
         name: z.ZodString;
         secret: z.ZodBoolean;
-    }, z.core.$strip>>>;
+    }, z.core.$strip>>;
     connector: z.ZodNullable<z.ZodString>;
 }, z.core.$strip>;
 
@@ -14333,6 +14334,10 @@ const marketplaceLatestVersion: z.ZodObject<{
     contract_range: z.ZodNullable<z.ZodString>;
     status: z.ZodString;
     published_at: z.ZodNullable<z.ZodString>;
+    delivery: z.ZodNullable<z.ZodEnum<{
+        package: "package";
+        descriptor: "descriptor";
+    }>>;
     items: z.ZodArray<z.ZodObject<{
         kind: z.ZodString;
         name: z.ZodString;
@@ -14353,10 +14358,10 @@ const marketplaceLatestVersion: z.ZodObject<{
                 public: z.ZodBoolean;
             }, z.core.$strip>>;
         }, z.core.$strip>>>;
-        required_env: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        required_env: z.ZodArray<z.ZodObject<{
             name: z.ZodString;
             secret: z.ZodBoolean;
-        }, z.core.$strip>>>;
+        }, z.core.$strip>>;
         connector: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
@@ -14410,6 +14415,10 @@ const marketplacePluginDetail: z.ZodObject<{
         contract_range: z.ZodNullable<z.ZodString>;
         status: z.ZodString;
         published_at: z.ZodNullable<z.ZodString>;
+        delivery: z.ZodNullable<z.ZodEnum<{
+            package: "package";
+            descriptor: "descriptor";
+        }>>;
         items: z.ZodArray<z.ZodObject<{
             kind: z.ZodString;
             name: z.ZodString;
@@ -14430,10 +14439,10 @@ const marketplacePluginDetail: z.ZodObject<{
                     public: z.ZodBoolean;
                 }, z.core.$strip>>;
             }, z.core.$strip>>>;
-            required_env: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            required_env: z.ZodArray<z.ZodObject<{
                 name: z.ZodString;
                 secret: z.ZodBoolean;
-            }, z.core.$strip>>>;
+            }, z.core.$strip>>;
             connector: z.ZodNullable<z.ZodString>;
         }, z.core.$strip>>;
     }, z.core.$strip>>;

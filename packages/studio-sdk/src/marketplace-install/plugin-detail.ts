@@ -1,15 +1,9 @@
 /** Pure readings of a marketplace plugin's detail that the install forms seed from. */
 import type { MarketplaceDelivery, MarketplacePluginDetail } from '@tai42/api-client';
 
-/**
- * How the listing's latest version is delivered, derived exactly the way the server
- * derives it — from whether the spec names a package. The registry's plugin-detail
- * body carries no `delivery` field (that is server-computed and rides the installed
- * rows and the install preview), so the detail is read off the listing's `package`:
- * `null` (a descriptor listing that names none) ⇒ `descriptor`, else `package`.
- */
-export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery {
-  return detail.package === null ? 'descriptor' : 'package';
+/** How the listing's latest version is delivered, as the registry sends it; `null` where it sends none. */
+export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery | null {
+  return detail.latest?.delivery ?? null;
 }
 
 /**

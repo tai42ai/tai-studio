@@ -364,6 +364,7 @@ export function listingDetail(
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
       items: items.map((item) => ({
         ...item,
         description: '',
