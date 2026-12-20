@@ -127,7 +127,7 @@
  *   - manifest   — the manifest document, its "MCP servers" block and its Extensions
  *                  section (non-empty `user_tools`, the loaded `ask_external`, the
  *                  manifest's extension settings).
- *   - manifest-managed-entries — the "MCP servers" block's configuration over three
+ *   - manifest-managed-entries — the "MCP servers" block's Configuration card over three
  *                  connector-managed entries (`GET /api/manifest/preserved`, the installed
  *                  listing and the env refs, forced: the demo installs no connector): a
  *                  connector item's sub-service entry and an mcp-server item's entry that uses
@@ -1685,6 +1685,14 @@ function installedListingRow(ref, items) {
     missing_upstream: false,
     incompatible_newer: null,
   };
+}
+
+/** The "MCP servers" block's Configuration card, which holds the config editor's entries. */
+function managedEntriesCard(page) {
+  return page
+    .getByRole('region', { name: 'MCP servers' })
+    .locator('.tai-card')
+    .filter({ has: page.getByRole('heading', { name: 'Configuration', level: 3 }) });
 }
 
 /** Serve the MCP config editor's managed entries, the installs that wrote two of them, and the
@@ -3269,13 +3277,14 @@ const AUTHED_PAGES = [
   {
     // The MCP configuration over three managed entries, each read-only with its note: two
     // naming their install, the uses-connector one with its env checklist, and one whose
-    // item the listing does not hold; framed as the "MCP servers" block.
+    // item the listing does not hold. Framed as the Configuration card alone: the block's
+    // Mounted servers card reads the live MCP status, where the demo mounts none of them.
     name: 'manifest-managed-entries',
     path: '/manifest',
     wait: 'text=Installed from acme/relay-mcp, uses connector tracker-oauth — uninstall to remove',
     setup: stubManagedEntries,
     action: async (page) => {
-      const section = page.getByRole('region', { name: 'MCP servers' });
+      const section = managedEntriesCard(page);
       await section
         .getByText(
           'Installed from acme/tracker-connector, uses connector tracker-oauth (sub-service issues) — uninstall to remove',
@@ -3286,7 +3295,7 @@ const AUTHED_PAGES = [
         .getByText('uninstall the item that installed this entry to remove', { exact: false })
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
-    frame: (page) => page.getByRole('region', { name: 'MCP servers' }),
+    frame: managedEntriesCard,
   },
   {
     // The Served endpoints registry: the sub-MCP list above its inline create form. The
