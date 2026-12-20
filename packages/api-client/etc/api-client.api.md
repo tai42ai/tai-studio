@@ -19433,7 +19433,7 @@ export const servedDocumentsJson: {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly description: "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
+                        readonly description: "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
                         readonly title: "Runs As";
                     };
                     readonly runs_as_fingerprint: {
@@ -19843,7 +19843,7 @@ export const servedDocumentsJson: {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly description: "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
+                        readonly description: "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
                         readonly title: "Runs As";
                     };
                     readonly runs_as_fingerprint: {
@@ -20503,7 +20503,7 @@ export const servedDocumentsJson: {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly description: "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
+                        readonly description: "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
                         readonly title: "Runs As";
                     };
                     readonly start_expr: {
@@ -20844,7 +20844,7 @@ export const servedDocumentsJson: {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly description: "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
+                        readonly description: "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.";
                         readonly title: "Runs As";
                     };
                     readonly start_expr: {

@@ -817,7 +817,7 @@ export const servedDocumentsJson = {
               }
             ],
             "default": null,
-            "description": "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
             "title": "Runs As"
           },
           "runs_as_fingerprint": {
@@ -1341,7 +1341,7 @@ export const servedDocumentsJson = {
               }
             ],
             "default": null,
-            "description": "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
             "title": "Runs As"
           },
           "runs_as_fingerprint": {
@@ -2179,7 +2179,7 @@ export const servedDocumentsJson = {
               }
             ],
             "default": null,
-            "description": "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
             "title": "Runs As"
           },
           "start_expr": {
@@ -2617,7 +2617,7 @@ export const servedDocumentsJson = {
               }
             ],
             "default": null,
-            "description": "The api key the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
             "title": "Runs As"
           },
           "start_expr": {
