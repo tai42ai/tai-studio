@@ -17,8 +17,8 @@ export function stringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-/** A managed entry's marker: absent or `null` on a hand-authored entry. */
-const managedMarker = schemas.connectorRef.nullish();
+/** The manifest entry's `managed` marker schema. */
+const managedMarker = schemas.manifestMcpEntry.shape.managed;
 
 /** The connector back-reference on a managed entry, or `null` for a hand-authored one (no
  *  marker, or `null`). A present marker that is not a `ConnectorRef` throws: entries reach
