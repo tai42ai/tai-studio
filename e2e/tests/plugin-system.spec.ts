@@ -300,40 +300,42 @@ test.describe('', { tag: needs('kind:identity', 'kind:studio_plugins:reference_p
     await expect(page.getByRole('alert').filter({ hasText: /failed to load/i })).toHaveCount(0);
   });
 
-  test('a route on the synthetic channel shows the panel the reference plugin contributes for it', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    const routeName = `synthetic-${String(Date.now())}`;
-    const identity = `relay-${String(Date.now())}`;
-    const created = await page.request.post(`/api/conversations/${routeName}`, {
-      headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-      data: {
-        door: 'channel:synthetic',
-        our_identity: identity,
-        target_kind: 'tool',
-        target_name: 'studio_demo_echo',
-        start_expr: { content: '{ message: .message.text }' },
-        reply_expr: { content: '{ text: .result.echoed }' },
-        runs_as: EXECUTION_KEY_ID,
-      },
-    });
-    expect(created.status()).toBe(200);
-
-    try {
-      await page.goto(`/conversations?route=${routeName}`);
-      const region = page.getByRole('region', { name: 'Reference route panel' });
-      await expect(region).toBeVisible();
-      await expect(region.getByTestId('reference-route-panel')).toContainText(
-        `Contributed by reference_plugin for the route ${routeName} at ${identity}.`,
-      );
-    } finally {
-      // The route targets a shared demo tool, so it is removed through the door that created
-      // it: every later spec sees the stack's routes as this one found them.
-      const removed = await page.request.delete(`/api/conversations/${routeName}`, {
-        headers: { 'x-api-key': API_KEY },
+  test.describe('', { tag: needs('mutable', 'setting:conversations') }, () => {
+    test('a route on the synthetic channel shows the panel the reference plugin contributes for it', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      const routeName = `synthetic-${String(Date.now())}`;
+      const identity = `relay-${String(Date.now())}`;
+      const created = await page.request.post(`/api/conversations/${routeName}`, {
+        headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
+        data: {
+          door: 'channel:synthetic',
+          our_identity: identity,
+          target_kind: 'tool',
+          target_name: 'studio_demo_echo',
+          start_expr: { content: '{ message: .message.text }' },
+          reply_expr: { content: '{ text: .result.echoed }' },
+          runs_as: EXECUTION_KEY_ID,
+        },
       });
-      expect(removed.status()).toBe(200);
-    }
+      expect(created.status()).toBe(200);
+
+      try {
+        await page.goto(`/conversations?route=${routeName}`);
+        const region = page.getByRole('region', { name: 'Reference route panel' });
+        await expect(region).toBeVisible();
+        await expect(region.getByTestId('reference-route-panel')).toContainText(
+          `Contributed by reference_plugin for the route ${routeName} at ${identity}.`,
+        );
+      } finally {
+        // The route targets a shared demo tool, so it is removed through the door that created
+        // it: every later spec sees the stack's routes as this one found them.
+        const removed = await page.request.delete(`/api/conversations/${routeName}`, {
+          headers: { 'x-api-key': API_KEY },
+        });
+        expect(removed.status()).toBe(200);
+      }
+    });
   });
 });

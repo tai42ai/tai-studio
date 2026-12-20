@@ -55,8 +55,9 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { placeholderPng } from '../scripts/placeholder-png.mjs';
+import { bootApi } from './boot-api';
 import { pickExecutionKey, seedCredential } from './helpers';
-import { deleteRoute, holdersApi } from './holders-fixtures';
+import { deleteRoute } from './holders-fixtures';
 import {
   ACCOUNT_EMPTY_NOTE,
   accountSession,
@@ -1000,7 +1001,7 @@ test.describe('', { tag: needs() }, () => {
         page,
       }) => {
         const route = `typed-unknown-${Date.now().toString(36)}`;
-        const api = await holdersApi();
+        const api = await bootApi();
         try {
           await stubRead(page, '/api/agents', { status: 403, error: 'Forbidden' });
           await stubRead(page, '/api/channels', { status: 403, error: 'Forbidden' });

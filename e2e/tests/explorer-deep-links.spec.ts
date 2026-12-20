@@ -2,21 +2,24 @@
  * A link straight to a filed item, against the LIVE boot skeleton's tool-metadata overlay:
  * a folder is stored and an item filed in it through the API, then the screen is opened
  * at the item's own URL. The explorer opens on the item's folder, names it in the folder
- * path, and draws the item as the selected one. The folder, the overlay row and the
- * preset are removed in a `finally` block through the API.
+ * path, and draws the item as the selected one. A `finally` block deletes the folder and the
+ * preset through the API and puts the tool's overlay row back to what it held before.
  */
 import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { bootApi } from './boot-api';
 import { seedCredential } from './helpers';
 import {
   awaitPreset,
-  bootApi,
   createFolder,
   createPreset,
   deleteFolder,
   deletePreset,
   dropOverlayRow,
+  type OverlayRow,
+  overlayRowOf,
+  restoreOverlayRow,
   writeOverlayRow,
 } from './tool-meta-api';
 
@@ -41,7 +44,9 @@ test.describe('', { tag: declared }, () => {
     const api = await bootApi();
     let folderId: string | undefined;
     let filed = false;
+    let before: OverlayRow | undefined;
     try {
+      before = await overlayRowOf(api, TOOL);
       folderId = await createFolder(api, folder);
       filed = true;
       await writeOverlayRow(api, TOOL, { folder_id: folderId });
@@ -51,13 +56,13 @@ test.describe('', { tag: declared }, () => {
 
       await expectOpenedOn(page, folder, `Open tool ${TOOL}`);
     } finally {
-      if (filed) await dropOverlayRow(api, TOOL);
+      if (filed) await restoreOverlayRow(api, TOOL, before);
       if (folderId !== undefined) await deleteFolder(api, folderId);
       await api.dispose();
     }
   });
 
-  test.describe('presets', { tag: needs('setting:presets') }, () => {
+  test.describe('presets', { tag: needs('kind:versioning') }, () => {
     test('a link to a filed preset opens the presets explorer on its folder with the preset selected', async ({
       page,
     }) => {

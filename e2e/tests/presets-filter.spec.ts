@@ -11,10 +11,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { bootApi } from './boot-api';
 import { seedCredential } from './helpers';
 import {
   awaitPreset,
-  bootApi,
   createPreset,
   deletePreset,
   dropOverlayRow,
@@ -33,7 +33,12 @@ function openLink(page: Page, preset: string) {
   return page.getByRole('link', { name: `Open preset ${preset}`, exact: true });
 }
 
-const declared = needs('kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
+const declared = needs(
+  'kind:studio_plugins:reference_plugin',
+  'kind:tool_meta',
+  'kind:versioning',
+  'mutable',
+);
 
 test.describe('', { tag: declared }, () => {
   test('the search box and a tag chip narrow the presets, and Back from a preset keeps the filter', async ({

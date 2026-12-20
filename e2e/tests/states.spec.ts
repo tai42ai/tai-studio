@@ -13,11 +13,12 @@
  * failing leg skips the rest (the composed scenario's own semantics). `beforeAll` clears a
  * prior run's artifacts so a re-run against a persisted backend starts clean.
  */
-import { expect, type Page, request as apiRequest, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { BASE_URL } from '../playwright.config';
+import { withBootApi } from './boot-api';
 import { API_KEY, EXECUTION_KEY_ID, gone, seedCredential } from './helpers';
+import { removeStateFixtures } from './state-fixtures';
 
 /** The state, template, subject and consumer this scenario authors. Distinct from the
  * docs-shot fixtures (`states-shots.spec.ts` seeds `notes`/`preferences`), so the two
@@ -78,24 +79,12 @@ const declared = needs('kind:states', 'mutable', 'setting:hooks');
 
 test.describe.serial('the platform state store, end to end', { tag: declared }, () => {
   test.beforeAll(async () => {
-    // Clear a prior run so a re-run against a persisted backend starts clean. Referential
-    // integrity forces the order: unbind the consumer hook first (a bound consumer refuses
-    // the state's declaration delete), then delete the state (its records and attachments
-    // go with it) and the template (an attached template refuses its own delete).
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
-    try {
+    // Clear a prior run so a re-run against a persisted backend starts clean. The consumer
+    // hook goes first: a bound consumer refuses the state's declaration delete.
+    await withBootApi(async (api) => {
       await gone(await api.delete(`/api/hooks/${CONSUMER_HOOK}`), 'remove the consumer hook');
-      await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
-      await gone(
-        await api.delete(`/api/state-templates/${TEMPLATE}`),
-        'remove the template document',
-      );
-    } finally {
-      await api.dispose();
-    }
+      await removeStateFixtures(api, { state: STATE, template: TEMPLATE });
+    });
   });
 
   test('declares a state through the Declare dialog', async ({ page }) => {

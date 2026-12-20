@@ -9,8 +9,8 @@
  * but is offered no Edit and no folder action on it; a refused save and a refused inline
  * folder create each show the server's error in place.
  *
- * Every leg that stores overlay data removes it in a `finally` block through the API, so a
- * failed attempt leaves the store as it found it and a retry on the same stack starts clean.
+ * Every leg that stores overlay data puts the store back in a `finally` block through the API:
+ * a folder it made is deleted, and a tool's own overlay row returns to what it held before.
  *
  * The Presets screen draws the same tree for its own population: a stored preset, seeded
  * through the API, is filed from its Edit details dialog and listed inside its folder
@@ -20,17 +20,19 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { bootApi } from './boot-api';
 import { seedCredential } from './helpers';
 import { onlyReachSession, serveWrite, stubSession } from './session-stubs';
 import {
   awaitPreset,
-  bootApi,
   createFolder,
   createPreset,
   deleteFolder,
   deletePreset,
   dropOverlayRow,
   folderIdsNamed,
+  overlayRowOf,
+  restoreOverlayRow,
   writeOverlayRow,
 } from './tool-meta-api';
 
@@ -89,8 +91,11 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
       const renamed = `e2e-renamed-${suffix}`;
       const displayName = `Echo ${suffix}`;
       const api = await bootApi();
+      const before = await overlayRowOf(api, TOOL);
 
       try {
+        // The dialog creates a folder inside the one the tool is filed in, so it starts unfiled.
+        await writeOverlayRow(api, TOOL, { folder_id: null });
         await seedCredential(page);
         await page.goto('/tools');
         await filterToTool(page);
@@ -149,8 +154,8 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
         await expect(confirm).toBeHidden();
         await expect(page.getByRole('button', { name: renamed, exact: true })).toHaveCount(0);
       } finally {
-        // Drop the tool's overlay row and any folder the test left stored.
-        await dropOverlayRow(api, TOOL);
+        // Put the tool's overlay row back and delete any folder the test left stored.
+        await restoreOverlayRow(api, TOOL, before);
         for (const id of await folderIdsNamed(api, [folder, renamed])) await deleteFolder(api, id);
         await api.dispose();
       }
@@ -236,7 +241,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
 
   test.describe(
     'the Presets screen draws the folders that concern presets',
-    { tag: needs('mutable', 'setting:presets') },
+    { tag: needs('kind:versioning', 'mutable') },
     () => {
       test('a preset filed from its Edit details dialog lists inside its folder', async ({
         page,
@@ -250,8 +255,10 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
         };
         const otherTool = 'studio_demo_form';
         const api = await bootApi();
+        const otherToolBefore = await overlayRowOf(api, otherTool);
         const folderIds: string[] = [];
-        const filed: string[] = [];
+        let otherToolFiled = false;
+        let presetFiled = false;
         let presetCreated = false;
         try {
           await createPreset(api, preset, TOOL, 'Echoes a fixed greeting.');
@@ -263,7 +270,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
             folderId[key] = id;
             folderIds.push(id);
           }
-          filed.push(otherTool);
+          otherToolFiled = true;
           await writeOverlayRow(api, otherTool, { folder_id: folderId.othersOnly });
 
           // Presets screen, before filing: the preset sits at the root; the empty folder shows,
@@ -280,7 +287,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
 
           // File the preset from its Edit details dialog, whose Folder offers the full tree.
           await openPreset.click();
-          filed.push(preset);
+          presetFiled = true;
           await page.getByRole('button', { name: `Edit details for ${preset}` }).click();
           const dialog = page.getByRole('dialog', { name: `Edit details — ${preset}` });
           await dialog.getByRole('combobox', { name: 'Folder' }).click();
@@ -304,7 +311,8 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
             await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
           }
         } finally {
-          for (const tool of filed) await dropOverlayRow(api, tool);
+          if (presetFiled) await dropOverlayRow(api, preset);
+          if (otherToolFiled) await restoreOverlayRow(api, otherTool, otherToolBefore);
           for (const id of folderIds) await deleteFolder(api, id);
           if (presetCreated) await deletePreset(api, preset);
           await api.dispose();

@@ -27,18 +27,12 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import {
-  type APIRequestContext,
-  expect,
-  type Locator,
-  type Page,
-  request as apiRequest,
-  test,
-} from '@playwright/test';
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, gone, ok, seedCredential } from './helpers';
+import { withBootApi } from './boot-api';
+import { ok, seedCredential } from './helpers';
+import { removeStateFixtures } from './state-fixtures';
 
 const VIEWPORT = { width: 1440, height: 900 } as const;
 
@@ -46,18 +40,20 @@ const OUT_DIR =
   process.env.STATE_BINDING_SHOTS_DIR ??
   fileURLToPath(new URL('../test-results/state-binding-shots', import.meta.url));
 
-const STATE = 'counters';
-const TEMPLATE = 'tally';
+/** This run's own names, so a record the stack already holds is never written over. */
+const STAMP = String(Date.now());
+const STATE = `e2e-shots-counters-${STAMP}`;
+const TEMPLATE = `e2e-shots-tally-${STAMP}`;
 const SUBJECT_EXPR = '.subject_id';
 const BASE_TOOL = 'studio_demo_echo';
 
 /** A second state whose `programs` template is replaced under a stored preset binding. */
-const WINDOW_STATE = 'windowed-tallies';
-const WINDOW_TEMPLATE = 'tally-window';
-const WINDOW_PRESET = 'tally-window-since';
+const WINDOW_STATE = `e2e-shots-windowed-tallies-${STAMP}`;
+const WINDOW_TEMPLATE = `e2e-shots-tally-window-${STAMP}`;
+const WINDOW_PRESET = `e2e-shots-tally-window-since-${STAMP}`;
 const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
-/** Seed a state + a state-template carrying template jq, and attach it. Idempotent. */
+/** Seed a state + a state-template carrying template jq, and attach it. */
 async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/states/${STATE}`, {
@@ -78,7 +74,7 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   );
 
   await ok(
-    await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
+    await api.put(`/api/state-templates/${TEMPLATE}`, {
       data: {
         document: {
           kind: 'state-template',
@@ -117,10 +113,6 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
     'upload template document',
   );
 
-  await gone(
-    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
-    'detach the template',
-  );
   await ok(
     await api.put(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
       data: { path: [], parameters: {}, declarations: {} },
@@ -129,7 +121,7 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   );
 }
 
-/** The `tally-window` document; its `since` program declares `params` (none when empty). */
+/** The {@link WINDOW_TEMPLATE} document; its `since` program declares `params` (none when empty). */
 function windowTemplate(params: readonly string[]): unknown {
   return {
     kind: 'state-template',
@@ -153,14 +145,9 @@ function windowTemplate(params: readonly string[]): unknown {
 /**
  * Seed a stored preset binding whose injection carries a params jq its program no
  * longer declares: save the binding while `since` declares `start`, then replace the
- * template so `since` declares none. Idempotent.
+ * template so `since` declares none.
  */
 async function seedStaleParamsFixture(api: APIRequestContext): Promise<void> {
-  await gone(await api.delete(`/api/presets/${WINDOW_PRESET}`), 'remove the window preset');
-  await gone(
-    await api.delete(`/api/states/${WINDOW_STATE}/attachments/${WINDOW_TEMPLATE}`),
-    'detach the window template',
-  );
   await ok(
     await api.put(`/api/states/${WINDOW_STATE}`, {
       data: {
@@ -179,7 +166,7 @@ async function seedStaleParamsFixture(api: APIRequestContext): Promise<void> {
     'declare the window state',
   );
   await ok(
-    await api.put(`/api/state-templates/${WINDOW_TEMPLATE}?replace=true`, {
+    await api.put(`/api/state-templates/${WINDOW_TEMPLATE}`, {
       data: { document: windowTemplate(['start']) },
     }),
     'upload the window template declaring params',
@@ -238,39 +225,21 @@ const declared = needs(
 test.describe('', { tag: declared }, () => {
   test.beforeAll(async () => {
     await mkdir(OUT_DIR, { recursive: true });
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
-    try {
+    await withBootApi(async (api) => {
       await seedBindingFixture(api);
       await seedStaleParamsFixture(api);
-    } finally {
-      await api.dispose();
-    }
+    });
   });
 
-  /** Remove the window fixtures, so later specs pick from the states and documents they seed. */
-  test.afterAll(async () => {
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
-    try {
-      await gone(await api.delete(`/api/presets/${WINDOW_PRESET}`), 'remove the window preset');
-      await gone(
-        await api.delete(`/api/states/${WINDOW_STATE}/attachments/${WINDOW_TEMPLATE}`),
-        'detach the window template',
-      );
-      await gone(await api.delete(`/api/states/${WINDOW_STATE}`), 'remove the window state');
-      await gone(
-        await api.delete(`/api/state-templates/${WINDOW_TEMPLATE}`),
-        'remove the window template document',
-      );
-    } finally {
-      await api.dispose();
-    }
-  });
+  test.afterAll(() =>
+    withBootApi((api) =>
+      removeStateFixtures(
+        api,
+        { state: WINDOW_STATE, template: WINDOW_TEMPLATE, preset: WINDOW_PRESET },
+        { state: STATE, template: TEMPLATE },
+      ),
+    ),
+  );
 
   interface Frame {
     readonly name: string;
@@ -290,7 +259,7 @@ test.describe('', { tag: declared }, () => {
     await page.getByTestId('binding-jq-subject').getByRole('textbox').first().fill(expr);
   }
 
-  /** Attach `counters` with `tally` and a subject on the open preset create dialog. */
+  /** Attach the seeded state with its template and a subject on the open preset create dialog. */
   async function attachCounters(page: Page): Promise<void> {
     await openPresetBinding(page);
     await page.getByRole('button', { name: 'Attach a state' }).click();
@@ -304,7 +273,7 @@ test.describe('', { tag: declared }, () => {
     {
       name: 'states-list',
       path: '/states',
-      ready: (page) => page.getByTestId('state-row-counters'),
+      ready: (page) => page.getByTestId(`state-row-${STATE}`),
     },
     {
       name: 'state-template-template-tab',

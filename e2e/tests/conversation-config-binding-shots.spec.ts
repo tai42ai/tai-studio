@@ -23,18 +23,12 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import {
-  type APIRequestContext,
-  expect,
-  type Locator,
-  type Page,
-  request as apiRequest,
-  test,
-} from '@playwright/test';
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { BASE_URL, STUDIO_USER_ID } from '../playwright.config';
-import { API_KEY, gone, ok, seedCredential } from './helpers';
+import { STUDIO_USER_ID } from '../playwright.config';
+import { bootApi, withBootApi } from './boot-api';
+import { gone, ok, seedCredential } from './helpers';
 
 const VIEWPORT = { width: 1440, height: 900 } as const;
 
@@ -156,23 +150,12 @@ const declared = needs(
 test.describe('', { tag: declared }, () => {
   test.beforeAll(async () => {
     await mkdir(OUT_DIR, { recursive: true });
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
-    try {
-      await seedBindingFixture(api);
-    } finally {
-      await api.dispose();
-    }
+    await withBootApi(seedBindingFixture);
   });
 
   // The stored config holds the template attachment, so it leaves with the scene.
   test.afterAll(async () => {
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
+    const api = await bootApi();
     try {
       const tool = TARGETS.tool;
       await gone(

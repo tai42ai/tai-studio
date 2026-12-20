@@ -21,6 +21,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { serveWrite } from './session-stubs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const distBridgeDir = resolve(here, '../../apps/studio/dist/bridge');
 
@@ -130,7 +132,12 @@ test.describe('', { tag: needs() }, () => {
   }) => {
     // No opener and no stashed return path: a sign-in started outside the Studio. The
     // callback forwards its result to the Connections screen, which completes it (behind
-    // the sign-in where this browser holds none).
+    // the sign-in where this browser holds none). The completion is answered here: the code
+    // and the state are invented.
+    await serveWrite(page, 'POST', (path) => path === '/api/connections/oauth/complete', {
+      status: 400,
+      error: 'unknown sign-in',
+    });
     await page.goto('/oauth-callback.html?code=abc&state=xyz');
     await page.waitForURL((url) => url.pathname === '/connections' || url.pathname === '/login');
     const landed = new URL(page.url());

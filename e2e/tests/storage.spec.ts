@@ -1,6 +1,6 @@
 /**
- * Storage, against the LIVE boot skeleton with the storage-presence signal and the
- * storage doors stubbed via `page.route` (the lean boot installs no storage provider).
+ * Storage, against the LIVE boot skeleton with the session, the storage-presence signal and
+ * the storage doors stubbed via `page.route` (the lean boot installs no storage provider).
  *
  * Legs: path-shaped ids fold into a virtual folder tree that navigates inward; a
  * multi-file upload checks for id conflicts before it sends anything and reports a

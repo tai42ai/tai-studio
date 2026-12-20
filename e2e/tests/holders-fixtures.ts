@@ -7,22 +7,13 @@
  *
  * Fixtures use a domain-agnostic ledger/mark vocabulary, never a business scenario.
  */
-import { type APIRequestContext, request as apiRequest } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, EXECUTION_KEY_ID, gone, ok } from './helpers';
+import { EXECUTION_KEY_ID, gone, ok } from './helpers';
 
 export const HOLDERS_BASE_TOOL = 'studio_demo_echo';
 export const HOLDERS_STATE = 'holders-ledger';
 export const HOLDERS_TEMPLATE = 'holders-mark';
-
-/** An API context authenticated with the suite key. The caller disposes it. */
-export function holdersApi(): Promise<APIRequestContext> {
-  return apiRequest.newContext({
-    baseURL: BASE_URL,
-    extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-  });
-}
 
 /** Create preset `name` over the demo echo tool, with `stateBinding` when given. */
 export async function createPreset(

@@ -11,20 +11,17 @@
  * No `/api/storage` stub here: these cases prove the LIVE boot behaviour, unlike the
  * design-frame specs that stub the signal to drive each state deterministically.
  */
-import { expect, request as apiRequest, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
+import { bootApi } from './boot-api';
+import { seedCredential } from './helpers';
 
 const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
 test.describe('', { tag: needs('setting:no-storage') }, () => {
   test('the lean boot answers storage presence present:false with no management surface', async () => {
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY },
-    });
+    const api = await bootApi();
     try {
       // Presence is a core, always-mounted read — answerable even though no storage
       // management router is listed in this manifest.

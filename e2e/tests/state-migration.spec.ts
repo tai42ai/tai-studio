@@ -6,21 +6,23 @@
  * The same refusal, program and History row follow through the template replace and the
  * detach of an attached template.
  *
- * Serial: every leg builds on the state the previous one left. `beforeAll` clears a prior
- * run's states and seeds each with its records. The names are this suite's own, so they
- * never collide with the other state suites on the shared backend.
+ * Serial: every leg builds on the state the previous one left. `beforeAll` seeds each state
+ * with its records; `afterAll` removes them.
  */
-import { expect, type Locator, type Page, request as apiRequest, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { BASE_URL } from '../playwright.config';
+import { withBootApi } from './boot-api';
 import { API_KEY, gone, ok, seedCredential } from './helpers';
+import { removeStateFixtures } from './state-fixtures';
 
-const STATE = 'e2e_migration';
+/** This run's own names, so a record the stack already holds is never written over. */
+const STAMP = String(Date.now());
+const STATE = `e2e_migration_${STAMP}`;
 const RECORDS = `/api/states/${STATE}/records/agent/assistant/thread`;
 
-const TEMPLATE_STATE = 'e2e_migration_attached';
-const TEMPLATE = 'e2e-migration-extra';
+const TEMPLATE_STATE = `e2e_migration_attached_${STAMP}`;
+const TEMPLATE = `e2e-migration-extra-${STAMP}`;
 const TEMPLATE_RECORDS = `/api/states/${TEMPLATE_STATE}/records/agent/assistant/thread`;
 
 /** The template document; a replace without `tag` narrows every attached state. */
@@ -63,12 +65,7 @@ async function saveNarrowedSchema(page: Page): Promise<void> {
 test.describe('', { tag: needs('kind:states', 'mutable') }, () => {
   test.describe.serial('a narrowing schema saved with a migration program', () => {
     test.beforeAll(async () => {
-      const api = await apiRequest.newContext({
-        baseURL: BASE_URL,
-        extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-      });
-      try {
-        await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
+      await withBootApi(async (api) => {
         await ok(
           await api.put(`/api/states/${STATE}`, {
             data: {
@@ -97,10 +94,14 @@ test.describe('', { tag: needs('kind:states', 'mutable') }, () => {
           await api.put(`${RECORDS}/e2e-m-2`, { data: { body: 'No title yet.' } }),
           'write the untitled record',
         );
-      } finally {
-        await api.dispose();
-      }
+      });
     });
+
+    test.afterAll(() =>
+      withBootApi(async (api) => {
+        await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
+      }),
+    );
 
     test('a program that leaves a record unfit changes nothing', async ({ page }) => {
       await seedCredential(page);
@@ -150,14 +151,7 @@ test.describe('', { tag: needs('kind:states', 'mutable') }, () => {
 
   test.describe.serial('a narrowing template change over an attached state with records', () => {
     test.beforeAll(async () => {
-      const api = await apiRequest.newContext({
-        baseURL: BASE_URL,
-        extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-      });
-      try {
-        // The state goes first, its attachment with it: an attached template refuses its delete.
-        await gone(await api.delete(`/api/states/${TEMPLATE_STATE}`), 'remove the state');
-        await gone(await api.delete(`/api/state-templates/${TEMPLATE}`), 'remove the template');
+      await withBootApi(async (api) => {
         await ok(
           await api.put(`/api/state-templates/${TEMPLATE}`, {
             data: { document: templateDocument({ text: TEXT, tag: TAG }) },
@@ -193,10 +187,12 @@ test.describe('', { tag: needs('kind:states', 'mutable') }, () => {
           }),
           'write the record',
         );
-      } finally {
-        await api.dispose();
-      }
+      });
     });
+
+    test.afterAll(() =>
+      withBootApi((api) => removeStateFixtures(api, { state: TEMPLATE_STATE, template: TEMPLATE })),
+    );
 
     async function openTemplates(page: Page) {
       await seedCredential(page);

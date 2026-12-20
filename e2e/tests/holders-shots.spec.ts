@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { bootApi } from './boot-api';
 import { seedCredential } from './helpers';
 import {
   createBoundRoute,
@@ -21,7 +22,6 @@ import {
   detachTemplate,
   HOLDERS_STATE,
   HOLDERS_TEMPLATE,
-  holdersApi,
   MARK_BINDING,
   seedStateAndTemplate,
 } from './holders-fixtures';
@@ -77,15 +77,15 @@ const FRAMES: readonly Frame[] = [
 const declared = needs(
   'kind:states',
   'kind:studio_plugins:reference_plugin',
+  'kind:versioning',
   'mutable',
-  'setting:presets',
   'setting:conversations',
 );
 
 test.describe('', { tag: declared }, () => {
   test.beforeAll(async () => {
     await mkdir(OUT_DIR, { recursive: true });
-    const api = await holdersApi();
+    const api = await bootApi();
     try {
       await deleteRoute(api, HELD_ROUTE);
       await deletePreset(api, HELD_PRESET);
@@ -100,7 +100,7 @@ test.describe('', { tag: declared }, () => {
   });
 
   test.afterAll(async () => {
-    const api = await holdersApi();
+    const api = await bootApi();
     try {
       await deleteRoute(api, HELD_ROUTE);
       await deletePreset(api, HELD_PRESET);

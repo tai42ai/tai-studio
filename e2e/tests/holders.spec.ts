@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { bootApi } from './boot-api';
 import { seedCredential } from './helpers';
 import {
   createBoundRoute,
@@ -18,7 +19,6 @@ import {
   detachTemplate,
   HOLDERS_STATE,
   HOLDERS_TEMPLATE,
-  holdersApi,
   MARK_BINDING,
   seedStateAndTemplate,
 } from './holders-fixtures';
@@ -28,8 +28,8 @@ const STAMP = String(Date.now());
 const declared = needs(
   'kind:states',
   'kind:studio_plugins:reference_plugin',
+  'kind:versioning',
   'mutable',
-  'setting:presets',
   'setting:conversations',
 );
 
@@ -39,7 +39,7 @@ test.describe('holder lists (real stack)', { tag: declared }, () => {
   }) => {
     const preset = `held-${STAMP}`;
     const route = `held-route-${STAMP}`;
-    const api = await holdersApi();
+    const api = await bootApi();
     try {
       await createPreset(api, preset);
       await createBoundRoute(api, route, preset);
@@ -65,7 +65,7 @@ test.describe('holder lists (real stack)', { tag: declared }, () => {
 
   test('a template detach held by a preset version links to the version row', async ({ page }) => {
     const preset = `marks-${STAMP}`;
-    const api = await holdersApi();
+    const api = await bootApi();
     try {
       await seedStateAndTemplate(api);
       await createPreset(api, preset, MARK_BINDING);

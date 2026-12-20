@@ -13,10 +13,10 @@
 import { expect, type Route, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { bootApi } from './boot-api';
 import { seedCredential } from './helpers';
 import {
   awaitPreset,
-  bootApi,
   createFolder,
   createPreset,
   deleteFolder,
@@ -26,7 +26,12 @@ import {
 
 const isOverlayRead = (url: URL): boolean => url.pathname === '/api/tool-meta';
 
-const declared = needs('kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
+const declared = needs(
+  'kind:studio_plugins:reference_plugin',
+  'kind:tool_meta',
+  'kind:versioning',
+  'mutable',
+);
 
 test.describe('', { tag: declared }, () => {
   test('a preset filed on the Tools screen lists inside its folder on the Presets screen without a reload', async ({
