@@ -78,6 +78,7 @@ _ITEM = {
     "tags": ["relay"],
     "group": None,
     "routes": _SPEC["provides"][0]["routes"],
+    "required_env": [],
     "connector": None,
 }
 
