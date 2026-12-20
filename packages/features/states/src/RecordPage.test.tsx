@@ -41,7 +41,7 @@ function writeRow(seq: number, at: string, paths: string[][]) {
     seq,
     at,
     origin: {
-      door: 'api',
+      door: 'api:states',
       consumer: null,
       meta: null,
       run_id: null,
@@ -347,7 +347,7 @@ describe('RecordPage', () => {
                 seq: 1,
                 at: '2026-01-01T00:00:00Z',
                 origin: {
-                  door: 'api',
+                  door: 'api:states',
                   consumer: 'cli',
                   meta: { step: 'greet' },
                   run_id: 'r-1',
@@ -364,7 +364,7 @@ describe('RecordPage', () => {
         }),
       },
     );
-    expect(await screen.findByText('api')).toBeInTheDocument();
+    expect(await screen.findByText('api:states')).toBeInTheDocument();
     expect(screen.getByText('u-1')).toBeInTheDocument();
     // The opaque provenance meta renders as compact single-line JSON.
     const meta = screen.getByText('{"step":"greet"}');
@@ -534,7 +534,7 @@ describe('RecordPage', () => {
       seq,
       at: '2026-01-01T00:00:00Z',
       origin: {
-        door: 'api',
+        door: 'api:states',
         consumer: null,
         meta: null,
         run_id: null,

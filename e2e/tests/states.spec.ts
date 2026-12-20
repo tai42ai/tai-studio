@@ -209,10 +209,10 @@ test.describe.serial('the platform state store, end to end', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Edited note', { exact: false })).toBeVisible();
 
-    // The Writes audit carries the api-door writes, each stamped with the request
+    // The Writes audit carries the `api:states`-door writes, each stamped with the request
     // principal as its actor (the platform completes the origin — a door cannot forge it).
     const writes = page.getByRole('heading', { name: 'Writes' }).locator('..');
-    await expect(writes.getByText('api', { exact: true }).first()).toBeVisible();
+    await expect(writes.getByText('api:states', { exact: true }).first()).toBeVisible();
     await expect(writes.getByText(EXECUTION_KEY_ID, { exact: true }).first()).toBeVisible();
   });
 

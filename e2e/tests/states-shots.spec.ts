@@ -139,7 +139,7 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
         // A per-invocation op_id: the record PUT above resets `items` on every seed, so a
         // FIXED op_id would let the op-ledger dedupe the delta after the reset and leave
         // the document empty. A fresh id re-applies the delta each time, so the frame
-        // always shows a populated document with an `api` delta write in its audit.
+        // always shows a populated document with an `api:states` delta write in its audit.
         op_id: `notes-t002-delta-${String(Date.now())}-${Math.random().toString(36).slice(2)}`,
         ops: [
           {
@@ -174,7 +174,7 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
   );
 
   // Post-conditions — the reads each frame depends on, so a silent seed regression
-  // (an empty list, a missing consumer, an audit with no api row) fails here.
+  // (an empty list, a missing consumer, an audit with no `api:states` row) fails here.
   const states = await api.get('/api/states');
   if (!(await states.text()).includes(`"${STATE}"`)) {
     throw new Error(`state '${STATE}' is not in the states list`);
@@ -184,8 +184,8 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
     throw new Error(`consumer hook '${CONSUMER_HOOK}' is not in the state's consumers`);
   }
   const writes = await api.get(`${REC_BASE}/thread/t-002/writes`);
-  if (!(await writes.text()).includes('"api"')) {
-    throw new Error(`record thread/t-002 has no api write in its audit trail`);
+  if (!(await writes.text()).includes('"api:states"')) {
+    throw new Error(`record thread/t-002 has no api:states write in its audit trail`);
   }
 }
 
@@ -332,13 +332,13 @@ const FRAMES: readonly Frame[] = [
   },
   {
     // The record page for `thread/t-002`: its document, the fold card, and the Writes
-    // audit (the `set_by_key` delta gave it an `api` row). Waits on the loaded document
-    // (Erase shows only for a real record), then the `api` write badge.
+    // audit (the `set_by_key` delta gave it an `api:states` row). Waits on the loaded
+    // document (Erase shows only for a real record), then the `api:states` write badge.
     name: 'states-record',
     path: '/states?state=notes&subject=thread:t-002&target=tool:studio_demo_echo',
     ready: (page) => page.getByRole('button', { name: 'Erase' }),
     action: async (page) => {
-      await page.getByText('api', { exact: true }).first().waitFor({ state: 'visible' });
+      await page.getByText('api:states', { exact: true }).first().waitFor({ state: 'visible' });
     },
   },
   {
