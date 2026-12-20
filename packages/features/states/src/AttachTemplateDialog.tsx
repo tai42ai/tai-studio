@@ -1,9 +1,10 @@
 /**
  * The attach form: pick a template (only those not yet attached), place it at an
  * object-level path, and set its parameter and up-front declaration values.
- * Declarations can also be edited later on the attachment.
+ * Declarations can also be edited later on the attachment. An attach that narrows the schema
+ * over stored records takes a migration program.
  */
-import type { StateAttachmentBody, StateTemplateListItem } from '@tai42/api-client';
+import type { StateAttachBody, StateAttached, StateTemplateListItem } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 import {
   defaultValueForSchema,
@@ -19,12 +20,14 @@ import {
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
+import { MigrationProgramSection } from './MigrationProgramSection';
 import {
   declarationsSchema,
   declaresAnything,
   objectLevelPaths,
   paramsSchema,
 } from './stateTemplateSchemas';
+import { useMigrationProgram } from './useMigrationProgram';
 
 /** A template's starting parameter and declaration values. */
 interface AttachmentSeed {
@@ -61,7 +64,9 @@ export interface AttachTemplateDialogProps {
   /** The template catalog read the choices come from. */
   readonly catalog: UseQueryResult<StateTemplateListItem[]>;
   readonly onClose: () => void;
-  readonly onAttached: () => void;
+  /** Runs as each attempt starts, before its answer. */
+  readonly onAttempt: () => void;
+  readonly onAttached: (attached: StateAttached) => void;
 }
 
 /** The Template field: the catalog while it loads, its failure with Retry, none left, or the choice. */
@@ -114,10 +119,12 @@ export function AttachTemplateDialog({
   attachedTemplates,
   catalog,
   onClose,
+  onAttempt,
   onAttached,
 }: AttachTemplateDialogProps): ReactNode {
   const api = useApi();
   const templates = catalog.data ?? [];
+  const migration = useMigrationProgram();
   const [template, setTemplate] = useState('');
   const [templateError, setTemplateError] = useState<string | undefined>(undefined);
   const [path, setPath] = useState('');
@@ -134,17 +141,21 @@ export function AttachTemplateDialog({
   }));
 
   const attachMutation = useMutation({
-    mutationFn: (body: StateAttachmentBody) => api.attachStateTemplate(stateName, template, body),
+    mutationFn: (body: StateAttachBody) => api.attachStateTemplate(stateName, template, body),
   });
 
   const onSubmit = async (): Promise<void> => {
+    onAttempt();
     const pathParts = path === '' ? [] : path.split('/');
-    await attachMutation.mutateAsync({
-      path: pathParts,
-      parameters: (params ?? {}) as Record<string, unknown>,
-      declarations: (declarations ?? {}) as Record<string, unknown>,
-    });
-    onAttached();
+    const attached = await migration.run((body) =>
+      attachMutation.mutateAsync({
+        path: pathParts,
+        parameters: (params ?? {}) as Record<string, unknown>,
+        declarations: (declarations ?? {}) as Record<string, unknown>,
+        migration: body,
+      }),
+    );
+    onAttached(attached);
   };
 
   return (
@@ -157,6 +168,7 @@ export function AttachTemplateDialog({
       submitDisabled={template === ''}
       onSubmit={onSubmit}
       onClose={onClose}
+      failureShownInBody={(error) => api.stateMigrationRefusalFromError(error) !== null}
     >
       <TemplateChoiceField
         catalog={catalog}
@@ -201,6 +213,7 @@ export function AttachTemplateDialog({
           <SchemaForm schema={declSchema} value={declarations} onChange={setDeclarations} />
         </Field>
       ) : null}
+      <MigrationProgramSection migration={migration} input="document" />
     </FormDialog>
   );
 }

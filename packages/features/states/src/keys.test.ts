@@ -10,8 +10,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   conversationTargetsKey,
+  schemaChangeKeys,
   stateConsumersKey,
   stateDetailKey,
+  stateMigrationsKey,
   stateRecordKey,
   stateSearchKey,
   statesListKey,
@@ -32,6 +34,17 @@ describe('states query keys', () => {
     expect(conversationTargetsKey).toEqual(['states', 'targets']);
   });
 
+  it('a schema change of one state leaves the other states alone; with no state it reaches all', () => {
+    const reaches = (key: readonly string[], state?: string): boolean =>
+      schemaChangeKeys(state).some((prefix) => prefix.every((part, i) => key[i] === part));
+    for (const key of [stateDetailKey, stateMigrationsKey]) {
+      expect(reaches(key('profile'), 'profile')).toBe(true);
+      expect(reaches(key('other'), 'profile')).toBe(false);
+      expect(reaches(key('other'))).toBe(true);
+    }
+    expect(reaches(conversationTargetsKey)).toBe(false);
+  });
+
   it('the catalog keys ARE the SDK seam constants the binding door screens fetch under', () => {
     // The binding-editor consumers (presets, routes, hooks, schedules) key these reads
     // from the SDK; the states feature re-exports the same constant, so both hit one
@@ -44,6 +57,7 @@ describe('states query keys', () => {
     expect(stateDetailKey('profile')).toEqual(['states', 'detail', 'profile']);
     expect(stateStatsKey('profile')).toEqual(['states', 'stats', 'profile']);
     expect(stateConsumersKey('profile')).toEqual(['states', 'consumers', 'profile']);
+    expect(stateMigrationsKey('profile')).toEqual(['states', 'migrations', 'profile']);
     expect(stateSubjectsKey('profile', 'person')).toEqual([
       'states',
       'subjects',

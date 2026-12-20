@@ -186,7 +186,7 @@ describe('AdapterMapping — input keys the platform sets', () => {
       value: '{ total: .total } | .',
     });
     expect(screen.getByLabelText('Adapter')).toHaveAccessibleDescription(
-      expect.stringContaining(LEAVE_STATUS_OUT),
+      `Maps the run's output into what this update expects as .input. ${LEAVE_STATUS_OUT}`,
     );
   });
 

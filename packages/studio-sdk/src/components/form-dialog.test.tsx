@@ -403,4 +403,27 @@ describe('FormDialog', () => {
     const danger = screen.getByRole('button', { name: 'Create scope' }).outerHTML;
     expect(danger).not.toBe(primary);
   });
+
+  it('does not repeat a failure its body shows, and still shows any other', async () => {
+    const user = userEvent.setup();
+    const shown = new Error('the name is taken');
+    const onSubmit = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(shown)
+      .mockRejectedValueOnce(new Error('the store is offline'));
+    const { onClose } = renderFormDialog({
+      onSubmit,
+      failureShownInBody: (error) => error === shown,
+    });
+    const submit = () => screen.getByRole('button', { name: 'Create scope' });
+    await user.click(submit());
+    await waitFor(() => {
+      expect(submit()).toBeEnabled();
+    });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('the name is taken')).toBeNull();
+    await user.click(submit());
+    expect(await screen.findByText('the store is offline')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

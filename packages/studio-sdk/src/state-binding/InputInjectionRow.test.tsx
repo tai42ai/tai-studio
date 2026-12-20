@@ -224,7 +224,9 @@ describe('InjectionList', () => {
 
   it("describes the params field with the program's declared params", () => {
     render(<Harness initial={[WITH_PARAMS]} />);
-    expect(screen.getByText(/`\$params` object with keys: size/)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Injection params 1' })).toHaveAccessibleDescription(
+      /\$params object with keys: size/,
+    );
   });
 
   it('adds a template-jq injection with no params when the program declares none', async () => {
@@ -244,11 +246,9 @@ describe('InjectionList', () => {
       { template_jq: 'window', jq: null, params: { content: '' }, into: '' },
     ]);
     expect(screen.getByRole('textbox', { name: 'Injection params 1' })).toHaveValue('');
-    expect(
-      screen.getByText(
-        "A jq over the run input (`.`) returning the program's `$params` object with keys: size.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Injection params 1' })).toHaveAccessibleDescription(
+      "A jq over the run input (.) returning the program's $params object with keys: size.",
+    );
   });
 
   it('shows a stored params its program no longer declares, with the error the save would hit', () => {

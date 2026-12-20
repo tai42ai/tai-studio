@@ -1143,6 +1143,10 @@ export const apiRoutes: {
         readonly method: "GET";
         readonly path: "/api/states/{name}/consumers";
     };
+    readonly get_api_states_name_migrations: {
+        readonly method: "GET";
+        readonly path: "/api/states/{name}/migrations";
+    };
     readonly get_api_states_name_records_check: {
         readonly method: "GET";
         readonly path: "/api/states/{name}/records/check";
@@ -1538,6 +1542,10 @@ export const apiRoutes: {
     readonly post_api_media: {
         readonly method: "POST";
         readonly path: "/api/media";
+    };
+    readonly post_api_model_call: {
+        readonly method: "POST";
+        readonly path: "/api/model-call";
     };
     readonly post_api_notifications: {
         readonly method: "POST";
@@ -5733,6 +5741,7 @@ export function createApiClient(config: ApiConfig): {
             costUsd: number | null;
             door: string;
             endedAt: string | null;
+            error: string | null;
             inputTokens: number | null;
             interactionId: string | null;
             key: string | null;
@@ -10494,10 +10503,11 @@ export function createApiClient(config: ApiConfig): {
             kwargs?: Record<string, unknown> | undefined;
         } | undefined;
     }>;
-    readonly putState: (name: string, body: StateDeclarationBody) => Promise<{
+    readonly putState: (name: string, declaration: StateDeclarationBody, migration?: StateMigrationBody) => Promise<{
         default_subject_kind: string;
         description: string;
         effective_schema: Record<string, unknown> | null;
+        migrated: number | null;
         name: string;
         regimes: {
             path: string[];
@@ -10506,6 +10516,7 @@ export function createApiClient(config: ApiConfig): {
         retention_days: number | null;
         subject_kinds: string[];
         updated_at: string | null;
+        version: number;
         held?: {
             held_by: string;
             save_id: string;
@@ -10522,6 +10533,17 @@ export function createApiClient(config: ApiConfig): {
             kwargs?: Record<string, unknown> | undefined;
         } | undefined;
     }>;
+    readonly listStateMigrations: (name: string, signal?: AbortSignal) => Promise<{
+        actor: string | null;
+        applied_at: string;
+        door: string;
+        from_version: number;
+        path: string[] | null;
+        program: string;
+        records: number;
+        template: string | null;
+        to_version: number;
+    }[]>;
     readonly deleteState: (name: string) => Promise<{
         deleted: boolean;
         name: string;
@@ -10555,10 +10577,12 @@ export function createApiClient(config: ApiConfig): {
         path: string[];
         template: string;
     }>;
-    readonly attachStateTemplate: (name: string, template: string, body: StateAttachmentBody) => Promise<{
+    readonly attachStateTemplate: (name: string, template: string, body: StateAttachBody) => Promise<{
         attached: boolean;
+        migrated: number | null;
         state: string;
         template: string;
+        version: number;
         held?: {
             held_by: string;
             save_id: string;
@@ -10586,10 +10610,12 @@ export function createApiClient(config: ApiConfig): {
             tag: string;
         }[];
     }>;
-    readonly detachStateTemplate: (name: string, template: string) => Promise<{
+    readonly detachStateTemplate: (name: string, template: string, migration?: StateMigrationBody) => Promise<{
         detached: boolean;
+        migrated: number | null;
         state: string;
         template: string;
+        version: number;
     }>;
     readonly listStateSubjects: (name: string, params: {
         kind?: string;
@@ -10945,11 +10971,9 @@ export function createApiClient(config: ApiConfig): {
         } | null;
         description: string;
         kind: "state-template";
+        migrated: number | null;
         name: string;
-        parameters: Record<string, {
-            schema: Record<string, unknown>;
-            default?: unknown;
-        }>;
+        parameters: Record<string, Record<string, unknown>>;
         reads: "free" | "programs";
         reconcile: {
             close: {
@@ -10972,18 +10996,8 @@ export function createApiClient(config: ApiConfig): {
             path: string[];
             regime: "single" | "composing" | "free";
         }[];
-        template_jq: Record<string, {
-            description: string;
-            jq: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            params: string[];
-            purpose: "input" | "update";
-            reads: string[][];
-            writes: string[][];
-        }> | null;
+        template_jq: Record<string, Record<string, unknown>> | null;
+        version: number;
         schema?: Record<string, unknown> | {
             content?: string | undefined;
             id?: string | undefined;
@@ -11552,8 +11566,6 @@ export function createApiClient(config: ApiConfig): {
             resume_owner: string | null;
         };
     } | {
-        kind: "none";
-    } | {
         kind: "parked";
         suspended: {
             caller_interaction_ids: string[];
@@ -11562,6 +11574,8 @@ export function createApiClient(config: ApiConfig): {
             interaction_ids: string[];
             resume_owner: string | null;
         };
+    } | {
+        kind: "none";
     } | {
         kind: "result";
         result: unknown;
@@ -11712,6 +11726,7 @@ export function createApiClient(config: ApiConfig): {
     readonly request: <S extends Parameters<apiRequest>[2]>(path: string, schema: S, options?: Parameters<apiRequest>[3]) => Promise<output<S>>;
     readonly holdersFromError: (error: unknown) => ReferenceHolder[] | null;
     readonly storedPresetFaultFromError: (error: unknown) => string | null;
+    readonly stateMigrationRefusalFromError: (error: unknown) => StateMigrationRefusal | null;
     readonly isMcpStartingError: (error: unknown) => boolean;
     readonly isMcpNotLoadedError: (error: unknown) => boolean;
     readonly isReloadingError: (error: unknown) => boolean;
@@ -17249,6 +17264,7 @@ const run: z.ZodObject<{
     costUsd: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     door: z.ZodString;
     endedAt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     inputTokens: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     interactionId: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     key: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -17551,6 +17567,7 @@ const runsPage: z.ZodObject<{
         costUsd: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         door: z.ZodString;
         endedAt: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         inputTokens: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         interactionId: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         key: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -18798,6 +18815,10 @@ declare namespace schemas {
         StateDetail,
         stateDeclarationSaved,
         StateDeclarationSaved,
+        stateMigrationList,
+        StateMigration,
+        stateSchemaNarrowing,
+        stateMigrationFailure,
         stateStats,
         StateStats,
         stateTemplateListItem,
@@ -18805,6 +18826,8 @@ declare namespace schemas {
         stateTemplateList,
         stateTemplateInstall,
         StateTemplateInstall,
+        stateTemplateSaved,
+        StateTemplateSaved,
         stateRecord,
         StateRecord,
         applyResult,
@@ -22767,7 +22790,7 @@ export const servedDocumentsJson: {
                 };
             };
         };
-        readonly description: "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): on an AGENT base it is baked into the run tool's ``response_format``\nso the agent FORCES a structured output matching it; on a plain tool it is\nadvertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
+        readonly description: "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): it is advertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
         readonly properties: {
             readonly base_tool: {
                 readonly title: "Base Tool";
@@ -27486,6 +27509,12 @@ const stateAttach: z.ZodObject<{
     }, z.core.$strict>>>;
 }, z.core.$strict>;
 
+// @public
+export interface StateAttachBody extends StateAttachmentBody {
+    // (undocumented)
+    readonly migration?: StateMigrationBody;
+}
+
 // @public (undocumented)
 export type StateAttached = z.infer<typeof stateAttached>;
 
@@ -27506,8 +27535,10 @@ const stateAttached: z.ZodObject<{
             target_name: z.ZodString;
         }, z.core.$strict>>>;
     }, z.core.$strict>>>;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     state: z.ZodString;
     template: z.ZodString;
+    version: z.ZodNumber;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -27690,6 +27721,7 @@ const stateDeclarationSaved: z.ZodObject<{
             target_name: z.ZodString;
         }, z.core.$strict>>>;
     }, z.core.$strict>>>;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     name: z.ZodString;
     regimes: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
         path: z.ZodArray<z.ZodString>;
@@ -27707,6 +27739,7 @@ const stateDeclarationSaved: z.ZodObject<{
     }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>;
     subject_kinds: z.ZodArray<z.ZodString>;
     updated_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    version: z.ZodNumber;
 }, z.core.$strict>;
 
 // @public
@@ -27721,8 +27754,10 @@ export type StateDetached = z.infer<typeof stateDetached>;
 // @public
 const stateDetached: z.ZodObject<{
     detached: z.ZodBoolean;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     state: z.ZodString;
     template: z.ZodString;
+    version: z.ZodNumber;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -27850,6 +27885,57 @@ const stateListItem: z.ZodObject<{
     updated_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
 }, z.core.$strict>;
 
+// @public (undocumented)
+export type StateMigration = z.infer<typeof stateMigrationList>[number];
+
+// @public
+export interface StateMigrationBody {
+    // (undocumented)
+    readonly program: string;
+}
+
+// @public
+const stateMigrationFailure: z.ZodObject<{
+    state: z.ZodString;
+    subject: z.ZodObject<{
+        key: z.ZodString;
+        kind: z.ZodString;
+        target_kind: z.ZodEnum<{
+            agent: "agent";
+            tool: "tool";
+            session: "session";
+        }>;
+        target_name: z.ZodString;
+    }, z.core.$strict>;
+    reason: z.ZodString;
+}, z.core.$strip>;
+
+// @public
+const stateMigrationList: z.ZodArray<z.ZodObject<{
+    actor: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    applied_at: z.ZodString;
+    door: z.ZodString;
+    from_version: z.ZodNumber;
+    path: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+    program: z.ZodString;
+    records: z.ZodNumber;
+    template: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    to_version: z.ZodNumber;
+}, z.core.$strict>>;
+
+// @public
+export type StateMigrationRefusal = {
+    readonly kind: 'narrows';
+    readonly state: string;
+} | {
+    readonly kind: 'failed';
+    readonly state: string;
+    readonly subject: StateSubject;
+    readonly reason: string;
+} | {
+    readonly kind: 'program';
+};
+
 // @public
 export interface StatePageQuery {
     // (undocumented)
@@ -27941,6 +28027,11 @@ const stateRetentionPruned: z.ZodObject<{
         }, z.core.$strict>>>;
     }, z.core.$strict>>>;
     pruned: z.ZodRecord<z.ZodString, z.ZodNumber>;
+}, z.core.$strip>;
+
+// @public
+const stateSchemaNarrowing: z.ZodObject<{
+    state: z.ZodString;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -28176,6 +28267,8 @@ export interface StateTemplateInstallBody {
     readonly document: StateTemplateBody;
     // (undocumented)
     readonly jq?: string | null;
+    // (undocumented)
+    readonly migration?: StateMigrationBody;
 }
 
 // @public (undocumented)
@@ -28334,6 +28427,65 @@ export type StateTemplateParameter = z.infer<typeof stateTemplateParameter>;
 const stateTemplateParameter: z.ZodObject<{
     default: z.ZodOptional<z.ZodUnknown>;
     schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type StateTemplateSaved = z.infer<typeof stateTemplateSaved>;
+
+// @public
+const stateTemplateSaved: z.ZodObject<{
+    declarations: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>>>;
+        schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }, z.core.$strict>>>;
+    description: z.ZodDefault<z.ZodString>;
+    kind: z.ZodDefault<z.ZodLiteral<"state-template">>;
+    migrated: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    name: z.ZodString;
+    parameters: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+    reads: z.ZodDefault<z.ZodEnum<{
+        free: "free";
+        programs: "programs";
+    }>>;
+    reconcile: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        close: z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>;
+        orphans: z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>;
+        resolutions: z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>;
+    }, z.core.$strict>>>;
+    regimes: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        path: z.ZodArray<z.ZodString>;
+        regime: z.ZodEnum<{
+            single: "single";
+            composing: "composing";
+            free: "free";
+        }>;
+    }, z.core.$strict>>>;
+    schema: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+        content: z.ZodOptional<z.ZodString>;
+        id: z.ZodOptional<z.ZodString>;
+        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>;
+    template_jq: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
+    trace: z.ZodOptional<z.ZodObject<{
+        enabled: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>>;
+    version: z.ZodNumber;
 }, z.core.$strict>;
 
 // @public (undocumented)

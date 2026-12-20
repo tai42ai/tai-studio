@@ -71,11 +71,13 @@ export async function seedStateAndTemplate(api: APIRequestContext): Promise<void
   await ok(
     await api.put(`/api/states/${HOLDERS_STATE}`, {
       data: {
-        name: HOLDERS_STATE,
-        description: 'One document per subject — a ledger of marks.',
-        schema: { type: 'object', properties: { label: { type: 'string' } } },
-        subject_kinds: ['item'],
-        default_subject_kind: 'item',
+        declaration: {
+          name: HOLDERS_STATE,
+          description: 'One document per subject — a ledger of marks.',
+          schema: { type: 'object', properties: { label: { type: 'string' } } },
+          subject_kinds: ['item'],
+          default_subject_kind: 'item',
+        },
       },
     }),
     'declare state',

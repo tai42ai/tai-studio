@@ -105,26 +105,54 @@ describe('states client transport', () => {
   // The create / re-declare answer (`put_state`, response model `StateDeclarationPutResponse`):
   // the stored declaration's fields plus `held`, the held pending saves the declare was
   // accepted beside. It carries no attachments.
-  it('putState() PUTs the declaration with no replace query and parses the saved answer', async () => {
+  it('putState() PUTs the declaration alone with no replace query and parses the saved answer', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { ...declaration, updated_at: null, held: [] } }),
+      jsonResponse({
+        data: { ...declaration, updated_at: null, held: [], version: 1, migrated: null },
+      }),
     );
-    const out = await client.putState('profile', {
+    const body = {
       name: 'profile',
       schema: { type: 'object' },
       subject_kinds: ['person'],
       default_subject_kind: 'person',
-    });
+    };
+    const out = await client.putState('profile', body);
     expect(captured[0]?.method).toBe('PUT');
     expect(captured[0]?.url).toBe('/api/states/profile');
+    expect(captured[0]?.body).toEqual({ declaration: body });
     expect(out.name).toBe('profile');
     expect(out.held).toEqual([]);
+    expect(out.migrated).toBeNull();
+  });
+
+  it('putState() sends the migration beside the declaration and parses what it rewrote', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({
+        data: { ...declaration, updated_at: null, held: [], version: 2, migrated: 3 },
+      }),
+    );
+    const body = {
+      name: 'profile',
+      schema: { type: 'object' },
+      subject_kinds: ['person'],
+      default_subject_kind: 'person',
+    };
+    const out = await client.putState('profile', body, { program: 'del(.note)' });
+    expect(captured[0]?.body).toEqual({
+      declaration: body,
+      migration: { program: 'del(.note)' },
+    });
+    expect(out.version).toBe(2);
+    expect(out.migrated).toBe(3);
   });
 
   it('putState() parses the held pending saves an accepted re-declare names', async () => {
     const held = { save_id: '17', held_by: '17', subjects: [subject] };
     const { client } = harness(() =>
-      jsonResponse({ data: { ...declaration, updated_at: null, held: [held] } }),
+      jsonResponse({
+        data: { ...declaration, updated_at: null, held: [held], version: 1, migrated: null },
+      }),
     );
     const out = await client.putState('profile', {
       name: 'profile',
@@ -251,7 +279,9 @@ describe('states client transport', () => {
 
   it('attachStateTemplate() PUTs the attachment and parses the acknowledgement', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { attached: true, state: 'profile', template: 'notes' } }),
+      jsonResponse({
+        data: { attached: true, state: 'profile', template: 'notes', version: 2, migrated: null },
+      }),
     );
     const out = await client.attachStateTemplate('profile', 'notes', {
       path: ['notes'],
@@ -275,11 +305,69 @@ describe('states client transport', () => {
 
   it('detachStateTemplate() DELETEs the attachment and parses the acknowledgement', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { detached: true, state: 'profile', template: 'notes' } }),
+      jsonResponse({
+        data: { detached: true, state: 'profile', template: 'notes', version: 2, migrated: null },
+      }),
     );
     const out = await client.detachStateTemplate('profile', 'notes');
     expect(captured[0]?.method).toBe('DELETE');
+    expect(captured[0]?.body).toBeUndefined();
     expect(out.detached).toBe(true);
+  });
+
+  it('attachStateTemplate() sends the migration beside the attachment and parses what it rewrote', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({
+        data: { attached: true, state: 'profile', template: 'notes', version: 3, migrated: 2 },
+      }),
+    );
+    const out = await client.attachStateTemplate('profile', 'notes', {
+      path: [],
+      migration: { program: '.title //= "untitled"' },
+    });
+    expect(captured[0]?.body).toEqual({
+      path: [],
+      migration: { program: '.title //= "untitled"' },
+    });
+    expect(out.version).toBe(3);
+    expect(out.migrated).toBe(2);
+  });
+
+  it('detachStateTemplate() sends a migration as its body and parses what it rewrote', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({
+        data: { detached: true, state: 'profile', template: 'notes', version: 3, migrated: 2 },
+      }),
+    );
+    const out = await client.detachStateTemplate('profile', 'notes', { program: 'del(.notes)' });
+    expect(captured[0]?.method).toBe('DELETE');
+    expect(captured[0]?.body).toEqual({ migration: { program: 'del(.notes)' } });
+    expect(out.version).toBe(3);
+    expect(out.migrated).toBe(2);
+  });
+
+  it('listStateMigrations() reads the migrations, naming a template change by its template and path', async () => {
+    const row = {
+      from_version: 1,
+      to_version: 2,
+      program: 'del(.draft)',
+      records: 2,
+      applied_at: '2026-01-02T03:04:05+00:00',
+      door: 'api:states',
+      actor: 'alice',
+      template: 'notes',
+      path: ['notes'],
+    };
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: [row, { ...row, template: null, path: null, actor: null }] }),
+    );
+    const rows = await client.listStateMigrations('profile');
+    expect(captured[0]?.method).toBe('GET');
+    expect(captured[0]?.url).toBe('/api/states/profile/migrations');
+    expect(rows.map((r) => [r.template, r.path])).toEqual([
+      ['notes', ['notes']],
+      [null, null],
+    ]);
   });
 
   it('foldStateRecord() posts the fold target + mode and parses the report', async () => {
@@ -316,7 +404,7 @@ describe('states client transport', () => {
             {
               seq: 1,
               at: '2026-01-01T00:00:00Z',
-              origin: { door: 'api', consumer: null, actor: 'u-1' },
+              origin: { door: 'api:states', consumer: null, actor: 'u-1' },
               paths: [['tone']],
             },
           ],
@@ -328,7 +416,7 @@ describe('states client transport', () => {
     expect(captured[0]?.url).toBe(
       '/api/states/profile/records/agent/assistant/person/p-1/writes?page_size=20',
     );
-    expect(page.items[0]?.origin.door).toBe('api');
+    expect(page.items[0]?.origin.door).toBe('api:states');
   });
 
   it('stateConsumers() reads the bare union of listers', async () => {
@@ -543,7 +631,15 @@ describe('states client transport', () => {
 
   it('putStateTemplate() PUTs the document and its jq file, adding replace=true only when asked', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { kind: 'state-template', name: 'notes', schema: { type: 'object' } } }),
+      jsonResponse({
+        data: {
+          kind: 'state-template',
+          name: 'notes',
+          schema: { type: 'object' },
+          version: 2,
+          migrated: null,
+        },
+      }),
     );
     const jq = 'def notes_count: length;\n';
     await client.putStateTemplate(
@@ -559,9 +655,39 @@ describe('states client transport', () => {
     });
   });
 
+  it('putStateTemplate() sends the migration beside the document and parses what it rewrote', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({
+        data: {
+          kind: 'state-template',
+          name: 'notes',
+          schema: { type: 'object' },
+          version: 4,
+          migrated: 5,
+        },
+      }),
+    );
+    const body = {
+      document: { name: 'notes', schema: { type: 'object' } },
+      migration: { program: 'del(.draft)' },
+    };
+    const out = await client.putStateTemplate('notes', body, true);
+    expect(captured[0]?.body).toEqual(body);
+    expect(out.version).toBe(4);
+    expect(out.migrated).toBe(5);
+  });
+
   it('putStateTemplate() omits the replace query when replace is not requested', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { kind: 'state-template', name: 'notes', schema: { type: 'object' } } }),
+      jsonResponse({
+        data: {
+          kind: 'state-template',
+          name: 'notes',
+          schema: { type: 'object' },
+          version: 2,
+          migrated: null,
+        },
+      }),
     );
     await client.putStateTemplate('notes', {
       document: { name: 'notes', schema: { type: 'object' } },

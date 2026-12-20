@@ -8,11 +8,17 @@
  * the Templates tab, never here (an attachment composes into the effective schema, so
  * editing the base never rewrites a template's fragment).
  *
- * A save is a plain declaration PUT. With records present the server accepts only a
- * compatible schema every record fits; a schema that narrows the stored one (or a
- * stranding subject-kind removal) is refused with a 409 whose message is shown inline.
+ * A save is a declaration PUT. With records present the server accepts a compatible schema
+ * every record fits. A schema that narrows the stored one is refused unless the save carries
+ * a migration program that rewrites every record to fit it: the migration's refusals show
+ * beneath the schema, with the program; any other refusal shows by Save.
  */
-import { servedConstants, type StateDeclarationBody, type StateDetail } from '@tai42/api-client';
+import {
+  apiRoutes,
+  servedConstants,
+  type StateDeclarationBody,
+  type StateDetail,
+} from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -32,18 +38,24 @@ import {
   templatedTextReads,
   TextInput,
   useApi,
+  useCanWrite,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 
-import { stateDetailKey, statesListKey, stateStatsKey } from './keys';
+import { stateStatsKey } from './keys';
+import { MigrationProgramSection } from './MigrationProgramSection';
+import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
+import { OutsideAccessNote } from './OutsideAccessNote';
 import {
   SchemaField,
   type SchemaFieldChange,
   type SchemaUnion,
   storedSchemaRef,
 } from './SchemaField';
+import { useMigrationProgram } from './useMigrationProgram';
+import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
 
@@ -163,7 +175,7 @@ export function DeclareStateDialog({
   readonly onCreated: (name: string) => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
+  const refresh = useSchemaChangeRefresh();
   const [name, setName] = useState('');
   const [draft, setDraft] = useState<DeclarationDraft>({
     description: '',
@@ -183,7 +195,7 @@ export function DeclareStateDialog({
 
   const submit = async (): Promise<void> => {
     await declareMutation.mutateAsync();
-    await queryClient.invalidateQueries({ queryKey: statesListKey });
+    await refresh(name);
     onCreated(name);
   };
 
@@ -230,6 +242,7 @@ function DeclarationEditorBody({
   onDraft,
   attachments,
   resolvedSchema,
+  belowSchema,
 }: {
   readonly draft: DeclarationDraft;
   readonly onDraft: (updater: (d: DeclarationDraft) => DeclarationDraft) => void;
@@ -240,6 +253,8 @@ function DeclarationEditorBody({
    * Absent on a create, where nothing is resolved yet.
    */
   readonly resolvedSchema?: Record<string, unknown> | null;
+  /** What the tab shows beneath the schema; a create has nothing to show there. */
+  readonly belowSchema?: ReactNode;
 }): ReactNode {
   // The stored templates the schema field's picker offers, gated on a storage backend being
   // present (a storage-free deployment is supported).
@@ -268,6 +283,7 @@ function DeclarationEditorBody({
           <JsonTree data={resolvedSchema} label="Resolved schema" />
         </Field>
       ) : null}
+      {belowSchema}
       {attachments !== undefined && attachments.length > 0 ? (
         <Field
           label="Attached subtrees"
@@ -317,9 +333,50 @@ function DeclarationEditorBody({
   );
 }
 
+/** The save action: what the last save answered and the button, or why there is none. */
+function DeclarationSave({
+  canSave,
+  ready,
+  pending,
+  error,
+  saved,
+  onSave,
+}: {
+  readonly canSave: boolean;
+  readonly ready: boolean;
+  readonly pending: boolean;
+  readonly error: Error | null;
+  readonly saved: MigrationSaved | null;
+  readonly onSave: () => void;
+}): ReactNode {
+  if (!canSave) {
+    return <OutsideAccessNote>Saving a declaration is outside your access.</OutsideAccessNote>;
+  }
+  return (
+    <>
+      {error !== null ? <ErrorState message={errorMessage(error)} /> : null}
+      <MigrationSavedLine saved={saved} />
+      <div>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={onSave}
+          disabled={!ready}
+          pending={pending}
+          pendingLabel="Saving"
+        >
+          Save
+        </Button>
+      </div>
+    </>
+  );
+}
+
 export function DeclarationTab({ state }: { readonly state: StateDetail }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
+  const refresh = useSchemaChangeRefresh();
+  const canSave = useCanWrite(apiRoutes.put_api_states_name.path, 'PUT');
+  const migration = useMigrationProgram();
 
   const statsQuery = useQuery({
     queryKey: stateStatsKey(state.name),
@@ -350,10 +407,10 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
     draft.retentionDays !== initial.retentionDays;
 
   const saveMutation = useMutation({
-    mutationFn: () => api.putState(state.name, toBody(state.name, draft)),
+    mutationFn: () =>
+      migration.run((body) => api.putState(state.name, toBody(state.name, draft), body)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: stateDetailKey(state.name) });
-      void queryClient.invalidateQueries({ queryKey: statesListKey });
+      void refresh(state.name);
     },
   });
 
@@ -369,22 +426,20 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
         onDraft={setDraft}
         attachments={state.attachments.map((a) => ({ template: a.template, path: a.path }))}
         resolvedSchema={state.effective_schema}
+        belowSchema={
+          canSave ? <MigrationProgramSection migration={migration} input="document" /> : null
+        }
       />
-      {saveMutation.isError ? <ErrorState message={errorMessage(saveMutation.error)} /> : null}
-      <div>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={() => {
-            saveMutation.mutate();
-          }}
-          disabled={!dirty || !draftReady(draft)}
-          pending={saveMutation.isPending}
-          pendingLabel="Saving"
-        >
-          Save
-        </Button>
-      </div>
+      <DeclarationSave
+        canSave={canSave}
+        ready={dirty && draftReady(draft)}
+        pending={saveMutation.isPending}
+        error={migration.refused === null ? saveMutation.error : null}
+        saved={saveMutation.data ?? null}
+        onSave={() => {
+          saveMutation.mutate();
+        }}
+      />
     </div>
   );
 }

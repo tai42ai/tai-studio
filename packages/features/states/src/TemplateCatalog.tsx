@@ -1,7 +1,8 @@
 /** The state-template catalog: every platform template, with an upload door (a template's
  * `.json` document and its optional `.jq` file) and a guarded delete (refused while any state
- * still attaches the template). */
-import type { StateTemplateListItem } from '@tai42/api-client';
+ * still attaches the template). A caller who may not write a template gets a line saying so in
+ * place of the upload door. */
+import { apiRoutes, type StateTemplateListItem } from '@tai42/api-client';
 import {
   Button,
   ConfirmDialog,
@@ -10,11 +11,14 @@ import {
   ErrorState,
   Skeleton,
   useApi,
+  useCanWrite,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { stateTemplatesKey } from './keys';
+import { TemplateSavedLine } from './MigrationSavedLine';
+import { OutsideAccessNote } from './OutsideAccessNote';
 import { TemplateCatalogTable } from './TemplateCatalogTable';
 import { TemplateReplaceDialog } from './TemplateReplaceDialog';
 import { useTemplateUpload } from './useTemplateUpload';
@@ -35,6 +39,7 @@ export function TemplateCatalog({
 }: TemplateCatalogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const canUpload = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
   const upload = useTemplateUpload();
   const { pendingReplace } = upload;
   const [deleteName, setDeleteName] = useState<string | null>(null);
@@ -60,38 +65,51 @@ export function TemplateCatalog({
         }}
       >
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>State templates</h3>
-        <Button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          pending={upload.uploading}
-          pendingLabel="Uploading"
-          aria-describedby={hintId}
-        >
-          Upload template
-        </Button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".json,.jq"
-          multiple
-          style={{ display: 'none' }}
-          aria-hidden="true"
-          tabIndex={-1}
-          data-testid="template-upload-input"
-          onChange={(event) => void upload.onFile(event)}
-        />
+        {canUpload ? (
+          <>
+            <Button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              pending={upload.uploading}
+              pendingLabel="Uploading"
+              aria-describedby={hintId}
+            >
+              Upload template
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,.jq"
+              multiple
+              style={{ display: 'none' }}
+              aria-hidden="true"
+              tabIndex={-1}
+              data-testid="template-upload-input"
+              onChange={(event) => void upload.onFile(event)}
+            />
+          </>
+        ) : null}
       </div>
-      <p
-        id={hintId}
-        style={{ margin: 0, fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}
-      >
-        Upload takes a .json template document; select its .jq file with it to upload both.
-      </p>
+      {canUpload ? (
+        <p
+          id={hintId}
+          style={{
+            margin: 0,
+            fontSize: 'var(--tai-text-sm)',
+            color: 'var(--tai-color-text-muted)',
+          }}
+        >
+          Upload takes a .json template document; select its .jq file with it to upload both.
+        </p>
+      ) : (
+        <OutsideAccessNote>Uploading a template is outside your access.</OutsideAccessNote>
+      )}
       {upload.uploadError !== null ? (
         <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
           {upload.uploadError}
         </p>
       ) : null}
+      <TemplateSavedLine saved={upload.installed} />
       {loading ? (
         <Skeleton height={120} />
       ) : error !== null && error !== undefined ? (
@@ -130,7 +148,7 @@ export function TemplateCatalog({
           onClose={() => {
             upload.setPendingReplace(null);
           }}
-          onReplace={(jq) => upload.replaceTemplate(pendingReplace, jq)}
+          onReplace={(jq, migration) => upload.replaceTemplate(pendingReplace, jq, migration)}
         />
       ) : null}
     </section>

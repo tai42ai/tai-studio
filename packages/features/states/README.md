@@ -5,8 +5,10 @@ subject-keyed state store. Declare a state (base JSON schema, subject kinds,
 retention), attach reusable state-template documents, look up and edit a subject's record,
 fold subjects together, and read a record's write audit trail. A Consumers tab
 lists everything that binds a state (hooks, schedules, agents, presets, and a
-consumer plugin's own kinds). Depends only on `@tai42/studio-sdk`, `@tai42/api-client`,
-and TanStack Query.
+consumer plugin's own kinds). A change that narrows the stored schema (a re-declare, a
+template attach, detach or replace) is saved with a migration program, a jq program run
+over every stored record, and a History tab lists the migrations a state went through.
+Depends only on `@tai42/studio-sdk`, `@tai42/api-client`, and TanStack Query.
 
 ## Usage
 

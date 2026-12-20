@@ -4,8 +4,10 @@
  * `.json` state or state-template document (a template optionally with its `.jq` file) and
  * PUTs it by its `kind` (a template name clash prompts the danger Replace confirm — see
  * {@link useStateUpload}). Loading and read
- * errors surface loudly; an empty list offers the declare door.
+ * errors surface loudly; an empty list offers the declare door. Declare state and Upload are
+ * drawn only for a caller who may write what they send.
  */
+import { apiRoutes } from '@tai42/api-client';
 import {
   Button,
   Card,
@@ -15,6 +17,7 @@ import {
   Skeleton,
   useApi,
   useAppNavigate,
+  useCanWrite,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
@@ -22,6 +25,7 @@ import { type ReactNode, useState } from 'react';
 
 import { DeclareStateDialog } from './DeclarationTab';
 import { statesListKey } from './keys';
+import { TemplateSavedLine } from './MigrationSavedLine';
 import { useStateUpload } from './state-upload';
 import { StatesTable } from './StatesTable';
 import { StatesToolbar } from './StatesToolbar';
@@ -39,12 +43,18 @@ export function StatesList({ selected }: { readonly selected: string | undefined
   useRegisterRefreshableRead(query);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const upload = useStateUpload({ onRefetch: () => query.refetch() });
+  const canPutState = useCanWrite(apiRoutes.put_api_states_name.path, 'PUT');
+  // Upload takes a state or a state template, so the write of either one offers it.
+  const canPutTemplate = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
+  const canUpload = canPutState || canPutTemplate;
+  const upload = useStateUpload();
   const { pendingReplace } = upload;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
       <StatesToolbar
+        canDeclare={canPutState}
+        canUpload={canUpload}
         refreshing={query.isFetching}
         uploading={upload.uploading}
         onRefresh={() => void query.refetch()}
@@ -59,6 +69,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
           {upload.uploadError}
         </p>
       ) : null}
+      <TemplateSavedLine saved={upload.installed} />
 
       {query.isPending ? (
         <Skeleton height={200} />
@@ -70,15 +81,17 @@ export function StatesList({ selected }: { readonly selected: string | undefined
             title="No states declared"
             description="Declare a state to give every door one document per subject."
             action={
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => {
-                  setCreateOpen(true);
-                }}
-              >
-                Declare state
-              </Button>
+              canPutState ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => {
+                    setCreateOpen(true);
+                  }}
+                >
+                  Declare state
+                </Button>
+              ) : undefined
             }
           />
         </Card>
@@ -106,7 +119,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
           onClose={() => {
             upload.setPendingReplace(null);
           }}
-          onReplace={(jq) => upload.replaceTemplate(pendingReplace, jq)}
+          onReplace={(jq, migration) => upload.replaceTemplate(pendingReplace, jq, migration)}
         />
       ) : null}
     </div>

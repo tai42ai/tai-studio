@@ -867,7 +867,7 @@ REC_BASE="${BASE_URL}/api/states/${STATE_NAME}/records/${STATE_TARGET_KIND}/${ST
 #    it serves (thread + the platform `person` kind) with `thread` the default.
 declaration_body="$(python3 -c '
 import json
-print(json.dumps({
+print(json.dumps({"declaration": {
     "name": "notes",
     "description": "Per-subject notes — a keyed list of items, one document per subject.",
     "schema": {
@@ -889,7 +889,7 @@ print(json.dumps({
     },
     "subject_kinds": ["thread", "person"],
     "default_subject_kind": "thread",
-}))')"
+}}))')"
 decl_resp="$(api -H "content-type: application/json" -X PUT "${BASE_URL}/api/states/${STATE_NAME}" -d "${declaration_body}")"
 case "${decl_resp}" in
   *'"data"'*) : ;;
@@ -898,7 +898,8 @@ esac
 
 # 2. Upload a template document and attach it on the state at `prefs` (a read-only subtree
 #    the Declaration tab badges and the Modules tab lists). Mount is re-created after a
-#    best-effort detach so a rerun does not hit the already-attached conflict.
+#    best-effort detach so a rerun does not hit the already-attached conflict; the program
+#    drops the subtree from the records an earlier run wrote.
 template_body="$(python3 -c '
 import json
 print(json.dumps({"document": {
@@ -917,7 +918,8 @@ case "${template_resp}" in
   *'"data"'*) : ;;
   *) die "uploading state template '${STATE_TEMPLATE}' failed: ${template_resp}" ;;
 esac
-api -X DELETE "${BASE_URL}/api/states/${STATE_NAME}/attachments/${STATE_TEMPLATE}" >/dev/null 2>&1 || true
+api -H "content-type: application/json" -X DELETE "${BASE_URL}/api/states/${STATE_NAME}/attachments/${STATE_TEMPLATE}" \
+  -d '{"migration":{"program":"del(.prefs)"}}' >/dev/null 2>&1 || true
 attach_resp="$(api -H "content-type: application/json" -X PUT "${BASE_URL}/api/states/${STATE_NAME}/attachments/${STATE_TEMPLATE}" \
   -d '{"path":["prefs"],"parameters":{},"declarations":{}}')"
 case "${attach_resp}" in

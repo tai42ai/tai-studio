@@ -46,6 +46,8 @@ export interface DialogFormProps {
   readonly errorScope: string;
   /** The form body — the caller's fields. */
   readonly children: ReactNode;
+  /** Whether the form body itself shows this failure, so the dialog does not repeat it. */
+  readonly failureShownInBody?: (error: unknown) => boolean;
 }
 
 export interface FormDialogProps extends DialogFormProps {
@@ -88,6 +90,7 @@ export function DialogForm({
   cancelDisabled = false,
   errorScope,
   children,
+  failureShownInBody,
 }: DialogFormProps): ReactNode {
   const [isPending, setIsPending] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -129,7 +132,9 @@ export function DialogForm({
   return (
     <form onSubmit={handleSubmit}>
       {children}
-      {submitError != null ? <WriteFailure error={submitError} scope={errorScope} /> : null}
+      {submitError != null && failureShownInBody?.(submitError) !== true ? (
+        <WriteFailure error={submitError} scope={errorScope} />
+      ) : null}
       <div className="tai-dialog-actions">
         <Button type="button" disabled={cancelDisabled} onClick={onClose}>
           {cancelLabel}

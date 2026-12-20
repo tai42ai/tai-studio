@@ -106,7 +106,13 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     path: '/states',
     validateSearch: (search: Record<string, unknown>): RouteSearch<'states'> => ({
       state: typeof search.state === 'string' ? search.state : undefined,
-      tab: parseEnum(search.tab, ['declaration', 'templates', 'records', 'consumers'] as const),
+      tab: parseEnum(search.tab, [
+        'declaration',
+        'templates',
+        'records',
+        'consumers',
+        'history',
+      ] as const),
       subject: typeof search.subject === 'string' ? search.subject : undefined,
       target: typeof search.target === 'string' ? search.target : undefined,
       template: typeof search.template === 'string' ? search.template : undefined,

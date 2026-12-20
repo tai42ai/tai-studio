@@ -4,6 +4,7 @@ import { failedReplyRoll } from '../failed-reply-roll';
 import type { ApiConfig } from '../http';
 import { isMcpNotLoadedError, isMcpStartingError } from '../mcp-failure';
 import { servedConstants } from '../schemas';
+import { stateMigrationRefusalFromError } from '../state-refusals';
 import { isReloadingError, isWorkerLeavingError } from '../worker-refusal';
 import { agentsClient } from './agents-client';
 import { authClient } from './auth-client';
@@ -79,8 +80,10 @@ export type { CreatePresetBody, SavePresetVersionBody, ValidatePresetBody } from
 export type { RunsPageQuery, RunsQuery } from './runs-client';
 export type { SessionsQuery } from './sessions-client';
 export type {
+  StateAttachBody,
   StateAttachmentBody,
   StateDeclarationBody,
+  StateMigrationBody,
   StatePageQuery,
   StateSubjectRef,
   StateTemplateBody,
@@ -109,6 +112,7 @@ export function createApiClient(config: ApiConfig) {
      *  the client that raised it. */
     holdersFromError,
     storedPresetFaultFromError,
+    stateMigrationRefusalFromError,
     isMcpStartingError,
     isMcpNotLoadedError,
     isReloadingError,

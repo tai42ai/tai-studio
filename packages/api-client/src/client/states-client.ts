@@ -22,6 +22,16 @@ export interface StateDeclarationBody {
 }
 
 /**
+ * The migration of a schema change that narrows a stored schema: `program` is a jq program
+ * run over every stored record, whose result must fit the new schema. On a re-declare, an
+ * attach and a detach `.` is the document and `$subject` its subject; on a template replace
+ * `.` is the template's subtree in the record and `$parameters` the attachment's parameters.
+ */
+export interface StateMigrationBody {
+  readonly program: string;
+}
+
+/**
  * A state-template document as written by `PUT /api/state-templates/{name}` (the platform
  * half). `schema` is the `TemplatedText | dict` union — an inline fragment schema, or a stored
  * template reference the platform renders to the fragment.
@@ -39,11 +49,13 @@ export interface StateTemplateBody {
 /**
  * The `PUT /api/state-templates/{name}` body: the template `document` and `jq`, the text of the
  * jq file its programs call. Without `jq` the template has no jq file, and a replace removes the
- * one it had.
+ * one it had. `migration` rewrites the records of every attached state when a replace narrows
+ * their schema.
  */
 export interface StateTemplateInstallBody {
   readonly document: StateTemplateBody;
   readonly jq?: string | null;
+  readonly migration?: StateMigrationBody;
 }
 
 /** A template attach / re-attach body (`PUT|PATCH /api/states/{name}/attachments/{template}`). */
@@ -55,6 +67,11 @@ export interface StateAttachmentBody {
   // `{ orphans: "close", resolution: "<name>" }` to close them (the server refuses
   // without it). Omitted on a first attach.
   readonly options?: Record<string, unknown>;
+}
+
+/** A template attach body: the attachment, and the migration an attach that narrows needs. */
+export interface StateAttachBody extends StateAttachmentBody {
+  readonly migration?: StateMigrationBody;
 }
 
 /** The four-part subject a record route addresses in its path. */
@@ -130,15 +147,25 @@ function stateDeclarationMethods(t: Transport) {
       req(apiRoutes.get_api_states.path, s.stateList, { signal }),
     getState: (name: string, signal?: AbortSignal) =>
       req(buildPath(apiRoutes.get_api_states_name.path, { name }), s.stateDetail, { signal }),
-    // A plain declaration upsert — no `replace` flag. With records present the server
-    // accepts a compatible schema every record fits and refuses with a 409 a schema that
-    // narrows the stored one, or a subject-kind removal that would strand records. The
-    // answer is the stored declaration plus the held pending saves it was accepted beside.
-    putState: (name: string, body: StateDeclarationBody) =>
+    // A declaration upsert — no `replace` flag. With records present the server accepts a
+    // compatible schema every record fits; a schema that narrows the stored one is refused
+    // with a 409 unless `migration` rewrites every record to fit it, all or none
+    // (`stateMigrationRefusalFromError` reads either refusal). A subject-kind removal that
+    // would strand records is a 409 either way.
+    putState: (name: string, declaration: StateDeclarationBody, migration?: StateMigrationBody) =>
       req(buildPath(apiRoutes.put_api_states_name.path, { name }), s.stateDeclarationSaved, {
         method: 'PUT',
-        body,
+        body: { declaration, migration },
       }),
+    // The migrations a state's records went through, newest first.
+    listStateMigrations: (name: string, signal?: AbortSignal) =>
+      req(
+        buildPath(apiRoutes.get_api_states_name_migrations.path, { name }),
+        s.stateMigrationList,
+        {
+          signal,
+        },
+      ),
     deleteState: (name: string) =>
       req(buildPath(apiRoutes.delete_api_states_name.path, { name }), s.stateDeleted, {
         method: 'DELETE',
@@ -164,7 +191,9 @@ function stateAttachmentMethods(t: Transport) {
         s.stateAttachment,
         { signal },
       ),
-    attachStateTemplate: (name: string, template: string, body: StateAttachmentBody) =>
+    // Attach, detach and template replace change a schema too, so each takes a migration and
+    // is refused as `putState` is.
+    attachStateTemplate: (name: string, template: string, body: StateAttachBody) =>
       req(
         buildPath(apiRoutes.put_api_states_name_attachments_template.path, { name, template }),
         s.stateAttached,
@@ -186,11 +215,11 @@ function stateAttachmentMethods(t: Transport) {
         s.holdersPreview,
         { signal },
       ),
-    detachStateTemplate: (name: string, template: string) =>
+    detachStateTemplate: (name: string, template: string, migration?: StateMigrationBody) =>
       req(
         buildPath(apiRoutes.delete_api_states_name_attachments_template.path, { name, template }),
         s.stateDetached,
-        { method: 'DELETE' },
+        { method: 'DELETE', body: migration === undefined ? undefined : { migration } },
       ),
   };
 }
@@ -365,15 +394,11 @@ function stateTemplateMethods(t: Transport) {
         { signal },
       ),
     putStateTemplate: (name: string, body: StateTemplateInstallBody, replace?: boolean) =>
-      req(
-        buildPath(apiRoutes.put_api_state_templates_name.path, { name }),
-        s.stateTemplateDocument,
-        {
-          method: 'PUT',
-          body,
-          query: replace === true ? { replace: 'true' } : undefined,
-        },
-      ),
+      req(buildPath(apiRoutes.put_api_state_templates_name.path, { name }), s.stateTemplateSaved, {
+        method: 'PUT',
+        body,
+        query: replace === true ? { replace: 'true' } : undefined,
+      }),
     deleteStateTemplate: (name: string) =>
       req(
         buildPath(apiRoutes.delete_api_state_templates_name.path, { name }),

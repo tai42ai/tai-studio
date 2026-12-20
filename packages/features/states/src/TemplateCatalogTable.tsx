@@ -1,6 +1,20 @@
-/** The state-template catalog table: name, description, attach count, shipped flag, delete. */
-import type { StateTemplateListItem } from '@tai42/api-client';
-import { AppLink, Badge, Button, Table, TBody, TD, TH, THead, TR } from '@tai42/studio-sdk';
+/**
+ * The state-template catalog table: name, description, attach count, shipped flag, and a delete
+ * drawn only for a caller who may delete a template.
+ */
+import { apiRoutes, type StateTemplateListItem } from '@tai42/api-client';
+import {
+  AppLink,
+  Badge,
+  Button,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  useCanWrite,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 export interface TemplateCatalogTableProps {
@@ -12,6 +26,7 @@ export function TemplateCatalogTable({
   templates,
   onDelete,
 }: TemplateCatalogTableProps): ReactNode {
+  const canDelete = useCanWrite(apiRoutes.delete_api_state_templates_name.path, 'DELETE');
   return (
     <div style={{ overflowX: 'auto' }}>
       <Table>
@@ -21,7 +36,7 @@ export function TemplateCatalogTable({
             <TH>Description</TH>
             <TH>Attached to</TH>
             <TH>Shipped</TH>
-            <TH>Actions</TH>
+            {canDelete ? <TH>Actions</TH> : null}
           </TR>
         </THead>
         <TBody>
@@ -41,23 +56,25 @@ export function TemplateCatalogTable({
               <TD>
                 {template.shipped_default ? <Badge variant="neutral">shipped default</Badge> : '—'}
               </TD>
-              <TD>
-                <Button
-                  type="button"
-                  variant="danger"
-                  disabled={template.attached_to > 0}
-                  title={
-                    template.attached_to > 0
-                      ? 'Detach this template from every state before deleting it.'
-                      : undefined
-                  }
-                  onClick={() => {
-                    onDelete(template.name);
-                  }}
-                >
-                  Delete
-                </Button>
-              </TD>
+              {canDelete ? (
+                <TD>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={template.attached_to > 0}
+                    title={
+                      template.attached_to > 0
+                        ? 'Detach this template from every state before deleting it.'
+                        : undefined
+                    }
+                    onClick={() => {
+                      onDelete(template.name);
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </TD>
+              ) : null}
             </TR>
           ))}
         </TBody>

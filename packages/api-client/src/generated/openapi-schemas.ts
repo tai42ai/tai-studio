@@ -274,11 +274,26 @@ export type HeldPendingSave = z.infer<typeof heldPendingSave>;
 export const heldPendingSaveList = z.array(heldPendingSave);
 export type HeldPendingSaveList = z.infer<typeof heldPendingSaveList>;
 
-export const attachAck = z.object({ "attached": z.boolean(), "held": heldPendingSaveList.optional(), "state": z.string(), "template": z.string() });
+export const attachAck = z.object({ "attached": z.boolean(), "held": heldPendingSaveList.optional(), "migrated": z.number().int().nullable().default(null), "state": z.string(), "template": z.string(), "version": z.number().int() });
 export type AttachAck = z.infer<typeof attachAck>;
+
+export const stateMigration = z.object({ "program": z.string().min(1) }).strict();
+export type StateMigration = z.infer<typeof stateMigration>;
+
+export const attachBody = z.object({ "declarations": z.record(z.string(), z.unknown()).default({}), "migration": stateMigration.nullable().default(null), "options": z.record(z.string(), z.unknown()).default({}), "parameters": z.record(z.string(), z.unknown()).default({}), "path": z.array(z.string()).default([]) }).strict();
+export type AttachBody = z.infer<typeof attachBody>;
 
 export const attachUpdateAck = z.object({ "state": z.string(), "template": z.string(), "updated": z.boolean() });
 export type AttachUpdateAck = z.infer<typeof attachUpdateAck>;
+
+export const imageUrl = z.object({ "url": z.string() }).strict();
+export type ImageUrl = z.infer<typeof imageUrl>;
+
+export const storedFile = z.object({ "file": z.string().regex(new RegExp("\\S")).min(1) }).strict();
+export type StoredFile = z.infer<typeof storedFile>;
+
+export const attachment = z.union([z.string().regex(new RegExp("\\S")).min(1), storedFile, imageUrl]);
+export type Attachment = z.infer<typeof attachment>;
 
 export const backendInfo = z.object({ "backend": z.string().nullable().default(null), "module": z.string().nullable().default(null), "present": z.boolean() });
 export type BackendInfo = z.infer<typeof backendInfo>;
@@ -448,7 +463,7 @@ export type CountedLimitFigure = z.infer<typeof countedLimitFigure>;
 export const crontabCadence = z.object({ "day_of_month": z.string().default("*"), "day_of_week": z.string().default("*"), "hour": z.string().default("*"), "kind": z.literal("crontab").default("crontab"), "minute": z.string().default("*"), "month_of_year": z.string().default("*") }).strict();
 export type CrontabCadence = z.infer<typeof crontabCadence>;
 
-export const detachAck = z.object({ "detached": z.boolean(), "state": z.string(), "template": z.string() });
+export const detachAck = z.object({ "detached": z.boolean(), "migrated": z.number().int().nullable().default(null), "state": z.string(), "template": z.string(), "version": z.number().int() });
 export type DetachAck = z.infer<typeof detachAck>;
 
 export const dirDeleted = z.object({ "deleted": z.boolean(), "dir": z.string() });
@@ -784,6 +799,36 @@ export type ProviderCapability = z.infer<typeof providerCapability>;
 export const mintCapabilities = z.object({ "mintable": z.boolean(), "providers": z.array(providerCapability) });
 export type MintCapabilities = z.infer<typeof mintCapabilities>;
 
+export const modelCallUsage = z.object({ "cost_usd": z.number().nullable().default(null), "input_tokens": z.number().int(), "output_tokens": z.number().int() });
+export type ModelCallUsage = z.infer<typeof modelCallUsage>;
+
+export const parkedEntry = z.object({ "answer_format": z.string().nullable().default(null), "asked_by": z.array(z.string()).nullable().default(null), "audience": z.string().nullable().default(null), "channel": z.string().nullable().default(null), "created_at": z.string().nullable().default(null), "error": z.unknown().default(null), "expiry_at": z.string().nullable().default(null), "format_payload": z.record(z.string(), z.unknown()).nullable().default(null), "group_id": z.string().nullable().default(null), "id": z.string(), "media": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "on_expiry": z.enum(["kill","resume"]).nullable().default(null), "payload": z.record(z.string(), z.unknown()).nullable().default(null), "question": z.string().nullable().default(null), "recipient": z.string().nullable().default(null), "result": z.unknown().default(null), "status": z.enum(["asking","running","finished","failed"]), "thread_id": z.string().nullable().default(null), "to": z.enum(["user","caller"]).nullable().default(null) }).strict();
+export type ParkedEntry = z.infer<typeof parkedEntry>;
+
+export const suspendedInteraction = z.object({ "caller_interaction_ids": z.array(z.string()).default([]), "expiry_at": z.string().datetime({ offset: true }).nullable().default(null), "interaction_id": z.string(), "interaction_ids": z.array(z.string()).default([]), "resume_owner": z.string().nullable().default(null) });
+export type SuspendedInteraction = z.infer<typeof suspendedInteraction>;
+
+export const runAsksAnswer = z.object({ "asks": z.array(parkedEntry), "kind": z.literal("asks").default("asks"), "suspended": suspendedInteraction });
+export type RunAsksAnswer = z.infer<typeof runAsksAnswer>;
+
+export const runParkedAnswer = z.object({ "kind": z.literal("parked").default("parked"), "suspended": suspendedInteraction });
+export type RunParkedAnswer = z.infer<typeof runParkedAnswer>;
+
+export const modelCallAnswer = z.object({ "answer": z.unknown().default(null), "pause": z.union([runAsksAnswer, runParkedAnswer, z.null()]).default(null), "run_id": z.string().nullable().default(null), "usage": modelCallUsage });
+export type ModelCallAnswer = z.infer<typeof modelCallAnswer>;
+
+export const unseenLine = z.object({ "attachments": z.array(attachment).default([]), "content": z.string().default(""), "role": z.string() }).strict();
+export type UnseenLine = z.infer<typeof unseenLine>;
+
+export const modelCallInputBody = z.object({ "attachments": z.array(attachment).default([]), "text": z.union([z.string(), templatedText, z.null()]).default(null), "unseen": z.array(unseenLine).default([]) }).strict();
+export type ModelCallInputBody = z.infer<typeof modelCallInputBody>;
+
+export const presetSpec = z.object({ "base_tool": z.string(), "description": z.string().default(""), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().regex(new RegExp("^[A-Za-z0-9_-]{1,64}$")) }).strict();
+export type PresetSpec = z.infer<typeof presetSpec>;
+
+export const modelCallRequest = z.object({ "checkpoint": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "checkpoint_provider": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "input": modelCallInputBody.nullable().default(null), "instructions": templatedText.nullable().default(null), "llm_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "llm_provider": z.string().nullable().default(null), "max_steps": z.number().int().gt(0).nullable().default(null), "presets": z.array(presetSpec).nullable().default(null), "response_format": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "subject": stateSubject.nullable().default(null), "system_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "thread": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "user_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
+export type ModelCallRequest = z.infer<typeof modelCallRequest>;
+
 export const myLimits = z.object({ "idle_shutdown_seconds": z.number().int(), "max_agents": countedLimitFigure, "max_lifetime_seconds": z.number().int(), "max_open_sessions": countedLimitFigure, "network_reach": z.enum(["open","tools-only"]) }).strict();
 export type MyLimits = z.infer<typeof myLimits>;
 
@@ -834,9 +879,6 @@ export type OkResult = z.infer<typeof okResult>;
 
 export const opaqueJson = jsonValue;
 export type OpaqueJson = z.infer<typeof opaqueJson>;
-
-export const parkedEntry = z.object({ "answer_format": z.string().nullable().default(null), "asked_by": z.array(z.string()).nullable().default(null), "audience": z.string().nullable().default(null), "channel": z.string().nullable().default(null), "created_at": z.string().nullable().default(null), "error": z.unknown().default(null), "expiry_at": z.string().nullable().default(null), "format_payload": z.record(z.string(), z.unknown()).nullable().default(null), "group_id": z.string().nullable().default(null), "id": z.string(), "media": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "on_expiry": z.enum(["kill","resume"]).nullable().default(null), "payload": z.record(z.string(), z.unknown()).nullable().default(null), "question": z.string().nullable().default(null), "recipient": z.string().nullable().default(null), "result": z.unknown().default(null), "status": z.enum(["asking","running","finished","failed"]), "thread_id": z.string().nullable().default(null), "to": z.enum(["user","caller"]).nullable().default(null) }).strict();
-export type ParkedEntry = z.infer<typeof parkedEntry>;
 
 export const passwordCredential = z.object({ "email": z.string().min(1), "kind": z.literal("password").default("password"), "password": z.string().min(1) }).strict();
 export type PasswordCredential = z.infer<typeof passwordCredential>;
@@ -1090,17 +1132,8 @@ export type RouteMappingList = z.infer<typeof routeMappingList>;
 export const routeRemoveResult = z.object({ "removed": z.boolean(), "route_name": z.string() });
 export type RouteRemoveResult = z.infer<typeof routeRemoveResult>;
 
-export const suspendedInteraction = z.object({ "caller_interaction_ids": z.array(z.string()).default([]), "expiry_at": z.string().datetime({ offset: true }).nullable().default(null), "interaction_id": z.string(), "interaction_ids": z.array(z.string()).default([]), "resume_owner": z.string().nullable().default(null) });
-export type SuspendedInteraction = z.infer<typeof suspendedInteraction>;
-
-export const runAsksAnswer = z.object({ "asks": z.array(parkedEntry), "kind": z.literal("asks").default("asks"), "suspended": suspendedInteraction });
-export type RunAsksAnswer = z.infer<typeof runAsksAnswer>;
-
 export const runNoneAnswer = z.object({ "kind": z.literal("none").default("none") });
 export type RunNoneAnswer = z.infer<typeof runNoneAnswer>;
-
-export const runParkedAnswer = z.object({ "kind": z.literal("parked").default("parked"), "suspended": suspendedInteraction });
-export type RunParkedAnswer = z.infer<typeof runParkedAnswer>;
 
 export const runResultAnswer = z.object({ "kind": z.literal("result").default("result"), "result": z.unknown() });
 export type RunResultAnswer = z.infer<typeof runResultAnswer>;
@@ -1126,7 +1159,7 @@ export type SpanView = z.infer<typeof spanView>;
 export const runTraceView = z.object({ "input": jsonValue.default(null), "metadata": jsonValue.default(null), "output": jsonValue.default(null), "spans": z.array(spanView), "tags": z.array(z.string()), "timestamp": z.string().nullable().default(null), "totalCost": z.number().nullable().default(null), "traceId": z.string() });
 export type RunTraceView = z.infer<typeof runTraceView>;
 
-export const runView = z.object({ "attempts": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "calls": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "connections": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "costUsd": z.number().nullable().default(null), "door": z.string(), "endedAt": z.string().nullable().default(null), "inputTokens": z.number().int().nullable().default(null), "interactionId": z.string().nullable().default(null), "key": z.string().nullable().default(null), "kind": z.enum(["tool","model-call","turn"]), "outcome": z.enum(["running","success","error","parked","aborted"]), "outputTokens": z.number().int().nullable().default(null), "preset": z.string().nullable().default(null), "principal": z.string().nullable().default(null), "resumedInteractions": z.array(z.string()).nullable().default(null), "runId": z.string().nullable().default(null), "session": z.string().nullable().default(null), "startedAt": z.string(), "tool": z.string().nullable().default(null), "traceId": z.string().nullable().default(null), "turn": z.number().int().nullable().default(null), "version": z.number().int().nullable().default(null) });
+export const runView = z.object({ "attempts": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "calls": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "connections": z.array(z.record(z.string(), z.unknown())).nullable().default(null), "costUsd": z.number().nullable().default(null), "door": z.string(), "endedAt": z.string().nullable().default(null), "error": z.string().nullable().default(null), "inputTokens": z.number().int().nullable().default(null), "interactionId": z.string().nullable().default(null), "key": z.string().nullable().default(null), "kind": z.enum(["tool","model-call","turn"]), "outcome": z.enum(["running","success","error","parked","aborted"]), "outputTokens": z.number().int().nullable().default(null), "preset": z.string().nullable().default(null), "principal": z.string().nullable().default(null), "resumedInteractions": z.array(z.string()).nullable().default(null), "runId": z.string().nullable().default(null), "session": z.string().nullable().default(null), "startedAt": z.string(), "tool": z.string().nullable().default(null), "traceId": z.string().nullable().default(null), "turn": z.number().int().nullable().default(null), "version": z.number().int().nullable().default(null) });
 export type RunView = z.infer<typeof runView>;
 
 export const runsPage = z.object({ "items": z.array(runView), "next_cursor": z.string().nullable() });
@@ -1255,11 +1288,20 @@ export type StateDeclarationList = z.infer<typeof stateDeclarationList>;
 export const stateRegimeRule = z.object({ "path": z.array(z.string().min(1)), "regime": z.enum(["single","composing","free"]) }).strict();
 export type StateRegimeRule = z.infer<typeof stateRegimeRule>;
 
-export const stateDeclarationPutResponse = z.object({ "default_subject_kind": z.string(), "description": z.string().default(""), "effective_schema": z.record(z.string(), z.unknown()).nullable().default(null), "held": heldPendingSaveList.optional(), "name": z.string(), "regimes": z.array(stateRegimeRule).nullable().default(null), "retention_days": z.number().int().gt(0).lte(2147483647).nullable().default(null), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "subject_kinds": z.array(z.string()).min(1), "updated_at": z.string().datetime({ offset: true }).nullable().default(null) }).strict();
+export const stateDeclarationPutResponse = z.object({ "default_subject_kind": z.string(), "description": z.string().default(""), "effective_schema": z.record(z.string(), z.unknown()).nullable().default(null), "held": heldPendingSaveList.optional(), "migrated": z.number().int().nullable().default(null), "name": z.string(), "regimes": z.array(stateRegimeRule).nullable().default(null), "retention_days": z.number().int().gt(0).lte(2147483647).nullable().default(null), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "subject_kinds": z.array(z.string()).min(1), "updated_at": z.string().datetime({ offset: true }).nullable().default(null), "version": z.number().int() }).strict();
 export type StateDeclarationPutResponse = z.infer<typeof stateDeclarationPutResponse>;
 
 export const stateDeleteResult = z.object({ "deleted": z.boolean(), "name": z.string() });
 export type StateDeleteResult = z.infer<typeof stateDeleteResult>;
+
+export const stateDetachRequest = z.object({ "migration": stateMigration.nullable().default(null) }).strict();
+export type StateDetachRequest = z.infer<typeof stateDetachRequest>;
+
+export const stateMigrationEntry = z.object({ "actor": z.string().nullable().default(null), "applied_at": z.string().datetime({ offset: true }), "door": z.string().min(1), "from_version": z.number().int(), "path": z.array(z.string()).nullable().default(null), "program": z.string(), "records": z.number().int(), "template": z.string().nullable().default(null), "to_version": z.number().int() }).strict();
+export type StateMigrationEntry = z.infer<typeof stateMigrationEntry>;
+
+export const stateMigrationList = z.array(stateMigrationEntry);
+export type StateMigrationList = z.infer<typeof stateMigrationList>;
 
 export const statePendingSaveCall = z.object({ "kind": z.string(), "target": z.string() });
 export type StatePendingSaveCall = z.infer<typeof statePendingSaveCall>;
@@ -1278,6 +1320,9 @@ export type StatePendingSaveRetried = z.infer<typeof statePendingSaveRetried>;
 
 export const statePendingSavesPage = z.object({ "awaiting_outcome": z.number().int(), "failed": z.number().int(), "items": z.array(statePendingSave), "next_cursor": z.string().nullable(), "outstanding": z.number().int(), "parked": z.number().int() });
 export type StatePendingSavesPage = z.infer<typeof statePendingSavesPage>;
+
+export const statePutRequest = z.object({ "declaration": z.record(z.string(), jsonValue), "migration": stateMigration.nullable().default(null) }).strict();
+export type StatePutRequest = z.infer<typeof statePutRequest>;
 
 export const stateRecord = z.object({ "canonical_subject": stateSubject, "data": z.record(z.string(), z.unknown()).default({}), "folded_from": z.array(stateSubject).default([]), "seq": z.number(), "state": z.string(), "subject": stateSubject }).strict();
 export type StateRecord = z.infer<typeof stateRecord>;
@@ -1320,6 +1365,12 @@ export type StateTemplateCatalog = z.infer<typeof stateTemplateCatalog>;
 
 export const stateTemplateInstall = z.object({ "document": stateTemplateDocument, "jq": z.string().nullable() });
 export type StateTemplateInstall = z.infer<typeof stateTemplateInstall>;
+
+export const stateTemplatePutRequest = z.object({ "document": z.record(z.string(), jsonValue), "jq": z.string().nullable().default(null), "migration": stateMigration.nullable().default(null) });
+export type StateTemplatePutRequest = z.infer<typeof stateTemplatePutRequest>;
+
+export const stateTemplatePutResponse = z.object({ "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "migrated": z.number().int().nullable().default(null), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional(), "version": z.number().int() }).strict();
+export type StateTemplatePutResponse = z.infer<typeof stateTemplatePutResponse>;
 
 export const stopAccepted = z.object({ "turn": z.number().int() });
 export type StopAccepted = z.infer<typeof stopAccepted>;
@@ -1710,6 +1761,7 @@ export const responseSchemas = {
   get_api_states_name_attachments_template: stateAttachmentRow,
   get_api_states_name_attachments_template_referees: holdersPreview,
   get_api_states_name_consumers: stateConsumerList,
+  get_api_states_name_migrations: stateMigrationList,
   get_api_states_name_records_check: recordCheckPage,
   get_api_states_name_records_target_kind_target_name_kind_key: stateRecordOrNull,
   get_api_states_name_records_target_kind_target_name_kind_key_template_jq_program: templateJqResult,
@@ -1806,6 +1858,7 @@ export const responseSchemas = {
   post_api_mcp_status_title_deregister: fleetResult,
   post_api_mcp_status_title_reload: fleetResult,
   post_api_media: mediaAccepted,
+  post_api_model_call: modelCallAnswer,
   post_api_notifications: notifyResult,
   post_api_ownership_team_things_kind_name_disable: teamThingView,
   post_api_ownership_team_things_kind_name_enable: teamThingView,
@@ -1870,7 +1923,7 @@ export const responseSchemas = {
   put_api_mcp_config_entries_title_tool_filter: applyResponse,
   put_api_presets_name_versions_version_tags: presetVersionTagsResult,
   put_api_sessions_session_id_files_path: filePut,
-  put_api_state_templates_name: stateTemplateDocument,
+  put_api_state_templates_name: stateTemplatePutResponse,
   put_api_states_name: stateDeclarationPutResponse,
   put_api_states_name_attachments_template: attachAck,
   put_api_states_name_records_target_kind_target_name_kind_key: stateRecord,

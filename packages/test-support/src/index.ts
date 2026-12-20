@@ -10,6 +10,7 @@ import { expect, onTestFinished } from 'vitest';
 const {
   holdersFromError,
   storedPresetFaultFromError,
+  stateMigrationRefusalFromError,
   isMcpStartingError,
   isMcpNotLoadedError,
   isReloadingError,
@@ -25,6 +26,7 @@ export const refusalReaders: Pick<
   ApiClient,
   | 'holdersFromError'
   | 'storedPresetFaultFromError'
+  | 'stateMigrationRefusalFromError'
   | 'isMcpStartingError'
   | 'isMcpNotLoadedError'
   | 'isReloadingError'
@@ -33,6 +35,7 @@ export const refusalReaders: Pick<
 > = {
   holdersFromError,
   storedPresetFaultFromError,
+  stateMigrationRefusalFromError,
   isMcpStartingError,
   isMcpNotLoadedError,
   isReloadingError,

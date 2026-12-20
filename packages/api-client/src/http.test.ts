@@ -153,6 +153,16 @@ describe('apiRequest', () => {
     });
   });
 
+  it('carries the machine-readable code of a 409', async () => {
+    const body = { error: 'the schema narrows the stored one', code: 'state-schema-narrows' };
+    const fetchImpl = vi.fn(async () => jsonResponse(body, 409));
+    await expect(apiRequest(config(fetchImpl), '/api/x', z.unknown())).rejects.toMatchObject({
+      name: 'ApiConflictError',
+      code: 'state-schema-narrows',
+      body,
+    });
+  });
+
   it('throws ApiError with the { error } message on other non-2xx', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ error: 'boom' }, 500));
     await expect(apiRequest(config(fetchImpl), '/api/x', z.unknown())).rejects.toMatchObject({

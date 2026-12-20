@@ -27,6 +27,7 @@ describe('uploadStateTemplate — first upload', () => {
     const put = vi.fn().mockResolvedValue(document);
     await expect(uploadStateTemplate(api(put), 't', { document }, false)).resolves.toEqual({
       kind: 'installed',
+      template: document,
     });
     expect(put).toHaveBeenCalledWith('t', { document }, false);
   });
@@ -90,6 +91,13 @@ describe('uploadStateTemplate — confirmed replace', () => {
     const put = vi.fn().mockResolvedValue(document);
     await uploadStateTemplate(api(put, storedWith(null)), 't', { document }, true);
     expect(put).toHaveBeenCalledWith('t', { document, jq: null }, true);
+  });
+
+  it('sends the migration beside the document', async () => {
+    const put = vi.fn().mockResolvedValue(document);
+    const migration = { program: 'del(.draft)' };
+    await uploadStateTemplate(api(put), 't', { document, jq, migration }, true);
+    expect(put).toHaveBeenCalledWith('t', { document, jq, migration }, true);
   });
 
   it('removes the stored jq file when the removal is chosen (jq null)', async () => {

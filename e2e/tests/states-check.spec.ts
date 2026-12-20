@@ -3,9 +3,10 @@
  * skeleton (the `states` router + the packaged states chain the boot recipe serves). One
  * composed scenario, several serial legs: declare a state through the Declare dialog; store
  * one record that fits the base schema through the record form; run the card's Check and see
- * every record fit ("All records fit"); then ATTACH a fragment that adds a root `required`
- * field the stored record lacks — so the record no longer fits the effective schema — and run
- * the Check again to see that record listed as a MISFIT with its reason (`path — message`).
+ * every record fit ("All records fit"); then attach a fragment that adds a root `required`
+ * field the stored record lacks. That attach is refused while the record does not fit, and
+ * goes through with a migration program that fills the field; the Check then reports the
+ * rewritten record as fitting the new schema.
  *
  * Serial: each leg builds on the state the previous one left on the shared skeleton, so a
  * failing leg skips the rest (the composed scenario's own semantics). `beforeAll` clears a
@@ -38,8 +39,8 @@ const BASE_SCHEMA = {
 
 /** The fragment attached at the document root. It declares a `status` property AND lists it as
  * `required`, so composing it into the base schema (base ∘ attachment) makes `status` a
- * required root field — one the already-stored `{ headline }` record lacks, turning that record
- * into a misfit against the effective schema without ever rewriting the record. */
+ * required root field — one the already-stored `{ headline }` record lacks, so the attach
+ * needs a migration program that fills it. */
 const TEMPLATE_DOC = {
   kind: 'state-template',
   name: TEMPLATE,
@@ -71,17 +72,13 @@ function templateFile() {
 test.describe.serial('the check-records card, end to end', () => {
   test.beforeAll(async () => {
     // Clear a prior run so a re-run against a persisted backend starts clean. Referential
-    // integrity forces the order: detach the template (an attached template refuses its own
-    // delete), then delete the state (its records cascade) and the template.
+    // integrity forces the order: delete the state (its records and attachments go with it),
+    // then the template (an attached template refuses its own delete).
     const api = await apiRequest.newContext({
       baseURL: BASE_URL,
       extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
     });
     try {
-      await gone(
-        await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
-        'detach the template',
-      );
       await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
       await gone(
         await api.delete(`/api/state-templates/${TEMPLATE}`),
@@ -161,7 +158,9 @@ test.describe.serial('the check-records card, end to end', () => {
     await expect(page.getByText('All records fit')).toBeVisible();
   });
 
-  test('attaches a fragment that adds a root required field the record lacks', async ({ page }) => {
+  test('attaching a fragment whose required field the record lacks takes a migration program', async ({
+    page,
+  }) => {
     await seedCredential(page);
     await page.goto(`/states?state=${STATE}&tab=templates`);
 
@@ -182,8 +181,27 @@ test.describe.serial('the check-records card, end to end', () => {
     await dialog.getByLabel('Attachment path').click();
     await page.getByRole('option', { name: '(root)', exact: true }).click();
 
-    await dialog.getByRole('button', { name: 'Attach', exact: true }).click();
+    // Without a program the attach is refused in the dialog, which opens the program field.
+    const attach = dialog.getByRole('button', { name: 'Attach', exact: true });
+    await attach.click();
+    const refusal = dialog.getByRole('alert');
+    await expect(refusal).toContainText(`state '${STATE}' has records`);
+    const program = dialog.getByTestId('binding-jq-migration-program').getByRole('textbox').first();
+    await expect(program).toBeVisible();
+
+    // A program that leaves the record without its `status` is refused naming that record.
+    await program.fill('.');
+    await attach.click();
+    await expect(refusal).toContainText(
+      `Migration failed on subject thread ${SUBJECT_KEY} · agent ${TARGET_NAME}:`,
+    );
+    await expect(refusal).toContainText("'status' is a required property");
+
+    // A program that fills it attaches the fragment and reports the rewritten record.
+    await program.fill('.status = "open"');
+    await attach.click();
     await expect(dialog).toBeHidden();
+    await expect(detail.getByText(/^Saved\. 1 record rewritten to version \d+\.$/)).toBeVisible();
 
     // The attachments table (the first table in the detail pane) now carries the fragment at root.
     const attachments = detail.getByRole('table').first();
@@ -191,7 +209,7 @@ test.describe.serial('the check-records card, end to end', () => {
     await expect(attachments.getByText('(root)')).toBeVisible();
   });
 
-  test('the check now lists the stored record as a misfit with its reason', async ({ page }) => {
+  test('the check lists the rewritten record as fitting the attached schema', async ({ page }) => {
     await seedCredential(page);
     await page.goto(`/states?state=${STATE}&tab=records`);
 
@@ -199,33 +217,7 @@ test.describe.serial('the check-records card, end to end', () => {
     await button.scrollIntoViewIfNeeded();
     await button.click();
 
-    // One record checked, one misfit: the `{ headline }` record now lacks the root `status`
-    // the attached fragment requires.
-    await expect(page.getByTestId('check-summary')).toHaveText('1 checked — 1 do not fit');
-
-    // The misfit row names the subject (its key is the record-page link) and carries the
-    // reason as `path — message`: the root path `$`, and jsonschema's missing-required text.
-    await expect(page.getByRole('button', { name: SUBJECT_KEY, exact: true })).toBeVisible();
-    await expect(page.getByText("'status' is a required property")).toBeVisible();
-
-    // No all-fit empty state while a misfit stands.
-    await expect(page.getByText('All records fit')).toHaveCount(0);
-  });
-
-  test('opens the misfit record from its row', async ({ page }) => {
-    await seedCredential(page);
-    await page.goto(`/states?state=${STATE}&tab=records`);
-
-    const button = page.getByRole('button', { name: 'Check records' });
-    await button.scrollIntoViewIfNeeded();
-    await button.click();
-    await expect(page.getByTestId('check-summary')).toHaveText('1 checked — 1 do not fit');
-
-    // The misfit subject links to its record page through the shell router. Gate on the
-    // record surface (the router percent-encodes the `:` in the subject param).
-    await page.getByRole('button', { name: SUBJECT_KEY, exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: `thread ${SUBJECT_KEY}`, exact: false }),
-    ).toBeVisible();
+    await expect(page.getByTestId('check-summary')).toHaveText('1 checked — 0 do not fit');
+    await expect(page.getByText('All records fit')).toBeVisible();
   });
 });

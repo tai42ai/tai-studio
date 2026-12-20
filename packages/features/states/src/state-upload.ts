@@ -10,6 +10,7 @@ import { useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 
 import type { UploadSelection } from './readUploadSelection';
+import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
 import { type TemplateInstall, useTemplateInstall } from './useTemplateInstall';
 import { type UploadInput, useUploadInput } from './useUploadInput';
 
@@ -27,9 +28,10 @@ function documentKind(body: Record<string, unknown>): {
   throw new Error('This file has no `kind` — expected state or state-template.');
 }
 
-export function useStateUpload({ onRefetch }: { onRefetch: () => Promise<unknown> }): StateUpload {
+export function useStateUpload(): StateUpload {
   const api = useApi();
-  const install = useTemplateInstall({ onInstalled: onRefetch });
+  const refresh = useSchemaChangeRefresh();
+  const install = useTemplateInstall();
 
   const putMutation = useMutation({
     mutationFn: (body: StateDeclarationBody) => api.putState(body.name, body),
@@ -39,8 +41,8 @@ export function useStateUpload({ onRefetch }: { onRefetch: () => Promise<unknown
     if (jq !== undefined) {
       throw new Error('A .jq file goes with a state-template document, not a state.');
     }
-    // The declaration PUT is a plain upsert (no replace flag); it applies a
-    // compatible change and refuses a narrowing over records with a 409.
+    // The declaration PUT is an upsert (no replace flag); a file carries no migration,
+    // so a narrowing over records is refused with a 409.
     await putMutation.mutateAsync({
       name,
       description: typeof body.description === 'string' ? body.description : '',
@@ -50,13 +52,16 @@ export function useStateUpload({ onRefetch }: { onRefetch: () => Promise<unknown
         typeof body.default_subject_kind === 'string' ? body.default_subject_kind : '',
       retention_days: typeof body.retention_days === 'number' ? body.retention_days : null,
     });
-    await onRefetch();
+    await refresh(name);
   };
 
-  const input = useUploadInput(async (selection) => {
-    const { name, kind } = documentKind(selection.document);
-    if (kind === 'state-template') await install.installTemplate(name, selection);
-    else await putState(name, selection);
+  const input = useUploadInput({
+    onAttempt: install.clearInstalled,
+    handle: async (selection) => {
+      const { name, kind } = documentKind(selection.document);
+      if (kind === 'state-template') await install.installTemplate(name, selection);
+      else await putState(name, selection);
+    },
   });
 
   return { ...input, ...install };

@@ -3,14 +3,20 @@
  * switch (navigating `?tab=`), the Delete-state danger flow, and the not-found / OFF
  * branches of the composite read.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiError, apiRoutes } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StateDetail } from './StateDetail';
-import { clickWhenInteractable, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  clickWhenInteractable,
+  grantedProjection,
+  renderWithFullAccess,
+  renderWithProviders,
+  type StubApiClient,
+} from './test-utils';
 
 function detail(over: Record<string, unknown> = {}) {
   return {
@@ -103,13 +109,30 @@ describe('StateDetail', () => {
   it('Delete state confirms, deletes, and clears the selection', async () => {
     const user = userEvent.setup({ delay: null });
     const deleteState = vi.fn().mockResolvedValue({ name: 'profile', deleted: true });
-    const { navigate } = renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+    const { navigate } = renderWithFullAccess(<StateDetail name="profile" tab={undefined} />, {
       client: client({ deleteState }),
     });
     await user.click(await screen.findByRole('button', { name: 'Delete state' }));
     await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Delete' }));
     expect(deleteState).toHaveBeenCalledWith('profile');
     expect(navigate).toHaveBeenCalledWith('states', {});
+  });
+
+  it('offers Delete state to a caller granted only its route', async () => {
+    renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+      client: client(),
+      projection: grantedProjection(apiRoutes.delete_api_states_name),
+    });
+    expect(await screen.findByRole('button', { name: 'Delete state' })).toBeInTheDocument();
+  });
+
+  it('draws no Delete state for a caller who may only save the declaration', async () => {
+    renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+      client: client(),
+      projection: grantedProjection(apiRoutes.put_api_states_name),
+    });
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete state' })).not.toBeInTheDocument();
   });
 
   it('a 404 shows the not-found empty state', async () => {

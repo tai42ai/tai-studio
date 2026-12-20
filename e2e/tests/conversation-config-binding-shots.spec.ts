@@ -66,11 +66,13 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/states/${STATE}`, {
       data: {
-        name: STATE,
-        description: 'One document per subject — a running tally.',
-        schema: { type: 'object', properties: { label: { type: 'string', title: 'Label' } } },
-        subject_kinds: ['item'],
-        default_subject_kind: 'item',
+        declaration: {
+          name: STATE,
+          description: 'One document per subject — a running tally.',
+          schema: { type: 'object', properties: { label: { type: 'string', title: 'Label' } } },
+          subject_kinds: ['item'],
+          default_subject_kind: 'item',
+        },
       },
     }),
     'declare state',

@@ -28,6 +28,8 @@ export interface EditDeclarationsDialogProps {
   /** The template catalog read the attachment's declarations schema comes from. */
   readonly catalog: UseQueryResult<StateTemplateListItem[]>;
   readonly onClose: () => void;
+  /** Runs as each attempt starts, before its answer. */
+  readonly onAttempt: () => void;
   readonly onSaved: () => void;
 }
 
@@ -36,6 +38,7 @@ export function EditDeclarationsDialog({
   attachment,
   catalog,
   onClose,
+  onAttempt,
   onSaved,
 }: EditDeclarationsDialogProps): ReactNode {
   const api = useApi();
@@ -54,6 +57,7 @@ export function EditDeclarationsDialog({
   });
 
   const onSubmit = async (): Promise<void> => {
+    onAttempt();
     const body: StateAttachmentBody = {
       declarations: (value ?? {}) as Record<string, unknown>,
       // Once the refusal has surfaced, the retry carries the close directive.
