@@ -16,6 +16,7 @@ import { AttachmentEntry } from './attachment-entry';
 import { attachedIds, attachmentList, settleUploads, shownUploads } from './attachments-value';
 import { FieldGroup } from './field-group';
 import { useFormReadyHold } from './form-readiness';
+import { useNewestValue } from './newest-value';
 import { isTypedAttachment, typedAttachmentWords } from './typed-attachment';
 
 /** A value item the field draws as a chip of its own: a media id no upload here made, or a typed entry. */
@@ -73,10 +74,7 @@ export function AttachmentsField({
   const [uploads, setUploads] = useState<readonly AttachmentItem[]>([]);
   const uploadsRef = useRef(uploads);
   // Uploads settle after the render that started them, so a change reads the newest value.
-  const latest = useRef({ value, onChange });
-  useLayoutEffect(() => {
-    latest.current = { value, onChange };
-  });
+  const newest = useNewestValue(value, onChange);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -85,19 +83,14 @@ export function AttachmentsField({
   const list = attachmentList(value);
   const chips = heldChips(list, shown);
 
-  const emit = (next: readonly unknown[]): void => {
-    latest.current = { ...latest.current, value: next };
-    latest.current.onChange(next);
-  };
-
   const onItemsChange = (
     update: (current: readonly AttachmentItem[]) => readonly AttachmentItem[],
   ): void => {
     const before = uploadsRef.current;
-    const settled = settleUploads(latest.current.value, before, update(before));
+    const settled = settleUploads(newest.read(), before, update(before));
     uploadsRef.current = settled.uploads;
     setUploads(settled.uploads);
-    if (settled.value !== undefined) emit(settled.value);
+    if (settled.value !== undefined) newest.emit(settled.value);
   };
 
   // A removed chip hands the focus to the chip that takes its place, else the typed entry.
@@ -115,9 +108,9 @@ export function AttachmentsField({
   const removeChip = (chip: HeldChip, position: number): void => {
     focusAt.current = position;
     // An upload that settled since this render may have moved the item in the value.
-    const current = attachmentList(latest.current.value);
+    const current = attachmentList(newest.read());
     const at = current.indexOf(list[chip.index]);
-    emit(current.filter((_, index) => index !== at));
+    newest.emit(current.filter((_, index) => index !== at));
   };
 
   return (
@@ -138,7 +131,7 @@ export function AttachmentsField({
         <AttachmentEntry
           ref={inputRef}
           onAdd={(entry) => {
-            emit([...attachmentList(latest.current.value), entry]);
+            newest.emit([...attachmentList(newest.read()), entry]);
           }}
         />
       </div>

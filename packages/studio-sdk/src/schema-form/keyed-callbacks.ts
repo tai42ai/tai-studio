@@ -5,8 +5,8 @@
  * defeats {@link FieldNode}'s `memo`: an untouched sibling re-renders whenever any
  * field changes. This returns the SAME function identity for a given key across
  * renders — so a memoized child keyed on that identity is skipped when a sibling
- * changes — while each call reads the latest folding logic through a ref, so the
- * callback never closes over a stale container value.
+ * changes — while each call runs the fold of the container's latest render through
+ * a ref, never the one the handler was minted with.
  *
  * The cache is bounded by `liveKeys`, the container's current key set: every
  * render evicts each cached handler whose key is not live, so a mounted form that

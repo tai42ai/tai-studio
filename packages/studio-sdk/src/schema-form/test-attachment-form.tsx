@@ -55,6 +55,8 @@ export interface HeldUpload {
   readonly file: File;
   readonly accept: (media: MediaAccepted) => Promise<void>;
   readonly refuse: (error: Error) => Promise<void>;
+  /** Accept outside `act`, for a test that settles it in one batch with other changes. */
+  readonly resolve: (media: MediaAccepted) => void;
 }
 
 function heldUploads() {
@@ -77,6 +79,7 @@ function heldUploads() {
               reject(error);
               await Promise.resolve();
             }),
+          resolve,
         });
       }),
   );

@@ -1,6 +1,6 @@
 /**
  * The array field renderer. Each item is a nested {@link FieldNode}; edits map
- * the list to a new array (add appends a seeded item, remove filters by index).
+ * the list to a new array (add appends a seeded item, remove drops the item).
  * Items carry a synthetic stable id, so an item's own field state (an upload in
  * flight, a draft) stays with it when an earlier item leaves. A value this field did
  * not emit (a reset, another value loaded) gives every item a new id.
@@ -12,7 +12,7 @@
  * is the drawn remove word followed by the drawn item label.
  */
 import type { ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
 import { CloseIcon } from '../components/icons';
 import { Button } from '../components/primitives';
@@ -21,6 +21,7 @@ import { defaultValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
+import { useNewestRows } from './newest-value';
 import { useSeedingAction } from './seeding-action';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 
@@ -52,40 +53,34 @@ export function ArrayField({
   const removeWord = words?.removeItem ?? 'Remove';
   const itemLabel = (index: number): string =>
     (words?.itemLabel ?? 'Item {n}').split('{n}').join(String(index + 1));
-  const list = Array.isArray(value) ? (value as unknown[]) : [];
+  const list = listOf(value);
   const nextId = useRef(0);
   const freshIds = (count: number): number[] =>
     Array.from({ length: count }, () => nextId.current++);
-  const [ids, setIds] = useState<number[]>(() => freshIds(list.length));
-  // The last list THIS field emitted: a parent echoing it back keeps the ids.
-  const lastEmitted = useRef<unknown>(value);
-  let rowIds = ids;
-  if (value !== lastEmitted.current) {
-    lastEmitted.current = value;
-    rowIds = freshIds(list.length);
-    setIds(rowIds);
-  }
+  const newest = useNewestRows(value, onChange, (source) => freshIds(listOf(source).length));
+  const rowIds = newest.rows;
 
-  const commit = (nextList: unknown[], nextIds: number[]): void => {
-    setIds(nextIds);
-    lastEmitted.current = nextList;
-    onChange(nextList);
-  };
   const add = useSeedingAction(items);
   const addItem = (): void => {
     const item = add.seed(() => newItemValue(items, root));
-    if (item.ok) commit([...list, item.value], [...rowIds, nextId.current++]);
+    if (!item.ok) return;
+    const current = newest.read();
+    newest.commit([...current.rows, nextId.current++], [...listOf(current.value), item.value]);
   };
-  const removeItem = (index: number): void => {
-    commit(
-      list.filter((_, position) => position !== index),
-      rowIds.filter((_, position) => position !== index),
+  const removeItem = (id: number): void => {
+    const current = newest.read();
+    const at = current.rows.indexOf(id);
+    newest.commit(
+      current.rows.filter((row) => row !== id),
+      listOf(current.value).filter((_, position) => position !== at),
     );
   };
   const setItem = (id: number, next: unknown): void => {
-    commit(
-      list.map((item, position) => (rowIds[position] === id ? next : item)),
-      rowIds,
+    const current = newest.read();
+    const at = current.rows.indexOf(id);
+    newest.commit(
+      current.rows,
+      listOf(current.value).map((item, position) => (position === at ? next : item)),
     );
   };
   const changeFor = useKeyedCallbacks<number, unknown>(setItem, rowIds);
@@ -102,7 +97,7 @@ export function ArrayField({
       ) : null}
       {rowIds.map((id, index) => (
         <div key={id} className="tai-row">
-          {/* The item takes the row's spare width; the Remove button keeps its own. */}
+          {/* The item takes the row's spare width; the Remove button keeps its newest. */}
           <div style={{ flex: 1 }}>
             <FieldNode
               schema={items}
@@ -121,7 +116,7 @@ export function ArrayField({
             variant="secondary"
             aria-label={`${removeWord} ${itemLabel(index)}`}
             onClick={() => {
-              removeItem(index);
+              removeItem(id);
             }}
           >
             <CloseIcon />
@@ -136,6 +131,10 @@ export function ArrayField({
       </div>
     </FieldGroup>
   );
+}
+
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? (value as unknown[]) : [];
 }
 
 function newItemValue(schema: JsonSchema, root: JsonSchema): unknown {

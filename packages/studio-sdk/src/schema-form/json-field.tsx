@@ -13,16 +13,17 @@
  * committed value stands until the buffer is valid again.
  *
  * The buffer is LOCAL state (an invalid buffer has no committed value to derive
- * from), resynced only when a DIFFERENT value arrives from the parent — the same
- * `lastEmitted` guard `record-field` uses, so a parent echoing our own commit back
- * does not clobber what is being typed.
+ * from), resynced only when a value this field did not emit arrives from the
+ * parent, so a parent echoing our own commit back does not clobber what is being
+ * typed.
  */
 import type { ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { Field } from '../components/field';
 import { Textarea } from '../components/inputs';
 import { errorMessage } from '../errors';
+import { useNewestValue } from './newest-value';
 
 /** The JSON container a `json` field commits to (see `classify`). */
 type JsonType = 'object' | 'array' | 'any';
@@ -77,22 +78,13 @@ export function JsonField({
   value: unknown;
   onChange: (value: unknown) => void;
 }): ReactNode {
-  // The last value THIS field emitted. A parent echoing our own commit back
-  // passes it identity-equal, so the buffer (which may hold an invalid, un-
-  // committed edit) survives; a parent that swaps in a different value resyncs it.
-  const lastEmitted = useRef<unknown>(value);
+  const newest = useNewestValue(value, onChange);
   const [buffer, setBuffer] = useState<string>(() => serialize(value));
   const [parseError, setParseError] = useState<string | null>(null);
-  if (value !== lastEmitted.current) {
-    lastEmitted.current = value;
+  if (newest.foreign) {
     setBuffer(serialize(value));
     setParseError(null);
   }
-
-  const commit = (next: unknown): void => {
-    lastEmitted.current = next;
-    onChange(next);
-  };
 
   const handleChange = (text: string): void => {
     setBuffer(text);
@@ -101,7 +93,7 @@ export function JsonField({
     // absence is then flagged by the pre-submit validator, not invented here.
     if (text.trim() === '') {
       setParseError(null);
-      commit(undefined);
+      newest.emit(undefined);
       return;
     }
     let parsed: unknown;
@@ -118,7 +110,7 @@ export function JsonField({
       return;
     }
     setParseError(null);
-    commit(parsed);
+    newest.emit(parsed);
   };
 
   return (

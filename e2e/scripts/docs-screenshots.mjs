@@ -597,9 +597,6 @@ const BY_MODEL_UNAVAILABLE_METRICS = {
   granularity: 'day',
 };
 
-// The newest seeded docs-demo trace: its model call records its prompt and answer in the
-// GenAI parts shape, its `summarise` step references that answer, and its `follow_up` step
-// references a record no trace holds.
 /** The failed run of the `runs-error` frame, beside a run that succeeded (forced). */
 const FAILED_RUN_ID = 'run-docs-failed';
 const RUNS_WITH_ERROR = {
@@ -607,7 +604,7 @@ const RUNS_WITH_ERROR = {
     {
       runId: FAILED_RUN_ID,
       traceId: null,
-      kind: 'tool',
+      kind: 'model-call',
       door: 'api:tools',
       tool: 'model_call',
       preset: 'status_summary',
@@ -633,7 +630,7 @@ const RUNS_WITH_ERROR = {
     {
       runId: 'run-docs-done',
       traceId: null,
-      kind: 'tool',
+      kind: 'model-call',
       door: 'api:tools',
       tool: 'model_call',
       preset: 'status_summary',
@@ -659,6 +656,9 @@ const RUNS_WITH_ERROR = {
   next_cursor: null,
 };
 
+// The newest seeded docs-demo trace: its model call records its prompt and answer in the
+// GenAI parts shape, its `summarise` step references that answer, and its `follow_up` step
+// references a record no trace holds.
 const SEEDED_TRACE_ID = 'docs-demo-024';
 const SEEDED_TRACE_PATH = `/observability?tab=runs&trace=${SEEDED_TRACE_ID}`;
 const seededSpanRow = (suffix) =>

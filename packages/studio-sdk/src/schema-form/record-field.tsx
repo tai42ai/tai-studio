@@ -11,7 +11,7 @@
  * later duplicate is withheld and flagged rather than overwriting the first.
  */
 import type { ReactNode } from 'react';
-import { useContext, useRef, useState } from 'react';
+import { useContext, useRef } from 'react';
 
 import { Field } from '../components/field';
 import { CloseIcon } from '../components/icons';
@@ -23,6 +23,7 @@ import { defaultValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
+import { useNewestRows } from './newest-value';
 import { useSeedingAction } from './seeding-action';
 import type { JsonSchema, SchemaFormErrors } from './types';
 
@@ -98,30 +99,19 @@ export function RecordField({
         }))
       : [];
 
-  const [rows, setRows] = useState<Row[]>(() => rowsFromValue(value));
-  // The last object THIS field emitted. A parent echoing our own value back
-  // passes it identity-equal, so the rows (which may hold a blank/duplicate key
-  // the emitted object cannot) survive; a parent that swaps in a different value
-  // (a reset, another record loaded) fails the check and resyncs the rows.
-  const lastEmitted = useRef<unknown>(value);
-  if (value !== lastEmitted.current) {
-    lastEmitted.current = value;
-    setRows(rowsFromValue(value));
-  }
+  const newest = useNewestRows(value, onChange, rowsFromValue);
+  const rows = newest.rows;
 
   const renderEntry = useContext(RecordEntryRendererContext);
 
   const commit = (nextRows: Row[]): void => {
-    setRows(nextRows);
-    const emitted = analyzeRows(nextRows).value;
-    lastEmitted.current = emitted;
-    onChange(emitted);
+    newest.commit(nextRows, analyzeRows(nextRows).value);
   };
   const setKey = (id: number, key: string): void => {
-    commit(rows.map((row) => (row.id === id ? { ...row, key } : row)));
+    commit(newest.read().rows.map((row) => (row.id === id ? { ...row, key } : row)));
   };
   const setValue = (id: number, next: unknown): void => {
-    commit(rows.map((row) => (row.id === id ? { ...row, value: next } : row)));
+    commit(newest.read().rows.map((row) => (row.id === id ? { ...row, value: next } : row)));
   };
   const valueChangeFor = useKeyedCallbacks<number, unknown>(
     setValue,
@@ -130,10 +120,11 @@ export function RecordField({
   const add = useSeedingAction(values);
   const addRow = (): void => {
     const entry = add.seed(() => newEntryValue(values, root));
-    if (entry.ok) commit([...rows, { id: nextId.current++, key: '', value: entry.value }]);
+    if (entry.ok)
+      commit([...newest.read().rows, { id: nextId.current++, key: '', value: entry.value }]);
   };
   const removeRow = (id: number): void => {
-    commit(rows.filter((row) => row.id !== id));
+    commit(newest.read().rows.filter((row) => row.id !== id));
   };
 
   const { blankRowIds, duplicateRowIds } = analyzeRows(rows);
