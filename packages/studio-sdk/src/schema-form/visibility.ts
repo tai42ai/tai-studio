@@ -10,12 +10,8 @@
  * field is the safe non-hiding default (a hidden-by-accident required field would dead-
  * end a form).
  */
-import { ownValue } from '../guards';
+import { isRecord, ownValue } from '../guards';
 import type { JsonSchema } from './types';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** A value is "empty" for a `notEmpty` test: absent/null, a blank string, an empty array. */
 function isEmptyValue(value: unknown): boolean {

@@ -17,6 +17,7 @@ import { Field } from '../components/field';
 import { CloseIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
+import { isRecord } from '../guards';
 import { classifySchema } from './classify';
 import { RecordEntryRendererContext } from './context';
 import { defaultValueForSchema } from './default-value';
@@ -31,10 +32,6 @@ interface Row {
   readonly id: number;
   readonly key: string;
   readonly value: unknown;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** The valid map plus the row ids the two structural key faults land on. */
@@ -91,7 +88,7 @@ export function RecordField({
 }): ReactNode {
   const nextId = useRef(0);
   const rowsFromValue = (source: unknown): Row[] =>
-    isPlainObject(source)
+    isRecord(source)
       ? Object.entries(source).map(([key, entryValue]) => ({
           id: nextId.current++,
           key,

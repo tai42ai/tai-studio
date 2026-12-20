@@ -97,7 +97,7 @@ export function ArrayField({
       ) : null}
       {rowIds.map((id, index) => (
         <div key={id} className="tai-row">
-          {/* The item takes the row's spare width; the Remove button keeps its newest. */}
+          {/* The item takes the row's spare width; the Remove button keeps its own. */}
           <div style={{ flex: 1 }}>
             <FieldNode
               schema={items}

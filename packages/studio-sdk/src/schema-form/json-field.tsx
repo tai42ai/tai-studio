@@ -23,14 +23,11 @@ import { useState } from 'react';
 import { Field } from '../components/field';
 import { Textarea } from '../components/inputs';
 import { errorMessage } from '../errors';
+import { isRecord } from '../guards';
 import { useNewestValue } from './newest-value';
 
 /** The JSON container a `json` field commits to (see `classify`). */
 type JsonType = 'object' | 'array' | 'any';
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** The current value as textarea text: pretty-printed JSON, or empty for absent. */
 function serialize(value: unknown): string {
@@ -45,7 +42,7 @@ function serialize(value: unknown): string {
  */
 function containerError(value: unknown, jsonType: JsonType, nullable: boolean): string | null {
   if (value === null) return nullable ? null : 'Must not be null.';
-  if (jsonType === 'object' && !isPlainObject(value)) {
+  if (jsonType === 'object' && !isRecord(value)) {
     return 'Must be a JSON object (e.g. {"key": "value"}).';
   }
   if (jsonType === 'array' && !Array.isArray(value)) {

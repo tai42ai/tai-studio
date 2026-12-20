@@ -5,13 +5,10 @@
  * best-effort match when Pydantic emitted no discriminator). Returns `-1` when no
  * variant is active (an unset/`null` value, or nothing matches).
  */
+import { isRecord } from '../guards';
 import type { UnionVariant } from './field-model';
 import { resolveRef, typeList } from './resolve';
 import type { JsonSchema } from './types';
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Whether a resolved schema can hold an object: it is typed `object`, or untyped. */
 function holdsObject(schema: JsonSchema): boolean {
@@ -52,13 +49,13 @@ export function activeVariantIndex(
   if (value === undefined || value === null) return -1;
 
   if (discriminator !== undefined) {
-    if (!isPlainObject(value)) return -1;
+    if (!isRecord(value)) return -1;
     const tag = value[discriminator];
     const index = variants.findIndex((variant) => variant.tag === tag);
     return index;
   }
 
-  if (!isPlainObject(value)) {
+  if (!isRecord(value)) {
     // A scalar value: match the first variant whose resolved schema accepts the
     // value's runtime type (a non-discriminated `Union[str, int]` and friends).
     return variants.findIndex((variant) =>
