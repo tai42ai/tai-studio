@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -429,7 +429,7 @@ describe('FormDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('holds its submit, by click and by Enter, while a field of its form is not ready', async () => {
+  it('holds its submit, by click, by Enter and by the form, while a field of its form is not ready', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     renderWithRefusalReaders(
@@ -448,9 +448,16 @@ describe('FormDialog', () => {
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
     await user.type(entry, '{Enter}');
-    expect(onSubmit).not.toHaveBeenCalled();
+    const form = save.closest('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
 
     await user.clear(entry);
+    expect(onSubmit).not.toHaveBeenCalled();
     expect(save).toBeEnabled();
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -112,7 +112,6 @@ export function ActionDialog({
   }
 
   const submit = (): void => {
-    if (!readiness.ready) return;
     // A submit starts with no verdict of an earlier save.
     mutation.reset();
     if (hasInput) {

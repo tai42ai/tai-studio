@@ -66,7 +66,7 @@ export function DocumentEditor({
   const onSubmit = (): void => {
     onSubmitStart();
     if (representable) {
-      if (formInvalid || !readiness.ready) return;
+      if (formInvalid) return;
       onSave((formValue ?? {}) as Record<string, unknown>);
       return;
     }

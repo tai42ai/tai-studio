@@ -8,7 +8,7 @@ import { apiRoutes, type RunAnswer, type StateSubject } from '@tai42/api-client'
 import {
   buildSubject,
   defaultValueForSchema,
-  type FormReadiness,
+  type HoldFormReady,
   isFeatureDisabled,
   type JsonSchema,
   readAgain,
@@ -74,11 +74,13 @@ export interface AutoFormRun {
   readonly run: UseMutationResult<RunAnswer, Error, Record<string, unknown>>;
   readonly background: UseMutationResult<{ run_id: string }, Error, Record<string, unknown>>;
   readonly activeRunId: string | undefined;
-  readonly canRunSync: boolean;
-  readonly canRunBackground: boolean;
-  /** Whether the form's value is whole: no field of its scope holds an upload in flight
-   *  or failed, or a typed entry it refused. Neither run door starts while it is not. */
-  readonly readiness: FormReadiness;
+  /** Whether the Run door may start now: the gate allows it and the form's value is
+   *  whole (no field holds an upload in flight or failed, or a typed entry it refused). */
+  readonly syncStartable: boolean;
+  /** Whether the background door may start now, read as {@link syncStartable} is. */
+  readonly backgroundStartable: boolean;
+  /** The hold the form's readiness scope carries. */
+  readonly readyHold: HoldFormReady;
   readonly noRunDoor: boolean;
   readonly showSyncButton: boolean;
   readonly showBackgroundButton: boolean;
@@ -118,6 +120,8 @@ export function useAutoFormRun({
   const canRunBackground = useCanWrite(TOOL_RUNS_ROUTE, 'POST');
   const ready = state.status === 'ready';
   const noRunDoor = ready && !canRunSync && !canRunBackground;
+  const syncStartable = canRunSync && readiness.ready;
+  const backgroundStartable = canRunBackground && readiness.ready;
 
   const run = useMutation({
     mutationFn: (kwargs: Record<string, unknown>) =>
@@ -145,7 +149,7 @@ export function useAutoFormRun({
     event.preventDefault();
     // Guard the door too, not only the button: a form submit (Enter) must not fire a
     // run the gate denies, or one whose value is not whole yet.
-    if (!canRunSync || !readiness.ready) return;
+    if (!syncStartable) return;
     const kwargs = validateKwargs(schema, value, setErrors);
     const subjectOk = stampRunSubject(subject, runSubjectRef);
     if (kwargs === null || !subjectOk) return;
@@ -155,7 +159,6 @@ export function useAutoFormRun({
   };
 
   const onRunInBackground = (): void => {
-    if (!canRunBackground || !readiness.ready) return;
     const kwargs = validateKwargs(schema, value, setErrors);
     const subjectOk = stampRunSubject(subject, runSubjectRef);
     if (kwargs === null || !subjectOk) return;
@@ -173,9 +176,9 @@ export function useAutoFormRun({
     run,
     background,
     activeRunId,
-    canRunSync,
-    canRunBackground,
-    readiness,
+    syncStartable,
+    backgroundStartable,
+    readyHold: readiness.hold,
     noRunDoor,
     showSyncButton: !(ready && !canRunSync),
     showBackgroundButton: !((ready && !canRunBackground) || backgroundDisabled),

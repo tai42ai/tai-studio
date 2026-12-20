@@ -1,7 +1,8 @@
 /**
  * A form of a neutral schema holding an attachments field, for the field's and the
  * typed entry's tests: the attachment type is referenced through `$defs`, as a
- * served input schema carries it, and a text field follows it.
+ * served input schema carries it, and a text field follows it. The form has a submit
+ * button, so Enter in a text box submits it unless the box stops the key.
  */
 import type { ApiClient } from '@tai42/api-client';
 import { act, render, screen } from '@testing-library/react';
@@ -88,9 +89,11 @@ function heldUploads() {
 }
 
 function Harness({
+  schema,
   initial,
   onSubmit,
 }: {
+  readonly schema: JsonSchema;
   readonly initial: unknown;
   readonly onSubmit: () => void;
 }) {
@@ -104,8 +107,9 @@ function Harness({
       }}
     >
       <FormReadyScope value={readiness.hold}>
-        <SchemaForm schema={ATTACHMENT_FORM_SCHEMA} value={value} onChange={setValue} />
+        <SchemaForm schema={schema} value={value} onChange={setValue} />
       </FormReadyScope>
+      <button type="submit">Submit</button>
       <output data-testid="value">{JSON.stringify(value)}</output>
       <output data-testid="ready">{readiness.ready ? 'ready' : 'not ready'}</output>
     </form>
@@ -123,13 +127,16 @@ export interface AttachmentForm {
   readonly ready: () => string;
 }
 
-/** Render the form around `initial`, its uploads held. */
-export function renderAttachmentForm(initial: unknown = { attachments: [] }): AttachmentForm {
+/** Render the form of `schema` around `initial`, its uploads held. */
+export function renderAttachmentForm(
+  initial: unknown = { attachments: [] },
+  schema: JsonSchema = ATTACHMENT_FORM_SCHEMA,
+): AttachmentForm {
   const held = heldUploads();
   const submit = vi.fn();
   const { container } = render(
     <ApiProvider value={held.client}>
-      <Harness initial={initial} onSubmit={submit} />
+      <Harness schema={schema} initial={initial} onSubmit={submit} />
     </ApiProvider>,
   );
   const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');

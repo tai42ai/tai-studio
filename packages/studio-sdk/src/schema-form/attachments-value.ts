@@ -10,7 +10,8 @@ export function attachmentList(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-function attachedIds(items: readonly AttachmentItem[]): string[] {
+/** The media ids of the uploads that attached, in their order. */
+export function attachedIds(items: readonly AttachmentItem[]): string[] {
   return items.flatMap((item) => (item.state === 'attached' ? [item.media.media_id] : []));
 }
 

@@ -4,7 +4,7 @@
  * flight or failed or the typed entry shows its refusal; the values stay after a run.
  */
 import type { ApiClient } from '@tai42/api-client';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -183,5 +183,24 @@ describe('AutoFormRunPanel — an attachments field', () => {
 
     await user.clear(entryInput());
     await runDoorsOpen();
+  });
+
+  it("starts no run from the form's own submit while the form is not ready", async () => {
+    const user = userEvent.setup();
+    const { runTool } = renderPanel();
+    await runDoorsOpen();
+    const form = runButton().closest('form');
+    if (form === null) throw new Error('no form');
+
+    await user.type(entryInput(), 'ftp://example.com/a.png{Enter}');
+    fireEvent.submit(form);
+
+    await user.clear(entryInput());
+    await runDoorsOpen();
+    expect(runTool).not.toHaveBeenCalled();
+    fireEvent.submit(form);
+    await vi.waitFor(() => {
+      expect(runTool).toHaveBeenCalledTimes(1);
+    });
   });
 });

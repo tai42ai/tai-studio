@@ -77,7 +77,7 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
         <Button
           type="submit"
           variant="primary"
-          disabled={!run.canRunSync || !run.readiness.ready}
+          disabled={!run.syncStartable}
           pending={run.run.isPending}
           pendingLabel="Running"
         >
@@ -89,7 +89,7 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
           type="button"
           variant="secondary"
           onClick={run.onRunInBackground}
-          disabled={!run.canRunBackground || !run.readiness.ready}
+          disabled={!run.backgroundStartable}
           pending={run.background.isPending}
           pendingLabel="Submitting"
         >
@@ -168,7 +168,7 @@ export function AutoFormRunPanel({
       ) : null}
 
       <form onSubmit={run.onSubmit} className="tai-stack">
-        <FormReadyScope value={run.readiness.hold}>
+        <FormReadyScope value={run.readyHold}>
           <SchemaForm
             schema={schema}
             value={run.value}

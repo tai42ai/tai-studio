@@ -161,6 +161,9 @@ export function AgentEditorForm({
   // A kind setting holding work its value does not carry yet (an upload) holds the save.
   const readiness = useFormReadiness();
   const canSave = !disabled && draft.kind !== '' && save.ready && readiness.ready;
+  const saveDraft = (): void => {
+    if (canSave) save.save(draft);
+  };
   const change = (patch: Partial<AgentDraft>): void => {
     setDraft((current) => ({ ...current, ...patch }));
   };
@@ -177,7 +180,7 @@ export function AgentEditorForm({
         aria-label={isNew ? 'New agent' : `Agent ${initial.name}`}
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSave) save.save(draft);
+          saveDraft();
         }}
       >
         {readOnly ? (
@@ -203,9 +206,7 @@ export function AgentEditorForm({
             saving={save.isPending}
             canSave={canSave}
             refusal={refusal}
-            onSave={() => {
-              if (canSave) save.save(draft);
-            }}
+            onSave={saveDraft}
             onReload={
               onReload === undefined
                 ? undefined

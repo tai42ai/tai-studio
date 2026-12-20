@@ -37,6 +37,7 @@ router plus the real plugins so no screen is empty:
 | Screen                                        | Populated by                                                                                             |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | tools / tool-run                              | the reference-plugin demo tools                                                                          |
+| tool-run-attach                               | the live `model_call` tool's run panel: a typed image link's chip and a refused link                     |
 | settings                                      | the auto-populated settings schema                                                                       |
 | settings-access                               | the API keys tab's Access control card: the boot's `studio` scope, every unmapped route, the public pins |
 | settings-env-recycle                          | the Environment tab's save report from a forced worker-recycle roll (the demo stack runs bare)           |
@@ -47,10 +48,12 @@ router plus the real plugins so no screen is empty:
 | session-open                                  | the seeded `assistant` agent, on the scripted kind; the runner also opens two sessions of it             |
 | session-detail                                | a forced running session: its reads, its event stream and the question it waits on                       |
 | session-expired                               | a forced expired session: its reads and its event stream                                                 |
+| session-calls-not-stored                      | a forced session whose log kept no call's arguments and no platform call's result                        |
 | presets                                       | two seeded presets of the reference plugin's echo tool and a seeded saved model call, `status_summary`   |
 | preset-model-call                             | the create-preset dialog filled over the live `model_call` tool                                          |
 | dashboard                                     | the seeded `docs_demo_monitoring` backend (real trend + by-model)                                        |
 | runs                                          | the seeded model calls as the owner's own rows, and a member's runs of the demo presets as facts only    |
+| runs-error                                    | a forced failed run (every seeded run succeeds), its Error disclosure open                               |
 | manifest                                      | a non-empty `user_tools` set, the loaded `ask_external` and the manifest's extension settings            |
 | storage                                       | `tai42-storage-local` + the files in `templates/`, uploaded through the storage door                     |
 | storage-delete-held                           | the seeded hook `gate-watch`, whose condition names `jq/gate`                                            |

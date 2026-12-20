@@ -52,7 +52,6 @@ export function ElicitationForm({
   const readiness = useFormReadiness();
 
   const submit = () => {
-    if (!readiness.ready) return;
     const found = validateAgainstSchema(schema, value);
     setErrors(found);
     if (Object.keys(found).length === 0) {

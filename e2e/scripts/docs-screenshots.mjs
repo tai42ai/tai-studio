@@ -29,6 +29,9 @@
  *                  whereas the auto-form always renders, keeping this reproducible.
  *   - tool-run-in-flight — the same auto-form, filled + run, with the run's POST held
  *                  unanswered: the Run button holds its pending state ("Running…").
+ *   - tool-run-attach — `model_call`'s run panel at its attachments field: an image link
+ *                  added through the typed entry as its "Image URL" chip, then a link of
+ *                  another scheme the entry refuses, its refusal line under it.
  *   - settings   — the config workbench from `GET /api/config/*` (settings schema).
  *   - profiles   — the Settings page's Profiles tab: the seeded `production` profile
  *                  row (name + description) from `GET /api/config/profiles`. The action
@@ -72,6 +75,9 @@
  *                  its workspace (forced reads and a forced event stream).
  *   - session-expired — the page of an expired session: the line that says why it expired and
  *                  what is left of it, and its workspace, its files there to download (forced).
+ *   - session-calls-not-stored — the page of a session whose turn holds a call whose arguments
+ *                  its log did not keep and a platform call whose result it did not keep: each
+ *                  card's "not stored" line (forced reads and a forced event stream).
  *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
  *                  `studio_demo_echo` presets and the seeded saved model call, the master
@@ -116,6 +122,8 @@
  *   - runs       — the Dashboard's Runs tab over the runs index: the owner's own rows read
  *                  whole, each seeded one opening its trace, beside a member's runs of the
  *                  demo presets, read as facts only.
+ *   - runs-error — the same Runs tab over a failed run (forced: every seeded run succeeds),
+ *                  its Outcome cell's Error disclosure open on the failure's text.
  *   - trace-llm-parts — the newest seeded trace's model-call span: its input and output
  *                  messages in the parts view (the user prompt, the assistant text and the
  *                  "finish: stop" footer).
@@ -592,6 +600,65 @@ const BY_MODEL_UNAVAILABLE_METRICS = {
 // The newest seeded docs-demo trace: its model call records its prompt and answer in the
 // GenAI parts shape, its `summarise` step references that answer, and its `follow_up` step
 // references a record no trace holds.
+/** The failed run of the `runs-error` frame, beside a run that succeeded (forced). */
+const FAILED_RUN_ID = 'run-docs-failed';
+const RUNS_WITH_ERROR = {
+  items: [
+    {
+      runId: FAILED_RUN_ID,
+      traceId: null,
+      kind: 'tool',
+      door: 'api:tools',
+      tool: 'model_call',
+      preset: 'status_summary',
+      version: 1,
+      outcome: 'error',
+      error:
+        'The model provider refused the call: the image at https://example.com/status-chart.png could not be read (HTTP 404).',
+      principal: FRAMED_SESSION_OWNER,
+      key: null,
+      session: null,
+      turn: null,
+      startedAt: '2026-12-03T14:20:00Z',
+      endedAt: '2026-12-03T14:20:03Z',
+      costUsd: 0.0031,
+      inputTokens: 412,
+      outputTokens: 0,
+      interactionId: null,
+      resumedInteractions: null,
+      attempts: null,
+      calls: null,
+      connections: null,
+    },
+    {
+      runId: 'run-docs-done',
+      traceId: null,
+      kind: 'tool',
+      door: 'api:tools',
+      tool: 'model_call',
+      preset: 'status_summary',
+      version: 1,
+      outcome: 'success',
+      error: null,
+      principal: FRAMED_SESSION_OWNER,
+      key: null,
+      session: null,
+      turn: null,
+      startedAt: '2026-12-03T14:05:00Z',
+      endedAt: '2026-12-03T14:05:04Z',
+      costUsd: 0.0089,
+      inputTokens: 1204,
+      outputTokens: 96,
+      interactionId: null,
+      resumedInteractions: null,
+      attempts: null,
+      calls: null,
+      connections: null,
+    },
+  ],
+  next_cursor: null,
+};
+
 const SEEDED_TRACE_ID = 'docs-demo-024';
 const SEEDED_TRACE_PATH = `/observability?tab=runs&trace=${SEEDED_TRACE_ID}`;
 const seededSpanRow = (suffix) =>
@@ -935,7 +1002,54 @@ const EXPIRED_SESSION_EVENTS = [
   },
 ];
 
-/** The root of both sessions' workspaces. */
+/** The session of the `session-calls-not-stored` frame: its one turn has ended. */
+const CALLS_SESSION = {
+  ...RUNNING_SESSION,
+  id: 'ses-relay-calls',
+  state: 'idle',
+  open_work: {},
+};
+
+/** One turn whose log kept neither a call's arguments nor a platform call's result. */
+const CALLS_SESSION_EVENTS = [
+  openedEvent(CALLS_SESSION),
+  lineMessage('in-1', 'Post the relay-1 note to the team.'),
+  { event: 'turn.started', turn: 1, data: { input_id: 'in-1' } },
+  { event: 'tool.call', turn: 1, data: { call_id: 'call-1', name: 'read_alerts' } },
+  {
+    event: 'tool.result',
+    turn: 1,
+    data: {
+      call_id: 'call-1',
+      name: 'read_alerts',
+      ok: true,
+      result: 'relay-1 recovered at 09:12',
+    },
+  },
+  {
+    event: 'bridge.call',
+    turn: 1,
+    data: {
+      call_id: 'call-2',
+      name: 'studio_demo_echo',
+      arguments: { message: 'relay-1 recovered at 09:12 and is healthy.' },
+    },
+  },
+  {
+    event: 'bridge.result',
+    turn: 1,
+    data: { call_id: 'call-2', name: 'studio_demo_echo', ok: true, cost_usd: 0.0021 },
+  },
+  { event: 'message.final', turn: 1, data: { text: 'Posted the relay-1 note to the team.' } },
+  {
+    event: 'usage',
+    turn: 1,
+    data: { input_tokens: 1280, output_tokens: 88, cost_usd: 0.0104 },
+  },
+  { event: 'turn.ended', turn: 1, data: { stopped: false, duration_ms: 3100 } },
+];
+
+/** The root of the sessions' workspaces. */
 const SESSION_FILES = [
   { name: 'notes', kind: 'dir', bytes: 0, modified_at: '2026-12-01T09:20:00Z' },
   { name: 'alerts.csv', kind: 'file', bytes: 18432, modified_at: '2026-12-01T09:25:00Z' },
@@ -2190,6 +2304,31 @@ const AUTHED_PAGES = [
     },
   },
   {
+    // `model_call`'s run panel at its attachments field: an image link added through the
+    // typed entry stands as its "Image URL" chip, then a link of another scheme is refused
+    // and its refusal line stays under the entry. Nothing is run, so no model is called.
+    name: 'tool-run-attach',
+    path: '/tools?tool=model_call',
+    wait: 'button:has-text("Run in background")',
+    action: async (page) => {
+      const entry = page.getByRole('textbox', { name: 'Image URL or stored file' });
+      await entry.fill('https://example.com/status-chart.png');
+      await entry.press('Enter');
+      await page
+        .getByRole('listitem')
+        .filter({ hasText: 'https://example.com/status-chart.png' })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await entry.fill('ftp://example.com/status-chart.png');
+      await entry.press('Enter');
+      await page
+        .getByRole('alert')
+        .filter({ hasText: "Type an image's http or https link" })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await entry.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.mouse.move(0, 0);
+    },
+  },
+  {
     // The conversation-route CREATE dialog for a TOOL target, framing the door-contract
     // section: the execution key and the five inline jq fields (Start / Reply / Cancel /
     // Resume / Extras) a tool route carries. The action opens the dialog and drives the
@@ -2869,6 +3008,20 @@ const AUTHED_PAGES = [
     setup: (page) => stubSessionPage(page, EXPIRED_SESSION, EXPIRED_SESSION_EVENTS),
     action: (page) => settleSessionPage(page, EXPIRED_SESSION),
   },
+  {
+    // A session's page whose turn holds a call its log kept no arguments of and a platform
+    // call its log kept no result of: each card says what was not stored.
+    name: 'session-calls-not-stored',
+    path: `/sessions?session=${CALLS_SESSION.id}`,
+    wait: 'span:has-text("Result not stored")',
+    setup: (page) => stubSessionPage(page, CALLS_SESSION, CALLS_SESSION_EVENTS),
+    action: async (page) => {
+      await page
+        .getByText('Arguments not stored', { exact: true })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await settleSessionPage(page, CALLS_SESSION);
+    },
+  },
   // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the
   // core always registers its doors, so the first row is the settled signal.
   { name: 'doors', path: '/doors', wait: 'table tbody tr' },
@@ -3258,6 +3411,22 @@ const AUTHED_PAGES = [
       const facts = page.getByTestId('run-row-facts').first();
       await facts.waitFor({ state: 'visible', timeout: 8000 });
       await facts.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
+    },
+  },
+  {
+    // The Runs tab over a failed run beside one that succeeded (forced: every seeded run
+    // succeeds), the failed row's Error disclosure open on the failure's text.
+    name: 'runs-error',
+    path: '/observability?tab=runs',
+    wait: `[data-run-id="${FAILED_RUN_ID}"]`,
+    setup: (page) => stubGet(page, '/api/runs', RUNS_WITH_ERROR),
+    action: async (page) => {
+      const row = page.locator(`[data-run-id="${FAILED_RUN_ID}"]`);
+      await row.locator('summary', { hasText: 'Error' }).click();
+      await row
+        .getByText('could not be read (HTTP 404)', { exact: false })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page.mouse.move(0, 0);
     },
   },
   {

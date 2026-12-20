@@ -13,7 +13,7 @@ import {
 } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow, settleReads } from '@tai42/test-support';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -538,7 +538,7 @@ describe('the editor of an existing agent', () => {
     });
   });
 
-  it('saves nothing while a kind setting holds a refused attachment link', async () => {
+  it('saves nothing, by Save or by the form, while a kind setting holds a refused attachment link', async () => {
     const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
       Promise.resolve(template({ name })),
     );
@@ -569,6 +569,9 @@ describe('the editor of an existing agent', () => {
     await user.type(entry, 'ftp://example.com/a.png{Enter}');
     expect(save).toBeDisabled();
     await user.click(save);
+    const form = save.closest('form');
+    if (form === null) throw new Error('no form');
+    fireEvent.submit(form);
     expect(saveAgentVersion).not.toHaveBeenCalled();
 
     await user.clear(entry);

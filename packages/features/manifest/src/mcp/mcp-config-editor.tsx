@@ -252,9 +252,7 @@ function McpConfigEditor(props: {
           <Button
             type="button"
             variant="primary"
-            onClick={() => {
-              if (readiness.ready) draft.onSave();
-            }}
+            onClick={draft.onSave}
             disabled={
               save.isPending || draft.secretStoreBlockedReason !== undefined || !readiness.ready
             }

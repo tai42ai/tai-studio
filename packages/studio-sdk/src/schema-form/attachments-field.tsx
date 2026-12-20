@@ -13,7 +13,7 @@ import {
   attachmentsReady,
 } from '../components/attachment-picker';
 import { AttachmentEntry } from './attachment-entry';
-import { attachmentList, settleUploads, shownUploads } from './attachments-value';
+import { attachedIds, attachmentList, settleUploads, shownUploads } from './attachments-value';
 import { FieldGroup } from './field-group';
 import { useFormReadyHold } from './form-readiness';
 import { isTypedAttachment, typedAttachmentWords } from './typed-attachment';
@@ -43,9 +43,7 @@ function chipWords(
  * element when another leaves.
  */
 function heldChips(list: readonly unknown[], uploads: readonly AttachmentItem[]): HeldChip[] {
-  const uploaded = new Set(
-    uploads.flatMap((item) => (item.state === 'attached' ? [item.media.media_id] : [])),
-  );
+  const uploaded = new Set(attachedIds(uploads));
   const seen = new Map<string, number>();
   return list.flatMap((item, index) => {
     const words = chipWords(item, uploaded);

@@ -153,6 +153,10 @@ export EXTRA_PLUGINS="${PLUGINS_DIR}/agents ${PLUGINS_DIR}/storage-local ${PLUGI
 # first key through the redis provider (an sk- key that authenticates every signed-in
 # shot) and attaches the owner's password login through the accounts provider, which also
 # powers the password-login + Members surfaces.
+# The claude_code kind the manifest loads requires its base image as a digest reference: the
+# published session image's. No capture opens a session of the kind, so the image is never
+# pulled.
+export TAI_AGENTS_CLAUDE_BASE_IMAGE="docker.io/tai42/tai-sandbox-claude-code@sha256:ab56945848c0efe4668aa0e5f91d748e6b22ee80ef22eb600289fccc2ed7c120"
 export ACCESS_CONTROL_AUTH_PROVIDERS='["accounts-postgres", "redis"]'
 export TAI_SETUP_TOKEN="docs-demo-setup-token"
 # The accounts plugin's login throttle keeps its failure counters in Redis, and every
@@ -593,21 +597,34 @@ fi
 # appear as tools in the tools/scoped-tools shots (an expected regen diff).
 #
 # Create is NOT idempotent (a duplicate name hits the store's name pre-check), so a
-# rerun against the persisted versioning store returns an already-exists error —
-# fine, the record persists. The LIST read below is the shot's own source and is the
-# authoritative post-condition: every name must be present or the table is short.
+# rerun against the persisted versioning store answers 409 "already exists" — the
+# record persists, so that answer is kept; any other refusal dies with its status and
+# body. The LIST read below is the shot's own source and is the authoritative
+# post-condition: every name must be present or the table is short.
 log "seeding the demo presets (studio_demo_echo variants + a saved model call)"
 seed_preset() {
-  local name="$1" base_tool="$2" fixed_kwargs="$3" description="$4"
-  api -H "content-type: application/json" -X POST "${BASE_URL}/api/presets" \
-    -d "$(NAME="${name}" BASE_TOOL="${base_tool}" KWARGS="${fixed_kwargs}" DESC="${description}" python3 -c '
+  local name="$1" base_tool="$2" fixed_kwargs="$3" description="$4" body reply status
+  body="$(NAME="${name}" BASE_TOOL="${base_tool}" KWARGS="${fixed_kwargs}" DESC="${description}" python3 -c '
 import json, os
 print(json.dumps({
     "name": os.environ["NAME"],
     "base_tool": os.environ["BASE_TOOL"],
     "description": os.environ["DESC"],
     "fixed_kwargs": json.loads(os.environ["KWARGS"]),
-}))')" >/dev/null 2>&1 || true
+}))')" || die "building the preset '${name}' body failed"
+  reply="$(api -w '\n%{http_code}' -H "content-type: application/json" -X POST "${BASE_URL}/api/presets" -d "${body}")" \
+    || die "creating the preset '${name}' got no answer from ${BASE_URL}"
+  status="${reply##*$'\n'}"
+  reply="${reply%$'\n'*}"
+  case "${status}" in
+    2??) ;;
+    409)
+      [[ "${reply}" == *"already exists"* ]] \
+        || die "creating the preset '${name}' was refused (HTTP 409): ${reply}"
+      log "the preset '${name}' already exists — kept"
+      ;;
+    *) die "creating the preset '${name}' was refused (HTTP ${status}): ${reply}" ;;
+  esac
 }
 seed_preset "morning_greeting" studio_demo_echo \
   '{"message": "Good morning — your daily summary is ready."}' "Posts the morning greeting."

@@ -139,9 +139,9 @@ tools:
     module: tai42_skeleton.tools.builtin.interactions
 
 # --- Agents and sandbox -----------------------------------------------------
-# Registers the agents plugin's one kind, `claude_code`. Registering it reads none of its
-# settings and needs no model credentials: only a session of it does, and the capture opens
-# none.
+# Registers the agents plugin's one kind, `claude_code`. Its required base image, a digest
+# reference, is set by docs-screenshots.sh; it needs no model credentials: only a session of
+# it does, and the capture opens none.
 #
 # The monorepo's scripted agent kind, `e2e-fake-kind`, runs no model, so a session of it
 # opens with no vendor account. Its sandbox is the process-based provider beside it.
