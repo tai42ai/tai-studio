@@ -53,120 +53,124 @@ const SCHEDULE_TOOL = 'studio_demo_echo';
 /** The boot's other schedulable tool, which the Tool picker's search must leave out. */
 const OTHER_SCHEDULE_TOOL = 'studio_demo_form';
 
-const declared = needs(
+const scheduled = needs(
   'kind:backend:rq',
   'kind:studio_plugins:reference_plugin',
   'mutable',
   'setting:schedule-task-extension',
 );
 
-test.describe('', { tag: declared }, () => {
-  test('the add-schedule dialog carries the execution key + the four door-contract jq fields', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await page.goto('/scheduling');
+test.describe('', { tag: needs() }, () => {
+  test.describe('', { tag: needs('kind:identity') }, () => {
+    test('the add-schedule dialog carries the execution key + the four door-contract jq fields', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await page.goto('/scheduling');
 
-    await page.getByRole('button', { name: 'Add schedule' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add schedule' });
-    await expect(dialog).toBeVisible();
+      await page.getByRole('button', { name: 'Add schedule' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add schedule' });
+      await expect(dialog).toBeVisible();
 
-    // The door-contract section: the execution-key picker plus the four jq fields. Each
-    // field is a labelled Field wrapping its jq editor (whose own label repeats the name),
-    // so the assertion targets the Field label to name exactly one element per field.
-    await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toBeVisible();
-    for (const field of ['Start', 'Cancel', 'Resume', 'Extras']) {
-      await expect(
-        dialog.locator('.tai-field-label').filter({ hasText: new RegExp(`^${field}$`) }),
-      ).toBeVisible();
-    }
+      // The door-contract section: the execution-key picker plus the four jq fields. Each
+      // field is a labelled Field wrapping its jq editor (whose own label repeats the name),
+      // so the assertion targets the Field label to name exactly one element per field.
+      await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toBeVisible();
+      for (const field of ['Start', 'Cancel', 'Resume', 'Extras']) {
+        await expect(
+          dialog.locator('.tai-field-label').filter({ hasText: new RegExp(`^${field}$`) }),
+        ).toBeVisible();
+      }
+    });
   });
 
-  test('a schedule created from the dialog persists and reads back with its cadence', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await page.goto('/scheduling');
+  test.describe('', { tag: scheduled }, () => {
+    test('a schedule created from the dialog persists and reads back with its cadence', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await page.goto('/scheduling');
 
-    const cron = '0 2 * * *';
-    const name = `nightly-report-${String(Date.now())}`;
-    await page.getByRole('button', { name: 'Add schedule' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add schedule' });
+      const cron = '0 2 * * *';
+      const name = `nightly-report-${String(Date.now())}`;
+      await page.getByRole('button', { name: 'Add schedule' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add schedule' });
 
-    await dialog.getByLabel('Name').fill(name);
-    // The dialog opens on a Tool target; its picker is searchable. It opens on both
-    // schedulable tools with the first one highlighted, and ArrowDown moves the highlight to
-    // the second.
-    await expect(dialog.getByRole('combobox', { name: 'Target kind' })).toContainText('Tool');
-    const toolTrigger = dialog.getByRole('combobox', { name: 'Tool' });
-    await toolTrigger.click();
-    const search = page.getByRole('combobox', { name: 'Search tools' });
-    await expect(search).toBeFocused();
-    const options = page.getByRole('option');
-    await expect(options).toHaveCount(2);
-    await expect(page.getByRole('option', { name: SCHEDULE_TOOL })).toBeVisible();
-    await expect(page.getByRole('option', { name: OTHER_SCHEDULE_TOOL })).toBeVisible();
-    await expect(options.nth(0)).toHaveAttribute('data-highlighted');
-    await search.press('ArrowDown');
-    await expect(options.nth(1)).toHaveAttribute('data-highlighted');
-    await expect(options.nth(0)).not.toHaveAttribute('data-highlighted');
-    // Part of the raw name in another case narrows the list to the one match, which is
-    // highlighted, and Enter chooses it from the keyboard.
-    await search.fill('DEMO_EC');
-    await expect(options).toHaveCount(1);
-    await expect(page.getByRole('option', { name: SCHEDULE_TOOL })).toHaveAttribute(
-      'data-highlighted',
-    );
-    await search.press('Enter');
-    await expect(search).toBeHidden();
-    await expect(toolTrigger).toContainText(SCHEDULE_TOOL);
-    await dialog.getByLabel('Cron expression').fill(cron);
-    // studio_demo_echo requires `message`; a schedule fires the tool with these stored kwargs.
-    await dialog.getByLabel('Tool arguments').fill('{"message":"tick"}');
-    await pickExecutionKey(page, dialog);
+      await dialog.getByLabel('Name').fill(name);
+      // The dialog opens on a Tool target; its picker is searchable. It opens on both
+      // schedulable tools with the first one highlighted, and ArrowDown moves the highlight to
+      // the second.
+      await expect(dialog.getByRole('combobox', { name: 'Target kind' })).toContainText('Tool');
+      const toolTrigger = dialog.getByRole('combobox', { name: 'Tool' });
+      await toolTrigger.click();
+      const search = page.getByRole('combobox', { name: 'Search tools' });
+      await expect(search).toBeFocused();
+      const options = page.getByRole('option');
+      await expect(options).toHaveCount(2);
+      await expect(page.getByRole('option', { name: SCHEDULE_TOOL })).toBeVisible();
+      await expect(page.getByRole('option', { name: OTHER_SCHEDULE_TOOL })).toBeVisible();
+      await expect(options.nth(0)).toHaveAttribute('data-highlighted');
+      await search.press('ArrowDown');
+      await expect(options.nth(1)).toHaveAttribute('data-highlighted');
+      await expect(options.nth(0)).not.toHaveAttribute('data-highlighted');
+      // Part of the raw name in another case narrows the list to the one match, which is
+      // highlighted, and Enter chooses it from the keyboard.
+      await search.fill('DEMO_EC');
+      await expect(options).toHaveCount(1);
+      await expect(page.getByRole('option', { name: SCHEDULE_TOOL })).toHaveAttribute(
+        'data-highlighted',
+      );
+      await search.press('Enter');
+      await expect(search).toBeHidden();
+      await expect(toolTrigger).toContainText(SCHEDULE_TOOL);
+      await dialog.getByLabel('Cron expression').fill(cron);
+      // studio_demo_echo requires `message`; a schedule fires the tool with these stored kwargs.
+      await dialog.getByLabel('Tool arguments').fill('{"message":"tick"}');
+      await pickExecutionKey(page, dialog);
 
-    // Observe the REAL create request (never a stubbed response): it reaches the live
-    // `POST /api/schedules` naming the base tool as its target, the typed cadence, the schedule name and the
-    // bound key.
-    const createRequest = page.waitForRequest(
-      (req) => req.url().includes('/api/schedules') && req.method() === 'POST',
-    );
-    const createResponse = page.waitForResponse(
-      (res) => res.url().includes('/api/schedules') && res.request().method() === 'POST',
-    );
-    await dialog.getByRole('button', { name: 'Create schedule' }).click();
+      // Observe the REAL create request (never a stubbed response): it reaches the live
+      // `POST /api/schedules` naming the base tool as its target, the typed cadence, the schedule name and the
+      // bound key.
+      const createRequest = page.waitForRequest(
+        (req) => req.url().includes('/api/schedules') && req.method() === 'POST',
+      );
+      const createResponse = page.waitForResponse(
+        (res) => res.url().includes('/api/schedules') && res.request().method() === 'POST',
+      );
+      await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
-    const cadence = {
-      kind: 'crontab',
-      minute: '0',
-      hour: '2',
-      day_of_month: '*',
-      month_of_year: '*',
-      day_of_week: '*',
-    };
-    const body = (await createRequest).postDataJSON() as Record<string, unknown>;
-    expect(body.target_kind).toBe('tool');
-    expect(body.target_name).toBe(SCHEDULE_TOOL);
-    expect(body.cadence).toEqual(cadence);
-    expect(body.schedule_name).toBe(name);
-    expect(body.runs_as).toBe(EXECUTION_KEY_ID);
-    expect('schedule_kwargs' in body).toBe(false);
-    // The live door registered the schedule — a 2xx, never a 501/500 stub.
-    expect((await createResponse).status()).toBe(200);
+      const cadence = {
+        kind: 'crontab',
+        minute: '0',
+        hour: '2',
+        day_of_month: '*',
+        month_of_year: '*',
+        day_of_week: '*',
+      };
+      const body = (await createRequest).postDataJSON() as Record<string, unknown>;
+      expect(body.target_kind).toBe('tool');
+      expect(body.target_name).toBe(SCHEDULE_TOOL);
+      expect(body.cadence).toEqual(cadence);
+      expect(body.schedule_name).toBe(name);
+      expect(body.runs_as).toBe(EXECUTION_KEY_ID);
+      expect('schedule_kwargs' in body).toBe(false);
+      // The live door registered the schedule — a 2xx, never a 501/500 stub.
+      expect((await createResponse).status()).toBe(200);
 
-    // Read the schedule back from the LIVE listing: it persisted under its name with the cron
-    // cadence intact (the door-contract proof — a real recurring vehicle was registered).
-    const listing = await page.request.get('/api/schedules', {
-      headers: { 'x-api-key': API_KEY },
+      // Read the schedule back from the LIVE listing: it persisted under its name with the cron
+      // cadence intact (the door-contract proof — a real recurring vehicle was registered).
+      const listing = await page.request.get('/api/schedules', {
+        headers: { 'x-api-key': API_KEY },
+      });
+      expect(listing.ok()).toBe(true);
+      const rows = ((await listing.json()) as { data: Record<string, unknown>[] }).data;
+      const created = rows.find((row) => row.name === name);
+      expect(created, `schedule ${name} not found in the listing`).toBeDefined();
+      expect(created?.target_kind).toBe('tool');
+      expect(created?.target_name).toBe(SCHEDULE_TOOL);
+      expect(created?.cadence).toEqual(cadence);
+      expect(created?.enabled).toBe(true);
     });
-    expect(listing.ok()).toBe(true);
-    const rows = ((await listing.json()) as { data: Record<string, unknown>[] }).data;
-    const created = rows.find((row) => row.name === name);
-    expect(created, `schedule ${name} not found in the listing`).toBeDefined();
-    expect(created?.target_kind).toBe('tool');
-    expect(created?.target_name).toBe(SCHEDULE_TOOL);
-    expect(created?.cadence).toEqual(cadence);
-    expect(created?.enabled).toBe(true);
   });
 
   /** Open the add-schedule dialog and fill a valid schedule, leaving the key to the case. */
@@ -184,47 +188,6 @@ test.describe('', { tag: declared }, () => {
   const isSchedules = (pathname: string): boolean => pathname === '/api/schedules';
 
   test.describe('the execution key a session can bind', () => {
-    test('a key session over an empty key list binds its own identity', async ({ page }) => {
-      await seedCredential(page);
-      await stubSession(page, keySession);
-      await stubKeyList(page, { keys: [] });
-      const name = `e2e-own-${String(Date.now())}`;
-      await serveWrite(page, 'POST', isSchedules, { data: { schedule_name: name } });
-      await page.goto('/scheduling');
-
-      const dialog = await openScheduleFields(page, name);
-      await pickExecutionKey(page, dialog);
-      const write = nextRequest(page, 'POST', isSchedules);
-      await dialog.getByRole('button', { name: 'Create schedule' }).click();
-
-      expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
-    });
-
-    test("a key session that leaves the key blank sends no key and reads the server's refusal under the picker", async ({
-      page,
-    }) => {
-      const refusal = 'a schedule needs a key to run as: set runs_as';
-      await seedCredential(page);
-      await stubSession(page, keySession);
-      await stubKeyList(page, { keys: [] });
-      await serveWrite(page, 'POST', isSchedules, {
-        status: 400,
-        error: refusal,
-        field: 'runs_as',
-      });
-      await page.goto('/scheduling');
-
-      const dialog = await openScheduleFields(page, `e2e-blank-${String(Date.now())}`);
-      const write = nextRequest(page, 'POST', isSchedules);
-      await dialog.getByRole('button', { name: 'Create schedule' }).click();
-
-      expect(bodyOf(await write)).not.toHaveProperty('runs_as');
-      await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
-        new RegExp(refusal),
-      );
-      await expect(dialog.getByText(refusal)).toHaveCount(1);
-    });
-
     test('an account session over an empty key list reads the note', async ({ page }) => {
       await seedCredential(page);
       await stubSession(page, accountSession);
@@ -237,44 +200,89 @@ test.describe('', { tag: declared }, () => {
       await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveCount(0);
     });
 
-    test('with access control off a door-contract jq is sent with no runs_as', async ({ page }) => {
-      await seedCredential(page);
-      await stubSession(page, gateOffSession);
-      const name = `e2e-gate-off-${String(Date.now())}`;
-      await serveWrite(page, 'POST', isSchedules, { data: { schedule_name: name } });
-      await page.goto('/scheduling');
+    test.describe('', { tag: scheduled }, () => {
+      test('a key session over an empty key list binds its own identity', async ({ page }) => {
+        await seedCredential(page);
+        await stubSession(page, keySession);
+        await stubKeyList(page, { keys: [] });
+        const name = `e2e-own-${String(Date.now())}`;
+        await serveWrite(page, 'POST', isSchedules, { data: { schedule_name: name } });
+        await page.goto('/scheduling');
 
-      const dialog = await openScheduleFields(page, name);
-      await expect(dialog.getByText('Runs as', { exact: true })).toHaveCount(0);
-      await dialog.getByRole('textbox', { name: 'Start', exact: true }).fill('.id');
-      const create = dialog.getByRole('button', { name: 'Create schedule' });
-      await expect(create).toBeEnabled();
-      const write = nextRequest(page, 'POST', isSchedules);
-      await create.click();
+        const dialog = await openScheduleFields(page, name);
+        await pickExecutionKey(page, dialog);
+        const write = nextRequest(page, 'POST', isSchedules);
+        await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
-      const body = bodyOf(await write);
-      expect(body).not.toHaveProperty('runs_as');
-      expect(body.start_expr).toBeDefined();
-    });
+        expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+      });
 
-    test("a refused key list reads the note, offers no retry, and binds the session's identity", async ({
-      page,
-    }) => {
-      await seedCredential(page);
-      await stubSession(page, keySession);
-      await stubKeyList(page, { status: 403, error: 'Forbidden' });
-      const name = `e2e-no-grant-${String(Date.now())}`;
-      await serveWrite(page, 'POST', isSchedules, { data: { schedule_name: name } });
-      await page.goto('/scheduling');
+      test("a key session that leaves the key blank sends no key and reads the server's refusal under the picker", async ({
+        page,
+      }) => {
+        const refusal = 'a schedule needs a key to run as: set runs_as';
+        await seedCredential(page);
+        await stubSession(page, keySession);
+        await stubKeyList(page, { keys: [] });
+        await serveWrite(page, 'POST', isSchedules, {
+          status: 400,
+          error: refusal,
+          field: 'runs_as',
+        });
+        await page.goto('/scheduling');
 
-      const dialog = await openScheduleFields(page, name);
-      await expect(dialog.getByText(KEY_LIST_FORBIDDEN_NOTE, { exact: true })).toBeVisible();
-      await expect(dialog.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-      await pickExecutionKey(page, dialog);
-      const write = nextRequest(page, 'POST', isSchedules);
-      await dialog.getByRole('button', { name: 'Create schedule' }).click();
+        const dialog = await openScheduleFields(page, `e2e-blank-${String(Date.now())}`);
+        const write = nextRequest(page, 'POST', isSchedules);
+        await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
-      expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+        expect(bodyOf(await write)).not.toHaveProperty('runs_as');
+        await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+          new RegExp(refusal),
+        );
+        await expect(dialog.getByText(refusal)).toHaveCount(1);
+      });
+
+      test('with access control off a door-contract jq is sent with no runs_as', async ({
+        page,
+      }) => {
+        await seedCredential(page);
+        await stubSession(page, gateOffSession);
+        const name = `e2e-gate-off-${String(Date.now())}`;
+        await serveWrite(page, 'POST', isSchedules, { data: { schedule_name: name } });
+        await page.goto('/scheduling');
+
+        const dialog = await openScheduleFields(page, name);
+        await expect(dialog.getByText('Runs as', { exact: true })).toHaveCount(0);
+        await dialog.getByRole('textbox', { name: 'Start', exact: true }).fill('.id');
+        const create = dialog.getByRole('button', { name: 'Create schedule' });
+        await expect(create).toBeEnabled();
+        const write = nextRequest(page, 'POST', isSchedules);
+        await create.click();
+
+        const body = bodyOf(await write);
+        expect(body).not.toHaveProperty('runs_as');
+        expect(body.start_expr).toBeDefined();
+      });
+
+      test("a refused key list reads the note, offers no retry, and binds the session's identity", async ({
+        page,
+      }) => {
+        await seedCredential(page);
+        await stubSession(page, keySession);
+        await stubKeyList(page, { status: 403, error: 'Forbidden' });
+        const name = `e2e-no-grant-${String(Date.now())}`;
+        await serveWrite(page, 'POST', isSchedules, { data: { schedule_name: name } });
+        await page.goto('/scheduling');
+
+        const dialog = await openScheduleFields(page, name);
+        await expect(dialog.getByText(KEY_LIST_FORBIDDEN_NOTE, { exact: true })).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+        await pickExecutionKey(page, dialog);
+        const write = nextRequest(page, 'POST', isSchedules);
+        await dialog.getByRole('button', { name: 'Create schedule' }).click();
+
+        expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+      });
     });
   });
 
@@ -361,8 +369,10 @@ test.describe('', { tag: declared }, () => {
         dialog.getByText('Every run of this schedule reaches this session.'),
       ).toBeVisible();
       await dialog.getByRole('combobox', { name: 'Session', exact: true }).click();
+      const open = page.getByRole('option', { name: /^assistant v2 · idle · opened / });
+      await expect(open).toBeVisible();
       await expect(page.getByRole('option', { name: /^assistant v2 · closed/ })).toHaveCount(0);
-      await page.getByRole('option', { name: /^assistant v2 · idle · opened / }).click();
+      await open.click();
       const input = dialog.getByLabel('Input', { exact: true });
       await input.fill('[1]');
       await dialog.getByRole('button', { name: 'Create schedule' }).click();

@@ -206,6 +206,7 @@ test.describe('', { tag: needs() }, () => {
 
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/\/storage$/);
+    await expect(page.getByRole('button', { name: 'prompts', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open logo.png' })).toHaveCount(0);
   });
 

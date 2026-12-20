@@ -33,6 +33,11 @@ export function keySession(live: LiveSession): SessionFields {
   return actingAsSession(ownerOf(live))();
 }
 
+/** An access-checked key session, as {@link keySession}, whose key is named `userId`. */
+export function namedKeySession(userId: string): (live: LiveSession) => SessionFields {
+  return (live) => ({ ...keySession(live), user_id: userId });
+}
+
 /** An access-checked account session: no owner claim, the account itself the principal. */
 export function accountSession(live: LiveSession): SessionFields {
   return {

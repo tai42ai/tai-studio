@@ -16,82 +16,82 @@ import {
   createPreset,
   deletePreset,
   deleteRoute,
-  detachTemplate,
-  HOLDERS_STATE,
-  HOLDERS_TEMPLATE,
-  MARK_BINDING,
+  markBinding,
   seedStateAndTemplate,
 } from './holders-fixtures';
+import { removeStateFixtures } from './state-fixtures';
 
 const STAMP = String(Date.now());
 
-const declared = needs(
-  'kind:states',
-  'kind:studio_plugins:reference_plugin',
-  'kind:versioning',
-  'mutable',
-  'setting:conversations',
-);
+const declared = needs('kind:studio_plugins:reference_plugin', 'kind:versioning', 'mutable');
 
 test.describe('holder lists (real stack)', { tag: declared }, () => {
-  test('a preset delete held by a bound conversation route links to the route', async ({
-    page,
-  }) => {
-    const preset = `held-${STAMP}`;
-    const route = `held-route-${STAMP}`;
-    const api = await bootApi();
-    try {
-      await createPreset(api, preset);
-      await createBoundRoute(api, route, preset);
+  test.describe('', { tag: needs('setting:conversations') }, () => {
+    test('a preset delete held by a bound conversation route links to the route', async ({
+      page,
+    }) => {
+      const preset = `held-${STAMP}`;
+      const route = `held-route-${STAMP}`;
+      const api = await bootApi();
+      try {
+        await createPreset(api, preset);
+        await createBoundRoute(api, route, preset);
 
-      await seedCredential(page);
-      await page.goto(`/presets?preset=${preset}`, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: `Delete preset ${preset}` }).click();
+        await seedCredential(page);
+        await page.goto(`/presets?preset=${preset}`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: `Delete preset ${preset}` }).click();
 
-      const dialog = page.getByRole('dialog', { name: `Delete preset — ${preset}` });
-      await expect(dialog.getByText('Still used by — remove these first:')).toBeVisible();
-      await expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled();
+        const dialog = page.getByRole('dialog', { name: `Delete preset — ${preset}` });
+        await expect(dialog.getByText('Still used by — remove these first:')).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled();
 
-      await dialog.getByRole('link', { name: `conversation route '${route}'` }).click();
-      await expect(dialog).toBeHidden();
-      await expect(page).toHaveURL(new RegExp(`/conversations\\?.*route=${route}`));
-      await expect(page.getByRole('link', { name: 'Back to all routes' })).toBeVisible();
-    } finally {
-      await deleteRoute(api, route);
-      await deletePreset(api, preset);
-      await api.dispose();
-    }
+        await dialog.getByRole('link', { name: `conversation route '${route}'` }).click();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(new RegExp(`/conversations\\?.*route=${route}`));
+        await expect(page.getByRole('link', { name: 'Back to all routes' })).toBeVisible();
+      } finally {
+        await deleteRoute(api, route);
+        await deletePreset(api, preset);
+        await api.dispose();
+      }
+    });
   });
 
-  test('a template detach held by a preset version links to the version row', async ({ page }) => {
-    const preset = `marks-${STAMP}`;
-    const api = await bootApi();
-    try {
-      await seedStateAndTemplate(api);
-      await createPreset(api, preset, MARK_BINDING);
+  test.describe('', { tag: needs('kind:states') }, () => {
+    test('a template detach held by a preset version links to the version row', async ({
+      page,
+    }) => {
+      const preset = `marks-${STAMP}`;
+      const held = { state: `e2e-ledger-${STAMP}`, template: `e2e-mark-${STAMP}` };
+      const api = await bootApi();
+      try {
+        await seedStateAndTemplate(api, held);
+        await createPreset(api, preset, markBinding(held));
 
-      await seedCredential(page);
-      await page.goto(`/states?state=${HOLDERS_STATE}&tab=templates`, {
-        waitUntil: 'domcontentloaded',
-      });
-      const row = page.getByRole('row').filter({ hasText: HOLDERS_TEMPLATE });
-      await row.getByRole('button', { name: 'Detach' }).click();
+        await seedCredential(page);
+        await page.goto(`/states?state=${held.state}&tab=templates`, {
+          waitUntil: 'domcontentloaded',
+        });
+        const row = page.getByRole('row').filter({ hasText: held.template });
+        await row.getByRole('button', { name: 'Detach' }).click();
 
-      const dialog = page.getByRole('dialog', {
-        name: `Detach '${HOLDERS_TEMPLATE}' from '${HOLDERS_STATE}'?`,
-      });
-      await expect(dialog.getByText('Still used by — change these bindings first:')).toBeVisible();
-      await expect(dialog.getByRole('button', { name: 'Detach' })).toBeDisabled();
+        const dialog = page.getByRole('dialog', {
+          name: `Detach '${held.template}' from '${held.state}'?`,
+        });
+        await expect(
+          dialog.getByText('Still used by — change these bindings first:'),
+        ).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Detach' })).toBeDisabled();
 
-      await dialog.getByRole('link', { name: `preset '${preset}' version 1` }).click();
-      await expect(dialog).toBeHidden();
-      await expect(page).toHaveURL(new RegExp(`/presets\\?.*preset=${preset}`));
-      await expect(page).toHaveURL(/version=1/);
-      await expect(page.getByTestId('version-row-1')).toHaveAttribute('aria-current', 'true');
-    } finally {
-      await deletePreset(api, preset);
-      await detachTemplate(api);
-      await api.dispose();
-    }
+        await dialog.getByRole('link', { name: `preset '${preset}' version 1` }).click();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(new RegExp(`/presets\\?.*preset=${preset}`));
+        await expect(page).toHaveURL(/version=1/);
+        await expect(page.getByTestId('version-row-1')).toHaveAttribute('aria-current', 'true');
+      } finally {
+        await removeStateFixtures(api, { ...held, preset });
+        await api.dispose();
+      }
+    });
   });
 });

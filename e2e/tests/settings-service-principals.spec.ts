@@ -261,6 +261,8 @@ test.describe('Service principals', { tag: needs('kind:identity') }, () => {
     await dialog.getByRole('button', { name: 'Remove' }).click();
 
     await sent;
+    // The open dialog hides the table from role queries, so its other row is read first.
+    await expect(panel.getByRole('rowheader', { name: 'Zed' })).toBeVisible();
     await expect(panel.getByRole('rowheader', { name: 'Robot' })).toHaveCount(0);
   });
 });

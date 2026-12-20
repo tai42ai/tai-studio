@@ -318,10 +318,10 @@ test.describe('', { tag: needs() }, () => {
     const addFolder = kindFolders.getByRole('combobox', { name: 'Add a folder' });
     await expect(addFolder).toHaveText('Add a folder from your storage…');
     await addFolder.click();
-    await expect(page.getByRole('group', { name: 'Installed skills' })).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Your folders' }).getByRole('option')).toHaveText([
       'guides/writing',
     ]);
+    await expect(page.getByRole('group', { name: 'Installed skills' })).toHaveCount(0);
     await page.getByRole('option', { name: 'guides/writing' }).click();
     await expect(
       kindFolders.getByRole('list', { name: 'Kind folders' }).getByRole('listitem'),

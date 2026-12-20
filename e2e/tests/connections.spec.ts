@@ -174,8 +174,10 @@ test.describe('', { tag: needs() }, () => {
       await page.goto('/connections');
       await page.getByRole('button', { name: 'Connect Acme mail' }).click();
       const dialog = page.getByRole('dialog', { name: 'Connect Acme mail' });
+      const toVendor = dialog.getByRole('button', { name: 'Continue to Acme mail' });
+      await expect(toVendor).toBeVisible();
       await expect(dialog.getByRole('radiogroup')).toHaveCount(0);
-      await dialog.getByRole('button', { name: 'Continue to Acme mail' }).click();
+      await toVendor.click();
       await expect.poll(() => sent).toEqual([{ connector_id: 'acme_mail' }]);
     });
 

@@ -25,9 +25,9 @@ test.describe('', { tag: needs('kind:identity', 'mutable') }, () => {
     await expect(declared.getByText('/trigger/{token}', { exact: true })).toBeVisible();
     // Static text: no drag handle, no remove control.
     await expect(declared.getByRole('button')).toHaveCount(0);
-    await expect(
-      page.locator('[data-zone="zone-unassigned"]').getByText('/trigger/{token}', { exact: true }),
-    ).toHaveCount(0);
+    const unassigned = page.locator('[data-zone="zone-unassigned"]');
+    await expect(unassigned).toBeVisible();
+    await expect(unassigned.getByText('/trigger/{token}', { exact: true })).toHaveCount(0);
 
     const refused = await request.post('/api/auth/scopes', {
       headers: { Authorization: `Bearer ${API_KEY}` },

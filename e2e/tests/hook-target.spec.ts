@@ -98,8 +98,10 @@ test.describe('', { tag: needs() }, () => {
     await pick(page, form, 'Target kind', 'Session');
     await expect(form.getByText('Every event reaches this session.')).toBeVisible();
     await form.getByRole('combobox', { name: 'Session', exact: true }).click();
+    const open = page.getByRole('option', { name: /^assistant v2 · idle · opened / });
+    await expect(open).toBeVisible();
     await expect(page.getByRole('option', { name: /^assistant v2 · closed/ })).toHaveCount(0);
-    await page.getByRole('option', { name: /^assistant v2 · idle · opened / }).click();
+    await open.click();
     const write = nextRequest(page, 'POST', isHooks);
     await form.getByRole('button', { name: 'Register', exact: true }).click();
 

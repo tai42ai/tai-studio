@@ -71,6 +71,8 @@ test.describe('', { tag: needs() }, () => {
     await openServedEndpoints(page);
 
     const slug = page.getByLabel('Slug');
+    // The warning compares the slug with the listed sub-MCPs.
+    await expect(page.getByRole('row', { name: /existing/ })).toBeVisible();
     // A fresh slug draws no swap warning.
     await slug.fill('brand-new');
     await expect(page.getByRole('alert').filter({ hasText: 'already exists' })).toHaveCount(0);

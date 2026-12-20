@@ -40,8 +40,9 @@ import { type APIRequestContext, expect, type Locator, type Page, test } from '@
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { withBootApi } from './boot-api';
-import { gone, ok, seedCredential } from './helpers';
+import { ok, seedCredential } from './helpers';
 import { actingAsSession, stubSession } from './session-stubs';
+import { removeStateFixtures } from './state-fixtures';
 
 const VIEWPORT = { width: 1440, height: 900 } as const;
 
@@ -49,8 +50,10 @@ const OUT_DIR =
   process.env.TEMPLATED_TEXT_SHOTS_DIR ??
   fileURLToPath(new URL('../test-results/templated-text-shots', import.meta.url));
 
-const STATE = 'counters';
-const TEMPLATE = 'tally';
+/** This run's own names, so a record the stack already holds is never written over. */
+const STAMP = String(Date.now());
+const STATE = `e2e-templated-counters-${STAMP}`;
+const TEMPLATE = `e2e-templated-tally-${STAMP}`;
 /** The real-shaped catalog the picker-populated frames serve through `page.route`. */
 const CATALOG = ['welcome', 'greeting'] as const;
 
@@ -58,7 +61,7 @@ const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
 /** Seed a state + a state-template carrying an `input` and an `update` template-jq,
  * and attach it — so the binding editor can attach, inject an input, and add an
- * update. Idempotent. */
+ * update. */
 async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
     await api.put(`/api/states/${STATE}`, {
@@ -79,7 +82,7 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   );
 
   await ok(
-    await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
+    await api.put(`/api/state-templates/${TEMPLATE}`, {
       data: {
         document: {
           kind: 'state-template',
@@ -94,10 +97,6 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
     'upload template document',
   );
 
-  await gone(
-    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
-    'detach the template',
-  );
   await ok(
     await api.put(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
       data: { path: [], parameters: {}, declarations: {} },
@@ -106,10 +105,9 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   );
 }
 
-test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }, () => {
+test.describe('', { tag: needs() }, () => {
   test.beforeAll(async () => {
     await mkdir(OUT_DIR, { recursive: true });
-    await withBootApi(seedBindingFixture);
   });
 
   /** Fulfil `GET /api/templates` with a real-shaped name list, so the stored-mode picker
@@ -272,8 +270,8 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }
     readonly clean?: (page: Page) => Locator;
   }
 
-  const FRAMES: readonly Frame[] = [
-    // --- State-binding editor (preset create dialog) --------------------------
+  /** The state-binding editor on the preset create dialog. */
+  const BINDING_FRAMES: readonly Frame[] = [
     {
       // Subject + scope + a custom input injection + an update (jq/adapter/op id), all
       // inline: the shared control in every binding slot at once.
@@ -318,6 +316,10 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }
       target: (page) => page.getByRole('dialog'),
       clean: (page) => page.getByRole('dialog'),
     },
+  ];
+
+  /** The binding editor over a template catalog that fails to load. */
+  const BINDING_CATALOG_ERROR: readonly Frame[] = [
     {
       // Storage present but the catalog door fails: the lean boot serves no
       // `/api/templates`, so switching to stored mode meets the load error (with a Retry)
@@ -339,8 +341,10 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }
       ready: (page) => control(page, 'Subject').getByRole('button', { name: 'Retry' }),
       target: (page) => control(page, 'Subject'),
     },
+  ];
 
-    // --- Hooks register form --------------------------------------------------
+  /** The hooks register form, and the Edit dialog of a saved hook. */
+  const HOOK_FRAMES: readonly Frame[] = [
     {
       name: 'hooks-condition-expr-inline',
       path: '/hooks',
@@ -374,62 +378,6 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }
       target: (page) => page.getByRole('form', { name: 'Register hook' }),
       clean: (page) => page.getByRole('form', { name: 'Register hook' }),
     },
-    // --- API-keys policy section (create-key dialog) --------------------------
-    {
-      name: 'policy-condition-inline',
-      path: '/settings?tab=api-keys',
-      action: async (page) => {
-        await openCreateKeyDialog(page);
-      },
-      ready: (page) => page.getByRole('radiogroup', { name: 'Condition source' }),
-      target: (page) => page.getByRole('dialog', { name: 'Create API key' }),
-      clean: (page) => page.getByRole('dialog', { name: 'Create API key' }),
-    },
-    {
-      name: 'policy-condition-stored',
-      path: '/settings?tab=api-keys',
-      catalog: CATALOG,
-      action: async (page) => {
-        await openCreateKeyDialog(page);
-        await openStoredPicker(page, 'Condition');
-      },
-      ready: (page) => page.getByRole('option', { name: CATALOG[0], exact: true }).first(),
-      clean: (page) => control(page, 'Condition'),
-    },
-    {
-      name: 'policy-condition-renderparams',
-      path: '/settings?tab=api-keys',
-      catalog: CATALOG,
-      action: async (page) => {
-        await openCreateKeyDialog(page);
-        await addRenderParam(page, 'Condition', 'locale', 'en');
-      },
-      ready: (page) => page.getByRole('group', { name: 'Condition render parameters' }),
-      target: (page) => page.getByRole('dialog', { name: 'Create API key' }),
-      clean: (page) => page.getByRole('dialog', { name: 'Create API key' }),
-    },
-    {
-      // Storage present, catalog door fails — the picker-load error, mirroring the
-      // binding one on this screen.
-      name: 'policy-condition-picker-error',
-      path: '/settings?tab=api-keys',
-      action: async (page) => {
-        await openCreateKeyDialog(page);
-        await page
-          .getByRole('radiogroup', { name: 'Condition source' })
-          .getByRole('radio', {
-            name: 'Stored template',
-          })
-          .click();
-        await control(page, 'Condition').getByRole('button', { name: 'Retry' }).waitFor({
-          state: 'visible',
-        });
-      },
-      ready: (page) => control(page, 'Condition').getByRole('button', { name: 'Retry' }),
-      target: (page) => control(page, 'Condition'),
-    },
-
-    // --- Storage absent (stubbed present: false) ------------------------------
     {
       // No storage backend: the condition field offers the inline editor alone — no source
       // toggle, no catalog fetch, no error. That the shared error card is absent proves the
@@ -439,6 +387,10 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }
       storage: 'absent',
       action: async (page) => {
         await page.getByRole('form', { name: 'Register hook' }).waitFor({ state: 'visible' });
+        await page
+          .getByRole('form', { name: 'Register hook' })
+          .getByRole('textbox', { name: 'Condition' })
+          .waitFor({ state: 'visible' });
         // The stored source is not offered where it cannot work.
         await expect(page.getByRole('radiogroup', { name: 'Condition source' })).toHaveCount(0);
       },
@@ -489,6 +441,67 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }
     },
   ];
 
+  /** The API-keys policy section on the create-key dialog. */
+  const POLICY_FRAMES: readonly Frame[] = [
+    {
+      name: 'policy-condition-inline',
+      path: '/settings?tab=api-keys',
+      action: async (page) => {
+        await openCreateKeyDialog(page);
+      },
+      ready: (page) => page.getByRole('radiogroup', { name: 'Condition source' }),
+      target: (page) => page.getByRole('dialog', { name: 'Create API key' }),
+      clean: (page) => page.getByRole('dialog', { name: 'Create API key' }),
+    },
+    {
+      name: 'policy-condition-stored',
+      path: '/settings?tab=api-keys',
+      catalog: CATALOG,
+      action: async (page) => {
+        await openCreateKeyDialog(page);
+        await openStoredPicker(page, 'Condition');
+      },
+      ready: (page) => page.getByRole('option', { name: CATALOG[0], exact: true }).first(),
+      clean: (page) => control(page, 'Condition'),
+    },
+    {
+      name: 'policy-condition-renderparams',
+      path: '/settings?tab=api-keys',
+      catalog: CATALOG,
+      action: async (page) => {
+        await openCreateKeyDialog(page);
+        await addRenderParam(page, 'Condition', 'locale', 'en');
+      },
+      ready: (page) => page.getByRole('group', { name: 'Condition render parameters' }),
+      target: (page) => page.getByRole('dialog', { name: 'Create API key' }),
+      clean: (page) => page.getByRole('dialog', { name: 'Create API key' }),
+    },
+  ];
+
+  /** The policy section over a template catalog that fails to load. */
+  const POLICY_CATALOG_ERROR: readonly Frame[] = [
+    {
+      // Storage present, catalog door fails — the picker-load error, mirroring the
+      // binding one on this screen.
+      name: 'policy-condition-picker-error',
+      path: '/settings?tab=api-keys',
+      action: async (page) => {
+        await openCreateKeyDialog(page);
+        await page
+          .getByRole('radiogroup', { name: 'Condition source' })
+          .getByRole('radio', {
+            name: 'Stored template',
+          })
+          .click();
+        await control(page, 'Condition').getByRole('button', { name: 'Retry' }).waitFor({
+          state: 'visible',
+        });
+      },
+      ready: (page) => control(page, 'Condition').getByRole('button', { name: 'Retry' }),
+      target: (page) => control(page, 'Condition'),
+    },
+  ];
+
   /** Open the create-key dialog on the API-keys tab (the wildcard key is full-mint). */
   async function openCreateKeyDialog(page: Page): Promise<void> {
     await page.getByRole('tab', { name: 'API keys' }).click();
@@ -496,42 +509,66 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:no-storage') }
     await page.getByRole('dialog', { name: 'Create API key' }).waitFor({ state: 'visible' });
   }
 
-  for (const theme of ['light', 'dark'] as const) {
-    test.describe(`TemplatedTextField frames (${theme})`, () => {
-      test.use({ colorScheme: theme, viewport: VIEWPORT });
+  /** Capture each of `frames` in both themes. */
+  function captureFrames(frames: readonly Frame[]): void {
+    for (const theme of ['light', 'dark'] as const) {
+      test.describe(`TemplatedTextField frames (${theme})`, () => {
+        test.use({ colorScheme: theme, viewport: VIEWPORT });
 
-      for (const frame of FRAMES) {
-        test(frame.name, async ({ page }) => {
-          await seedCredential(page);
-          // Routes must be in place before the navigation whose mount fires the queries.
-          // The lean boot answers `/api/storage` `present: false` (the core presence read),
-          // so every frame stubs the signal (present / absent / loading) to drive its state
-          // deterministically rather than relying on that live default.
-          await stubStorage(page, frame.storage ?? 'present');
-          if (frame.hooksList !== undefined) await stubHooksList(page, frame.hooksList);
-          if (frame.catalog !== undefined) await stubCatalog(page, frame.catalog);
-          if (frame.session !== undefined) await stubSession(page, frame.session);
-          await page.goto(frame.path, { waitUntil: 'domcontentloaded' });
-          await frame.action(page);
-          await frame.ready(page).waitFor({ state: 'visible' });
+        for (const frame of frames) {
+          test(frame.name, async ({ page }) => {
+            await seedCredential(page);
+            // Routes must be in place before the navigation whose mount fires the queries.
+            // The lean boot answers `/api/storage` `present: false` (the core presence read),
+            // so every frame stubs the signal (present / absent / loading) to drive its state
+            // deterministically rather than relying on that live default.
+            await stubStorage(page, frame.storage ?? 'present');
+            if (frame.hooksList !== undefined) await stubHooksList(page, frame.hooksList);
+            if (frame.catalog !== undefined) await stubCatalog(page, frame.catalog);
+            if (frame.session !== undefined) await stubSession(page, frame.session);
+            await page.goto(frame.path, { waitUntil: 'domcontentloaded' });
+            await frame.action(page);
+            await frame.ready(page).waitFor({ state: 'visible' });
 
-          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-          const clean = frame.clean?.(page);
-          if (clean !== undefined) {
-            await expect(clean.locator(ERROR_CARD)).toHaveCount(0);
-          }
+            await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+            const clean = frame.clean?.(page);
+            if (clean !== undefined) {
+              await expect(clean.locator(ERROR_CARD)).toHaveCount(0);
+            }
 
-          await page.waitForTimeout(500);
-          const target = frame.target?.(page);
-          if (target !== undefined) {
-            await target.screenshot({ path: `${OUT_DIR}/${frame.name}-${theme}.png` });
-          } else {
-            // A VIEWPORT shot (not full-page): the open template picker is a portalled
-            // popover, and a full-page capture resizes the viewport, which dismisses it.
-            await page.screenshot({ path: `${OUT_DIR}/${frame.name}-${theme}.png` });
-          }
-        });
-      }
-    });
+            await page.waitForTimeout(500);
+            const target = frame.target?.(page);
+            if (target !== undefined) {
+              await target.screenshot({ path: `${OUT_DIR}/${frame.name}-${theme}.png` });
+            } else {
+              // A VIEWPORT shot (not full-page): the open template picker is a portalled
+              // popover, and a full-page capture resizes the viewport, which dismisses it.
+              await page.screenshot({ path: `${OUT_DIR}/${frame.name}-${theme}.png` });
+            }
+          });
+        }
+      });
+    }
   }
+
+  test.describe('', { tag: needs('kind:states', 'kind:versioning', 'mutable') }, () => {
+    test.beforeAll(() => withBootApi(seedBindingFixture));
+    test.afterAll(() =>
+      withBootApi((api) => removeStateFixtures(api, { state: STATE, template: TEMPLATE })),
+    );
+
+    captureFrames(BINDING_FRAMES);
+    test.describe('', { tag: needs('setting:no-storage') }, () => {
+      captureFrames(BINDING_CATALOG_ERROR);
+    });
+  });
+
+  captureFrames(HOOK_FRAMES);
+
+  test.describe('', { tag: needs('kind:identity') }, () => {
+    captureFrames(POLICY_FRAMES);
+    test.describe('', { tag: needs('setting:no-storage') }, () => {
+      captureFrames(POLICY_CATALOG_ERROR);
+    });
+  });
 });

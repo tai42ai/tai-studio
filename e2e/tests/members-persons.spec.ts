@@ -206,6 +206,8 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       await dialog.getByRole('button', { name: 'Remove' }).click();
 
       await sent;
+      // The open dialog hides the table from role queries, so its other row is read first.
+      await expect(people.getByRole('row', { name: /member@example\.com/ })).toBeVisible();
       await expect(people.getByRole('rowheader', { name: 'Ada' })).toHaveCount(0);
     });
 

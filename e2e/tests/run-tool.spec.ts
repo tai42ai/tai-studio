@@ -32,14 +32,20 @@ const RUN_PANEL = fileURLToPath(
   new URL('../../packages/features/tools/src/RunPanel.tsx', import.meta.url),
 );
 
-const declared = needs(
+const pluginTool = needs('kind:studio_plugins:reference_plugin');
+const subjectTarget = needs(
+  'kind:studio_plugins:reference_plugin',
+  'mutable',
+  'setting:conversations',
+);
+const callerAsk = needs(
   'kind:interactions',
   'kind:studio_plugins:reference_plugin',
   'mutable',
   'setting:conversations',
 );
 
-test.describe('', { tag: declared }, () => {
+test.describe('', { tag: needs() }, () => {
   /**
    * The positive control for the `tool-run-timeout` absence assertion below.
    *
@@ -61,61 +67,65 @@ test.describe('', { tag: declared }, () => {
     });
   });
 
-  test('an interactive tool blocks; answering completes the run and the result lands on the panel', async ({
-    page,
-  }) => {
-    await seedCredential(page);
+  test.describe('', { tag: needs('kind:interactions', 'mutable', 'setting:ask-tool') }, () => {
+    test('an interactive tool blocks; answering completes the run and the result lands on the panel', async ({
+      page,
+    }) => {
+      await seedCredential(page);
 
-    // A unique question so the list-door lookup matches this run's pending question
-    // and never a stale one.
-    const question = `Approve the e2e run ${String(Date.now())}?`;
+      // A unique question so the list-door lookup matches this run's pending question
+      // and never a stale one.
+      const question = `Approve the e2e run ${String(Date.now())}?`;
 
-    await page.goto('/tools?tool=ask');
-    // The ask auto-form (no plugin panel) renders its schema fields.
-    await page.getByLabel(/^question/i).fill(question);
-    await page.getByRole('button', { name: 'Run', exact: true }).click();
+      await page.goto('/tools?tool=ask');
+      // The ask auto-form (no plugin panel) renders its schema fields.
+      await page.getByLabel(/^question/i).fill(question);
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
 
-    // The Run button holds its pending state while the POST is held open.
-    await expect(page.getByRole('button', { name: 'Running…' })).toBeVisible();
+      // The Run button holds its pending state while the POST is held open.
+      await expect(page.getByRole('button', { name: 'Running…' })).toBeVisible();
 
-    // The blocked-server-side question is pending, so the list door (GET
-    // /api/interactions) returns it — findInteractionId pages that door for its id.
-    const interactionId = await findInteractionId(page, question);
-    expect(interactionId).toMatch(/[0-9a-f-]{36}/);
+      // The blocked-server-side question is pending, so the list door (GET
+      // /api/interactions) returns it — findInteractionId pages that door for its id.
+      const interactionId = await findInteractionId(page, question);
+      expect(interactionId).toMatch(/[0-9a-f-]{36}/);
 
-    // Answer through the real authed door — this releases the blocked run.
-    await answerInteraction(page, interactionId, 'yes proceed');
+      // Answer through the real authed door — this releases the blocked run.
+      await answerInteraction(page, interactionId, 'yes proceed');
 
-    // The completed result lands on the panel and renders in the typed viewer. The
-    // text answer renders as escaped preformatted text (no HTML sink).
-    const resultSection = page.getByRole('heading', { name: 'Result' });
-    await expect(resultSection).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('yes proceed')).toBeVisible();
+      // The completed result lands on the panel and renders in the typed viewer. The
+      // text answer renders as escaped preformatted text (no HTML sink).
+      const resultSection = page.getByRole('heading', { name: 'Result' });
+      await expect(resultSection).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText('yes proceed')).toBeVisible();
+    });
   });
 
-  test("a failing tool surfaces the server's OWN message loudly on the panel (never swallowed)", async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await page.goto('/tools?tool=studio_demo_fail');
+  test.describe('', { tag: pluginTool }, () => {
+    test("a failing tool surfaces the server's OWN message loudly on the panel (never swallowed)", async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await page.goto('/tools?tool=studio_demo_fail');
 
-    // A unique reason, so the assertion cannot be satisfied by a stale or generic
-    // alert. `studio_demo_fail` raises with whatever `reason` carries and the
-    // run-tool door returns that text unchanged, so this exact string is what the
-    // panel owes the operator — a swallowed or re-worded failure fails here.
-    const reason = `intentional e2e failure ${String(Date.now())}`;
-    await page.getByLabel(/^reason/i).fill(reason);
-    await page.getByRole('button', { name: 'Run', exact: true }).click();
+      // A unique reason, so the assertion cannot be satisfied by a stale or generic
+      // alert. `studio_demo_fail` raises with whatever `reason` carries and the
+      // run-tool door returns that text unchanged, so this exact string is what the
+      // panel owes the operator — a swallowed or re-worded failure fails here.
+      const reason = `intentional e2e failure ${String(Date.now())}`;
+      await page.getByLabel(/^reason/i).fill(reason);
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
 
-    // The GENERIC loud error surface specifically — the "still executing
-    // server-side" notice is a `role="alert"` of its own, as is a background-run
-    // failure, and any of them would satisfy a bare alert assertion.
-    const errorState = page.getByRole('alert').filter({ hasText: 'Something went wrong' });
-    await expect(errorState).toBeVisible({ timeout: 15_000 });
-    await expect(errorState).toContainText(reason);
-    await expect(page.getByTestId('tool-run-timeout')).toHaveCount(0);
-    // The run failed, so the typed result viewer must not have rendered.
-    await expect(page.getByRole('heading', { name: 'Result' })).toHaveCount(0);
+      // The GENERIC loud error surface specifically — the "still executing
+      // server-side" notice is a `role="alert"` of its own, as is a background-run
+      // failure, and any of them would satisfy a bare alert assertion.
+      const errorState = page.getByRole('alert').filter({ hasText: 'Something went wrong' });
+      await expect(errorState).toBeVisible({ timeout: 15_000 });
+      await expect(errorState).toContainText(reason);
+      await expect(page.getByTestId('tool-run-timeout')).toHaveCount(0);
+      // The run failed, so the typed result viewer must not have rendered.
+      await expect(page.getByRole('heading', { name: 'Result' })).toHaveCount(0);
+    });
   });
 
   /**
@@ -133,74 +143,80 @@ test.describe('', { tag: declared }, () => {
     return (await request).postDataJSON() as { subject?: unknown };
   }
 
-  test('the Subject section collapsed by default sends no subject on a plain run', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await page.goto('/tools?tool=studio_demo_form');
-    await page.getByLabel('name', { exact: true }).fill('Ada');
+  test.describe('', { tag: pluginTool }, () => {
+    test('the Subject section collapsed by default sends no subject on a plain run', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await page.goto('/tools?tool=studio_demo_form');
+      await page.getByLabel('name', { exact: true }).fill('Ada');
 
-    // The Subject section is collapsed, so a plain run must send no `subject`.
-    const body = await runToolBody(page, async () => {
-      await page.getByRole('button', { name: 'Run', exact: true }).click();
+      // The Subject section is collapsed, so a plain run must send no `subject`.
+      const body = await runToolBody(page, async () => {
+        await page.getByRole('button', { name: 'Run', exact: true }).click();
+      });
+      expect(body.subject).toBeUndefined();
     });
-    expect(body.subject).toBeUndefined();
   });
 
-  test('an expanded, filled Subject section sends the chosen subject on the run', async ({
-    page,
-  }) => {
-    await seedCredential(page);
+  test.describe('', { tag: subjectTarget }, () => {
+    test('an expanded, filled Subject section sends the chosen subject on the run', async ({
+      page,
+    }) => {
+      await seedCredential(page);
 
-    // A real conversation route so the Subject target select offers a target to pick; its
-    // tool target needs no LLM to bind (the attach check accepts a mapped tool door).
-    const routeName = `subject-e2e-${String(Date.now())}`;
-    const created = await page.request.post(`/api/conversations/${routeName}`, {
-      headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-      data: {
-        door: 'api:conversations-messages',
+      // A real conversation route so the Subject target select offers a target to pick; its
+      // tool target needs no LLM to bind (the attach check accepts a mapped tool door).
+      const routeName = `subject-e2e-${String(Date.now())}`;
+      const created = await page.request.post(`/api/conversations/${routeName}`, {
+        headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
+        data: {
+          door: 'api:conversations-messages',
+          target_kind: 'tool',
+          target_name: 'studio_demo_echo',
+          start_expr: { content: '{ message: .message }' },
+          reply_expr: { content: '{ text: .result }' },
+          runs_as: EXECUTION_KEY_ID,
+          callback_url: 'https://run-tool-subject.invalid/cb',
+        },
+      });
+      expect(created.status()).toBe(200);
+
+      await page.goto('/tools?tool=studio_demo_form');
+      await page.getByLabel('name', { exact: true }).fill('Ada');
+
+      await page.getByRole('button', { name: 'Subject (optional)' }).click();
+      // The target select's accessible name is its Field label ('Target'); the wrapping
+      // Field id outranks the section's `aria-label`.
+      await page.getByRole('combobox', { name: 'Target' }).click();
+      await page.getByRole('option', { name: 'tool · studio_demo_echo' }).click();
+      await page.getByLabel('Subject kind').fill('person');
+      await page.getByLabel('Subject key').fill('a-42');
+
+      const body = await runToolBody(page, async () => {
+        await page.getByRole('button', { name: 'Run', exact: true }).click();
+      });
+      expect(body.subject).toEqual({
         target_kind: 'tool',
         target_name: 'studio_demo_echo',
-        start_expr: { content: '{ message: .message }' },
-        reply_expr: { content: '{ text: .result }' },
-        runs_as: EXECUTION_KEY_ID,
-        callback_url: 'https://run-tool-subject.invalid/cb',
-      },
-    });
-    expect(created.status()).toBe(200);
-
-    await page.goto('/tools?tool=studio_demo_form');
-    await page.getByLabel('name', { exact: true }).fill('Ada');
-
-    await page.getByRole('button', { name: 'Subject (optional)' }).click();
-    // The target select's accessible name is its Field label ('Target'); the wrapping
-    // Field id outranks the section's `aria-label`.
-    await page.getByRole('combobox', { name: 'Target' }).click();
-    await page.getByRole('option', { name: 'tool · studio_demo_echo' }).click();
-    await page.getByLabel('Subject kind').fill('person');
-    await page.getByLabel('Subject key').fill('a-42');
-
-    const body = await runToolBody(page, async () => {
-      await page.getByRole('button', { name: 'Run', exact: true }).click();
-    });
-    expect(body.subject).toEqual({
-      target_kind: 'tool',
-      target_name: 'studio_demo_echo',
-      kind: 'person',
-      key: 'a-42',
+        kind: 'person',
+        key: 'a-42',
+      });
     });
   });
 
-  test('the Subject toggle is reachable and operable from the keyboard', async ({ page }) => {
-    await seedCredential(page);
-    await page.goto('/tools?tool=studio_demo_form');
-    await expect(page.getByRole('button', { name: 'Run in background' })).toBeVisible();
+  test.describe('', { tag: pluginTool }, () => {
+    test('the Subject toggle is reachable and operable from the keyboard', async ({ page }) => {
+      await seedCredential(page);
+      await page.goto('/tools?tool=studio_demo_form');
+      await expect(page.getByRole('button', { name: 'Run in background' })).toBeVisible();
 
-    const toggle = page.getByRole('button', { name: 'Subject (optional)' });
-    await toggle.focus();
-    await expect(toggle).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.getByLabel('Subject kind')).toBeVisible();
+      const toggle = page.getByRole('button', { name: 'Subject (optional)' });
+      await toggle.focus();
+      await expect(toggle).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByLabel('Subject kind')).toBeVisible();
+    });
   });
 
   /**
@@ -241,97 +257,113 @@ test.describe('', { tag: declared }, () => {
     await page.getByLabel('Subject key').fill(key);
   }
 
-  test('a caller-ask run renders the read-only asks list with the prompt and its copyable id', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await createToolRoute(page, `parking-list-${String(Date.now())}`);
+  test.describe('', { tag: callerAsk }, () => {
+    test('a caller-ask run renders the read-only asks list with the prompt and its copyable id', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await createToolRoute(page, `parking-list-${String(Date.now())}`);
 
-    const prompt = `Approve the caller ask ${String(Date.now())}?`;
-    await page.goto('/tools?tool=parking_ask');
-    await page.getByLabel(/^prompt$/i).fill(prompt);
-    await fillSubject(page, 'thread', `k-${String(Date.now())}`);
-    await page.getByRole('button', { name: 'Run', exact: true }).click();
+      const prompt = `Approve the caller ask ${String(Date.now())}?`;
+      await page.goto('/tools?tool=parking_ask');
+      await page.getByLabel(/^prompt$/i).fill(prompt);
+      await fillSubject(page, 'thread', `k-${String(Date.now())}`);
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
 
-    const list = page.getByTestId('asks-list');
-    await expect(list).toBeVisible({ timeout: 15_000 });
-    await expect(list.getByTestId('ask-row')).toHaveCount(1);
-    await expect(list.getByText(prompt)).toBeVisible();
-    // The id an operator copies into a resume_parked run carries its accessible label.
-    await expect(list.getByLabel(/^Ask id [0-9a-f-]{36}$/)).toBeVisible();
+      const list = page.getByTestId('asks-list');
+      await expect(list).toBeVisible({ timeout: 15_000 });
+      await expect(list.getByTestId('ask-row')).toHaveCount(1);
+      await expect(list.getByText(prompt)).toBeVisible();
+      // The id an operator copies into a resume_parked run carries its accessible label.
+      await expect(list.getByLabel(/^Ask id [0-9a-f-]{36}$/)).toBeVisible();
+    });
   });
 
-  test('a run that parks only a user ask shows the read-only "no open asks" note', async ({
-    page,
-  }) => {
-    await seedCredential(page);
+  test.describe(
+    '',
+    { tag: needs('kind:interactions', 'kind:studio_plugins:reference_plugin', 'mutable') },
+    () => {
+      test('a run that parks only a user ask shows the read-only "no open asks" note', async ({
+        page,
+      }) => {
+        await seedCredential(page);
 
-    const prompt = `User park ${String(Date.now())}?`;
-    await page.goto('/tools?tool=parking_ask');
-    await page.getByLabel(/^prompt$/i).fill(prompt);
-    // Addressed to the user, not the caller: the run parks with no caller ask for the
-    // panel to list, so it shows the empty note rather than an asks list.
-    await page.getByLabel(/^to$/i).fill('user');
-    await page.getByRole('button', { name: 'Run', exact: true }).click();
+        const prompt = `User park ${String(Date.now())}?`;
+        await page.goto('/tools?tool=parking_ask');
+        await page.getByLabel(/^prompt$/i).fill(prompt);
+        // Addressed to the user, not the caller: the run parks with no caller ask for the
+        // panel to list, so it shows the empty note rather than an asks list.
+        await page.getByLabel(/^to$/i).fill('user');
+        await page.getByRole('button', { name: 'Run', exact: true }).click();
 
-    await expect(page.getByTestId('run-parked-note')).toHaveText(
-      'This run parked with no open asks.',
-      { timeout: 15_000 },
-    );
-    await expect(page.getByTestId('asks-list')).toHaveCount(0);
+        const interactionId = await findInteractionId(page, prompt);
+        try {
+          await expect(page.getByTestId('run-parked-note')).toHaveText(
+            'This run parked with no open asks.',
+            { timeout: 15_000 },
+          );
+          await expect(page.getByTestId('asks-list')).toHaveCount(0);
+        } finally {
+          // Resolve the parked user ask so it never lingers as a pending human question on the
+          // stack's inbox badge.
+          await answerInteraction(page, interactionId, 'done');
+        }
+      });
+    },
+  );
 
-    // Resolve the parked user ask so it never lingers as a pending human question on the
-    // shared skeleton's inbox badge.
-    const interactionId = await findInteractionId(page, prompt);
-    await answerInteraction(page, interactionId, 'done');
-  });
+  test.describe('', { tag: callerAsk }, () => {
+    test('many long caller asks truncate in a bounded, inner-scrolling list; each id stays reachable', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await createToolRoute(page, `parking-many-${String(Date.now())}`);
 
-  test('many long caller asks truncate in a bounded, inner-scrolling list; each id stays reachable', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await createToolRoute(page, `parking-many-${String(Date.now())}`);
+      const longPrompt = 'A very long caller-ask prompt that must clip to one line '
+        .repeat(3)
+        .trim();
+      await page.goto('/tools?tool=parking_ask');
+      await page.getByLabel(/^prompt$/i).fill(longPrompt);
+      await page.getByLabel(/^count$/i).fill('12');
+      await fillSubject(page, 'thread', `k-${String(Date.now())}`);
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
 
-    const longPrompt = 'A very long caller-ask prompt that must clip to one line '.repeat(3).trim();
-    await page.goto('/tools?tool=parking_ask');
-    await page.getByLabel(/^prompt$/i).fill(longPrompt);
-    await page.getByLabel(/^count$/i).fill('12');
-    await fillSubject(page, 'thread', `k-${String(Date.now())}`);
-    await page.getByRole('button', { name: 'Run', exact: true }).click();
+      const list = page.getByTestId('asks-list');
+      await expect(list).toBeVisible({ timeout: 15_000 });
+      await expect(list.getByTestId('ask-row')).toHaveCount(12);
 
-    const list = page.getByTestId('asks-list');
-    await expect(list).toBeVisible({ timeout: 15_000 });
-    await expect(list.getByTestId('ask-row')).toHaveCount(12);
+      // The list scrolls within its own bounded height rather than growing the panel.
+      expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 
-    // The list scrolls within its own bounded height rather than growing the panel.
-    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      // A pane that scrolls must be reachable without a pointer (WCAG 2.1.1): while it
+      // overflows the list IS a focusable, named scroll region, so a keyboard user can land
+      // on it and drive it. The read-only rows carry no tab stops of their own, so this is
+      // the only way to reach the hidden asks by keyboard.
+      const region = page.getByRole('region', { name: 'Caller asks' });
+      await expect(region).toHaveAttribute('tabindex', '0');
+      // The region IS the asks list itself (its own scrolling box), not a wrapper.
+      await expect(region).toHaveAttribute('data-testid', 'asks-list');
+      await region.focus();
+      await expect(region).toBeFocused();
+      // Arrow keys scroll the focused region, bringing the clipped-off asks into view.
+      expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(async () => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 
-    // A pane that scrolls must be reachable without a pointer (WCAG 2.1.1): while it
-    // overflows the list IS a focusable, named scroll region, so a keyboard user can land
-    // on it and drive it. The read-only rows carry no tab stops of their own, so this is
-    // the only way to reach the hidden asks by keyboard.
-    const region = page.getByRole('region', { name: 'Caller asks' });
-    await expect(region).toHaveAttribute('tabindex', '0');
-    // The region IS the asks list itself (its own scrolling box), not a wrapper.
-    await expect(region).toHaveAttribute('data-testid', 'asks-list');
-    await region.focus();
-    await expect(region).toBeFocused();
-    // Arrow keys scroll the focused region, bringing the clipped-off asks into view.
-    expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await expect.poll(async () => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      // Each prompt clips to one line but keeps its full text as a title tooltip.
+      const firstPrompt = list.getByTestId('ask-row').first().locator('p').first();
+      await expect(firstPrompt).toHaveAttribute('title', /A very long caller-ask prompt/);
+      expect(await firstPrompt.evaluate((el) => getComputedStyle(el).textOverflow)).toBe(
+        'ellipsis',
+      );
 
-    // Each prompt clips to one line but keeps its full text as a title tooltip.
-    const firstPrompt = list.getByTestId('ask-row').first().locator('p').first();
-    await expect(firstPrompt).toHaveAttribute('title', /A very long caller-ask prompt/);
-    expect(await firstPrompt.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
-
-    // Every row stays reachable despite the truncation: each id an operator copies into a
-    // resume_parked run keeps its accessible label and whole-in-one-gesture selection, so a
-    // clipped prompt never hides the row's actionable value from assistive tech.
-    await expect(list.getByLabel(/^Ask id [0-9a-f-]{36}$/)).toHaveCount(12);
-    const firstId = list.getByLabel(/^Ask id [0-9a-f-]{36}$/).first();
-    expect(await firstId.evaluate((el) => getComputedStyle(el).userSelect)).toBe('all');
+      // Every row stays reachable despite the truncation: each id an operator copies into a
+      // resume_parked run keeps its accessible label and whole-in-one-gesture selection, so a
+      // clipped prompt never hides the row's actionable value from assistive tech.
+      await expect(list.getByLabel(/^Ask id [0-9a-f-]{36}$/)).toHaveCount(12);
+      const firstId = list.getByLabel(/^Ask id [0-9a-f-]{36}$/).first();
+      expect(await firstId.evaluate((el) => getComputedStyle(el).userSelect)).toBe('all');
+    });
   });
 });

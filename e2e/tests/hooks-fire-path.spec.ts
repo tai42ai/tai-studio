@@ -32,11 +32,15 @@ import {
   gateOffSession,
   KEY_LIST_FORBIDDEN_NOTE,
   keySession,
+  namedKeySession,
   nextRequest,
   serveWrite,
   stubKeyList,
   stubSession,
 } from './session-stubs';
+
+/** The key the session cases sign in with, whatever identity the stack's own is. */
+const SESSION_KEY_ID = 'e2e-session-key';
 
 /** The register form — the page also carries a topic filter and the bind form. */
 function registerForm(page: Page): Locator {
@@ -60,102 +64,104 @@ function hookRow(page: Page, name: string): Locator {
   return page.getByRole('row', { name: new RegExp(name) });
 }
 
-const declared = needs(
+const registered = needs(
   'kind:identity',
   'kind:webhook_verifiers:github',
   'mutable',
   'setting:hooks',
 );
 
-test.describe('', { tag: declared }, () => {
-  test('register a hook with a bound execution key, and see it run AS that key', async ({
-    page,
-  }) => {
-    await loginViaUi(page);
-    await page.goto('/hooks');
+test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => {
+  test.describe('', { tag: registered }, () => {
+    test('register a hook with a bound execution key, and see it run AS that key', async ({
+      page,
+    }) => {
+      await loginViaUi(page);
+      await page.goto('/hooks');
 
-    const name = `e2e-runs-as-${Date.now().toString(36)}`;
-    await fillRegisterForm(page, { name, topic: 'e2e-hook-plain', tool: 'studio_demo_echo' });
-    await registerForm(page).getByRole('button', { name: 'Register' }).click();
+      const name = `e2e-runs-as-${Date.now().toString(36)}`;
+      await fillRegisterForm(page, { name, topic: 'e2e-hook-plain', tool: 'studio_demo_echo' });
+      await registerForm(page).getByRole('button', { name: 'Register' }).click();
 
-    const row = hookRow(page, name);
-    await expect(row).toBeVisible();
-    await expect(row).toContainText(EXECUTION_KEY_ID);
-  });
-
-  test('bind a verifier to a topic, then a hook on it shows the verifier-signed door', async ({
-    page,
-  }) => {
-    await loginViaUi(page);
-    await page.goto('/hooks');
-
-    const suffix = Date.now().toString(36);
-    const topic = `e2e-hook-verified-${suffix}`;
-    const name = `e2e-verified-${suffix}`;
-
-    // Bind a verifier to the topic via the ONE writer — the bind form.
-    const bindForm = page.getByRole('form', { name: 'Bind topic verifier' });
-    await bindForm.getByLabel('Topic').fill(topic);
-    const verifierPicker = bindForm.getByRole('combobox', { name: 'Verifier' });
-    await expect(
-      verifierPicker,
-      'this deployment registers no webhook verifier, so a verifier door cannot be exercised',
-    ).toBeVisible();
-    await verifierPicker.click();
-    await page.getByRole('option').first().click();
-    await bindForm.getByRole('button', { name: 'Bind verifier' }).click();
-    await expect(page.getByTestId(`topic-verifier-${topic}`)).toBeVisible();
-
-    // A hook on that topic inherits the topic's server-derived door.
-    await fillRegisterForm(page, { name, topic, tool: 'studio_demo_echo' });
-    await registerForm(page).getByRole('button', { name: 'Register' }).click();
-    const row = hookRow(page, name);
-    await expect(row).toBeVisible();
-    await expect(row).toContainText('Verifier-signed');
-  });
-
-  test("a key the server refuses to bind surfaces the server's message VERBATIM", async ({
-    page,
-  }) => {
-    await loginViaUi(page);
-
-    // A request-context-conditional key: not bindable as an execution identity.
-    const conditionalKeyId = `e2e-conditional-${Date.now().toString(36)}`;
-    const mint = await page.request.post('/api/auth/api-keys', {
-      headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-      data: {
-        user_id: conditionalKeyId,
-        description: 'request-context-conditional key (e2e)',
-        scopes: ['*'],
-        condition: { content: '.identity.description == "on-call"' },
-      },
+      const row = hookRow(page, name);
+      await expect(row).toBeVisible();
+      await expect(row).toContainText(EXECUTION_KEY_ID);
     });
-    expect(mint.status()).toBe(200);
 
-    await page.goto('/hooks');
-    const name = `e2e-refused-${Date.now().toString(36)}`;
-    const form = registerForm(page);
-    await form.getByLabel('Name').fill(name);
-    await form.getByLabel('Topic').fill('e2e-hook-refused');
-    await pickTool(page, form, 'studio_demo_echo');
-    await pickExecutionKey(page, form, conditionalKeyId);
+    test('bind a verifier to a topic, then a hook on it shows the verifier-signed door', async ({
+      page,
+    }) => {
+      await loginViaUi(page);
+      await page.goto('/hooks');
 
-    const refusal = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/hooks') &&
-        response.request().method() === 'POST' &&
-        !response.ok(),
-    );
-    await form.getByRole('button', { name: 'Register' }).click();
+      const suffix = Date.now().toString(36);
+      const topic = `e2e-hook-verified-${suffix}`;
+      const name = `e2e-verified-${suffix}`;
 
-    const body = (await (await refusal).json()) as { error?: string };
-    const message = body.error;
-    if (typeof message !== 'string') {
-      throw new Error(`the refusal carried no error message: ${JSON.stringify(body)}`);
-    }
-    // Rendered exactly as the server wrote it — never re-worded or summarised.
-    await expect(form.getByRole('alert')).toContainText(message);
-    await expect(hookRow(page, name)).toHaveCount(0);
+      // Bind a verifier to the topic via the ONE writer — the bind form.
+      const bindForm = page.getByRole('form', { name: 'Bind topic verifier' });
+      await bindForm.getByLabel('Topic').fill(topic);
+      const verifierPicker = bindForm.getByRole('combobox', { name: 'Verifier' });
+      await expect(
+        verifierPicker,
+        'this deployment registers no webhook verifier, so a verifier door cannot be exercised',
+      ).toBeVisible();
+      await verifierPicker.click();
+      await page.getByRole('option').first().click();
+      await bindForm.getByRole('button', { name: 'Bind verifier' }).click();
+      await expect(page.getByTestId(`topic-verifier-${topic}`)).toBeVisible();
+
+      // A hook on that topic inherits the topic's server-derived door.
+      await fillRegisterForm(page, { name, topic, tool: 'studio_demo_echo' });
+      await registerForm(page).getByRole('button', { name: 'Register' }).click();
+      const row = hookRow(page, name);
+      await expect(row).toBeVisible();
+      await expect(row).toContainText('Verifier-signed');
+    });
+
+    test("a key the server refuses to bind surfaces the server's message VERBATIM", async ({
+      page,
+    }) => {
+      await loginViaUi(page);
+
+      // A request-context-conditional key: not bindable as an execution identity.
+      const conditionalKeyId = `e2e-conditional-${Date.now().toString(36)}`;
+      const mint = await page.request.post('/api/auth/api-keys', {
+        headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
+        data: {
+          user_id: conditionalKeyId,
+          description: 'request-context-conditional key (e2e)',
+          scopes: ['*'],
+          condition: { content: '.identity.description == "on-call"' },
+        },
+      });
+      expect(mint.status()).toBe(200);
+
+      await page.goto('/hooks');
+      const name = `e2e-refused-${Date.now().toString(36)}`;
+      const form = registerForm(page);
+      await form.getByLabel('Name').fill(name);
+      await form.getByLabel('Topic').fill('e2e-hook-refused');
+      await pickTool(page, form, 'studio_demo_echo');
+      await pickExecutionKey(page, form, conditionalKeyId);
+
+      const refusal = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/hooks') &&
+          response.request().method() === 'POST' &&
+          !response.ok(),
+      );
+      await form.getByRole('button', { name: 'Register' }).click();
+
+      const body = (await (await refusal).json()) as { error?: string };
+      const message = body.error;
+      if (typeof message !== 'string') {
+        throw new Error(`the refusal carried no error message: ${JSON.stringify(body)}`);
+      }
+      // Rendered exactly as the server wrote it — never re-worded or summarised.
+      await expect(form.getByRole('alert')).toContainText(message);
+      await expect(hookRow(page, name)).toHaveCount(0);
+    });
   });
 
   /** Fill the register form's name, topic and tool, leaving the execution key to the case. */
@@ -171,18 +177,18 @@ test.describe('', { tag: declared }, () => {
   test.describe('the execution key a session can bind', () => {
     test('a key session over an empty key list binds its own identity', async ({ page }) => {
       await seedCredential(page);
-      await stubSession(page, keySession);
+      await stubSession(page, namedKeySession(SESSION_KEY_ID));
       await stubKeyList(page, { keys: [] });
       const name = `e2e-own-${Date.now().toString(36)}`;
       await serveWrite(page, 'POST', isHooks, { data: { name, registered: true } });
       await page.goto('/hooks');
 
       await fillHookFields(page, name);
-      await pickExecutionKey(page, registerForm(page));
+      await pickExecutionKey(page, registerForm(page), SESSION_KEY_ID);
       const write = nextRequest(page, 'POST', isHooks);
       await registerForm(page).getByRole('button', { name: 'Register' }).click();
 
-      expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+      expect(bodyOf(await write).runs_as).toBe(SESSION_KEY_ID);
     });
 
     test("a key session that leaves the key blank sends no key and reads the server's refusal under the picker", async ({
@@ -246,7 +252,7 @@ test.describe('', { tag: declared }, () => {
       page,
     }) => {
       await seedCredential(page);
-      await stubSession(page, keySession);
+      await stubSession(page, namedKeySession(SESSION_KEY_ID));
       await stubKeyList(page, { status: 403, error: 'Forbidden' });
       const name = `e2e-no-grant-${Date.now().toString(36)}`;
       await serveWrite(page, 'POST', isHooks, { data: { name, registered: true } });
@@ -256,11 +262,11 @@ test.describe('', { tag: declared }, () => {
       const form = registerForm(page);
       await expect(form.getByText(KEY_LIST_FORBIDDEN_NOTE, { exact: true })).toBeVisible();
       await expect(form.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-      await pickExecutionKey(page, form);
+      await pickExecutionKey(page, form, SESSION_KEY_ID);
       const write = nextRequest(page, 'POST', isHooks);
       await form.getByRole('button', { name: 'Register' }).click();
 
-      expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+      expect(bodyOf(await write).runs_as).toBe(SESSION_KEY_ID);
     });
   });
 });

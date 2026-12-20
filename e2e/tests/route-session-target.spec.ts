@@ -48,8 +48,10 @@ test.describe('', { tag: needs() }, () => {
       ),
     ).toBeVisible();
     await dialog.getByRole('combobox', { name: 'Session', exact: true }).click();
+    const open = page.getByRole('option', { name: /^assistant v2 · idle · opened / });
+    await expect(open).toBeVisible();
     await expect(page.getByRole('option', { name: /^assistant v2 · closed/ })).toHaveCount(0);
-    await page.getByRole('option', { name: /^assistant v2 · idle · opened / }).click();
+    await open.click();
     await dialog.getByRole('combobox', { name: 'Channel', exact: true }).click();
     await page.getByRole('option', { name: 'chat-line', exact: true }).click();
     await dialog.getByLabel('Our identity').fill('+10000000000');

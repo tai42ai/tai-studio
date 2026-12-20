@@ -20,9 +20,7 @@ import {
   deletePreset,
   deleteRoute,
   detachTemplate,
-  HOLDERS_STATE,
-  HOLDERS_TEMPLATE,
-  MARK_BINDING,
+  markBinding,
   seedStateAndTemplate,
 } from './holders-fixtures';
 
@@ -37,6 +35,7 @@ const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 const HELD_PRESET = 'relay-echo';
 const HELD_ROUTE = 'chat-line';
 const BOUND_PRESET = 'mark-relay';
+const HELD = { state: 'holders-ledger', template: 'holders-mark' } as const;
 
 interface Frame {
   readonly name: string;
@@ -59,17 +58,17 @@ const FRAMES: readonly Frame[] = [
   },
   {
     name: 'states-detach-held',
-    path: `/states?state=${HOLDERS_STATE}&tab=templates`,
+    path: `/states?state=${HELD.state}&tab=templates`,
     open: async (page) => {
       await page
         .getByRole('row')
-        .filter({ hasText: HOLDERS_TEMPLATE })
+        .filter({ hasText: HELD.template })
         .getByRole('button', { name: 'Detach' })
         .click();
     },
     ready: (page) =>
       page
-        .getByRole('dialog', { name: `Detach '${HOLDERS_TEMPLATE}' from '${HOLDERS_STATE}'?` })
+        .getByRole('dialog', { name: `Detach '${HELD.template}' from '${HELD.state}'?` })
         .getByRole('link', { name: `preset '${BOUND_PRESET}' version 1` }),
   },
 ];
@@ -92,8 +91,8 @@ test.describe('', { tag: declared }, () => {
       await deletePreset(api, BOUND_PRESET);
       await createPreset(api, HELD_PRESET);
       await createBoundRoute(api, HELD_ROUTE, HELD_PRESET);
-      await seedStateAndTemplate(api);
-      await createPreset(api, BOUND_PRESET, MARK_BINDING);
+      await seedStateAndTemplate(api, HELD);
+      await createPreset(api, BOUND_PRESET, markBinding(HELD));
     } finally {
       await api.dispose();
     }
@@ -105,7 +104,7 @@ test.describe('', { tag: declared }, () => {
       await deleteRoute(api, HELD_ROUTE);
       await deletePreset(api, HELD_PRESET);
       await deletePreset(api, BOUND_PRESET);
-      await detachTemplate(api);
+      await detachTemplate(api, HELD);
     } finally {
       await api.dispose();
     }
