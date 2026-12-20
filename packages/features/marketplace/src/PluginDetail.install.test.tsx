@@ -158,10 +158,9 @@ describe('PluginDetail — install env dialog', () => {
 });
 
 /**
- * A NON-route mcp-server whose registry DETAIL carries NO per-item `required_env`
- * (the true wire shape — the registry omits it). Any env the install needs is known
- * only from the install preview, so this fixture proves the dialog cannot be driven
- * off the detail.
+ * A NON-route mcp-server whose registry DETAIL declares no per-item env
+ * (`required_env: []`). Any env the install needs is known only from the install
+ * preview, so this fixture proves the dialog is driven by the preview, not the detail.
  */
 function mcpNoDetailEnv(): MarketplacePluginDetail {
   return detailFixture({
@@ -180,8 +179,8 @@ function mcpNoDetailEnv(): MarketplacePluginDetail {
           description: 'An LLM bridge.',
           tags: [],
           group: null,
+          required_env: [],
           connector: null,
-          // No required_env: the registry detail never carries it.
         },
       ],
     },

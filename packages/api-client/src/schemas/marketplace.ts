@@ -70,12 +70,9 @@ export type MarketplaceRoutesDecl = z.infer<typeof marketplaceRoutesDecl>;
  * (tool / agent / extension / …), name, description, free-form tags, and the
  * logical group it belongs to (`null` when ungrouped). `routes` is present only
  * on a route-carrying item (a router or channel); absent/null on every other.
- * `required_env` is the env vars the item needs before install — but the REGISTRY's
- * plugin-detail body does NOT carry it per item: required-env is server-computed
- * (`required_env_for_spec`) and rides the install PREVIEW, never the listing detail,
- * so the registry OMITS it here and it parses as `undefined`. Optional (not
- * defaulted) so the type mirrors the wire; the authority the install dialog collects
- * from is the preview's `required_env`/`missing_env`, never this field.
+ * `required_env` is the env vars the item declares it needs, `[]` where none; the
+ * install dialog collects from the preview's `required_env`/`missing_env`, never
+ * from this field.
  */
 export const marketplaceItem = z.object({
   kind: z.string(),
@@ -84,7 +81,7 @@ export const marketplaceItem = z.object({
   tags: z.array(z.string()),
   group: z.string().nullable(),
   routes: marketplaceRoutesDecl.nullish(),
-  required_env: z.array(marketplaceRequiredEnvVar).optional(),
+  required_env: z.array(marketplaceRequiredEnvVar),
   // The `id` of the connector the item ships; null where it ships none.
   connector: z.string().nullable(),
 });

@@ -83,6 +83,7 @@ function detail(overrides: Partial<MarketplacePluginDetail> = {}): MarketplacePl
           description: '',
           tags: [],
           group: null,
+          required_env: [],
           connector: null,
         },
       ],
@@ -107,6 +108,7 @@ function routedDetail(): MarketplacePluginDetail {
           description: '',
           tags: [],
           group: null,
+          required_env: [],
           connector: null,
           routes: {
             base: 'channels/web',

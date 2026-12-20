@@ -124,11 +124,10 @@ const PLUGIN_DETAIL = {
     contract_range: '>=0.1,<0.2',
     status: 'published',
     published_at: '2026-07-12T00:00:00Z',
-    // The registry's plugin-detail `latest` carries NO per-version `delivery` and
-    // its items carry NO `required_env`: delivery is derived from the listing's
-    // package, and required-env rides the install preview (see the real-shape
-    // pin below). Extra registry keys (artifact_ref/sha256/tag/spec) ride through
-    // and are stripped by the non-strict schema.
+    // The registry's plugin-detail `latest` carries NO per-version `delivery`:
+    // delivery is derived from the listing's package (see the real-shape pin
+    // below). Extra registry keys (artifact_ref/sha256/tag/spec) ride through and
+    // are stripped by the non-strict schema.
     artifact_ref: 'https://wheels.example/tai42_toolbox-0.1.0-py3-none-any.whl',
     sha256: 'deadbeef',
     tag: null,
@@ -141,6 +140,7 @@ const PLUGIN_DETAIL = {
         group: null,
         module: 'tai42_toolbox.tools',
         routes: null,
+        required_env: [],
         connector: null,
       },
     ],
@@ -222,9 +222,7 @@ describe('marketplace client transport', () => {
     // tag/spec/module ARE) ride through and are stripped by the non-strict schema.
     expect((out.latest as unknown as Record<string, unknown>).delivery).toBeUndefined();
     expect((out.latest as unknown as Record<string, unknown>).spec).toBeUndefined();
-    // The registry item carries no `required_env` — it parses as `undefined`
-    // (required-env is server-computed and rides the install preview, not the detail).
-    expect(out.latest?.items[0]?.required_env).toBeUndefined();
+    expect(out.latest?.items[0]?.required_env).toEqual([]);
     expect(out.versions[0]?.version).toBe('0.1.0');
   });
 
@@ -743,9 +741,8 @@ describe('marketplace client — real skeleton response shapes', () => {
 
   // GET /api/marketplace/plugins/tai42/e2e-beta — a registry passthrough. Its
   // `latest` carries a full `spec` plus artifact_ref/sha256/tag and per-item
-  // module/routes, and carries NEITHER a per-version `delivery` NOR any per-item
-  // `required_env` (both are server-computed and ride the installed rows / install
-  // preview, never this detail body).
+  // module/routes/required_env, and carries NO per-version `delivery` (server-computed,
+  // it rides the installed rows / install preview, never this detail body).
   const REAL_DETAIL = {
     namespace: 'tai42',
     name: 'e2e-beta',
@@ -787,6 +784,7 @@ describe('marketplace client — real skeleton response shapes', () => {
           tags: ['probe'],
           group: 'probe-suite',
           routes: null,
+          required_env: [],
           connector: null,
         },
         {
@@ -797,6 +795,7 @@ describe('marketplace client — real skeleton response shapes', () => {
           tags: ['beta'],
           group: 'probe-suite',
           routes: null,
+          required_env: [],
           connector: null,
         },
       ],
@@ -826,17 +825,17 @@ describe('marketplace client — real skeleton response shapes', () => {
     ]);
   });
 
-  it('parses the real /api/marketplace/plugins detail body (no latest.delivery, items without required_env)', async () => {
+  it('parses the real /api/marketplace/plugins detail body (no latest.delivery, each item with its required_env)', async () => {
     const { client } = harness(() => jsonResponse({ data: REAL_DETAIL }));
     const out = await client.getMarketplacePlugin('tai42', 'e2e-beta');
     expect(out.package).toBe('tai-e2e-market-beta');
     expect(out.latest?.version).toBe('0.1.0');
-    // The wire never sends these on the detail; the non-strict schema strips the
-    // extra registry keys and the item's required_env DEFAULTS to [].
+    // The wire never sends `delivery` on the detail; the non-strict schema strips the
+    // extra registry keys.
     expect((out.latest as unknown as Record<string, unknown>).delivery).toBeUndefined();
     expect((out.latest as unknown as Record<string, unknown>).spec).toBeUndefined();
     expect(out.latest?.items[0]?.name).toBe('e2e_market_beta_probe');
-    expect(out.latest?.items[0]?.required_env).toBeUndefined();
-    expect(out.latest?.items[1]?.required_env).toBeUndefined();
+    expect(out.latest?.items[0]?.required_env).toEqual([]);
+    expect(out.latest?.items[1]?.required_env).toEqual([]);
   });
 });

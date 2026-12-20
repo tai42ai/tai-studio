@@ -14,9 +14,8 @@ export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery
 
 /**
  * The env picture a listing's items declare, folded across the detail: each
- * required var's derived `secret`-ness and the item(s) that need it. This is a
- * SUPPLEMENTARY fallback only — the registry's plugin-detail body carries no per-item
- * required_env, so in production this is empty; the install PREVIEW is the authority.
+ * required var's derived `secret`-ness and the item(s) that need it. Supplementary
+ * only: the install PREVIEW is the authority on what env is collected.
  */
 interface RequiredEnvEntry {
   readonly secret: boolean;
@@ -26,9 +25,7 @@ interface RequiredEnvEntry {
 function requiredEnvIndex(detail: MarketplacePluginDetail): Map<string, RequiredEnvEntry> {
   const index = new Map<string, RequiredEnvEntry>();
   for (const item of detail.latest?.items ?? []) {
-    // The registry omits per-item required_env (undefined); only a fixture/preview
-    // that declares it drives these pre-dialog hints.
-    for (const req of item.required_env ?? []) {
+    for (const req of item.required_env) {
       const entry = index.get(req.name);
       if (entry === undefined) {
         index.set(req.name, { secret: req.secret, items: [item.name] });

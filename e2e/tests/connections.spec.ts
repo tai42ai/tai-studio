@@ -474,6 +474,7 @@ test.describe('install and connect', () => {
           description: '',
           tags: [],
           group: null,
+          required_env: [],
           connector: 'acme_mail',
         },
       ],

@@ -83,9 +83,8 @@ function EnvInstallFields({
 
 /**
  * The install of a plugin with no route-carrying item. Whether it needs install-time
- * env is the install PREVIEW's call — the server authority — because the registry's
- * plugin-detail body carries no per-item required_env. A preview naming required or
- * missing env collects one value per missing var (a secret var's toggle is locked
+ * env is the install PREVIEW's call — the server authority. A preview naming required
+ * or missing env collects one value per missing var (a secret var's toggle is locked
  * on, a free var starts off; a blank field is omitted, the deployment may still
  * provide it). A clean no-env preview shows the plain confirm. The submit stays
  * blocked while the preview loads or after it failed: the env picture is unverified.

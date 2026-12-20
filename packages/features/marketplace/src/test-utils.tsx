@@ -223,6 +223,7 @@ export function detailFixture(
           description: 'Generate a UUID.',
           tags: ['uuid'],
           group: 'utilities',
+          required_env: [],
           connector: null,
         },
       ],
@@ -310,8 +311,8 @@ export function blankPreview(): MarketplaceInstallPreview {
 /**
  * A stub covering the detail view's read queries. A non-route install always dry-runs
  * the install PREVIEW first (that dry-run is the ONLY authority on whether env is
- * needed — the registry detail omits per-item required_env), so a clean preview is
- * stubbed by default; a test that needs env overrides `previewMarketplaceInstall`.
+ * needed), so a clean preview is stubbed by default; a test that needs env overrides
+ * `previewMarketplaceInstall`.
  */
 export function reads(
   detail: MarketplacePluginDetail,
