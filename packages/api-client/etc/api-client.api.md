@@ -2492,10 +2492,9 @@ export type ConnectorRef = z.infer<typeof connectorRef>;
 
 // @public
 const connectorRef: z.ZodObject<{
-    connection_id: z.ZodString;
-    provider_id: z.ZodString;
-    sub_service: z.ZodString;
-}, z.core.$strip>;
+    connector_id: z.ZodString;
+    sub_service: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strict>;
 
 // @public
 const connectors: z.ZodObject<{
@@ -9275,9 +9274,8 @@ export function createApiClient(config: ApiConfig): {
         mcp: {
             [x: string]: unknown;
             managed?: {
-                connection_id: string;
-                provider_id: string;
-                sub_service: string;
+                connector_id: string;
+                sub_service: string | null;
             } | null | undefined;
         }[];
         extension_settings: {
@@ -9700,9 +9698,8 @@ export function createApiClient(config: ApiConfig): {
         mcp: {
             [x: string]: unknown;
             managed?: {
-                connection_id: string;
-                provider_id: string;
-                sub_service: string;
+                connector_id: string;
+                sub_service: string | null;
             } | null | undefined;
         }[];
         extension_settings: {
@@ -13914,10 +13911,9 @@ export type ManifestMcpEntry = z.infer<typeof manifestMcpEntry>;
 // @public
 const manifestMcpEntry: z.ZodObject<{
     managed: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        connection_id: z.ZodString;
-        provider_id: z.ZodString;
-        sub_service: z.ZodString;
-    }, z.core.$strip>>>;
+        connector_id: z.ZodString;
+        sub_service: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strict>>>;
 }, z.core.$loose>;
 
 // @public (undocumented)
@@ -13925,10 +13921,9 @@ const manifestView: z.ZodObject<{
     user_tools: z.ZodArray<z.ZodString>;
     mcp: z.ZodArray<z.ZodObject<{
         managed: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-            connection_id: z.ZodString;
-            provider_id: z.ZodString;
-            sub_service: z.ZodString;
-        }, z.core.$strip>>>;
+            connector_id: z.ZodString;
+            sub_service: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        }, z.core.$strict>>>;
     }, z.core.$loose>>;
     extension_settings: z.ZodObject<{
         backend_module: z.ZodNullable<z.ZodString>;

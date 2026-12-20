@@ -5,7 +5,15 @@ import type { JsonSchema } from '@tai42/studio-sdk';
 import { Button, defaultValueForSchema, EmptyState, NoFiniteValueError } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
-import { asRecord, connectorRefOf, STRIPPED_FIELDS, stripSchemaFields } from './mcp-config-parse';
+import {
+  asRecord,
+  connectorRefOf,
+  type InstalledItems,
+  installedRefOf,
+  managedItemName,
+  STRIPPED_FIELDS,
+  stripSchemaFields,
+} from './mcp-config-parse';
 import { EditableEntryCard, InstalledEntryCard, ManagedEntryCard } from './mcp-entry-cards';
 import type { McpStatusRead } from './mcp-server-tools';
 
@@ -19,7 +27,7 @@ export function EntryList({
   keyPickingAvailable,
   dirty,
   secretStoreBlockedReason,
-  installedMcpRefs,
+  installedItems,
   refsByTitle,
   onPasteSecret,
   onChange,
@@ -33,8 +41,8 @@ export function EntryList({
   readonly keyPickingAvailable: boolean;
   readonly dirty: boolean;
   readonly secretStoreBlockedReason: string | undefined;
-  // title → installed listing ref (`namespace/name`) for installer-written entries.
-  readonly installedMcpRefs: ReadonlyMap<string, string>;
+  // item name → the installed items of that name, for installer-written entries.
+  readonly installedItems: InstalledItems;
   // title → its `!ENV` marker refs, keyed off the SAVED manifest's entry titles.
   readonly refsByTitle: ReadonlyMap<string, readonly McpEnvRef[]>;
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
@@ -49,7 +57,9 @@ export function EntryList({
   };
   const installedRefFor = (entry: unknown): string | undefined => {
     const title = asRecord(entry).title;
-    return typeof title === 'string' ? installedMcpRefs.get(title) : undefined;
+    return typeof title === 'string'
+      ? installedRefOf(installedItems, title, 'mcp-server')
+      : undefined;
   };
   const setEntry = (index: number, next: unknown): void => {
     onChange(entries.map((entry, position) => (position === index ? next : entry)));
@@ -88,7 +98,19 @@ export function EntryList({
         // Index keys are correct here: entries have no stable identity and the whole
         // list is one controlled value re-rendered on every edit.
         if (managed !== null) {
-          return <ManagedEntryCard key={index} entry={entry} index={index} managed={managed} />;
+          const itemName = managedItemName(entry, managed);
+          return (
+            <ManagedEntryCard
+              key={index}
+              entry={entry}
+              index={index}
+              managed={managed}
+              installedRef={
+                itemName === undefined ? undefined : installedRefOf(installedItems, itemName)
+              }
+              refs={refsFor(entry)}
+            />
+          );
         }
         // A title matching an installed mcp-server item name IS that install
         // (the installer refuses title collisions): render it read-only so hand

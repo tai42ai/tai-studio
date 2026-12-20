@@ -35,7 +35,7 @@ import type { ReactNode } from 'react';
 
 import type { ConfigView } from './mcp-config-draft';
 import { useMcpConfigDraft } from './mcp-config-draft';
-import { asRecord } from './mcp-config-parse';
+import { asRecord, type InstalledItem, type InstalledItems } from './mcp-config-parse';
 import { EntryList } from './mcp-entry-list';
 import { JsonToolNamesCheck } from './mcp-json-tool-check';
 import type { McpStatusRead } from './mcp-server-tools';
@@ -191,7 +191,7 @@ function McpConfigEditor(props: {
   readonly extensionsError: string | undefined;
   readonly availableSecretKeys: readonly string[];
   readonly keyPickingAvailable: boolean;
-  readonly installedMcpRefs: ReadonlyMap<string, string>;
+  readonly installedItems: InstalledItems;
   readonly refsByTitle: ReadonlyMap<string, readonly McpEnvRef[]>;
 }): ReactNode {
   const draft = useMcpConfigDraft({ initialEntries: props.initialEntries });
@@ -214,7 +214,7 @@ function McpConfigEditor(props: {
           keyPickingAvailable={props.keyPickingAvailable}
           dirty={draft.dirty}
           secretStoreBlockedReason={draft.secretStoreBlockedReason}
-          installedMcpRefs={props.installedMcpRefs}
+          installedItems={props.installedItems}
           refsByTitle={props.refsByTitle}
           onPasteSecret={draft.onPasteSecret}
           onChange={draft.setEntries}
@@ -306,17 +306,20 @@ function McpConfigEditor(props: {
   );
 }
 
-/** title → installed listing ref, from every installed plugin's mcp-server items. */
-function buildInstalledMcpRefs(
+/** item name → the kind and listing ref of every installed item of that name. */
+function buildInstalledItems(
   installed: { installed?: { ref: string; items: { kind: string; name: string }[] }[] } | undefined,
-): Map<string, string> {
-  const refs = new Map<string, string>();
+): InstalledItems {
+  const items = new Map<string, InstalledItem[]>();
   for (const row of installed?.installed ?? []) {
     for (const item of row.items) {
-      if (item.kind === 'mcp-server') refs.set(item.name, row.ref);
+      const found = { kind: item.kind, ref: row.ref };
+      const existing = items.get(item.name);
+      if (existing === undefined) items.set(item.name, [found]);
+      else existing.push(found);
     }
   }
-  return refs;
+  return items;
 }
 
 /** title → its `!ENV` marker refs. The refs' `/mcp/<i>/...` pointer indexes the SAVED
@@ -372,10 +375,11 @@ export function McpConfigSection(): ReactNode {
     queryKey: envConfigKey,
     queryFn: ({ signal }) => api.getEnvConfig(signal),
   });
-  // Provenance + marker checklist are AUXILIARY reads: a failure degrades the two
-  // read-only surfaces (an installer-written entry falls back to editable, the
-  // checklist is absent) but never walls the editor. No env VALUE is ever fetched —
-  // the checklist is names + set/unset booleans only.
+  // Provenance + marker checklist are AUXILIARY reads: a failure degrades the
+  // read-only surfaces (an installer-written entry falls back to editable, a managed
+  // entry's card names no install, the checklist is absent) but never walls the
+  // editor. No env VALUE is ever fetched — the checklist is names + set/unset booleans
+  // only.
   const installed = useQuery({
     queryKey: installedMarketplacePluginsKey,
     queryFn: ({ signal }) => api.listInstalledMarketplacePlugins(signal),
@@ -427,7 +431,7 @@ export function McpConfigSection(): ReactNode {
         extensionsError={extensionsError}
         availableSecretKeys={envConfig.data?.secret_keys ?? []}
         keyPickingAvailable={envConfig.data !== undefined}
-        installedMcpRefs={buildInstalledMcpRefs(installed.data)}
+        installedItems={buildInstalledItems(installed.data)}
         refsByTitle={buildRefsByTitle(envRefs.data, initialEntries)}
       />
     </>

@@ -204,11 +204,10 @@ function IncludeBadges({ include }: { readonly include: readonly string[] }): Re
 }
 
 /**
- * A marketplace-installed MCP entry, rendered READ-ONLY. Its `title` matches an
- * installed mcp-server item name (the installer refuses title collisions, so a
- * match IS that install), so edit + delete are disabled — uninstalling the plugin
- * is the only way to remove it. Distinct from `ManagedEntryCard`: an install has no
- * `ConnectorRef`.
+ * A marketplace-installed MCP entry with no `managed` marker, rendered READ-ONLY. Its
+ * `title` matches an installed mcp-server item name (the installer refuses title
+ * collisions, so a match IS that install), so edit + delete are disabled — uninstalling
+ * the plugin is the only way to remove it.
  */
 export function InstalledEntryCard({
   entry,
@@ -235,29 +234,39 @@ export function InstalledEntryCard({
 }
 
 /**
- * A connector-managed MCP entry, rendered READ-ONLY. The install that wrote it keeps it,
- * and each caller's own connection is resolved per request, so the editor surfaces the
- * connector and disables removal — uninstalling the item is the only way to remove it.
+ * A connector-managed MCP entry, rendered READ-ONLY: a connector item's sub-service entry
+ * or an mcp-server item's own entry that uses a connector. The install that wrote it keeps
+ * it and only that item's uninstall removes it, so the card names the install where the
+ * installed listing identifies it (`installedRef`), the connector, and the env checklist.
  */
 export function ManagedEntryCard({
   entry,
   index,
   managed,
+  installedRef,
+  refs,
 }: {
   readonly entry: unknown;
   readonly index: number;
   readonly managed: ConnectorRef;
+  readonly installedRef: string | undefined;
+  readonly refs: readonly McpEnvRef[];
 }): ReactNode {
   const record = asRecord(entry);
-  const subService = managed.sub_service === null ? '' : ` (sub-service ${managed.sub_service})`;
+  const connector =
+    managed.sub_service === null
+      ? `connector ${managed.connector_id}`
+      : `connector ${managed.connector_id} (sub-service ${managed.sub_service})`;
   return (
     <Card style={READ_ONLY_CARD}>
       <ReadOnlyEntryHeader title={entryTitle(record, index)} badge="Managed" index={index} />
       <p role="note" style={NOTE_TEXT}>
-        Managed by connector {managed.connector_id}
-        {subService} — uninstall to remove
+        {installedRef === undefined
+          ? `Uses ${connector} — uninstall the item that installed it to remove`
+          : `Installed from ${installedRef}, uses ${connector} — uninstall to remove`}
       </p>
       <IncludeBadges include={stringArray(record.include)} />
+      <EnvRefsChecklist refs={refs} />
     </Card>
   );
 }

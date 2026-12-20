@@ -116,10 +116,10 @@ test('a connector-managed MCP entry renders read-only in the config form', async
     data: {
       mcp: [
         {
-          title: 'acme-mcp',
+          title: 'acme_search',
           config: { type: 'http', url: 'https://mcp.example.com/mcp' },
           include: ['acme.search'],
-          managed: { connector_id: 'acme', sub_service: 'search' },
+          managed: { connector_id: 'acme-oauth', sub_service: 'search' },
         },
       ],
       user_tools: [],
@@ -152,6 +152,34 @@ test('a connector-managed MCP entry renders read-only in the config form', async
       await route.fulfill({ json: { data: { type: 'object', properties: {} } } });
     },
   );
+  // The connector item `acme` wrote the entry `acme_search` at its install.
+  await page.route(
+    (url) => url.pathname === '/api/marketplace/installed',
+    async (route) => {
+      await route.fulfill({
+        json: {
+          data: {
+            installed: [
+              {
+                ref: 'acme/acme-connector',
+                version: '1.0.0',
+                source: 'marketplace',
+                delivery: 'package',
+                installed_at: '2026-08-01T00:00:00Z',
+                items: [{ kind: 'tool', name: 'acme' }],
+                route_mounts: {},
+                compat: { status: 'compatible', reason: null },
+                latest: null,
+                update_available: false,
+                missing_upstream: false,
+                incompatible_newer: null,
+              },
+            ],
+          },
+        },
+      });
+    },
+  );
   await page.route(
     (url) => url.pathname === '/api/mcp-status',
     async (route) => {
@@ -167,13 +195,14 @@ test('a connector-managed MCP entry renders read-only in the config form', async
 
   await page.goto('/manifest');
 
-  // The managed entry is labelled Managed, names its connector, and its Remove control
-  // is disabled — the whole entry is read-only (uninstall to remove it).
-  await expect(page.getByText('acme-mcp')).toBeVisible();
+  // The managed entry is labelled Managed, names its install and its connector, and its
+  // Remove control is disabled — the whole entry is read-only (uninstall to remove it).
+  await expect(page.getByText('acme_search')).toBeVisible();
   await expect(page.getByText('Managed', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('note').filter({
-      hasText: 'Managed by connector acme (sub-service search) — uninstall to remove',
+      hasText:
+        'Installed from acme/acme-connector, uses connector acme-oauth (sub-service search) — uninstall to remove',
     }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();

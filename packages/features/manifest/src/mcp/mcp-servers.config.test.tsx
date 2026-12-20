@@ -1,4 +1,4 @@
-import { ApiError } from '@tai42/api-client';
+import { ApiError, type MarketplaceInstalled } from '@tai42/api-client';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -403,39 +403,74 @@ describe('McpServersSection — config editor', () => {
     expect(screen.getByRole('textbox', { name: 'MCP config' })).toHaveValue('[{"title":"docs"}]');
   });
 
-  function managedManifest(managed: Record<string, unknown>): unknown {
+  // The shapes the install writes: a connector item's sub-service entry, titled
+  // `<item>_<sub_service>`, and an `mcp-server` item's own entry, titled by the item,
+  // whose marker names the connector it uses and no sub-service.
+  const SUB_SERVICE_ENTRY = {
+    title: 'tracker_issues',
+    config: {},
+    include: ['create_issue'],
+    managed: { connector_id: 'tracker-oauth', sub_service: 'issues' },
+  };
+  const USES_CONNECTOR_ENTRY = {
+    title: 'relay',
+    config: { command: 'relay-server', env: { RELAY_REGION: '!ENV ${RELAY_REGION}' } },
+    managed: { connector_id: 'tracker-oauth' },
+  };
+
+  function installedRow(
+    ref: string,
+    items: { kind: string; name: string }[],
+  ): MarketplaceInstalled['installed'][number] {
     return {
-      mcp: [{ title: 'github_issues', config: {}, include: ['create_issue'], managed }],
-      user_tools: ['echo'],
-      extension_settings: {
-        extensions_modules: [],
-        backend_module: null,
-        tools: [],
-        mcp: [],
-        api_tools: {},
-      },
+      ref,
+      version: '1.0.0',
+      source: 'marketplace',
+      delivery: 'package',
+      route_mounts: {},
+      installed_at: '2026-07-01T00:00:00Z',
+      latest: null,
+      update_available: false,
+      incompatible_newer: null,
+      missing_upstream: false,
+      compat: { status: 'unknown', reason: null },
+      items,
     };
   }
 
-  function renderManaged(managed: Record<string, unknown>): void {
+  function renderManaged(mcp: unknown[], listInstalled: () => Promise<MarketplaceInstalled>): void {
     const client = {
       getMcpStatus: vi.fn().mockResolvedValue(status()),
-      getManifestPreserved: vi.fn().mockResolvedValue(managedManifest(managed)),
+      getManifestPreserved: vi.fn().mockResolvedValue({ ...MANIFEST, mcp }),
       getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
       listExtensions: vi.fn().mockResolvedValue([]),
+      listInstalledMarketplacePlugins: vi.fn(listInstalled),
+      getMcpEnvRefs: vi.fn().mockResolvedValue([
+        {
+          var: 'RELAY_REGION',
+          pointer: '/mcp/0/config/env/RELAY_REGION',
+          has_default: false,
+          set: false,
+        },
+      ]),
     };
     renderWithProviders(<McpServersSection />, { client });
   }
 
-  it('renders a connector-managed entry read-only with its connector and sub-service', async () => {
-    renderManaged({ connector_id: 'github', sub_service: 'issues' });
+  it("renders a connector item's sub-service entry read-only, naming the install that removes it", async () => {
+    renderManaged([SUB_SERVICE_ENTRY], () =>
+      Promise.resolve({
+        installed: [installedRow('acme/tracker-connector', [{ kind: 'tool', name: 'tracker' }])],
+      }),
+    );
 
     // The provenance is surfaced and removal is disabled — the installed item owns it.
     expect(
       await screen.findByText(
-        'Managed by connector github (sub-service issues) — uninstall to remove',
+        'Installed from acme/tracker-connector, uses connector tracker-oauth (sub-service issues) — uninstall to remove',
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText('Managed')).toBeInTheDocument();
     const managedRemove = screen.getByRole('button', { name: 'Remove server 1' });
     expect(managedRemove).toBeDisabled();
     // The per-entry Remove is a routine list-item control across every entry-card
@@ -448,15 +483,69 @@ describe('McpServersSection — config editor', () => {
     expect(screen.getByText('create_issue')).toBeInTheDocument();
   });
 
-  it('renders a managed entry with no sub-service read-only, naming its connector alone', async () => {
-    // An `mcp-server` item using a connector another item ships carries no `sub_service`.
-    renderManaged({ connector_id: 'github' });
+  it("renders an mcp-server item's entry that uses a connector with its install and env checklist", async () => {
+    renderManaged([USES_CONNECTOR_ENTRY], () =>
+      Promise.resolve({
+        installed: [
+          installedRow('acme/tracker-connector', [{ kind: 'tool', name: 'tracker' }]),
+          installedRow('acme/relay-mcp', [{ kind: 'mcp-server', name: 'relay' }]),
+        ],
+      }),
+    );
+
+    // Its own uninstall removes it — never the connector item's.
+    expect(
+      await screen.findByText(
+        'Installed from acme/relay-mcp, uses connector tracker-oauth — uninstall to remove',
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('RELAY_REGION')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
+    expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
+  });
+
+  it('renders a managed entry read-only without an install ref when the installed listing fails', async () => {
+    renderManaged([SUB_SERVICE_ENTRY], () => Promise.reject(new Error('listing down')));
 
     expect(
-      await screen.findByText('Managed by connector github — uninstall to remove'),
+      await screen.findByText(
+        'Uses connector tracker-oauth (sub-service issues) — uninstall the item that installed it to remove',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
     expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
+  });
+
+  it('refuses a malformed managed marker from the JSON view, loudly, and sends no request', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = vi.fn().mockResolvedValue({ status: 'ok', env_keys: 0 });
+    const client = {
+      getMcpStatus: vi.fn().mockResolvedValue(status()),
+      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+      getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+      listExtensions: vi.fn().mockResolvedValue([]),
+      setMcpConfig,
+    };
+    renderWithProviders(<McpServersSection />, { client });
+
+    await screen.findByTestId('mcp-entry-0');
+    await user.click(screen.getByRole('button', { name: 'JSON' }));
+    const textarea = await screen.findByRole('textbox', { name: 'MCP config' });
+    fireEvent.change(textarea, {
+      target: { value: '[{"title":"srv","config":{},"managed":{"connection_id":"c-1"}}]' },
+    });
+
+    // The switch to the form refuses and stays in JSON: no editable card for the entry.
+    await user.click(screen.getByRole('button', { name: 'Form' }));
+    await user.click(await screen.findByRole('button', { name: 'Switch view' }));
+    expect(await screen.findByText(/Server 1 has an invalid "managed" marker/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'MCP config' })).toBeInTheDocument();
+    expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
+
+    // The save refuses the same and sends nothing.
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+    expect(await screen.findByText(/Server 1 has an invalid "managed" marker/)).toBeInTheDocument();
+    expect(setMcpConfig).not.toHaveBeenCalled();
   });
 
   it('composes a discovered tool with an extension into the include list', async () => {
