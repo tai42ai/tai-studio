@@ -13,6 +13,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { seedCredential } from './helpers';
+import { actingAsSession, stubSession } from './session-stubs';
+
+const OWNER = 'p-e2e';
 
 const IDS = ['prompts/welcome.md', 'prompts/emails/greeting.md', 'logo.png', 'jq/gate'];
 
@@ -40,6 +43,7 @@ const FANOUT = { mode: 'local-only', note: 'only this worker reloaded' };
 async function stubStorage(page: Page): Promise<string[]> {
   const ids = [...IDS];
   await seedCredential(page);
+  await stubSession(page, actingAsSession(OWNER));
   await page.route(
     (url) => url.pathname === '/api/storage',
     (route) =>
@@ -59,7 +63,7 @@ async function stubStorage(page: Page): Promise<string[]> {
     async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
-          json: { data: { resources: ids.map((id) => ({ id, owner: 'studio-e2e' })) } },
+          json: { data: { resources: ids.map((id) => ({ id, owner: OWNER })) } },
         });
         return;
       }

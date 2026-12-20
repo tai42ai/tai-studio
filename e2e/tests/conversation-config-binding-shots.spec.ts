@@ -146,7 +146,12 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   );
 }
 
-const declared = needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable');
+const declared = needs(
+  'kind:states',
+  'kind:studio_plugins:reference_plugin',
+  'mutable',
+  'setting:conversations',
+);
 
 test.describe('', { tag: declared }, () => {
   test.beforeAll(async () => {

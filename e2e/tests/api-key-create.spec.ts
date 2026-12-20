@@ -10,7 +10,7 @@ import { needs } from '@tai42/e2e-playwright-target';
 
 import { API_KEY, seedCredential } from './helpers';
 
-test.describe('', { tag: needs('mutable') }, () => {
+test.describe('', { tag: needs('kind:identity', 'mutable') }, () => {
   test('the create dialog refuses an empty-scope key and mints a Full access key', async ({
     page,
     request,

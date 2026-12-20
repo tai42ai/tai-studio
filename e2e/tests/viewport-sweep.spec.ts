@@ -124,7 +124,9 @@ test.describe('', { tag: needs() }, () => {
 
       test('renders in-theme with no horizontal overflow', async ({ page }) => {
         await page.goto('/login');
-        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Sign in to the Studio' }),
+        ).toBeVisible();
         const theme = await page.evaluate(() =>
           document.documentElement.getAttribute('data-theme'),
         );
@@ -215,7 +217,9 @@ test.describe('', { tag: needs() }, () => {
 
       test('the credential screen never scrolls sideways', async ({ page }) => {
         await page.goto('/login');
-        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Sign in to the Studio' }),
+        ).toBeVisible();
         expect(
           await horizontalOverflow(page),
           `login overflows horizontally at ${String(width)} px`,
@@ -254,25 +258,27 @@ test.describe('', { tag: needs() }, () => {
         ).toBeLessThanOrEqual(0);
       });
 
-      test('the API keys table is contained by its own scroll region', async ({ page }) => {
-        await seedCredential(page);
-        await page.goto('/settings');
-        await page.getByRole('tab', { name: 'API keys' }).click();
+      test.describe('', { tag: needs('kind:identity') }, () => {
+        test('the API keys table is contained by its own scroll region', async ({ page }) => {
+          await seedCredential(page);
+          await page.goto('/settings');
+          await page.getByRole('tab', { name: 'API keys' }).click();
 
-        // The keys table lives inside a `ScrollRegion` (`.tai-scroll-region`), which
-        // owns any horizontal overflow so a dense table never pushes the document
-        // sideways at a narrow width.
-        const region = page.locator('.tai-scroll-region').filter({ has: page.locator('table') });
-        await expect(region.locator('table')).toBeVisible();
+          // The keys table lives inside a `ScrollRegion` (`.tai-scroll-region`), which
+          // owns any horizontal overflow so a dense table never pushes the document
+          // sideways at a narrow width.
+          const region = page.locator('.tai-scroll-region').filter({ has: page.locator('table') });
+          await expect(region.locator('table')).toBeVisible();
 
-        // Containment proof: the keys table lives inside the region (asserted above)
-        // and the document does not scroll sideways (asserted below) — so the region,
-        // not the page, absorbs any overflow. If the region stopped containing it, the
-        // dense table would push the document wide and this assertion would fail.
-        expect(
-          await horizontalOverflow(page),
-          `the API keys table pushed the document sideways at ${String(width)} px`,
-        ).toBeLessThanOrEqual(0);
+          // Containment proof: the keys table lives inside the region (asserted above)
+          // and the document does not scroll sideways (asserted below) — so the region,
+          // not the page, absorbs any overflow. If the region stopped containing it, the
+          // dense table would push the document wide and this assertion would fail.
+          expect(
+            await horizontalOverflow(page),
+            `the API keys table pushed the document sideways at ${String(width)} px`,
+          ).toBeLessThanOrEqual(0);
+        });
       });
 
       test('the observability runs tab never scrolls sideways', async ({ page }) => {
@@ -296,7 +302,9 @@ test.describe('', { tag: needs() }, () => {
 
     test('the credential screen has no critical or serious axe violations', async ({ page }) => {
       await page.goto('/login');
-      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Sign in to the Studio' }),
+      ).toBeVisible();
       const results = await new AxeBuilder({ page }).analyze();
       const blocking = results.violations.filter(
         (v) => v.impact === 'critical' || v.impact === 'serious',

@@ -10,7 +10,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { loginViaUi } from './helpers';
+import { seedCredential } from './helpers';
 import { bodyOf, nextRequest, serveWrite, stubRead } from './session-stubs';
 
 const CREATED = '2026-07-11T00:00:00Z';
@@ -83,7 +83,7 @@ async function openMembers(page: Page, directory: Directory): Promise<Locator> {
       { name: 'editor', allow_all: false, grants: {} },
     ],
   });
-  await loginViaUi(page);
+  await seedCredential(page);
   await page.goto('/members');
   return page.getByTestId('members-table');
 }

@@ -27,16 +27,18 @@ async function expectFolderWithActions(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: `Delete folder ${FOLDER}` })).toBeVisible();
 }
 
-test.describe('', { tag: needs() }, () => {
-  test('the presets screen with no preset keeps a stored folder and its actions', async ({
-    page,
-  }) => {
-    await stubFolderOnly(page);
-    await stubRead(page, '/api/presets', { data: [] });
-    await page.goto('/presets');
+test.describe('', { tag: needs('kind:tool_meta') }, () => {
+  test.describe('', { tag: needs('kind:versioning') }, () => {
+    test('the presets screen with no preset keeps a stored folder and its actions', async ({
+      page,
+    }) => {
+      await stubFolderOnly(page);
+      await stubRead(page, '/api/presets', { data: [] });
+      await page.goto('/presets');
 
-    await expect(page.getByText('No presets yet', { exact: true })).toBeVisible();
-    await expectFolderWithActions(page);
+      await expect(page.getByText('No presets yet', { exact: true })).toBeVisible();
+      await expectFolderWithActions(page);
+    });
   });
 
   test('the agents screen with no agent keeps a stored folder and its actions', async ({

@@ -31,7 +31,9 @@ async function expectOpenedOn(page: Page, folder: string, link: string): Promise
   await expect(page.locator('[data-selected="true"]').filter({ has: name })).toBeVisible();
 }
 
-test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'mutable') }, () => {
+const declared = needs('kind:studio_plugins:reference_plugin', 'kind:tool_meta', 'mutable');
+
+test.describe('', { tag: declared }, () => {
   test('a link to a filed tool opens the tools explorer on its folder with the tool selected', async ({
     page,
   }) => {

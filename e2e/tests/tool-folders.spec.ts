@@ -79,117 +79,119 @@ async function fileAndSave(page: Page, dialog: Locator, option: string): Promise
   await expect(dialog).toBeHidden();
 }
 
-test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'mutable') }, () => {
-  test('a writer files a tool in a folder made from the Edit dialog, then renames and deletes it', async ({
-    page,
-  }) => {
-    const suffix = Date.now().toString(36);
-    const folder = `e2e-folder-${suffix}`;
-    const renamed = `e2e-renamed-${suffix}`;
-    const displayName = `Echo ${suffix}`;
-    const api = await bootApi();
+test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:tool_meta') }, () => {
+  test.describe('over folders the stack stores', { tag: needs('mutable') }, () => {
+    test('a writer files a tool in a folder made from the Edit dialog, then renames and deletes it', async ({
+      page,
+    }) => {
+      const suffix = Date.now().toString(36);
+      const folder = `e2e-folder-${suffix}`;
+      const renamed = `e2e-renamed-${suffix}`;
+      const displayName = `Echo ${suffix}`;
+      const api = await bootApi();
 
-    try {
-      await seedCredential(page);
-      await page.goto('/tools');
-      await filterToTool(page);
+      try {
+        await seedCredential(page);
+        await page.goto('/tools');
+        await filterToTool(page);
 
-      // Create the folder inline from the dialog's Folder field; the new folder is chosen.
-      let dialog = await openEdit(page);
-      await dialog.getByLabel('Display name').fill(displayName);
-      await dialog.getByRole('button', { name: 'New folder' }).click();
-      await dialog.getByLabel('New folder name').fill(folder);
-      await dialog.getByRole('button', { name: 'Create', exact: true }).click();
-      await expect(dialog.getByRole('combobox', { name: 'Folder' })).toContainText(folder);
-      await dialog.getByRole('button', { name: 'Save' }).click();
-      await expect(dialog).toBeHidden();
+        // Create the folder inline from the dialog's Folder field; the new folder is chosen.
+        let dialog = await openEdit(page);
+        await dialog.getByLabel('Display name').fill(displayName);
+        await dialog.getByRole('button', { name: 'New folder' }).click();
+        await dialog.getByLabel('New folder name').fill(folder);
+        await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+        await expect(dialog.getByRole('combobox', { name: 'Folder' })).toContainText(folder);
+        await dialog.getByRole('button', { name: 'Save' }).click();
+        await expect(dialog).toBeHidden();
 
-      // The tool now lives in the folder; there the dialog reopens on the stored values.
-      await clearFilter(page);
-      await enterFolder(page, folder);
-      dialog = await openEdit(page);
-      await expect(dialog.getByLabel('Display name')).toHaveValue(displayName);
-      await expect(dialog.getByRole('combobox', { name: 'Folder' })).toContainText(folder);
-      await dialog.getByRole('button', { name: 'Cancel' }).click();
-      await expect(dialog).toBeHidden();
+        // The tool now lives in the folder; there the dialog reopens on the stored values.
+        await clearFilter(page);
+        await enterFolder(page, folder);
+        dialog = await openEdit(page);
+        await expect(dialog.getByLabel('Display name')).toHaveValue(displayName);
+        await expect(dialog.getByRole('combobox', { name: 'Folder' })).toContainText(folder);
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(dialog).toBeHidden();
 
-      // The folder shows at the root with its actions; rename it.
-      await backToRoot(page);
-      await page.getByRole('button', { name: `Rename folder ${folder}` }).click();
-      const rename = page.getByRole('dialog', { name: 'Rename folder' });
-      await rename.getByLabel('Folder name').fill(renamed);
-      await rename.getByRole('button', { name: 'Rename', exact: true }).click();
-      await expect(rename).toBeHidden();
-      await expect(page.getByRole('button', { name: renamed, exact: true })).toBeVisible();
+        // The folder shows at the root with its actions; rename it.
+        await backToRoot(page);
+        await page.getByRole('button', { name: `Rename folder ${folder}` }).click();
+        const rename = page.getByRole('dialog', { name: 'Rename folder' });
+        await rename.getByLabel('Folder name').fill(renamed);
+        await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+        await expect(rename).toBeHidden();
+        await expect(page.getByRole('button', { name: renamed, exact: true })).toBeVisible();
 
-      // A folder that still holds a tool cannot be deleted: the server's refusal, which
-      // names the folder by its stored id, is shown in the confirm dialog.
-      const [renamedId] = await folderIdsNamed(api, [renamed]);
-      expect(renamedId, `folder ${renamed} is stored`).toBeDefined();
-      await page.getByRole('button', { name: `Delete folder ${renamed}` }).click();
-      let confirm = page.getByRole('dialog', { name: `Delete ${renamed}?` });
-      await confirm.getByRole('button', { name: 'Delete folder' }).click();
-      await expect(confirm.getByRole('alert')).toContainText(
-        `folder '${String(renamedId)}' is not empty`,
-      );
-      await expect(confirm).toBeVisible();
-      await confirm.getByRole('button', { name: 'Cancel' }).click();
-      await expect(confirm).toBeHidden();
-
-      // Unfile the tool and drop its display name, then the empty folder deletes.
-      await enterFolder(page, renamed);
-      dialog = await openEdit(page);
-      await dialog.getByLabel('Display name').fill('');
-      await fileAndSave(page, dialog, 'No folder');
-      await backToRoot(page);
-      await page.getByRole('button', { name: `Delete folder ${renamed}` }).click();
-      confirm = page.getByRole('dialog', { name: `Delete ${renamed}?` });
-      await confirm.getByRole('button', { name: 'Delete folder' }).click();
-      await expect(confirm).toBeHidden();
-      await expect(page.getByRole('button', { name: renamed, exact: true })).toHaveCount(0);
-    } finally {
-      // Drop the tool's overlay row and any folder the test left stored.
-      await dropOverlayRow(api, TOOL);
-      for (const id of await folderIdsNamed(api, [folder, renamed])) await deleteFolder(api, id);
-      await api.dispose();
-    }
-  });
-
-  test('a session that may not write the overlay sees a folder but no Edit and no folder action', async ({
-    page,
-  }) => {
-    const folder = `e2e-viewer-${Date.now().toString(36)}`;
-    const api = await bootApi();
-    let folderId: string | undefined;
-
-    try {
-      folderId = await createFolder(api, folder);
-      await seedCredential(page);
-      await stubSession(
-        page,
-        onlyReachSession('alice', [
-          { path: '/api/tools', methods: ['GET'] },
-          { path: '/api/tool-meta', methods: ['GET'] },
-        ]),
-      );
-      await page.goto('/tools');
-
-      // The stored folder is drawn, and none of its write actions is offered.
-      await expect(page.getByRole('button', { name: folder, exact: true })).toBeVisible();
-      for (const action of ['Rename', 'Move', 'Delete']) {
-        await expect(page.getByRole('button', { name: `${action} folder ${folder}` })).toHaveCount(
-          0,
+        // A folder that still holds a tool cannot be deleted: the server's refusal, which
+        // names the folder by its stored id, is shown in the confirm dialog.
+        const [renamedId] = await folderIdsNamed(api, [renamed]);
+        expect(renamedId, `folder ${renamed} is stored`).toBeDefined();
+        await page.getByRole('button', { name: `Delete folder ${renamed}` }).click();
+        let confirm = page.getByRole('dialog', { name: `Delete ${renamed}?` });
+        await confirm.getByRole('button', { name: 'Delete folder' }).click();
+        await expect(confirm.getByRole('alert')).toContainText(
+          `folder '${String(renamedId)}' is not empty`,
         );
-      }
+        await expect(confirm).toBeVisible();
+        await confirm.getByRole('button', { name: 'Cancel' }).click();
+        await expect(confirm).toBeHidden();
 
-      await filterToTool(page);
-      await expect(
-        page.getByRole('button', { name: `Edit tool ${TOOL}`, exact: true }),
-      ).toHaveCount(0);
-    } finally {
-      if (folderId !== undefined) await deleteFolder(api, folderId);
-      await api.dispose();
-    }
+        // Unfile the tool and drop its display name, then the empty folder deletes.
+        await enterFolder(page, renamed);
+        dialog = await openEdit(page);
+        await dialog.getByLabel('Display name').fill('');
+        await fileAndSave(page, dialog, 'No folder');
+        await backToRoot(page);
+        await page.getByRole('button', { name: `Delete folder ${renamed}` }).click();
+        confirm = page.getByRole('dialog', { name: `Delete ${renamed}?` });
+        await confirm.getByRole('button', { name: 'Delete folder' }).click();
+        await expect(confirm).toBeHidden();
+        await expect(page.getByRole('button', { name: renamed, exact: true })).toHaveCount(0);
+      } finally {
+        // Drop the tool's overlay row and any folder the test left stored.
+        await dropOverlayRow(api, TOOL);
+        for (const id of await folderIdsNamed(api, [folder, renamed])) await deleteFolder(api, id);
+        await api.dispose();
+      }
+    });
+
+    test('a session that may not write the overlay sees a folder but no Edit and no folder action', async ({
+      page,
+    }) => {
+      const folder = `e2e-viewer-${Date.now().toString(36)}`;
+      const api = await bootApi();
+      let folderId: string | undefined;
+
+      try {
+        folderId = await createFolder(api, folder);
+        await seedCredential(page);
+        await stubSession(
+          page,
+          onlyReachSession('alice', [
+            { path: '/api/tools', methods: ['GET'] },
+            { path: '/api/tool-meta', methods: ['GET'] },
+          ]),
+        );
+        await page.goto('/tools');
+
+        // The stored folder is drawn, and none of its write actions is offered.
+        await expect(page.getByRole('button', { name: folder, exact: true })).toBeVisible();
+        for (const action of ['Rename', 'Move', 'Delete']) {
+          await expect(
+            page.getByRole('button', { name: `${action} folder ${folder}` }),
+          ).toHaveCount(0);
+        }
+
+        await filterToTool(page);
+        await expect(
+          page.getByRole('button', { name: `Edit tool ${TOOL}`, exact: true }),
+        ).toHaveCount(0);
+      } finally {
+        if (folderId !== undefined) await deleteFolder(api, folderId);
+        await api.dispose();
+      }
+    });
   });
 
   test('a refused save keeps the dialog open with the server error', async ({ page }) => {
@@ -234,7 +236,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'mutable'
 
   test.describe(
     'the Presets screen draws the folders that concern presets',
-    { tag: needs('setting:presets') },
+    { tag: needs('mutable', 'setting:presets') },
     () => {
       test('a preset filed from its Edit details dialog lists inside its folder', async ({
         page,

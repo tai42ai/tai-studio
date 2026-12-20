@@ -177,7 +177,9 @@ test.describe('', { tag: needs() }, () => {
       test(`no critical or serious violation (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.goto('/login');
-        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Sign in to the Studio' }),
+        ).toBeVisible();
         const results = await new AxeBuilder({ page }).withTags([...WCAG_AA_TAGS]).analyze();
         const blocking = results.violations.filter(
           (v) => v.impact === 'critical' || v.impact === 'serious',

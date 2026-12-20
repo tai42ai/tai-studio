@@ -1,9 +1,10 @@
 /**
  * The hook form's Subject group, against the LIVE boot skeleton with the reads it depends
- * on served through `page.route`: the conversation routes its target list is drawn from,
- * the storage-presence signal and the template catalog its key expression offers stored
- * templates from, and (for the edit leg) the hooks list. The register write is served
- * too, so the case reads the body the form sends.
+ * on served through `page.route`: the session and the key list its execution key is picked
+ * from, the conversation routes its target list is drawn from, the storage-presence signal
+ * and the template catalog its key expression offers stored templates from, and (for the
+ * edit leg) the hooks list. The register write is served too, so the case reads the body
+ * the form sends.
  *
  * Legs: a subject filled with a target, a kind and a stored-template key expression with
  * a render parameter is sent as such; and the Edit door on a hook whose subject key is a
@@ -18,6 +19,7 @@ import {
   bodyOf,
   nextRequest,
   serveWrite,
+  stubKeyList,
   stubRead,
   stubSession,
 } from './session-stubs';
@@ -101,6 +103,11 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => 
     page,
   }) => {
     await stubSubjectReads(page, []);
+    await stubSession(page, () => ({
+      ...actingAsSession(HOOK.owner)(),
+      user_id: HOOK.runs_as,
+    }));
+    await stubKeyList(page, { keys: [] });
     await page.goto('/hooks');
 
     const form = page.getByRole('form', { name: 'Register hook' });
@@ -109,7 +116,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => 
     await form.getByRole('combobox', { name: 'Tool' }).click();
     await page.getByRole('combobox', { name: 'Search tools' }).fill(HOOK.target_name);
     await page.getByRole('option', { name: new RegExp(`(^|\\()${HOOK.target_name}\\)?$`) }).click();
-    await pickExecutionKey(page, form);
+    await pickExecutionKey(page, form, HOOK.runs_as);
 
     await form.getByRole('button', { name: 'Subject (optional)' }).click();
     await form.getByRole('combobox', { name: 'Target', exact: true }).click();

@@ -8,7 +8,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { loginViaUi } from './helpers';
+import { seedCredential } from './helpers';
 import { bodyOf, nextRequest, serveWrite, stubRead } from './session-stubs';
 
 const MEMBER = {
@@ -57,7 +57,7 @@ const TEAM_THINGS = '/api/ownership/team-things';
 
 async function openMembers(page: Page, members: readonly unknown[] = [MEMBER]): Promise<void> {
   await stubRead(page, '/api/auth/members', { data: { members, invites: [] } });
-  await loginViaUi(page);
+  await seedCredential(page);
   await page.goto('/members');
 }
 

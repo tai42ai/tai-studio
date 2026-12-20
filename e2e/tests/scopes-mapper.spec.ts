@@ -10,7 +10,7 @@ import { needs } from '@tai42/e2e-playwright-target';
 
 import { API_KEY, seedCredential } from './helpers';
 
-test.describe('', { tag: needs() }, () => {
+test.describe('', { tag: needs('kind:identity', 'mutable') }, () => {
   test('a declared-public route is listed as public, never offered for a scope', async ({
     page,
     request,

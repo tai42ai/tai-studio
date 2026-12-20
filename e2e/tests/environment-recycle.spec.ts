@@ -102,38 +102,7 @@ async function deploymentSetField(request: APIRequestContext): Promise<TextField
   return field;
 }
 
-test.describe('', { tag: needs('mutable') }, () => {
-  test('a field the deployment sets is locked, and a save that sets its key is refused', async ({
-    page,
-    request,
-  }) => {
-    const field = await deploymentSetField(request);
-    expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
-
-    await seedCredential(page);
-    await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    const input = page.getByLabel(labelOf(field), { exact: true });
-    await expect(input).toBeDisabled();
-    await expect(input).toHaveValue(field.value);
-    await expect(input).toHaveAccessibleDescription(/Set by the deployment/);
-
-    await page.getByRole('tab', { name: 'Environment' }).click();
-    await page.getByRole('button', { name: 'Add variable' }).click();
-    await page
-      .getByRole('textbox', { name: /^Name of new variable/ })
-      .last()
-      .fill(field.env_var);
-    await page
-      .getByRole('textbox', { name: `Value of variable ${field.env_var}` })
-      .fill('changed-here');
-    await page.getByRole('button', { name: 'Save' }).click();
-
-    const refusal = page.getByRole('alert').filter({ hasText: DEPLOYMENT_REFUSAL });
-    await expect(refusal).toContainText(field.env_var);
-    expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
-  });
-
+test.describe('', { tag: needs() }, () => {
   test('a save that rolled a worker recycle shows each worker and the writer recycling itself', async ({
     page,
   }) => {
@@ -261,21 +230,6 @@ test.describe('', { tag: needs('mutable') }, () => {
     await page.getByRole('button', { name: 'Import selected' }).click();
   }
 
-  test('an env restore that sets a key the deployment sets reports the refusal and stores nothing', async ({
-    page,
-    request,
-  }) => {
-    const field = await deploymentSetField(request);
-    await seedCredential(page);
-    await restoreEnvSection(page, { [field.env_var]: 'changed-here' });
-
-    await expect(page.getByRole('alert').filter({ hasText: 'Import failed' })).toBeVisible();
-    const row = page.getByTestId('report-row-env');
-    await expect(row).toContainText(DEPLOYMENT_REFUSAL);
-    await expect(row).toContainText(field.env_var);
-    expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
-  });
-
   test('an env restore whose recycle stopped shows the roll and the workers awaiting a restart', async ({
     page,
   }) => {
@@ -354,5 +308,53 @@ test.describe('', { tag: needs('mutable') }, () => {
     await expect(awaiting).toContainText('serve-1');
     await expect(awaiting).toContainText('backend-1');
     await expect(awaiting).toContainText(RECYCLE_KEY);
+  });
+
+  test.describe('a write the live door refuses', { tag: needs('mutable') }, () => {
+    test('a field the deployment sets is locked, and a save that sets its key is refused', async ({
+      page,
+      request,
+    }) => {
+      const field = await deploymentSetField(request);
+      expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
+
+      await seedCredential(page);
+      await page.goto('/settings');
+      await page.getByRole('tab', { name: 'Settings' }).click();
+      const input = page.getByLabel(labelOf(field), { exact: true });
+      await expect(input).toBeDisabled();
+      await expect(input).toHaveValue(field.value);
+      await expect(input).toHaveAccessibleDescription(/Set by the deployment/);
+
+      await page.getByRole('tab', { name: 'Environment' }).click();
+      await page.getByRole('button', { name: 'Add variable' }).click();
+      await page
+        .getByRole('textbox', { name: /^Name of new variable/ })
+        .last()
+        .fill(field.env_var);
+      await page
+        .getByRole('textbox', { name: `Value of variable ${field.env_var}` })
+        .fill('changed-here');
+      await page.getByRole('button', { name: 'Save' }).click();
+
+      const refusal = page.getByRole('alert').filter({ hasText: DEPLOYMENT_REFUSAL });
+      await expect(refusal).toContainText(field.env_var);
+      expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
+    });
+
+    test('an env restore that sets a key the deployment sets reports the refusal and stores nothing', async ({
+      page,
+      request,
+    }) => {
+      const field = await deploymentSetField(request);
+      await seedCredential(page);
+      await restoreEnvSection(page, { [field.env_var]: 'changed-here' });
+
+      await expect(page.getByRole('alert').filter({ hasText: 'Import failed' })).toBeVisible();
+      const row = page.getByTestId('report-row-env');
+      await expect(row).toContainText(DEPLOYMENT_REFUSAL);
+      await expect(row).toContainText(field.env_var);
+      expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
+    });
   });
 });

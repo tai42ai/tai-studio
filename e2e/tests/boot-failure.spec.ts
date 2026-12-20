@@ -70,7 +70,9 @@ test.describe('', { tag: needs() }, () => {
 
     await page.unroute(FAILING_MODULE);
     await reload.click();
-    await expect(page.getByLabel('API key')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sign in to the Studio' }),
+    ).toBeVisible();
   });
 
   test('with sessionStorage refused the failed boot shows the error state at once, never a reload loop', async ({

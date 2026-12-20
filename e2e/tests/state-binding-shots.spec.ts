@@ -228,7 +228,14 @@ async function seedStaleParamsFixture(api: APIRequestContext): Promise<void> {
   );
 }
 
-test.describe('', { tag: needs('kind:states', 'mutable') }, () => {
+const declared = needs(
+  'kind:states',
+  'kind:studio_plugins:reference_plugin',
+  'kind:versioning',
+  'mutable',
+);
+
+test.describe('', { tag: declared }, () => {
   test.beforeAll(async () => {
     await mkdir(OUT_DIR, { recursive: true });
     const api = await apiRequest.newContext({

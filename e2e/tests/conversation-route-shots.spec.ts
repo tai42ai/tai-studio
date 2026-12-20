@@ -993,7 +993,9 @@ test.describe('', { tag: needs() }, () => {
       });
     });
 
-    test.describe('against the live create door', { tag: needs('mutable') }, () => {
+    const liveDoor = needs('mutable', 'setting:conversations');
+
+    test.describe('against the live create door', { tag: liveDoor }, () => {
       test('a typed name the deployment does not register is refused on save with the server reason', async ({
         page,
       }) => {

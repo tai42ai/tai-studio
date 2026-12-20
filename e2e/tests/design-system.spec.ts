@@ -120,7 +120,9 @@ test.describe('', { tag: needs() }, () => {
      */
     test('the credential screen never scrolls sideways', async ({ page }) => {
       await page.goto('/login');
-      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Sign in to the Studio' }),
+      ).toBeVisible();
 
       const overflow = await page.evaluate(() => {
         const root = document.documentElement;

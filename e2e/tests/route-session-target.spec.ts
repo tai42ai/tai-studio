@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { callerSession, stubCallerSessions } from './agent-session-stubs';
-import { loginViaUi, openRouteDialog, seedCredential } from './helpers';
+import { openRouteDialog, seedCredential } from './helpers';
 import { callerRoute, stubRoutes } from './record-target-stubs';
 import { actingAsSession, serveWrite, stubRead, stubSession } from './session-stubs';
 
@@ -36,7 +36,7 @@ test.describe('', { tag: needs() }, () => {
       error: refusal,
       field: 'target_name',
     });
-    await loginViaUi(page);
+    await seedCredential(page);
     const dialog = await openRouteDialog(page);
 
     await dialog.getByRole('textbox', { name: 'Route name' }).fill('e2e-session-route');

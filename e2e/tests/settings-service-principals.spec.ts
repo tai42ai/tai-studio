@@ -11,7 +11,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { loginViaUi, seedCredential } from './helpers';
+import { seedCredential } from './helpers';
 import {
   bodyOf,
   nextRequest,
@@ -79,7 +79,7 @@ async function openTab(page: Page, listing: Listing): Promise<Locator> {
       { name: 'editor', description: 'Read and write.', allow_all: false, grants: {} },
     ],
   });
-  await loginViaUi(page);
+  await seedCredential(page);
   await page.goto('/settings');
   await page.getByRole('tab', { name: 'Service principals' }).click();
   return page.getByRole('tabpanel', { name: 'Service principals' });

@@ -53,7 +53,7 @@ async function expectOwnedRows(page: Page, share: (name: string) => string): Pro
   await expect(page.getByRole('dialog', { name: 'Share e2e-mine' })).toBeVisible();
 }
 
-test.describe('the fire-later pages', { tag: needs('kind:identity') }, () => {
+test.describe('the fire-later pages', { tag: needs() }, () => {
   test('a schedule row carries its state, its visibility and Disabled badges and its owner’s Share…', async ({
     page,
   }) => {
@@ -80,7 +80,7 @@ test.describe('the fire-later pages', { tag: needs('kind:identity') }, () => {
   });
 });
 
-test.describe('the hooks page', { tag: needs('setting:hooks') }, () => {
+test.describe('the hooks page', { tag: needs() }, () => {
   const HOOK = {
     topic: 'events.created',
     target_kind: 'tool',
@@ -150,7 +150,7 @@ test.describe('the hooks page', { tag: needs('setting:hooks') }, () => {
   });
 });
 
-test.describe('the presets page', { tag: needs('setting:presets') }, () => {
+test.describe('the presets page', { tag: needs('kind:versioning') }, () => {
   test('a preset carries its visibility and Disabled badges', async ({ page }) => {
     const preset = {
       base_tool: 'weather',
