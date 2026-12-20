@@ -1,10 +1,10 @@
 /**
- * The Consumers tab: everything that binds this state — hooks, schedules, agents,
- * presets and a consumer plugin's own kinds — read from the union of registered
+ * The Consumers tab: everything that binds this state — hooks, schedules, presets
+ * and a consumer plugin's own kinds — read from the union of registered
  * listers (`GET /api/states/{name}/consumers`). A consumer whose FAMILY cannot be
  * listed on this deployment (e.g. no scheduling backend) is surfaced as a muted line,
  * never swallowed. A bound consumer with a link opens its own screen: a feature token
- * (hooks / scheduling / agents / presets) navigates in-shell, a plugin path opens the
+ * (hooks / scheduling / presets) navigates in-shell, a plugin path opens the
  * plugin's screen.
  */
 import type { ConsumerRow, StateDetail } from '@tai42/api-client';
@@ -36,9 +36,9 @@ import { type ReactNode } from 'react';
 import { stateConsumersKey } from './keys';
 import { useRegisterStatesRead } from './useRegisterStatesRead';
 
-/** The feature tokens a consumer link may target in-shell (hooks / scheduling / agents,
- * plus presets for a preset whose fixed tool names include a `state_*` builtin). */
-const LINK_TOKENS: ReadonlySet<string> = new Set(['hooks', 'scheduling', 'agents', 'presets']);
+/** The feature tokens a consumer link may target in-shell (hooks / scheduling, plus
+ * presets for a preset whose fixed tool names include a `state_*` builtin). */
+const LINK_TOKENS: ReadonlySet<string> = new Set(['hooks', 'scheduling', 'presets']);
 
 /** Split a plugin path `<pluginId>/<pagePath>` (a leading `/plugins/` is tolerated). */
 function splitPluginPath(raw: string): { pluginId: string; pagePath: string } | null {

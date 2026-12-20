@@ -125,7 +125,7 @@ describe('ConsumersTab', () => {
     renderWithProviders(<ConsumersTab state={state} />, {
       client: {
         stateConsumers: vi.fn().mockResolvedValue([
-          row({ kind: 'agent', name: 'noodle', detail: 'names a state_* builtin' }),
+          row({ kind: 'relay', name: 'noodle', detail: 'names a state_* builtin' }),
           row({
             kind: 'report',
             name: 'bare',
