@@ -208,7 +208,7 @@ function IncludeBadges({ include }: { readonly include: readonly string[] }): Re
  * installed mcp-server item name (the installer refuses title collisions, so a
  * match IS that install), so edit + delete are disabled — uninstalling the plugin
  * is the only way to remove it. Distinct from `ManagedEntryCard`: an install has no
- * `ConnectorRef`, and "uninstall to remove" is the honest recourse, not "disconnect".
+ * `ConnectorRef`.
  */
 export function InstalledEntryCard({
   entry,
@@ -235,9 +235,9 @@ export function InstalledEntryCard({
 }
 
 /**
- * A connector-owned MCP entry, rendered READ-ONLY. Its scopes, tokens, and URLs
- * are kept in sync by the connection that wrote it, so the editor surfaces the
- * provenance and disables removal — the only way to remove it is to disconnect.
+ * A connector-managed MCP entry, rendered READ-ONLY. The install that wrote it keeps it,
+ * and each caller's own connection is resolved per request, so the editor surfaces the
+ * connector and disables removal — uninstalling the item is the only way to remove it.
  */
 export function ManagedEntryCard({
   entry,
@@ -249,12 +249,13 @@ export function ManagedEntryCard({
   readonly managed: ConnectorRef;
 }): ReactNode {
   const record = asRecord(entry);
+  const subService = managed.sub_service === null ? '' : ` (sub-service ${managed.sub_service})`;
   return (
     <Card style={READ_ONLY_CARD}>
       <ReadOnlyEntryHeader title={entryTitle(record, index)} badge="Managed" index={index} />
       <p role="note" style={NOTE_TEXT}>
-        Managed by connection {managed.connection_id} (provider {managed.provider_id},{' '}
-        {managed.sub_service}). Disconnect to remove.
+        Managed by connector {managed.connector_id}
+        {subService} — uninstall to remove
       </p>
       <IncludeBadges include={stringArray(record.include)} />
     </Card>

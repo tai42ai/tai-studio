@@ -403,16 +403,9 @@ describe('McpServersSection — config editor', () => {
     expect(screen.getByRole('textbox', { name: 'MCP config' })).toHaveValue('[{"title":"docs"}]');
   });
 
-  it('renders a connector-managed entry read-only with its provenance', async () => {
-    const managedManifest = {
-      mcp: [
-        {
-          title: 'github',
-          config: {},
-          include: ['create_issue'],
-          managed: { connection_id: 'c-1', provider_id: 'github', sub_service: 'issues' },
-        },
-      ],
+  function managedManifest(managed: Record<string, unknown>): unknown {
+    return {
+      mcp: [{ title: 'github_issues', config: {}, include: ['create_issue'], managed }],
       user_tools: ['echo'],
       extension_settings: {
         extensions_modules: [],
@@ -422,19 +415,27 @@ describe('McpServersSection — config editor', () => {
         api_tools: {},
       },
     };
+  }
+
+  function renderManaged(managed: Record<string, unknown>): void {
     const client = {
       getMcpStatus: vi.fn().mockResolvedValue(status()),
-      getManifestPreserved: vi.fn().mockResolvedValue(managedManifest),
+      getManifestPreserved: vi.fn().mockResolvedValue(managedManifest(managed)),
       getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
       listExtensions: vi.fn().mockResolvedValue([]),
     };
     renderWithProviders(<McpServersSection />, { client });
+  }
 
-    // The provenance is surfaced and removal is disabled — the connection owns it.
+  it('renders a connector-managed entry read-only with its connector and sub-service', async () => {
+    renderManaged({ connector_id: 'github', sub_service: 'issues' });
+
+    // The provenance is surfaced and removal is disabled — the installed item owns it.
     expect(
-      await screen.findByText(/Managed by connection c-1 \(provider github, issues\)/),
+      await screen.findByText(
+        'Managed by connector github (sub-service issues) — uninstall to remove',
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Disconnect to remove/)).toBeInTheDocument();
     const managedRemove = screen.getByRole('button', { name: 'Remove server 1' });
     expect(managedRemove).toBeDisabled();
     // The per-entry Remove is a routine list-item control across every entry-card
@@ -445,6 +446,17 @@ describe('McpServersSection — config editor', () => {
     expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
     // …but its bound tool is shown.
     expect(screen.getByText('create_issue')).toBeInTheDocument();
+  });
+
+  it('renders a managed entry with no sub-service read-only, naming its connector alone', async () => {
+    // An `mcp-server` item using a connector another item ships carries no `sub_service`.
+    renderManaged({ connector_id: 'github' });
+
+    expect(
+      await screen.findByText('Managed by connector github — uninstall to remove'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
+    expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
   });
 
   it('composes a discovered tool with an extension into the include list', async () => {

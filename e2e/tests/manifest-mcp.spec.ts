@@ -119,7 +119,7 @@ test('a connector-managed MCP entry renders read-only in the config form', async
           title: 'acme-mcp',
           config: { type: 'http', url: 'https://mcp.example.com/mcp' },
           include: ['acme.search'],
-          managed: { connection_id: 'conn-1', provider_id: 'acme', sub_service: 'search' },
+          managed: { connector_id: 'acme', sub_service: 'search' },
         },
       ],
       user_tools: [],
@@ -167,12 +167,14 @@ test('a connector-managed MCP entry renders read-only in the config form', async
 
   await page.goto('/manifest');
 
-  // The managed entry is labelled Managed, explains its owning connection, and its
-  // Remove control is disabled — the whole entry is read-only (disconnect to change it).
+  // The managed entry is labelled Managed, names its connector, and its Remove control
+  // is disabled — the whole entry is read-only (uninstall to remove it).
   await expect(page.getByText('acme-mcp')).toBeVisible();
   await expect(page.getByText('Managed', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('note').filter({ hasText: 'Managed by connection conn-1' }),
+    page.getByRole('note').filter({
+      hasText: 'Managed by connector acme (sub-service search) — uninstall to remove',
+    }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
 });

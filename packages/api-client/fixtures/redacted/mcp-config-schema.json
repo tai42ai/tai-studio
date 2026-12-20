@@ -2,26 +2,30 @@
   "$defs": {
     "ConnectorRef": {
       "additionalProperties": false,
-      "description": "Marker on a manifest entry pointing back at a Connection.\n\nHand-authored entries leave ``managed`` as ``None`` and are unaffected.",
+      "description": "Marker on a managed manifest entry: the connector whose connection it is served with, and its sub-service.\n\n``sub_service`` is ``None`` on the entry of an ``mcp-server`` item that uses a connector another\nitem ships (its own server, no sub-service). Hand-authored entries leave ``managed`` as ``None``.",
       "properties": {
-        "connection_id": {
-          "title": "Connection Id",
-          "type": "string"
-        },
-        "provider_id": {
+        "connector_id": {
           "maxLength": 64,
           "minLength": 1,
-          "title": "Provider Id",
+          "title": "Connector Id",
           "type": "string"
         },
         "sub_service": {
-          "maxLength": 64,
-          "minLength": 1,
-          "title": "Sub Service",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub Service"
         }
       },
-      "required": ["connection_id", "provider_id", "sub_service"],
+      "required": ["connector_id"],
       "title": "ConnectorRef",
       "type": "object"
     },

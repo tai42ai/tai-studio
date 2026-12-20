@@ -101,7 +101,7 @@ describe('manifest / mcp client transport', () => {
     const managed = {
       title: 'github-repo',
       config: { type: 'stdio', command: 'run' },
-      managed: { connection_id: 'c1', provider_id: 'github', sub_service: 'repo' },
+      managed: { connector_id: 'github', sub_service: 'repo' },
     };
     const { client } = harness(() =>
       jsonResponse({
@@ -120,11 +120,7 @@ describe('manifest / mcp client transport', () => {
     );
     const out = await client.getManifest();
     // The connector-owned entry surfaces `managed` typed, for the read-only guard.
-    expect(out.mcp[0]?.managed).toEqual({
-      connection_id: 'c1',
-      provider_id: 'github',
-      sub_service: 'repo',
-    });
+    expect(out.mcp[0]?.managed).toEqual({ connector_id: 'github', sub_service: 'repo' });
     // A hand-authored entry carries no provenance marker.
     expect(out.mcp[1]?.managed).toBeUndefined();
     // Every other field rides through unmodeled so the editor edits the whole entry.
@@ -132,11 +128,11 @@ describe('manifest / mcp client transport', () => {
     expect(out.mcp[0]?.title).toBe('github-repo');
   });
 
-  it('throws ApiSchemaError LOUDLY on a malformed managed marker (missing connection_id)', async () => {
+  it('throws ApiSchemaError LOUDLY on a malformed managed marker (missing connector_id)', async () => {
     const { client } = harness(() =>
       jsonResponse({
         data: {
-          mcp: [{ title: 't', managed: { provider_id: 'github', sub_service: 'repo' } }],
+          mcp: [{ title: 't', managed: { sub_service: 'repo' } }],
           user_tools: [],
           extension_settings: {
             extensions_modules: [],

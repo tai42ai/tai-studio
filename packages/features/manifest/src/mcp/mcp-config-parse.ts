@@ -1,6 +1,6 @@
 /** Entry/schema shaping for the MCP config editor: loose-shape readers plus the
  *  JSON-buffer parse both config views persist through. */
-import type { ConnectorRef } from '@tai42/api-client';
+import { type ConnectorRef, schemas } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 import { errorMessage } from '@tai42/studio-sdk';
 
@@ -19,20 +19,8 @@ export function stringArray(value: unknown): string[] {
 
 /** The connector back-reference on a managed entry, or `null` for a hand-authored one. */
 export function connectorRefOf(entry: unknown): ConnectorRef | null {
-  const managed = asRecord(entry).managed;
-  const ref = asRecord(managed);
-  if (
-    typeof ref.connection_id === 'string' &&
-    typeof ref.provider_id === 'string' &&
-    typeof ref.sub_service === 'string'
-  ) {
-    return {
-      connection_id: ref.connection_id,
-      provider_id: ref.provider_id,
-      sub_service: ref.sub_service,
-    };
-  }
-  return null;
+  const parsed = schemas.connectorRef.safeParse(asRecord(entry).managed);
+  return parsed.success ? parsed.data : null;
 }
 
 /** The base tool name a composed `tool:ext[:ext]` token was built from. */

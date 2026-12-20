@@ -1,13 +1,9 @@
 {
   "mcp": [
     {
-      "title": "github_work_github__issues",
+      "title": "github_issues",
       "config": { "type": "stdio", "command": "tai-mcp-github" },
-      "managed": {
-        "connection_id": "conn_9f8e7d6c",
-        "provider_id": "github",
-        "sub_service": "issues"
-      }
+      "managed": { "connector_id": "github", "sub_service": "issues" }
     },
     { "title": "filesystem", "config": { "type": "stdio", "command": "tai-mcp-fs" } }
   ],
