@@ -1,8 +1,8 @@
 /**
- * The add-schedule dialog's door-contract wiring, against the LIVE boot skeleton. The lean
- * boot mounts the schedules router and installs the RQ backend, so `GET /api/schedules`
- * answers 200 (empty) and the page offers the create dialog rather than the "needs a
- * backend plugin" 501 empty state; the tool list, execution keys and the create door are
+ * The add-schedule dialog's door-contract wiring, against the LIVE boot skeleton. The page
+ * offers the create dialog whether or not a backend plugin is installed. The lean boot mounts
+ * the schedules router and installs the RQ backend, so for the live create leg
+ * `GET /api/schedules` answers 200 and the tool list, execution keys and the create door are
  * the real ones.
  *
  * Legs: the dialog carries the execution-key picker and the four door-contract jq fields

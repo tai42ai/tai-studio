@@ -119,8 +119,8 @@ test.describe('', { tag: needs() }, () => {
 
     const form = page.getByRole('form', { name: 'Register hook' });
     const name = form.getByLabel('Name');
-    // The warning compares the name with the listed hooks.
-    await expect(page.getByRole('button', { name: `Edit hook ${HOOK.name}` })).toBeVisible();
+    // The warning compares the name with the listed hooks; their rows are drawn for every session.
+    await expect(page.getByRole('row', { name: new RegExp(HOOK.name) })).toBeVisible();
 
     // A fresh, non-colliding name draws no warning.
     await name.fill('brand-new-hook');
