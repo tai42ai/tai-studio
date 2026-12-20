@@ -23,15 +23,12 @@ import {
   gateOffSession,
   KEY_LIST_FORBIDDEN_NOTE,
   keySession,
-  namedKeySession,
   nextRequest,
   serveWrite,
+  SESSION_KEY_ID,
   stubKeyList,
   stubSession,
 } from './session-stubs';
-
-/** The key the session cases sign in with, whatever identity the stack's own is. */
-const SESSION_KEY_ID = 'e2e-session-key';
 
 /** Open the create dialog, fill the form, submit, and stop on the QR step. */
 async function createLink(
@@ -182,7 +179,7 @@ test.describe('', { tag: needs() }, () => {
   test.describe('the execution key a session can bind', () => {
     test('a key session over an empty key list binds its own identity', async ({ page }) => {
       await seedCredential(page);
-      await stubSession(page, namedKeySession(SESSION_KEY_ID));
+      await stubSession(page, keySession);
       await stubKeyList(page, { keys: [] });
       const name = `e2e-own-${Date.now().toString(36)}`;
       await serveWrite(page, 'POST', isLinks, minted(name));
@@ -254,7 +251,7 @@ test.describe('', { tag: needs() }, () => {
       page,
     }) => {
       await seedCredential(page);
-      await stubSession(page, namedKeySession(SESSION_KEY_ID));
+      await stubSession(page, keySession);
       await stubKeyList(page, { status: 403, error: 'Forbidden' });
       const name = `e2e-no-grant-${Date.now().toString(36)}`;
       await serveWrite(page, 'POST', isLinks, minted(name));

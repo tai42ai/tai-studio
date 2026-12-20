@@ -96,6 +96,12 @@ reason. That selection is made by a reporter in the Playwright config, so a run 
 passes `--reporter` leaves nothing out, and the tests the target cannot serve run and
 fail.
 
+One built need keeps a test off every target, so such a test names the built need it
+uses and need list nothing more. A test a target can serve names everything it uses that
+a target may lack. It gives the records it saves names of their own, deletes them, and
+puts back what it changed, also when it fails: in a `finally`, or in an `afterAll` where
+the tests of a group share them.
+
 Either way each run writes a JUnit report (`junit.xml` beside the Playwright config),
 which CI uploads as an artifact and shows in the job summary; it holds the tests that
 ran. To point one CI run at a stack, use the workflow's `workflow_dispatch`

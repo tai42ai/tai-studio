@@ -23,19 +23,17 @@ export interface RouteReach {
   readonly methods: readonly string[];
 }
 
-/** The owner a key session is bound to: the live owner claim, or one named after the key. */
+/** The user id of the key a {@link keySession} signs in with, whatever the stack's own identity is. */
+export const SESSION_KEY_ID = 'e2e-session-key';
+
+/** The owner a key session is bound to: the live owner claim, or one named after the live identity. */
 function ownerOf(live: LiveSession): string {
   return live.owner_user_id ?? `${live.user_id}-owner`;
 }
 
-/** An access-checked key session: the boot's key with an owner claim, that owner its principal. */
+/** An access-checked key session: the key {@link SESSION_KEY_ID} with an owner claim, that owner its principal. */
 export function keySession(live: LiveSession): SessionFields {
-  return actingAsSession(ownerOf(live))();
-}
-
-/** An access-checked key session, as {@link keySession}, whose key is named `userId`. */
-export function namedKeySession(userId: string): (live: LiveSession) => SessionFields {
-  return (live) => ({ ...keySession(live), user_id: userId });
+  return { ...actingAsSession(ownerOf(live))(), user_id: SESSION_KEY_ID };
 }
 
 /** An access-checked account session: no owner claim, the account itself the principal. */

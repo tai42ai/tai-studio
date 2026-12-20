@@ -45,6 +45,7 @@ import {
   keySession,
   nextRequest,
   serveWrite,
+  SESSION_KEY_ID,
   stubKeyList,
   stubSession,
 } from './session-stubs';
@@ -210,11 +211,11 @@ test.describe('', { tag: needs() }, () => {
         await page.goto('/scheduling');
 
         const dialog = await openScheduleFields(page, name);
-        await pickExecutionKey(page, dialog);
+        await pickExecutionKey(page, dialog, SESSION_KEY_ID);
         const write = nextRequest(page, 'POST', isSchedules);
         await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
-        expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+        expect(bodyOf(await write).runs_as).toBe(SESSION_KEY_ID);
       });
 
       test("a key session that leaves the key blank sends no key and reads the server's refusal under the picker", async ({
@@ -277,11 +278,11 @@ test.describe('', { tag: needs() }, () => {
         const dialog = await openScheduleFields(page, name);
         await expect(dialog.getByText(KEY_LIST_FORBIDDEN_NOTE, { exact: true })).toBeVisible();
         await expect(dialog.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-        await pickExecutionKey(page, dialog);
+        await pickExecutionKey(page, dialog, SESSION_KEY_ID);
         const write = nextRequest(page, 'POST', isSchedules);
         await dialog.getByRole('button', { name: 'Create schedule' }).click();
 
-        expect(bodyOf(await write).runs_as).toBe(EXECUTION_KEY_ID);
+        expect(bodyOf(await write).runs_as).toBe(SESSION_KEY_ID);
       });
     });
   });

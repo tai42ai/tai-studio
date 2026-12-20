@@ -195,7 +195,8 @@ test.describe('', { tag: needs() }, () => {
       await page.goto('/interactions');
       await expect(page.getByRole('heading', { name: 'Interactions' })).toBeVisible();
 
-      // The caller ask never surfaces in the human inbox...
+      // The inbox has loaded and is empty: the caller ask never surfaces in it...
+      await expect(page.getByText('No pending questions', { exact: true })).toBeVisible();
       await expect(page.getByText(question)).toHaveCount(0);
       // ...and the pending-questions badge is not raised for it (the boot skeleton seeds no
       // human questions, so a healthy badge with nothing human-pending renders nothing).

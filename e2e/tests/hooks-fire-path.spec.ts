@@ -32,15 +32,12 @@ import {
   gateOffSession,
   KEY_LIST_FORBIDDEN_NOTE,
   keySession,
-  namedKeySession,
   nextRequest,
   serveWrite,
+  SESSION_KEY_ID,
   stubKeyList,
   stubSession,
 } from './session-stubs';
-
-/** The key the session cases sign in with, whatever identity the stack's own is. */
-const SESSION_KEY_ID = 'e2e-session-key';
 
 /** The register form — the page also carries a topic filter and the bind form. */
 function registerForm(page: Page): Locator {
@@ -118,7 +115,9 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => 
       await expect(row).toBeVisible();
       await expect(row).toContainText('Verifier-signed');
     });
+  });
 
+  test.describe('', { tag: needs('kind:identity', 'mutable', 'setting:key-login') }, () => {
     test("a key the server refuses to bind surfaces the server's message VERBATIM", async ({
       page,
     }) => {
@@ -177,7 +176,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => 
   test.describe('the execution key a session can bind', () => {
     test('a key session over an empty key list binds its own identity', async ({ page }) => {
       await seedCredential(page);
-      await stubSession(page, namedKeySession(SESSION_KEY_ID));
+      await stubSession(page, keySession);
       await stubKeyList(page, { keys: [] });
       const name = `e2e-own-${Date.now().toString(36)}`;
       await serveWrite(page, 'POST', isHooks, { data: { name, registered: true } });
@@ -252,7 +251,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => 
       page,
     }) => {
       await seedCredential(page);
-      await stubSession(page, namedKeySession(SESSION_KEY_ID));
+      await stubSession(page, keySession);
       await stubKeyList(page, { status: 403, error: 'Forbidden' });
       const name = `e2e-no-grant-${Date.now().toString(36)}`;
       await serveWrite(page, 'POST', isHooks, { data: { name, registered: true } });

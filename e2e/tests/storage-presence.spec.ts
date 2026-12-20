@@ -54,8 +54,9 @@ test.describe('', { tag: needs('setting:no-storage') }, () => {
 
     // Storage absent (present: false): the stored source is not offered, so the field
     // is inline-only — no source toggle, no catalog fetch, no presence-read error.
-    await expect(form.getByRole('radiogroup', { name: 'Condition source' })).toHaveCount(0);
+    // The editor is drawn once presence is known; until then neither it nor a toggle is.
     await expect(form.getByRole('textbox', { name: 'Condition' })).toBeVisible();
+    await expect(form.getByRole('radiogroup', { name: 'Condition source' })).toHaveCount(0);
     await expect(form.locator(ERROR_CARD)).toHaveCount(0);
   });
 });
