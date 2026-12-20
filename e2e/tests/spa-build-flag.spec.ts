@@ -9,8 +9,8 @@
  *     `dist/` already holds, so a source change under `packages/**` is invisible;
  *   - `reuseExistingServer`: adopting a skeleton already on the port skips the
  *     boot recipe wholesale, so nothing is built or seeded at all;
- *   - the port, key and user id: each is a second copy of a boot.sh default, and
- *     the exit code cannot tell a drifted copy from a working one.
+ *   - the port, key, user id and identity seed: each is a second copy of a boot.sh
+ *     default, and the exit code cannot tell a drifted copy from a working one.
  *
  * All four are pinned here, the last two by reading boot.sh itself.
  */

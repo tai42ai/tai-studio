@@ -1,9 +1,9 @@
 /**
  * Opt-in design-review frames for the login screen's setup state and the
- * sign-in state it becomes once a deployment is initialized. Title prefix
- * `sweep:` marks it opt-in — reveal it with `--grep "sweep:"`; a plain run
- * collects it and SKIPS it, because it only runs against a deployment that still
- * reports `needs_setup` (boot with `STUDIO_SEED_AUTH=0`).
+ * sign-in state it becomes once a deployment is initialized. They need a
+ * deployment that still reports `needs_setup`, so the config leaves this spec
+ * out of the run unless the run boots one: `STUDIO_SEED_AUTH=0 pnpm e2e
+ * login-setup-shots`. A deployment that is already set up fails it.
  *
  * The setup door initializes the deployment exactly once, so the five frames are
  * captured in ONE ordered sweep over a single page, and both themes are shot at
@@ -112,10 +112,7 @@ test.describe(() => {
   test.use({ viewport: VIEWPORT });
 
   test('sweep: login setup and sign-in frames', async ({ page }) => {
-    test.skip(
-      !needsSetup,
-      'the setup frames need a deployment that still reports needs_setup (boot with STUDIO_SEED_AUTH=0)',
-    );
+    expect(needsSetup, 'the deployment reports needs_setup').toBe(true);
 
     const attachesLogin = loginKinds !== null;
 

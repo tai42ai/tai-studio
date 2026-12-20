@@ -38,6 +38,8 @@ export const BOOT_DEFAULTS = {
   STUDIO_API_KEY: 'sk-e2e-DO-NOT-USE-IN-PRODUCTION-000',
   /** The `user_id` that key resolves to. */
   STUDIO_USER_ID: 'studio-e2e',
+  /** `1` seeds the owner and that key; any other value boots a deployment awaiting setup. */
+  STUDIO_SEED_AUTH: '1',
 } as const;
 
 const STUDIO_PORT = Number(process.env.STUDIO_PORT ?? BOOT_DEFAULTS.STUDIO_PORT);
@@ -85,6 +87,15 @@ export function reuseServer(env: NodeJS.ProcessEnv): boolean {
   return env.E2E_REUSE_SERVER === '1';
 }
 
+/** Whether the stack this run boots holds the seeded owner, read as boot.sh reads the setting. */
+function seedsOwner(env: NodeJS.ProcessEnv): boolean {
+  const value = env.STUDIO_SEED_AUTH;
+  return value === undefined || value === '' || value === BOOT_DEFAULTS.STUDIO_SEED_AUTH;
+}
+
+/** The sweep of the setup screen: in the run only when its stack boots awaiting setup. */
+const setupSweep = seedsOwner(process.env) ? ['**/login-setup-shots.spec.ts'] : [];
+
 // A spec that declares no needs is built-stack only: a run against a target leaves it out.
 const undeclared = TARGET
   ? undeclaredSpecs(fileURLToPath(new URL('./tests/', import.meta.url)))
@@ -92,7 +103,7 @@ const undeclared = TARGET
 
 export default defineConfig({
   testDir: './tests',
-  testIgnore: undeclared,
+  testIgnore: [...undeclared, ...setupSweep],
   // Serial: the suites share one live skeleton + one Redis; the key-expiry and
   // integrity cases mutate shared server state, so parallel workers would race.
   fullyParallel: false,
