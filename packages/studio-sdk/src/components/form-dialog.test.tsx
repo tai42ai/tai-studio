@@ -442,18 +442,27 @@ describe('FormDialog', () => {
         onClose={vi.fn()}
       >
         <SchemaForm schema={ATTACHMENTS_ONLY_SCHEMA} value={{}} onChange={vi.fn()} />
+        <input aria-label="Note" />
       </FormDialog>,
     );
     const entry = await refuseTypedEntry(user);
     const save = screen.getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
-    await user.type(entry, '{Enter}');
     const form = save.closest('form');
     if (form === null) throw new Error('no form');
+    const expectHeld = async () => {
+      await settle();
+      expect(onSubmit).not.toHaveBeenCalled();
+    };
+    await user.click(save);
+    await expectHeld();
+    // The typed entry stops its own Enter, so implicit submission is driven from another box.
+    await user.type(screen.getByRole('textbox', { name: 'Note' }), '{Enter}');
+    await expectHeld();
     fireEvent.submit(form);
+    await expectHeld();
+    expect(save).toBeDisabled();
 
     await user.clear(entry);
-    expect(onSubmit).not.toHaveBeenCalled();
     expect(save).toBeEnabled();
     fireEvent.submit(form);
     await waitFor(() => {
