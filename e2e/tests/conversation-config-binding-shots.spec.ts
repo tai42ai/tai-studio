@@ -29,13 +29,12 @@ import {
   type Locator,
   type Page,
   request as apiRequest,
+  test,
 } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { BASE_URL, STUDIO_USER_ID } from '../playwright.config';
 import { API_KEY, gone, ok, seedCredential } from './helpers';
-
-needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable');
 
 const VIEWPORT = { width: 1440, height: 900 } as const;
 
@@ -147,178 +146,184 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   );
 }
 
-test.beforeAll(async () => {
-  await mkdir(OUT_DIR, { recursive: true });
-  const api = await apiRequest.newContext({
-    baseURL: BASE_URL,
-    extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-  });
-  try {
-    await seedBindingFixture(api);
-  } finally {
-    await api.dispose();
-  }
-});
+const declared = needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable');
 
-// The stored config holds the template attachment, so it leaves with the scene.
-test.afterAll(async () => {
-  const api = await apiRequest.newContext({
-    baseURL: BASE_URL,
-    extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-  });
-  try {
-    const tool = TARGETS.tool;
-    await gone(
-      await api.delete(`/api/conversation-configs/${tool.kind}/${tool.name}`),
-      'remove the tool config',
-    );
-  } finally {
-    await api.dispose();
-  }
-});
-
-/** Serve the agent list the Agent picker reads (the lean boot registers no agent). */
-async function serveAgentList(page: Page): Promise<void> {
-  await page.route(
-    (url) => url.pathname === '/api/agents',
-    async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.fallback();
-        return;
-      }
-      await route.fulfill({
-        json: {
-          data: {
-            items: [
-              {
-                name: TARGETS.agent.name,
-                kind: 'echo',
-                version: 1,
-                owner: STUDIO_USER_ID,
-                visibility: 'private',
-                shared_with: null,
-                enabled: true,
-              },
-            ],
-            total: 1,
-          },
-        },
-      });
-    },
-  );
-}
-
-/** Open the Per-target configs tab of the Conversations page. */
-async function openConfigsTab(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Per-target configs' }).click();
-}
-
-/** Open the create dialog and pick the target, leaving the binding section collapsed. */
-async function createWithTarget(page: Page, key: TargetKey): Promise<void> {
-  const target = TARGETS[key];
-  await openConfigsTab(page);
-  await page.getByRole('button', { name: 'Create config' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Target kind', exact: true }).click();
-  await page.getByRole('option', { name: target.label, exact: true }).click();
-  await dialog.getByRole('combobox', { name: target.label, exact: true }).click();
-  await page.getByRole('option', { name: target.name }).first().click();
-}
-
-/**
- * Wait for the state's attachments read to land, then hold that the seeded attachment
- * (the template is already on the state) shows no attach-on-save hint.
- */
-async function attachedTemplateHasNoHint(dialog: Locator): Promise<void> {
-  await expect(dialog.getByText('Reading the templates attached to this state…')).toHaveCount(0);
-  await expect(dialog.getByRole('checkbox', { name: TEMPLATE })).toBeChecked();
-  await expect(
-    dialog.getByText('This template will be attached to the state when you save.'),
-  ).toHaveCount(0);
-}
-
-/** Open the edit dialog on the stored tool config, whose binding opens the section. */
-async function editStoredTool(page: Page): Promise<void> {
-  const tool = TARGETS.tool;
-  await openConfigsTab(page);
-  await page.getByRole('button', { name: `Edit config ${tool.kind}:${tool.name}` }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: `Remove state ${STATE}` }).waitFor({ state: 'visible' });
-  await attachedTemplateHasNoHint(dialog);
-}
-
-/** Pick the agent on the create dialog, open the section and attach the state. */
-async function attachOnAgent(page: Page): Promise<void> {
-  await createWithTarget(page, 'agent');
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Bind state (optional)' }).click();
-  await dialog.getByRole('button', { name: 'Attach a state' }).click();
-  await dialog.getByRole('combobox', { name: 'State' }).click();
-  await page.getByRole('option', { name: STATE }).click();
-  await dialog.getByRole('checkbox', { name: TEMPLATE }).click();
-  await dialog
-    .getByTestId('binding-jq-subject')
-    .getByRole('textbox')
-    .first()
-    .fill(AGENT_SUBJECT_EXPR);
-  await attachedTemplateHasNoHint(dialog);
-}
-
-interface Frame {
-  readonly name: string;
-  readonly action: (page: Page) => Promise<void>;
-  readonly ready: (page: Page) => Locator;
-}
-
-const collapsedSection = (page: Page): Locator =>
-  page
-    .getByRole('dialog')
-    .locator('button[aria-expanded="false"]', { hasText: 'Bind state (optional)' });
-
-const subjectField = (page: Page): Locator =>
-  page.getByRole('dialog').getByTestId('binding-jq-subject');
-
-const FRAMES: readonly Frame[] = [
-  {
-    name: 'conversation-config-binding-tool-collapsed',
-    action: (page) => createWithTarget(page, 'tool'),
-    ready: collapsedSection,
-  },
-  {
-    name: 'conversation-config-binding-tool-expanded',
-    action: editStoredTool,
-    ready: subjectField,
-  },
-  {
-    name: 'conversation-config-binding-agent-collapsed',
-    action: (page) => createWithTarget(page, 'agent'),
-    ready: collapsedSection,
-  },
-  {
-    name: 'conversation-config-binding-agent-expanded',
-    action: attachOnAgent,
-    ready: subjectField,
-  },
-];
-
-for (const theme of ['light', 'dark'] as const) {
-  test.describe(`Conversation-config binding frames (${theme})`, () => {
-    test.use({ colorScheme: theme, viewport: VIEWPORT });
-
-    for (const frame of FRAMES) {
-      test(frame.name, async ({ page }) => {
-        await seedCredential(page);
-        await serveAgentList(page);
-        await page.goto('/conversations', { waitUntil: 'domcontentloaded' });
-        await frame.action(page);
-        await frame.ready(page).waitFor({ state: 'visible' });
-
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(page.locator(ERROR_CARD)).toHaveCount(0);
-
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: `${OUT_DIR}/${frame.name}-${theme}.png` });
-      });
+test.describe('', { tag: declared }, () => {
+  test.beforeAll(async () => {
+    await mkdir(OUT_DIR, { recursive: true });
+    const api = await apiRequest.newContext({
+      baseURL: BASE_URL,
+      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
+    });
+    try {
+      await seedBindingFixture(api);
+    } finally {
+      await api.dispose();
     }
   });
-}
+
+  // The stored config holds the template attachment, so it leaves with the scene.
+  test.afterAll(async () => {
+    const api = await apiRequest.newContext({
+      baseURL: BASE_URL,
+      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
+    });
+    try {
+      const tool = TARGETS.tool;
+      await gone(
+        await api.delete(`/api/conversation-configs/${tool.kind}/${tool.name}`),
+        'remove the tool config',
+      );
+    } finally {
+      await api.dispose();
+    }
+  });
+
+  /** Serve the agent list the Agent picker reads (the lean boot registers no agent). */
+  async function serveAgentList(page: Page): Promise<void> {
+    await page.route(
+      (url) => url.pathname === '/api/agents',
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          json: {
+            data: {
+              items: [
+                {
+                  name: TARGETS.agent.name,
+                  kind: 'echo',
+                  version: 1,
+                  owner: STUDIO_USER_ID,
+                  visibility: 'private',
+                  shared_with: null,
+                  enabled: true,
+                },
+              ],
+              total: 1,
+            },
+          },
+        });
+      },
+    );
+  }
+
+  /** Open the Per-target configs tab of the Conversations page. */
+  async function openConfigsTab(page: Page): Promise<void> {
+    await page.getByRole('tab', { name: 'Per-target configs' }).click();
+  }
+
+  /** Open the create dialog and pick the target, leaving the binding section collapsed. */
+  async function createWithTarget(page: Page, key: TargetKey): Promise<void> {
+    const target = TARGETS[key];
+    await openConfigsTab(page);
+    await page.getByRole('button', { name: 'Create config' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Target kind', exact: true }).click();
+    await page.getByRole('option', { name: target.label, exact: true }).click();
+    await dialog.getByRole('combobox', { name: target.label, exact: true }).click();
+    await page.getByRole('option', { name: target.name }).first().click();
+  }
+
+  /**
+   * Wait for the state's attachments read to land, then hold that the seeded attachment
+   * (the template is already on the state) shows no attach-on-save hint.
+   */
+  async function attachedTemplateHasNoHint(dialog: Locator): Promise<void> {
+    await expect(dialog.getByText('Reading the templates attached to this state…')).toHaveCount(0);
+    await expect(dialog.getByRole('checkbox', { name: TEMPLATE })).toBeChecked();
+    await expect(
+      dialog.getByText('This template will be attached to the state when you save.'),
+    ).toHaveCount(0);
+  }
+
+  /** Open the edit dialog on the stored tool config, whose binding opens the section. */
+  async function editStoredTool(page: Page): Promise<void> {
+    const tool = TARGETS.tool;
+    await openConfigsTab(page);
+    await page.getByRole('button', { name: `Edit config ${tool.kind}:${tool.name}` }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog
+      .getByRole('button', { name: `Remove state ${STATE}` })
+      .waitFor({ state: 'visible' });
+    await attachedTemplateHasNoHint(dialog);
+  }
+
+  /** Pick the agent on the create dialog, open the section and attach the state. */
+  async function attachOnAgent(page: Page): Promise<void> {
+    await createWithTarget(page, 'agent');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Bind state (optional)' }).click();
+    await dialog.getByRole('button', { name: 'Attach a state' }).click();
+    await dialog.getByRole('combobox', { name: 'State' }).click();
+    await page.getByRole('option', { name: STATE }).click();
+    await dialog.getByRole('checkbox', { name: TEMPLATE }).click();
+    await dialog
+      .getByTestId('binding-jq-subject')
+      .getByRole('textbox')
+      .first()
+      .fill(AGENT_SUBJECT_EXPR);
+    await attachedTemplateHasNoHint(dialog);
+  }
+
+  interface Frame {
+    readonly name: string;
+    readonly action: (page: Page) => Promise<void>;
+    readonly ready: (page: Page) => Locator;
+  }
+
+  const collapsedSection = (page: Page): Locator =>
+    page
+      .getByRole('dialog')
+      .locator('button[aria-expanded="false"]', { hasText: 'Bind state (optional)' });
+
+  const subjectField = (page: Page): Locator =>
+    page.getByRole('dialog').getByTestId('binding-jq-subject');
+
+  const FRAMES: readonly Frame[] = [
+    {
+      name: 'conversation-config-binding-tool-collapsed',
+      action: (page) => createWithTarget(page, 'tool'),
+      ready: collapsedSection,
+    },
+    {
+      name: 'conversation-config-binding-tool-expanded',
+      action: editStoredTool,
+      ready: subjectField,
+    },
+    {
+      name: 'conversation-config-binding-agent-collapsed',
+      action: (page) => createWithTarget(page, 'agent'),
+      ready: collapsedSection,
+    },
+    {
+      name: 'conversation-config-binding-agent-expanded',
+      action: attachOnAgent,
+      ready: subjectField,
+    },
+  ];
+
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`Conversation-config binding frames (${theme})`, () => {
+      test.use({ colorScheme: theme, viewport: VIEWPORT });
+
+      for (const frame of FRAMES) {
+        test(frame.name, async ({ page }) => {
+          await seedCredential(page);
+          await serveAgentList(page);
+          await page.goto('/conversations', { waitUntil: 'domcontentloaded' });
+          await frame.action(page);
+          await frame.ready(page).waitFor({ state: 'visible' });
+
+          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          await expect(page.locator(ERROR_CARD)).toHaveCount(0);
+
+          await page.waitForTimeout(500);
+          await page.screenshot({ path: `${OUT_DIR}/${frame.name}-${theme}.png` });
+        });
+      }
+    });
+  }
+});

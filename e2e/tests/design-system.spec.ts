@@ -16,12 +16,10 @@
  * so each measurement is of a page laid out at that width rather than of a page
  * restyled into it.
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { API_KEY, EXECUTION_KEY_ID, seedCredential } from './helpers';
-
-needs();
 
 /** The viewport widths the layout contract is stated at. */
 const WIDTHS = [320, 640, 768, 1280] as const;
@@ -90,105 +88,106 @@ async function seedFilteredHookRow(page: Page): Promise<Locator> {
   return page.getByRole('button', { name: `Delete hook ${name}` });
 }
 
-for (const width of WIDTHS) {
-  test.describe(`at ${String(width)} px`, () => {
+test.describe('', { tag: needs() }, () => {
+  for (const width of WIDTHS) {
     // Each leg registers a real hook to measure a table row, and leaves it behind.
-    needs('mutable', 'setting:hooks');
-    test.use({ viewport: { width, height: 900 } });
+    test.describe(`at ${String(width)} px`, { tag: needs('mutable', 'setting:hooks') }, () => {
+      test.use({ viewport: { width, height: 900 } });
 
-    test('a button in a table cell renders on one line', async ({ page }) => {
-      const button = await seedFilteredHookRow(page);
-      await expect(button).toBeVisible();
+      test('a button in a table cell renders on one line', async ({ page }) => {
+        const button = await seedFilteredHookRow(page);
+        await expect(button).toBeVisible();
 
-      const { height, singleLine } = await controlGeometry(button);
-      // A one-pixel allowance covers sub-pixel rounding of the derived height; a
-      // second line costs a whole line box, so it cannot hide in that margin.
-      expect(
-        height,
-        `the "Delete" button is taller than one ${String(singleLine)} px line, so its column collapsed to its min-content`,
-      ).toBeLessThanOrEqual(singleLine + 1);
+        const { height, singleLine } = await controlGeometry(button);
+        // A one-pixel allowance covers sub-pixel rounding of the derived height; a
+        // second line costs a whole line box, so it cannot hide in that margin.
+        expect(
+          height,
+          `the "Delete" button is taller than one ${String(singleLine)} px line, so its column collapsed to its min-content`,
+        ).toBeLessThanOrEqual(singleLine + 1);
+      });
     });
-  });
-}
+  }
 
-test.describe('at 320 px', () => {
-  test.use({ viewport: { width: 320, height: 900 } });
+  test.describe('at 320 px', () => {
+    test.use({ viewport: { width: 320, height: 900 } });
 
-  /**
-   * The zero-horizontal-overflow rule on the narrowest supported screen, on the
-   * one full screen whose chrome is the design system's own: the credential
-   * screen composes a card, a field, a text input, a checkbox and a button with
-   * no application shell around them.
-   */
-  test('the credential screen never scrolls sideways', async ({ page }) => {
-    await page.goto('/login');
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-
-    const overflow = await page.evaluate(() => {
-      const root = document.documentElement;
-      return root.scrollWidth - root.clientWidth;
-    });
-    expect(overflow, 'the document overflows horizontally at 320 px').toBeLessThanOrEqual(0);
-  });
-});
-
-/**
- * The AUTHENTICATED shell — the surface the credential screen above does not cover
- * — at the two narrowest widths. Below 640 the fixed sidebar is replaced by a
- * sticky top bar and a modal drawer, so the document must not scroll sideways.
- */
-for (const width of [320, 390] as const) {
-  test.describe(`the shell at ${String(width)} px`, () => {
-    test.use({ viewport: { width, height: 900 } });
-
-    test('never scrolls sideways', async ({ page }) => {
-      await seedCredential(page);
-      await page.goto('/observability');
-      await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    /**
+     * The zero-horizontal-overflow rule on the narrowest supported screen, on the
+     * one full screen whose chrome is the design system's own: the credential
+     * screen composes a card, a field, a text input, a checkbox and a button with
+     * no application shell around them.
+     */
+    test('the credential screen never scrolls sideways', async ({ page }) => {
+      await page.goto('/login');
+      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 
       const overflow = await page.evaluate(() => {
         const root = document.documentElement;
         return root.scrollWidth - root.clientWidth;
       });
-      expect(
-        overflow,
-        `the shell overflows horizontally at ${String(width)} px`,
-      ).toBeLessThanOrEqual(0);
+      expect(overflow, 'the document overflows horizontally at 320 px').toBeLessThanOrEqual(0);
     });
   });
-}
 
-/**
- * The mobile navigation drawer: below 640 the nav lives behind the top bar's
- * hamburger in an APG modal dialog. Escape returns focus to the hamburger; a
- * nav-link activation dismisses it and changes the route.
- */
-test.describe('the mobile navigation drawer', () => {
-  test.use({ viewport: { width: 375, height: 900 } });
+  /**
+   * The AUTHENTICATED shell — the surface the credential screen above does not cover
+   * — at the two narrowest widths. Below 640 the fixed sidebar is replaced by a
+   * sticky top bar and a modal drawer, so the document must not scroll sideways.
+   */
+  for (const width of [320, 390] as const) {
+    test.describe(`the shell at ${String(width)} px`, () => {
+      test.use({ viewport: { width, height: 900 } });
 
-  test('opens from the top bar, closes on Escape returning focus, and closes on navigation', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await page.goto('/observability');
+      test('never scrolls sideways', async ({ page }) => {
+        await seedCredential(page);
+        await page.goto('/observability');
+        await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
-    const hamburger = page.getByRole('button', { name: 'Open navigation' });
-    await expect(hamburger).toBeVisible();
-    await hamburger.click();
+        const overflow = await page.evaluate(() => {
+          const root = document.documentElement;
+          return root.scrollWidth - root.clientWidth;
+        });
+        expect(
+          overflow,
+          `the shell overflows horizontally at ${String(width)} px`,
+        ).toBeLessThanOrEqual(0);
+      });
+    });
+  }
 
-    const dialog = page.getByRole('dialog', { name: 'Navigation' });
-    await expect(dialog).toBeVisible();
+  /**
+   * The mobile navigation drawer: below 640 the nav lives behind the top bar's
+   * hamburger in an APG modal dialog. Escape returns focus to the hamburger; a
+   * nav-link activation dismisses it and changes the route.
+   */
+  test.describe('the mobile navigation drawer', () => {
+    test.use({ viewport: { width: 375, height: 900 } });
 
-    // Escape dismisses the modal and returns focus to the opener.
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(hamburger).toBeFocused();
+    test('opens from the top bar, closes on Escape returning focus, and closes on navigation', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await page.goto('/observability');
 
-    // Re-open and activate a nav link: the drawer closes and the route changes.
-    await hamburger.click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('link', { name: 'Tools' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(/\/tools/);
+      const hamburger = page.getByRole('button', { name: 'Open navigation' });
+      await expect(hamburger).toBeVisible();
+      await hamburger.click();
+
+      const dialog = page.getByRole('dialog', { name: 'Navigation' });
+      await expect(dialog).toBeVisible();
+
+      // Escape dismisses the modal and returns focus to the opener.
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(hamburger).toBeFocused();
+
+      // Re-open and activate a nav link: the drawer closes and the route changes.
+      await hamburger.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('link', { name: 'Tools' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/\/tools/);
+    });
   });
 });

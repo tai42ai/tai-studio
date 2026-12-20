@@ -8,9 +8,9 @@
  * asserts are served through `page.route`, the listing from a list the case's writes change;
  * the session is the live one.
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { loginViaUi, seedCredential } from './helpers';
 import {
   bodyOf,
@@ -20,8 +20,6 @@ import {
   stubRead,
   stubSession,
 } from './session-stubs';
-
-needs('kind:identity');
 
 const PRINCIPALS = '/api/auth/principals';
 const ROBOT_PATH = `${PRINCIPALS}/svc-robot`;
@@ -99,7 +97,7 @@ function withRobot(robot = service('svc-robot', 'Robot')): Listing {
   };
 }
 
-test.describe('Service principals', () => {
+test.describe('Service principals', { tag: needs('kind:identity') }, () => {
   test('lists the service principals alone, in display-name order, with their role', async ({
     page,
   }) => {

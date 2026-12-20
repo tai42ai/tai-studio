@@ -10,13 +10,17 @@
  * base-tool params, so the row keys are those. The secret-reference row references an
  * EXISTING env key seeded through the real config door; the editor never writes a secret.
  */
-import { type APIRequestContext, expect, type Page, request as apiRequest } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  request as apiRequest,
+  test,
+} from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
 import { API_KEY, gone, seedCredential } from './helpers';
-
-needs('kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
 
 const BASE_TOOL = 'studio_demo_form';
 const ENV_KEY = 'SERVICE_API_TOKEN';
@@ -72,7 +76,9 @@ async function setLastRowKind(
   await page.getByRole('option', { name: kind }).click();
 }
 
-test.describe('fixed-kwargs editor on the preset doors (composed path)', () => {
+const declared = needs('kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
+
+test.describe('fixed-kwargs editor on the preset doors (composed path)', { tag: declared }, () => {
   test('authors text, number and secret-reference rows, then edits one on save-version', async ({
     page,
   }) => {

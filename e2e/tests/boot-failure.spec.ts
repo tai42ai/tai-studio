@@ -15,11 +15,8 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { expect } from '@playwright/test';
-
-import { needs, test } from '../needs';
-
-needs();
+import { expect, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
 /** The vendor module the failure is put on: the SDK host entry every app load imports. */
 const FAILING_MODULE = '**/vendor/studio-sdk-host.js';
@@ -33,75 +30,77 @@ const OUT_DIR =
 
 const THEMES = ['light', 'dark'] as const;
 
-test.use({ viewport: VIEWPORT });
+test.describe('', { tag: needs() }, () => {
+  test.use({ viewport: VIEWPORT });
 
-test('a vendor module that fails to load gives one reload, then the boot error state, then recovery on Reload', async ({
-  page,
-}) => {
-  const recoveryWarnings: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'warning' && message.text().startsWith('[stale-chunk-reload]')) {
-      recoveryWarnings.push(message.text());
-    }
-  });
-  // The route stays in place across the automatic reload, so the module fails on both loads.
-  await page.route(FAILING_MODULE, (route) => route.abort('failed'));
-
-  await page.goto('/login');
-
-  const alert = page.getByRole('alert');
-  await expect(alert).toContainText('Something went wrong');
-  await expect(alert).toContainText('TAI42 Studio could not load:');
-  await expect(alert).toContainText('Reload to try again.');
-  const reload = alert.getByRole('button', { name: 'Reload' });
-  await expect(reload).toBeFocused();
-  // Exactly one automatic reload was taken before the error state was shown.
-  expect(recoveryWarnings).toHaveLength(1);
-
-  // Before the app mounts nothing pins a theme: the token sheet follows the OS preference.
-  await mkdir(OUT_DIR, { recursive: true });
-  const grounds: string[] = [];
-  for (const theme of THEMES) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expect(page.locator('html')).not.toHaveAttribute('data-theme');
-    grounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT_DIR}/boot-failure-${theme}.png` });
-  }
-  expect(grounds[0]).not.toBe(grounds[1]);
-
-  await page.unroute(FAILING_MODULE);
-  await reload.click();
-  await expect(page.getByLabel('API key')).toBeVisible();
-});
-
-test('with sessionStorage refused the failed boot shows the error state at once, never a reload loop', async ({
-  page,
-}) => {
-  let loads = 0;
-  page.on('load', () => {
-    loads += 1;
-  });
-  // A browser that refuses storage for the site (cookies blocked): sessionStorage access throws.
-  // The reload guard then cannot remember a reload, so it takes none.
-  await page.addInitScript(() => {
-    Object.defineProperty(window, 'sessionStorage', {
-      configurable: true,
-      get() {
-        throw new DOMException('Access is denied for this document.', 'SecurityError');
-      },
+  test('a vendor module that fails to load gives one reload, then the boot error state, then recovery on Reload', async ({
+    page,
+  }) => {
+    const recoveryWarnings: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'warning' && message.text().startsWith('[stale-chunk-reload]')) {
+        recoveryWarnings.push(message.text());
+      }
     });
+    // The route stays in place across the automatic reload, so the module fails on both loads.
+    await page.route(FAILING_MODULE, (route) => route.abort('failed'));
+
+    await page.goto('/login');
+
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Something went wrong');
+    await expect(alert).toContainText('TAI42 Studio could not load:');
+    await expect(alert).toContainText('Reload to try again.');
+    const reload = alert.getByRole('button', { name: 'Reload' });
+    await expect(reload).toBeFocused();
+    // Exactly one automatic reload was taken before the error state was shown.
+    expect(recoveryWarnings).toHaveLength(1);
+
+    // Before the app mounts nothing pins a theme: the token sheet follows the OS preference.
+    await mkdir(OUT_DIR, { recursive: true });
+    const grounds: string[] = [];
+    for (const theme of THEMES) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+      grounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${OUT_DIR}/boot-failure-${theme}.png` });
+    }
+    expect(grounds[0]).not.toBe(grounds[1]);
+
+    await page.unroute(FAILING_MODULE);
+    await reload.click();
+    await expect(page.getByLabel('API key')).toBeVisible();
   });
-  await page.route(FAILING_MODULE, (route) => route.abort('failed'));
 
-  await page.goto('/login');
+  test('with sessionStorage refused the failed boot shows the error state at once, never a reload loop', async ({
+    page,
+  }) => {
+    let loads = 0;
+    page.on('load', () => {
+      loads += 1;
+    });
+    // A browser that refuses storage for the site (cookies blocked): sessionStorage access throws.
+    // The reload guard then cannot remember a reload, so it takes none.
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'sessionStorage', {
+        configurable: true,
+        get() {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+      });
+    });
+    await page.route(FAILING_MODULE, (route) => route.abort('failed'));
 
-  const alert = page.getByRole('alert');
-  await expect(alert).toContainText('Something went wrong');
-  await expect(alert).toContainText('TAI42 Studio could not load:');
-  await expect(alert.getByRole('button', { name: 'Reload' })).toBeFocused();
-  // The page stays put: a reload would have replaced the alert and fired another load.
-  await page.waitForTimeout(2_000);
-  await expect(alert).toBeVisible();
-  expect(loads).toBe(1);
+    await page.goto('/login');
+
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Something went wrong');
+    await expect(alert).toContainText('TAI42 Studio could not load:');
+    await expect(alert.getByRole('button', { name: 'Reload' })).toBeFocused();
+    // The page stays put: a reload would have replaced the alert and fired another load.
+    await page.waitForTimeout(2_000);
+    await expect(alert).toBeVisible();
+    expect(loads).toBe(1);
+  });
 });

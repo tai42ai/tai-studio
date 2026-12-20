@@ -4,12 +4,10 @@
  * `page.route` with one run id: the card's Run cell and the Runs tab's row show that id
  * cut and titled the same way.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
-
-needs('kind:states');
 
 const RUN_ID = 'Zq3vK8mP2xL9wT4nR7bY1c';
 const RUN_ID_SHOWN = 'Zq3vK8mP2xL9…';
@@ -86,20 +84,24 @@ async function serve(page: Page): Promise<void> {
   );
 }
 
-test("a pending save's run id reads as the Runs tab's row shows the same id", async ({ page }) => {
-  await seedCredential(page);
-  await serve(page);
+test.describe('', { tag: needs('kind:states') }, () => {
+  test("a pending save's run id reads as the Runs tab's row shows the same id", async ({
+    page,
+  }) => {
+    await seedCredential(page);
+    await serve(page);
 
-  await page.goto('/states');
-  const card = page.locator('#state-pending-saves');
-  const savedBy = card.getByRole('cell', { name: RUN_ID_SHOWN, exact: true });
-  await expect(savedBy).toBeVisible();
-  await expect(savedBy).toHaveAttribute('title', RUN_ID);
+    await page.goto('/states');
+    const card = page.locator('#state-pending-saves');
+    const savedBy = card.getByRole('cell', { name: RUN_ID_SHOWN, exact: true });
+    await expect(savedBy).toBeVisible();
+    await expect(savedBy).toHaveAttribute('title', RUN_ID);
 
-  await page.goto('/observability?tab=runs');
-  const listed = page
-    .getByTestId(`run-row-${RUN_ID}`)
-    .getByRole('cell', { name: RUN_ID_SHOWN, exact: true });
-  await expect(listed).toBeVisible();
-  await expect(listed).toHaveAttribute('title', RUN_ID);
+    await page.goto('/observability?tab=runs');
+    const listed = page
+      .getByTestId(`run-row-${RUN_ID}`)
+      .getByRole('cell', { name: RUN_ID_SHOWN, exact: true });
+    await expect(listed).toBeVisible();
+    await expect(listed).toHaveAttribute('title', RUN_ID);
+  });
 });

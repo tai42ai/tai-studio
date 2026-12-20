@@ -13,13 +13,11 @@
  * failing leg skips the rest (the composed scenario's own semantics). `beforeAll` clears a
  * prior run's artifacts so a re-run against a persisted backend starts clean.
  */
-import { expect, type Page, request as apiRequest } from '@playwright/test';
+import { expect, type Page, request as apiRequest, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
 import { API_KEY, EXECUTION_KEY_ID, gone, seedCredential } from './helpers';
-
-needs('kind:states', 'mutable', 'setting:hooks');
 
 /** The state, template, subject and consumer this scenario authors. Distinct from the
  * docs-shot fixtures (`states-shots.spec.ts` seeds `notes`/`preferences`), so the two
@@ -76,7 +74,9 @@ function templateFile(doc: Record<string, unknown> = TEMPLATE_DOC) {
   };
 }
 
-test.describe.serial('the platform state store, end to end', () => {
+const declared = needs('kind:states', 'mutable', 'setting:hooks');
+
+test.describe.serial('the platform state store, end to end', { tag: declared }, () => {
   test.beforeAll(async () => {
     // Clear a prior run so a re-run against a persisted backend starts clean. Referential
     // integrity forces the order: unbind the consumer hook first (a bound consumer refuses

@@ -20,9 +20,9 @@
  * the redesign fully owns — carries no critical or serious automated violation.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import {
   FEATURE_ROUTES,
   openConnectDialog,
@@ -30,8 +30,6 @@ import {
   openRouteDialog,
   seedCredential,
 } from './helpers';
-
-needs();
 
 /** The document's horizontal overflow in CSS px (<= 0 means it does not scroll
  * sideways). `clientWidth` already excludes the vertical scrollbar, so a page
@@ -50,249 +48,260 @@ async function waitForFeaturePage(page: Page): Promise<void> {
   await expect(page.locator('#main-content h1').first()).toBeVisible();
 }
 
-// ---- Full screen set at 1280, in both themes -----------------------------------
-// The preference defaults to `system`, so emulating the OS colour scheme is what
-// pins the resolved theme; the assertion on `data-theme` proves the pin took, so
-// the dark pass is a genuinely different render and not the light one relabelled.
-for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`full screen set at 1280 (${scheme})`, () => {
-    test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+test.describe('', { tag: needs() }, () => {
+  // ---- Full screen set at 1280, in both themes -----------------------------------
+  // The preference defaults to `system`, so emulating the OS colour scheme is what
+  // pins the resolved theme; the assertion on `data-theme` proves the pin took, so
+  // the dark pass is a genuinely different render and not the light one relabelled.
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`full screen set at 1280 (${scheme})`, () => {
+      test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
 
-    test('every feature screen renders in-theme with no horizontal overflow', async ({ page }) => {
-      await seedCredential(page);
-      for (const route of FEATURE_ROUTES) {
-        await page.goto(route);
-        await waitForFeaturePage(page);
+      test('every feature screen renders in-theme with no horizontal overflow', async ({
+        page,
+      }) => {
+        await seedCredential(page);
+        for (const route of FEATURE_ROUTES) {
+          await page.goto(route);
+          await waitForFeaturePage(page);
+          const theme = await page.evaluate(() =>
+            document.documentElement.getAttribute('data-theme'),
+          );
+          expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
+          expect(
+            await horizontalOverflow(page),
+            `${route} overflows horizontally at 1280 px (${scheme})`,
+          ).toBeLessThanOrEqual(0);
+          if (route === '/connections') {
+            // The connect dialog: its ways' chooser and the chosen way's body fit the panel.
+            await openConnectDialog(page);
+            expect(
+              await horizontalOverflow(page),
+              `${route} with the connect dialog open overflows at 1280 px (${scheme})`,
+            ).toBeLessThanOrEqual(0);
+          }
+          if (route === '/presets') {
+            // The delete confirm with its holder list: each holder's link wraps inside
+            // the panel, never pushing the page sideways.
+            await openHeldPresetDelete(page);
+            expect(
+              await horizontalOverflow(page),
+              `${route} with the held delete confirm overflows at 1280 px (${scheme})`,
+            ).toBeLessThanOrEqual(0);
+          }
+          if (route === '/conversations') {
+            // The route create dialog with its pickers drawn: the long field descriptions
+            // wrap inside the panel, never pushing the page sideways.
+            await openRouteDialog(page);
+            expect(
+              await horizontalOverflow(page),
+              `${route} with the create route dialog overflows at 1280 px (${scheme})`,
+            ).toBeLessThanOrEqual(0);
+          }
+        }
+      });
+    });
+
+    test.describe(`the connect dialog at 320 px (${scheme})`, () => {
+      test.use({ viewport: { width: 320, height: 900 }, colorScheme: scheme });
+
+      test('the open connect dialog fits a phone width without sideways scroll', async ({
+        page,
+      }) => {
+        await seedCredential(page);
+        const dialog = await openConnectDialog(page);
+        await dialog.getByRole('radio', { name: 'Access token' }).click();
+        await expect(dialog.getByLabel('Token *')).toBeVisible();
+        expect(
+          await horizontalOverflow(page),
+          `the connect dialog overflows horizontally at 320 px (${scheme})`,
+        ).toBeLessThanOrEqual(0);
+      });
+    });
+
+    test.describe(`credential screen at 1280 (${scheme})`, () => {
+      test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+
+      test('renders in-theme with no horizontal overflow', async ({ page }) => {
+        await page.goto('/login');
+        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
         const theme = await page.evaluate(() =>
           document.documentElement.getAttribute('data-theme'),
         );
-        expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
+        expect(theme).toBe(scheme);
         expect(
           await horizontalOverflow(page),
-          `${route} overflows horizontally at 1280 px (${scheme})`,
+          `login overflows horizontally (${scheme})`,
         ).toBeLessThanOrEqual(0);
-        if (route === '/connections') {
-          // The connect dialog: its ways' chooser and the chosen way's body fit the panel.
-          await openConnectDialog(page);
-          expect(
-            await horizontalOverflow(page),
-            `${route} with the connect dialog open overflows at 1280 px (${scheme})`,
-          ).toBeLessThanOrEqual(0);
-        }
-        if (route === '/presets') {
-          // The delete confirm with its holder list: each holder's link wraps inside
-          // the panel, never pushing the page sideways.
-          await openHeldPresetDelete(page);
-          expect(
-            await horizontalOverflow(page),
-            `${route} with the held delete confirm overflows at 1280 px (${scheme})`,
-          ).toBeLessThanOrEqual(0);
-        }
-        if (route === '/conversations') {
-          // The route create dialog with its pickers drawn: the long field descriptions
-          // wrap inside the panel, never pushing the page sideways.
-          await openRouteDialog(page);
-          expect(
-            await horizontalOverflow(page),
-            `${route} with the create route dialog overflows at 1280 px (${scheme})`,
-          ).toBeLessThanOrEqual(0);
-        }
-      }
+      });
     });
-  });
+  }
 
-  test.describe(`the connect dialog at 320 px (${scheme})`, () => {
-    test.use({ viewport: { width: 320, height: 900 }, colorScheme: scheme });
+  // ---- The 320 → 1920 ladder over the representative subset -----------------------
+  const LADDER = [320, 390, 640, 768, 1024, 1920] as const;
 
-    test('the open connect dialog fits a phone width without sideways scroll', async ({ page }) => {
-      await seedCredential(page);
-      const dialog = await openConnectDialog(page);
-      await dialog.getByRole('radio', { name: 'Access token' }).click();
-      await expect(dialog.getByLabel('Token *')).toBeVisible();
-      expect(
-        await horizontalOverflow(page),
-        `the connect dialog overflows horizontally at 320 px (${scheme})`,
-      ).toBeLessThanOrEqual(0);
-    });
-  });
+  for (const width of LADDER) {
+    const phone = width < 640;
+    const rail = width >= 640 && width < 1024;
+    const singlePane = width < 1024;
 
-  test.describe(`credential screen at 1280 (${scheme})`, () => {
-    test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+    test.describe(`the ladder at ${String(width)} px`, () => {
+      test.use({ viewport: { width, height: 900 } });
 
-    test('renders in-theme with no horizontal overflow', async ({ page }) => {
-      await page.goto('/login');
-      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-      const theme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-      expect(theme).toBe(scheme);
-      expect(
-        await horizontalOverflow(page),
-        `login overflows horizontally (${scheme})`,
-      ).toBeLessThanOrEqual(0);
-    });
-  });
-}
+      test('the shell shows the right chrome for its band and never scrolls sideways', async ({
+        page,
+      }) => {
+        await seedCredential(page);
+        await page.goto('/observability');
+        await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
-// ---- The 320 → 1920 ladder over the representative subset -----------------------
-const LADDER = [320, 390, 640, 768, 1024, 1920] as const;
+        const sidebar = page.locator('.tai-shell-sidebar');
+        const topbar = page.locator('.tai-topbar');
+        const hamburger = page.getByRole('button', { name: 'Open navigation' });
+        const brandLabel = page.locator('.tai-shell-sidebar .tai-brand-label');
 
-for (const width of LADDER) {
-  const phone = width < 640;
-  const rail = width >= 640 && width < 1024;
-  const singlePane = width < 1024;
-
-  test.describe(`the ladder at ${String(width)} px`, () => {
-    test.use({ viewport: { width, height: 900 } });
-
-    test('the shell shows the right chrome for its band and never scrolls sideways', async ({
-      page,
-    }) => {
-      await seedCredential(page);
-      await page.goto('/observability');
-      await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-
-      const sidebar = page.locator('.tai-shell-sidebar');
-      const topbar = page.locator('.tai-topbar');
-      const hamburger = page.getByRole('button', { name: 'Open navigation' });
-      const brandLabel = page.locator('.tai-shell-sidebar .tai-brand-label');
-
-      if (phone) {
-        // Below 640 the sidebar is replaced by a sticky top bar whose hamburger
-        // opens the nav in a modal drawer.
-        await expect(sidebar).toBeHidden();
-        await expect(topbar).toBeVisible();
-        await expect(hamburger).toBeVisible();
-        // The bar's theme switch keeps its three options on one row inside the bar:
-        // a wrapped switch is taller than the bar and spills over the page below it.
-        const bar = await topbar.boundingBox();
-        const themeSwitch = await topbar.getByRole('radiogroup', { name: 'Theme' }).boundingBox();
-        expect(bar, 'the top bar has no layout box').not.toBeNull();
-        expect(themeSwitch, 'the theme switch has no layout box').not.toBeNull();
-        if (bar !== null && themeSwitch !== null) {
-          expect(themeSwitch.y, 'the theme switch rises above the top bar').toBeGreaterThanOrEqual(
-            bar.y,
-          );
-          expect(
-            themeSwitch.y + themeSwitch.height,
-            'the theme switch spills below the top bar',
-          ).toBeLessThanOrEqual(bar.y + bar.height);
-        }
-        const optionTops = await topbar
-          .getByRole('radio')
-          .evaluateAll((options) => options.map((o) => Math.round(o.getBoundingClientRect().top)));
-        expect(optionTops, 'the theme options wrap onto a second row').toHaveLength(3);
-        expect(new Set(optionTops).size, 'the theme options wrap onto a second row').toBe(1);
-      } else {
-        await expect(sidebar).toBeVisible();
-        await expect(topbar).toBeHidden();
-        const box = await sidebar.boundingBox();
-        expect(box, 'the sidebar has no layout box').not.toBeNull();
-        if (rail) {
-          // 640-1023: a 72 px icon rail with its brand/section labels dropped.
-          expect(box?.width).toBeGreaterThanOrEqual(60);
-          expect(box?.width).toBeLessThanOrEqual(96);
-          await expect(brandLabel).toBeHidden();
+        if (phone) {
+          // Below 640 the sidebar is replaced by a sticky top bar whose hamburger
+          // opens the nav in a modal drawer.
+          await expect(sidebar).toBeHidden();
+          await expect(topbar).toBeVisible();
+          await expect(hamburger).toBeVisible();
+          // The bar's theme switch keeps its three options on one row inside the bar:
+          // a wrapped switch is taller than the bar and spills over the page below it.
+          const bar = await topbar.boundingBox();
+          const themeSwitch = await topbar.getByRole('radiogroup', { name: 'Theme' }).boundingBox();
+          expect(bar, 'the top bar has no layout box').not.toBeNull();
+          expect(themeSwitch, 'the theme switch has no layout box').not.toBeNull();
+          if (bar !== null && themeSwitch !== null) {
+            expect(
+              themeSwitch.y,
+              'the theme switch rises above the top bar',
+            ).toBeGreaterThanOrEqual(bar.y);
+            expect(
+              themeSwitch.y + themeSwitch.height,
+              'the theme switch spills below the top bar',
+            ).toBeLessThanOrEqual(bar.y + bar.height);
+          }
+          const optionTops = await topbar
+            .getByRole('radio')
+            .evaluateAll((options) =>
+              options.map((o) => Math.round(o.getBoundingClientRect().top)),
+            );
+          expect(optionTops, 'the theme options wrap onto a second row').toHaveLength(3);
+          expect(new Set(optionTops).size, 'the theme options wrap onto a second row').toBe(1);
         } else {
-          // >= 1024: the full 232 px labelled sidebar.
-          expect(box?.width).toBeGreaterThanOrEqual(200);
-          expect(box?.width).toBeLessThanOrEqual(264);
-          await expect(brandLabel).toBeVisible();
+          await expect(sidebar).toBeVisible();
+          await expect(topbar).toBeHidden();
+          const box = await sidebar.boundingBox();
+          expect(box, 'the sidebar has no layout box').not.toBeNull();
+          if (rail) {
+            // 640-1023: a 72 px icon rail with its brand/section labels dropped.
+            expect(box?.width).toBeGreaterThanOrEqual(60);
+            expect(box?.width).toBeLessThanOrEqual(96);
+            await expect(brandLabel).toBeHidden();
+          } else {
+            // >= 1024: the full 232 px labelled sidebar.
+            expect(box?.width).toBeGreaterThanOrEqual(200);
+            expect(box?.width).toBeLessThanOrEqual(264);
+            await expect(brandLabel).toBeVisible();
+          }
         }
-      }
 
-      expect(
-        await horizontalOverflow(page),
-        `the shell overflows horizontally at ${String(width)} px`,
-      ).toBeLessThanOrEqual(0);
+        expect(
+          await horizontalOverflow(page),
+          `the shell overflows horizontally at ${String(width)} px`,
+        ).toBeLessThanOrEqual(0);
+      });
+
+      test('the credential screen never scrolls sideways', async ({ page }) => {
+        await page.goto('/login');
+        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+        expect(
+          await horizontalOverflow(page),
+          `login overflows horizontally at ${String(width)} px`,
+        ).toBeLessThanOrEqual(0);
+      });
+
+      test('the tools master/detail folds to one pane below 1024', async ({ page }) => {
+        await seedCredential(page);
+        await page.goto('/tools');
+        await expect(page.getByRole('heading', { level: 1, name: 'Tools' })).toBeVisible();
+
+        const list = page.locator('.tai-split-list');
+        const detail = page.locator('.tai-split-detail');
+        const firstTool = page.locator('[aria-label^="Open tool "]').first();
+        await expect(firstTool).toBeVisible();
+        await firstTool.click();
+
+        // Selecting a tool routes to `?tool=`; the pane-back control appears only in
+        // the single-pane bands, where the detail replaces the list. Its accessible
+        // name is exactly "Back" — matched exactly so the run panel's "Run in
+        // background" (a substring "Back") is not swept in.
+        const back = page.getByRole('button', { name: 'Back', exact: true });
+        if (singlePane) {
+          await expect(detail).toBeVisible();
+          await expect(list).toBeHidden();
+          await expect(back).toBeVisible();
+        } else {
+          await expect(list).toBeVisible();
+          await expect(detail).toBeVisible();
+          await expect(back).toHaveCount(0);
+        }
+
+        expect(
+          await horizontalOverflow(page),
+          `tools overflows horizontally at ${String(width)} px`,
+        ).toBeLessThanOrEqual(0);
+      });
+
+      test('the API keys table is contained by its own scroll region', async ({ page }) => {
+        await seedCredential(page);
+        await page.goto('/settings');
+        await page.getByRole('tab', { name: 'API keys' }).click();
+
+        // The keys table lives inside a `ScrollRegion` (`.tai-scroll-region`), which
+        // owns any horizontal overflow so a dense table never pushes the document
+        // sideways at a narrow width.
+        const region = page.locator('.tai-scroll-region').filter({ has: page.locator('table') });
+        await expect(region.locator('table')).toBeVisible();
+
+        // Containment proof: the keys table lives inside the region (asserted above)
+        // and the document does not scroll sideways (asserted below) — so the region,
+        // not the page, absorbs any overflow. If the region stopped containing it, the
+        // dense table would push the document wide and this assertion would fail.
+        expect(
+          await horizontalOverflow(page),
+          `the API keys table pushed the document sideways at ${String(width)} px`,
+        ).toBeLessThanOrEqual(0);
+      });
+
+      test('the observability runs tab never scrolls sideways', async ({ page }) => {
+        await seedCredential(page);
+        await page.goto('/observability');
+        await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+        await page.getByRole('tab', { name: 'Runs' }).click();
+        // The runs panel commits its own content region under the tabs.
+        await expect(page.getByRole('tabpanel')).toBeVisible();
+        expect(
+          await horizontalOverflow(page),
+          `observability runs overflows horizontally at ${String(width)} px`,
+        ).toBeLessThanOrEqual(0);
+      });
     });
+  }
 
-    test('the credential screen never scrolls sideways', async ({ page }) => {
+  // ---- Automated a11y smoke (the audit's harness, proven on one owned screen) -----
+  test.describe('accessibility smoke at 1280', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('the credential screen has no critical or serious axe violations', async ({ page }) => {
       await page.goto('/login');
       await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-      expect(
-        await horizontalOverflow(page),
-        `login overflows horizontally at ${String(width)} px`,
-      ).toBeLessThanOrEqual(0);
+      const results = await new AxeBuilder({ page }).analyze();
+      const blocking = results.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(blocking.map((v) => v.id)).toEqual([]);
     });
-
-    test('the tools master/detail folds to one pane below 1024', async ({ page }) => {
-      await seedCredential(page);
-      await page.goto('/tools');
-      await expect(page.getByRole('heading', { level: 1, name: 'Tools' })).toBeVisible();
-
-      const list = page.locator('.tai-split-list');
-      const detail = page.locator('.tai-split-detail');
-      const firstTool = page.locator('[aria-label^="Open tool "]').first();
-      await expect(firstTool).toBeVisible();
-      await firstTool.click();
-
-      // Selecting a tool routes to `?tool=`; the pane-back control appears only in
-      // the single-pane bands, where the detail replaces the list. Its accessible
-      // name is exactly "Back" — matched exactly so the run panel's "Run in
-      // background" (a substring "Back") is not swept in.
-      const back = page.getByRole('button', { name: 'Back', exact: true });
-      if (singlePane) {
-        await expect(detail).toBeVisible();
-        await expect(list).toBeHidden();
-        await expect(back).toBeVisible();
-      } else {
-        await expect(list).toBeVisible();
-        await expect(detail).toBeVisible();
-        await expect(back).toHaveCount(0);
-      }
-
-      expect(
-        await horizontalOverflow(page),
-        `tools overflows horizontally at ${String(width)} px`,
-      ).toBeLessThanOrEqual(0);
-    });
-
-    test('the API keys table is contained by its own scroll region', async ({ page }) => {
-      await seedCredential(page);
-      await page.goto('/settings');
-      await page.getByRole('tab', { name: 'API keys' }).click();
-
-      // The keys table lives inside a `ScrollRegion` (`.tai-scroll-region`), which
-      // owns any horizontal overflow so a dense table never pushes the document
-      // sideways at a narrow width.
-      const region = page.locator('.tai-scroll-region').filter({ has: page.locator('table') });
-      await expect(region.locator('table')).toBeVisible();
-
-      // Containment proof: the keys table lives inside the region (asserted above)
-      // and the document does not scroll sideways (asserted below) — so the region,
-      // not the page, absorbs any overflow. If the region stopped containing it, the
-      // dense table would push the document wide and this assertion would fail.
-      expect(
-        await horizontalOverflow(page),
-        `the API keys table pushed the document sideways at ${String(width)} px`,
-      ).toBeLessThanOrEqual(0);
-    });
-
-    test('the observability runs tab never scrolls sideways', async ({ page }) => {
-      await seedCredential(page);
-      await page.goto('/observability');
-      await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-      await page.getByRole('tab', { name: 'Runs' }).click();
-      // The runs panel commits its own content region under the tabs.
-      await expect(page.getByRole('tabpanel')).toBeVisible();
-      expect(
-        await horizontalOverflow(page),
-        `observability runs overflows horizontally at ${String(width)} px`,
-      ).toBeLessThanOrEqual(0);
-    });
-  });
-}
-
-// ---- Automated a11y smoke (the audit's harness, proven on one owned screen) -----
-test.describe('accessibility smoke at 1280', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
-
-  test('the credential screen has no critical or serious axe violations', async ({ page }) => {
-    await page.goto('/login');
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-    const results = await new AxeBuilder({ page }).analyze();
-    const blocking = results.violations.filter(
-      (v) => v.impact === 'critical' || v.impact === 'serious',
-    );
-    expect(blocking.map((v) => v.id)).toEqual([]);
   });
 });

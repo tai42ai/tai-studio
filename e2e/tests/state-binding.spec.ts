@@ -10,13 +10,17 @@
  * business scenario. It exercises the tai42 state-template + door `state_binding`
  * surfaces: born-red until the composed backend serves them, green once it does.
  */
-import { type APIRequestContext, expect, type Page, request as apiRequest } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  request as apiRequest,
+  test,
+} from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
 import { API_KEY, gone, ok, seedCredential } from './helpers';
-
-needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
 
 const STATE = 'counters';
 const TEMPLATE = 'tally';
@@ -120,7 +124,14 @@ async function fillSubject(page: Page, expr: string): Promise<void> {
   await field.getByRole('textbox').first().fill(expr);
 }
 
-test.describe('state binding on a door form (composed path)', () => {
+const declared = needs(
+  'kind:states',
+  'kind:studio_plugins:reference_plugin',
+  'mutable',
+  'setting:presets',
+);
+
+test.describe('state binding on a door form (composed path)', { tag: declared }, () => {
   test('authors a binding + adapter on the preset door and persists it', async ({ page }) => {
     const api = await apiRequest.newContext({
       baseURL: BASE_URL,

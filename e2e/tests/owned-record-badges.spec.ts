@@ -5,9 +5,9 @@
  * lists are served through `page.route`; the session acts as one principal, whose rows
  * are its own.
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import { actingAsSession, stubRead, stubSession } from './session-stubs';
 
@@ -53,9 +53,7 @@ async function expectOwnedRows(page: Page, share: (name: string) => string): Pro
   await expect(page.getByRole('dialog', { name: 'Share e2e-mine' })).toBeVisible();
 }
 
-test.describe('the fire-later pages', () => {
-  needs('kind:identity');
-
+test.describe('the fire-later pages', { tag: needs('kind:identity') }, () => {
   test('a schedule row carries its state, its visibility and Disabled badges and its owner’s Share…', async ({
     page,
   }) => {
@@ -82,9 +80,7 @@ test.describe('the fire-later pages', () => {
   });
 });
 
-test.describe('the hooks page', () => {
-  needs('setting:hooks');
-
+test.describe('the hooks page', { tag: needs('setting:hooks') }, () => {
   const HOOK = {
     topic: 'events.created',
     target_kind: 'tool',
@@ -154,9 +150,7 @@ test.describe('the hooks page', () => {
   });
 });
 
-test.describe('the presets page', () => {
-  needs('setting:presets');
-
+test.describe('the presets page', { tag: needs('setting:presets') }, () => {
   test('a preset carries its visibility and Disabled badges', async ({ page }) => {
     const preset = {
       base_tool: 'weather',
@@ -187,9 +181,7 @@ test.describe('the presets page', () => {
   });
 });
 
-test.describe('the storage page', () => {
-  needs();
-
+test.describe('the storage page', { tag: needs() }, () => {
   async function stubStoredFiles(page: Page): Promise<void> {
     await page.route(
       (url) => url.pathname === '/api/storage',
@@ -254,9 +246,7 @@ test.describe('the storage page', () => {
   });
 });
 
-test.describe('the conversations page', () => {
-  needs();
-
+test.describe('the conversations page', { tag: needs() }, () => {
   test('a route row carries its visibility and Disabled badges and its owner’s Share…', async ({
     page,
   }) => {

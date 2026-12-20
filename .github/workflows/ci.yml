@@ -185,17 +185,12 @@ jobs:
   # PR beside `check` rather than behind the heavy `e2e` boot. A RED here means a
   # router upgrade (or a browser-behaviour change) broke the channel's headline
   # claim — hold the bump until the channel is re-verified. Self-contained (no
-  # sibling checkouts).
+  # sibling checkouts). A run against a running stack (the workflow_dispatch input, or
+  # the TAI_E2E_TARGET repository variable) has no such fixture, so the job does not run.
   router-invariant:
     needs: reuse
-    if: ${{ needs.reuse.outputs.should_skip != 'true' }}
+    if: ${{ needs.reuse.outputs.should_skip != 'true' && (inputs.e2e_target || vars.TAI_E2E_TARGET) == '' }}
     runs-on: ubuntu-latest
-    env:
-      # Point the suite at a running stack — a bare origin, or the name of a file in
-      # e2e/targets — through the workflow_dispatch input, or the TAI_E2E_TARGET
-      # repository variable, instead of the bare vite fixture this job boots.
-      TAI_E2E_TARGET: ${{ inputs.e2e_target || vars.TAI_E2E_TARGET }}
-      TAI_E2E_KEY: ${{ secrets.TAI_E2E_KEY }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -502,7 +497,7 @@ jobs:
       # Build the workspace so the boot recipe's SPA + reference-plugin builds
       # resolve every cross-package @tai42/* import from built declarations. A
       # TAI_E2E_TARGET run boots no stack and drives the target over HTTP — the specs
-      # that read a built dist are `no-stack`, skipped on a target — so nothing here
+      # that read a built dist are `no-stack`, left out on a target — so nothing here
       # is built then.
       - name: Build workspace
         if: env.TAI_E2E_TARGET == ''

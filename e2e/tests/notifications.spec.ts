@@ -6,12 +6,10 @@
  * administrator's line.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
-
-needs();
 
 const FEED_PATH = '/api/notifications';
 
@@ -42,45 +40,47 @@ async function serveFeed(page: Page, feed: unknown): Promise<void> {
   );
 }
 
-for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`the notifications page (${scheme})`, () => {
-    test.use({ colorScheme: scheme });
+test.describe('', { tag: needs() }, () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the notifications page (${scheme})`, () => {
+      test.use({ colorScheme: scheme });
 
-    test('shows each record with what it is about in its meta row', async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      await seedCredential(page);
-      await serveFeed(page, FEED);
-      await page.goto('/notifications');
+      test('shows each record with what it is about in its meta row', async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await seedCredential(page);
+        await serveFeed(page, FEED);
+        await page.goto('/notifications');
 
-      const cards = page.getByTestId('notifications-list').getByTestId('notification-card');
-      await expect(cards).toHaveCount(3);
-      const meta = (id: string) =>
-        page.locator(`[data-notification-id="${id}"]`).getByTestId('notification-meta');
-      await expect(meta('n-thing')).toContainText('About: preset nightly-digest');
-      await expect(meta('n-run')).toContainText('Audience: bob');
-      await expect(meta('n-run')).toContainText('About: run Zq3vK8mP2xL9wT4nR7bY1c');
-      await expect(meta('n-none')).not.toContainText('About:');
+        const cards = page.getByTestId('notifications-list').getByTestId('notification-card');
+        await expect(cards).toHaveCount(3);
+        const meta = (id: string) =>
+          page.locator(`[data-notification-id="${id}"]`).getByTestId('notification-meta');
+        await expect(meta('n-thing')).toContainText('About: preset nightly-digest');
+        await expect(meta('n-run')).toContainText('Audience: bob');
+        await expect(meta('n-run')).toContainText('About: run Zq3vK8mP2xL9wT4nR7bY1c');
+        await expect(meta('n-none')).not.toContainText('About:');
 
-      const results = await new AxeBuilder({ page })
-        .include('[data-testid="notifications-list"]')
-        .analyze();
-      expect(results.violations).toEqual([]);
+        const results = await new AxeBuilder({ page })
+          .include('[data-testid="notifications-list"]')
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+
+      test("an administrator's empty page reads the one text with the deployment's records", async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await seedCredential(page);
+        await serveFeed(page, { notifications: [] });
+        await page.goto('/notifications');
+
+        await expect(page.getByText('No notifications')).toBeVisible();
+        await expect(
+          page.getByText(
+            "Notifications addressed to you, sent by your things or about them, and the deployment's appear here.",
+          ),
+        ).toBeVisible();
+      });
     });
-
-    test("an administrator's empty page reads the one text with the deployment's records", async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      await seedCredential(page);
-      await serveFeed(page, { notifications: [] });
-      await page.goto('/notifications');
-
-      await expect(page.getByText('No notifications')).toBeVisible();
-      await expect(
-        page.getByText(
-          "Notifications addressed to you, sent by your things or about them, and the deployment's appear here.",
-        ),
-      ).toBeVisible();
-    });
-  });
-}
+  }
+});

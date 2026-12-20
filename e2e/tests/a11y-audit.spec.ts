@@ -22,9 +22,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { lookUpServer, openAddServerDialog, serveLookUp } from './added-server-stubs';
 import { openSessionDialog, openWaitingSession } from './agent-session-stubs';
 import {
@@ -35,8 +35,6 @@ import {
   seedCredential,
 } from './helpers';
 import { openRunsTab } from './runs-stubs';
-
-needs();
 
 /** The A + AA rule tags across WCAG 2.0 and 2.1 — this repository's conformance target. */
 const WCAG_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] as const;
@@ -64,221 +62,223 @@ interface ScreenReport {
   }[];
 }
 
-for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`axe A+AA sweep (${scheme})`, () => {
-    test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+test.describe('', { tag: needs() }, () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`axe A+AA sweep (${scheme})`, () => {
+      test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
 
-    test('every feature screen carries no critical or serious violation', async ({ page }) => {
-      // One test walks every feature screen through `axe.analyze` so both themes
-      // are held to the same bar and each theme emits a single evidence file. A
-      // per-screen analyse of a laid-out document is heavy (~0.5-2.3 s), so the
-      // walk is the suite's longest test. Its bound follows the config's rule (a
-      // bound on a hang, twice the slowest completed walk) and comes out above the
-      // config's per-test bound, so the walk carries its own.
-      // Times as Playwright reports them: on the CI runner (ubuntu-latest) up to
-      // 21.1 s over six whole-suite runs; on a 20-core host shared with other work
-      // at a 1-min load average of 18-121 up to 96.8 s; while a busy-loop load
-      // generator at equal priority held that average at 109-138, 157.279 s (the
-      // dark theme). Twice that, rounded up to the next 10 s.
-      test.setTimeout(320_000);
-      // Disable animations for the scan. axe reads the painted document at one
-      // instant; a control caught mid-transition (a button's 150 ms disabled ->
-      // enabled colour fade) samples an INTERMEDIATE colour pair that neither
-      // stable state ever rests at, which WCAG does not evaluate. Reduced-motion
-      // collapses the motion tokens to 0 ms, so every control is at its final
-      // colour when measured — the theme pin (colorScheme) is preserved.
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      await seedCredential(page);
-      const report: ScreenReport[] = [];
-      const blocking: string[] = [];
+      test('every feature screen carries no critical or serious violation', async ({ page }) => {
+        // One test walks every feature screen through `axe.analyze` so both themes
+        // are held to the same bar and each theme emits a single evidence file. A
+        // per-screen analyse of a laid-out document is heavy (~0.5-2.3 s), so the
+        // walk is the suite's longest test. Its bound follows the config's rule (a
+        // bound on a hang, twice the slowest completed walk) and comes out above the
+        // config's per-test bound, so the walk carries its own.
+        // Times as Playwright reports them: on the CI runner (ubuntu-latest) up to
+        // 21.1 s over six whole-suite runs; on a 20-core host shared with other work
+        // at a 1-min load average of 18-121 up to 96.8 s; while a busy-loop load
+        // generator at equal priority held that average at 109-138, 157.279 s (the
+        // dark theme). Twice that, rounded up to the next 10 s.
+        test.setTimeout(320_000);
+        // Disable animations for the scan. axe reads the painted document at one
+        // instant; a control caught mid-transition (a button's 150 ms disabled ->
+        // enabled colour fade) samples an INTERMEDIATE colour pair that neither
+        // stable state ever rests at, which WCAG does not evaluate. Reduced-motion
+        // collapses the motion tokens to 0 ms, so every control is at its final
+        // colour when measured — the theme pin (colorScheme) is preserved.
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await seedCredential(page);
+        const report: ScreenReport[] = [];
+        const blocking: string[] = [];
 
-      // One axe pass over the document as it stands, filed under `route`.
-      const audit = async (route: string): Promise<void> => {
-        const results = await new AxeBuilder({ page }).withTags([...WCAG_AA_TAGS]).analyze();
+        // One axe pass over the document as it stands, filed under `route`.
+        const audit = async (route: string): Promise<void> => {
+          const results = await new AxeBuilder({ page }).withTags([...WCAG_AA_TAGS]).analyze();
 
-        report.push({
-          route,
-          violations: results.violations.map((v) => ({
-            id: v.id,
-            impact: v.impact,
-            help: v.help,
-            nodes: v.nodes.length,
-            targets: v.nodes.flatMap((n) => n.target.map((t) => String(t))),
-            data: v.nodes.flatMap((n) => n.any.map((a): unknown => a.data)),
-          })),
-        });
-        for (const v of results.violations) {
-          if (v.impact === 'critical' || v.impact === 'serious') {
-            blocking.push(`${route} [${scheme}]: ${v.id} (${v.impact}) — ${v.help}`);
+          report.push({
+            route,
+            violations: results.violations.map((v) => ({
+              id: v.id,
+              impact: v.impact,
+              help: v.help,
+              nodes: v.nodes.length,
+              targets: v.nodes.flatMap((n) => n.target.map((t) => String(t))),
+              data: v.nodes.flatMap((n) => n.any.map((a): unknown => a.data)),
+            })),
+          });
+          for (const v of results.violations) {
+            if (v.impact === 'critical' || v.impact === 'serious') {
+              blocking.push(`${route} [${scheme}]: ${v.id} (${v.impact}) — ${v.help}`);
+            }
+          }
+        };
+
+        for (const route of FEATURE_ROUTES) {
+          await page.goto(route);
+          await waitForFeaturePage(page);
+          const theme = await page.evaluate(() =>
+            document.documentElement.getAttribute('data-theme'),
+          );
+          expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
+          await audit(route);
+          if (route === '/sessions') {
+            // The list with a session of every state, then the open dialog with its fields drawn.
+            await openSessionDialog(page, async () => {
+              await waitForFeaturePage(page);
+              await audit(`${route} (every state)`);
+            });
+            await audit(`${route} (open dialog)`);
+            // One session's page: its timeline, a question's card, the composer and the rail.
+            await openWaitingSession(page);
+            await waitForFeaturePage(page);
+            await audit(`${route} (a session, waiting)`);
+            // The screens after it are audited over the live server's own reads.
+            await page.unrouteAll();
+          }
+          if (route === '/connections') {
+            // The connect dialog: the ways' chooser above the chosen way's body.
+            await openConnectDialog(page);
+            await audit(`${route} (connect dialog)`);
+            // The add dialog: the address, then what its look-up found over the fields.
+            await serveLookUp(page);
+            const adding = await openAddServerDialog(page);
+            await audit(`${route} (add server, address)`);
+            await lookUpServer(adding);
+            await audit(`${route} (add server, found)`);
+          }
+          if (route === '/presets') {
+            // The delete confirm with the holder list that keeps Delete disabled.
+            await openHeldPresetDelete(page);
+            await audit(`${route} (delete preset, held)`);
+          }
+          if (route === '/conversations') {
+            // The route create dialog with its target and door pickers drawn.
+            await openRouteDialog(page);
+            await audit(`${route} (create route, pickers drawn)`);
           }
         }
-      };
 
-      for (const route of FEATURE_ROUTES) {
-        await page.goto(route);
+        // The Runs tab: own and facts-only rows, a turn's calls disclosed. Last, since the reads
+        // it serves stay served.
+        await openRunsTab(page);
         await waitForFeaturePage(page);
-        const theme = await page.evaluate(() =>
-          document.documentElement.getAttribute('data-theme'),
-        );
-        expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
-        await audit(route);
-        if (route === '/sessions') {
-          // The list with a session of every state, then the open dialog with its fields drawn.
-          await openSessionDialog(page, async () => {
-            await waitForFeaturePage(page);
-            await audit(`${route} (every state)`);
-          });
-          await audit(`${route} (open dialog)`);
-          // One session's page: its timeline, a question's card, the composer and the rail.
-          await openWaitingSession(page);
-          await waitForFeaturePage(page);
-          await audit(`${route} (a session, waiting)`);
-          // The screens after it are audited over the live server's own reads.
-          await page.unrouteAll();
-        }
-        if (route === '/connections') {
-          // The connect dialog: the ways' chooser above the chosen way's body.
-          await openConnectDialog(page);
-          await audit(`${route} (connect dialog)`);
-          // The add dialog: the address, then what its look-up found over the fields.
-          await serveLookUp(page);
-          const adding = await openAddServerDialog(page);
-          await audit(`${route} (add server, address)`);
-          await lookUpServer(adding);
-          await audit(`${route} (add server, found)`);
-        }
-        if (route === '/presets') {
-          // The delete confirm with the holder list that keeps Delete disabled.
-          await openHeldPresetDelete(page);
-          await audit(`${route} (delete preset, held)`);
-        }
-        if (route === '/conversations') {
-          // The route create dialog with its target and door pickers drawn.
-          await openRouteDialog(page);
-          await audit(`${route} (create route, pickers drawn)`);
-        }
-      }
+        await audit('/observability (runs tab)');
 
-      // The Runs tab: own and facts-only rows, a turn's calls disclosed. Last, since the reads
-      // it serves stay served.
-      await openRunsTab(page);
-      await waitForFeaturePage(page);
-      await audit('/observability (runs tab)');
-
-      const evidenceDir = join(test.info().project.outputDir, 'a11y-evidence');
-      mkdirSync(evidenceDir, { recursive: true });
-      writeFileSync(join(evidenceDir, `a11y-${scheme}.json`), JSON.stringify(report, null, 2));
-      expect(blocking, blocking.join('\n')).toEqual([]);
-    });
-  });
-}
-
-test.describe('credential screen axe A+AA (both themes)', () => {
-  for (const scheme of ['light', 'dark'] as const) {
-    test(`no critical or serious violation (${scheme})`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      await page.goto('/login');
-      await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-      const results = await new AxeBuilder({ page }).withTags([...WCAG_AA_TAGS]).analyze();
-      const blocking = results.violations.filter(
-        (v) => v.impact === 'critical' || v.impact === 'serious',
-      );
-      expect(blocking.map((v) => `${v.id} — ${v.help}`)).toEqual([]);
+        const evidenceDir = join(test.info().project.outputDir, 'a11y-evidence');
+        mkdirSync(evidenceDir, { recursive: true });
+        writeFileSync(join(evidenceDir, `a11y-${scheme}.json`), JSON.stringify(report, null, 2));
+        expect(blocking, blocking.join('\n')).toEqual([]);
+      });
     });
   }
-});
 
-// ---- Computed type floor: nothing renders below 11 px --------------------------
-// The token scale floors at `--tai-text-xs` (11 px); this proves no rendered text
-// element resolves BELOW that floor at the browser, which axe never checks. Dense,
-// label-heavy screens are the ones where a stray sub-floor size would hide.
-const FLOOR_SCREENS = ['/observability', '/settings', '/tools', '/system'] as const;
-
-test.describe('computed type floor (>= 11 px)', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
-
-  test('no visible text renders below the 11 px floor', async ({ page }) => {
-    await seedCredential(page);
-    const offenders: string[] = [];
-    for (const route of FLOOR_SCREENS) {
-      await page.goto(route);
-      await waitForFeaturePage(page);
-      const found = await page.evaluate(() => {
-        const bad: { size: number; tag: string; text: string }[] = [];
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        let node: Node | null;
-        while ((node = walker.nextNode())) {
-          const text = (node.textContent ?? '').trim();
-          if (!text) continue;
-          const el = node.parentElement;
-          if (!el) continue;
-          const style = getComputedStyle(el);
-          if (style.visibility === 'hidden' || style.display === 'none') continue;
-          const rect = el.getBoundingClientRect();
-          if (rect.width === 0 || rect.height === 0) continue;
-          const size = parseFloat(style.fontSize);
-          // 10.9 tolerates sub-pixel rounding of the 11 px (0.6875rem) token while
-          // still catching a genuine 10 px / 9 px slip.
-          if (size < 10.9) {
-            bad.push({ size, tag: el.tagName.toLowerCase(), text: text.slice(0, 40) });
-          }
-        }
-        return bad;
+  test.describe('credential screen axe A+AA (both themes)', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`no critical or serious violation (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await page.goto('/login');
+        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+        const results = await new AxeBuilder({ page }).withTags([...WCAG_AA_TAGS]).analyze();
+        const blocking = results.violations.filter(
+          (v) => v.impact === 'critical' || v.impact === 'serious',
+        );
+        expect(blocking.map((v) => `${v.id} — ${v.help}`)).toEqual([]);
       });
-      for (const b of found) {
-        offenders.push(`${route}: ${String(b.size)}px <${b.tag}> "${b.text}"`);
-      }
     }
-    expect(offenders, offenders.join('\n')).toEqual([]);
   });
-});
 
-// ---- Reduced-motion: the motion tokens collapse to 0 ms -------------------------
-// The token sheet zeroes `--tai-motion-fast`/`--tai-motion-base` under
-// `prefers-reduced-motion: reduce`; every consumer (this repo's classes and plugin
-// code that spells the token) honours the preference through that one collapse.
-test.describe('reduced-motion', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  // ---- Computed type floor: nothing renders below 11 px --------------------------
+  // The token scale floors at `--tai-text-xs` (11 px); this proves no rendered text
+  // element resolves BELOW that floor at the browser, which axe never checks. Dense,
+  // label-heavy screens are the ones where a stray sub-floor size would hide.
+  const FLOOR_SCREENS = ['/observability', '/settings', '/tools', '/system'] as const;
 
-  test('the published motion tokens resolve to 0 ms', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await seedCredential(page);
-    await page.goto('/observability');
-    await waitForFeaturePage(page);
-    const tokens = await page.evaluate(() => {
-      const s = getComputedStyle(document.documentElement);
-      return {
-        fast: s.getPropertyValue('--tai-motion-fast').trim(),
-        base: s.getPropertyValue('--tai-motion-base').trim(),
-      };
+  test.describe('computed type floor (>= 11 px)', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('no visible text renders below the 11 px floor', async ({ page }) => {
+      await seedCredential(page);
+      const offenders: string[] = [];
+      for (const route of FLOOR_SCREENS) {
+        await page.goto(route);
+        await waitForFeaturePage(page);
+        const found = await page.evaluate(() => {
+          const bad: { size: number; tag: string; text: string }[] = [];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          let node: Node | null;
+          while ((node = walker.nextNode())) {
+            const text = (node.textContent ?? '').trim();
+            if (!text) continue;
+            const el = node.parentElement;
+            if (!el) continue;
+            const style = getComputedStyle(el);
+            if (style.visibility === 'hidden' || style.display === 'none') continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) continue;
+            const size = parseFloat(style.fontSize);
+            // 10.9 tolerates sub-pixel rounding of the 11 px (0.6875rem) token while
+            // still catching a genuine 10 px / 9 px slip.
+            if (size < 10.9) {
+              bad.push({ size, tag: el.tagName.toLowerCase(), text: text.slice(0, 40) });
+            }
+          }
+          return bad;
+        });
+        for (const b of found) {
+          offenders.push(`${route}: ${String(b.size)}px <${b.tag}> "${b.text}"`);
+        }
+      }
+      expect(offenders, offenders.join('\n')).toEqual([]);
     });
-    // The browser serializes a zero duration as either `0s` or `0ms`; both mean
-    // the motion collapsed. Assert the numeric value is zero, unit-agnostically.
-    expect(tokens.fast).toMatch(/^0m?s$/);
-    expect(tokens.base).toMatch(/^0m?s$/);
   });
-});
 
-// ---- 1.4.12 text-spacing: the WCAG override does not clip or overflow -----------
-// Apply the exact user-stylesheet 1.4.12 asks a page to survive (line-height 1.5,
-// letter/word/paragraph spacing), then assert the document still does not scroll
-// sideways — the failure mode text-spacing exposes.
-test.describe('1.4.12 text-spacing', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  // ---- Reduced-motion: the motion tokens collapse to 0 ms -------------------------
+  // The token sheet zeroes `--tai-motion-fast`/`--tai-motion-base` under
+  // `prefers-reduced-motion: reduce`; every consumer (this repo's classes and plugin
+  // code that spells the token) honours the preference through that one collapse.
+  test.describe('reduced-motion', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('applying the WCAG text-spacing override causes no horizontal overflow', async ({
-    page,
-  }) => {
-    await seedCredential(page);
-    await page.goto('/settings');
-    await expect(page.locator('#main-content h1').first()).toBeVisible();
-    await page.addStyleTag({
-      content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
+    test('the published motion tokens resolve to 0 ms', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await seedCredential(page);
+      await page.goto('/observability');
+      await waitForFeaturePage(page);
+      const tokens = await page.evaluate(() => {
+        const s = getComputedStyle(document.documentElement);
+        return {
+          fast: s.getPropertyValue('--tai-motion-fast').trim(),
+          base: s.getPropertyValue('--tai-motion-base').trim(),
+        };
+      });
+      // The browser serializes a zero duration as either `0s` or `0ms`; both mean
+      // the motion collapsed. Assert the numeric value is zero, unit-agnostically.
+      expect(tokens.fast).toMatch(/^0m?s$/);
+      expect(tokens.base).toMatch(/^0m?s$/);
+    });
+  });
+
+  // ---- 1.4.12 text-spacing: the WCAG override does not clip or overflow -----------
+  // Apply the exact user-stylesheet 1.4.12 asks a page to survive (line-height 1.5,
+  // letter/word/paragraph spacing), then assert the document still does not scroll
+  // sideways — the failure mode text-spacing exposes.
+  test.describe('1.4.12 text-spacing', () => {
+    test.use({ viewport: { width: 1280, height: 900 } });
+
+    test('applying the WCAG text-spacing override causes no horizontal overflow', async ({
+      page,
+    }) => {
+      await seedCredential(page);
+      await page.goto('/settings');
+      await expect(page.locator('#main-content h1').first()).toBeVisible();
+      await page.addStyleTag({
+        content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
         word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }`,
+      });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, 'text-spacing override pushed the document sideways').toBeLessThanOrEqual(0);
     });
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow, 'text-spacing override pushed the document sideways').toBeLessThanOrEqual(0);
   });
 });

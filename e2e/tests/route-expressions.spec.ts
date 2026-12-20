@@ -10,9 +10,9 @@
  * as that template and parameter; and the Edit door on a route whose start expression is
  * a stored template shows that template and its parameters and saves them back unchanged.
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import {
   bodyOf,
@@ -22,8 +22,6 @@ import {
   stubRead,
   stubSession,
 } from './session-stubs';
-
-needs();
 
 /** The stored templates the catalog lists. */
 const CATALOG = ['start-text', 'start-parts'] as const;
@@ -107,53 +105,55 @@ function startParameter(dialog: Locator, which: 'key' | 'value'): Locator {
     .getByRole('textbox', { name: `${START} render parameters ${which} 1` });
 }
 
-test('a start expression picked as a stored template is sent with its template and parameters', async ({
-  page,
-}) => {
-  await stubRouteDialog(page, []);
-  await page.goto('/conversations');
+test.describe('', { tag: needs() }, () => {
+  test('a start expression picked as a stored template is sent with its template and parameters', async ({
+    page,
+  }) => {
+    await stubRouteDialog(page, []);
+    await page.goto('/conversations');
 
-  await page.getByRole('button', { name: 'Create route' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Route name').fill(ROUTE.route_name);
-  await pick(page, dialog, 'Target kind', 'Tool');
-  await pick(page, dialog, 'Tool', TOOL);
-  await pick(page, dialog, 'Door', 'Channel');
-  await pick(page, dialog, 'Channel', CHANNEL);
-  await dialog.getByLabel('Our identity').fill(ROUTE.our_identity);
+    await page.getByRole('button', { name: 'Create route' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Route name').fill(ROUTE.route_name);
+    await pick(page, dialog, 'Target kind', 'Tool');
+    await pick(page, dialog, 'Tool', TOOL);
+    await pick(page, dialog, 'Door', 'Channel');
+    await pick(page, dialog, 'Channel', CHANNEL);
+    await dialog.getByLabel('Our identity').fill(ROUTE.our_identity);
 
-  await startSource(dialog, 'Stored template').click();
-  await pick(page, dialog, START, STORED_START.id);
-  await dialog
-    .getByRole('group', { name: START, exact: true })
-    .getByRole('button', { name: 'Add render parameters' })
-    .click();
-  await startParameter(dialog, 'key').fill('field');
-  await startParameter(dialog, 'value').fill('text');
+    await startSource(dialog, 'Stored template').click();
+    await pick(page, dialog, START, STORED_START.id);
+    await dialog
+      .getByRole('group', { name: START, exact: true })
+      .getByRole('button', { name: 'Add render parameters' })
+      .click();
+    await startParameter(dialog, 'key').fill('field');
+    await startParameter(dialog, 'value').fill('text');
 
-  const write = nextRequest(page, 'POST', isRouteWrite);
-  await dialog.getByRole('button', { name: 'Create route' }).click();
+    const write = nextRequest(page, 'POST', isRouteWrite);
+    await dialog.getByRole('button', { name: 'Create route' }).click();
 
-  expect(bodyOf(await write).start_expr).toEqual(STORED_START);
-});
+    expect(bodyOf(await write).start_expr).toEqual(STORED_START);
+  });
 
-test('the Edit door shows a stored-template start expression and saves it back unchanged', async ({
-  page,
-}) => {
-  await stubRouteDialog(page, [ROUTE]);
-  await page.goto('/conversations');
+  test('the Edit door shows a stored-template start expression and saves it back unchanged', async ({
+    page,
+  }) => {
+    await stubRouteDialog(page, [ROUTE]);
+    await page.goto('/conversations');
 
-  await page.getByRole('button', { name: `Edit route ${ROUTE.route_name}` }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(startSource(dialog, 'Stored template')).toBeChecked();
-  await expect(dialog.getByRole('combobox', { name: START, exact: true })).toContainText(
-    STORED_START.id,
-  );
-  await expect(startParameter(dialog, 'key')).toHaveValue('field');
-  await expect(startParameter(dialog, 'value')).toHaveValue('text');
+    await page.getByRole('button', { name: `Edit route ${ROUTE.route_name}` }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(startSource(dialog, 'Stored template')).toBeChecked();
+    await expect(dialog.getByRole('combobox', { name: START, exact: true })).toContainText(
+      STORED_START.id,
+    );
+    await expect(startParameter(dialog, 'key')).toHaveValue('field');
+    await expect(startParameter(dialog, 'value')).toHaveValue('text');
 
-  const write = nextRequest(page, 'POST', isRouteWrite);
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
+    const write = nextRequest(page, 'POST', isRouteWrite);
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
 
-  expect(bodyOf(await write).start_expr).toEqual(STORED_START);
+    expect(bodyOf(await write).start_expr).toEqual(STORED_START);
+  });
 });

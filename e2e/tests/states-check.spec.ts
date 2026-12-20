@@ -14,13 +14,11 @@
  * distinct from the other state suites (`states.spec` authors `e2e_notes`; `states-shots`
  * seeds `notes`/`preferences`), so the suites never collide on the shared backend.
  */
-import { expect, type Page, request as apiRequest } from '@playwright/test';
+import { expect, type Page, request as apiRequest, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
 import { API_KEY, gone, seedCredential } from './helpers';
-
-needs('kind:states', 'mutable');
 
 /** The state, template and subject this scenario authors. */
 const STATE = 'e2e_check';
@@ -69,7 +67,9 @@ function templateFile() {
   };
 }
 
-test.describe.serial('the check-records card, end to end', () => {
+const declared = needs('kind:states', 'mutable');
+
+test.describe.serial('the check-records card, end to end', { tag: declared }, () => {
   test.beforeAll(async () => {
     // Clear a prior run so a re-run against a persisted backend starts clean. Referential
     // integrity forces the order: delete the state (its records and attachments go with it),

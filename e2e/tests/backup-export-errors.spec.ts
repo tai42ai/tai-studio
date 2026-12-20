@@ -11,12 +11,10 @@
  */
 import { readFile } from 'node:fs/promises';
 
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
-
-needs();
 
 const STORAGE_FAILURE = 'storage read failed: connection refused';
 
@@ -28,30 +26,32 @@ const EXPORT_DOCUMENT = {
   errors: { storage: STORAGE_FAILURE },
 };
 
-test('an export with a failed section downloads the file and names the section with its message', async ({
-  page,
-}) => {
-  await seedCredential(page);
-  await page.route(
-    (url) => url.pathname === '/api/backup/export',
-    (route) => route.fulfill({ json: EXPORT_DOCUMENT }),
-  );
-  await page.goto('/settings');
-  await page.getByRole('tab', { name: 'Backup' }).click();
+test.describe('', { tag: needs() }, () => {
+  test('an export with a failed section downloads the file and names the section with its message', async ({
+    page,
+  }) => {
+    await seedCredential(page);
+    await page.route(
+      (url) => url.pathname === '/api/backup/export',
+      (route) => route.fulfill({ json: EXPORT_DOCUMENT }),
+    );
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Backup' }).click();
 
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export backup' }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export backup' }).click();
 
-  const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^tai-backup-.+\.json$/);
-  const downloaded = JSON.parse(await readFile(await file.path(), 'utf8')) as unknown;
-  expect(downloaded).toEqual(EXPORT_DOCUMENT);
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/^tai-backup-.+\.json$/);
+    const downloaded = JSON.parse(await readFile(await file.path(), 'utf8')) as unknown;
+    expect(downloaded).toEqual(EXPORT_DOCUMENT);
 
-  const warning = page.getByTestId('export-section-errors');
-  await expect(warning).toBeVisible();
-  await expect(warning).toContainText('Backup downloaded, but 1 section failed to export');
-  await expect(warning).toContainText('This section is not in the downloaded file.');
-  const row = warning.getByTestId('export-error-storage');
-  await expect(row).toContainText('storage');
-  await expect(row).toContainText(STORAGE_FAILURE);
+    const warning = page.getByTestId('export-section-errors');
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText('Backup downloaded, but 1 section failed to export');
+    await expect(warning).toContainText('This section is not in the downloaded file.');
+    const row = warning.getByTestId('export-error-storage');
+    await expect(row).toContainText('storage');
+    await expect(row).toContainText(STORAGE_FAILURE);
+  });
 });

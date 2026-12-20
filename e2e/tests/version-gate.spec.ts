@@ -6,12 +6,10 @@
  * higher-version fixture would wrongly pass), and a `>=` bug would reject valid
  * plugins.
  */
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { expectPluginErrorCard, seedCredential } from './helpers';
-
-needs('kind:studio_plugins:reference_plugin');
 
 const REGISTRY_PATH = '/api/plugins';
 
@@ -31,25 +29,27 @@ async function withRegistryApiVersion(
   );
 }
 
-test('a LOWER targeted version is rejected (not silently accepted)', async ({ page }) => {
-  await seedCredential(page);
-  await withRegistryApiVersion(page, 0);
-  await page.goto('/plugins/reference_plugin/demo');
-  await expectPluginErrorCard(page, /failed to load|version|rebuilt/i);
-  await expect(page.getByTestId('reference-demo-page')).toHaveCount(0);
-});
+test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => {
+  test('a LOWER targeted version is rejected (not silently accepted)', async ({ page }) => {
+    await seedCredential(page);
+    await withRegistryApiVersion(page, 0);
+    await page.goto('/plugins/reference_plugin/demo');
+    await expectPluginErrorCard(page, /failed to load|version|rebuilt/i);
+    await expect(page.getByTestId('reference-demo-page')).toHaveCount(0);
+  });
 
-test('a HIGHER targeted version is rejected (equality, not `>=`)', async ({ page }) => {
-  await seedCredential(page);
-  await withRegistryApiVersion(page, 999);
-  await page.goto('/plugins/reference_plugin/demo');
-  await expectPluginErrorCard(page, /failed to load|version|rebuilt/i);
-  await expect(page.getByTestId('reference-demo-page')).toHaveCount(0);
-});
+  test('a HIGHER targeted version is rejected (equality, not `>=`)', async ({ page }) => {
+    await seedCredential(page);
+    await withRegistryApiVersion(page, 999);
+    await page.goto('/plugins/reference_plugin/demo');
+    await expectPluginErrorCard(page, /failed to load|version|rebuilt/i);
+    await expect(page.getByTestId('reference-demo-page')).toHaveCount(0);
+  });
 
-test('the EQUAL (real) version loads successfully', async ({ page }) => {
-  await seedCredential(page);
-  // No interception: the real manifest targets the current host version.
-  await page.goto('/plugins/reference_plugin/demo');
-  await expect(page.getByTestId('reference-demo-page')).toBeVisible();
+  test('the EQUAL (real) version loads successfully', async ({ page }) => {
+    await seedCredential(page);
+    // No interception: the real manifest targets the current host version.
+    await page.goto('/plugins/reference_plugin/demo');
+    await expect(page.getByTestId('reference-demo-page')).toBeVisible();
+  });
 });

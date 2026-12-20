@@ -9,9 +9,9 @@
  * a render parameter is sent as such; and the Edit door on a hook whose subject key is a
  * stored template shows that template and its parameters and saves them back unchanged.
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { pickExecutionKey, seedCredential } from './helpers';
 import {
   actingAsSession,
@@ -21,8 +21,6 @@ import {
   stubRead,
   stubSession,
 } from './session-stubs';
-
-needs('kind:studio_plugins:reference_plugin');
 
 /** The stored templates the catalog lists. */
 const CATALOG = ['subject-key', 'actor-key'] as const;
@@ -98,69 +96,75 @@ function keyParameters(scope: Locator): Locator {
   return scope.getByRole('group', { name: `${KEY} render parameters` });
 }
 
-test('a subject with a stored-template key expression is sent with its template and parameters', async ({
-  page,
-}) => {
-  await stubSubjectReads(page, []);
-  await page.goto('/hooks');
+test.describe('', { tag: needs('kind:studio_plugins:reference_plugin') }, () => {
+  test('a subject with a stored-template key expression is sent with its template and parameters', async ({
+    page,
+  }) => {
+    await stubSubjectReads(page, []);
+    await page.goto('/hooks');
 
-  const form = page.getByRole('form', { name: 'Register hook' });
-  await form.getByLabel('Name').fill(HOOK.name);
-  await form.getByLabel('Topic').fill(HOOK.topic);
-  await form.getByRole('combobox', { name: 'Tool' }).click();
-  await page.getByRole('combobox', { name: 'Search tools' }).fill(HOOK.target_name);
-  await page.getByRole('option', { name: new RegExp(`(^|\\()${HOOK.target_name}\\)?$`) }).click();
-  await pickExecutionKey(page, form);
+    const form = page.getByRole('form', { name: 'Register hook' });
+    await form.getByLabel('Name').fill(HOOK.name);
+    await form.getByLabel('Topic').fill(HOOK.topic);
+    await form.getByRole('combobox', { name: 'Tool' }).click();
+    await page.getByRole('combobox', { name: 'Search tools' }).fill(HOOK.target_name);
+    await page.getByRole('option', { name: new RegExp(`(^|\\()${HOOK.target_name}\\)?$`) }).click();
+    await pickExecutionKey(page, form);
 
-  await form.getByRole('button', { name: 'Subject (optional)' }).click();
-  await form.getByRole('combobox', { name: 'Target', exact: true }).click();
-  await page.getByRole('option', { name: 'agent · assistant', exact: true }).click();
-  await form.getByLabel('Subject kind').fill(STORED_SUBJECT.kind);
-  await form
-    .getByRole('radiogroup', { name: `${KEY} source` })
-    .getByRole('radio', { name: 'Stored template' })
-    .click();
-  await form.getByRole('combobox', { name: KEY, exact: true }).click();
-  await page.getByRole('option', { name: CATALOG[1], exact: true }).click();
-  await form
-    .getByRole('group', { name: KEY, exact: true })
-    .getByRole('button', { name: 'Add render parameters' })
-    .click();
-  const parameters = keyParameters(form);
-  await parameters.getByRole('textbox', { name: `${KEY} render parameters key 1` }).fill('field');
-  await parameters.getByRole('textbox', { name: `${KEY} render parameters value 1` }).fill('actor');
+    await form.getByRole('button', { name: 'Subject (optional)' }).click();
+    await form.getByRole('combobox', { name: 'Target', exact: true }).click();
+    await page.getByRole('option', { name: 'agent · assistant', exact: true }).click();
+    await form.getByLabel('Subject kind').fill(STORED_SUBJECT.kind);
+    await form
+      .getByRole('radiogroup', { name: `${KEY} source` })
+      .getByRole('radio', { name: 'Stored template' })
+      .click();
+    await form.getByRole('combobox', { name: KEY, exact: true }).click();
+    await page.getByRole('option', { name: CATALOG[1], exact: true }).click();
+    await form
+      .getByRole('group', { name: KEY, exact: true })
+      .getByRole('button', { name: 'Add render parameters' })
+      .click();
+    const parameters = keyParameters(form);
+    await parameters.getByRole('textbox', { name: `${KEY} render parameters key 1` }).fill('field');
+    await parameters
+      .getByRole('textbox', { name: `${KEY} render parameters value 1` })
+      .fill('actor');
 
-  const write = nextRequest(page, 'POST', isHooks);
-  await form.getByRole('button', { name: 'Register' }).click();
+    const write = nextRequest(page, 'POST', isHooks);
+    await form.getByRole('button', { name: 'Register' }).click();
 
-  expect(bodyOf(await write).subject).toEqual(STORED_SUBJECT);
-});
+    expect(bodyOf(await write).subject).toEqual(STORED_SUBJECT);
+  });
 
-test('the Edit door shows a stored-template subject key and saves it back unchanged', async ({
-  page,
-}) => {
-  await stubSubjectReads(page, [HOOK]);
-  await stubSession(page, actingAsSession(HOOK.owner));
-  await page.goto('/hooks');
+  test('the Edit door shows a stored-template subject key and saves it back unchanged', async ({
+    page,
+  }) => {
+    await stubSubjectReads(page, [HOOK]);
+    await stubSession(page, actingAsSession(HOOK.owner));
+    await page.goto('/hooks');
 
-  await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();
-  const dialog = page.getByRole('dialog', { name: 'Edit hook' });
-  await expect(
-    dialog.getByRole('radiogroup', { name: `${KEY} source` }).getByRole('radio', {
-      name: 'Stored template',
-    }),
-  ).toBeChecked();
-  await expect(dialog.getByRole('combobox', { name: KEY, exact: true })).toContainText(CATALOG[1]);
-  const parameters = keyParameters(dialog);
-  await expect(
-    parameters.getByRole('textbox', { name: `${KEY} render parameters key 1` }),
-  ).toHaveValue('field');
-  await expect(
-    parameters.getByRole('textbox', { name: `${KEY} render parameters value 1` }),
-  ).toHaveValue('actor');
+    await page.getByRole('button', { name: `Edit hook ${HOOK.name}` }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit hook' });
+    await expect(
+      dialog.getByRole('radiogroup', { name: `${KEY} source` }).getByRole('radio', {
+        name: 'Stored template',
+      }),
+    ).toBeChecked();
+    await expect(dialog.getByRole('combobox', { name: KEY, exact: true })).toContainText(
+      CATALOG[1],
+    );
+    const parameters = keyParameters(dialog);
+    await expect(
+      parameters.getByRole('textbox', { name: `${KEY} render parameters key 1` }),
+    ).toHaveValue('field');
+    await expect(
+      parameters.getByRole('textbox', { name: `${KEY} render parameters value 1` }),
+    ).toHaveValue('actor');
 
-  const write = nextRequest(page, 'POST', isHooks);
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
+    const write = nextRequest(page, 'POST', isHooks);
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
 
-  expect(bodyOf(await write).subject).toEqual(STORED_SUBJECT);
+    expect(bodyOf(await write).subject).toEqual(STORED_SUBJECT);
+  });
 });

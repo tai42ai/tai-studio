@@ -5,14 +5,12 @@
  * force" in none of them before any answer. The reads each case asserts are served through
  * `page.route`; the session acts as one principal; no confirm is confirmed.
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import { callerRoute, stubRoutes } from './record-target-stubs';
 import { actingAsSession, stubRead, stubSession } from './session-stubs';
-
-needs();
 
 const OWNER = 'p-e2e';
 const ROUTE = 'line-1';
@@ -103,36 +101,38 @@ async function readAndCancel(page: Page, title: string, line: string): Promise<v
   await expect(confirm).toBeHidden();
 }
 
-for (const [label, readRoutes] of ROUTES_READS) {
-  test.describe(`the confirms’ one line on ${label}`, () => {
-    test.beforeEach(async ({ page }) => {
-      await stubSession(page, actingAsSession(OWNER));
-      await readRoutes(page);
-      await stubThreads(page);
-      await seedCredential(page);
-      await page.goto(
-        `/conversations?route=${encodeURIComponent(ROUTE)}&thread=${encodeURIComponent(THREADS[0])}`,
-      );
-    });
+test.describe('', { tag: needs() }, () => {
+  for (const [label, readRoutes] of ROUTES_READS) {
+    test.describe(`the confirms’ one line on ${label}`, () => {
+      test.beforeEach(async ({ page }) => {
+        await stubSession(page, actingAsSession(OWNER));
+        await readRoutes(page);
+        await stubThreads(page);
+        await seedCredential(page);
+        await page.goto(
+          `/conversations?route=${encodeURIComponent(ROUTE)}&thread=${encodeURIComponent(THREADS[0])}`,
+        );
+      });
 
-    test('one thread’s delete reads its one line', async ({ page }) => {
-      await page.getByRole('button', { name: `Delete thread ${THREADS[0]}` }).click();
-      await readAndCancel(page, 'Delete thread', DELETE_LINE);
-    });
+      test('one thread’s delete reads its one line', async ({ page }) => {
+        await page.getByRole('button', { name: `Delete thread ${THREADS[0]}` }).click();
+        await readAndCancel(page, 'Delete thread', DELETE_LINE);
+      });
 
-    test('a person’s erase reads its one line, with no Close with force', async ({ page }) => {
-      await page.getByRole('button', { name: `Erase person ${PERSON}` }).click();
-      await readAndCancel(page, 'Erase person', ERASE_LINE);
-    });
+      test('a person’s erase reads its one line, with no Close with force', async ({ page }) => {
+        await page.getByRole('button', { name: `Erase person ${PERSON}` }).click();
+        await readAndCancel(page, 'Erase person', ERASE_LINE);
+      });
 
-    test('the bulk reset of one thread and of several reads its one line', async ({ page }) => {
-      for (const count of [1, 2]) {
-        await page
-          .getByRole('checkbox', { name: `Select thread ${THREADS[count - 1] ?? ''}` })
-          .check();
-        await page.getByRole('button', { name: `Reset selected (${String(count)})` }).click();
-        await readAndCancel(page, 'Reset selected threads', resetLine(count));
-      }
+      test('the bulk reset of one thread and of several reads its one line', async ({ page }) => {
+        for (const count of [1, 2]) {
+          await page
+            .getByRole('checkbox', { name: `Select thread ${THREADS[count - 1] ?? ''}` })
+            .check();
+          await page.getByRole('button', { name: `Reset selected (${String(count)})` }).click();
+          await readAndCancel(page, 'Reset selected threads', resetLine(count));
+        }
+      });
     });
-  });
-}
+  }
+});

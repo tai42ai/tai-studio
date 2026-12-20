@@ -6,9 +6,9 @@
  * version, Detach stays disabled, and the version's link lands on the preset's version
  * history with that row marked.
  */
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import {
   createBoundRoute,
@@ -23,7 +23,9 @@ import {
   seedStateAndTemplate,
 } from './holders-fixtures';
 
-needs(
+const STAMP = String(Date.now());
+
+const declared = needs(
   'kind:states',
   'kind:studio_plugins:reference_plugin',
   'mutable',
@@ -31,9 +33,7 @@ needs(
   'setting:conversations',
 );
 
-const STAMP = String(Date.now());
-
-test.describe('holder lists (real stack)', () => {
+test.describe('holder lists (real stack)', { tag: declared }, () => {
   test('a preset delete held by a bound conversation route links to the route', async ({
     page,
   }) => {
