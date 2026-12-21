@@ -49,6 +49,7 @@ describe('Back from a session opened by an address that names its agent', () => 
     built_version: null,
     closed_at: null,
     compute: 'running',
+    disk_class: null,
     expires_at: '2999-01-01T00:00:00Z',
     expiry_cause: 'lifetime',
     forked_from: null,
