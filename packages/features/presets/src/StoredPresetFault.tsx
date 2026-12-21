@@ -14,12 +14,12 @@ import {
   Button,
   errorMessage,
   ErrorState,
-  type ShareEnds,
   useAppNavigate,
   useCanWrite,
   useCapabilities,
   useLeaveWhereStillOn,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -40,7 +40,7 @@ export function StoredPresetFault({
   /** The page's selected preset (`?preset=`), if any. */
   readonly selected: string | undefined;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { state } = useCapabilities();
   const canDelete = useCanWrite(apiRoutes.delete_api_presets_name.path, 'DELETE');

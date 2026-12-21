@@ -24,7 +24,6 @@ import {
   openTargetProps,
   type RouteSearch,
   ScrollRegion,
-  type ShareEnds,
   Skeleton,
   Spinner,
   Table,
@@ -39,6 +38,7 @@ import {
   useFeatureOffMessage,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useMemo } from 'react';
@@ -136,7 +136,7 @@ function PresetsListBody({
   readonly overlayByTool: ReadonlyMap<string, OverlayDetail>;
   readonly search: RouteSearch<'presets'>;
   readonly onFoldersChanged: FoldersChanged;
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const selected = search.preset;
   const api = useApi();
@@ -242,7 +242,7 @@ export function PresetsList({
 }: {
   readonly search: RouteSearch<'presets'>;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const navigate = useAppNavigate();
   const api = useApi();

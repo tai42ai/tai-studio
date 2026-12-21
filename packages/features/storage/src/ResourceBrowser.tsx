@@ -6,7 +6,6 @@ import {
   errorMessage,
   ErrorState,
   type RouteSearch,
-  type ShareEnds,
   Skeleton,
   storedFilesQuery,
   useApi,
@@ -16,6 +15,7 @@ import {
   useRegisterRefreshableRead,
   useSearchCommit,
   useSearchDraft,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -44,7 +44,7 @@ export function ResourceBrowser({
   /** Receives the loaded ids, for the upload conflict pre-check. */
   readonly onIdsLoaded: (ids: readonly string[]) => void;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();

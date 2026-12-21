@@ -18,7 +18,12 @@ import {
 } from './migration-refusals-fixtures';
 import type { PendingTemplateReplace } from './state-template-upload';
 import { TemplateReplaceDialog } from './TemplateReplaceDialog';
-import { clickWhenInteractable, renderWithProviders } from './test-utils';
+import {
+  clickWhenInteractable,
+  expectCancelHeld,
+  heldWrite,
+  renderWithProviders,
+} from './test-utils';
 
 const document = { kind: 'state-template', name: 'notes', schema: {} };
 const jqFile = { fileName: 'notes.jq', text: 'def notes_count: length;\n' };
@@ -110,6 +115,13 @@ describe('TemplateReplaceDialog', () => {
       expect(screen.getByRole('button', { name: 'Replace template' })).toBeEnabled();
     });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('holds Keep existing while the replace runs', async () => {
+    const { onReplace, user } = renderDialog({ storedJq: false });
+    const held = heldWrite();
+    onReplace.mockImplementation(held.write);
+    await expectCancelHeld(user, 'Replace template', held, 'Keep existing');
   });
 
   it('says what the program reads in a template replace', async () => {

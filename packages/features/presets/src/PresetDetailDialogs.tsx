@@ -5,10 +5,10 @@
  */
 import type { PresetDetail } from '@tai42/api-client';
 import {
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   type useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -38,7 +38,7 @@ export function OpenPresetDialog({
   readonly preset: PresetDetail;
   /** The preset's overlay row and the FULL folder tree its folder picker offers. */
   readonly overlay: PresetOverlay;
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
   readonly onRenamed: (newName: string) => void;
   readonly onDeleted: () => void;
 }): ReactNode {

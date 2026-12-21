@@ -9,9 +9,9 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  type ShareEnds,
   useApi,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -27,7 +27,7 @@ export interface AgentVersionsRailProps {
    */
   readonly onRolledBack: (stayed: boolean) => void;
   /** The page's line of a refusal that lands once its confirm is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }
 
 function VersionRow({

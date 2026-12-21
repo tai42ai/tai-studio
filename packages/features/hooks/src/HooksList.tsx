@@ -16,7 +16,6 @@ import {
   errorMessage,
   ErrorState,
   ownsRecord,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
@@ -24,6 +23,7 @@ import {
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -48,7 +48,7 @@ function OpenHookDialog({
   lineEnds,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<HookDialog>>;
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { dialog, key } = dialogs;
   if (dialog === null) return null;
@@ -103,7 +103,7 @@ export function HooksList({
   /** The hook a deep link points at, if any. */
   readonly highlight?: string;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
 

@@ -129,6 +129,7 @@ export function TemplateCatalog({
           confirmLabel="Delete template"
           pendingLabel="Deleting"
           confirmVariant="danger"
+          cancelDisabled={deleteMutation.isPending}
           isPending={deleteMutation.isPending}
           failure={{ error: deleteMutation.error, scope: 'delete template' }}
           onConfirm={() => {

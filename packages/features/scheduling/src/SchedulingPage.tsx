@@ -43,7 +43,6 @@ import {
   ScrollRegion,
   SessionTargetsFailure,
   type SessionTargetView,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
@@ -60,8 +59,9 @@ import {
   useOpenDialog,
   useRegisterRefreshableRead,
   useSessionTargets,
-  useShareLine,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef } from 'react';
@@ -290,7 +290,7 @@ function ScheduleTable({
   readonly schedules: readonly ScheduleListRow[];
   readonly highlight: string | undefined;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const { state } = useCapabilities();
@@ -382,7 +382,7 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
 
   const noBackend = query.isError && query.error instanceof ApiError && query.error.status === 501;
   // A write the server refused once its dialog is gone stands under the header.
-  const { ends: lineEnds, line: refusalLine } = useShareLine(null);
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
   return (
     <div className="tai-stack tai-stack-6" data-testid="scheduling-page">

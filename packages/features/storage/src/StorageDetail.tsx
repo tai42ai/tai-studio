@@ -21,7 +21,6 @@ import {
   formatBytes,
   isFeatureDisabled,
   OwnershipBadges,
-  type ShareEnds,
   Skeleton,
   Spinner,
   useApi,
@@ -29,6 +28,7 @@ import {
   useLeaveWhereStillOn,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useId } from 'react';
@@ -163,7 +163,7 @@ export function StorageDetail({
 }: {
   readonly id: string;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
   readonly doors: StorageDoors;
   /** The active `?q=`, kept by the links that clear the selection. */
   readonly filter: string | undefined;

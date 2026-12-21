@@ -167,11 +167,20 @@ function RetentionField({
   );
 }
 
+/** A declare the server refused: the state it named, and how. */
+export interface DeclareFailure {
+  readonly error: unknown;
+  readonly name: string;
+}
+
 export function DeclareStateDialog({
   onClose,
+  onFailed,
   onCreated,
 }: {
   readonly onClose: () => void;
+  /** Told of every refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (failure: DeclareFailure) => void;
   readonly onCreated: (name: string) => void;
 }): ReactNode {
   const api = useApi();
@@ -190,11 +199,14 @@ export function DeclareStateDialog({
   const ready = nameValid && draftReady(draft);
 
   const declareMutation = useMutation({
-    mutationFn: () => api.putState(name, toBody(name, draft)),
+    mutationFn: (body: StateDeclarationBody) => api.putState(body.name, body),
+    onError: (error, body) => {
+      onFailed({ error, name: body.name });
+    },
   });
 
   const submit = async (): Promise<void> => {
-    await declareMutation.mutateAsync();
+    await declareMutation.mutateAsync(toBody(name, draft));
     await refresh(name);
     onCreated(name);
   };

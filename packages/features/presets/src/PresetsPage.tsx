@@ -15,7 +15,7 @@ import {
   type PageProps,
   useBreakpoint,
   useDetailFocus,
-  useShareLine,
+  useWriteLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -31,7 +31,7 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
   const pane = selected !== undefined ? 'detail' : 'list';
   // A write the server refused once its dialog is gone stands under the header, on the
   // preset the person is on when it lands.
-  const { ends: lineEnds, line: refusalLine } = useShareLine(selected);
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(selected);
 
   const { listRef, detailRef } = useDetailFocus(
     selected,

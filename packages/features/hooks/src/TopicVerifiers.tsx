@@ -12,9 +12,9 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  type ShareEnds,
   useApi,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -72,7 +72,7 @@ export function TopicVerifiers({
 }: {
   readonly verifiers: Record<string, TopicVerifier>;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly topic: string }>();
   const { dialog } = dialogs;

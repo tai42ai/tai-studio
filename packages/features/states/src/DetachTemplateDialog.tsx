@@ -113,6 +113,7 @@ export function DetachTemplateDialog({
       confirmLabel="Detach"
       pendingLabel="Detaching"
       confirmVariant="danger"
+      cancelDisabled={detachMutation.isPending}
       isPending={detachMutation.isPending}
       failure={{ error: detachError, scope: 'detach template' }}
       confirmDisabled={hasHolders}

@@ -15,7 +15,6 @@ import {
   Card,
   errorMessage,
   ErrorState,
-  type ShareEnds,
   Skeleton,
   toolMetaKey,
   useApi,
@@ -23,6 +22,7 @@ import {
   useLeaveWhereStillOn,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useMemo } from 'react';
@@ -52,7 +52,7 @@ export function PresetDetail({
 }: {
   readonly name: string;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
   /** The version a deep link points at, marked in the version history. */
   readonly version?: number;
   // Focus target for the page's master/detail focus management: the parent moves

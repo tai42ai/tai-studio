@@ -9,12 +9,12 @@ import {
   Button,
   Card,
   RecordShareDialog,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   useApi,
   useOpenDialog,
   visibilityLabel,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -63,7 +63,7 @@ export function AgentSharingRail({
   readonly template: AgentTemplate;
   /** The session owns the template, so "Share…" is offered. */
   readonly canShare: boolean;
-  readonly ends: ShareEnds;
+  readonly ends: WriteLineEnds;
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly kind: 'share' }>();
   const { dialog } = dialogs;

@@ -12,7 +12,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { formatSubjectParam, parseSubjectRef } from './record-subject';
 import { RecordPage } from './RecordPage';
-import { clickWhenInteractable, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  clickWhenInteractable,
+  expectCancelHeld,
+  heldWrite,
+  renderWithProviders,
+  type StubApiClient,
+} from './test-utils';
 
 const subject = { target_kind: 'agent', target_name: 'assistant', kind: 'person', key: 'p-1' };
 
@@ -150,6 +156,17 @@ describe('RecordPage', () => {
     await waitFor(() => {
       expect(deleteStateRecord).toHaveBeenCalledWith('profile', subject);
     });
+  });
+
+  it('holds Cancel while an erase runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithProviders(
+      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      { client: client({ deleteStateRecord: held.write }) },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Erase' }));
+    await expectCancelHeld(user, 'Erase', held);
   });
 
   it('a confirmed Erase shows its erase row in the Writes table', async () => {
@@ -315,6 +332,19 @@ describe('RecordPage', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(screen.getByLabelText('Key')).toHaveValue('');
+  });
+
+  it('holds Cancel while a fold runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithProviders(
+      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      { client: client({ foldStateRecord: held.write }) },
+    );
+    await screen.findByText('Fold into');
+    await user.type(screen.getByLabelText('Key'), 'p-2');
+    await user.click(screen.getByRole('button', { name: 'Fold' }));
+    await expectCancelHeld(user, 'Fold', held);
   });
 
   it('cancelling the fold confirm sends nothing', async () => {

@@ -104,7 +104,6 @@ export { useLandedOn } from './hooks/useLandedOn';
 export { useLeaveWhereStillOn } from './hooks/useLeaveWhereStillOn';
 export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
 export { useOpenDialog } from './hooks/useOpenDialog';
-export { useShareLine } from './hooks/useShareLine';
 export type {
   InteractionsStreamOptions,
   InteractionsStreamState,
@@ -130,6 +129,8 @@ export {
   useReloadToolDisplayNames,
   useToolDisplayNames,
 } from './hooks/useToolDisplayNames';
+export type { WriteLineEnds } from './hooks/useWriteLine';
+export { useWriteLine } from './hooks/useWriteLine';
 export { useComposedRefs } from '@radix-ui/react-compose-refs';
 
 // -- Utilities ---------------------------------------------------------------

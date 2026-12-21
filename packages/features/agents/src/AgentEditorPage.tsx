@@ -24,7 +24,6 @@ import {
   FailedRefreshBoundary,
   ownsRecord,
   PageHeader,
-  type ShareEnds,
   Skeleton,
   Stack,
   useAppNavigate,
@@ -32,8 +31,9 @@ import {
   useLeaveWhereStillOn,
   useOpenDialog,
   useRegisterRefreshableRead,
-  useShareLine,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -90,7 +90,7 @@ function ExistingAgentEditor({
   readonly name: string;
   readonly isOwner: boolean;
   readonly defaults: AgentDefaults;
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const queryClient = useQueryClient();
   const template = useAgentTemplate(name);
@@ -165,7 +165,7 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   const [deleted, setDeleted] = useState(false);
   const isOwner = template.data !== undefined && ownsRecord(state, template.data.owner);
   // A write the server refused once its dialog is gone stands under the header on this agent.
-  const { ends: lineEnds, line: refusalLine } = useShareLine(name);
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(name);
 
   const leaveDeleted = useLeaveWhereStillOn(name, () => {
     // Close the dialog and the form, its dirty registration with it, before the move.

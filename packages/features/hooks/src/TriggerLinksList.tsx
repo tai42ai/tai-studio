@@ -20,7 +20,6 @@ import {
   ErrorState,
   ownsRecord,
   ScrollRegion,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
@@ -34,6 +33,7 @@ import {
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
@@ -69,7 +69,7 @@ function OpenTriggerLinkDialog({
   lineEnds,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<TriggerLinkDialog>>;
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { dialog, key } = dialogs;
   if (dialog === null) return null;
@@ -118,7 +118,7 @@ export function TriggerLinksList({
   lineEnds,
 }: {
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const canCreate = useCanWrite(CREATE_ROUTE.path, CREATE_ROUTE.method);

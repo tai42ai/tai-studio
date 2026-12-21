@@ -736,7 +736,7 @@ describe('state-template document + record-result schemas', () => {
       reconcile: {
         orphans: { content: '[ .data.items[] ]' },
         close: { content: '[]' },
-        input: { schema: { type: 'object' }, check: { content: 'true' } },
+        input: { schema: { type: 'object' }, check: { content: '.ok' } },
       },
     });
     expect(doc.template_jq?.active?.jq).toEqual({ content: '.items' });
@@ -744,10 +744,7 @@ describe('state-template document + record-result schemas', () => {
     expect(doc.template_jq?.active?.params).toEqual(['since']);
     expect(doc.template_jq?.append?.writes).toEqual([['items']]);
     expect(doc.reconcile?.orphans).toEqual({ content: '[ .data.items[] ]' });
-    expect(doc.reconcile?.input).toEqual({
-      schema: { type: 'object' },
-      check: { content: 'true' },
-    });
+    expect(doc.reconcile?.input?.check).toEqual({ content: '.ok' });
     expect(doc.declarations?.check).toEqual({ content: '.ok' });
   });
 

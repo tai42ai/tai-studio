@@ -26,14 +26,14 @@ import {
   PageHeader,
   type PageProps,
   type RefreshableRead,
-  type ShareEnds,
   Skeleton,
   useApi,
   useBreakpoint,
   useDetailFocus,
   useOpenDialog,
-  useShareLine,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -83,7 +83,7 @@ function StorageBody({
   readonly search: PageProps<'storage'>['search'];
   readonly onIdsLoaded: (ids: readonly string[]) => void;
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const selected = search.id;
@@ -158,7 +158,7 @@ function StorageHeader({
   readonly doors: StorageDoors | null;
   readonly existingIds: readonly string[];
   /** The page's line of a refusal that lands once its dialog is gone. */
-  readonly lineEnds: ShareEnds;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -241,7 +241,7 @@ function PresentStorage({
   const [existingIds, setExistingIds] = useState<readonly string[]>([]);
   // A write the server refused once its dialog is gone stands under the header, on the
   // resource the person is on when it lands.
-  const { ends: lineEnds, line: refusalLine } = useShareLine(search.id);
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(search.id);
   return (
     <>
       <StorageHeader doors={doors} existingIds={existingIds} lineEnds={lineEnds} />
