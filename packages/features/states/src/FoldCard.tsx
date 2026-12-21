@@ -104,6 +104,7 @@ export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps)
           confirmLabel="Fold"
           pendingLabel="Folding"
           confirmVariant="danger"
+          cancelDisabled={mutation.isPending}
           isPending={mutation.isPending}
           failure={{ error: mutation.error, scope: 'fold subject' }}
           onConfirm={() => {

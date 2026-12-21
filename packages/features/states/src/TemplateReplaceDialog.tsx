@@ -82,6 +82,7 @@ export function TemplateReplaceDialog({
       pendingLabel="Replacing"
       cancelLabel="Keep existing"
       confirmVariant="danger"
+      cancelDisabled={busy}
       isPending={busy}
       failure={{ error: migration.refused === null ? error : null, scope: 'replace template' }}
       onConfirm={() => {

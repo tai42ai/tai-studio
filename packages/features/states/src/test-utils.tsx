@@ -11,7 +11,7 @@
  *
  * Every unit renders under the States screen's line of a failed re-read, as in the shell.
  */
-import type { ApiClient, KindStatus, MeProjection } from '@tai42/api-client';
+import { type ApiClient, ApiError, type KindStatus, type MeProjection } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
@@ -20,15 +20,14 @@ import {
   NavigationProvider,
   SystemKindsProvider,
   ThemeProvider,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderResult, waitFor } from '@testing-library/react';
+import { act, render, type RenderResult, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { expect, type Mock, vi } from 'vitest';
-
-import type { WriteLineEnds } from './write-line';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -207,4 +206,47 @@ export async function clickWhenInteractable(
     expect(pointerEventsBlocked(element)).toBe(false);
   });
   await user.click(element);
+}
+
+/** A write whose answer waits: `refuse` answers it with the server's refusal. */
+export interface HeldWrite {
+  readonly write: Mock;
+  readonly refuse: () => Promise<void>;
+}
+
+export function heldWrite(message = 'the store is locked'): HeldWrite {
+  let reject: (error: unknown) => void = () => undefined;
+  const write = vi.fn().mockReturnValue(
+    new Promise((_resolve, no) => {
+      reject = no;
+    }),
+  );
+  return {
+    write,
+    refuse: () =>
+      act(async () => {
+        reject(new ApiError(message, 409));
+        await Promise.resolve();
+      }),
+  };
+}
+
+/** Presses `confirm` in the open dialog: its `cancelLabel` is held until `held`'s write is answered. */
+export async function expectCancelHeld(
+  user: ReturnType<typeof userEvent.setup>,
+  confirm: string,
+  held: HeldWrite,
+  cancelLabel = 'Cancel',
+): Promise<void> {
+  const dialog = within(await screen.findByRole('dialog'));
+  const cancel = dialog.getByRole('button', { name: cancelLabel });
+  expect(cancel).toBeEnabled();
+  await clickWhenInteractable(user, dialog.getByRole('button', { name: confirm }));
+  await waitFor(() => {
+    expect(held.write).toHaveBeenCalledOnce();
+  });
+  expect(cancel).toBeDisabled();
+  await held.refuse();
+  expect(await dialog.findByText('the store is locked')).toBeInTheDocument();
+  expect(cancel).toBeEnabled();
 }

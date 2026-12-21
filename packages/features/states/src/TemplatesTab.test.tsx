@@ -27,8 +27,10 @@ import { seedSchemaViews } from './schema-views-fixtures';
 import { TemplatesTab } from './TemplatesTab';
 import {
   clickWhenInteractable,
+  expectCancelHeld,
   fullProjection,
   grantedProjection,
+  heldWrite,
   lastFileInput,
   renderWithFullAccess,
   type StubApiClient,
@@ -282,6 +284,20 @@ describe('TemplatesTab', () => {
     });
   });
 
+  it('holds Cancel while a detach runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldWriteEnds}
+        state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
+      />,
+      { client: client({ detachStateTemplate: held.write }) },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Detach' }));
+    await expectCancelHeld(user, 'Detach', held);
+  });
+
   it('a detach vetoed by a live binding shows the platform refusal verbatim and keeps the row', async () => {
     const user = userEvent.setup({ delay: null });
     const veto =
@@ -449,6 +465,16 @@ describe('TemplatesTab', () => {
     await waitFor(() => {
       expect(deleteStateTemplate).toHaveBeenCalledWith('notes');
     });
+  });
+
+  it('holds Cancel while the delete of a template runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+      client: client({ deleteStateTemplate: held.write }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await expectCancelHeld(user, 'Delete template', held);
   });
 
   it('Upload template PUTs the parsed document', async () => {

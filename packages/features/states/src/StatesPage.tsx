@@ -21,23 +21,29 @@ import {
   type PageProps,
   useFeatureOff,
   useFeatureOffMessage,
+  useWriteLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { PendingSavesCard } from './PendingSavesCard';
 import { RecordPage } from './RecordPage';
 import { StateDetail } from './StateDetail';
 import { StatesList } from './StatesList';
 import { StateTemplateDetail } from './StateTemplateDetail';
-import { useWriteLine } from './write-line';
 
 export function StatesPage({ search }: PageProps<'states'>): ReactNode {
   const selected = search.state;
   const templateName = search.template;
   const recordMode = selected !== undefined && search.subject !== undefined;
   const pane = selected !== undefined ? 'detail' : 'list';
-  const { ends: writeEnds, line: writeLine } = useWriteLine(search);
+  const { state, template, subject, target } = search;
+  const view = useMemo(
+    () => ({ state, template, subject, target }),
+    [state, template, subject, target],
+  );
+  // A write refused once its dialog is gone stands under the header.
+  const { ends: writeEnds, line: writeLine } = useWriteLine(view);
 
   // Proactive OFF read off the kind-status table (no write is attempted here): the
   // server's own `detail` line is the remediation message. OFF is a state, not an error.

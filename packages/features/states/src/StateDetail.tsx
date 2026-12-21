@@ -25,6 +25,7 @@ import {
   useApi,
   useAppNavigate,
   useCanWrite,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -36,7 +37,6 @@ import { stateDetailKey, statesListKey } from './keys';
 import { RecordsTab } from './RecordsTab';
 import { TemplatesTab } from './TemplatesTab';
 import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
-import type { WriteLineEnds } from './write-line';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
 
@@ -213,6 +213,7 @@ function DeleteStateButton({
           confirmLabel="Delete"
           pendingLabel="Deleting"
           confirmVariant="danger"
+          cancelDisabled={pending}
           isPending={pending}
           failure={{ error, scope: 'delete state' }}
           onConfirm={onConfirm}

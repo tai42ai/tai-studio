@@ -1,17 +1,17 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { useShareLine } from './useShareLine';
+import { useWriteLine } from './useWriteLine';
 
-const refusal = { error: new Error('sharing is off'), scope: 'share', about: 'share hook mine' };
+const refusal = { error: new Error('the store is locked'), scope: 'save', about: 'save mine' };
 
 function renderOn(view: string | null) {
-  return renderHook(({ at }: { at: string | null }) => useShareLine(at), {
+  return renderHook(({ at }: { at: string | null }) => useWriteLine(at), {
     initialProps: { at: view },
   });
 }
 
-describe('useShareLine', () => {
+describe('useWriteLine', () => {
   it('holds a refusal on the view the person is on when it lands', () => {
     const { result } = renderOn('mine');
     act(() => {
@@ -20,7 +20,7 @@ describe('useShareLine', () => {
     expect(result.current.line).toBe(refusal);
   });
 
-  it("is ended by the next share's opening", () => {
+  it("is ended by the next dialog's opening", () => {
     const { result } = renderOn(null);
     act(() => {
       result.current.ends.failed(refusal);

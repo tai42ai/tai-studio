@@ -20,7 +20,6 @@ import {
   ErrorState,
   ownsRecord,
   ScrollRegion,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
@@ -34,6 +33,7 @@ import {
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -60,7 +60,7 @@ export function TriggerLinksList({
   shareEnds,
 }: {
   /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  readonly shareEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const canCreate = useCanWrite(CREATE_ROUTE.path, CREATE_ROUTE.method);

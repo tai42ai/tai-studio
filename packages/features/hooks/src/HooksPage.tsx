@@ -19,7 +19,7 @@ import {
   Stack,
   TextInput,
   useCapabilities,
-  useShareLine,
+  useWriteLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -44,7 +44,7 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
   }, [linkedHook]);
   const { state } = useCapabilities();
   // A share the server refused once its dialog is gone stands under the header.
-  const { ends: shareEnds, line: shareLine } = useShareLine(null);
+  const { ends: shareEnds, line: shareLine } = useWriteLine(null);
 
   const triggerLinksVisible =
     state.status === 'ready' &&

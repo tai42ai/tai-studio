@@ -12,7 +12,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { StateDetail } from './StateDetail';
 import {
   clickWhenInteractable,
+  expectCancelHeld,
   grantedProjection,
+  heldWrite,
   renderWithFullAccess,
   renderWithProviders,
   type StubApiClient,
@@ -135,6 +137,17 @@ describe('StateDetail', () => {
     await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Delete' }));
     expect(deleteState).toHaveBeenCalledWith('profile');
     expect(navigate).toHaveBeenCalledWith('states', {});
+  });
+
+  it('holds Cancel while the delete of a state runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithFullAccess(
+      <StateDetail writeEnds={unheldWriteEnds} name="profile" tab={undefined} />,
+      { client: client({ deleteState: held.write }) },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete state' }));
+    await expectCancelHeld(user, 'Delete', held);
   });
 
   it('offers Delete state to a caller granted only its route', async () => {

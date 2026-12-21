@@ -3,7 +3,6 @@
  * the header, whichever tab or row the person moved to; a refusal the dialog is still open for
  * stays in it; the next dialog or another view ends the line.
  */
-import { ApiError } from '@tai42/api-client';
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,7 +10,12 @@ import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StatesPage } from './StatesPage';
-import { clickWhenInteractable, renderWithFullAccess, type StubApiClient } from './test-utils';
+import {
+  clickWhenInteractable,
+  heldWrite,
+  renderWithFullAccess,
+  type StubApiClient,
+} from './test-utils';
 
 type Search = RouteSearch<'states'>;
 
@@ -78,24 +82,6 @@ function pageClient(over: StubApiClient, attachments: readonly unknown[] = []): 
       }),
     ),
     ...over,
-  };
-}
-
-/** A write whose answer waits: `refuse` answers it with the server's refusal. */
-function heldWrite(message = 'the store is locked') {
-  let reject: (error: unknown) => void = () => undefined;
-  const write = vi.fn().mockReturnValue(
-    new Promise((_resolve, no) => {
-      reject = no;
-    }),
-  );
-  return {
-    write,
-    refuse: () =>
-      act(async () => {
-        reject(new ApiError(message, 409));
-        await Promise.resolve();
-      }),
   };
 }
 

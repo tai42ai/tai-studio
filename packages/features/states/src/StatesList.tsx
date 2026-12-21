@@ -20,6 +20,7 @@ import {
   useCanWrite,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -31,7 +32,6 @@ import { useStateUpload } from './state-upload';
 import { StatesTable } from './StatesTable';
 import { StatesToolbar } from './StatesToolbar';
 import { TemplateReplaceDialog } from './TemplateReplaceDialog';
-import type { WriteLineEnds } from './write-line';
 
 export function StatesList({
   selected,

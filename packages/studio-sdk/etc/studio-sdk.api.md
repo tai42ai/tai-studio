@@ -4059,14 +4059,6 @@ export type SharedInstallBody = Pick<MarketplaceInstallBody, Exclude<keyof Marke
 export type SharedWith = readonly string[] | '*' | null;
 
 // @public
-export interface ShareEnds {
-    // (undocumented)
-    readonly failed: (line: WriteFailureProps) => void;
-    // (undocumented)
-    readonly opened: () => void;
-}
-
-// @public
 export interface ShareRefusal {
     // (undocumented)
     readonly error: unknown;
@@ -5283,12 +5275,6 @@ export function useSearchDraft(committedValue: string): readonly [string, (value
 export function useSessionTargets<R extends TargetedRecord>(owned: (row: R) => boolean, sessions: SessionsRead): SessionTargets<R>;
 
 // @public
-export function useShareLine(view: unknown): {
-    readonly ends: ShareEnds;
-    readonly line: WriteFailureProps | null;
-};
-
-// @public
 export function useSubjectFields(): {
     target: string;
     setTarget: Dispatch<SetStateAction<string>>;
@@ -5319,6 +5305,12 @@ export function useToolMetaWriteAccess(): ToolMetaWriteAccess;
 
 // @public
 export function useViewMode(surface: string, fallback?: ViewMode): readonly [ViewMode, (mode: ViewMode) => void];
+
+// @public
+export function useWriteLine(view: unknown): {
+    readonly ends: WriteLineEnds;
+    readonly line: Required<WriteFailureProps> | null;
+};
 
 // @public
 export function validateAgainstSchema(schema: JsonSchema, value: unknown, options?: ValidateOptions): SchemaFormErrors;
@@ -5415,6 +5407,14 @@ export interface WriteFailureProps {
     readonly about?: string;
     readonly error: unknown;
     readonly scope: string;
+}
+
+// @public
+export interface WriteLineEnds {
+    // (undocumented)
+    readonly failed: (line: Required<WriteFailureProps>) => void;
+    // (undocumented)
+    readonly opened: () => void;
 }
 
 // @public

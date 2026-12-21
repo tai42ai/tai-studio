@@ -15,6 +15,7 @@ import {
   isFeatureDisabled,
   useApi,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -27,7 +28,6 @@ import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
 import { TemplateCatalog } from './TemplateCatalog';
 import { useRegisterStatesRead } from './useRegisterStatesRead';
 import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
-import type { WriteLineEnds } from './write-line';
 
 /** The dialog the tab holds open. */
 type TemplatesDialog =

@@ -23,14 +23,14 @@ import {
   FailedRefreshBoundary,
   ownsRecord,
   PageHeader,
-  type ShareEnds,
   Skeleton,
   Stack,
   useAppNavigate,
   useCapabilities,
   useRegisterRefreshableRead,
-  useShareLine,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -87,7 +87,7 @@ function ExistingAgentEditor({
   readonly name: string;
   readonly isOwner: boolean;
   readonly defaults: AgentDefaults;
-  readonly shareEnds: ShareEnds;
+  readonly shareEnds: WriteLineEnds;
 }): ReactNode {
   const queryClient = useQueryClient();
   const template = useAgentTemplate(name);
@@ -160,7 +160,7 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   const [deleted, setDeleted] = useState(false);
   const isOwner = template.data !== undefined && ownsRecord(state, template.data.owner);
   // A share the server refused once its dialog is gone stands under the header on this agent.
-  const { ends: shareEnds, line: shareLine } = useShareLine(name);
+  const { ends: shareEnds, line: shareLine } = useWriteLine(name);
 
   let body: ReactNode;
   if (deleted) {

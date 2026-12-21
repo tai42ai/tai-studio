@@ -15,7 +15,6 @@ import {
   Card,
   errorMessage,
   ErrorState,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
@@ -24,6 +23,7 @@ import {
   useAppNavigate,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useState } from 'react';
@@ -45,7 +45,7 @@ export function PresetDetail({
 }: {
   readonly name: string;
   /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  readonly shareEnds: WriteLineEnds;
   /** The version a deep link points at, marked in the version history. */
   readonly version?: number;
   // Focus target for the page's master/detail focus management: the parent moves

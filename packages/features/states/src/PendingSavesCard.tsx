@@ -29,13 +29,13 @@ import {
   useApi,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { formatAge } from './formatAge';
 import { type PendingSavesFilter, statePendingSavesKey, STATES_KEY_ROOT } from './keys';
-import type { WriteLineEnds } from './write-line';
 
 /** The element id the Records tab's held-subjects line scrolls to. */
 export const PENDING_SAVES_CARD_ID = 'state-pending-saves';

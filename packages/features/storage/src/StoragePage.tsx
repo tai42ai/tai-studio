@@ -26,13 +26,13 @@ import {
   PageHeader,
   type PageProps,
   type RefreshableRead,
-  type ShareEnds,
   Skeleton,
   useApi,
   useBreakpoint,
   useDetailFocus,
-  useShareLine,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -81,7 +81,7 @@ function StorageBody({
   readonly search: PageProps<'storage'>['search'];
   readonly onIdsLoaded: (ids: readonly string[]) => void;
   /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  readonly shareEnds: WriteLineEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const selected = search.id;
@@ -229,7 +229,7 @@ function PresentStorage({
   const [existingIds, setExistingIds] = useState<readonly string[]>([]);
   // A share the server refused once its dialog is gone stands under the header, on the
   // resource the person is on when it lands.
-  const { ends: shareEnds, line: shareLine } = useShareLine(search.id);
+  const { ends: shareEnds, line: shareLine } = useWriteLine(search.id);
   return (
     <>
       <StorageHeader doors={doors} existingIds={existingIds} />
