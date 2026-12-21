@@ -36,6 +36,7 @@ import { stateDetailKey, statesListKey } from './keys';
 import { RecordsTab } from './RecordsTab';
 import { TemplatesTab } from './TemplatesTab';
 import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
+import type { WriteLineEnds } from './write-line';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
 
@@ -44,9 +45,12 @@ type StatesTab = NonNullable<RouteSearch<'states'>['tab']>;
 export function StateDetail({
   name,
   tab,
+  writeEnds,
 }: {
   readonly name: string;
   readonly tab: StatesTab | undefined;
+  /** The page's write line, for the Templates tab's dialogs. */
+  readonly writeEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
@@ -165,7 +169,11 @@ export function StateDetail({
             label: 'Declaration',
             content: <DeclarationTab state={state} />,
           },
-          { value: 'templates', label: 'Templates', content: <TemplatesTab state={state} /> },
+          {
+            value: 'templates',
+            label: 'Templates',
+            content: <TemplatesTab state={state} writeEnds={writeEnds} />,
+          },
           { value: 'records', label: 'Records', content: <RecordsTab state={state} /> },
           { value: 'consumers', label: 'Consumers', content: <ConsumersTab state={state} /> },
           { value: 'history', label: 'History', content: <HistoryTab state={state} /> },

@@ -33,6 +33,8 @@ export interface EditDeclarationsDialogProps {
   readonly onClose: () => void;
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
+  /** Told of every refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onSaved: () => void;
 }
 
@@ -46,6 +48,7 @@ export function EditDeclarationsDialog({
   catalog,
   onClose,
   onAttempt,
+  onFailed,
   onSaved,
 }: EditDeclarationsDialogProps): ReactNode {
   const api = useApi();
@@ -73,6 +76,7 @@ export function EditDeclarationsDialog({
   const editMutation = useMutation({
     mutationFn: (body: StateAttachmentBody) =>
       api.patchStateAttachment(stateName, attachment.template, body),
+    onError: onFailed,
   });
 
   const onSubmit = async (): Promise<void> => {

@@ -28,8 +28,13 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { expect, type Mock, vi } from 'vitest';
 
+import type { WriteLineEnds } from './write-line';
+
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
+
+/** The page's write line, for a view rendered without its page. */
+export const unheldWriteEnds: WriteLineEnds = { opened: vi.fn(), failed: vi.fn() };
 
 export interface RenderWithProvidersResult extends RenderResult {
   readonly navigate: Mock;

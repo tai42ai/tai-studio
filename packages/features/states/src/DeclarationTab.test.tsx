@@ -61,9 +61,12 @@ describe('DeclareStateDialog', () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn().mockResolvedValue(saved());
     const onCreated = vi.fn();
-    renderWithProviders(<DeclareStateDialog onClose={vi.fn()} onCreated={onCreated} />, {
-      client: withStorage({ putState }),
-    });
+    renderWithProviders(
+      <DeclareStateDialog onFailed={vi.fn()} onClose={vi.fn()} onCreated={onCreated} />,
+      {
+        client: withStorage({ putState }),
+      },
+    );
 
     await user.type(screen.getByLabelText('Name'), 'profile');
     // Add the subject kind; the default kind auto-fills to the first kind.
@@ -81,11 +84,14 @@ describe('DeclareStateDialog', () => {
     const user = userEvent.setup({ delay: null });
     const onCreated = vi.fn();
     const onClose = vi.fn();
-    renderWithProviders(<DeclareStateDialog onClose={onClose} onCreated={onCreated} />, {
-      client: withStorage({
-        putState: vi.fn().mockRejectedValue(new ApiError('state store is down', 503)),
-      }),
-    });
+    renderWithProviders(
+      <DeclareStateDialog onFailed={vi.fn()} onClose={onClose} onCreated={onCreated} />,
+      {
+        client: withStorage({
+          putState: vi.fn().mockRejectedValue(new ApiError('state store is down', 503)),
+        }),
+      },
+    );
 
     await user.type(screen.getByLabelText('Name'), 'profile');
     await user.type(screen.getByLabelText('Subject kinds'), 'person{Enter}');

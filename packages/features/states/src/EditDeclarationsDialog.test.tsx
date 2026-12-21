@@ -95,6 +95,7 @@ function openDialog(patchStateAttachment: StubApiClient['patchStateAttachment'],
       of={of}
       onClose={vi.fn()}
       onAttempt={vi.fn()}
+      onFailed={vi.fn()}
       onSaved={onSaved}
     />,
     { client: { patchStateAttachment } },

@@ -5,7 +5,8 @@
  * (awaiting the reply's outcome, or parked with its turn) waits to apply and can be discarded. The
  * card lists the saves newest first under one tab per server filter (opening on the failed ones
  * when there are any), refreshes every 10 s, offers Retry on a failed row and Discard on a failed
- * or held row.
+ * or held row. A discard refused after its confirm is gone is said on the page's write line, which
+ * outlives the row.
  */
 import type { PendingSave, PendingSaveRetried } from '@tai42/api-client';
 import {
@@ -34,6 +35,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { formatAge } from './formatAge';
 import { type PendingSavesFilter, statePendingSavesKey, STATES_KEY_ROOT } from './keys';
+import type { WriteLineEnds } from './write-line';
 
 /** The element id the Records tab's held-subjects line scrolls to. */
 export const PENDING_SAVES_CARD_ID = 'state-pending-saves';
@@ -115,7 +117,7 @@ function retryOutcome(result: PendingSaveRetried): { readonly ok: boolean; reado
   return { ok: true, text: `Save ${result.id} is queued again.` };
 }
 
-export function PendingSavesCard(): ReactNode {
+export function PendingSavesCard({ writeEnds }: { readonly writeEnds: WriteLineEnds }): ReactNode {
   const api = useApi();
   const [chosen, setChosen] = useState<PendingSavesFilter | null>(null);
   // The card opens on the failed saves; with none failed it shows every outstanding save instead.
@@ -151,7 +153,7 @@ export function PendingSavesCard(): ReactNode {
     const tab = tabOf(filter);
     const list = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-        <PendingSavesTable rows={rows} empty={tab.empty} />
+        <PendingSavesTable rows={rows} empty={tab.empty} writeEnds={writeEnds} />
         {query.isFetchNextPageError ? (
           <ErrorState
             message={errorMessage(query.error)}
@@ -207,9 +209,11 @@ export function PendingSavesCard(): ReactNode {
 function PendingSavesTable({
   rows,
   empty,
+  writeEnds,
 }: {
   readonly rows: readonly PendingSave[];
   readonly empty: string;
+  readonly writeEnds: WriteLineEnds;
 }): ReactNode {
   if (rows.length === 0) {
     return <p style={MUTED}>{empty}</p>;
@@ -231,7 +235,7 @@ function PendingSavesTable({
       </THead>
       <TBody>
         {rows.map((row) => (
-          <PendingSaveRow key={row.id} row={row} />
+          <PendingSaveRow key={row.id} row={row} writeEnds={writeEnds} />
         ))}
       </TBody>
     </Table>
@@ -250,9 +254,11 @@ interface DiscardDialog {
  */
 function DiscardPendingSave({
   row,
+  writeEnds,
   onDiscarded,
 }: {
   readonly row: PendingSave;
+  readonly writeEnds: WriteLineEnds;
   readonly onDiscarded: () => Promise<void>;
 }): ReactNode {
   const api = useApi();
@@ -264,6 +270,15 @@ function DiscardPendingSave({
       dialogs.close(from);
       await onDiscarded();
     },
+    onError: (failure, from) => {
+      dialogs.failureOfDialogAct(from, (error: unknown) => {
+        writeEnds.failed({
+          scope: 'discard pending save',
+          about: `discard pending save ${row.id}`,
+          error,
+        });
+      })(failure);
+    },
   });
   return (
     <>
@@ -272,6 +287,7 @@ function DiscardPendingSave({
         variant="danger"
         onClick={() => {
           discard.reset();
+          writeEnds.opened();
           dialogs.open({ kind: 'discard' });
         }}
       >
@@ -302,7 +318,13 @@ function DiscardPendingSave({
   );
 }
 
-function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
+function PendingSaveRow({
+  row,
+  writeEnds,
+}: {
+  readonly row: PendingSave;
+  readonly writeEnds: WriteLineEnds;
+}): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const [line, setLine] = useState<{ readonly ok: boolean; readonly text: string } | null>(null);
@@ -364,7 +386,7 @@ function PendingSaveRow({ row }: { readonly row: PendingSave }): ReactNode {
                   Retry
                 </Button>
               ) : null}
-              <DiscardPendingSave row={row} onDiscarded={refresh} />
+              <DiscardPendingSave row={row} writeEnds={writeEnds} onDiscarded={refresh} />
             </div>
           ) : null}
         </TD>
