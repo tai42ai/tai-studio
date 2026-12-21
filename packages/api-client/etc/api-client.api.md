@@ -10860,12 +10860,15 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             };
+            input: {
+                check: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                } | null;
+                schema: Record<string, unknown>;
+            } | null;
             orphans: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            resolutions: {
                 content?: string | undefined;
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
@@ -10922,12 +10925,15 @@ export function createApiClient(config: ApiConfig): {
                     id?: string | undefined;
                     kwargs?: Record<string, unknown> | undefined;
                 };
+                input: {
+                    check: {
+                        content?: string | undefined;
+                        id?: string | undefined;
+                        kwargs?: Record<string, unknown> | undefined;
+                    } | null;
+                    schema: Record<string, unknown>;
+                } | null;
                 orphans: {
-                    content?: string | undefined;
-                    id?: string | undefined;
-                    kwargs?: Record<string, unknown> | undefined;
-                };
-                resolutions: {
                     content?: string | undefined;
                     id?: string | undefined;
                     kwargs?: Record<string, unknown> | undefined;
@@ -10981,12 +10987,15 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             };
+            input: {
+                check: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                } | null;
+                schema: Record<string, unknown>;
+            } | null;
             orphans: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            resolutions: {
                 content?: string | undefined;
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
@@ -25481,45 +25490,36 @@ export const servedDocumentsJson: {
             };
             readonly StateTemplateReconcile: {
                 readonly additionalProperties: false;
-                readonly description: "The ``reconcile`` section of a state-template document.\n\nThree jq programs the store runs to settle a state's OPEN records on a declarations edit —\n``orphans`` names the items a record subtree orphans against the new declarations,\n``resolutions`` names the not-done resolutions a close may name, and ``close`` returns the op\nbatch that closes one orphan. Each is a :class:`~tai42_contract.template.TemplatedText` (inline\n``content`` or a stored ``id``).";
+                readonly description: "The ``reconcile`` section of a state-template document.\n\nThe programs the platform runs at a declarations update to settle the state's open records:\n``orphans`` names the items of a record's attached subtree the new declarations no longer cover,\n``close`` returns the template-relative op batch that closes one of them, and ``input`` declares\nwhat a close takes from the caller. Each program is a\n:class:`~tai42_contract.template.TemplatedText` (inline ``content`` or a stored ``id``).";
                 readonly properties: {
                     readonly close: {
                         readonly $ref: "#/$defs/TemplatedText";
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the orphan's record subtree";
-                            readonly label: "close program";
+                            readonly blurb: "the orphaned record's attached subtree";
+                            readonly label: "reconcile close";
                             readonly language: "jq";
-                            readonly returns: "a batch (list) of template-relative ops that closes the orphan";
-                            readonly sample: {
-                                readonly done: false;
-                            };
-                            readonly variables: readonly [{
-                                readonly blurb: "the orphaned item's id";
-                                readonly name: "id";
-                                readonly sample: "a";
-                            }, {
-                                readonly blurb: "the not-done resolution the close names";
-                                readonly name: "resolution";
-                                readonly sample: "dropped";
-                            }];
-                        };
-                    };
-                    readonly orphans: {
-                        readonly $ref: "#/$defs/TemplatedText";
-                        readonly "x-tai42-expression": {
-                            readonly blurb: "an open record's attached subtree";
-                            readonly label: "orphans program";
-                            readonly language: "jq";
-                            readonly returns: "a list of {id, label} objects naming the items the subtree orphans against the new declarations";
+                            readonly returns: "a list of template-relative ops that closes the orphan";
                             readonly sample: {
                                 readonly items: {
                                     readonly a: {
-                                        readonly done: false;
+                                        readonly open: true;
                                     };
                                 };
                             };
                             readonly variables: readonly [{
-                                readonly blurb: "the declarations before the edit";
+                                readonly blurb: "the attachment's effective parameters";
+                                readonly name: "parameters";
+                                readonly sample: {
+                                    readonly limit: 3;
+                                };
+                            }, {
+                                readonly blurb: "the declarations the update writes";
+                                readonly name: "declarations";
+                                readonly sample: {
+                                    readonly items: readonly [];
+                                };
+                            }, {
+                                readonly blurb: "the declarations before the update";
                                 readonly name: "previous";
                                 readonly sample: {
                                     readonly items: readonly [{
@@ -25528,29 +25528,120 @@ export const servedDocumentsJson: {
                                     }];
                                 };
                             }, {
-                                readonly blurb: "the declarations after the edit";
-                                readonly name: "new";
+                                readonly blurb: "one item the orphans program returned, whole";
+                                readonly name: "orphan";
+                                readonly sample: {
+                                    readonly id: "a";
+                                    readonly label: "a";
+                                };
+                            }, {
+                                readonly blurb: "the close input the caller supplied, admitted against reconcile.input";
+                                readonly name: "input";
+                                readonly sample: {};
+                            }];
+                        };
+                    };
+                    readonly input: {
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/StateTemplateReconcileInput";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
+                    };
+                    readonly orphans: {
+                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly "x-tai42-expression": {
+                            readonly blurb: "an open record's attached subtree";
+                            readonly label: "reconcile orphans";
+                            readonly language: "jq";
+                            readonly returns: "a list of {id, label} objects naming the items the subtree holds that the new declarations no longer cover; id and label are strings, any other key travels to close on $orphan";
+                            readonly sample: {
+                                readonly items: {
+                                    readonly a: {
+                                        readonly open: true;
+                                    };
+                                };
+                            };
+                            readonly variables: readonly [{
+                                readonly blurb: "the attachment's effective parameters";
+                                readonly name: "parameters";
+                                readonly sample: {
+                                    readonly limit: 3;
+                                };
+                            }, {
+                                readonly blurb: "the declarations the update writes";
+                                readonly name: "declarations";
                                 readonly sample: {
                                     readonly items: readonly [];
+                                };
+                            }, {
+                                readonly blurb: "the declarations before the update";
+                                readonly name: "previous";
+                                readonly sample: {
+                                    readonly items: readonly [{
+                                        readonly id: "a";
+                                        readonly label: "First item";
+                                    }];
                                 };
                             }];
                         };
                     };
-                    readonly resolutions: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                };
+                readonly required: readonly ["orphans", "close"];
+                readonly title: "StateTemplateReconcile";
+                readonly type: "object";
+            };
+            readonly StateTemplateReconcileInput: {
+                readonly additionalProperties: false;
+                readonly description: "What a reconcile close takes from the caller: the JSON Schema of the input object, and an optional jq check.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias) because a ``schema`` field\nwould shadow ``BaseModel.schema``.";
+                readonly properties: {
+                    readonly check: {
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the new declarations";
-                            readonly label: "resolutions program";
+                            readonly blurb: "the close input the caller supplied";
+                            readonly caveats: readonly ["any other result refuses the input"];
+                            readonly label: "reconcile input check";
                             readonly language: "jq";
-                            readonly returns: "a list of the not-done resolution names a close may name";
-                            readonly sample: {
-                                readonly items: readonly [];
-                            };
+                            readonly returns: "true to admit the input; a string is the refusal's message";
+                            readonly sample: {};
+                            readonly variables: readonly [{
+                                readonly blurb: "the attachment's effective parameters";
+                                readonly name: "parameters";
+                                readonly sample: {
+                                    readonly limit: 3;
+                                };
+                            }, {
+                                readonly blurb: "the declarations the update writes";
+                                readonly name: "declarations";
+                                readonly sample: {
+                                    readonly items: readonly [];
+                                };
+                            }, {
+                                readonly blurb: "the declarations before the update";
+                                readonly name: "previous";
+                                readonly sample: {
+                                    readonly items: readonly [{
+                                        readonly id: "a";
+                                        readonly label: "First item";
+                                    }];
+                                };
+                            }];
                         };
                     };
+                    readonly schema: {
+                        readonly additionalProperties: true;
+                        readonly title: "Schema";
+                        readonly type: "object";
+                    };
                 };
-                readonly required: readonly ["orphans", "close", "resolutions"];
-                readonly title: "StateTemplateReconcile";
+                readonly required: readonly ["schema"];
+                readonly title: "StateTemplateReconcileInput";
                 readonly type: "object";
             };
             readonly StateTemplateTrace: {
@@ -28141,12 +28232,15 @@ const stateTemplateDocument: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28216,12 +28310,15 @@ const stateTemplateInstall: z.ZodObject<{
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
             }, z.core.$strict>;
+            input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    content: z.ZodOptional<z.ZodString>;
+                    id: z.ZodOptional<z.ZodString>;
+                    kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                }, z.core.$strict>>>;
+                schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+            }, z.core.$strict>>>;
             orphans: z.ZodObject<{
-                content: z.ZodOptional<z.ZodString>;
-                id: z.ZodOptional<z.ZodString>;
-                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            }, z.core.$strict>;
-            resolutions: z.ZodObject<{
                 content: z.ZodOptional<z.ZodString>;
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28299,12 +28396,15 @@ const stateTemplateList: z.ZodArray<z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28375,12 +28475,15 @@ const stateTemplateListItem: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28458,12 +28561,15 @@ const stateTemplateSaved: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -29100,12 +29206,15 @@ const templateReconcile: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>;
+    input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>>>;
+        schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }, z.core.$strict>>>;
     orphans: z.ZodObject<{
-        content: z.ZodOptional<z.ZodString>;
-        id: z.ZodOptional<z.ZodString>;
-        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-    }, z.core.$strict>;
-    resolutions: z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;

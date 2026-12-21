@@ -769,205 +769,117 @@ describe('TemplatesTab', () => {
   });
 });
 
-describe('TemplatesTab — orphan reconcile on a declarations edit', () => {
-  /** A 422 whose body carries the reconcile refusal's structured orphan payload. */
-  const orphanRefusal = () =>
-    new ApiError(
-      're-attaching would orphan open records; re-attach with options to close them.',
-      422,
-      undefined,
-      undefined,
-      {
-        reconcile: true,
-        orphans: [
-          { subject: 't-001', kind: 'thread', id: 'n1', label: 'First open note' },
-          { subject: 't-002', kind: 'thread', id: 'n2', label: 'Second open note' },
-        ],
-      },
-    );
+describe('TemplatesTab detach holder preview', () => {
+  const attached = (): StateDetail =>
+    detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }]);
+  const presetHolder = {
+    kind: 'preset',
+    tag: 'presets',
+    name: 'welcome',
+    locator: { version: 1 },
+    summary: "preset 'welcome' version 1",
+  };
 
-  it('renders the structured orphan list and retries with a close resolution', async () => {
+  it('lists what still uses the attachment and holds Detach disabled', async () => {
     const user = userEvent.setup({ delay: null });
-    const patchStateAttachment = vi
-      .fn()
-      .mockRejectedValueOnce(orphanRefusal())
-      .mockResolvedValueOnce({});
-    renderWithFullAccess(
-      <TemplatesTab
-        state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
-      />,
-      {
-        client: client({
-          patchStateAttachment,
-          listStateTemplates: vi.fn().mockResolvedValue([
-            templateDoc({
-              reconcile: {
-                orphans: { content: '.' },
-                close: { content: '[]' },
-                resolutions: { content: '.' },
-              },
-            }),
-          ]),
-        }),
-      },
-    );
-
-    await user.click(await screen.findByRole('button', { name: 'Edit declarations' }));
-    await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Save changes' }));
-
-    // The resolve view renders the orphans FROM THE STRUCTURED DATA (subject/kind/label).
-    expect(await screen.findByText('Open records to close')).toBeInTheDocument();
-    expect(screen.getByText('t-001')).toBeInTheDocument();
-    expect(screen.getByText('First open note')).toBeInTheDocument();
-    expect(screen.getByText('Second open note')).toBeInTheDocument();
-    const resolution = await screen.findByLabelText('Resolution');
-    await user.type(resolution, 'not-done');
-
-    await user.click(screen.getByRole('button', { name: 'Close orphans and save' }));
-    await waitFor(() => {
-      expect(patchStateAttachment).toHaveBeenCalledTimes(2);
+    const getStateTemplateReferees = vi.fn().mockResolvedValue({ holders: [presetHolder] });
+    renderWithFullAccess(<TemplatesTab state={attached()} />, {
+      client: client({ getStateTemplateReferees }),
+      projection: fullProjection(),
     });
-    expect(patchStateAttachment.mock.calls[1]?.[2]).toMatchObject({
-      options: { orphans: 'close', resolution: 'not-done' },
-    });
-  });
-
-  it('does NOT show the resolve step for a 422 without a reconcile orphan payload', async () => {
-    const user = userEvent.setup({ delay: null });
-    const patchStateAttachment = vi
-      .fn()
-      .mockRejectedValue(new ApiError('a declaration value failed validation', 422));
-    renderWithFullAccess(
-      <TemplatesTab
-        state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
-      />,
-      { client: client({ patchStateAttachment }) },
-    );
-
-    await user.click(await screen.findByRole('button', { name: 'Edit declarations' }));
-    await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Save changes' }));
-
-    // The error surfaces, but no resolve step (no orphan table, no resolution field, no relabel).
-    expect(await screen.findByText('a declaration value failed validation')).toBeInTheDocument();
-    expect(screen.queryByText('Open records to close')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Resolution')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Detach' }));
+    const dialog = await screen.findByRole('dialog');
     expect(
-      screen.queryByRole('button', { name: 'Close orphans and save' }),
-    ).not.toBeInTheDocument();
+      await within(dialog).findByText('Still used by — change these bindings first:'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
+    expect(getStateTemplateReferees).toHaveBeenCalledWith('profile', 'notes', expect.anything());
   });
 
-  describe('the detach holder preview', () => {
-    const attached = (): StateDetail =>
-      detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }]);
-    const presetHolder = {
-      kind: 'preset',
-      tag: 'presets',
-      name: 'welcome',
-      locator: { version: 1 },
-      summary: "preset 'welcome' version 1",
-    };
-
-    it('lists what still uses the attachment and holds Detach disabled', async () => {
-      const user = userEvent.setup({ delay: null });
-      const getStateTemplateReferees = vi.fn().mockResolvedValue({ holders: [presetHolder] });
-      renderWithFullAccess(<TemplatesTab state={attached()} />, {
-        client: client({ getStateTemplateReferees }),
-        projection: fullProjection(),
-      });
-      await user.click(await screen.findByRole('button', { name: 'Detach' }));
-      const dialog = await screen.findByRole('dialog');
-      expect(
-        await within(dialog).findByText('Still used by — change these bindings first:'),
-      ).toBeInTheDocument();
-      expect(
-        within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
-      ).toBeInTheDocument();
-      expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
-      expect(getStateTemplateReferees).toHaveBeenCalledWith('profile', 'notes', expect.anything());
+  it('says the check is outside the access and leaves Detach enabled without the grant', async () => {
+    const user = userEvent.setup({ delay: null });
+    const getStateTemplateReferees = vi.fn();
+    renderWithFullAccess(<TemplatesTab state={attached()} />, {
+      client: client({ getStateTemplateReferees }),
+      projection: fullProjection({
+        admin: false,
+        routes: [
+          {
+            path: apiRoutes.delete_api_states_name_attachments_template.path,
+            methods: ['DELETE'],
+          },
+        ],
+      }),
     });
+    await user.click(await screen.findByRole('button', { name: 'Detach' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(
+        'Checking what still uses this is outside your access — it needs read access to states.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeEnabled();
+    expect(getStateTemplateReferees).not.toHaveBeenCalled();
+  });
 
-    it("says a failed re-read of the holders on the confirm's line, naming the holders", async () => {
-      const user = userEvent.setup({ delay: null });
-      const getStateTemplateReferees = vi
-        .fn()
-        .mockResolvedValueOnce({ holders: [presetHolder] })
-        .mockRejectedValue(new Error('holders down'));
-      renderWithFullAccess(<TemplatesTab state={attached()} />, {
-        client: client({ getStateTemplateReferees }),
-        projection: fullProjection(),
-      });
-      await user.click(await screen.findByRole('button', { name: 'Detach' }));
-      const dialog = await screen.findByRole('dialog');
-      expect(
-        await within(dialog).findByRole('link', { name: "preset 'welcome' version 1" }),
-      ).toBeInTheDocument();
-      refocusWindow();
-
-      expect(
-        await within(dialog).findByText("Could not refresh the holders of 'notes': holders down"),
-      ).toBeInTheDocument();
-      expect(
-        within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
-      ).toBeInTheDocument();
+  it("says a failed re-read of the holders on the confirm's line, naming the holders", async () => {
+    const user = userEvent.setup({ delay: null });
+    const getStateTemplateReferees = vi
+      .fn()
+      .mockResolvedValueOnce({ holders: [presetHolder] })
+      .mockRejectedValue(new Error('holders down'));
+    renderWithFullAccess(<TemplatesTab state={attached()} />, {
+      client: client({ getStateTemplateReferees }),
+      projection: fullProjection(),
     });
+    await user.click(await screen.findByRole('button', { name: 'Detach' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByRole('link', { name: "preset 'welcome' version 1" }),
+    ).toBeInTheDocument();
+    refocusWindow();
 
-    it('says the check is outside the access and leaves Detach enabled without the grant', async () => {
-      const user = userEvent.setup({ delay: null });
-      const getStateTemplateReferees = vi.fn();
-      renderWithFullAccess(<TemplatesTab state={attached()} />, {
-        client: client({ getStateTemplateReferees }),
-        projection: fullProjection({
-          admin: false,
-          routes: [
-            {
-              path: apiRoutes.delete_api_states_name_attachments_template.path,
-              methods: ['DELETE'],
-            },
-          ],
-        }),
-      });
-      await user.click(await screen.findByRole('button', { name: 'Detach' }));
-      const dialog = await screen.findByRole('dialog');
-      expect(
-        await within(dialog).findByText(
-          'Checking what still uses this is outside your access — it needs read access to states.',
-        ),
-      ).toBeInTheDocument();
-      expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeEnabled();
-      expect(getStateTemplateReferees).not.toHaveBeenCalled();
+    expect(
+      await within(dialog).findByText("Could not refresh the holders of 'notes': holders down"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
+    ).toBeInTheDocument();
+  });
+
+  it('a refusal naming holders shows its first line and lists them', async () => {
+    const user = userEvent.setup({ delay: null });
+    const message =
+      "template 'notes' on state 'profile' cannot be detached — held by:\n  preset 'welcome' version 1";
+    const detachStateTemplate = vi.fn().mockRejectedValue(
+      new ApiError(message, 409, undefined, undefined, {
+        error: message,
+        holders: [presetHolder],
+      }),
+    );
+    renderWithFullAccess(<TemplatesTab state={attached()} />, {
+      client: client({
+        getStateTemplateReferees: vi.fn().mockResolvedValue({ holders: [] }),
+        detachStateTemplate,
+      }),
+      projection: fullProjection(),
     });
+    await user.click(await screen.findByRole('button', { name: 'Detach' }));
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(user, within(dialog).getByRole('button', { name: 'Detach' }));
 
-    it('a refusal naming holders shows its first line and lists them', async () => {
-      const user = userEvent.setup({ delay: null });
-      const message =
-        "template 'notes' on state 'profile' cannot be detached — held by:\n  preset 'welcome' version 1";
-      const detachStateTemplate = vi.fn().mockRejectedValue(
-        new ApiError(message, 409, undefined, undefined, {
-          error: message,
-          holders: [presetHolder],
-        }),
-      );
-      renderWithFullAccess(<TemplatesTab state={attached()} />, {
-        client: client({
-          getStateTemplateReferees: vi.fn().mockResolvedValue({ holders: [] }),
-          detachStateTemplate,
-        }),
-        projection: fullProjection(),
-      });
-      await user.click(await screen.findByRole('button', { name: 'Detach' }));
-      const dialog = await screen.findByRole('dialog');
-      await clickWhenInteractable(user, within(dialog).getByRole('button', { name: 'Detach' }));
-
-      expect(
-        await within(dialog).findByText(
-          "template 'notes' on state 'profile' cannot be detached — held by:",
-        ),
-      ).toBeInTheDocument();
-      expect(
-        within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
-      ).toBeInTheDocument();
-      expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
-    });
+    expect(
+      await within(dialog).findByText(
+        "template 'notes' on state 'profile' cannot be detached — held by:",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
   });
 });
 
