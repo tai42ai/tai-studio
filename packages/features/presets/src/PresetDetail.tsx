@@ -16,36 +16,43 @@ import {
   errorMessage,
   ErrorState,
   type ShareEnds,
-  type ShareRefusal,
-  shareRefusalLine,
   Skeleton,
   toolMetaKey,
   useApi,
   useAppNavigate,
+  useLeaveWhereStillOn,
   useOpenDialog,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, type Ref, useState } from 'react';
+import { type ReactNode, type Ref, useMemo } from 'react';
 
 import { presetDetailKey } from './keys';
 import { presetOverlay } from './preset-overlay';
 import { PresetBodyCards } from './PresetBodyCards';
-import { PresetDetailDialogs } from './PresetDetailDialogs';
+import { OpenPresetDialog, type PresetDialog } from './PresetDetailDialogs';
 import { PresetDetailHeader } from './PresetDetailHeader';
 import { PresetRecordFields } from './PresetRecordFields';
 import { PresetVersions } from './PresetVersions';
 import { StoredPresetFault } from './StoredPresetFault';
 
+/** A preset's record moved off the name the page shows: to a new name, or gone. */
+interface PresetMove {
+  readonly from: string;
+  readonly to: string | undefined;
+}
+
+const movedFromSame = (a: PresetMove, b: PresetMove): boolean => a.from === b.from;
+
 export function PresetDetail({
   name,
   version,
   headingRef,
-  shareEnds,
+  lineEnds,
 }: {
   readonly name: string;
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
   /** The version a deep link points at, marked in the version history. */
   readonly version?: number;
   // Focus target for the page's master/detail focus management: the parent moves
@@ -71,12 +78,21 @@ export function PresetDetail({
     refetch: query.refetch,
   });
   useRegisterRefreshableRead(metaQuery);
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const sharing = useOpenDialog<{ readonly kind: 'share' }>();
-  const { dialog: shareDialog } = sharing;
+  const dialogs = useOpenDialog<PresetDialog>();
+  const open = (kind: PresetDialog['kind']): void => {
+    lineEnds.opened();
+    dialogs.open({ kind });
+  };
+  const here = useMemo<PresetMove>(() => ({ from: name, to: undefined }), [name]);
+  // A renamed preset is selected under its new name, so the pane stays on its record rather
+  // than a now-404 old name.
+  const follow = useLeaveWhereStillOn(
+    here,
+    ({ to }) => {
+      navigate('presets', to === undefined ? {} : { preset: to });
+    },
+    movedFromSame,
+  );
 
   if (query.isPending) {
     return (
@@ -92,7 +108,12 @@ export function PresetDetail({
     return (
       <Card>
         {faulted !== null ? (
-          <StoredPresetFault error={query.error} name={faulted} selected={name} />
+          <StoredPresetFault
+            error={query.error}
+            name={faulted}
+            selected={name}
+            lineEnds={lineEnds}
+          />
         ) : (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         )}
@@ -113,20 +134,19 @@ export function PresetDetail({
             headingRef={headingRef}
             metaReady={metaQuery.data !== undefined}
             onNewVersion={() => {
-              setSaveOpen(true);
+              open('save');
             }}
             onEditDetails={() => {
-              setEditOpen(true);
+              open('edit');
             }}
             onRename={() => {
-              setRenameOpen(true);
+              open('rename');
             }}
             onShare={() => {
-              shareEnds.opened();
-              sharing.open({ kind: 'share' });
+              open('share');
             }}
             onDelete={() => {
-              setDeleteOpen(true);
+              open('delete');
             }}
           />
 
@@ -164,47 +184,16 @@ export function PresetDetail({
         </section>
       )}
 
-      <PresetDetailDialogs
+      <OpenPresetDialog
+        dialogs={dialogs}
         preset={preset}
         overlay={overlay}
-        saveOpen={saveOpen}
-        renameOpen={renameOpen}
-        editOpen={editOpen}
-        deleteOpen={deleteOpen}
-        share={
-          shareDialog === null
-            ? null
-            : {
-                key: sharing.key,
-                onFailed: sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
-                  shareEnds.failed(shareRefusalLine(refusal, `preset ${preset.name}`));
-                }),
-                onClose: () => {
-                  sharing.close(shareDialog);
-                },
-              }
-        }
-        onCloseSave={() => {
-          setSaveOpen(false);
-        }}
-        onCloseRename={() => {
-          setRenameOpen(false);
-        }}
-        onCloseEdit={() => {
-          setEditOpen(false);
-        }}
-        onCloseDelete={() => {
-          setDeleteOpen(false);
-        }}
-        onRenamed={(newName) => {
-          setRenameOpen(false);
-          // The preset still exists under the new name — select it so the detail pane
-          // stays on the renamed record rather than a now-404 old name.
-          navigate('presets', { preset: newName });
+        lineEnds={lineEnds}
+        onRenamed={(to) => {
+          follow({ from: preset.name, to });
         }}
         onDeleted={() => {
-          setDeleteOpen(false);
-          navigate('presets', {});
+          follow({ from: preset.name, to: undefined });
         }}
       />
     </div>

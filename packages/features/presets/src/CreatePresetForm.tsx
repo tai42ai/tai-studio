@@ -32,13 +32,24 @@ import { PresetIoFields } from './PresetIoFields';
 import { PresetKwargsEditor } from './PresetKwargsEditor';
 import { PresetSubmitFeedback } from './PresetSubmitFeedback';
 import { TagsInput } from './tags';
+import type { PresetCreateFailure } from './useCreatePreset';
 import { useCreatePresetDraft } from './useCreatePresetDraft';
 import { usePresetEnvKeys } from './usePresetEnvKeys';
 import { draftSchemasValid, usePresetMutations } from './usePresetMutations';
 import { usePresetToolCatalog } from './usePresetToolCatalog';
 import { useStateBindingSources } from './useStateBindingSources';
 
-export function CreatePresetForm({ onClose }: { readonly onClose: () => void }): ReactNode {
+export function CreatePresetForm({
+  onClose,
+  onCreated,
+  onFailed,
+}: {
+  readonly onClose: () => void;
+  /** The preset was created: the host closes the dialog. */
+  readonly onCreated: (name: string) => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (failure: PresetCreateFailure) => void;
+}): ReactNode {
   // The overlay tags input is HIDDEN when the tool_meta store is OFF: an author must
   // not type categorization tags that the OFF overlay would silently drop.
   const toolMetaOff = useFeatureOff('tool_meta');
@@ -71,7 +82,8 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
   } = usePresetMutations({
     draft,
     tags: showTags ? fields.tags : [],
-    onClose,
+    onCreated,
+    onFailed,
     setKwargsError: fields.setKwargsError,
   });
 

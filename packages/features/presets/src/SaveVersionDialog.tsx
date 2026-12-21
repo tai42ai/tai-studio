@@ -35,11 +35,14 @@ import { ValidateVerdict } from './verdict';
 export function SaveVersionDialog({
   detail,
   onClose,
+  onFailed,
 }: {
   readonly detail: PresetDetail;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
 }): ReactNode {
-  const draft = useSaveVersionDraft(detail, onClose);
+  const draft = useSaveVersionDraft(detail, { onClose, onFailed });
   const { reads: bindingReads, ...binding } = useStateBindingSources(
     detail.base_tool,
     draft.outputSchema.schema,

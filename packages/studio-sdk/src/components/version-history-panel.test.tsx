@@ -390,4 +390,27 @@ describe('VersionHistoryPanel', () => {
     render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
     expect(document.querySelector('tr[aria-current]')).toBeNull();
   });
+
+  it('leaves the confirm opened since where a cancelled rollback lands', async () => {
+    const user = userEvent.setup();
+    const three: VersionHistoryEntry[] = [
+      ...VERSIONS,
+      { version: 3, body: {}, is_current: false, created_at: '2024-01-01T00:00:04+00:00' },
+    ];
+    const panel = (rollbackPending: boolean) => (
+      <VersionHistoryPanel
+        versions={three}
+        onRollback={vi.fn()}
+        rollbackPending={rollbackPending}
+      />
+    );
+    const { rerender } = render(panel(false));
+    await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
+    rerender(panel(true));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back to version 3' }));
+
+    rerender(panel(false));
+    expect(screen.getByRole('dialog')).toHaveTextContent('version 3');
+  });
 });

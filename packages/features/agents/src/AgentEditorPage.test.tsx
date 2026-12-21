@@ -12,7 +12,7 @@ import {
   ApiError,
 } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { refocusWindow, settleReads } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow, settleReads } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -1782,4 +1782,76 @@ describe('the editor of an agent shared with the session', () => {
     expect(screen.getByRole('button', { name: 'Share…' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });
+});
+
+describe('an act on an existing agent that ends after its dialog was cancelled', () => {
+  const HISTORY = () => Promise.resolve([version(1, false), version(2, true), version(3, false)]);
+
+  it('a rollback leaves the confirm opened since, and the unsaved edits', async () => {
+    const rollback = heldWrite();
+    const getAgent = vi.fn((name: string) => Promise.resolve(template({ name, version: 2 })));
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ getAgent, listAgentVersions: HISTORY, rollbackAgent: rollback.write }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Roll back to v1…' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.type(screen.getByRole('textbox', { name: 'Agent file' }), ' More.');
+    await user.click(screen.getByRole('button', { name: 'Roll back to v3…' }));
+    const reads = getAgent.mock.calls.length;
+
+    await rollback.land(template({ version: 1 }));
+    expect(screen.getByRole('dialog', { name: 'Roll back writer to v3?' })).toBeInTheDocument();
+    await cancelDialog(screen.getByRole('dialog'));
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. More.',
+    );
+    expect(getAgent.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('a delete leaves the person on the agent they opened since', async () => {
+    const remove = heldWrite();
+    const { navigate, rerender } = renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ deleteAgent: remove.write }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    rerender(<AgentsPage search={{ agent: 'planner' }} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'planner' })).toBeInTheDocument();
+
+    await remove.land({ name: 'writer' });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['rollbackAgent', 'Roll back to v1…', 'Roll back', 'roll back writer to v1'],
+    ['deleteAgent', 'Delete', 'Delete agent', 'delete writer'],
+  ])(
+    'a refused %s is said under the header until the next dialog opens',
+    async (route, opener, confirm, about) => {
+      const act = heldWrite();
+      renderWithProviders(
+        <AgentsPage search={{ agent: 'writer' }} />,
+        stubClient({ listAgentVersions: HISTORY, [route]: act.write }),
+        asOwner,
+      );
+      const user = userEvent.setup({ pointerEventsCheck: 0 });
+      await user.click(await screen.findByRole('button', { name: opener }));
+      await user.click(screen.getByRole('button', { name: confirm }));
+      await cancelDialog(screen.getByRole('dialog'));
+
+      await act.refuse(new ApiConflictError('agent writer has 2 open sessions'));
+      const line = `Could not ${about}: agent writer has 2 open sessions`;
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: opener }));
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
+    },
+  );
 });

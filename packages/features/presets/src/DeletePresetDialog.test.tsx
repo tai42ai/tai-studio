@@ -27,6 +27,7 @@ describe('DeletePresetDialog', () => {
   ])('names the consequence when conflicted is %s', async (conflicted, consequence) => {
     renderWithProviders(
       <DeletePresetDialog
+        onFailed={vi.fn()}
         name="paris_weather"
         conflicted={conflicted}
         onClose={vi.fn()}
@@ -50,6 +51,7 @@ describe('DeletePresetDialog', () => {
     const onDeleted = vi.fn();
     renderWithProviders(
       <DeletePresetDialog
+        onFailed={vi.fn()}
         name="paris_weather"
         conflicted={false}
         onClose={vi.fn()}
@@ -77,6 +79,7 @@ describe('DeletePresetDialog', () => {
     const onDeleted = vi.fn();
     const { queryClient } = renderWithProviders(
       <DeletePresetDialog
+        onFailed={vi.fn()}
         name="paris_weather"
         conflicted={false}
         onClose={vi.fn()}

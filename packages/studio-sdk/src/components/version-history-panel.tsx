@@ -28,6 +28,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { errorMessage } from '../errors';
+import { useOpenDialog } from '../hooks/useOpenDialog';
 import { Dialog } from './dialog';
 import { Field } from './field';
 import { Button, Card, ErrorState } from './primitives';
@@ -176,7 +177,8 @@ export function VersionHistoryPanel({
   highlightVersion,
 }: VersionHistoryPanelProps): ReactNode {
   const [selected, setSelected] = useState<number | null>(() => initialSelection(versions));
-  const [confirming, setConfirming] = useState<number | null>(null);
+  const rollbacks = useOpenDialog<{ readonly version: number }>();
+  const { dialog: confirming, close: closeRollback } = rollbacks;
   // The armed Compare source (first click), and the open compare pair (second click).
   const [compareFrom, setCompareFrom] = useState<number | null>(null);
   const [comparePair, setComparePair] = useState<{ from: number; to: number } | null>(null);
@@ -187,15 +189,19 @@ export function VersionHistoryPanel({
   // `rollbackError`. We compare the prior `rollbackPending` to the current one via a
   // ref so this fires exactly once on the true→false edge — never on mount (the ref
   // seeds from the initial value, so no edge exists) and never on a failure (a set
-  // `rollbackError` keeps the dialog open showing the error).
+  // `rollbackError` keeps the dialog open showing the error). The dialog it closes is
+  // the one open when the rollback started, never one opened since.
   const wasRollbackPending = useRef<boolean | undefined>(rollbackPending);
+  const startedFrom = useRef(confirming);
   useEffect(() => {
-    const settledFromPending = wasRollbackPending.current === true && rollbackPending !== true;
+    const wasPending = wasRollbackPending.current === true;
+    const isPending = rollbackPending === true;
     wasRollbackPending.current = rollbackPending;
-    if (settledFromPending && rollbackError === undefined) {
-      setConfirming(null);
+    if (!wasPending && isPending) startedFrom.current = confirming;
+    if (wasPending && !isPending && rollbackError === undefined && startedFrom.current !== null) {
+      closeRollback(startedFrom.current);
     }
-  }, [rollbackPending, rollbackError]);
+  }, [rollbackPending, rollbackError, confirming, closeRollback]);
 
   const selectedEntry = versions.find((entry) => entry.version === selected);
   const showTags =
@@ -256,7 +262,9 @@ export function VersionHistoryPanel({
                   onView={view}
                   onCompare={compare}
                   onEditTags={setEditingTags}
-                  onRollback={setConfirming}
+                  onRollback={(version) => {
+                    rollbacks.open({ version });
+                  }}
                 />
               ))}
             </TBody>
@@ -295,12 +303,13 @@ export function VersionHistoryPanel({
 
       {confirming !== null ? (
         <RollbackConfirmDialog
-          version={confirming}
+          key={rollbacks.key}
+          version={confirming.version}
           rollbackPending={rollbackPending}
           rollbackError={rollbackError}
           extraDescription={rollbackConfirmDescription}
           onCancel={() => {
-            setConfirming(null);
+            closeRollback(confirming);
           }}
           onConfirm={onRollback}
         />

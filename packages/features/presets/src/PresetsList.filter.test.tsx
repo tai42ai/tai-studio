@@ -8,7 +8,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PresetsList } from './PresetsList';
-import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  fullProjection,
+  renderWithProviders,
+  type StubApiClient,
+  unheldLineEnds,
+} from './test-utils';
 
 function preset(name: string, description: string) {
   return {
@@ -52,7 +57,7 @@ const link = (name: string) => screen.queryByRole('link', { name: `Open preset $
 
 describe('PresetsList filter', () => {
   it('filters by the committed ?q= over the description', async () => {
-    renderWithProviders(<PresetsList search={{ q: 'forecast' }} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{ q: 'forecast' }} />, {
       projection: fullProjection(),
       client: filterClient(),
     });
@@ -65,7 +70,7 @@ describe('PresetsList filter', () => {
   });
 
   it('filters by the committed ?q= over the display name', async () => {
-    renderWithProviders(<PresetsList search={{ q: 'world' }} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{ q: 'world' }} />, {
       projection: fullProjection(),
       client: filterClient(),
     });
@@ -79,7 +84,7 @@ describe('PresetsList filter', () => {
   it('commits the trimmed query to ?q= on Enter, keeping the selection and tags', async () => {
     const user = userEvent.setup();
     const { navigate } = renderWithProviders(
-      <PresetsList search={{ preset: 'plain', tags: ['geo'] }} />,
+      <PresetsList lineEnds={unheldLineEnds} search={{ preset: 'plain', tags: ['geo'] }} />,
       { projection: fullProjection(), client: filterClient() },
     );
 
@@ -93,10 +98,13 @@ describe('PresetsList filter', () => {
 
   it('filters by the selected overlay tags and writes a toggled chip to ?tags=', async () => {
     const user = userEvent.setup();
-    const { navigate } = renderWithProviders(<PresetsList search={{ tags: ['geo'] }} />, {
-      projection: fullProjection(),
-      client: filterClient(),
-    });
+    const { navigate } = renderWithProviders(
+      <PresetsList lineEnds={unheldLineEnds} search={{ tags: ['geo'] }} />,
+      {
+        projection: fullProjection(),
+        client: filterClient(),
+      },
+    );
 
     expect(
       await screen.findByRole('link', { name: 'Open preset paris_weather' }),
@@ -112,7 +120,7 @@ describe('PresetsList filter', () => {
   it('keeps the filter when a preset is opened from its row', async () => {
     const user = userEvent.setup();
     const { navigate } = renderWithProviders(
-      <PresetsList search={{ tags: ['geo'], q: 'paris' }} />,
+      <PresetsList lineEnds={unheldLineEnds} search={{ tags: ['geo'], q: 'paris' }} />,
       { projection: fullProjection(), client: filterClient() },
     );
 
@@ -125,7 +133,7 @@ describe('PresetsList filter', () => {
   });
 
   it('shows no tag chips while the overlay read has failed', async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       projection: fullProjection(),
       client: {
         ...filterClient(),

@@ -32,7 +32,9 @@ import {
   TR,
   useApi,
   useCanWrite,
+  useOpenDialog,
   useRegisterRefreshableRead,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import type { QueryClient } from '@tanstack/react-query';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -329,33 +331,54 @@ function UnboundServersTable({
   );
 }
 
+/** A deregister that fell short: refused, or landed on a fleet that did not converge on it. */
+type DeregisterShortfall =
+  | { readonly kind: 'refused'; readonly error: unknown }
+  | { readonly kind: 'unconverged'; readonly report: FleetReportSummary };
+
 /** The deregister confirm: a destructive detach behind the house confirm. On a
  *  non-converged fan-out the honest report stays IN the dialog so the operator sees
  *  the stranded worker in context and closes explicitly; a converged detach closes it. */
 function DeregisterConfirmDialog({
   target,
-  report,
-  isPending,
-  error,
-  onConfirm,
+  onFellShort,
   onClose,
 }: {
   readonly target: string;
-  readonly report: FleetReportSummary | null;
-  readonly isPending: boolean;
-  readonly error: Error | null;
-  readonly onConfirm: () => void;
+  /** Told each shortfall, for the section's seat once the dialog is gone. */
+  readonly onFellShort: (shortfall: DeregisterShortfall) => void;
   readonly onClose: () => void;
 }): ReactNode {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const [report, setReport] = useState<FleetReportSummary | null>(null);
+  const deregister = useMutation({
+    mutationFn: () => api.deregisterMcp(target),
+    onSuccess: async (result) => {
+      await invalidateMcpStatus(queryClient);
+      const summary = summarizeFleetResult(result);
+      if (!isFleetReportFailure(summary)) {
+        onClose();
+        return;
+      }
+      setReport(summary);
+      onFellShort({ kind: 'unconverged', report: summary });
+    },
+    onError: (error) => {
+      onFellShort({ kind: 'refused', error });
+    },
+  });
   return (
     <ConfirmDialog
       title="Deregister MCP server"
       confirmLabel="Deregister"
       pendingLabel={`Deregistering ${target}`}
-      onConfirm={onConfirm}
+      onConfirm={() => {
+        deregister.mutate();
+      }}
       onClose={onClose}
-      isPending={isPending}
-      failure={{ error, scope: 'deregister' }}
+      isPending={deregister.isPending}
+      failure={{ error: deregister.error, scope: 'deregister' }}
     >
       <p style={{ margin: 0 }}>
         Detach <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{target}</strong> and its
@@ -384,12 +407,11 @@ function DeregisterConfirmDialog({
 export function UnboundServersSection(): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [deregisterTarget, setDeregisterTarget] = useState<string | null>(null);
-  // A deregister that landed but whose fleet broadcast did NOT converge keeps the
-  // confirm dialog open showing the honest report in context, so the operator sees
-  // the stranded worker and closes explicitly. `null` on a converged (or lone-worker)
-  // detach, which closes the dialog.
-  const [deregisterReport, setDeregisterReport] = useState<FleetReportSummary | null>(null);
+  const dialogs = useOpenDialog<{ readonly title: string }>();
+  const { dialog } = dialogs;
+  const [shortfall, setShortfall] = useState<
+    (DeregisterShortfall & { readonly title: string }) | null
+  >(null);
   // Reload-all rides a CONCRETE, method-expressible route, so it gates exactly on
   // `POST /api/mcp-status/reload-failed` (projection ⊆ gate); the per-row Reload and
   // Deregister gates live in `UnboundServerRow` on their own dynamic doors.
@@ -404,21 +426,6 @@ export function UnboundServersSection(): ReactNode {
     mutationFn: () => api.reloadFailedMcps(),
     onSuccess: () => invalidateMcpStatus(queryClient),
   });
-  const deregister = useMutation({
-    mutationFn: (title: string) => api.deregisterMcp(title),
-    onSuccess: async (result) => {
-      await invalidateMcpStatus(queryClient);
-      const summary = summarizeFleetResult(result);
-      if (isFleetReportFailure(summary)) {
-        // Non-converged: keep the dialog open rendering the report in context.
-        setDeregisterReport(summary);
-        return;
-      }
-      // Converged (or lone-worker) detach: close the dialog.
-      setDeregisterReport(null);
-      setDeregisterTarget(null);
-    },
-  });
 
   useRegisterRefreshableRead(query);
   if (query.isPending) return <Skeleton height={72} />;
@@ -430,11 +437,8 @@ export function UnboundServersSection(): ReactNode {
   if (unbound.length === 0) return null;
 
   const openDeregister = (title: string): void => {
-    // A shared mutation drives every row's confirm, so clear any stale error and any
-    // prior fleet report before opening (the reset-on-open precedent).
-    deregister.reset();
-    setDeregisterReport(null);
-    setDeregisterTarget(title);
+    setShortfall(null);
+    dialogs.open({ title });
   };
 
   return (
@@ -477,18 +481,32 @@ export function UnboundServersSection(): ReactNode {
           />
         </div>
       ) : null}
-      {deregisterTarget !== null ? (
+      {shortfall !== null ? (
+        <div style={{ marginTop: 'var(--tai-space-3)' }}>
+          {shortfall.kind === 'refused' ? (
+            <WriteFailure
+              error={shortfall.error}
+              scope="deregister"
+              about={`deregister ${shortfall.title}`}
+            />
+          ) : (
+            <FleetReport
+              summary={shortfall.report}
+              action="deregister"
+              scope={`deregister ${shortfall.title}`}
+            />
+          )}
+        </div>
+      ) : null}
+      {dialog !== null ? (
         <DeregisterConfirmDialog
-          target={deregisterTarget}
-          report={deregisterReport}
-          isPending={deregister.isPending}
-          error={deregister.error}
-          onConfirm={() => {
-            deregister.mutate(deregisterTarget);
-          }}
+          key={dialogs.key}
+          target={dialog.title}
+          onFellShort={dialogs.failureOfDialogAct(dialog, (fell: DeregisterShortfall) => {
+            setShortfall({ ...fell, title: dialog.title });
+          })}
           onClose={() => {
-            setDeregisterTarget(null);
-            setDeregisterReport(null);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

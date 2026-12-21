@@ -49,7 +49,7 @@ describe('AddScheduleDialog — state binding source resolution', () => {
       listStateTemplates: vi.fn().mockResolvedValue([]),
       getToolSchema,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
     const dialog = await screen.findByRole('dialog');
     await pickTool(user, dialog, 'run_report');
     await waitFor(() => {
@@ -102,7 +102,7 @@ describe('AddScheduleDialog — state binding advisory + serialization', () => {
         getToolSchema: vi.fn().mockResolvedValue({ input: {}, output: null, description: null }),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: gateOffProjection(),
       });
@@ -154,7 +154,7 @@ describe("AddScheduleDialog — the scheduled tool's own binding", () => {
       listStateTemplates: vi.fn().mockResolvedValue([]),
       listPresets,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       client,
       projection: gateOffProjection(),
     });
@@ -186,7 +186,7 @@ describe('AddScheduleDialog — the binding catalogs', () => {
       listStateTemplates: vi.fn().mockResolvedValue([]),
       listPresets: vi.fn().mockResolvedValue([]),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       client,
       projection: gateOffProjection(),
     });
@@ -232,7 +232,7 @@ describe('AddScheduleDialog — when a bound update applies', () => {
         ]),
         getToolSchema: vi.fn().mockResolvedValue({ input: {}, output: null, description: null }),
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
       const dialog = await screen.findByRole('dialog');
       await user.click(within(dialog).getByRole('button', { name: 'Bind state (optional)' }));
       await user.click(within(dialog).getByRole('button', { name: 'Attach a state' }));

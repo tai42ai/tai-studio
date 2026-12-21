@@ -79,18 +79,17 @@ function KeyOwnerField({
 }
 
 export function CreateKeyDialog({
-  open,
-  onOpenChange,
   scopeIds,
   fullAccessAvailable,
   onMinted,
+  onClose,
 }: {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
   readonly scopeIds: readonly string[];
   /** Whether the caller may grant Full access (the universal scope). */
   readonly fullAccessAvailable: boolean;
+  /** The key was minted: the host closes the dialog. */
   readonly onMinted: (apiKey: string, principal: PrincipalRef | null) => void;
+  readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -107,38 +106,13 @@ export function CreateKeyDialog({
   // The principal that will own the minted key: the caller's own principal by
   // default (self-ownership), swapped by the admin picker to a service principal.
   const [owner, setOwner] = useState<PrincipalRef | null>(projection?.principal ?? null);
-  // Remount the policy section (resetting its internal editors) on each open.
-  const [policyNonce, setPolicyNonce] = useState(0);
-
-  const clearForm = (): void => {
-    setUserId('');
-    setDescription('');
-    setSelected(new Set());
-    setFullAccess(false);
-    setPolicyFields({});
-    setConditionTestFailed(false);
-    setFormError(null);
-    setOwner(projection?.principal ?? null);
-    setPolicyNonce((n) => n + 1);
-  };
-
   const mutation = useMutation({
     mutationFn: (body: CreateKeyBody) => api.createApiKey(body),
     onSuccess: (apiKey) => {
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
       onMinted(apiKey, owner);
-      // Clear the form AND the mutation so the minted `sk-…` key never lingers in
-      // `mutation.data` past this dialog's lifetime and the next open starts blank.
-      clearForm();
-      mutation.reset();
-      onOpenChange(false);
     },
   });
-
-  const reset = (): void => {
-    clearForm();
-    mutation.reset();
-  };
 
   const submit = (): void => {
     // A submit starts with no verdict of an earlier save.
@@ -166,10 +140,9 @@ export function CreateKeyDialog({
   return (
     <Dialog
       title="Create API key"
-      open={open}
+      open
       onOpenChange={(next) => {
-        if (!next) reset();
-        onOpenChange(next);
+        if (!next) onClose();
       }}
     >
       <div style={formStyle}>
@@ -192,7 +165,6 @@ export function CreateKeyDialog({
           onFullAccessChange={setFullAccess}
         />
         <PolicySection
-          key={policyNonce}
           idPrefix="create-key"
           onChange={setPolicyFields}
           onConditionTestFailedChange={setConditionTestFailed}
@@ -211,13 +183,7 @@ export function CreateKeyDialog({
         </p>
       ) : null}
       <div style={dialogActionsStyle}>
-        <Button
-          type="button"
-          onClick={() => {
-            reset();
-            onOpenChange(false);
-          }}
-        >
+        <Button type="button" onClick={onClose}>
           Cancel
         </Button>
         <Button

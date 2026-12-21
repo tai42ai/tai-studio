@@ -21,7 +21,7 @@ import {
   record,
   renderWithProviders,
   type StubApiClient,
-  unheldShareEnds,
+  unheldLineEnds,
   versions,
 } from './test-utils';
 
@@ -73,7 +73,7 @@ describe('PresetsList access', () => {
   });
 
   it('withholds Create and says why when the projection lacks POST /api/presets', async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: listClient(),
       projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
     });
@@ -82,7 +82,7 @@ describe('PresetsList access', () => {
   });
 
   it('offers Create with no status line on a full projection', async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: listClient(),
       projection: fullProjection(),
     });
@@ -93,7 +93,7 @@ describe('PresetsList access', () => {
 
 describe('PresetDetail access', () => {
   it('a viewer reads the body and history with no write control', async () => {
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
     });
@@ -113,7 +113,7 @@ describe('PresetDetail access', () => {
   });
 
   it('an editor gets every control under its template path, with no status line', async () => {
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: scoped([...EDITOR_ROUTES, META_ROUTE]),
     });
@@ -131,7 +131,7 @@ describe('PresetDetail access', () => {
   });
 
   it('a presets editor without PATCH on the overlay gets no Edit details and no line', async () => {
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: scoped(EDITOR_ROUTES),
     });
@@ -144,7 +144,7 @@ describe('PresetDetail access', () => {
 
   it('draws the input schema, input map and output map cards when the body sets them', async () => {
     const { container } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
       {
         client: detailClient({
           getPreset: vi.fn().mockResolvedValue({
@@ -166,7 +166,7 @@ describe('PresetDetail access', () => {
   });
 
   it('draws no schema or map card when the body sets none', async () => {
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client: detailClient(),
       projection: fullProjection(),
     });
@@ -182,7 +182,7 @@ describe('the stored-preset fault view', () => {
     "Deleting preset 'broken' is outside your access — it needs write access to presets.";
 
   it('the list offers the delete of the unreadable row, with no Retry', async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: { listPresets: vi.fn().mockRejectedValue(faultError('broken')) },
       projection: fullProjection(),
     });
@@ -197,7 +197,7 @@ describe('the stored-preset fault view', () => {
     const user = userEvent.setup({ delay: null });
     const deletePreset = vi.fn().mockResolvedValue({ name: 'broken', deleted: true });
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="broken" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="broken" />,
       {
         client: {
           getPreset: vi.fn().mockRejectedValue(faultError('broken')),
@@ -229,14 +229,17 @@ describe('the stored-preset fault view', () => {
 
   it('keeps the selection when the faulted row is another preset', async () => {
     const user = userEvent.setup({ delay: null });
-    const { navigate } = renderWithProviders(<PresetsList search={{ preset: 'paris_weather' }} />, {
-      client: {
-        listPresets: vi.fn().mockRejectedValue(faultError('broken')),
-        getPresetReferees: vi.fn().mockResolvedValue({ action: 'delete', holders: [] }),
-        deletePreset: vi.fn().mockResolvedValue({ name: 'broken', deleted: true }),
+    const { navigate } = renderWithProviders(
+      <PresetsList lineEnds={unheldLineEnds} search={{ preset: 'paris_weather' }} />,
+      {
+        client: {
+          listPresets: vi.fn().mockRejectedValue(faultError('broken')),
+          getPresetReferees: vi.fn().mockResolvedValue({ action: 'delete', holders: [] }),
+          deletePreset: vi.fn().mockResolvedValue({ name: 'broken', deleted: true }),
+        },
+        projection: fullProjection(),
       },
-      projection: fullProjection(),
-    });
+    );
     await user.click(await screen.findByRole('button', { name: "Delete preset 'broken'" }));
     const dialog = await screen.findByRole('dialog');
     await clickWhenInteractable(user, within(dialog).getByRole('button', { name: 'Delete' }));
@@ -247,7 +250,7 @@ describe('the stored-preset fault view', () => {
   });
 
   it('says the delete is outside the access on a ready projection without the grant', async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: { listPresets: vi.fn().mockRejectedValue(faultError('broken')) },
       projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
     });
@@ -261,7 +264,7 @@ describe('the stored-preset fault view', () => {
     ['loading', undefined],
     ['failed', new Error('me read failed')],
   ])('draws neither the delete nor the line while the projection is %s', async (_, projection) => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: { listPresets: vi.fn().mockRejectedValue(faultError('broken')) },
       projection,
     });
@@ -273,7 +276,7 @@ describe('the stored-preset fault view', () => {
   });
 
   it('keeps the plain error with Retry for any other read failure', async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: { listPresets: vi.fn().mockRejectedValue(new ApiError('boom', 500)) },
       projection: fullProjection(),
     });

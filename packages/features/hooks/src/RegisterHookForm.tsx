@@ -67,9 +67,15 @@ export interface RegisterHookFormProps {
    * only in edit mode; a blank create form resets in place instead.
    */
   readonly onClose?: () => void;
+  /** Told each refusal, for the seat of a host whose dialog may be gone. */
+  readonly onFailed?: (error: unknown) => void;
 }
 
-export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {}): ReactNode {
+export function RegisterHookForm({
+  initial,
+  onClose,
+  onFailed,
+}: RegisterHookFormProps = {}): ReactNode {
   const editing = initial !== undefined;
   const fields = useHookFormFields(initial);
   const kind = fields.target.target_kind;
@@ -78,7 +84,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     subjectOpen: fields.subjectOpen,
     stateBinding: fields.stateBinding,
   });
-  const mutation = useRegisterHook({ onClose, onReset: fields.reset });
+  const mutation = useRegisterHook({ onClose, onFailed, onReset: fields.reset });
 
   const trimmedName = fields.name.trim();
   const executionKey = boundExecutionKey(fields.executionKey, data.binding);

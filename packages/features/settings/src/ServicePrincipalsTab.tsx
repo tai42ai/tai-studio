@@ -34,6 +34,7 @@ import {
   THead,
   TR,
   useApi,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -186,7 +187,8 @@ export function ServicePrincipalsTab(): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const listing = useQuery(principalsQuery(api));
-  const [creating, setCreating] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'create' }>();
+  const { dialog } = dialogs;
   const [owed, setOwed] = useState<string | null>(null);
 
   const readAgain = (): Promise<void> => queryClient.invalidateQueries({ queryKey: principalsKey });
@@ -239,7 +241,7 @@ export function ServicePrincipalsTab(): ReactNode {
           type="button"
           variant="primary"
           onClick={() => {
-            setCreating(true);
+            dialogs.open({ kind: 'create' });
           }}
         >
           Create a service principal
@@ -260,14 +262,15 @@ export function ServicePrincipalsTab(): ReactNode {
           }}
         />
       )}
-      {creating ? (
+      {dialog !== null ? (
         <CreateServicePrincipal
+          key={dialogs.key}
           onCreated={(principal) => {
-            setCreating(false);
+            dialogs.close(dialog);
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onClose={() => {
-            setCreating(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

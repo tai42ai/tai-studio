@@ -16,6 +16,7 @@ import {
   teamThingsQuery,
   useApi,
   useCapabilities,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -91,7 +92,8 @@ export function PersonAdminActions({
   readonly onPrincipalActLanded: (owed: string | null) => void;
 }): ReactNode {
   const { state } = useCapabilities();
-  const [open, setOpen] = useState<'limits' | 'team-things' | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'limits' | 'team-things' }>();
+  const { dialog } = dialogs;
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -108,14 +110,14 @@ export function PersonAdminActions({
   const owners = member.principals.map((principal) => principal.user_id);
   const isOwn = owners.some((owner) => ownsRecord(state, owner));
   const close = (): void => {
-    setOpen(null);
+    if (dialog !== null) dialogs.close(dialog);
   };
   return (
     <>
       <Button
         type="button"
         onClick={() => {
-          setOpen('limits');
+          dialogs.open({ kind: 'limits' });
         }}
       >
         Limits…
@@ -123,7 +125,7 @@ export function PersonAdminActions({
       <Button
         type="button"
         onClick={() => {
-          setOpen('team-things');
+          dialogs.open({ kind: 'team-things' });
         }}
       >
         Team things…
@@ -136,19 +138,26 @@ export function PersonAdminActions({
           Limits saved
         </span>
       ) : null}
-      {open === 'limits' ? (
+      {dialog?.kind === 'limits' ? (
         <LimitsDialog
+          key={dialogs.key}
           person={member.id}
           name={name}
           onSaved={() => {
-            setOpen(null);
+            close();
             setSaved(true);
           }}
           onClose={close}
         />
       ) : null}
-      {open === 'team-things' ? (
-        <PersonTeamThings name={name} owners={owners} isOwn={isOwn} onClose={close} />
+      {dialog?.kind === 'team-things' ? (
+        <PersonTeamThings
+          key={dialogs.key}
+          name={name}
+          owners={owners}
+          isOwn={isOwn}
+          onClose={close}
+        />
       ) : null}
     </>
   );

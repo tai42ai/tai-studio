@@ -11,9 +11,11 @@ import { HOOKS_KEY_ROOT } from './keys';
 
 export function useRegisterHook({
   onClose,
+  onFailed,
   onReset,
 }: {
   readonly onClose?: () => void;
+  readonly onFailed?: (error: unknown) => void;
   readonly onReset: () => void;
 }): UseMutationResult<unknown, Error, HookRegister> {
   const api = useApi();
@@ -28,6 +30,9 @@ export function useRegisterHook({
         return;
       }
       onReset();
+    },
+    onError: (error) => {
+      onFailed?.(error);
     },
   });
 }

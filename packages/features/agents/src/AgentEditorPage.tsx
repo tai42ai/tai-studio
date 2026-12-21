@@ -10,8 +10,9 @@
  * said above the editor with Retry, the form kept on its last copy. A save re-reads the
  * template and its history before it reads as landed; a rollback or a reload drops the draft
  * and reopens the form on the copy read, waiting for it as for an opening read, with focus
- * on Save. A new agent's save opens its own page, and a delete that lands closes the form and
- * returns to the explorer.
+ * on Save; a rollback whose confirm was cancelled reads the copy again and keeps the draft. A
+ * new agent's save opens its own page, and a delete that lands closes the form and returns to
+ * the explorer, unless the person has left the agent's page.
  */
 import type { AgentDefaults } from '@tai42/api-client';
 import {
@@ -28,6 +29,8 @@ import {
   Stack,
   useAppNavigate,
   useCapabilities,
+  useLeaveWhereStillOn,
+  useOpenDialog,
   useRegisterRefreshableRead,
   useShareLine,
   WriteFailure,
@@ -82,12 +85,12 @@ function ExistingAgentEditor({
   name,
   isOwner,
   defaults,
-  shareEnds,
+  lineEnds,
 }: {
   readonly name: string;
   readonly isOwner: boolean;
   readonly defaults: AgentDefaults;
-  readonly shareEnds: ShareEnds;
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const queryClient = useQueryClient();
   const template = useAgentTemplate(name);
@@ -142,9 +145,10 @@ function ExistingAgentEditor({
             name={name}
             versions={versions.data}
             canRollBack={isOwner}
-            onRolledBack={() => void reopen()}
+            onRolledBack={(stayed) => void (stayed ? reopen() : reread())}
+            lineEnds={lineEnds}
           />
-          <AgentSharingRail template={template.data} canShare={isOwner} ends={shareEnds} />
+          <AgentSharingRail template={template.data} canShare={isOwner} ends={lineEnds} />
         </>
       }
     />
@@ -156,11 +160,21 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   const defaults = useAgentDefaults();
   const template = useAgentTemplate(name);
   const { state } = useCapabilities();
-  const [deleting, setDeleting] = useState(false);
+  const dialogs = useOpenDialog<{ readonly name: string }>();
+  const { dialog } = dialogs;
   const [deleted, setDeleted] = useState(false);
   const isOwner = template.data !== undefined && ownsRecord(state, template.data.owner);
-  // A share the server refused once its dialog is gone stands under the header on this agent.
-  const { ends: shareEnds, line: shareLine } = useShareLine(name);
+  // A write the server refused once its dialog is gone stands under the header on this agent.
+  const { ends: lineEnds, line: refusalLine } = useShareLine(name);
+
+  const leaveDeleted = useLeaveWhereStillOn(name, () => {
+    // Close the dialog and the form, its dirty registration with it, before the move.
+    flushSync(() => {
+      if (dialog !== null) dialogs.close(dialog);
+      setDeleted(true);
+    });
+    navigate('agents', {}, { replace: true });
+  });
 
   let body: ReactNode;
   if (deleted) {
@@ -182,7 +196,7 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
         name={name}
         isOwner={isOwner}
         defaults={defaults.data}
-        shareEnds={shareEnds}
+        lineEnds={lineEnds}
       />
     );
   }
@@ -194,12 +208,13 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
           eyebrow="Agents"
           title={name ?? 'New agent'}
           actions={
-            isOwner && !deleted ? (
+            isOwner && !deleted && name !== null ? (
               <Button
                 type="button"
                 variant="danger"
                 onClick={() => {
-                  setDeleting(true);
+                  lineEnds.opened();
+                  dialogs.open({ name });
                 }}
               >
                 Delete
@@ -207,25 +222,26 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
             ) : undefined
           }
         />
-        {shareLine === null ? null : <WriteFailure {...shareLine} />}
+        {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
         <FailedRefreshBoundary noun={name ?? 'the agent defaults'} reads={[defaults]}>
           {body}
         </FailedRefreshBoundary>
       </Stack>
-      {deleting && name !== null ? (
+      {dialog !== null ? (
         <DeleteAgentDialog
-          name={name}
+          key={dialogs.key}
+          name={dialog.name}
           onClose={() => {
-            setDeleting(false);
+            dialogs.close(dialog);
           }}
-          onDeleted={() => {
-            // Close the dialog and the form, its dirty registration with it, before the move.
-            flushSync(() => {
-              setDeleting(false);
-              setDeleted(true);
+          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
+            lineEnds.failed({
+              error,
+              scope: `Delete ${dialog.name}`,
+              about: `delete ${dialog.name}`,
             });
-            navigate('agents', {}, { replace: true });
-          }}
+          })}
+          onDeleted={() => leaveDeleted(dialog.name)}
         />
       ) : null}
     </DirtyGuardBoundary>

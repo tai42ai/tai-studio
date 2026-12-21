@@ -1,6 +1,6 @@
 /**
- * The view-model for one manifest-section add/remove editor: the add-entries form
- * state, the add/remove mutations, and the parse-then-add handler.
+ * The view-model for one manifest-section add editor: the add-entries form
+ * state, the add mutation, and the parse-then-add handler.
  */
 import type { ReloadConfigResult } from '@tai42/api-client';
 import { errorMessage } from '@tai42/studio-sdk';
@@ -46,14 +46,11 @@ export function parseEntries(text: string): { entries: unknown[] } | { error: st
 
 export function useEntrySection(
   add: (entries: unknown[], replace: boolean) => Promise<ApplyFanout>,
-  remove: (title: string) => Promise<ApplyFanout>,
 ) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [replace, setReplace] = useState(false);
   const [parseError, setParseError] = useState<string | undefined>(undefined);
-  const [removeTitle, setRemoveTitle] = useState('');
-  const [confirmTitle, setConfirmTitle] = useState<string | null>(null);
 
   const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: manifestKey });
 
@@ -62,14 +59,6 @@ export function useEntrySection(
     onSuccess: async () => {
       await invalidate();
       setText('');
-    },
-  });
-  const removeMutation = useMutation({
-    mutationFn: (title: string) => remove(title),
-    onSuccess: async () => {
-      await invalidate();
-      setConfirmTitle(null);
-      setRemoveTitle('');
     },
   });
 
@@ -85,21 +74,13 @@ export function useEntrySection(
     addMutation.mutate({ entries: parsed.entries, replace });
   };
 
-  const trimmedRemove = removeTitle.trim();
-
   return {
     text,
     setText,
     replace,
     setReplace,
     parseError,
-    removeTitle,
-    setRemoveTitle,
-    confirmTitle,
-    setConfirmTitle,
     addMutation,
-    removeMutation,
     onAdd,
-    trimmedRemove,
   };
 }

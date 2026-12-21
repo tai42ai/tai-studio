@@ -1,12 +1,15 @@
 /** Page-level tests for the Storage surface: upload (text + files), the detail's
  * download, and the delete / delete-directory confirms with their invalidations. */
 import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
+import { type RouteSearch } from '@tai42/studio-sdk';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StoragePage } from './StoragePage';
-import { renderWithProviders, storedFile } from './test-utils';
+import { fullProjection, renderWithProviders, storedFile, type StubApiClient } from './test-utils';
 import { UploadDialog } from './UploadDialog';
 
 const downloadBlob = vi.hoisted(() => vi.fn());
@@ -199,9 +202,12 @@ describe('StoragePage', () => {
       const user = userEvent.setup();
       const upload = vi.fn().mockRejectedValue(new ApiUnauthorizedError());
       const onClose = vi.fn();
-      renderWithProviders(<UploadDialog door={door} existingIds={[]} onClose={onClose} />, {
-        client: stubClient({ uploadStorageResource: upload, uploadTemplate: upload }),
-      });
+      renderWithProviders(
+        <UploadDialog door={door} existingIds={[]} onFailed={vi.fn()} onClose={onClose} />,
+        {
+          client: stubClient({ uploadStorageResource: upload, uploadTemplate: upload }),
+        },
+      );
 
       const dialog = await screen.findByRole('dialog');
       await user.click(within(dialog).getByRole('radio', { name: 'Files' }));
@@ -450,5 +456,178 @@ describe('StoragePage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete directory' }));
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
+  });
+});
+
+describe('StoragePage — a write that ends after its dialog was cancelled', () => {
+  /** The page over a router whose navigation really moves its search. */
+  function openPage(overrides: StubApiClient, initial: RouteSearch<'storage'> = {}) {
+    let move: ((next: RouteSearch<'storage'>) => void) | undefined;
+    function Page(): ReactNode {
+      const [search, setSearch] = useState(initial);
+      move = setSearch;
+      return <StoragePage search={search} />;
+    }
+    const navigate = vi.fn((_token: string, next?: RouteSearch<'storage'>) => {
+      move?.(next ?? {});
+    });
+    renderWithProviders(<Page />, {
+      client: {
+        getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+        listStorageResources: vi.fn().mockResolvedValue({
+          resources: [storedFile('a.txt'), storedFile('b.txt'), storedFile('notes/c.txt')],
+        }),
+        readStorageResource: vi.fn((id: string) => Promise.resolve(textEntry(id))),
+        ...overrides,
+      },
+      projection: fullProjection(),
+      navigate,
+    });
+    return { navigate, user: userEvent.setup({ delay: null, pointerEventsCheck: 0 }) };
+  }
+  type User = ReturnType<typeof openPage>['user'];
+
+  async function confirm(user: User, opener: string, act: string): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: opener }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: act }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
+  async function openUpload(user: User) {
+    await user.click(await screen.findByRole('button', { name: 'Upload' }));
+    return within(await screen.findByRole('dialog'));
+  }
+
+  async function uploadText(user: User): Promise<void> {
+    const dialog = await openUpload(user);
+    await user.type(dialog.getByLabelText('Resource id'), 'sent.txt');
+    await user.type(dialog.getByLabelText('Text content'), 'sent');
+    await user.click(dialog.getByRole('button', { name: 'Upload' }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
+  it('leaves the upload opened since, and what is typed there, where a text upload lands', async () => {
+    const upload = heldWrite();
+    const { user } = openPage({ uploadStorageResource: upload.write });
+    await uploadText(user);
+    const next = await openUpload(user);
+    await user.type(next.getByLabelText('Resource id'), 'typed.txt');
+
+    await upload.land({ id: 'sent.txt' });
+    expect(screen.getByLabelText('Resource id')).toHaveValue('typed.txt');
+  });
+
+  it('leaves the upload opened since, and what is typed there, where a batch of files lands', async () => {
+    const upload = heldWrite();
+    const { user } = openPage({ uploadStorageResource: upload.write });
+    const dialog = await openUpload(user);
+    await user.click(dialog.getByRole('radio', { name: 'Files' }));
+    await user.upload(dialog.getByLabelText('Choose files'), new File(['x'], 'x.txt'));
+    await user.click(dialog.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => {
+      expect(upload.write).toHaveBeenCalledTimes(1);
+    });
+    await cancelDialog(screen.getByRole('dialog'));
+    const next = await openUpload(user);
+    await user.type(next.getByLabelText('Resource id'), 'typed.txt');
+
+    await upload.land({ id: 'x.txt' });
+    expect(screen.getByLabelText('Resource id')).toHaveValue('typed.txt');
+  });
+
+  it('leaves the person on the resource they opened since where a delete lands', async () => {
+    const remove = heldWrite();
+    const { user, navigate } = openPage({ deleteStorageResource: remove.write }, { id: 'a.txt' });
+    await confirm(user, 'Delete a.txt', 'Delete');
+    await user.click(screen.getByRole('link', { name: 'Open b.txt' }));
+    await screen.findByRole('heading', { level: 2, name: 'b.txt' });
+    navigate.mockClear();
+
+    await remove.land({ id: 'a.txt', deleted: true });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('leaves the person on the resource they opened since where a directory delete lands', async () => {
+    const remove = heldWrite();
+    const { user, navigate } = openPage({ deleteStorageDir: remove.write }, { id: 'notes/c.txt' });
+    await user.click(await screen.findByRole('button', { name: 'All resources' }));
+    await confirm(user, 'Delete directory notes', 'Delete directory');
+    await user.click(screen.getByRole('link', { name: 'Open b.txt' }));
+    await screen.findByRole('heading', { level: 2, name: 'b.txt' });
+    navigate.mockClear();
+
+    await remove.land({ dir: 'notes', deleted: true });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('leaves the directory confirm opened since where a directory delete lands', async () => {
+    const remove = heldWrite();
+    const { user } = openPage({ deleteStorageDir: remove.write });
+    await confirm(user, 'Delete directory notes', 'Delete directory');
+    await user.click(screen.getByRole('button', { name: 'Delete directory notes' }));
+
+    await remove.land({ dir: 'notes', deleted: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('says a refused delete under the header until the next dialog opens', async () => {
+    const remove = heldWrite();
+    const { user } = openPage({ deleteStorageResource: remove.write }, { id: 'a.txt' });
+    await confirm(user, 'Delete a.txt', 'Delete');
+
+    await remove.refuse(new ApiError('the store is read-only', 409));
+    const line = 'Could not delete a.txt: the store is read-only';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await openUpload(user);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
+  it('says a refused directory delete under the header', async () => {
+    const remove = heldWrite();
+    const { user } = openPage({ deleteStorageDir: remove.write });
+    await confirm(user, 'Delete directory notes', 'Delete directory');
+
+    await remove.refuse(new ApiError('the store is read-only', 409));
+    expect(
+      screen.getByText('Could not delete directory notes: the store is read-only'),
+    ).toBeInTheDocument();
+  });
+
+  it('says a refused text upload under the header', async () => {
+    const upload = heldWrite();
+    const { user } = openPage({ uploadStorageResource: upload.write });
+    await uploadText(user);
+
+    await upload.refuse(new ApiError('the store is read-only', 409));
+    expect(
+      screen.getByText('Could not upload sent.txt: the store is read-only'),
+    ).toBeInTheDocument();
+  });
+
+  it('says each refused file of a batch under the header', async () => {
+    const first = heldWrite();
+    const uploadStorageResource = vi
+      .fn()
+      .mockImplementationOnce(first.write)
+      .mockRejectedValueOnce(new ApiError('too large', 413));
+    const { user } = openPage({ uploadStorageResource });
+    const dialog = await openUpload(user);
+    await user.click(dialog.getByRole('radio', { name: 'Files' }));
+    await user.upload(dialog.getByLabelText('Choose files'), [
+      new File(['x'], 'x.txt'),
+      new File(['y'], 'y.txt'),
+    ]);
+    await user.click(dialog.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => {
+      expect(uploadStorageResource).toHaveBeenCalledTimes(1);
+    });
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await first.refuse(new ApiError('the store is read-only', 409));
+    expect(
+      await screen.findByText(
+        'Could not upload 2 files: x.txt: the store is read-only; y.txt: too large',
+      ),
+    ).toBeInTheDocument();
   });
 });

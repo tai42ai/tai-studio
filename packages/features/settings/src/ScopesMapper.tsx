@@ -11,7 +11,8 @@
  * keyboard-operable, with screen-reader announcements on drag start/over/end/cancel.
  *
  * Every mutation error renders VERBATIM in the error strip (drag/add-row/remove) or
- * inside its confirm dialog (delete-scope/last-url/pin/unpin) — never swallowed.
+ * inside its confirm dialog (delete-scope/last-url/pin/unpin), the strip once that
+ * confirm was left — never swallowed.
  * Every server-supplied string renders as escaped text through the design system.
  */
 import {
@@ -29,7 +30,10 @@ import {
   ErrorState,
   Spinner,
   useApi,
+  useOpenDialog,
   useRegisterRefreshableRead,
+  WriteFailure,
+  type WriteFailureProps,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -38,7 +42,7 @@ import { CreateScopeRow } from './CreateScopeRow';
 import { authRoutesKey, publicRoutesKey, subMcpKey } from './keys';
 import { MapperZones } from './MapperZones';
 import { announcements } from './scope-announcements';
-import { MapperConfirmDialogs } from './scope-confirm-dialogs';
+import { MapperConfirmDialog, type MapperDialog } from './scope-confirm-dialogs';
 import {
   deriveMapperChips,
   dispatchDrop,
@@ -73,11 +77,12 @@ const overlayStyle: CSSProperties = {
   zIndex: 1,
 };
 
-/** The assign/remove mutations and the drag/remove handlers, bound to the confirm setters. */
+/** The assign/remove mutations and the drag/remove handlers, bound to the mapper's state. */
 function useMapperActions(setters: {
   readonly onPin: (target: { url: string; pattern?: string }) => void;
   readonly onLastUrl: (target: { scopeId: string; url: string }) => void;
   readonly onScopePersisted: (scopeId: string) => void;
+  readonly onClearVerdict: () => void;
 }): {
   readonly anyPending: boolean;
   readonly mutationError: Error | null;
@@ -108,6 +113,7 @@ function useMapperActions(setters: {
   const clearVerdict = (): void => {
     assignMutation.reset();
     removeUrlMutation.reset();
+    setters.onClearVerdict();
   };
 
   const onDragEnd = (event: DragEndEvent): void => {
@@ -166,19 +172,27 @@ export function ScopesMapper({
   });
 
   const [pendingScopes, setPendingScopes] = useState<string[]>([]);
-  const [pinTarget, setPinTarget] = useState<{ url: string; pattern?: string } | null>(null);
-  const [unpinTarget, setUnpinTarget] = useState<string | null>(null);
-  const [lastUrlTarget, setLastUrlTarget] = useState<{ scopeId: string; url: string } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ scopeId: string; itemCount: number } | null>(
-    null,
-  );
+  const dialogs = useOpenDialog<MapperDialog>();
+  /** The refusal of an act whose confirm had left. */
+  const [refused, setRefused] = useState<WriteFailureProps | null>(null);
+  const openDialog = (next: MapperDialog): void => {
+    setRefused(null);
+    dialogs.open(next);
+  };
 
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor));
   const actions = useMapperActions({
-    onPin: setPinTarget,
-    onLastUrl: setLastUrlTarget,
+    onPin: (target) => {
+      openDialog({ kind: 'pin', ...target });
+    },
+    onLastUrl: (target) => {
+      openDialog({ kind: 'last-url', ...target });
+    },
     onScopePersisted: (scopeId) => {
       setPendingScopes((current) => current.filter((id) => id !== scopeId));
+    },
+    onClearVerdict: () => {
+      setRefused(null);
     },
   });
 
@@ -224,13 +238,6 @@ export function ScopesMapper({
 
   const interactive = !readOnly && !actions.anyPending;
 
-  const closeConfirm = (): void => {
-    setPinTarget(null);
-    setUnpinTarget(null);
-    setLastUrlTarget(null);
-    setDeleteTarget(null);
-  };
-
   return (
     <Card>
       <div style={cardHeaderStyle}>
@@ -240,6 +247,11 @@ export function ScopesMapper({
       {actions.mutationError !== null ? (
         <div style={{ marginBottom: 'var(--tai-space-3)' }}>
           <ErrorState message={errorMessage(actions.mutationError)} />
+        </div>
+      ) : null}
+      {refused !== null ? (
+        <div style={{ marginBottom: 'var(--tai-space-3)' }}>
+          <WriteFailure {...refused} />
         </div>
       ) : null}
 
@@ -275,25 +287,19 @@ export function ScopesMapper({
             onSubmitStart={actions.clearVerdict}
             onRemoveScopeChip={actions.onRemoveScopeChip}
             onDeleteScope={(scopeId, itemCount) => {
-              setDeleteTarget({ scopeId, itemCount });
+              openDialog({ kind: 'delete', scopeId, itemCount });
             }}
             onDiscardPending={(scopeId) => {
               setPendingScopes((current) => current.filter((id) => id !== scopeId));
             }}
-            onUnpin={setUnpinTarget}
+            onUnpin={(url) => {
+              openDialog({ kind: 'unpin', url });
+            }}
           />
         </DndContext>
       </div>
 
-      <MapperConfirmDialogs
-        targets={{
-          pin: pinTarget,
-          unpin: unpinTarget,
-          lastUrl: lastUrlTarget,
-          delete: deleteTarget,
-        }}
-        onClose={closeConfirm}
-      />
+      <MapperConfirmDialog dialogs={dialogs} onFailed={setRefused} />
     </Card>
   );
 }

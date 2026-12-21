@@ -26,10 +26,11 @@ import {
   Spinner,
   useApi,
   useCapabilities,
+  useOpenDialog,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { settingsProfilesKey, settingsSchemaKey } from './keys';
 import { type OpenDialog, ProfileDialogHost } from './ProfileDialogHost';
@@ -71,10 +72,7 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
   useRegisterRefreshableRead(listQuery);
   useRegisterRefreshableRead(schemaQuery);
 
-  const [open, setOpen] = useState<OpenDialog | null>(null);
-  const close = (): void => {
-    setOpen(null);
-  };
+  const dialogs = useOpenDialog<OpenDialog>();
 
   if (listQuery.isLoadingError) {
     return (
@@ -113,34 +111,29 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
         canManage={canManage}
         canWrite={canWrite}
         onCreate={() => {
-          setOpen({ kind: 'create' });
+          dialogs.open({ kind: 'create' });
         }}
         onRevert={() => {
-          setOpen({ kind: 'revert' });
+          dialogs.open({ kind: 'revert' });
         }}
         onDiff={(name) => {
-          setOpen({ kind: 'diff', name });
+          dialogs.open({ kind: 'diff', name });
         }}
         onHistory={(name) => {
-          setOpen({ kind: 'versions', name });
+          dialogs.open({ kind: 'versions', name });
         }}
         onEdit={(name) => {
-          setOpen({ kind: 'edit', name });
+          dialogs.open({ kind: 'edit', name });
         }}
         onApply={(name) => {
-          setOpen({ kind: 'apply', name });
+          dialogs.open({ kind: 'apply', name });
         }}
         onDelete={(name) => {
-          setOpen({ kind: 'delete', name });
+          dialogs.open({ kind: 'delete', name });
         }}
       />
 
-      <ProfileDialogHost
-        open={open}
-        ownedSecret={ownedSecret}
-        readOnly={readOnly}
-        onClose={close}
-      />
+      <ProfileDialogHost dialogs={dialogs} ownedSecret={ownedSecret} readOnly={readOnly} />
     </div>
   );
 }

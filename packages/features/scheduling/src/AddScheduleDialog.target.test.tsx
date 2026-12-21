@@ -55,7 +55,7 @@ function targetClient(overrides: Partial<ApiClient> = {}): ApiClient {
 }
 
 async function openDialog(client: ApiClient): Promise<HTMLElement> {
-  renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+  renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
     client,
     projection: gateOffProjection(),
   });

@@ -22,7 +22,7 @@ import {
   fullProjection,
   renderWithProviders,
   type StubApiClient,
-  unheldShareEnds,
+  unheldLineEnds,
   versions,
 } from './test-utils';
 
@@ -33,7 +33,7 @@ describe('PresetDetail', () => {
       listPresetVersions: vi.fn().mockResolvedValue(versions),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -62,7 +62,7 @@ describe('PresetDetail', () => {
         ],
       }),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -99,7 +99,7 @@ describe('PresetDetail', () => {
       upsertToolMeta,
     };
     const { queryClient } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
       {
         projection: fullProjection(),
         client,
@@ -167,7 +167,7 @@ describe('PresetDetail', () => {
     };
     renderWithProviders(
       <StaticToolDisplayNamesProvider names={{}} reload={reload}>
-        <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />
+        <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />
       </StaticToolDisplayNamesProvider>,
       { projection: fullProjection(), client },
     );
@@ -206,7 +206,7 @@ describe('PresetDetail', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       upsertToolMeta,
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -247,7 +247,7 @@ describe('PresetDetail', () => {
         .mockResolvedValueOnce(emptyMeta)
         .mockRejectedValue(new Error('overlay down')),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -278,8 +278,8 @@ describe('PresetDetail', () => {
     };
     renderWithProviders(
       <>
-        <PresetsList search={{ preset: 'paris_weather' }} />
-        <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />
+        <PresetsList lineEnds={unheldLineEnds} search={{ preset: 'paris_weather' }} />
+        <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />
       </>,
       { projection: fullProjection(), client },
     );
@@ -306,7 +306,7 @@ describe('PresetDetail', () => {
       listPresetVersions: vi.fn().mockResolvedValue(versions),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -330,7 +330,7 @@ describe('PresetDetail', () => {
       listPresetVersions: vi.fn().mockResolvedValue(versions),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -346,7 +346,7 @@ describe('PresetDetail', () => {
       getPreset: vi.fn().mockResolvedValue({ ...detail, conflicted: true }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -369,7 +369,7 @@ describe('PresetDetail', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
     const { unmount } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
       {
         projection: fullProjection(),
         client,
@@ -384,7 +384,7 @@ describe('PresetDetail', () => {
       getPreset: vi.fn().mockResolvedValue({ ...detail, conflicted: true }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client: conflictedClient,
     });
@@ -402,7 +402,7 @@ describe('PresetDetail', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -428,7 +428,7 @@ describe('PresetDetail', () => {
       renamePreset,
     };
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
       {
         projection: fullProjection(),
         client,

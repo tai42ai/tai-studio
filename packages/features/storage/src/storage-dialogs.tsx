@@ -1,14 +1,7 @@
 /** The Storage screen's delete dialogs: one object, and one directory. A delete the
  * server refuses because something still names the object answers 409 with its
  * holders; the dialog stays open and lists them as links. */
-import {
-  ConfirmDialog,
-  errorMessage,
-  ErrorState,
-  HolderList,
-  useApi,
-  useAppNavigate,
-} from '@tai42/studio-sdk';
+import { ConfirmDialog, errorMessage, ErrorState, HolderList, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -47,11 +40,14 @@ export function DeleteResourceDialog({
   id,
   door,
   onDeleted,
+  onFailed,
   onClose,
 }: {
   readonly id: string;
   readonly door: StorageDoor;
   readonly onDeleted: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -66,7 +62,9 @@ export function DeleteResourceDialog({
       void queryClient.invalidateQueries({ queryKey: templateNamesKey });
       queryClient.removeQueries({ queryKey: storageEntryKey(id) });
       onDeleted();
-      onClose();
+    },
+    onError: (error) => {
+      onFailed(error);
     },
   });
 
@@ -93,24 +91,25 @@ export function DeleteResourceDialog({
 
 /**
  * The delete-directory confirm for one folder prefix: a danger confirm that removes
- * the whole subtree and invalidates the list and every object's detail. When the open
- * object lived under the prefix, the selection clears. A rejected delete renders the
- * server message verbatim.
+ * the whole subtree and invalidates the list and every object's detail. A rejected delete
+ * renders the server message verbatim.
  */
 export function DeleteDirDialog({
   dir,
   door,
-  selected,
+  onDeleted,
+  onFailed,
   onClose,
 }: {
   readonly dir: string;
   readonly door: StorageDoor;
-  readonly selected: string | undefined;
+  readonly onDeleted: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const navigate = useAppNavigate();
   const remove = useMutation({
     mutationFn: async (): Promise<void> => {
       if (door === 'storage') await api.deleteStorageDir(dir);
@@ -120,8 +119,10 @@ export function DeleteDirDialog({
       void queryClient.invalidateQueries({ queryKey: listKey(door) });
       void queryClient.invalidateQueries({ queryKey: templateNamesKey });
       queryClient.removeQueries({ queryKey: storageEntryRoot });
-      if (selected?.startsWith(`${dir}/`)) navigate('storage');
-      onClose();
+      onDeleted();
+    },
+    onError: (error) => {
+      onFailed(error);
     },
   });
 

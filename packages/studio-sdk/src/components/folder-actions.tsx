@@ -24,6 +24,7 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { errorMessage } from '../errors';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
 import { useApi } from '../hooks/useApi';
+import { useOpenDialog } from '../hooks/useOpenDialog';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
 import { Field } from './field';
@@ -290,11 +291,12 @@ export function FolderActionsMenu({
   onFoldersChanged,
 }: FolderActionsMenuProps): ReactNode {
   const access = useToolMetaWriteAccess();
-  const [action, setAction] = useState<'rename' | 'move' | 'delete' | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'rename' | 'move' | 'delete' }>();
+  const { dialog } = dialogs;
   const close = (): void => {
-    setAction(null);
+    if (dialog !== null) dialogs.close(dialog);
   };
-  if (!access.renameFolder && !access.moveFolder && !access.deleteFolder && action === null) {
+  if (!access.renameFolder && !access.moveFolder && !access.deleteFolder && dialog === null) {
     return null;
   }
   return (
@@ -304,7 +306,7 @@ export function FolderActionsMenu({
           variant="ghost"
           aria-label={`Rename folder ${folder.name}`}
           onClick={() => {
-            setAction('rename');
+            dialogs.open({ kind: 'rename' });
           }}
         >
           Rename
@@ -315,7 +317,7 @@ export function FolderActionsMenu({
           variant="ghost"
           aria-label={`Move folder ${folder.name}`}
           onClick={() => {
-            setAction('move');
+            dialogs.open({ kind: 'move' });
           }}
         >
           Move
@@ -326,25 +328,36 @@ export function FolderActionsMenu({
           variant="ghost"
           aria-label={`Delete folder ${folder.name}`}
           onClick={() => {
-            setAction('delete');
+            dialogs.open({ kind: 'delete' });
           }}
         >
           Delete
         </Button>
       ) : null}
-      {action === 'rename' ? (
-        <RenameFolderDialog folder={folder} onFoldersChanged={onFoldersChanged} onClose={close} />
+      {dialog?.kind === 'rename' ? (
+        <RenameFolderDialog
+          key={dialogs.key}
+          folder={folder}
+          onFoldersChanged={onFoldersChanged}
+          onClose={close}
+        />
       ) : null}
-      {action === 'move' ? (
+      {dialog?.kind === 'move' ? (
         <MoveFolderDialog
+          key={dialogs.key}
           folder={folder}
           folders={folders}
           onFoldersChanged={onFoldersChanged}
           onClose={close}
         />
       ) : null}
-      {action === 'delete' ? (
-        <DeleteFolderDialog folder={folder} onFoldersChanged={onFoldersChanged} onClose={close} />
+      {dialog?.kind === 'delete' ? (
+        <DeleteFolderDialog
+          key={dialogs.key}
+          folder={folder}
+          onFoldersChanged={onFoldersChanged}
+          onClose={close}
+        />
       ) : null}
     </div>
   );

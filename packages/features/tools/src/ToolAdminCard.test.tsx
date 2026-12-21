@@ -4,7 +4,7 @@
  * house confirm. A stub client records each call; the capability projection gates
  * whether the card renders at all.
  */
-import { reportHeading } from '@tai42/test-support';
+import { cancelDialog, heldWrite, reportHeading } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -178,5 +178,45 @@ describe('ToolAdminCard', () => {
     await screen.findByText('App tool administration');
     expect(screen.getByRole('button', { name: 'Remove tool' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reload tool' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ToolAdminCard — a remove that ends after its confirm was cancelled', () => {
+  async function removeEcho(removeTool: ReturnType<typeof heldWrite>['write']) {
+    renderWithProviders(<ToolAdminCard />, {
+      client: { removeTool },
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await screen.findByText('App tool administration');
+    await user.type(screen.getByLabelText('Kind'), 'example_tool');
+    await user.type(screen.getByLabelText('Name'), 'echo');
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tool' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    return user;
+  }
+
+  it('leaves the confirm opened since', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+
+    await remove.land(fleetOk('remove_tool'));
+    expect(screen.getByRole('dialog', { name: 'Remove app tool' })).toBeInTheDocument();
+  });
+
+  it('says a refusal on the card, naming the tool, until the next remove opens', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+    await user.type(screen.getByLabelText('Name'), '-two');
+
+    await remove.refuse(new Error('unknown kind'));
+    const line = 'Could not remove tool echo: unknown kind';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 });

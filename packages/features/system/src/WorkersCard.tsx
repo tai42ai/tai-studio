@@ -21,7 +21,9 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useOpenDialog,
   useRegisterRefreshableRead,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -38,6 +40,16 @@ const FLEET_POLL_MS = 5000;
 /** The admin-fenced reload route the reload control gates on (projection ⊆ gate). */
 const FLEET_RELOAD_ROUTE = apiRoutes.post_api_fleet_reload_config.path;
 
+/** How the card's last reload ended, where the card says it: the per-worker report, kept once
+ *  its dialog closes, or a refusal that landed once its dialog was gone. */
+type ReloadEnd =
+  | {
+      readonly kind: 'reloaded';
+      readonly reply: FleetReloadResult;
+      readonly targets: string[] | null;
+    }
+  | { readonly kind: 'refused'; readonly error: unknown };
+
 export function WorkersCard(): ReactNode {
   const api = useApi();
   const workers = useQuery({
@@ -51,13 +63,9 @@ export function WorkersCard(): ReactNode {
   const canReloadFleet = useCanWrite(FLEET_RELOAD_ROUTE, 'POST');
   const hideReload = state.status === 'ready' && !canReloadFleet;
 
-  const [confirming, setConfirming] = useState(false);
-  // The last successful reload's per-worker report, kept so it persists after the
-  // dialog closes; cleared when the operator opens a fresh reload.
-  const [lastReloaded, setLastReloaded] = useState<{
-    readonly reply: FleetReloadResult;
-    readonly targets: string[] | null;
-  } | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'reload' }>();
+  const { dialog } = dialogs;
+  const [reloadEnd, setReloadEnd] = useState<ReloadEnd | null>(null);
 
   const rows = workers.data?.workers ?? [];
   const selection = useWorkerSelection(rows);
@@ -113,8 +121,8 @@ export function WorkersCard(): ReactNode {
               disabled={!canReloadFleet}
               onClick={() => {
                 // Starting a fresh reload clears any prior report before the clean dialog mounts.
-                setLastReloaded(null);
-                setConfirming(true);
+                setReloadEnd(null);
+                dialogs.open({ kind: 'reload' });
               }}
             >
               {selection.reloadLabel}
@@ -133,27 +141,35 @@ export function WorkersCard(): ReactNode {
         </p>
       ) : null}
 
-      {lastReloaded !== null ? (
+      {reloadEnd !== null ? (
         <div style={{ marginBottom: 'var(--tai-space-4)' }}>
-          <FleetReloadReport
-            summary={summarizeFleetReload(lastReloaded.reply, lastReloaded.targets)}
-            recycle={lastReloaded.reply.recycle}
-            scope="reload"
-          />
+          {reloadEnd.kind === 'reloaded' ? (
+            <FleetReloadReport
+              summary={summarizeFleetReload(reloadEnd.reply, reloadEnd.targets)}
+              recycle={reloadEnd.reply.recycle}
+              scope="reload"
+            />
+          ) : (
+            <WriteFailure error={reloadEnd.error} scope="reload" about="reload the worker config" />
+          )}
         </div>
       ) : null}
 
       {body}
 
-      {confirming ? (
+      {dialog !== null ? (
         <ReloadConfigDialog
+          key={dialogs.key}
           targets={selection.targets}
           onReloaded={(reply, targets) => {
-            setLastReloaded({ reply, targets });
-            setConfirming(false);
+            setReloadEnd({ kind: 'reloaded', reply, targets });
+            dialogs.close(dialog);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
+            setReloadEnd({ kind: 'refused', error });
+          })}
           onClose={() => {
-            setConfirming(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

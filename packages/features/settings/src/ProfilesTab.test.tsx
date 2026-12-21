@@ -1,6 +1,6 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import { GuardedTabs } from '@tai42/studio-sdk';
-import { refocusWindow, settleReads } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow, settleReads } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -514,6 +514,25 @@ describe('ProfilesTab — create & edit', () => {
     const rowRemove = screen.getByRole('button', { name: 'Remove new variable 1' });
     expect(rowRemove).toHaveClass('tai-btn-ghost');
     expect(rowRemove).not.toHaveClass('tai-btn-danger');
+  });
+
+  it('leaves the profile dialog opened since, and what is typed there, where a cancelled delete lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const remove = heldWrite();
+    const listSettingsProfiles = vi.fn(() => Promise.resolve(profilesFixture()));
+    renderWithProviders(<ProfilesTab readOnly={false} />, {
+      client: stubClient({ deleteSettingsProfile: remove.write, listSettingsProfiles }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Delete profile prod' }));
+    await user.click(screen.getByRole('button', { name: 'Delete profile' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'New profile' }));
+    await user.type(await screen.findByLabelText('Profile name'), 'staging');
+
+    await remove.land({ ok: true });
+    expect(screen.getByLabelText('Profile name')).toHaveValue('staging');
+    expect(listSettingsProfiles).toHaveBeenCalledTimes(2);
   });
 });
 

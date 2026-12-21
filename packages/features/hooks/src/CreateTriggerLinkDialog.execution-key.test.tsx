@@ -58,7 +58,7 @@ function baseClient(
 describe('CreateTriggerLinkDialog — execution key', () => {
   it('lists the api keys with their description and mint fingerprint', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn()),
     });
@@ -72,7 +72,7 @@ describe('CreateTriggerLinkDialog — execution key', () => {
   it("sends the mint with no key picked and shows the server's refusal under the picker", async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = blankKeyRefused();
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -92,7 +92,7 @@ describe('CreateTriggerLinkDialog — execution key', () => {
   it('after the refusal, a mint with a key picked and no topic shows the topic error, and the refusal nowhere', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = blankKeyRefused();
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -130,7 +130,7 @@ describe('CreateTriggerLinkDialog — execution key', () => {
       .mockRejectedValue(
         new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'tool_kwargs' }),
       );
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -147,7 +147,7 @@ describe('CreateTriggerLinkDialog — execution key', () => {
 
   it('disables the mint and says why when the deployment has no pickable key', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), { listTokensPayload: vi.fn().mockResolvedValue([]) }),
     });
@@ -164,7 +164,7 @@ describe('CreateTriggerLinkDialog — execution key', () => {
   });
 
   it('renders a loud error with retry when the key list fails to load', async () => {
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
         listTokensPayload: vi.fn().mockRejectedValue(new Error('keys boom')),
@@ -183,7 +183,7 @@ describe('CreateTriggerLinkDialog — key list still loading', () => {
   it('keeps the mint out of reach while the key list loads', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink, { listTokensPayload: neverResolves() }),
     });
@@ -197,7 +197,7 @@ describe('CreateTriggerLinkDialog — key list still loading', () => {
   });
 
   it('says the keys are loading and keeps the picker inert', async () => {
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), { listTokensPayload: neverResolves() }),
     });
@@ -212,7 +212,7 @@ describe('CreateTriggerLinkDialog — execution-key errors', () => {
   it('refetches the key list when the error state is retried', async () => {
     const user = userEvent.setup({ delay: null });
     const listTokensPayload = vi.fn().mockRejectedValue(new Error('keys boom'));
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), { listTokensPayload }),
     });
@@ -227,7 +227,7 @@ describe('CreateTriggerLinkDialog — execution-key errors', () => {
   });
 
   it("keeps the form over a failed re-read of its keys, said on the form's line", async () => {
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
@@ -250,7 +250,7 @@ describe('CreateTriggerLinkDialog — execution-key errors', () => {
   it('keeps the mint out of reach when the key list FAILED', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink, {
         listTokensPayload: vi.fn().mockRejectedValue(new Error('keys boom')),
@@ -270,7 +270,7 @@ describe('CreateTriggerLinkDialog — execution-key errors', () => {
 describe('CreateTriggerLinkDialog — execution-key label', () => {
   it('falls back to the bare id when a key has neither description nor fingerprint', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
@@ -287,7 +287,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
 
   it('omits the description segment when a key has only a fingerprint', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
         listTokensPayload: vi.fn().mockResolvedValue([apiKey({ description: '' })]),
@@ -302,7 +302,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
 
   it('offers ONE option per user_id when two mints share it', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
@@ -321,7 +321,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
 
   it('omits an EMPTY fingerprint, leaving no dangling separator', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
@@ -340,7 +340,7 @@ describe('CreateTriggerLinkDialog — execution-key label', () => {
 
   it('omits the fingerprint segment on a deployment that surfaces none', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), {
         listTokensPayload: vi
@@ -375,7 +375,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(minted);
     const listTokensPayload = vi.fn().mockResolvedValue([apiKey()]);
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: gateOffProjection(),
       client: baseClient(createTriggerLink, { listTokensPayload }),
     });
@@ -398,7 +398,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
     it(`a key session over ${label} mints as its own identity`, async () => {
       const user = userEvent.setup({ delay: null });
       const createTriggerLink = vi.fn().mockResolvedValue(minted);
-      renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         projection: keySessionProjection(),
         client: baseClient(createTriggerLink, { listTokensPayload: read() }),
       });
@@ -419,7 +419,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
     it(`a key session over ${label} with the key left blank sends no key and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
       const createTriggerLink = blankKeyRefused();
-      renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         projection: keySessionProjection(),
         client: baseClient(createTriggerLink, { listTokensPayload: read() }),
       });
@@ -438,7 +438,7 @@ describe('CreateTriggerLinkDialog — execution-key binding', () => {
 
   it('a refused key list shows the no-grant note, no Retry; an account session cannot mint', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn(), { listTokensPayload: vi.fn().mockImplementation(forbiddenKeys) }),
     });

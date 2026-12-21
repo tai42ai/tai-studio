@@ -20,7 +20,7 @@ import {
   fullProjection,
   renderWithProviders,
   type StubApiClient,
-  unheldShareEnds,
+  unheldLineEnds,
   versions,
 } from './test-utils';
 
@@ -35,7 +35,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       renamePreset: vi.fn().mockRejectedValue(new Error(serverMessage)),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -59,7 +59,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -91,7 +91,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -117,7 +117,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -159,7 +159,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       renamePreset,
     };
     const { queryClient } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
       {
         client,
         projection: fullProjection(),
@@ -191,7 +191,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       renamePreset,
     };
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
       {
         client,
         projection: fullProjection(),
@@ -222,7 +222,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockRejectedValue(new Error('referees door 503')),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -253,7 +253,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees,
       renamePreset,
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       // The rename write is admitted; the referees read is not.
       projection: fullProjection({
@@ -288,7 +288,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset: vi.fn().mockRejectedValue(refusal),
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -319,7 +319,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       deletePreset,
     };
-    renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -345,7 +345,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       deletePreset,
     };
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail shareEnds={unheldShareEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
       {
         projection: fullProjection(),
         client,

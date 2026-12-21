@@ -34,6 +34,7 @@ import {
   ArrowLeftIcon,
   Button,
   Card,
+  type CreateFolder,
   EmptyState,
   errorMessage,
   ErrorState,
@@ -53,6 +54,7 @@ import {
   useCapabilities,
   useCreateFolder,
   useDetailFocus,
+  useOpenDialog,
   useReloadToolDisplayNames,
   useReportToolMetaRefusal,
   useSearchCommit,
@@ -236,37 +238,66 @@ function ToolDetailPane({
   );
 }
 
-export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
-  const selected = search.tool;
-  const selectedTags = search.tags ?? [];
+/** The edit dialog of one tool's overlay, with its save. */
+function EditToolDialog({
+  tool,
+  catalog,
+  onCreateFolder,
+  onClose,
+}: {
+  readonly tool: ToolView;
+  readonly catalog: ToolCatalog;
+  readonly onCreateFolder: CreateFolder | undefined;
+  readonly onClose: () => void;
+}): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const { state } = useCapabilities();
-  const navigate = useAppNavigate();
-  const { isSinglePane } = useBreakpoint();
   const reloadDisplayNames = useReloadToolDisplayNames();
   // A not-configured refusal withdraws every overlay write app-wide; the open dialog
   // stays to show the off note.
   const reportRefusal = useReportToolMetaRefusal();
-
-  // One catalog read for the page: the list and the edit dialog draw the same live tree,
-  // so a folder created from the dialog's own picker appears in it at once.
-  const catalog = useToolCatalog();
-  // The tool being edited; its form seeds from the view it opened with.
-  const [editing, setEditing] = useState<ToolView | null>(null);
-
   const upsert = useMutation({
-    mutationFn: ({ name, patch }: { name: string; patch: ToolMetaPatch }) =>
-      api.upsertToolMeta(name, patch),
+    mutationFn: (patch: ToolMetaPatch) => api.upsertToolMeta(tool.name, patch),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: toolMetaKey });
       // The edit may have changed a display name; refresh the SDK-level overlay so
       // every tool picker across the app re-labels alongside this list.
       reloadDisplayNames();
-      setEditing(null);
+      onClose();
     },
     onError: reportRefusal,
   });
+  return (
+    <ToolMetaEditDialog
+      tool={tool}
+      folders={catalog.folders}
+      catalogReads={catalog.reads}
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      onCreateFolder={onCreateFolder}
+      onSubmit={upsert.mutate}
+      saving={upsert.isPending}
+      writeError={upsert.error}
+    />
+  );
+}
+
+export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
+  const selected = search.tool;
+  const selectedTags = search.tags ?? [];
+  const queryClient = useQueryClient();
+  const { state } = useCapabilities();
+  const navigate = useAppNavigate();
+  const { isSinglePane } = useBreakpoint();
+
+  // One catalog read for the page: the list and the edit dialog draw the same live tree,
+  // so a folder created from the dialog's own picker appears in it at once.
+  const catalog = useToolCatalog();
+  // The tool being edited; its form seeds from the view it opened with.
+  const dialogs = useOpenDialog<ToolView>();
+  const { dialog: editing } = dialogs;
 
   const onFoldersChanged = useCallback(
     () => queryClient.invalidateQueries({ queryKey: toolMetaKey }),
@@ -311,7 +342,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
                 selected={selected}
                 selectedTags={selectedTags}
                 committedQuery={search.q ?? ''}
-                onEdit={setEditing}
+                onEdit={dialogs.open}
               />
             </Stack>
           </Card>
@@ -328,24 +359,14 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
         <ToolAdminCard />
 
         {editing !== null ? (
-          <ToolMetaEditDialog
+          <EditToolDialog
+            key={dialogs.key}
             tool={editing}
-            folders={catalog.folders}
-            catalogReads={catalog.reads}
-            open
-            onOpenChange={(open) => {
-              if (!open) {
-                setEditing(null);
-                // A failed save belongs to the dialog that made it; the next one opens clean.
-                upsert.reset();
-              }
-            }}
+            catalog={catalog}
             onCreateFolder={createFolder}
-            onSubmit={(patch) => {
-              upsert.mutate({ name: editing.name, patch });
+            onClose={() => {
+              dialogs.close(editing);
             }}
-            saving={upsert.isPending}
-            writeError={upsert.error}
           />
         ) : null}
       </FailedRefreshBoundary>

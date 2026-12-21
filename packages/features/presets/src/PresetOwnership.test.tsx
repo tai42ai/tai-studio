@@ -17,12 +17,12 @@ import {
   record,
   renderWithProviders,
   type StubApiClient,
-  unheldShareEnds,
+  unheldLineEnds,
   versions,
 } from './test-utils';
 
 function renderDetail(over: Partial<PresetDetailView>, client: StubApiClient = {}) {
-  return renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name={detail.name} />, {
+  return renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name={detail.name} />, {
     client: {
       getPreset: vi.fn().mockResolvedValue({ ...detail, ...over }),
       listPresetVersions: vi.fn().mockResolvedValue(versions),
@@ -35,7 +35,7 @@ function renderDetail(over: Partial<PresetDetailView>, client: StubApiClient = {
 
 describe('Presets — ownership', () => {
   it("badges a row's visibility and a disabled preset", async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: {
         listPresets: vi.fn().mockResolvedValue([{ ...record, shared_with: '*', enabled: false }]),
         listToolMeta: vi.fn().mockResolvedValue(emptyMeta),

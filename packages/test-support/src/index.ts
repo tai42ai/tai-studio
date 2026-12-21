@@ -5,7 +5,7 @@
 import { type ApiClient, ApiError, createApiClient } from '@tai42/api-client';
 import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, onTestFinished } from 'vitest';
+import { expect, type Mock, onTestFinished, vi } from 'vitest';
 
 const {
   holdersFromError,
@@ -104,4 +104,37 @@ export async function settleReads(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+}
+
+/** A stubbed write in flight until the test answers it, its answer's effects settled. */
+export interface HeldWrite {
+  readonly write: Mock<(...args: unknown[]) => Promise<never>>;
+  readonly land: (answer?: unknown) => Promise<void>;
+  readonly refuse: (error: Error) => Promise<void>;
+}
+
+/** A write that answers only when the test lands or refuses it. */
+export function heldWrite(): HeldWrite {
+  let answer: { resolve: (value: never) => void; reject: (error: Error) => void } | null = null;
+  const write = vi.fn(
+    (..._args: unknown[]) =>
+      new Promise<never>((resolve, reject) => {
+        answer = { resolve, reject };
+      }),
+  );
+  const inFlight = () => {
+    if (answer === null) throw new Error('the held write was never called');
+    return answer;
+  };
+  return {
+    write,
+    land: async (value) => {
+      inFlight().resolve(value as never);
+      await settleReads();
+    },
+    refuse: async (error) => {
+      inFlight().reject(error);
+      await settleReads();
+    },
+  };
 }

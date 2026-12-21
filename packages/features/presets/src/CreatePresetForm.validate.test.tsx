@@ -33,7 +33,10 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
         ),
       );
     const client = baseClient({ validatePreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, { client });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { client },
+    );
 
     await fillNameAndBase(user);
     await user.click(screen.getByRole('button', { name: 'Validate' }));
@@ -51,7 +54,10 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     const user = userEvent.setup({ delay: null });
     const validatePreset = vi.fn().mockResolvedValue({ valid: true, error: null });
     const client = baseClient({ validatePreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, { client });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { client },
+    );
 
     await fillNameAndBase(user);
     await user.click(screen.getByRole('button', { name: 'Validate' }));
@@ -77,7 +83,10 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
       .fn()
       .mockResolvedValue({ valid: false, error: "base tool 'weather' is not a registered tool" });
     const client = baseClient({ validatePreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, { client });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { client },
+    );
 
     await fillNameAndBase(user);
     await user.click(screen.getByRole('button', { name: 'Validate' }));
@@ -93,7 +102,10 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     const user = userEvent.setup({ delay: null });
     const validatePreset = vi.fn().mockResolvedValue({ valid: true, error: null });
     const client = baseClient({ validatePreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, { client });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { client },
+    );
 
     await fillNameAndBase(user);
     await user.click(screen.getByRole('button', { name: 'Validate' }));
@@ -109,7 +121,7 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     const client = baseClient({ listTools: vi.fn().mockResolvedValue(['weather']) });
     renderWithProviders(
       <StaticToolDisplayNamesProvider names={{ weather: 'Weather' }}>
-        <CreatePresetForm onClose={vi.fn()} />
+        <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />
       </StaticToolDisplayNamesProvider>,
       { client },
     );
@@ -141,7 +153,10 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
         },
       ]),
     });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, { client });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { client },
+    );
 
     await openBasePicker(user);
     await user.type(screen.getByRole('combobox', { name: 'Search tools' }), 'sky');
@@ -159,7 +174,10 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
       .fn()
       .mockRejectedValue(new Error("base tool 'weather' is itself a preset"));
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, { client });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { client },
+    );
 
     await fillCreatable(user);
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
@@ -173,9 +191,12 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     // The tag read only ENRICHES the picker (grouping), so it must not wall the form —
     // but a silent degradation reads as the truth about the deployment.
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({ listToolTags: vi.fn().mockRejectedValue(new Error('tags down')) }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({ listToolTags: vi.fn().mockRejectedValue(new Error('tags down')) }),
+      },
+    );
 
     await pickBase(user, 'weather');
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -190,9 +211,12 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     // code must keep a sentence in that slot, so a hintless kwargs box never reads
     // as "this base declares no inputs".
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({ getToolSchema: vi.fn().mockRejectedValue(new Error('schema down')) }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({ getToolSchema: vi.fn().mockRejectedValue(new Error('schema down')) }),
+      },
+    );
 
     await fillNameAndBase(user);
 
@@ -212,12 +236,15 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     async (_label, override) => {
       // A failed tools or preset read puts an error in place of the base picker, so no
       // tool search is on screen and the tag line names only the lost grouping.
-      renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-        client: baseClient({
-          listToolTags: vi.fn().mockRejectedValue(new Error('tags down')),
-          ...override,
-        }),
-      });
+      renderWithProviders(
+        <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+        {
+          client: baseClient({
+            listToolTags: vi.fn().mockRejectedValue(new Error('tags down')),
+            ...override,
+          }),
+        },
+      );
 
       expect(await screen.findByText('Tag grouping is unavailable: tags down')).toBeInTheDocument();
       expect(screen.queryByRole('combobox', { name: 'Base tool' })).toBeNull();
@@ -234,12 +261,15 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
       // A pending tools read draws a disabled picker and an empty one draws the empty
       // note: neither puts a tool search on screen, so the tag line names only the lost
       // grouping.
-      renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-        client: baseClient({
-          listToolTags: vi.fn().mockRejectedValue(new Error('tags down')),
-          ...override,
-        }),
-      });
+      renderWithProviders(
+        <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+        {
+          client: baseClient({
+            listToolTags: vi.fn().mockRejectedValue(new Error('tags down')),
+            ...override,
+          }),
+        },
+      );
 
       expect(await screen.findByText('Tag grouping is unavailable: tags down')).toBeInTheDocument();
       expect(document.body).not.toHaveTextContent('The tool search matches tool names only.');
@@ -248,12 +278,15 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
 
   it('gives each failed enrichment read its OWN line, never one run-together sentence', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({
-        listToolTags: vi.fn().mockRejectedValue(new Error('tags down')),
-        getToolSchema: vi.fn().mockRejectedValue(new Error('schema down')),
-      }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({
+          listToolTags: vi.fn().mockRejectedValue(new Error('tags down')),
+          getToolSchema: vi.fn().mockRejectedValue(new Error('schema down')),
+        }),
+      },
+    );
 
     // The tag read fires on the empty form and the base-schema read on a pick: picking a
     // base has fired both, so both failure lines are present.
@@ -279,9 +312,12 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
     const listToolTags = vi.fn().mockResolvedValue([]);
     const listToolMeta = vi.fn().mockResolvedValue({ folders: [], meta: [] });
     const getToolSchema = vi.fn().mockRejectedValue(new Error('schema down'));
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({ listToolTags, listToolMeta, getToolSchema }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({ listToolTags, listToolMeta, getToolSchema }),
+      },
+    );
 
     // The tag + overlay reads run on the empty form — they group, label and hide-filter
     // the picker before any pick. The base-schema read waits for a pick, so it does not
@@ -306,13 +342,16 @@ describe('CreatePresetForm — state binding source resolution', () => {
       output: { type: 'object', properties: { total: { type: 'number' } } },
       description: null,
     });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({
-        getToolSchema,
-        listStates: vi.fn().mockResolvedValue([]),
-        listStateTemplates: vi.fn().mockResolvedValue([]),
-      }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({
+          getToolSchema,
+          listStates: vi.fn().mockResolvedValue([]),
+          listStateTemplates: vi.fn().mockResolvedValue([]),
+        }),
+      },
+    );
     await fillNameAndBase(user);
     await waitFor(() => {
       expect(getToolSchema.mock.calls.some((call) => call[0] === 'weather')).toBe(true);
@@ -324,13 +363,16 @@ describe('CreatePresetForm — binding serialization', () => {
   it('serializes a SET binding into the create body', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({
-        createPreset,
-        listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        listStateTemplates: vi.fn().mockResolvedValue([]),
-      }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({
+          createPreset,
+          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+          listStateTemplates: vi.fn().mockResolvedValue([]),
+        }),
+      },
+    );
     await fillCreatable(user);
 
     await user.click(screen.getByRole('button', { name: 'Bind state (optional)' }));
@@ -362,13 +404,16 @@ describe('CreatePresetForm — binding validation', () => {
   it('validate — sends the current binding editor value in the draft body', async () => {
     const user = userEvent.setup({ delay: null });
     const validatePreset = vi.fn().mockResolvedValue({ valid: true, error: null });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({
-        validatePreset,
-        listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        listStateTemplates: vi.fn().mockResolvedValue([]),
-      }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({
+          validatePreset,
+          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+          listStateTemplates: vi.fn().mockResolvedValue([]),
+        }),
+      },
+    );
     await fillNameAndBase(user);
 
     await user.click(screen.getByRole('button', { name: 'Bind state (optional)' }));
@@ -401,9 +446,12 @@ describe('CreatePresetForm — binding validation', () => {
       valid: false,
       error: 'invalid state_binding: state "counters" is not declared',
     });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      client: baseClient({ validatePreset }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: baseClient({ validatePreset }),
+      },
+    );
 
     await fillNameAndBase(user);
     await user.click(screen.getByRole('button', { name: 'Validate' }));

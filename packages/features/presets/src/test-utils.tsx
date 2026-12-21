@@ -326,7 +326,7 @@ export const versions = [
 ];
 
 /** A share host's page ends for a test that renders the host without its page. */
-export const unheldShareEnds: ShareEnds = {
+export const unheldLineEnds: ShareEnds = {
   opened: () => undefined,
   failed: () => undefined,
 };

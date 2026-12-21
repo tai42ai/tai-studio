@@ -16,7 +16,7 @@ import { useEffect } from 'react';
 
 import { parseJsonObject } from './parse';
 import { buildCreatePresetBody } from './preset-body';
-import { useCreatePreset } from './useCreatePreset';
+import { type PresetCreateFailure, useCreatePreset } from './useCreatePreset';
 
 /** The editable create-form values the submit/validate bodies are built from. */
 export interface CreateDraft {
@@ -90,17 +90,19 @@ function draftGates(draft: CreateDraft, parsed: ReturnType<typeof parseJsonObjec
 export function usePresetMutations({
   draft,
   tags,
-  onClose,
+  onCreated,
+  onFailed,
   setKwargsError,
 }: {
   readonly draft: CreateDraft;
   readonly tags: string[];
-  readonly onClose: () => void;
+  readonly onCreated: (name: string) => void;
+  readonly onFailed: (failure: PresetCreateFailure) => void;
   readonly setKwargsError: (message: string | undefined) => void;
 }) {
   const api = useApi();
 
-  const create = useCreatePreset({ tags, onClose });
+  const create = useCreatePreset({ tags, onCreated, onFailed });
 
   // The dry-run validate door: the SAME pre-store verdict create would run, without a
   // write. Its result is cleared on any further edit (a stale verdict lies).

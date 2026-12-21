@@ -28,20 +28,19 @@ import {
   refusalUnder,
   StateBindingSection,
   SubjectSection,
-  type TargetChoice,
   type TargetKind,
   useExecutionKeyBinding,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
-import { type ScheduleMode, validateScheduleForm } from './schedule-form';
 import { ScheduleContractSection } from './ScheduleContractSection';
 import { ScheduleFields } from './ScheduleFields';
 import { ScheduleSpecFields } from './ScheduleSpecFields';
-import { useAddSchedule } from './use-add-schedule';
+import { type AddScheduleFailure, useAddSchedule } from './use-add-schedule';
 import { useScheduleBinding } from './use-schedule-binding';
 import { useScheduleContract } from './use-schedule-contract';
 import { useScheduleExecutionKeys } from './use-schedule-execution-key';
+import { useScheduleFields } from './use-schedule-fields';
 import { useScheduleSubject } from './use-schedule-subject';
 import { useScheduleTargets } from './use-schedule-targets';
 import { useScheduleTools } from './use-schedule-tools';
@@ -61,14 +60,16 @@ const MEMBERS_ON_SCREEN: Readonly<Record<TargetKind, readonly string[]>> = {
   session: ['runs_as', 'target_name', 'input', 'start_expr'],
 };
 
-export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNode {
-  const [name, setName] = useState('');
-  const [target, setTarget] = useState<TargetChoice>({ target_kind: 'tool' });
-  const [kwargs, setKwargs] = useState('{}');
-  const [input, setInput] = useState('');
-  const [mode, setMode] = useState<ScheduleMode>('crontab');
-  const [interval, setInterval] = useState('');
-  const [cron, setCron] = useState('');
+export function AddScheduleDialog({
+  onClose,
+  onFailed,
+}: {
+  readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (failure: AddScheduleFailure) => void;
+}): ReactNode {
+  const fields = useScheduleFields();
+  const { target, validation } = fields;
   // The optional door-layer state binding applied around every fire of this schedule.
   const [stateBinding, setStateBinding] = useState<StateBinding | null>(null);
   // The execution key + the four door-contract jqs a parkable-driving schedule carries.
@@ -87,27 +88,28 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
   const binding = useExecutionKeyBinding();
   const keysQuery = useScheduleExecutionKeys(binding.mode === 'checked');
   const subject = useScheduleSubject();
-  const { add, submitted, kwargsError, inputError, submit } = useAddSchedule(onClose);
+  const { add, submitted, kwargsError, inputError, submit } = useAddSchedule({
+    onClose,
+    onFailed,
+  });
   const refusal = placeRefusal(
     add.error,
     refusedFieldFromError(add.error),
     kind === undefined ? [] : MEMBERS_ON_SCREEN[kind],
   );
 
-  const validation = validateScheduleForm({ name, target, mode, interval, cron });
-
   const handleSubmit = (): void => {
     submit({
       validation,
       target,
-      kwargs,
+      kwargs: fields.kwargs,
       contract: contract.contract,
-      input,
+      input: fields.input,
       sessionStartExpr: contract.sessionStartExpr,
       body: {
-        name,
-        mode,
-        cron,
+        name: fields.name,
+        mode: fields.mode,
+        cron: fields.cron,
         subjectTarget: subject.target,
         subjectKind: subject.kind,
         subjectKey: subject.key,
@@ -131,14 +133,14 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
         <ScheduleFields
-          name={name}
-          setName={setName}
+          name={fields.name}
+          setName={fields.setName}
           target={target}
-          setTarget={setTarget}
-          kwargs={kwargs}
-          setKwargs={setKwargs}
-          input={input}
-          setInput={setInput}
+          setTarget={fields.setTarget}
+          kwargs={fields.kwargs}
+          setKwargs={fields.setKwargs}
+          input={fields.input}
+          setInput={fields.setInput}
           submitted={submitted}
           nameMissing={validation.nameMissing}
           targetMissing={validation.targetMissing}
@@ -152,12 +154,12 @@ export function AddScheduleDialog({ onClose }: { onClose: () => void }): ReactNo
         />
 
         <ScheduleSpecFields
-          mode={mode}
-          setMode={setMode}
-          interval={interval}
-          setInterval={setInterval}
-          cron={cron}
-          setCron={setCron}
+          mode={fields.mode}
+          setMode={fields.setMode}
+          interval={fields.interval}
+          setInterval={fields.setInterval}
+          cron={fields.cron}
+          setCron={fields.setCron}
           submitted={submitted}
           intervalInvalid={validation.intervalInvalid}
           cronMissing={validation.cronMissing}

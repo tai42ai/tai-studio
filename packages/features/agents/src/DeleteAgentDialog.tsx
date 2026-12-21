@@ -12,11 +12,18 @@ import { agentsListKey, agentTemplateKey, agentVersionsKey, myLimitsKey } from '
 export interface DeleteAgentDialogProps {
   readonly name: string;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   /** Called once the delete has landed. */
   readonly onDeleted: () => void;
 }
 
-export function DeleteAgentDialog({ name, onClose, onDeleted }: DeleteAgentDialogProps): ReactNode {
+export function DeleteAgentDialog({
+  name,
+  onClose,
+  onFailed,
+  onDeleted,
+}: DeleteAgentDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const remove = useMutation({
@@ -28,6 +35,7 @@ export function DeleteAgentDialog({ name, onClose, onDeleted }: DeleteAgentDialo
       void queryClient.invalidateQueries({ queryKey: myLimitsKey });
       onDeleted();
     },
+    onError: onFailed,
   });
   return (
     <ConfirmDialog

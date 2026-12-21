@@ -108,6 +108,7 @@ export interface CreateTriggerLinkForm {
 /** The create write: on success it holds the minted link and refreshes the link list. */
 function useCreateLinkMutation(
   onCreated: (created: TriggerLinkCreated) => void,
+  onFailed: (error: unknown) => void,
 ): UseMutationResult<TriggerLinkCreated, Error, TriggerLinkCreateBody> {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -119,10 +120,13 @@ function useCreateLinkMutation(
         predicate: (q) => q.queryKey[0] === TRIGGER_LINKS_KEY_ROOT,
       });
     },
+    onError: (error) => {
+      onFailed(error);
+    },
   });
 }
 
-export function useCreateTriggerLink(): CreateTriggerLinkForm {
+export function useCreateTriggerLink(onFailed: (error: unknown) => void): CreateTriggerLinkForm {
   const api = useApi();
 
   const [topic, setTopic] = useState('');
@@ -141,7 +145,7 @@ export function useCreateTriggerLink(): CreateTriggerLinkForm {
   const binding = useExecutionKeyBinding();
   const keysQuery = useExecutionKeys(binding.mode === 'checked');
 
-  const mutation = useCreateLinkMutation(setLink);
+  const mutation = useCreateLinkMutation(setLink, onFailed);
 
   const topicMissing = topic.trim() === '';
   const boundKey = boundExecutionKey(executionKey, binding);

@@ -56,6 +56,7 @@ import {
   Tooltip,
   TR,
   useApi,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
@@ -381,7 +382,8 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
     queryFn: ({ signal }) => api.listMemberActions(signal),
   });
   const [active, setActive] = useState<ActiveAction | null>(null);
-  const [adding, setAdding] = useState(false);
+  const adding = useOpenDialog<{ readonly kind: 'add' }>();
+  const { dialog: addDialog } = adding;
   const [owed, setOwed] = useState<string | null>(null);
 
   const onInvoke: OnInvoke = (descriptor, targetHandle) => {
@@ -405,7 +407,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
       type="button"
       variant="primary"
       onClick={() => {
-        setAdding(true);
+        adding.open({ kind: 'add' });
       }}
     >
       Add a person
@@ -511,14 +513,15 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
           onCompleted={onCompleted}
         />
       ) : null}
-      {adding ? (
+      {addDialog !== null ? (
         <AddPersonDialog
+          key={adding.key}
           onCreated={(principal) => {
-            setAdding(false);
+            adding.close(addDialog);
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onClose={() => {
-            setAdding(false);
+            adding.close(addDialog);
           }}
         />
       ) : null}

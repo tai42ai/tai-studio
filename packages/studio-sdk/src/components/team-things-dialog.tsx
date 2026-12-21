@@ -17,6 +17,7 @@ import { type ReactNode, useState } from 'react';
 import { errorMessage } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { ownsRecord, useCapabilities } from '../hooks/useCapabilities';
+import { useOpenDialog } from '../hooks/useOpenDialog';
 import { ActionMenu } from './action-menu';
 import { Badge } from './badge';
 import { Dialog } from './dialog';
@@ -125,11 +126,13 @@ export function TeamThingsDialog({
 }: TeamThingsDialogProps): ReactNode {
   const api = useApi();
   const { state } = useCapabilities();
-  const [active, setActive] = useState<ActiveAct | null>(null);
+  const acts = useOpenDialog<ActiveAct>();
+  const { dialog: active } = acts;
   const [isPending, setIsPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
 
-  const runAct = async ({ act: which, row }: ActiveAct, to: string): Promise<void> => {
+  const runAct = async (from: ActiveAct, to: string): Promise<void> => {
+    const { act: which, row } = from;
     setIsPending(true);
     try {
       if (which === 'transfer') await api.transferTeamThing(row.kind, row.name, { to });
@@ -139,7 +142,7 @@ export function TeamThingsDialog({
       setFailure(error);
     } finally {
       setIsPending(false);
-      setActive(null);
+      acts.close(from);
       await view.refetch();
     }
   };
@@ -162,7 +165,7 @@ export function TeamThingsDialog({
           ownsRow={(row) => ownsRecord(state, row.owner)}
           onAct={(next) => {
             setFailure(null);
-            setActive(next);
+            acts.open(next);
           }}
         />
       );
@@ -199,6 +202,7 @@ export function TeamThingsDialog({
       </div>
       {active === null ? null : (
         <TeamThingActDialog
+          key={acts.key}
           act={active.act}
           row={active.row}
           told={subject.told}
@@ -208,7 +212,7 @@ export function TeamThingsDialog({
             void runAct(active, to);
           }}
           onClose={() => {
-            setActive(null);
+            acts.close(active);
           }}
         />
       )}

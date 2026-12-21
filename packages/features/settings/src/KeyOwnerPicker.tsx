@@ -17,10 +17,11 @@ import {
   Select,
   type SelectOption,
   useApi,
+  useOpenDialog,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /** The sentinel option value that opens the inline create sub-form. */
 const CREATE_VALUE = '__create-service-principal__';
@@ -55,9 +56,10 @@ export function KeyOwnerPicker({
   const api = useApi();
   const queryClient = useQueryClient();
   const principals = useQuery(principalsQuery(api));
-  const [showCreate, setShowCreate] = useState(false);
+  const creates = useOpenDialog<{ readonly kind: 'create' }>();
+  const { dialog: creating } = creates;
   useRegisterRefreshableRead(principals);
-  const roles = useQuery({ ...rolesQuery(api), enabled: showCreate });
+  const roles = useQuery({ ...rolesQuery(api), enabled: creating !== null });
 
   if (principals.isLoadingError) {
     return (
@@ -102,25 +104,26 @@ export function KeyOwnerPicker({
         placeholder={principals.isPending ? 'Loading principals…' : 'Select a principal'}
         onValueChange={(next) => {
           if (next === CREATE_VALUE) {
-            setShowCreate(true);
+            creates.open({ kind: 'create' });
             return;
           }
-          setShowCreate(false);
+          if (creating !== null) creates.close(creating);
           onChange(known.get(next)?.ref ?? null);
         }}
       />
-      {showCreate ? (
+      {creating !== null ? (
         <CreatePrincipalForm
+          key={creates.key}
           kind="service"
           label="Create a service principal"
           roles={roles}
           onCreated={(principal) => {
-            setShowCreate(false);
-            onChange(toRef(principal));
+            // A person who left the form before the answer keeps the owner they chose.
+            if (creates.close(creating)) onChange(toRef(principal));
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onCancel={() => {
-            setShowCreate(false);
+            creates.close(creating);
           }}
         />
       ) : null}

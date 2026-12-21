@@ -11,7 +11,14 @@ import { ApiUnauthorizedError } from '@tai42/api-client';
 import { errorMessage, useApi } from '@tai42/studio-sdk';
 import { useState } from 'react';
 
-import { type FileEntry, readFileBase64, readFileUtf8, uploadConflicts } from './upload-data';
+import {
+  batchFailure,
+  type FileEntry,
+  readFileBase64,
+  readFileUtf8,
+  uploadConflicts,
+  type UploadFailure,
+} from './upload-data';
 import type { StorageDoor } from './use-storage-doors';
 
 export interface FilesUpload {
@@ -29,11 +36,13 @@ export function useFilesUpload({
   door,
   existingIds,
   onWritten,
+  onFailed,
   onClose,
 }: {
   readonly door: StorageDoor;
   readonly existingIds: readonly string[];
   readonly onWritten: (ids: readonly string[]) => void;
+  readonly onFailed: (failure: UploadFailure) => void;
   readonly onClose: () => void;
 }): FilesUpload {
   const api = useApi();
@@ -75,7 +84,7 @@ export function useFilesUpload({
       }
     }
     const written: string[] = [];
-    let anyFailure = false;
+    const failures: UploadFailure[] = [];
     for (const entry of outstanding) {
       patch(entry.id, { status: 'uploading', error: null });
       try {
@@ -90,14 +99,16 @@ export function useFilesUpload({
         written.push(entry.id);
       } catch (err) {
         patch(entry.id, { status: 'error', error: errorMessage(err) });
-        anyFailure = true;
+        failures.push({ error: err, what: entry.id });
         // Every further call would meet the same dead credential.
         if (err instanceof ApiUnauthorizedError) break;
       }
     }
     setSubmitting(false);
     if (written.length > 0) onWritten(written);
-    if (!anyFailure) onClose();
+    const failed = batchFailure(failures);
+    if (failed === null) onClose();
+    else onFailed(failed);
   };
 
   return { entries, conflicts, notText, canSubmit, submitting, choose, submit };

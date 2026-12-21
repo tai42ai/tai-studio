@@ -149,7 +149,13 @@ function useVersionDraftState(detail: PresetDetail) {
 /** The seeded draft state plus the save/validate mutations and their submit handlers. */
 export type SaveVersionDraft = ReturnType<typeof useSaveVersionDraft>;
 
-export function useSaveVersionDraft(detail: PresetDetail, onClose: () => void) {
+export function useSaveVersionDraft(
+  detail: PresetDetail,
+  {
+    onClose,
+    onFailed,
+  }: { readonly onClose: () => void; readonly onFailed: (error: unknown) => void },
+) {
   const api = useApi();
   const queryClient = useQueryClient();
   const draft = useVersionDraftState(detail);
@@ -165,6 +171,7 @@ export function useSaveVersionDraft(detail: PresetDetail, onClose: () => void) {
       void queryClient.invalidateQueries({ queryKey: toolsListKey });
       onClose();
     },
+    onError: onFailed,
   });
   // The dry-run validate door in VERSION mode: the server carries base_tool +
   // description forward, so the draft sends only the MERGED editable fields plus name.

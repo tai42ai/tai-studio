@@ -24,10 +24,10 @@ import {
   PageHeader,
   Stack,
   useApi,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 
 import { ChannelsCard } from './ChannelsCard';
 import { resolveCancelError, resolveErrorMessage } from './inbox-messages';
@@ -35,35 +35,54 @@ import { InboxList, InboxLoading } from './InboxList';
 import { inboxKey } from './keys';
 import { INBOX_PAGE_SIZE, useInbox } from './use-inbox';
 
+/** The confirm that withdraws one pending ask. The withdrawn card leaves the list on the
+ *  re-read of the paged base or on the server's `interaction.removed`, whichever lands first. */
+function WithdrawQuestionDialog({
+  interactionId,
+  onClose,
+}: {
+  readonly interactionId: string;
+  readonly onClose: () => void;
+}): ReactNode {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const withdraw = useMutation({
+    mutationFn: () => api.cancelInteraction(interactionId),
+    onSuccess: () => {
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: inboxKey(INBOX_PAGE_SIZE) });
+    },
+  });
+  return (
+    <ConfirmDialog
+      title="Cancel question"
+      confirmLabel="Withdraw question"
+      pendingLabel="Cancelling"
+      isPending={withdraw.isPending}
+      failure={{ error: resolveCancelError(withdraw.error), scope: 'withdraw question' }}
+      onConfirm={() => {
+        withdraw.mutate();
+      }}
+      onClose={onClose}
+    >
+      <p style={{ margin: 0 }}>
+        Withdraw this question without answering it? The ask ends unanswered: a run that asked it
+        will not resume; a session&apos;s agent is told the question was withdrawn. This cannot be
+        undone.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
 /**
  * The interactions inbox page. The `interactions` route carries no search params,
  * so the typed props are unused; the signature keeps the page interchangeable with
  * every other shell-mounted feature page.
  */
 export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
   const inbox = useInbox();
-
-  // Withdrawing a pending ask: the question awaiting the confirm is `pendingCancel`;
-  // a successful cancel closes the dialog and refetches the paged base so the
-  // withdrawn card leaves the list (the server also emits an `interaction.removed` on
-  // the tail — whichever lands first drops it). A failed cancel keeps the dialog open
-  // with its error, never a half-open confusion.
-  const [pendingCancel, setPendingCancel] = useState<StreamInteraction | null>(null);
-  const cancelMutation = useMutation({
-    mutationFn: (id: string) => api.cancelInteraction(id),
-    onSuccess: () => {
-      setPendingCancel(null);
-      void queryClient.invalidateQueries({ queryKey: inboxKey(INBOX_PAGE_SIZE) });
-    },
-  });
-  const requestCancel = (interaction: StreamInteraction): void => {
-    // Clear any prior failure so this confirm opens clean, never carrying a stale
-    // error from a different question's attempt.
-    cancelMutation.reset();
-    setPendingCancel(interaction);
-  };
+  const dialogs = useOpenDialog<{ readonly interaction: StreamInteraction }>();
+  const { dialog } = dialogs;
 
   const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError);
   // A read failure (stream OR list) that left nothing to show must not sit beside a
@@ -81,7 +100,9 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
     body = (
       <InboxList
         interactions={inbox.interactions}
-        onCancel={requestCancel}
+        onCancel={(interaction) => {
+          dialogs.open({ interaction });
+        }}
         hasNextPage={inbox.hasNextPage}
         loadMoreFailed={inbox.loadMoreFailed}
         isFetchingNextPage={inbox.isFetchingNextPage}
@@ -112,26 +133,14 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
           </>
         )}
       </FailedRefreshBoundary>
-      {pendingCancel !== null ? (
-        <ConfirmDialog
-          title="Cancel question"
-          confirmLabel="Withdraw question"
-          pendingLabel="Cancelling"
-          isPending={cancelMutation.isPending}
-          failure={{ error: resolveCancelError(cancelMutation.error), scope: 'withdraw question' }}
-          onConfirm={() => {
-            cancelMutation.mutate(pendingCancel.interaction_id);
-          }}
+      {dialog !== null ? (
+        <WithdrawQuestionDialog
+          key={dialogs.key}
+          interactionId={dialog.interaction.interaction_id}
           onClose={() => {
-            setPendingCancel(null);
+            dialogs.close(dialog);
           }}
-        >
-          <p style={{ margin: 0 }}>
-            Withdraw this question without answering it? The ask ends unanswered: a run that asked
-            it will not resume; a session&apos;s agent is told the question was withdrawn. This
-            cannot be undone.
-          </p>
-        </ConfirmDialog>
+        />
       ) : null}
     </Stack>
   );

@@ -1,4 +1,5 @@
 import { type ApiClient, ApiConflictError, ApiError } from '@tai42/api-client';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, type Mock, vi } from 'vitest';
@@ -390,6 +391,30 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
       await screen.findByText('This question was already answered and can no longer be cancelled.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('leaves the confirm opened since where a withdrawal lands after its dialog was cancelled', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const withdraw = heldWrite();
+    const { channel } = renderWithCancel({ cancelInteraction: withdraw.write });
+    for (const id of ['q1', 'q2']) {
+      await emitFrame(
+        channel,
+        'interaction.add',
+        interactionJson({ interaction_id: id, format: 'text', prompt: 'Name?' }),
+      );
+    }
+    const [first, second] = screen.getAllByTestId('interaction-cancel');
+    if (first === undefined || second === undefined) throw new Error('expected two asks');
+    await user.click(first);
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Withdraw question' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(second);
+
+    await withdraw.land({ interaction_id: 'q1', status: 'cancelled' });
+    expect(screen.getByRole('dialog', { name: 'Cancel question' })).toBeInTheDocument();
   });
 
   it('closing the withdraw dialog dismisses it without hitting the cancel door', async () => {

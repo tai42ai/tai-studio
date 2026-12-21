@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError, type ListedPrincipal } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -171,6 +171,25 @@ describe('ServicePrincipalsTab', () => {
       }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(api.listPrincipals).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the create opened since, and what is typed there, where a cancelled one lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const create = heldWrite();
+    const api = renderTab({ createPrincipal: create.write });
+    await screen.findByRole('rowheader', { name: 'Robot' });
+    await user.click(screen.getByRole('button', { name: 'Create a service principal' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Bot');
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Create a service principal' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Relay');
+
+    await create.land(principal({ user_id: 'p-new' }));
+    expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Relay');
     expect(api.listPrincipals).toHaveBeenCalledTimes(2);
   });
 });

@@ -8,8 +8,8 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { cancelDialog, refocusWindow } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +24,7 @@ import {
   pickTool,
   renderWithProviders,
   type StubApiClient,
+  triggerLink,
 } from './test-utils';
 
 /** Fill every field a registration requires: name, topic, tool, execution key. */
@@ -1226,6 +1227,153 @@ describe('HooksPage — a share refused after its dialog is gone', () => {
     refused.reject(new ApiError('sharing is off', 403));
     expect(
       await screen.findByText('Could not share hook mine: sharing is off'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('a write that ends after its dialog was cancelled', () => {
+  function renderPage(overrides: StubApiClient) {
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHookVerifiers: vi.fn().mockResolvedValue(['shared_secret']),
+      listHooks: vi.fn().mockResolvedValue({
+        items: [
+          hook({
+            name: 'first',
+            owner: 'u-test',
+            target_kind: 'tool',
+            target_name: 't',
+            runs_as: 'svc-events',
+          }),
+          hook({
+            name: 'second',
+            owner: 'u-test',
+            target_kind: 'tool',
+            target_name: 't',
+            runs_as: 'svc-events',
+          }),
+        ],
+        total: 2,
+        topic_verifiers: {
+          'events.created': { verifier: 'shared_secret', config: {} },
+          'events.closed': { verifier: 'shared_secret', config: {} },
+        },
+      }),
+      listTriggerLinks: vi.fn().mockResolvedValue({
+        items: [triggerLink({ name: 'wall-poster' }), triggerLink({ name: 'door-card' })],
+        total: 2,
+      }),
+      ...overrides,
+    };
+    renderWithProviders(<HooksPage search={{}} />, { client, projection: fullProjection() });
+    return userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+  }
+
+  /** Opens `opener`'s dialog, presses `confirm` in it, then cancels it. */
+  async function confirmThenCancel(
+    user: ReturnType<typeof userEvent.setup>,
+    opener: string,
+    confirm: string,
+  ): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: opener }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: confirm })).toBeEnabled();
+    });
+    await user.click(within(dialog).getByRole('button', { name: confirm }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  }
+
+  it('a delete leaves the confirm opened since', async () => {
+    const remove = heldWrite();
+    const user = renderPage({ unregisterHook: remove.write });
+    await confirmThenCancel(user, 'Delete hook first', 'Delete hook');
+    await user.click(screen.getByRole('button', { name: 'Delete hook second' }));
+
+    await remove.land({ removed: true });
+    expect(screen.getByRole('dialog', { name: 'Delete hook' })).toHaveTextContent('second');
+  });
+
+  it('a save leaves the edit dialog opened since, and what is typed there', async () => {
+    const save = heldWrite();
+    const user = renderPage({ registerHook: save.write });
+    await confirmThenCancel(user, 'Edit hook first', 'Save changes');
+    await user.click(screen.getByRole('button', { name: 'Edit hook second' }));
+    const edit = within(screen.getByRole('dialog', { name: 'Edit hook' }));
+    await user.type(edit.getByLabelText('Topic'), '.typed');
+
+    await save.land({ registered: true, name: 'first' });
+    expect(edit.getByLabelText<HTMLInputElement>('Topic').value).toMatch(/\.typed$/);
+  });
+
+  it('an unbind leaves the confirm opened since', async () => {
+    const unbind = heldWrite();
+    const user = renderPage({ deleteTopicVerifier: unbind.write });
+    await confirmThenCancel(user, 'Unbind verifier from events.created', 'Unbind verifier');
+    await user.click(screen.getByRole('button', { name: 'Unbind verifier from events.closed' }));
+
+    await unbind.land({ removed: true, topic: 'events.created' });
+    expect(screen.getByRole('dialog')).toHaveTextContent('events.closed');
+  });
+
+  it('a revoke leaves the confirm opened since', async () => {
+    const revoke = heldWrite();
+    const user = renderPage({ deleteTriggerLink: revoke.write });
+    await confirmThenCancel(user, 'Revoke trigger link wall-poster', 'Revoke link');
+    await user.click(screen.getByRole('button', { name: 'Revoke trigger link door-card' }));
+
+    await revoke.land({ removed: true, name: 'wall-poster' });
+    expect(screen.getByRole('dialog')).toHaveTextContent('door-card');
+  });
+
+  it.each([
+    ['unregisterHook', 'Delete hook first', 'Delete hook', 'delete hook first'],
+    ['registerHook', 'Edit hook first', 'Save changes', 'save hook first'],
+    [
+      'deleteTopicVerifier',
+      'Unbind verifier from events.created',
+      'Unbind verifier',
+      'unbind the verifier from events.created',
+    ],
+    [
+      'deleteTriggerLink',
+      'Revoke trigger link wall-poster',
+      'Revoke link',
+      'revoke trigger link wall-poster',
+    ],
+  ])(
+    'a refused %s is said under the header until the next dialog opens',
+    async (route, opener, confirm, about) => {
+      const act = heldWrite();
+      const user = renderPage({ [route]: act.write });
+      await confirmThenCancel(user, opener, confirm);
+
+      await act.refuse(new ApiError('the store is read-only', 409));
+      expect(screen.getByText(`Could not ${about}: the store is read-only`)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: opener }));
+      expect(screen.queryByText(/the store is read-only/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('a refused trigger link create is said under the header', async () => {
+    const create = heldWrite();
+    const user = renderPage({ createTriggerLink: create.write });
+    await user.click(await screen.findByRole('button', { name: 'Create trigger link' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Topic'), 'events.created');
+    await user.click(within(dialog).getByRole('radio', { name: 'Permanent' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create link' }));
+    await waitFor(() => {
+      expect(create.write).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+
+    await create.refuse(new ApiError('the store is read-only', 409));
+    expect(
+      screen.getByText('Could not create the trigger link: the store is read-only'),
     ).toBeInTheDocument();
   });
 });

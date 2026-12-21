@@ -11,8 +11,15 @@ import { MintedLinkReveal } from './MintedLinkReveal';
 import { TriggerLinkForm } from './TriggerLinkForm';
 import { useCreateTriggerLink } from './useCreateTriggerLink';
 
-export function CreateTriggerLinkDialog({ onClose }: { readonly onClose: () => void }): ReactNode {
-  const form = useCreateTriggerLink();
+export function CreateTriggerLinkDialog({
+  onFailed,
+  onClose,
+}: {
+  /** Told each refusal, for the host's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const form = useCreateTriggerLink(onFailed);
 
   return (
     <Dialog

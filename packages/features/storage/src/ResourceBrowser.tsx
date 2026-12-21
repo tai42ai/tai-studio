@@ -6,10 +6,13 @@ import {
   errorMessage,
   ErrorState,
   type RouteSearch,
+  type ShareEnds,
   Skeleton,
   storedFilesQuery,
   useApi,
   useAppNavigate,
+  useLeaveWhereStillOn,
+  useOpenDialog,
   useRegisterRefreshableRead,
   useSearchCommit,
   useSearchDraft,
@@ -23,12 +26,15 @@ import { DeleteDirDialog } from './storage-dialogs';
 import { SEARCH_LABEL } from './storage-view';
 import type { StorageDoor } from './use-storage-doors';
 
+const liesUnder = (id: string, dir: string): boolean => id.startsWith(`${dir}/`);
+
 export function ResourceBrowser({
   door,
   deleteDoor,
   selected,
   committedQuery,
   onIdsLoaded,
+  lineEnds,
 }: {
   readonly door: StorageDoor;
   readonly deleteDoor: StorageDoor | null;
@@ -37,6 +43,8 @@ export function ResourceBrowser({
   readonly committedQuery: string;
   /** Receives the loaded ids, for the upload conflict pre-check. */
   readonly onIdsLoaded: (ids: readonly string[]) => void;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
@@ -61,7 +69,15 @@ export function ResourceBrowser({
   }, [ids, onIdsLoaded]);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [deleteDir, setDeleteDir] = useState<string | null>(null);
+  const deleting = useOpenDialog<{ readonly dir: string }>();
+  const { dialog: deleteDialog } = deleting;
+  const leaveDeletedDir = useLeaveWhereStillOn(
+    selected ?? null,
+    () => {
+      navigate('storage');
+    },
+    liesUnder,
+  );
 
   // The live filter draft; a filter arriving from the URL (deep-link, browser
   // back/forward) re-seeds it, so the box never states a filter the list is not showing.
@@ -113,7 +129,14 @@ export function ResourceBrowser({
         onOpen={(id) => {
           navigate('storage', { id, q: preserveQuery });
         }}
-        onDeleteDir={deleteDoor === null ? null : setDeleteDir}
+        onDeleteDir={
+          deleteDoor === null
+            ? null
+            : (dir) => {
+                lineEnds.opened();
+                deleting.open({ dir });
+              }
+        }
       />
     );
   }
@@ -127,13 +150,24 @@ export function ResourceBrowser({
         <h2 className="tai-card-title">All resources</h2>
         {body}
       </div>
-      {deleteDir !== null && deleteDoor !== null ? (
+      {deleteDialog !== null && deleteDoor !== null ? (
         <DeleteDirDialog
-          dir={deleteDir}
+          key={deleting.key}
+          dir={deleteDialog.dir}
           door={deleteDoor}
-          selected={selected}
+          onDeleted={() => {
+            deleting.close(deleteDialog);
+            leaveDeletedDir(deleteDialog.dir);
+          }}
+          onFailed={deleting.failureOfDialogAct(deleteDialog, (error: unknown) => {
+            lineEnds.failed({
+              error,
+              scope: 'delete directory',
+              about: `delete directory ${deleteDialog.dir}`,
+            });
+          })}
           onClose={() => {
-            setDeleteDir(null);
+            deleting.close(deleteDialog);
           }}
         />
       ) : null}

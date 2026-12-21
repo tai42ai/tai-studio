@@ -26,7 +26,7 @@ import {
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { DeleteHookDialog } from './DeleteHookDialog';
 import { EditHookDialog } from './EditHookDialog';
@@ -35,23 +35,83 @@ import { HooksTable } from './HooksTable';
 import { hooksListKey } from './keys';
 import { TopicVerifiers } from './TopicVerifiers';
 
+/** The dialog the list holds open. */
+type HookDialog =
+  | { readonly kind: 'edit'; readonly hook: HookParams }
+  | { readonly kind: 'share'; readonly hook: HookParams }
+  | { readonly kind: 'delete'; readonly name: string };
+
+/** The dialog the list holds open, and where a refusal of its write lands: in the dialog
+ *  while it is open, on the page's line once it is gone. */
+function OpenHookDialog({
+  dialogs,
+  lineEnds,
+}: {
+  readonly dialogs: ReturnType<typeof useOpenDialog<HookDialog>>;
+  readonly lineEnds: ShareEnds;
+}): ReactNode {
+  const { dialog, key } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const failedAfterClose = (scope: string, about: string) =>
+    dialogs.failureOfDialogAct(dialog, (error: unknown) => {
+      lineEnds.failed({ error, scope, about });
+    });
+  switch (dialog.kind) {
+    case 'edit':
+      return (
+        <EditHookDialog
+          key={key}
+          hook={dialog.hook}
+          onFailed={failedAfterClose('save hook', `save hook ${dialog.hook.name}`)}
+          onClose={close}
+        />
+      );
+    case 'share':
+      return (
+        <HooksShareDialog
+          key={key}
+          kind="hook"
+          name={dialog.hook.name}
+          sharedWith={dialog.hook.shared_with}
+          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
+            lineEnds.failed(shareRefusalLine(refusal, `hook ${dialog.hook.name}`));
+          })}
+          onClose={close}
+        />
+      );
+    case 'delete':
+      return (
+        <DeleteHookDialog
+          key={key}
+          name={dialog.name}
+          onFailed={failedAfterClose('delete hook', `delete hook ${dialog.name}`)}
+          onClose={close}
+        />
+      );
+  }
+}
+
 export function HooksList({
   topic,
   highlight,
-  shareEnds,
+  lineEnds,
 }: {
   readonly topic: string;
   /** The hook a deep link points at, if any. */
   readonly highlight?: string;
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const api = useApi();
 
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [pendingEdit, setPendingEdit] = useState<HookParams | null>(null);
-  const sharing = useOpenDialog<{ readonly hook: HookParams }>();
-  const { dialog: shareDialog } = sharing;
+  const dialogs = useOpenDialog<HookDialog>();
+  const open = (next: HookDialog): void => {
+    lineEnds.opened();
+    dialogs.open(next);
+  };
   const { state } = useCapabilities();
   const owned = (hook: HookParams): boolean => ownsRecord(state, hook.owner);
 
@@ -86,12 +146,15 @@ export function HooksList({
         hooks={query.data}
         highlight={highlight}
         owned={owned}
-        onEdit={setPendingEdit}
-        onShare={(shared) => {
-          shareEnds.opened();
-          sharing.open({ hook: shared });
+        onEdit={(edited) => {
+          open({ kind: 'edit', hook: edited });
         }}
-        onDelete={setPendingDelete}
+        onShare={(shared) => {
+          open({ kind: 'share', hook: shared });
+        }}
+        onDelete={(name) => {
+          open({ kind: 'delete', name });
+        }}
       />
     );
   }
@@ -113,37 +176,8 @@ export function HooksList({
         </p>
       ) : null}
       {body}
-      <TopicVerifiers verifiers={query.data?.topic_verifiers ?? {}} />
-      {pendingDelete !== null ? (
-        <DeleteHookDialog
-          name={pendingDelete}
-          onClose={() => {
-            setPendingDelete(null);
-          }}
-        />
-      ) : null}
-      {shareDialog !== null ? (
-        <HooksShareDialog
-          key={sharing.key}
-          kind="hook"
-          name={shareDialog.hook.name}
-          sharedWith={shareDialog.hook.shared_with}
-          onFailed={sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
-            shareEnds.failed(shareRefusalLine(refusal, `hook ${shareDialog.hook.name}`));
-          })}
-          onClose={() => {
-            sharing.close(shareDialog);
-          }}
-        />
-      ) : null}
-      {pendingEdit !== null ? (
-        <EditHookDialog
-          hook={pendingEdit}
-          onClose={() => {
-            setPendingEdit(null);
-          }}
-        />
-      ) : null}
+      <TopicVerifiers verifiers={query.data?.topic_verifiers ?? {}} lineEnds={lineEnds} />
+      <OpenHookDialog dialogs={dialogs} lineEnds={lineEnds} />
     </Card>
   );
 }

@@ -1,6 +1,7 @@
 import {
   cancelDialog,
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
 } from '@tai42/test-support';
@@ -777,5 +778,73 @@ describe('McpServersSection — each row owns its reload', () => {
     expect(reloadMcp).toHaveBeenCalledWith('bad-a');
     expect(reloadMcp).toHaveBeenCalledWith('bad-b');
     expect(reloadFailedMcps).not.toHaveBeenCalled();
+  });
+});
+
+describe('McpServersSection — a deregister that ends after its confirm was cancelled', () => {
+  async function deregisterFirst(deregisterMcp: ReturnType<typeof heldWrite>['write']) {
+    renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi.fn().mockResolvedValue({ bound: {}, failed: [] }),
+        getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+        getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+        listFailedMcps: vi.fn().mockResolvedValue(
+          failedReport([
+            { title: 'first', status: 'timeout' },
+            { title: 'second', status: 'timeout' },
+          ]),
+        ),
+        deregisterMcp,
+      },
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Deregister first' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Deregister' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    return user;
+  }
+
+  it('leaves the confirm opened since', async () => {
+    const deregister = heldWrite();
+    const user = await deregisterFirst(deregister.write);
+    await user.click(screen.getByRole('button', { name: 'Deregister second' }));
+
+    await deregister.land(fleetOk('deregister_mcp'));
+    expect(within(screen.getByRole('dialog')).getByText('second')).toBeInTheDocument();
+  });
+
+  it('says a refusal under the table, naming the server, until the next deregister opens', async () => {
+    const deregister = heldWrite();
+    const user = await deregisterFirst(deregister.write);
+
+    await deregister.refuse(new Error('the registry is locked'));
+    const line = 'Could not deregister first: the registry is locked';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Deregister second' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
+  it('reports a fleet that did not converge under the table, never in the confirm opened since', async () => {
+    const deregister = heldWrite();
+    const user = await deregisterFirst(deregister.write);
+    await user.click(screen.getByRole('button', { name: 'Deregister second' }));
+
+    await deregister.land({
+      op: 'deregister_mcp',
+      reachable: true,
+      local_only: false,
+      results: [
+        { name: 'serve-b', outcome: 'timed_out', payload: null, error: null, detail: null },
+      ],
+      error: null,
+    });
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument();
+    await cancelDialog(screen.getByRole('dialog'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '1 worker did not converge — deregister first',
+    );
   });
 });

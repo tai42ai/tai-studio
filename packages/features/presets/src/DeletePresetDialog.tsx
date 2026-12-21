@@ -30,11 +30,14 @@ export function DeletePresetDialog({
   name,
   conflicted,
   onClose,
+  onFailed,
   onDeleted,
 }: {
   readonly name: string;
   readonly conflicted: boolean | null;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onDeleted: () => void;
 }): ReactNode {
   const api = useApi();
@@ -43,7 +46,10 @@ export function DeletePresetDialog({
 
   const remove = useMutation({
     mutationFn: () => api.deletePreset(name),
-    onError: preview.invalidate,
+    onError: (error) => {
+      preview.invalidate();
+      onFailed(error);
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: presetsListKey });
       void queryClient.invalidateQueries({ queryKey: toolsListKey });

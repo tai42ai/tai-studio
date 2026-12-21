@@ -13,7 +13,9 @@ import type {
   RecycleRoll,
 } from '@tai42/api-client';
 import {
+  cancelDialog,
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -232,6 +234,39 @@ describe('ReloadConfigButton — reload flow', () => {
     );
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
+  });
+
+  it('leaves the confirm opened since where a cancelled reload lands, its report shown', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const reload = heldWrite();
+    const client = stubClient({ reloadConfig: reload.write });
+    renderWithProviders(<ReloadConfigButton />, { client, projection: fullProjection() });
+    await user.click(await findEnabledButton());
+    const first = screen.getByRole('dialog');
+    await user.click(within(first).getByRole('button', { name: 'Reload config' }));
+    await cancelDialog(first);
+    await user.click(await findEnabledButton());
+
+    await reload.land(fleetResult());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(SUCCESS_LINE)).toBeInTheDocument();
+  });
+
+  it('says a cancelled reload refused under the button until the next one opens', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const reload = heldWrite();
+    const client = stubClient({ reloadConfig: reload.write });
+    renderWithProviders(<ReloadConfigButton />, { client, projection: fullProjection() });
+    await user.click(await findEnabledButton());
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reload config' }));
+    await cancelDialog(dialog);
+
+    await reload.refuse(new Error('the config store is down'));
+    const line = 'Could not reload the configuration: the config store is down';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(await findEnabledButton());
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 });
 

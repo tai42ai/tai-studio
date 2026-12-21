@@ -31,6 +31,7 @@ import {
   useApi,
   useBreakpoint,
   useDetailFocus,
+  useOpenDialog,
   useShareLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -41,6 +42,7 @@ import { storageEntryRoot, storageInfoKey, templateNamesKey } from './keys';
 import { ResourceBrowser } from './ResourceBrowser';
 import { monoStyle } from './storage-view';
 import { StorageDetail } from './StorageDetail';
+import type { UploadFailure } from './upload-data';
 import { UploadDialog } from './UploadDialog';
 import { type StorageDoors, useStorageDoors } from './use-storage-doors';
 
@@ -74,14 +76,14 @@ function StorageBody({
   doors,
   search,
   onIdsLoaded,
-  shareEnds,
+  lineEnds,
 }: {
   readonly info: StorageInfo;
   readonly doors: StorageDoors;
   readonly search: PageProps<'storage'>['search'];
   readonly onIdsLoaded: (ids: readonly string[]) => void;
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const selected = search.id;
@@ -115,6 +117,7 @@ function StorageBody({
             selected={selected}
             committedQuery={search.q ?? ''}
             onIdsLoaded={onIdsLoaded}
+            lineEnds={lineEnds}
           />
         </div>
         <div className="tai-split-detail">
@@ -131,7 +134,7 @@ function StorageBody({
               doors={doors}
               filter={filter}
               headingRef={detailRef}
-              shareEnds={shareEnds}
+              lineEnds={lineEnds}
             />
           ) : (
             <Card>
@@ -150,13 +153,17 @@ function StorageBody({
 function StorageHeader({
   doors,
   existingIds,
+  lineEnds,
 }: {
   readonly doors: StorageDoors | null;
   readonly existingIds: readonly string[];
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const uploading = useOpenDialog<{ readonly kind: 'upload' }>();
+  const { dialog: uploadDialog } = uploading;
   const clearCache = useMutation({
     mutationFn: () => api.clearTemplatesCache(),
     onSuccess: () => {
@@ -190,7 +197,8 @@ function StorageHeader({
           <Button
             variant="primary"
             onClick={() => {
-              setUploadOpen(true);
+              lineEnds.opened();
+              uploading.open({ kind: 'upload' });
             }}
           >
             Upload
@@ -202,12 +210,16 @@ function StorageHeader({
     <>
       <StorageTitle actions={actions} />
       {clearCache.isError ? <ErrorState message={errorMessage(clearCache.error)} /> : null}
-      {uploadOpen && upload !== null ? (
+      {uploadDialog !== null && upload !== null ? (
         <UploadDialog
+          key={uploading.key}
           door={upload}
           existingIds={existingIds}
+          onFailed={uploading.failureOfDialogAct(uploadDialog, ({ error, what }: UploadFailure) => {
+            lineEnds.failed({ error, scope: 'upload resource', about: `upload ${what}` });
+          })}
           onClose={() => {
-            setUploadOpen(false);
+            uploading.close(uploadDialog);
           }}
         />
       ) : null}
@@ -227,20 +239,20 @@ function PresentStorage({
 }): ReactNode {
   const doors = useStorageDoors(info.surfaces);
   const [existingIds, setExistingIds] = useState<readonly string[]>([]);
-  // A share the server refused once its dialog is gone stands under the header, on the
+  // A write the server refused once its dialog is gone stands under the header, on the
   // resource the person is on when it lands.
-  const { ends: shareEnds, line: shareLine } = useShareLine(search.id);
+  const { ends: lineEnds, line: refusalLine } = useShareLine(search.id);
   return (
     <>
-      <StorageHeader doors={doors} existingIds={existingIds} />
-      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      <StorageHeader doors={doors} existingIds={existingIds} lineEnds={lineEnds} />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="storage" reads={[infoRead]}>
         <StorageBody
           info={info}
           doors={doors}
           search={search}
           onIdsLoaded={setExistingIds}
-          shareEnds={shareEnds}
+          lineEnds={lineEnds}
         />
       </FailedRefreshBoundary>
     </>

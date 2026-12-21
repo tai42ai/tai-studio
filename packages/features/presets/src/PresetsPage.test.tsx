@@ -9,13 +9,20 @@
  */
 import { ApiError, type MeProjection, type PresetRecord } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PresetsPage } from './PresetsPage';
-import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  baseClient,
+  fillCreatable,
+  fullProjection,
+  renderWithProviders,
+  type StubApiClient,
+} from './test-utils';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -165,5 +172,189 @@ describe('PresetsPage — a share refused after its dialog is gone', () => {
     expect(
       await screen.findByText('Could not share preset paris: sharing is off'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('PresetsPage — a write that ends after its dialog was cancelled', () => {
+  function openPage(overrides: StubApiClient, preset: string | null = 'paris') {
+    const { navigate } = renderPresetsHarness(
+      {
+        ...detailClient(['paris', 'rome']),
+        getPreset: vi.fn((name: string) => Promise.resolve({ ...record(name), fixed_kwargs: {} })),
+        getPresetReferees: vi.fn().mockResolvedValue({ action: 'delete', holders: [] }),
+        ...overrides,
+      },
+      preset === null ? {} : { preset },
+      fullProjection(),
+    );
+    return { navigate, user: userEvent.setup({ delay: null, pointerEventsCheck: 0 }) };
+  }
+  type User = ReturnType<typeof openPage>['user'];
+
+  async function confirmDelete(user: User): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: 'Delete preset paris' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
+  async function saveDetails(user: User): Promise<void> {
+    const edit = await screen.findByRole('button', { name: 'Edit details for paris' });
+    await waitFor(() => {
+      expect(edit).toBeEnabled();
+    });
+    await user.click(edit);
+    await user.type(screen.getByLabelText('Display name'), 'Sent');
+    await user.click(screen.getByRole('button', { name: 'Save details' }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
+  async function saveVersion(user: User): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: 'New version' }));
+    await user.type(await screen.findByLabelText('Description'), ' sent');
+    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
+  async function rename(user: User): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: 'Rename preset paris' }));
+    await user.type(screen.getByLabelText('New name'), 'lyon');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
+  it('leaves the dialog opened since, and what is typed there, where a save lands', async () => {
+    const save = heldWrite();
+    const { user } = openPage({ savePresetVersion: save.write });
+    await saveVersion(user);
+    await user.click(screen.getByRole('button', { name: 'New version' }));
+    await user.type(await screen.findByLabelText('Description'), ' typed');
+
+    await save.land({});
+    expect(screen.getByLabelText('Description')).toHaveValue('A preset typed');
+  });
+
+  it('leaves the details dialog opened since, and what is typed there, where a details save lands', async () => {
+    const save = heldWrite();
+    const { user } = openPage({ upsertToolMeta: save.write });
+    await saveDetails(user);
+    await user.click(screen.getByRole('button', { name: 'Edit details for paris' }));
+    await user.type(screen.getByLabelText('Display name'), 'Typed');
+
+    await save.land({});
+    expect(screen.getByLabelText('Display name')).toHaveValue('Typed');
+  });
+
+  it.each([
+    ['deletePreset', confirmDelete, { name: 'paris', deleted: true }],
+    ['renamePreset', rename, { name: 'lyon' }],
+  ])(
+    'leaves the person on the preset they opened since where a %s lands',
+    async (route, act, answer) => {
+      const write = heldWrite();
+      const { user, navigate } = openPage({ [route]: write.write });
+      await act(user);
+      await user.click(screen.getByRole('link', { name: 'Open preset rome' }));
+      await screen.findByRole('heading', { level: 2, name: /rome/ });
+      navigate.mockClear();
+
+      await write.land(answer);
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves the create opened since, and what is typed there, where a create lands', async () => {
+    const create = heldWrite();
+    const { user, navigate } = openPage({ ...baseClient(), createPreset: create.write }, null);
+    await user.click(await screen.findByRole('button', { name: 'Create preset' }));
+    const form = within(screen.getByRole('dialog'));
+    await fillCreatable(user);
+    await user.click(form.getByRole('button', { name: 'Create preset' }));
+    await waitFor(() => {
+      expect(create.write).toHaveBeenCalledTimes(1);
+    });
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Create preset' }));
+    await user.type(screen.getByLabelText('Name'), 'typed');
+
+    await create.land(record('paris_weather'));
+    expect(screen.getByLabelText('Name')).toHaveValue('typed');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['deletePreset', confirmDelete, 'delete preset paris'],
+    ['renamePreset', rename, 'rename preset paris'],
+    ['upsertToolMeta', saveDetails, 'edit the details of preset paris'],
+    ['savePresetVersion', saveVersion, 'save a new version of preset paris'],
+  ])(
+    'says a refused %s under the header until the next dialog opens',
+    async (route, act, about) => {
+      const write = heldWrite();
+      const { user } = openPage({ [route]: write.write });
+      await act(user);
+
+      await write.refuse(new ApiError('the store is read-only', 409));
+      const line = `Could not ${about}: the store is read-only`;
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Rename preset paris' }));
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
+    },
+  );
+
+  it('says a refused create under the header', async () => {
+    const create = heldWrite();
+    const { user } = openPage({ ...baseClient(), createPreset: create.write }, null);
+    await user.click(await screen.findByRole('button', { name: 'Create preset' }));
+    const form = within(screen.getByRole('dialog'));
+    await fillCreatable(user);
+    await user.click(form.getByRole('button', { name: 'Create preset' }));
+    await waitFor(() => {
+      expect(create.write).toHaveBeenCalledTimes(1);
+    });
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await create.refuse(new ApiError('the store is read-only', 409));
+    expect(
+      screen.getByText('Could not create preset paris_weather: the store is read-only'),
+    ).toBeInTheDocument();
+  });
+
+  it('says a refused delete of an unreadable stored preset under the header', async () => {
+    const remove = heldWrite();
+    const fault = new ApiError('cannot be read', 500, 'stored-preset-unreadable', undefined, {
+      preset: 'broken',
+    });
+    const { user } = openPage(
+      { listPresets: vi.fn().mockRejectedValue(fault), deletePreset: remove.write },
+      null,
+    );
+    const opener = await screen.findByRole('button', { name: "Delete preset 'broken'" });
+    await user.click(opener);
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await remove.refuse(new ApiError('the store is read-only', 409));
+    expect(
+      screen.getByText('Could not delete preset broken: the store is read-only'),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves the confirm opened since where a delete of an unreadable stored preset lands', async () => {
+    const remove = heldWrite();
+    const fault = new ApiError('cannot be read', 500, 'stored-preset-unreadable', undefined, {
+      preset: 'broken',
+    });
+    const { user } = openPage(
+      { listPresets: vi.fn().mockRejectedValue(fault), deletePreset: remove.write },
+      null,
+    );
+    const opener = await screen.findByRole('button', { name: "Delete preset 'broken'" });
+    await user.click(opener);
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(opener);
+
+    await remove.land({ name: 'broken', deleted: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

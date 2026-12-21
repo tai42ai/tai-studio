@@ -12,7 +12,7 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { refocusWindow, refusalReaders } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow, refusalReaders } from '@tai42/test-support';
 import {
   failureWithRoll,
   reportHeading,
@@ -1064,5 +1064,43 @@ describe('SystemPage — a failed fleet reload that carries a recycle roll', () 
     expect(screen.getByText(ROLL_FAILURE_MESSAGE)).toBeInTheDocument();
     expect(screen.queryByText('The reload was applied.')).toBeNull();
     expect(screen.queryByText(SUCCESS_LINE)).toBeNull();
+  });
+});
+
+describe('SystemPage — a reload that ends after its confirm was cancelled', () => {
+  async function cancelReload(reloadFleetConfig: ReturnType<typeof heldWrite>['write']) {
+    renderWithProviders(<SystemPage search={{}} />, {
+      client: stubClient({
+        getBackendInfo: vi.fn().mockResolvedValue(PRESENT_BACKEND),
+        listFleetWorkers: vi.fn().mockResolvedValue(fleet('w1')),
+        reloadFleetConfig,
+      }),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const opener = await findEnabledReload('Reload config (all)');
+    await user.click(opener);
+    await user.click(screen.getByRole('button', { name: 'Reload config' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    return { user, opener };
+  }
+
+  it('leaves the confirm opened since', async () => {
+    const reload = heldWrite();
+    const { user, opener } = await cancelReload(reload.write);
+    await user.click(opener);
+
+    await reload.land(converged('w1'));
+    expect(screen.getByRole('dialog', { name: 'Reload worker config' })).toBeInTheDocument();
+  });
+
+  it('says a refusal on the card until the next reload opens', async () => {
+    const reload = heldWrite();
+    const { user, opener } = await cancelReload(reload.write);
+
+    await reload.refuse(new ApiError('the bus is down', 502));
+    const line = 'Could not reload the worker config: the bus is down';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(opener);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 });

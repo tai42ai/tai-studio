@@ -1,6 +1,11 @@
 /** The plugin-detail action dialogs: the dispatcher that mounts the install / update /
- * uninstall dialog for the active action, and the confirm for a non-route update. */
-import type { MarketplaceInstallResult, MarketplacePluginDetail } from '@tai42/api-client';
+ * uninstall dialog the detail holds open, and the confirms of a non-route update and an
+ * uninstall. */
+import type {
+  MarketplaceInstallResult,
+  MarketplacePluginDetail,
+  MarketplaceUninstallResult,
+} from '@tai42/api-client';
 import {
   AppLink,
   ConfirmDialog,
@@ -11,18 +16,15 @@ import {
   MountInstallDialog,
   PluginInstallDialog,
   type RouteItem,
+  useApi,
   useInstallAction,
 } from '@tai42/studio-sdk';
+import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import type { ActiveAction, UninstallMutation } from './plugin-detail-data';
+import type { usePluginDetail } from './use-plugin-detail';
 
-/** The host callbacks of an install or update. */
-export interface PluginActionCallbacks {
-  readonly onInstalled: (result: MarketplaceInstallResult) => void;
-  readonly onUpdated: (result: MarketplaceInstallResult) => void;
-  readonly onInstallFailed: (error: unknown) => void;
-}
+type PluginDetailState = ReturnType<typeof usePluginDetail>;
 
 /** The confirm for a NON-route update — a packaged/descriptor re-fetch and reload. */
 function UpdatePluginDialog({
@@ -80,85 +82,126 @@ function UpdatePluginDialog({
   );
 }
 
-/** Mount the dialog for the active action, or nothing while none is open. */
+function UninstallPluginDialog({
+  refValue,
+  onUninstalled,
+  onFailed,
+  onClose,
+}: {
+  readonly refValue: string;
+  readonly onUninstalled: (result: MarketplaceUninstallResult) => void;
+  readonly onFailed: (error: unknown) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const api = useApi();
+  const uninstall = useMutation({
+    mutationFn: () => api.uninstallMarketplacePlugin({ ref: refValue }),
+    onSuccess: onUninstalled,
+    onError: onFailed,
+  });
+  return (
+    <ConfirmDialog
+      title="Uninstall plugin"
+      confirmLabel="Uninstall"
+      pendingLabel="Uninstalling"
+      isPending={uninstall.isPending}
+      failure={{ error: uninstall.error, scope: 'uninstall' }}
+      onConfirm={() => {
+        uninstall.mutate();
+      }}
+      onClose={onClose}
+    >
+      <p style={{ margin: 0 }}>Uninstall {refValue}? The app will remove the package and reload.</p>
+    </ConfirmDialog>
+  );
+}
+
+/** Mount the dialog the detail holds open, or nothing while none is. */
 export function PluginDetailDialogs({
-  activeAction,
+  dialogs,
+  actions,
   refValue,
   detail,
   routeItems,
   version,
   installedMounts,
-  callbacks,
-  uninstallMutation,
-  onClose,
 }: {
-  readonly activeAction: ActiveAction | null;
+  readonly dialogs: PluginDetailState['dialogs'];
+  readonly actions: PluginDetailState['actions'];
   readonly refValue: string;
   readonly detail: MarketplacePluginDetail;
   readonly routeItems: readonly RouteItem[];
   readonly version: string | null;
   readonly installedMounts?: Record<string, string>;
-  readonly callbacks: PluginActionCallbacks;
-  readonly uninstallMutation: UninstallMutation;
-  readonly onClose: () => void;
 }): ReactNode {
-  if (activeAction === 'install') {
+  const { dialog, key } = dialogs;
+  if (dialog === null) return null;
+  const onClose = (): void => {
+    if (dialogs.close(dialog)) actions.resetFailure();
+  };
+  const refusedAfterClose = dialogs.failureOfDialogAct(dialog, (error: unknown) => {
+    actions.onRefusedAfterClose({ write: dialog.kind, ref: refValue, error });
+  });
+  const onFailed = (error: unknown): void => {
+    actions.onFailed(error);
+    refusedAfterClose(error);
+  };
+  /** The end of a landed action: its own dialog closed, its receipt recorded. */
+  const ended =
+    <R,>(record: (receipt: R) => void) =>
+    (receipt: R): void => {
+      dialogs.close(dialog);
+      record(receipt);
+    };
+  if (dialog.kind === 'install') {
     return (
       <PluginInstallDialog
+        key={key}
         refValue={refValue}
         version={version}
         detail={detail}
-        onInstalled={callbacks.onInstalled}
-        onFailed={callbacks.onInstallFailed}
+        onInstalled={ended(actions.onInstalled)}
+        onFailed={onFailed}
         onDismiss={onClose}
       />
     );
   }
-  if (activeAction === 'update' && routeItems.length > 0) {
+  if (dialog.kind === 'update' && routeItems.length > 0) {
     // Route-carrying plugins update through the mount dialog: the preview surfaces
     // any new collision or newly-public route to accept.
     return (
       <MountInstallDialog
+        key={key}
         refValue={refValue}
         version={version}
         verb="Update"
         routeItems={routeItems}
         storedMounts={installedMounts}
-        onDone={callbacks.onUpdated}
-        onFailed={callbacks.onInstallFailed}
+        onDone={ended(actions.onUpdated)}
+        onFailed={onFailed}
         onDismiss={onClose}
       />
     );
   }
-  if (activeAction === 'update') {
+  if (dialog.kind === 'update') {
     return (
       <UpdatePluginDialog
+        key={key}
         refValue={refValue}
         detail={detail}
-        onUpdated={callbacks.onUpdated}
-        onFailed={callbacks.onInstallFailed}
+        onUpdated={ended(actions.onUpdated)}
+        onFailed={onFailed}
         onClose={onClose}
       />
     );
   }
-  if (activeAction === 'uninstall') {
-    return (
-      <ConfirmDialog
-        title="Uninstall plugin"
-        confirmLabel="Uninstall"
-        pendingLabel="Uninstalling"
-        isPending={uninstallMutation.isPending}
-        failure={{ error: uninstallMutation.error, scope: 'uninstall' }}
-        onConfirm={() => {
-          uninstallMutation.mutate();
-        }}
-        onClose={onClose}
-      >
-        <p style={{ margin: 0 }}>
-          Uninstall {refValue}? The app will remove the package and reload.
-        </p>
-      </ConfirmDialog>
-    );
-  }
-  return null;
+  return (
+    <UninstallPluginDialog
+      key={key}
+      refValue={refValue}
+      onUninstalled={ended(actions.onUninstalled)}
+      onFailed={onFailed}
+      onClose={onClose}
+    />
+  );
 }

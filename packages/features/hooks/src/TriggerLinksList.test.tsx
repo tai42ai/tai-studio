@@ -18,7 +18,7 @@ import {
   renderWithProviders,
   type StubApiClient,
   triggerLink,
-  unheldShareEnds,
+  unheldLineEnds,
 } from './test-utils';
 import { TriggerLinksList } from './TriggerLinksList';
 
@@ -34,7 +34,7 @@ describe('TriggerLinksList — table', () => {
         total: 3,
       }),
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -66,7 +66,7 @@ describe('TriggerLinksList — table', () => {
         total: 1,
       }),
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -93,7 +93,7 @@ describe('TriggerLinksList — table', () => {
         total: 3,
       }),
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -135,7 +135,7 @@ describe('TriggerLinksList — table', () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockRejectedValue(new Error('boom: links failed')),
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -145,7 +145,7 @@ describe('TriggerLinksList — table', () => {
   });
 
   it("keeps the links over a failed re-read, said on the screen's line", async () => {
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client: {
         listTriggerLinks: vi
           .fn()
@@ -164,7 +164,7 @@ describe('TriggerLinksList — table', () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -180,7 +180,7 @@ describe('TriggerLinksList — revoke', () => {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -200,7 +200,7 @@ describe('TriggerLinksList — revoke', () => {
     const listTriggerLinks = vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 });
     const deleteTriggerLink = vi.fn().mockResolvedValue({ removed: true, name: 'wall-poster' });
     const client: StubApiClient = { listTriggerLinks, deleteTriggerLink };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -227,7 +227,7 @@ describe('TriggerLinksList — revoke', () => {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -256,7 +256,7 @@ describe('TriggerLinksList — revoke', () => {
       }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });
@@ -288,7 +288,7 @@ describe('TriggerLinksList — low-emphasis row destructive control', () => {
         total: 1,
       }),
     };
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client,
       projection: fullProjection(),
     });

@@ -13,7 +13,7 @@ import {
   type RoleBody,
   type RoleGrants,
 } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -543,5 +543,44 @@ describe('RolesTab', () => {
 
     await screen.findByRole('option', { name: /^editor/ });
     expect(decorBorderedControls(document.body)).toEqual([]);
+  });
+
+  it('leaves the create dialog opened since, and what is typed there, where a cancelled delete lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const remove = heldWrite();
+    renderWithProviders(<RolesTab readOnly={false} />, {
+      client: baseStub([role()], { deleteRole: remove.write }),
+    });
+    await user.click(await screen.findByRole('button', { name: `Delete role ${role().name}` }));
+    const confirm = screen.getByRole('dialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Delete role' }));
+    await cancelDialog(confirm);
+    await user.click(screen.getByRole('button', { name: 'Create role' }));
+    await user.type(screen.getByLabelText('Role name'), 'auditor');
+
+    await remove.land({});
+    expect(screen.getByLabelText('Role name')).toHaveValue('auditor');
+  });
+
+  it('keeps the selected role and the dialog opened since where a cancelled create lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const create = heldWrite();
+    renderWithProviders(<RolesTab readOnly={false} />, {
+      client: baseStub([role({ name: 'auditor' }), role({ name: 'viewer' })], {
+        createRole: create.write,
+      }),
+    });
+    await user.click(await screen.findByRole('option', { name: /viewer/ }));
+    await user.click(screen.getByRole('button', { name: 'Create role' }));
+    await user.type(screen.getByLabelText('Role name'), 'auditor');
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Create role' }));
+    await user.type(screen.getByLabelText('Role name'), 'editor');
+
+    await create.land(role({ name: 'auditor' }));
+    expect(screen.getByLabelText('Role name')).toHaveValue('editor');
+    await cancelDialog(screen.getByRole('dialog'));
+    expect(screen.getByRole('option', { name: /viewer/ })).toHaveAttribute('aria-selected', 'true');
   });
 });

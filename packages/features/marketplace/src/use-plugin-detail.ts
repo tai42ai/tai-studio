@@ -1,43 +1,44 @@
 /** The plugin-detail state machine: the detail/installed/advisory reads, the
- * uninstall mutation, the active dialog, and the last receipt. Install and update run
- * through the SDK's `useInstallAction` inside their forms; the host hears back here. */
-import type { MarketplaceInstallResult } from '@tai42/api-client';
+ * open dialog, and how the last action ended. Each action's write runs inside its
+ * dialog; the host hears back here. */
+import type { MarketplaceInstallResult, MarketplaceUninstallResult } from '@tai42/api-client';
 import {
   featureDisabledMessage,
   installedMarketplacePluginsKey,
   isFeatureDisabled,
   marketplacePluginKey,
   useApi,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { marketplaceAdvisoriesKey } from './keys';
-import type { ActionResult, ActiveAction } from './plugin-detail-data';
+import type { ActionDialog, ActionRefusal, ActionResult, ActiveAction } from './plugin-detail-data';
 
 /**
- * The host side of every action: each success records the receipt, closes the dialog,
- * and invalidates the whole query cache — a pip install/uninstall + reload can stale
- * ANY server-derived read. The store-off refusal message reads the last failed
- * install/update and the uninstall error.
+ * The host side of every action: each success records the receipt and invalidates the
+ * whole query cache — a pip install/uninstall + reload can stale ANY server-derived
+ * read. A failure is said here only where its dialog is gone; the store-off refusal
+ * message reads the last failure, wherever it landed.
  */
-function usePluginActions(
-  refValue: string,
-  setActiveAction: (action: ActiveAction | null) => void,
-  setResult: (result: ActionResult) => void,
-) {
-  const api = useApi();
+function usePluginActions() {
   const queryClient = useQueryClient();
-  const [installFailure, setInstallFailure] = useState<unknown>(null);
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [refusal, setRefusal] = useState<ActionRefusal | null>(null);
 
+  const landed = (receipt: ActionResult): void => {
+    setFailure(null);
+    setResult(receipt);
+    void queryClient.invalidateQueries();
+  };
   const onInstallSuccess = (
     receipt: MarketplaceInstallResult,
     verb: string,
     write: ActionResult['write'],
   ): void => {
-    setActiveAction(null);
-    setInstallFailure(null);
-    setResult({
+    landed({
       verb,
       write,
       ref: receipt.ref,
@@ -47,14 +48,22 @@ function usePluginActions(
       routes: receipt.routes,
       reload: receipt.reload,
     });
-    void queryClient.invalidateQueries();
   };
 
-  const uninstallMutation = useMutation({
-    mutationFn: () => api.uninstallMarketplacePlugin({ ref: refValue }),
-    onSuccess: (receipt) => {
-      setActiveAction(null);
-      setResult({
+  // The marketplace install store is unconfigured: an install/update/uninstall
+  // answered with a 501 `marketplace-not-configured`. The muted OFF note replaces the
+  // write buttons; browse/detail reads never need the store, so they stay untouched.
+  const storeRefusalMessage = isFeatureDisabled(failure) ? featureDisabledMessage(failure) : null;
+
+  return {
+    onInstalled: (receipt: MarketplaceInstallResult) => {
+      onInstallSuccess(receipt, 'Installed', 'install');
+    },
+    onUpdated: (receipt: MarketplaceInstallResult) => {
+      onInstallSuccess(receipt, 'Updated', 'update');
+    },
+    onUninstalled: (receipt: MarketplaceUninstallResult) => {
+      landed({
         verb: 'Uninstalled',
         write: 'uninstall',
         ref: receipt.ref,
@@ -64,39 +73,28 @@ function usePluginActions(
         routes: [],
         reload: receipt.reload,
       });
-      void queryClient.invalidateQueries();
     },
-  });
-
-  // The marketplace install store is unconfigured: an install/update/uninstall
-  // answered with a 501 `marketplace-not-configured`. The muted OFF note replaces the
-  // write buttons; browse/detail reads never need the store, so they stay untouched.
-  const storeRefusal = [installFailure, uninstallMutation.error].find(isFeatureDisabled);
-  const storeRefusalMessage =
-    storeRefusal !== undefined ? featureDisabledMessage(storeRefusal) : null;
-
-  return {
-    onInstalled: (receipt: MarketplaceInstallResult) => {
-      onInstallSuccess(receipt, 'Installed', 'install');
+    onFailed: setFailure,
+    /** A refusal whose dialog is gone; the store's own is the store-off message. */
+    onRefusedAfterClose: (refused: ActionRefusal) => {
+      if (!isFeatureDisabled(refused.error)) setRefusal(refused);
     },
-    onUpdated: (receipt: MarketplaceInstallResult) => {
-      onInstallSuccess(receipt, 'Updated', 'update');
+    /** Forget the failure a dialog recorded, on its close. */
+    resetFailure: () => {
+      setFailure(null);
     },
-    onInstallFailed: setInstallFailure,
-    /** Forget the failures a dialog recorded, on its close. */
-    resetFailures: () => {
-      setInstallFailure(null);
-      uninstallMutation.reset();
+    clearRefusal: () => {
+      setRefusal(null);
     },
-    uninstallMutation,
+    result,
+    refusal,
     storeRefusalMessage,
   };
 }
 
 export function usePluginDetail(refValue: string) {
   const api = useApi();
-  const [activeAction, setActiveAction] = useState<ActiveAction | null>(null);
-  const [result, setResult] = useState<ActionResult | null>(null);
+  const dialogs = useOpenDialog<ActionDialog>();
 
   const slash = refValue.indexOf('/');
   const namespace = slash >= 0 ? refValue.slice(0, slash) : '';
@@ -118,12 +116,7 @@ export function usePluginDetail(refValue: string) {
     enabled: slash >= 0,
   });
 
-  const actions = usePluginActions(refValue, setActiveAction, setResult);
-
-  const closeAction = (): void => {
-    actions.resetFailures();
-    setActiveAction(null);
-  };
+  const actions = usePluginActions();
 
   return {
     slash,
@@ -131,10 +124,10 @@ export function usePluginDetail(refValue: string) {
     installedQuery,
     advisoriesQuery,
     actions,
-    activeAction,
-    openAction: setActiveAction,
-    result,
-    storeRefusalMessage: actions.storeRefusalMessage,
-    closeAction,
+    dialogs,
+    openAction: (kind: ActiveAction): void => {
+      actions.clearRefusal();
+      dialogs.open({ kind });
+    },
   };
 }

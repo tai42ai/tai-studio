@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError, type AuthRoute } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -604,5 +604,49 @@ describe('ScopesMapper public surface interactions', () => {
     await user.click(screen.getByRole('button', { name: 'Unpin /health' }));
     await user.click(screen.getByRole('button', { name: 'Unpin' }));
     expect(await screen.findByText("url is not pinned public: '/health'")).toBeInTheDocument();
+  });
+
+  function renderPinned(overrides: Stub) {
+    renderWithProviders(
+      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      {
+        client: mapperStub({
+          listAuthRoutes: vi.fn(() =>
+            Promise.resolve(routes({ path: '/a', methods: ['GET'], mapped: 's1' })),
+          ),
+          listPublicRoutes: vi.fn(() => Promise.resolve(['/health'])),
+          ...overrides,
+        }),
+      },
+    );
+  }
+
+  it('leaves the confirm opened since where a cancelled one lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const unpin = heldWrite();
+    renderPinned({ unpinPublicRoute: unpin.write });
+    await user.click(await screen.findByRole('button', { name: 'Unpin /health' }));
+    await user.click(screen.getByRole('button', { name: 'Unpin' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Delete scope s1' }));
+
+    await unpin.land({});
+    expect(screen.getByRole('dialog', { name: 'Delete scope' })).toBeInTheDocument();
+  });
+
+  it('says the refusal of a cancelled confirm in the error strip until the next act', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const unpin = heldWrite();
+    renderPinned({ unpinPublicRoute: unpin.write });
+    await user.click(await screen.findByRole('button', { name: 'Unpin /health' }));
+    await user.click(screen.getByRole('button', { name: 'Unpin' }));
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await unpin.refuse(new ApiError('route store is read-only', 409));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not unpin /health: route store is read-only',
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete scope s1' }));
+    expect(screen.queryByText(/route store is read-only/)).not.toBeInTheDocument();
   });
 });

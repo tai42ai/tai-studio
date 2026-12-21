@@ -1,4 +1,5 @@
 import { type ApiClient, ApiError } from '@tai42/api-client';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -917,6 +918,29 @@ describe('MembersPage add a person', () => {
       expect(listMembers).toHaveBeenCalledTimes(2);
     });
     expect(screen.queryByRole('dialog', { name: 'Add a person' })).toBeNull();
+  });
+
+  it('leaves the dialog opened since, and what is typed there, where a create lands after a Cancel', async () => {
+    const create = heldWrite();
+    renderPage(
+      stubClient({
+        createPrincipal: create.write,
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+      }),
+    );
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Ada');
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Typed');
+
+    await create.land(created);
+    expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Typed');
   });
 
   it('drops the Add a person dialog on Cancel, creating nothing', async () => {

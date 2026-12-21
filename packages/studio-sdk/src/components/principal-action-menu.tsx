@@ -12,6 +12,7 @@ import { type ReactNode, useState } from 'react';
 
 import { errorMessage, errorStatus } from '../errors';
 import { useApi } from '../hooks/useApi';
+import { useOpenDialog } from '../hooks/useOpenDialog';
 import { ActionMenu } from './action-menu';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
@@ -230,7 +231,6 @@ function usePrincipalWrite(
   readonly write: (change: PrincipalWrite) => Promise<void>;
   readonly isPending: boolean;
   readonly failure: unknown;
-  readonly clearFailure: () => void;
 } {
   const api = useApi();
   const [isPending, setIsPending] = useState(false);
@@ -251,11 +251,90 @@ function usePrincipalWrite(
     }
   };
 
-  const clearFailure = (): void => {
-    setFailure(null);
-  };
+  return { write, isPending, failure };
+}
 
-  return { write, isPending, failure, clearFailure };
+/** The dialog of one act, running its write; its in-flight state and refusal leave with it. */
+function PrincipalActDialog({
+  act,
+  subject,
+  roles,
+  onLanded,
+  onClose,
+}: Pick<PrincipalActionMenuProps, 'subject' | 'roles' | 'onLanded'> & {
+  readonly act: PrincipalAct;
+  readonly onClose: () => void;
+}): ReactNode {
+  const { write, isPending, failure } = usePrincipalWrite(subject.userId, onLanded);
+  const { name } = subject;
+  switch (act) {
+    case 'rename':
+      return (
+        <RenameDialog
+          subject={subject}
+          isPending={isPending}
+          failure={failure}
+          onSave={(displayName) => void write({ display_name: displayName })}
+          onClose={onClose}
+        />
+      );
+    case 'role':
+      return (
+        <ChangeRoleDialog
+          subject={subject}
+          roles={roles}
+          isPending={isPending}
+          failure={failure}
+          onSave={(role) => void write({ role })}
+          onClose={onClose}
+        />
+      );
+    case 'disable':
+      return (
+        <ConfirmDialog
+          title={`Disable ${name}`}
+          confirmLabel="Disable"
+          pendingLabel="Disabling"
+          confirmVariant="danger"
+          isPending={isPending}
+          failure={{ error: failure, scope: `Disable ${name}` }}
+          onConfirm={() => void write({ disabled: true })}
+          onClose={onClose}
+        >
+          <p>{disablePrincipalLine(name, subject.isOwn)}</p>
+        </ConfirmDialog>
+      );
+    case 'enable':
+      return (
+        <ConfirmDialog
+          title={`Enable ${name}`}
+          confirmLabel="Enable"
+          pendingLabel="Enabling"
+          confirmVariant="primary"
+          isPending={isPending}
+          failure={{ error: failure, scope: `Enable ${name}` }}
+          onConfirm={() => void write({ disabled: false })}
+          onClose={onClose}
+        >
+          <p>{enablePrincipalLine(name)}</p>
+        </ConfirmDialog>
+      );
+    case 'remove':
+      return (
+        <ConfirmDialog
+          title={`Remove ${name}`}
+          confirmLabel="Remove"
+          pendingLabel="Removing"
+          confirmVariant="danger"
+          isPending={isPending}
+          failure={{ error: failure, scope: `Remove ${name}` }}
+          onConfirm={() => void write('remove')}
+          onClose={onClose}
+        >
+          <p>{removePrincipalLine(name, subject.isOwn)}</p>
+        </ConfirmDialog>
+      );
+  }
 }
 
 export function PrincipalActionMenu({
@@ -264,22 +343,15 @@ export function PrincipalActionMenu({
   onRolesNeeded,
   onLanded,
 }: PrincipalActionMenuProps): ReactNode {
-  const [open, setOpen] = useState<PrincipalAct | null>(null);
+  const dialogs = useOpenDialog<{ readonly act: PrincipalAct }>();
+  const { dialog } = dialogs;
 
-  const show = (act: PrincipalAct | null): void => {
-    setOpen(act);
+  const open = (act: PrincipalAct): void => {
+    dialogs.open({ act });
     onRolesNeeded(act === 'role');
   };
   const close = (): void => {
-    show(null);
-  };
-  const { write, isPending, failure, clearFailure } = usePrincipalWrite(subject.userId, (owed) => {
-    show(null);
-    onLanded(owed);
-  });
-  const start = (act: PrincipalAct): void => {
-    clearFailure();
-    show(act);
+    if (dialog !== null && dialogs.close(dialog)) onRolesNeeded(false);
   };
 
   const { name } = subject;
@@ -292,7 +364,7 @@ export function PrincipalActionMenu({
             id: 'rename',
             label: 'Rename…',
             onSelect: () => {
-              start('rename');
+              open('rename');
             },
           },
           subject.disabled
@@ -300,21 +372,21 @@ export function PrincipalActionMenu({
                 id: 'enable',
                 label: 'Enable',
                 onSelect: () => {
-                  start('enable');
+                  open('enable');
                 },
               }
             : {
                 id: 'disable',
                 label: 'Disable',
                 onSelect: () => {
-                  start('disable');
+                  open('disable');
                 },
               },
           {
             id: 'role',
             label: 'Change role…',
             onSelect: () => {
-              start('role');
+              open('role');
             },
           },
           {
@@ -322,71 +394,23 @@ export function PrincipalActionMenu({
             label: 'Remove…',
             danger: true,
             onSelect: () => {
-              start('remove');
+              open('remove');
             },
           },
         ]}
       />
-      {open === 'rename' ? (
-        <RenameDialog
-          subject={subject}
-          isPending={isPending}
-          failure={failure}
-          onSave={(displayName) => void write({ display_name: displayName })}
-          onClose={close}
-        />
-      ) : null}
-      {open === 'role' ? (
-        <ChangeRoleDialog
+      {dialog !== null ? (
+        <PrincipalActDialog
+          key={dialogs.key}
+          act={dialog.act}
           subject={subject}
           roles={roles}
-          isPending={isPending}
-          failure={failure}
-          onSave={(role) => void write({ role })}
+          onLanded={(owed) => {
+            close();
+            onLanded(owed);
+          }}
           onClose={close}
         />
-      ) : null}
-      {open === 'disable' ? (
-        <ConfirmDialog
-          title={`Disable ${name}`}
-          confirmLabel="Disable"
-          pendingLabel="Disabling"
-          confirmVariant="danger"
-          isPending={isPending}
-          failure={{ error: failure, scope: `Disable ${name}` }}
-          onConfirm={() => void write({ disabled: true })}
-          onClose={close}
-        >
-          <p>{disablePrincipalLine(name, subject.isOwn)}</p>
-        </ConfirmDialog>
-      ) : null}
-      {open === 'enable' ? (
-        <ConfirmDialog
-          title={`Enable ${name}`}
-          confirmLabel="Enable"
-          pendingLabel="Enabling"
-          confirmVariant="primary"
-          isPending={isPending}
-          failure={{ error: failure, scope: `Enable ${name}` }}
-          onConfirm={() => void write({ disabled: false })}
-          onClose={close}
-        >
-          <p>{enablePrincipalLine(name)}</p>
-        </ConfirmDialog>
-      ) : null}
-      {open === 'remove' ? (
-        <ConfirmDialog
-          title={`Remove ${name}`}
-          confirmLabel="Remove"
-          pendingLabel="Removing"
-          confirmVariant="danger"
-          isPending={isPending}
-          failure={{ error: failure, scope: `Remove ${name}` }}
-          onConfirm={() => void write('remove')}
-          onClose={close}
-        >
-          <p>{removePrincipalLine(name, subject.isOwn)}</p>
-        </ConfirmDialog>
       ) : null}
     </>
   );

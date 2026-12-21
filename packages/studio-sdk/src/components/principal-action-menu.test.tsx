@@ -1,5 +1,5 @@
 import type { ApiClient } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -222,5 +222,56 @@ describe('PrincipalActionMenu', () => {
       expect(onLanded).toHaveBeenCalledWith(text);
     });
     expect(screen.queryByRole('dialog', { name: 'Disable Robot' })).toBeNull();
+  });
+
+  it('leaves the dialog opened since where a cancelled act lands', async () => {
+    const user = userEvent.setup();
+    let land = (): void => undefined;
+    const updatePrincipal = vi.fn(
+      () =>
+        new Promise<never>((resolve) => {
+          land = () => {
+            resolve({} as never);
+          };
+        }),
+    );
+    const { onLanded, onRolesNeeded } = renderMenu({ updatePrincipal });
+    await choose('Disable');
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+    expect(updatePrincipal).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await choose('Change role…');
+
+    land();
+    await waitFor(() => {
+      expect(onLanded).toHaveBeenCalledWith(null);
+    });
+    expect(screen.getByRole('dialog', { name: 'Change role of Robot' })).toBeInTheDocument();
+    expect(onRolesNeeded).toHaveBeenLastCalledWith(true);
+  });
+
+  it('shows no refusal of a cancelled act in the dialog opened since', async () => {
+    const user = userEvent.setup();
+    let refuse = (): void => undefined;
+    const updatePrincipal = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          refuse = () => {
+            reject(refusal(LAST_ADMIN, 409));
+          };
+        }),
+    );
+    renderMenu({ updatePrincipal });
+    await choose('Disable');
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await choose('Rename…');
+
+    await act(async () => {
+      refuse();
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(LAST_ADMIN)).not.toBeInTheDocument();
   });
 });

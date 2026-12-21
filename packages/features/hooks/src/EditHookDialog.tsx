@@ -11,10 +11,12 @@ import { RegisterHookForm } from './RegisterHookForm';
 
 export interface EditHookDialogProps {
   readonly hook: HookParams;
+  /** Told each refusal, for the host's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }
 
-export function EditHookDialog({ hook, onClose }: EditHookDialogProps): ReactNode {
+export function EditHookDialog({ hook, onFailed, onClose }: EditHookDialogProps): ReactNode {
   return (
     <Dialog
       open
@@ -25,7 +27,7 @@ export function EditHookDialog({ hook, onClose }: EditHookDialogProps): ReactNod
         if (!next) onClose();
       }}
     >
-      <RegisterHookForm initial={hook} onClose={onClose} />
+      <RegisterHookForm initial={hook} onFailed={onFailed} onClose={onClose} />
     </Dialog>
   );
 }

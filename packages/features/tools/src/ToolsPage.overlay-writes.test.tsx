@@ -9,6 +9,7 @@
 import { ApiError, type ToolMetaOverlay } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
+import { heldWrite } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -124,5 +125,25 @@ describe('ToolsPage — a failed overlay save shows its error', () => {
     await user.click(screen.getByRole('button', { name: 'Edit tool echo' }));
     await screen.findByText('Edit echo');
     expect(screen.queryByText(/database exploded/)).toBeNull();
+  });
+});
+
+describe('ToolsPage — an overlay save that lands after its dialog was closed', () => {
+  it('leaves the dialog opened since, and what is typed there', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const save = heldWrite();
+    renderWithProviders(<ToolsPage search={{}} />, {
+      client: client({ upsertToolMeta: save.write }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit tool echo' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Edit echo')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit tool echo' }));
+    await user.type(screen.getByLabelText('Display name'), ' typed');
+
+    await save.land({});
+    expect(screen.getByLabelText('Display name')).toHaveValue('Echo typed');
   });
 });

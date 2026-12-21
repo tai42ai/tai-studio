@@ -15,7 +15,7 @@
  *
  * A confirm dialog owns the mutation. The outcome renders through the shared
  * `FleetReloadReport`, the same report the System page's reload mounts. A failed request
- * surfaces loudly inside the dialog.
+ * surfaces loudly inside the dialog, or under the button once the dialog is gone.
  */
 import { apiRoutes, type FleetReloadResult, summarizeFleetReload } from '@tai42/api-client';
 import {
@@ -25,6 +25,8 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useOpenDialog,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -46,9 +48,12 @@ const RELOAD_ROUTE = apiRoutes.post_api_config_reload.path;
  */
 function ReloadConfigDialog({
   onReloaded,
+  onFailed,
   onClose,
 }: {
   readonly onReloaded: (result: FleetReloadResult) => void;
+  /** Told each refusal, for the control's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -61,6 +66,7 @@ function ReloadConfigDialog({
       void queryClient.invalidateQueries({ queryKey: settingsSchemaKey });
       onReloaded(result);
     },
+    onError: onFailed,
   });
 
   return (
@@ -85,6 +91,12 @@ function ReloadConfigDialog({
   );
 }
 
+/** How the last reload ended, where the control says it: the per-worker report, kept once its
+ *  dialog closes, or a refusal that landed once its dialog was gone. */
+type ReloadEnd =
+  | { readonly kind: 'reloaded'; readonly reply: FleetReloadResult }
+  | { readonly kind: 'refused'; readonly error: unknown };
+
 /**
  * The reload-configuration action for the Settings surface. Hidden for a caller whose
  * projection cannot reach the fenced door; disabled (fail-closed) until the projection
@@ -96,10 +108,9 @@ export function ReloadConfigButton(): ReactNode {
   const ready = state.status === 'ready';
   const hide = ready && !canReload;
 
-  const [confirming, setConfirming] = useState(false);
-  // The last successful reload's per-worker report, kept so it persists after the
-  // dialog closes; cleared when a fresh reload opens.
-  const [lastReloaded, setLastReloaded] = useState<FleetReloadResult | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'reload' }>();
+  const { dialog } = dialogs;
+  const [reloadEnd, setReloadEnd] = useState<ReloadEnd | null>(null);
 
   if (hide) return null;
 
@@ -110,30 +121,37 @@ export function ReloadConfigButton(): ReactNode {
           variant="primary"
           disabled={!canReload}
           onClick={() => {
-            setLastReloaded(null);
-            setConfirming(true);
+            setReloadEnd(null);
+            dialogs.open({ kind: 'reload' });
           }}
         >
           Reload configuration
         </Button>
       </div>
 
-      {lastReloaded !== null ? (
+      {reloadEnd?.kind === 'reloaded' ? (
         <FleetReloadReport
-          summary={summarizeFleetReload(lastReloaded, null)}
-          recycle={lastReloaded.recycle}
+          summary={summarizeFleetReload(reloadEnd.reply, null)}
+          recycle={reloadEnd.reply.recycle}
           scope="reload"
         />
       ) : null}
+      {reloadEnd?.kind === 'refused' ? (
+        <WriteFailure error={reloadEnd.error} scope="reload" about="reload the configuration" />
+      ) : null}
 
-      {confirming ? (
+      {dialog !== null ? (
         <ReloadConfigDialog
+          key={dialogs.key}
           onReloaded={(result) => {
-            setLastReloaded(result);
-            setConfirming(false);
+            setReloadEnd({ kind: 'reloaded', reply: result });
+            dialogs.close(dialog);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
+            setReloadEnd({ kind: 'refused', error });
+          })}
           onClose={() => {
-            setConfirming(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

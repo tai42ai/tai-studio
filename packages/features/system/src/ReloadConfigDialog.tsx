@@ -16,12 +16,15 @@ import { fleetWorkersKey } from './keys';
 export interface ReloadConfigDialogProps {
   readonly targets: string[] | null;
   readonly onReloaded: (result: FleetReloadResult, sentTargets: string[] | null) => void;
+  /** Told each refusal, for the card's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }
 
 export function ReloadConfigDialog({
   targets,
   onReloaded,
+  onFailed,
   onClose,
 }: ReloadConfigDialogProps): ReactNode {
   const api = useApi();
@@ -32,6 +35,7 @@ export function ReloadConfigDialog({
       void queryClient.invalidateQueries({ queryKey: fleetWorkersKey });
       onReloaded(result, sentTargets);
     },
+    onError: onFailed,
   });
 
   return (

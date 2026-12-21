@@ -26,10 +26,12 @@ import {
   Spinner,
   useApi,
   useAppNavigate,
+  useLeaveWhereStillOn,
+  useOpenDialog,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type ReactNode, type Ref, useId, useState } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 
 import { storageEntryKey } from './keys';
 import { RenderPreview } from './RenderPreview';
@@ -157,11 +159,11 @@ export function StorageDetail({
   doors,
   filter,
   headingRef,
-  shareEnds,
+  lineEnds,
 }: {
   readonly id: string;
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
   readonly doors: StorageDoors;
   /** The active `?q=`, kept by the links that clear the selection. */
   readonly filter: string | undefined;
@@ -170,7 +172,11 @@ export function StorageDetail({
   const api = useApi();
   const navigate = useAppNavigate();
   const headingId = useId();
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const deleting = useOpenDialog<{ readonly kind: 'delete' }>();
+  const { dialog: deleteDialog } = deleting;
+  const leaveDeleted = useLeaveWhereStillOn(id, () => {
+    navigate('storage', { q: filter });
+  });
   const ownership = useStoredFileOwnership(id, doors.list === 'storage');
   const download = useMutation({
     mutationFn: async () => {
@@ -220,14 +226,15 @@ export function StorageDetail({
               </Button>
             ) : null}
             {ownership.kind === 'known' && ownership.owned ? (
-              <StoredFileShareAction row={ownership.row} ends={shareEnds} />
+              <StoredFileShareAction row={ownership.row} ends={lineEnds} />
             ) : null}
             {deleteDoor !== null ? (
               <Button
                 variant="ghost"
                 aria-label={`Delete ${id}`}
                 onClick={() => {
-                  setDeleteOpen(true);
+                  lineEnds.opened();
+                  deleting.open({ kind: 'delete' });
                 }}
               >
                 Delete
@@ -237,15 +244,20 @@ export function StorageDetail({
         ) : null}
         {download.isError ? <ErrorState message={errorMessage(download.error)} /> : null}
       </section>
-      {deleteOpen && deleteDoor !== null ? (
+      {deleteDialog !== null && deleteDoor !== null ? (
         <DeleteResourceDialog
+          key={deleting.key}
           id={id}
           door={deleteDoor}
           onDeleted={() => {
-            navigate('storage', { q: filter });
+            deleting.close(deleteDialog);
+            leaveDeleted(id);
           }}
+          onFailed={deleting.failureOfDialogAct(deleteDialog, (error: unknown) => {
+            lineEnds.failed({ error, scope: 'delete resource', about: `delete ${id}` });
+          })}
           onClose={() => {
-            setDeleteOpen(false);
+            deleting.close(deleteDialog);
           }}
         />
       ) : null}

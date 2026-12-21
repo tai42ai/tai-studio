@@ -15,6 +15,7 @@ import {
   routeItemsOf,
   Skeleton,
   Stack,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -39,7 +40,7 @@ export function PluginDetail({
   readonly onBack: () => void;
 }): ReactNode {
   const detail = usePluginDetail(refValue);
-  const { detailQuery, installedQuery, advisoriesQuery } = detail;
+  const { detailQuery, installedQuery, advisoriesQuery, actions } = detail;
 
   if (detail.slash < 0) {
     return (
@@ -100,7 +101,7 @@ export function PluginDetail({
         <ActionsCard
           detail={plugin}
           installedQuery={installedQuery}
-          storeRefusalMessage={detail.storeRefusalMessage}
+          storeRefusalMessage={actions.storeRefusalMessage}
           onOpen={detail.openAction}
         />
 
@@ -111,7 +112,14 @@ export function PluginDetail({
           </Card>
         ) : null}
 
-        {detail.result !== null ? <ActionResultCard result={detail.result} /> : null}
+        {actions.result !== null ? <ActionResultCard result={actions.result} /> : null}
+        {actions.refusal !== null ? (
+          <WriteFailure
+            error={actions.refusal.error}
+            scope={actions.refusal.write}
+            about={`${actions.refusal.write} ${actions.refusal.ref}`}
+          />
+        ) : null}
 
         <AdvisoriesStrip
           isLoadingError={advisoriesQuery.isLoadingError}
@@ -126,15 +134,13 @@ export function PluginDetail({
         <VersionsCard versions={plugin.versions} />
 
         <PluginDetailDialogs
-          activeAction={detail.activeAction}
+          dialogs={detail.dialogs}
+          actions={actions}
           refValue={refValue}
           detail={plugin}
           routeItems={routeItems}
           version={version}
           installedMounts={installedMounts}
-          callbacks={detail.actions}
-          uninstallMutation={detail.actions.uninstallMutation}
-          onClose={detail.closeAction}
         />
       </FailedRefreshBoundary>
     </Stack>

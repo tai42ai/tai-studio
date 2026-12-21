@@ -14,12 +14,15 @@ import {
   Button,
   errorMessage,
   ErrorState,
+  type ShareEnds,
   useAppNavigate,
   useCanWrite,
   useCapabilities,
+  useLeaveWhereStillOn,
+  useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { DeletePresetDialog } from './DeletePresetDialog';
 import { PRESETS_KEY_ROOT } from './keys';
@@ -28,6 +31,7 @@ export function StoredPresetFault({
   error,
   name,
   selected,
+  lineEnds,
 }: {
   /** The read's error, its message shown verbatim. */
   readonly error: unknown;
@@ -35,12 +39,18 @@ export function StoredPresetFault({
   readonly name: string;
   /** The page's selected preset (`?preset=`), if any. */
   readonly selected: string | undefined;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const { state } = useCapabilities();
   const canDelete = useCanWrite(apiRoutes.delete_api_presets_name.path, 'DELETE');
   const queryClient = useQueryClient();
   const navigate = useAppNavigate();
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const leaveDeleted = useLeaveWhereStillOn(selected ?? null, () => {
+    navigate('presets', {});
+  });
+  const dialogs = useOpenDialog<{ readonly name: string }>();
+  const { dialog } = dialogs;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
@@ -51,7 +61,8 @@ export function StoredPresetFault({
             type="button"
             variant="danger"
             onClick={() => {
-              setDeleteOpen(true);
+              lineEnds.opened();
+              dialogs.open({ name });
             }}
           >
             {`Delete preset '${name}'`}
@@ -69,18 +80,26 @@ export function StoredPresetFault({
           {`Deleting preset '${name}' is outside your access — it needs write access to presets.`}
         </p>
       ) : null}
-      {deleteOpen ? (
+      {dialog !== null ? (
         <DeletePresetDialog
-          name={name}
+          key={dialogs.key}
+          name={dialog.name}
           conflicted={null}
           onClose={() => {
-            setDeleteOpen(false);
+            dialogs.close(dialog);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
+            lineEnds.failed({
+              error,
+              scope: 'delete preset',
+              about: `delete preset ${dialog.name}`,
+            });
+          })}
           onDeleted={() => {
-            setDeleteOpen(false);
+            dialogs.close(dialog);
             // Every presets read walked the faulted row, so each reads again.
             void queryClient.invalidateQueries({ queryKey: [PRESETS_KEY_ROOT] });
-            if (selected === name) navigate('presets', {});
+            leaveDeleted(dialog.name);
           }}
         />
       ) : null}

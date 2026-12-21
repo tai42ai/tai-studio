@@ -11,10 +11,12 @@ import { HOOKS_KEY_ROOT } from './keys';
 
 export interface DeleteHookDialogProps {
   readonly name: string;
+  /** Told each refusal, for the host's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }
 
-export function DeleteHookDialog({ name, onClose }: DeleteHookDialogProps): ReactNode {
+export function DeleteHookDialog({ name, onFailed, onClose }: DeleteHookDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -23,6 +25,7 @@ export function DeleteHookDialog({ name, onClose }: DeleteHookDialogProps): Reac
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === HOOKS_KEY_ROOT });
       onClose();
     },
+    onError: onFailed,
   });
 
   return (

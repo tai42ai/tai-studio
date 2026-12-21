@@ -6,7 +6,9 @@
  */
 import { ApiError } from '@tai42/api-client';
 import {
+  cancelDialog,
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -506,5 +508,46 @@ describe('ManifestSectionsCard — the reports of several writes', () => {
         reportHeading('1 worker needs a restart to apply some settings — remove tool entry'),
       ),
     ).toBeVisible();
+  });
+});
+
+describe('ManifestSectionsCard — a removal that ends after its confirm was cancelled', () => {
+  async function removeEcho(removeToolsEntry: ReturnType<typeof heldWrite>['write']) {
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { removeToolsEntry },
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await screen.findByText('Manifest sections');
+    await user.type(screen.getByLabelText('Remove tool entry'), 'echo');
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tool entry' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    return user;
+  }
+
+  it('leaves the confirm opened since, and the title typed since', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+    await user.type(screen.getByLabelText('Remove tool entry'), '-two');
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+
+    await remove.land(applyResult);
+    expect(within(screen.getByRole('dialog')).getByText('echo-two')).toBeInTheDocument();
+    await cancelDialog(screen.getByRole('dialog'));
+    expect(screen.getByLabelText('Remove tool entry')).toHaveValue('echo-two');
+  });
+
+  it('says a refusal in its section, naming the entry, until the next removal opens', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+
+    await remove.refuse(new ApiError('the manifest is locked', 409));
+    const line = 'Could not remove tool entry echo: the manifest is locked';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 });

@@ -4,7 +4,9 @@ import {
   type MarketplaceInstallResult,
 } from '@tai42/api-client';
 import {
+  cancelDialog,
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -519,5 +521,80 @@ describe('PluginDetail — a failed write that carries a recycle roll', () => {
       await within(dialog).findByText(reportHeading(`${ROLL_FAILURE_HEADING} — uninstall`)),
     ).toBeInTheDocument();
     expect(within(dialog).getByText(ROLL_FAILURE_MESSAGE)).toBeInTheDocument();
+  });
+});
+
+describe('PluginDetail — an action that ends after its dialog was cancelled', () => {
+  async function cancelAction(
+    name: string,
+    overrides: StubApiClient,
+    rows: Parameters<typeof reads>[1],
+  ) {
+    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, {
+      client: { ...reads(detailFixture(), rows), ...overrides },
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const opener = await screen.findByRole('button', { name });
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+    await cancelDialog(screen.getByRole('dialog'));
+    return { user, opener };
+  }
+  const updatable = () => [installedRow({ update_available: true, latest: '1.2.0' })];
+
+  it('leaves the uninstall confirm opened since where an update lands, with its receipt', async () => {
+    const update = heldWrite();
+    const { user } = await cancelAction(
+      'Update',
+      { updateMarketplacePlugin: update.write },
+      updatable(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Uninstall' }));
+
+    await update.land({ ...installReceipt('tai42/toolbox'), version: '1.2.0' });
+    expect(screen.getByRole('dialog', { name: 'Uninstall plugin' })).toBeInTheDocument();
+    expect(screen.getByText('Updated tai42/toolbox 1.2.0')).toBeInTheDocument();
+  });
+
+  it('leaves the confirm opened since where an uninstall lands', async () => {
+    const uninstall = heldWrite();
+    const { user, opener } = await cancelAction(
+      'Uninstall',
+      { uninstallMarketplacePlugin: uninstall.write },
+      updatable(),
+    );
+    await user.click(opener);
+
+    await uninstall.land({ ref: 'tai42/toolbox', notes: [], reload: null });
+    expect(screen.getByRole('dialog', { name: 'Uninstall plugin' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Install', 'installMarketplacePlugin', () => [], 'install'],
+    ['Update', 'updateMarketplacePlugin', updatable, 'update'],
+    ['Uninstall', 'uninstallMarketplacePlugin', updatable, 'uninstall'],
+  ])(
+    'says a refused %s on the page until the next action opens',
+    async (name, route, rows, act) => {
+      const write = heldWrite();
+      const { user, opener } = await cancelAction(name, { [route]: write.write }, rows());
+
+      await write.refuse(new ApiError('the index is unreachable', 502));
+      const line = `Could not ${act} tai42/toolbox: the index is unreachable`;
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await user.click(opener);
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
+    },
+  );
+
+  it('says an unconfigured store as the off note alone', async () => {
+    const uninstall = heldWrite();
+    await cancelAction('Uninstall', { uninstallMarketplacePlugin: uninstall.write }, updatable());
+
+    await uninstall.refuse(
+      new ApiError('the store is not configured', 501, 'marketplace-not-configured'),
+    );
+    expect(screen.getByText(/the store is not configured/)).toBeInTheDocument();
+    expect(screen.queryByText(/Could not uninstall/)).not.toBeInTheDocument();
   });
 });

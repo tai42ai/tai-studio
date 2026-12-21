@@ -45,7 +45,19 @@ export interface AddScheduleRequest {
 
 type FireRead = { readonly ok: true; readonly fire: ScheduleFire } | { readonly ok: false };
 
-export function useAddSchedule(onClose: () => void) {
+/** A refused create of schedule `name`. */
+export interface AddScheduleFailure {
+  readonly error: unknown;
+  readonly name: string;
+}
+
+export function useAddSchedule({
+  onClose,
+  onFailed,
+}: {
+  readonly onClose: () => void;
+  readonly onFailed: (failure: AddScheduleFailure) => void;
+}) {
   const api = useApi();
   const queryClient = useQueryClient();
   const [submitted, setSubmitted] = useState(false);
@@ -53,11 +65,15 @@ export function useAddSchedule(onClose: () => void) {
   const [inputError, setInputError] = useState<string | null>(null);
 
   const add = useMutation({
-    mutationFn: (body: ScheduleBody) => api.addSchedule(body),
-    onSuccess: (_added, body) => {
+    mutationFn: ({ body }: { readonly name: string; readonly body: ScheduleBody }) =>
+      api.addSchedule(body),
+    onSuccess: (_added, { body }) => {
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
       void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       onClose();
+    },
+    onError: (error, { name }) => {
+      onFailed({ error, name });
     },
   });
 
@@ -103,7 +119,7 @@ export function useAddSchedule(onClose: () => void) {
       request.setSubjectError(built.message);
       return;
     }
-    add.mutate(built.body);
+    add.mutate({ name: request.body.name.trim(), body: built.body });
   }
 
   return { add, submitted, kwargsError, inputError, submit };

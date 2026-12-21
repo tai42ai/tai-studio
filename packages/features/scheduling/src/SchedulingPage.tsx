@@ -64,11 +64,12 @@ import {
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
 import { ScheduleShareDialog } from './ScheduleShareDialog';
+import type { AddScheduleFailure } from './use-add-schedule';
 
 /** Render an opaque JSON scalar as text; objects/arrays fall back to compact JSON. */
 function display(value: unknown): string {
@@ -153,7 +154,16 @@ function ServerClock(): ReactNode {
   );
 }
 
-function DeleteScheduleDialog({ name, onClose }: { name: string; onClose: () => void }): ReactNode {
+function DeleteScheduleDialog({
+  name,
+  onClose,
+  onFailed,
+}: {
+  readonly name: string;
+  readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
+}): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
 
@@ -162,6 +172,9 @@ function DeleteScheduleDialog({ name, onClose }: { name: string; onClose: () => 
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
       onClose();
+    },
+    onError: (error) => {
+      onFailed(error);
     },
   });
 
@@ -264,24 +277,32 @@ function ScheduleRow({
   );
 }
 
+/** The dialog the table holds open. */
+type ScheduleDialog =
+  | { readonly kind: 'share'; readonly schedule: ScheduleListRow }
+  | { readonly kind: 'delete'; readonly name: string };
+
 function ScheduleTable({
   schedules,
   highlight,
-  shareEnds,
+  lineEnds,
 }: {
   readonly schedules: readonly ScheduleListRow[];
   readonly highlight: string | undefined;
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const api = useApi();
   const { state } = useCapabilities();
   const owned = (item: ScheduleListRow): boolean => ownsRecord(state, item.owner);
   const sessions = useQuery(ownSessionRowsQuery(api, schedules, owned));
   const sessionTargets = useSessionTargets(owned, sessions);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const sharing = useOpenDialog<{ readonly schedule: ScheduleListRow }>();
-  const { dialog: shareDialog } = sharing;
+  const dialogs = useOpenDialog<ScheduleDialog>();
+  const { dialog } = dialogs;
+  const open = (next: ScheduleDialog): void => {
+    lineEnds.opened();
+    dialogs.open(next);
+  };
 
   return (
     <Card>
@@ -306,32 +327,41 @@ function ScheduleTable({
                 highlighted={item.name === highlight}
                 owned={owned(item)}
                 onShare={(schedule) => {
-                  shareEnds.opened();
-                  sharing.open({ schedule });
+                  open({ kind: 'share', schedule });
                 }}
-                onDelete={setDeleting}
+                onDelete={(name) => {
+                  open({ kind: 'delete', name });
+                }}
               />
             ))}
           </TBody>
         </Table>
       </ScrollRegion>
-      {shareDialog !== null ? (
+      {dialog?.kind === 'share' ? (
         <ScheduleShareDialog
-          key={sharing.key}
-          schedule={shareDialog.schedule}
-          onFailed={sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
-            shareEnds.failed(shareRefusalLine(refusal, `schedule ${shareDialog.schedule.name}`));
+          key={dialogs.key}
+          schedule={dialog.schedule}
+          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
+            lineEnds.failed(shareRefusalLine(refusal, `schedule ${dialog.schedule.name}`));
           })}
           onClose={() => {
-            sharing.close(shareDialog);
+            dialogs.close(dialog);
           }}
         />
       ) : null}
-      {deleting !== null ? (
+      {dialog?.kind === 'delete' ? (
         <DeleteScheduleDialog
-          name={deleting}
+          key={dialogs.key}
+          name={dialog.name}
+          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
+            lineEnds.failed({
+              error,
+              scope: 'delete schedule',
+              about: `delete schedule ${dialog.name}`,
+            });
+          })}
           onClose={() => {
-            setDeleting(null);
+            dialogs.close(dialog);
           }}
         />
       ) : null}
@@ -342,7 +372,8 @@ function ScheduleTable({
 export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
   const api = useApi();
   const query = useQuery({ queryKey: schedulesKey, queryFn: () => api.listSchedules() });
-  const [addOpen, setAddOpen] = useState(false);
+  const adding = useOpenDialog<{ readonly kind: 'add' }>();
+  const { dialog: addDialog } = adding;
   const linkedSchedule = search.schedule;
   const linkedMissing =
     linkedSchedule !== undefined &&
@@ -350,8 +381,8 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
     !query.data.some((item) => item.name === linkedSchedule);
 
   const noBackend = query.isError && query.error instanceof ApiError && query.error.status === 501;
-  // A share the server refused once its dialog is gone stands under the header.
-  const { ends: shareEnds, line: shareLine } = useShareLine(null);
+  // A write the server refused once its dialog is gone stands under the header.
+  const { ends: lineEnds, line: refusalLine } = useShareLine(null);
 
   return (
     <div className="tai-stack tai-stack-6" data-testid="scheduling-page">
@@ -367,7 +398,8 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
             <Button
               variant="primary"
               onClick={() => {
-                setAddOpen(true);
+                lineEnds.opened();
+                adding.open({ kind: 'add' });
               }}
             >
               Add schedule
@@ -375,7 +407,7 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
           </>
         }
       />
-      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary
         noun="scheduling"
         reads={[
@@ -426,14 +458,21 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
             />
           </Card>
         ) : (
-          <ScheduleTable schedules={query.data} highlight={linkedSchedule} shareEnds={shareEnds} />
+          <ScheduleTable schedules={query.data} highlight={linkedSchedule} lineEnds={lineEnds} />
         )}
 
-        {addOpen ? (
+        {addDialog !== null ? (
           <AddScheduleDialog
+            key={adding.key}
             onClose={() => {
-              setAddOpen(false);
+              adding.close(addDialog);
             }}
+            onFailed={adding.failureOfDialogAct(
+              addDialog,
+              ({ error, name }: AddScheduleFailure) => {
+                lineEnds.failed({ error, scope: 'add schedule', about: `add schedule ${name}` });
+              },
+            )}
           />
         ) : null}
       </FailedRefreshBoundary>

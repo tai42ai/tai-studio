@@ -1,5 +1,6 @@
 /** Upload-dialog data: the file-entry model, its status badges, the base64 reader,
- * and the pre-flight conflict check. */
+ * the pre-flight conflict check, and a batch's failure. */
+import { errorMessage } from '@tai42/studio-sdk';
 
 export type UploadMode = 'text' | 'files';
 
@@ -9,6 +10,26 @@ export interface FileEntry {
   readonly file: File;
   readonly status: 'pending' | 'uploading' | 'done' | 'error';
   readonly error: string | null;
+}
+
+/** A refused upload, and what it was sending. */
+export interface UploadFailure {
+  readonly error: unknown;
+  readonly what: string;
+}
+
+/** The one failure a batch's `failures` read as, each file with its own reason; `null` where
+ *  every file landed. */
+export function batchFailure(failures: readonly UploadFailure[]): UploadFailure | null {
+  const [first] = failures;
+  if (first === undefined) return null;
+  if (failures.length === 1) return first;
+  return {
+    error: new Error(
+      failures.map(({ error, what }) => `${what}: ${errorMessage(error)}`).join('; '),
+    ),
+    what: `${String(failures.length)} files`,
+  };
 }
 
 export const STATUS_BADGE: Record<FileEntry['status'], { label: string; variant: string }> = {

@@ -43,8 +43,8 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
     if (linkedHook !== undefined) setTopic('');
   }, [linkedHook]);
   const { state } = useCapabilities();
-  // A share the server refused once its dialog is gone stands under the header.
-  const { ends: shareEnds, line: shareLine } = useShareLine(null);
+  // A write the server refused once its dialog is gone stands under the header.
+  const { ends: lineEnds, line: refusalLine } = useShareLine(null);
 
   const triggerLinksVisible =
     state.status === 'ready' &&
@@ -53,7 +53,7 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Doors" title="Hooks" />
-      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="hooks">
         <Card>
           <Field
@@ -70,8 +70,8 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
           </Field>
         </Card>
 
-        <HooksList topic={topic} highlight={linkedHook} shareEnds={shareEnds} />
-        {triggerLinksVisible ? <TriggerLinksList shareEnds={shareEnds} /> : null}
+        <HooksList topic={topic} highlight={linkedHook} lineEnds={lineEnds} />
+        {triggerLinksVisible ? <TriggerLinksList lineEnds={lineEnds} /> : null}
         <TopicVerifierForm />
         <RegisterHookForm />
       </FailedRefreshBoundary>

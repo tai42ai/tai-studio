@@ -24,6 +24,7 @@ import {
   openTargetProps,
   type RouteSearch,
   ScrollRegion,
+  type ShareEnds,
   Skeleton,
   Spinner,
   Table,
@@ -36,10 +37,11 @@ import {
   useAppNavigate,
   useCanWrite,
   useFeatureOffMessage,
+  useOpenDialog,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 
 import { CreatePresetForm } from './CreatePresetForm';
 import { presetsListKey } from './keys';
@@ -52,6 +54,7 @@ import {
 } from './PresetEntry';
 import { PresetExplorer } from './PresetExplorer';
 import { StoredPresetFault } from './StoredPresetFault';
+import type { PresetCreateFailure } from './useCreatePreset';
 
 /** The conflicted presets' table — outside the folder explorer, since a conflicted
  *  preset is delete-only and never filed. */
@@ -125,6 +128,7 @@ function PresetsListBody({
   overlayByTool,
   search,
   onFoldersChanged,
+  lineEnds,
 }: {
   readonly query: UseQueryResult<PresetRecord[]>;
   readonly metaQuery: UseQueryResult<ToolMetaOverlay>;
@@ -132,6 +136,7 @@ function PresetsListBody({
   readonly overlayByTool: ReadonlyMap<string, OverlayDetail>;
   readonly search: RouteSearch<'presets'>;
   readonly onFoldersChanged: FoldersChanged;
+  readonly lineEnds: ShareEnds;
 }): ReactNode {
   const selected = search.preset;
   const api = useApi();
@@ -166,7 +171,12 @@ function PresetsListBody({
     </div>
   ) : query.isLoadingError || faulted !== null ? (
     faulted !== null ? (
-      <StoredPresetFault error={query.error} name={faulted} selected={selected} />
+      <StoredPresetFault
+        error={query.error}
+        name={faulted}
+        selected={selected}
+        lineEnds={lineEnds}
+      />
     ) : (
       <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     )
@@ -226,7 +236,15 @@ function PresetsListBody({
   );
 }
 
-export function PresetsList({ search }: { readonly search: RouteSearch<'presets'> }): ReactNode {
+export function PresetsList({
+  search,
+  lineEnds,
+}: {
+  readonly search: RouteSearch<'presets'>;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: ShareEnds;
+}): ReactNode {
+  const navigate = useAppNavigate();
   const api = useApi();
   const query = useQuery({ queryKey: presetsListKey, queryFn: () => api.listPresets() });
   // The overlay read (folders, display names, tags) is enrichment: a preset row renders
@@ -238,7 +256,8 @@ export function PresetsList({ search }: { readonly search: RouteSearch<'presets'
     () => queryClient.invalidateQueries({ queryKey: toolMetaKey }),
     [queryClient],
   );
-  const [createOpen, setCreateOpen] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'create' }>();
+  const { dialog } = dialogs;
 
   // Preset CREATE is refused (501 `versioning-not-configured`) on a deployment whose
   // versioning store is OFF. Detected proactively off the system kind-status table:
@@ -282,7 +301,8 @@ export function PresetsList({ search }: { readonly search: RouteSearch<'presets'
               type="button"
               variant="primary"
               onClick={() => {
-                setCreateOpen(true);
+                lineEnds.opened();
+                dialogs.open({ kind: 'create' });
               }}
             >
               Create preset
@@ -312,13 +332,22 @@ export function PresetsList({ search }: { readonly search: RouteSearch<'presets'
         overlayByTool={overlayByTool}
         search={search}
         onFoldersChanged={onFoldersChanged}
+        lineEnds={lineEnds}
       />
 
-      {createOpen ? (
+      {dialog !== null ? (
         <CreatePresetForm
+          key={dialogs.key}
           onClose={() => {
-            setCreateOpen(false);
+            dialogs.close(dialog);
           }}
+          onCreated={(name) => {
+            // A person who left the dialog before the answer stays where they are.
+            if (dialogs.close(dialog)) navigate('presets', { preset: name });
+          }}
+          onFailed={dialogs.failureOfDialogAct(dialog, ({ error, name }: PresetCreateFailure) => {
+            lineEnds.failed({ error, scope: 'create preset', about: `create preset ${name}` });
+          })}
         />
       ) : null}
     </div>

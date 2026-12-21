@@ -12,11 +12,14 @@ import { TRIGGER_LINKS_KEY_ROOT } from './keys';
 
 export interface RevokeTriggerLinkDialogProps {
   readonly name: string;
+  /** Told each refusal, for the host's seat once the dialog is gone. */
+  readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }
 
 export function RevokeTriggerLinkDialog({
   name,
+  onFailed,
   onClose,
 }: RevokeTriggerLinkDialogProps): ReactNode {
   const api = useApi();
@@ -29,6 +32,7 @@ export function RevokeTriggerLinkDialog({
       });
       onClose();
     },
+    onError: onFailed,
   });
 
   return (

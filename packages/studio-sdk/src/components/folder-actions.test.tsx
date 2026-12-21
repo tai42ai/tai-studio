@@ -5,7 +5,7 @@
  * and every action is withdrawn once a write reveals the tool_meta store off.
  */
 import type { ApiClient, MeProjection } from '@tai42/api-client';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -198,5 +198,36 @@ describe('FolderActionsMenu', () => {
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('button', { name: /folder Alpha/ })).not.toBeInTheDocument();
+  });
+
+  it('leaves the dialog opened since where a cancelled rename lands', async () => {
+    const user = userEvent.setup();
+    let land = (): void => undefined;
+    const renameFolder = vi.fn(
+      () =>
+        new Promise<never>((resolve) => {
+          land = () => {
+            resolve({ id: 'f1', name: 'Renamed', parent_id: null } as never);
+          };
+        }),
+    );
+    const { onFoldersChanged } = renderMenu({ renameFolder });
+
+    await user.click(await screen.findByRole('button', { name: 'Rename folder Alpha' }));
+    await user.type(screen.getByLabelText('Folder name'), ' one');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(renameFolder).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Rename folder Alpha' }));
+    await user.type(screen.getByLabelText('Folder name'), ' two');
+
+    await act(async () => {
+      land();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(onFoldersChanged).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByLabelText('Folder name')).toHaveValue('Alpha two');
   });
 });

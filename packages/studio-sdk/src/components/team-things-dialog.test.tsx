@@ -230,4 +230,29 @@ describe('TeamThingsDialog', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('leaves the act opened since where a cancelled one lands', async () => {
+    const user = userEvent.setup();
+    let land = (): void => undefined;
+    const disableTeamThing = vi.fn(
+      () =>
+        new Promise<TeamThing>((resolve) => {
+          land = () => {
+            resolve(PRIVATE);
+          };
+        }),
+    );
+    const { view } = renderDialog({ disableTeamThing });
+    await openRowAct('digest', 'Disable');
+    const first = screen.getByRole('dialog', { name: 'Disable digest' });
+    await user.click(within(first).getByRole('button', { name: 'Disable' }));
+    await user.click(within(first).getByRole('button', { name: 'Cancel' }));
+    await openRowAct('nightly', 'Enable');
+
+    land();
+    await waitFor(() => {
+      expect(view.refetch).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole('dialog', { name: 'Enable nightly' })).toBeInTheDocument();
+  });
 });

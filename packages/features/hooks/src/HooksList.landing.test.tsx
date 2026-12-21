@@ -11,7 +11,7 @@ import {
   hook,
   renderWithProviders,
   type StubApiClient,
-  unheldShareEnds,
+  unheldLineEnds,
 } from './test-utils';
 
 function client(): StubApiClient {
@@ -26,13 +26,10 @@ function client(): StubApiClient {
 
 describe('HooksList — landing on a named hook', () => {
   it('marks the named row and no other', async () => {
-    renderWithProviders(
-      <HooksList shareEnds={unheldShareEnds} topic="" highlight="relay-alert" />,
-      {
-        client: client(),
-        projection: accountSessionProjection(),
-      },
-    );
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" highlight="relay-alert" />, {
+      client: client(),
+      projection: accountSessionProjection(),
+    });
     const edit = await screen.findByRole('button', { name: 'Edit hook relay-alert' });
     expect(edit.closest('tr')).toHaveAttribute('aria-current', 'true');
     expect(
@@ -42,7 +39,7 @@ describe('HooksList — landing on a named hook', () => {
   });
 
   it('says so when the list holds no hook by that name', async () => {
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" highlight="gone" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" highlight="gone" />, {
       client: client(),
       projection: accountSessionProjection(),
     });

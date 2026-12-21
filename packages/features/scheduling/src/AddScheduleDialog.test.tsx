@@ -58,7 +58,7 @@ const SUBMIT_FLOW_TIMEOUT_MS = 15_000;
 describe('AddScheduleDialog — render', () => {
   it('renders the dialog open with its fields, defaulting to the crontab spec', async () => {
     const client = makeClient({ listToolTags: vi.fn().mockResolvedValue(schedulableTags()) });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Add schedule')).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report', 'sync')),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
         client,
         projection: gateOffProjection(),
       });
@@ -131,7 +131,7 @@ describe(
         }),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: gateOffProjection(),
       });
@@ -174,7 +174,7 @@ describe(
           listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
           addSchedule,
         });
-        renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+        renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
           client,
           projection: gateOffProjection(),
         });
@@ -219,7 +219,7 @@ describe('AddScheduleDialog — a failed re-read', () => {
           : Promise.resolve(schedulableTags('run_report')),
       ),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => {
       expect(within(dialog).getByRole('combobox', { name: 'Tool' })).toBeEnabled();
@@ -245,7 +245,7 @@ describe('AddScheduleDialog — the overlay read', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       listToolMeta,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
     const dialog = await screen.findByRole('dialog');
 
     const failure = 'Overlay tags are unavailable: overlay down';
@@ -269,7 +269,7 @@ describe('AddScheduleDialog — the subject targets read', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       listConversationRoutes,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
     const dialog = await screen.findByRole('dialog');
 
     await user.click(within(dialog).getByRole('button', { name: 'Subject (optional)' }));
@@ -288,7 +288,7 @@ describe('AddScheduleDialog — kwargs validation', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -312,7 +312,7 @@ describe('AddScheduleDialog — kwargs validation', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -339,7 +339,7 @@ describe('AddScheduleDialog — required-field guards', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
@@ -357,7 +357,7 @@ describe('AddScheduleDialog — required-field guards', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -381,7 +381,7 @@ describe('AddScheduleDialog — required-field guards', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'hourly-sync');
@@ -405,7 +405,7 @@ describe('AddScheduleDialog — mutation states', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule: vi.fn().mockReturnValue(pending.promise),
     });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
       client,
       projection: gateOffProjection(),
     });
@@ -439,7 +439,7 @@ describe('AddScheduleDialog — mutation states', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule: vi.fn().mockRejectedValue(new ApiError('schedule name already exists', 409)),
     });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
       client,
       projection: gateOffProjection(),
     });
@@ -463,7 +463,7 @@ describe('AddScheduleDialog — tools list error', () => {
     const user = userEvent.setup({ delay: null });
     const listToolTags = vi.fn().mockRejectedValue(new ApiError('tools unavailable', 500));
     const client = makeClient({ listToolTags });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('tools unavailable')).toBeInTheDocument();
@@ -515,7 +515,7 @@ describe('AddScheduleDialog — hidden-tool exclusion', () => {
       }),
       addSchedule: vi.fn(),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await openToolPicker(user, dialog);
@@ -542,7 +542,7 @@ describe('AddScheduleDialog — nothing schedulable', () => {
         },
       ]),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('No tool can be scheduled.')).toHaveAttribute(
@@ -566,7 +566,7 @@ describe('AddScheduleDialog — display names', () => {
     });
     renderWithProviders(
       <StaticToolDisplayNamesProvider names={{ sync: 'Nightly Sync' }}>
-        <AddScheduleDialog onClose={vi.fn()} />
+        <AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />
       </StaticToolDisplayNamesProvider>,
       { client },
     );
@@ -593,7 +593,7 @@ describe('AddScheduleDialog — tool descriptions', () => {
         },
       ]),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await openToolPicker(user, dialog);
@@ -636,7 +636,7 @@ describe('AddScheduleDialog — declared badges', () => {
         ],
       }),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     // No selection yet → no chips.
@@ -655,7 +655,7 @@ describe('AddScheduleDialog — close paths', () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const client = makeClient({ listToolTags: vi.fn().mockResolvedValue(schedulableTags()) });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -667,7 +667,7 @@ describe('AddScheduleDialog — close paths', () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const client = makeClient({ listToolTags: vi.fn().mockResolvedValue(schedulableTags()) });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, { client });
 
     await screen.findByRole('dialog');
     await user.keyboard('{Escape}');
@@ -715,7 +715,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
     async () => {
       const user = userEvent.setup({ delay: null });
       const { client, addSchedule } = keyClient(vi.fn().mockResolvedValue([]));
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: gateOffProjection(),
       });
@@ -739,7 +739,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
     async () => {
       const user = userEvent.setup({ delay: null });
       const { client, addSchedule } = keyClient(vi.fn().mockResolvedValue([]));
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: gateOffProjection(),
       });
@@ -765,7 +765,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
       async () => {
         const user = userEvent.setup({ delay: null });
         const { client, addSchedule } = keyClient(read());
-        renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
           client,
           projection: keySessionProjection(),
         });
@@ -798,7 +798,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
           read(),
           vi.fn().mockRejectedValue(refusalNaming(BLANK_KEY_REFUSAL, 'runs_as')),
         );
-        renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
           client,
           projection: keySessionProjection(),
         });
@@ -832,7 +832,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
         vi.fn().mockResolvedValue([]),
         vi.fn().mockRejectedValue(refusalNaming(BLANK_KEY_REFUSAL, 'runs_as')),
       );
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: keySessionProjection(),
       });
@@ -879,7 +879,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
         vi.fn().mockResolvedValue([]),
         vi.fn().mockRejectedValue(refusalNaming(refusal, 'tool_kwargs')),
       );
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: keySessionProjection(),
       });
@@ -901,7 +901,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
 
   it('an account session over an empty key list reads the account note', async () => {
     const { client } = keyClient(vi.fn().mockResolvedValue([]));
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -917,7 +917,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
 
   it('a refused key list shows the no-grant note with no Retry; an account session gets no option', async () => {
     const { client } = keyClient(vi.fn().mockImplementation(forbiddenKeys));
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -934,7 +934,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
 
   it('with no projection the key field is pending and the key list is not read', async () => {
     const { client } = keyClient(vi.fn().mockResolvedValue([]));
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });

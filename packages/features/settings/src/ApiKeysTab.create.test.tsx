@@ -3,7 +3,7 @@
 // without its inter-key delay, and correctness stays gated by real assertions and
 // awaited signals.
 import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -651,5 +651,57 @@ describe('ApiKeysTab — create key', () => {
     expect(await screen.findByText('A display name is required.')).toBeInTheDocument();
     expect(screen.queryByText(refusal)).not.toBeInTheDocument();
     expect(createPrincipal).toHaveBeenCalledOnce();
+  });
+
+  it('shows the key of a cancelled create over the create opened since, whose text stays', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const create = heldWrite();
+    renderTab(<ApiKeysTab publicId="public" />, {
+      client: baseStub({ createApiKey: create.write }),
+    });
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    await user.type(screen.getByLabelText('Key user ID'), 'bob');
+    await user.type(screen.getByLabelText('Description'), 'Bob key');
+    await user.click(screen.getByRole('checkbox', { name: 'admin' }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(create.write).toHaveBeenCalledTimes(1);
+    });
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    await user.type(screen.getByLabelText('Key user ID'), 'carol');
+
+    await create.land('sk-late');
+    expect(screen.getByText('sk-late')).toBeInTheDocument();
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByText('sk-late')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Key user ID')).toHaveValue('carol');
+  });
+
+  it('keeps the chosen owner where a cancelled inline principal create lands', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const create = heldWrite();
+    renderTab(<ApiKeysTab publicId="public" />, {
+      client: baseStub({
+        createPrincipal: create.write,
+        listRoles: vi.fn(() => Promise.resolve([role('editor')])),
+      }),
+    });
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    const picker = await screen.findByRole('combobox', { name: 'Principal' });
+    const chosen = picker.textContent;
+    await user.click(picker);
+    await user.click(await screen.findByRole('option', { name: 'Create a service principal…' }));
+    await user.type(screen.getByLabelText('Display name'), 'New Bot');
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    const form = screen.getByRole('form', { name: 'Create a service principal' });
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+
+    await create.land(servicePrincipal({ user_id: 'svc-new', display_name: 'New Bot' }));
+    expect(screen.getByRole('combobox', { name: 'Principal' })).toHaveTextContent(chosen);
   });
 });

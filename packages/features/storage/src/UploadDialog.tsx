@@ -15,7 +15,7 @@ import { type ChangeEvent, type CSSProperties, type ReactNode, useState } from '
 
 import { listKey, storageEntryKey, templateNamesKey } from './keys';
 import { monoStyle } from './storage-view';
-import { STATUS_BADGE, type UploadMode } from './upload-data';
+import { STATUS_BADGE, type UploadFailure, type UploadMode } from './upload-data';
 import { useFilesUpload } from './use-files-upload';
 import type { StorageDoor } from './use-storage-doors';
 
@@ -30,17 +30,20 @@ function FilesUploadPanel({
   door,
   existingIds,
   onWritten,
+  onFailed,
   onClose,
 }: {
   readonly door: StorageDoor;
   readonly existingIds: readonly string[];
   readonly onWritten: (ids: readonly string[]) => void;
+  readonly onFailed: (failure: UploadFailure) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const { entries, conflicts, notText, canSubmit, submitting, choose, submit } = useFilesUpload({
     door,
     existingIds,
     onWritten,
+    onFailed,
     onClose,
   });
   const conflictSet = new Set(conflicts);
@@ -136,10 +139,13 @@ function FilesUploadPanel({
 export function UploadDialog({
   door,
   existingIds,
+  onFailed,
   onClose,
 }: {
   readonly door: StorageDoor;
   readonly existingIds: readonly string[];
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (failure: UploadFailure) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -157,16 +163,19 @@ export function UploadDialog({
   };
 
   const textUpload = useMutation({
-    mutationFn: async (): Promise<void> => {
+    mutationFn: async (sent: { readonly id: string; readonly text: string }): Promise<void> => {
       if (door === 'storage') {
-        await api.uploadStorageResource({ id: id.trim(), content_text: text });
+        await api.uploadStorageResource({ id: sent.id, content_text: sent.text });
       } else {
-        await api.uploadTemplate(id.trim(), text);
+        await api.uploadTemplate(sent.id, sent.text);
       }
     },
-    onSuccess: () => {
-      onWritten([id.trim()]);
+    onSuccess: (_result, sent) => {
+      onWritten([sent.id]);
       onClose();
+    },
+    onError: (error, sent) => {
+      onFailed({ error, what: sent.id });
     },
   });
   const canSubmitText = id.trim().length > 0 && text.length > 0 && !textUpload.isPending;
@@ -226,7 +235,7 @@ export function UploadDialog({
                 variant="primary"
                 disabled={!canSubmitText}
                 onClick={() => {
-                  textUpload.mutate();
+                  textUpload.mutate({ id: id.trim(), text });
                 }}
               >
                 Upload
@@ -238,6 +247,7 @@ export function UploadDialog({
             door={door}
             existingIds={existingIds}
             onWritten={onWritten}
+            onFailed={onFailed}
             onClose={onClose}
           />
         )}
