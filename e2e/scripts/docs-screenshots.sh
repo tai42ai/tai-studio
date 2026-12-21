@@ -508,25 +508,40 @@ else
   log "TAI_E2E_TARGET is set — the target's interactions state (db 2) is not flushed"
 fi
 
-# A notification the owned key records itself, so it lands on the owned key's own feed
-# (and, addressed to nobody, on the deployment-wide feed the full-key shot reads). The
-# notifications and scoped-notifications shots wait on this exact message.
+# A notification recorded twice with the same message: once by the owned key, on its own
+# feed only (the scoped-notifications shot), and once by the full key, on the feed every
+# administrator reads (the notifications shot). Both shots wait on this exact message.
 DEMO_NOTIFICATION="Your nightly export finished — 1,204 rows written."
-notify_resp="$(owned_api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" \
-  -d "$(MESSAGE="${DEMO_NOTIFICATION}" python3 -c '
+notify_body="$(MESSAGE="${DEMO_NOTIFICATION}" python3 -c '
 import json, os
-print(json.dumps({"message": os.environ["MESSAGE"]}))')")"
+print(json.dumps({"message": os.environ["MESSAGE"]}))')"
+notify_resp="$(owned_api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" -d "${notify_body}")"
 case "${notify_resp}" in
   *'"data"'*) : ;;
   *) die "seeding the owned key's notification failed: ${notify_resp}" ;;
 esac
+admin_notify_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" -d "${notify_body}")"
+case "${admin_notify_resp}" in
+  *'"data"'*) : ;;
+  *) die "seeding the full key's notification failed: ${admin_notify_resp}" ;;
+esac
 
-# A PENDING question the owned key raises itself, so the ask carries the owned key as
-# its `key` (and, addressed to nobody, reaches the administrators the full-key shot reads
-# as). `ask` BLOCKS until answered/timeout, so it is submitted as a background run
-# (POST /api/tool-runs answers 202 at once) with a long timeout: the question persists to
-# the interactions store and the run parks there. The interactions and scoped-interactions
-# shots wait on this text.
+# The env key the preset-kwargs shots' secret-reference row picks. Written before any run
+# is parked: a config apply retires the serving epoch and fails every run in flight, the
+# pending questions below among them.
+env_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/config/env" \
+  -d '{"env":{"SERVICE_API_TOKEN":"s3cr3t"}}')"
+case "${env_resp}" in
+  *'"data"'*) : ;;
+  *) die "seeding the env key SERVICE_API_TOKEN failed: ${env_resp}" ;;
+esac
+
+# A PENDING question, raised twice with the same words: once by the owned key, whose ask
+# is addressed to its own principal and read only by that key and its owner (the
+# scoped-interactions shot), and once by the full key, whose unaddressed ask every
+# administrator sees (the interactions shot). `ask` BLOCKS until answered/timeout, so each
+# is submitted as a background run (POST /api/tool-runs answers 202 at once) with a long
+# timeout: the question persists to the interactions store and the run parks there.
 #
 # The question carries display-only media so the inbox shot shows the media gallery
 # honestly: one HERMETIC inline `data:image/png` item (a tiny 1×1 PNG — renders under
@@ -549,6 +564,11 @@ ask_resp="$(owned_api -H "content-type: application/json" -X POST "${BASE_URL}/a
 case "${ask_resp}" in
   *'"run_id"'*) : ;;
   *) die "submitting the owned key's question as a background run failed: ${ask_resp}" ;;
+esac
+admin_ask_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/tool-runs" -d "${ask_body}")"
+case "${admin_ask_resp}" in
+  *'"run_id"'*) : ;;
+  *) die "submitting the full key's question as a background run failed: ${admin_ask_resp}" ;;
 esac
 
 # Confirm both inbox rows are readable AS the owned key before capture: page the authed
@@ -1017,7 +1037,8 @@ import json, os
 print(json.dumps({
     "name": "notes-updater",
     "topic": "notes",
-    "tool": "studio_demo_echo",
+    "target_kind": "tool",
+    "target_name": "studio_demo_echo",
     "runs_as": os.environ["EXECUTION_KEY"],
     "subject": {
         "target_kind": os.environ["TARGET_KIND"],
@@ -1040,7 +1061,8 @@ import json, os
 print(json.dumps({
     "name": "gate-watch",
     "topic": "notes",
-    "tool": "studio_demo_echo",
+    "target_kind": "tool",
+    "target_name": "studio_demo_echo",
     "runs_as": os.environ["EXECUTION_KEY"],
     "condition": {"id": "jq/gate"},
 }))')")"

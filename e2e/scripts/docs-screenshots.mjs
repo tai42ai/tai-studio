@@ -465,15 +465,10 @@ async function fillWebDoor(page, dialog) {
  * the dialog locator. Shared by both preset-kwargs frames (fields + JSON view).
  *
  * The base tool is `studio_demo_form`, whose params (name/count/mood) are the row keys —
- * a preset's kwargs must name real base-tool params. The demo backend seeds no env key,
- * so an existing one is written through the real config door first; the create form's env
- * read then lists it in the picker.
+ * a preset's kwargs must name real base-tool params. The secret-reference row picks
+ * `SERVICE_API_TOKEN`, the env key the runner seeds before any run is parked.
  */
 async function authorPresetKwargs(page) {
-  await page.request.post(`${STUDIO_URL}/api/config/env`, {
-    headers: { 'x-api-key': DEMO_KEY, 'content-type': 'application/json' },
-    data: { env: { SERVICE_API_TOKEN: 's3cr3t' } },
-  });
   await page.getByRole('button', { name: 'Create preset' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Name' }).fill('daily_digest');
@@ -1342,7 +1337,7 @@ async function openDeliveryDetail(page, text) {
   await page
     .getByTestId('conversation-exchange')
     .filter({ hasText: text })
-    .getByTestId('exchange-admin-detail')
+    .getByTestId('exchange-owner-detail')
     .locator('summary')
     .click();
 }
@@ -2795,7 +2790,7 @@ const AUTHED_PAGES = [
     // rows (a recycled backend joined onto its fresh life, the writer's own self-deferred
     // line). The docs-demo stack runs bare, where a recycle-class save is refused, so the
     // save's response is the forced roll payload below, and the stored env the tab reads is
-    // forced too (the demo store is empty). The action opens the tab, saves,
+    // forced too, so the rows never depend on the seeded env. The action opens the tab, saves,
     // and waits for the "Worker recycle" region; the Environment variables card is
     // captured whole. Deterministic — the rows come entirely from the forced payload.
     name: 'settings-env-recycle',
