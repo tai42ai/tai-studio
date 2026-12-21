@@ -129,6 +129,14 @@
       "owner": "tai42_skeleton.routers.manifest"
     },
     {
+      "name": "api:model-call",
+      "identity": "caller",
+      "thread": "one-shot",
+      "may_start": ["model-call"],
+      "studio_page": null,
+      "owner": "tai42_skeleton.operations.model_call.operation"
+    },
+    {
       "name": "api:observability",
       "identity": "caller",
       "thread": "none",
@@ -167,6 +175,14 @@
       "may_start": [],
       "studio_page": null,
       "owner": "tai42_skeleton.routers.runs"
+    },
+    {
+      "name": "api:sandbox",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.sandbox"
     },
     {
       "name": "api:schedules",
@@ -286,7 +302,7 @@
       "thread": "one-shot",
       "may_start": ["tool-run", "model-call"],
       "studio_page": "interactions",
-      "owner": "tai42_skeleton.interactions.continuation"
+      "owner": "tai42_skeleton.interactions.continuation_frame"
     },
     {
       "name": "engine",

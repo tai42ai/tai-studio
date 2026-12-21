@@ -3,6 +3,64 @@
     "name": "ask_external",
     "kind": "transformer",
     "multiple": true,
+    "config_schema": {
+      "type": "object",
+      "properties": {
+        "verifier": {
+          "description": "The webhook verifier that authenticates the signed callback, and its per-binding settings.",
+          "properties": {
+            "verifier": {
+              "minLength": 1,
+              "title": "Verifier",
+              "type": "string"
+            },
+            "config": {
+              "additionalProperties": true,
+              "title": "Config",
+              "type": "object"
+            }
+          },
+          "required": ["verifier"],
+          "title": "Verifier",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "async_task",
+    "kind": "backend",
+    "multiple": false,
+    "config_schema": null
+  },
+  {
+    "name": "schedule_task",
+    "kind": "backend",
+    "multiple": false,
+    "config_schema": null
+  },
+  {
+    "name": "studio_demo_label",
+    "kind": "wrapper",
+    "multiple": true,
+    "config_schema": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "title": "Label"
+        }
+      },
+      "required": ["label"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "sync_task",
+    "kind": "backend",
+    "multiple": false,
     "config_schema": null
   }
 ]
