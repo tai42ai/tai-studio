@@ -15,6 +15,8 @@ const LIMITS: PersonLimits = {
     max_lifetime_seconds: null,
     idle_shutdown_seconds: null,
     network_reach: null,
+    environment_reach: null,
+    disk_class: null,
   },
   defaults: {
     max_open_sessions: 5,
@@ -22,6 +24,8 @@ const LIMITS: PersonLimits = {
     max_lifetime_seconds: 86400,
     idle_shutdown_seconds: 600,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   },
   effective: {
     max_open_sessions: 5,
@@ -29,6 +33,8 @@ const LIMITS: PersonLimits = {
     max_lifetime_seconds: 86400,
     idle_shutdown_seconds: 600,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   },
 };
 
@@ -209,6 +215,120 @@ describe('LimitsDialog', () => {
         network_reach: null,
       });
     });
+  });
+
+  it('shows the environment reach and the disk class defaults as their placeholders', async () => {
+    renderDialog();
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('combobox', { name: 'Environment' })).toHaveTextContent(
+      'Default: Packages and images',
+    );
+    expect(
+      within(dialog).getByText(
+        "Base image only: agents this person saves from now on run their kind's base image as it is, with no packages and no image of their own",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: 'Disk class' })).toHaveAttribute(
+      'placeholder',
+      "Default: the provider's own",
+    );
+    expect(
+      within(dialog).getByText(
+        "The provider's class for the saved disks of sessions this person opens from now on; a class the installed provider does not offer refuses those sessions at their open",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the deployment's disk class as the row's placeholder where it names one", async () => {
+    renderDialog({
+      getLimits: vi.fn().mockResolvedValue({
+        ...LIMITS,
+        defaults: { ...LIMITS.defaults, disk_class: 'standard-disk' },
+      }),
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('textbox', { name: 'Disk class' })).toHaveAttribute(
+      'placeholder',
+      'Default: standard-disk',
+    );
+  });
+
+  it('saves a picked environment reach and a typed disk class, trimmed, alone', async () => {
+    const { client } = renderDialog();
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Environment' }));
+    await user.click(await screen.findByRole('option', { name: 'Base image only' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Disk class' }), '  fast-disk ');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', {
+        environment_reach: 'base',
+        disk_class: 'fast-disk',
+      });
+    });
+  });
+
+  it('sends a blanked disk class as null', async () => {
+    const { client } = renderDialog({
+      getLimits: vi.fn().mockResolvedValue({
+        ...LIMITS,
+        override: { ...LIMITS.override, disk_class: 'fast-disk' },
+      }),
+    });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    const disk = await within(dialog).findByRole('textbox', { name: 'Disk class' });
+    expect(disk).toHaveValue('fast-disk');
+    await user.clear(disk);
+    await user.type(disk, '   ');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', { disk_class: null });
+    });
+  });
+
+  it('clears a stored environment reach and disk class with their Use default', async () => {
+    const { client } = renderDialog({
+      getLimits: vi.fn().mockResolvedValue({
+        ...LIMITS,
+        override: { ...LIMITS.override, environment_reach: 'base', disk_class: 'fast-disk' },
+      }),
+    });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Use default Environment' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Use default Disk class' }));
+    expect(within(dialog).getByRole('textbox', { name: 'Disk class' })).toHaveValue('');
+    expect(within(dialog).getByRole('combobox', { name: 'Environment' })).toHaveTextContent(
+      'Default: Packages and images',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', {
+        environment_reach: null,
+        disk_class: null,
+      });
+    });
+  });
+
+  it.each([
+    ['Environment', 'environment_reach must be base or custom'],
+    ['Disk class', 'disk_class must be a non-empty string'],
+  ])('shows a refusal naming its member under the %s row', async (row, refusal) => {
+    renderDialog({ setLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 400)) });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '1');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(within(dialog).getAllByText(refusal)).toHaveLength(1);
+    });
+    expect(within(dialog).getByRole('group', { name: row })).toHaveAccessibleDescription(
+      expect.stringContaining(refusal),
+    );
   });
 
   it('closes on Escape without saving', async () => {
