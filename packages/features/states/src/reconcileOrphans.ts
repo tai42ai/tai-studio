@@ -1,7 +1,7 @@
 /**
  * Read the orphaned open records a declarations-edit reconcile refusal names, from the
  * 422's STRUCTURED body (`{ reconcile: true, orphans: [{subject, kind, id, label}…] }`).
- * The resolve step keys on this data, never on the message prose.
+ * The close step keys on this data, never on the message prose.
  */
 import { ApiError } from '@tai42/api-client';
 

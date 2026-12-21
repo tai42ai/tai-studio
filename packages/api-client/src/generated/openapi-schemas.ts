@@ -1183,7 +1183,10 @@ export type StateTemplateJq = z.infer<typeof stateTemplateJq>;
 export const stateTemplateParameter = z.record(z.string(), z.unknown());
 export type StateTemplateParameter = z.infer<typeof stateTemplateParameter>;
 
-export const stateTemplateReconcile = z.object({ "close": templatedText, "orphans": templatedText, "resolutions": templatedText }).strict();
+export const stateTemplateReconcileInput = z.object({ "check": templatedText.nullable().default(null), "schema": z.record(z.string(), z.unknown()) }).strict();
+export type StateTemplateReconcileInput = z.infer<typeof stateTemplateReconcileInput>;
+
+export const stateTemplateReconcile = z.object({ "close": templatedText, "input": stateTemplateReconcileInput.nullable().default(null), "orphans": templatedText }).strict();
 export type StateTemplateReconcile = z.infer<typeof stateTemplateReconcile>;
 
 export const stateTemplateTrace = z.object({ "enabled": z.boolean().default(false) }).strict();
