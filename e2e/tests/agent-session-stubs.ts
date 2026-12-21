@@ -71,6 +71,7 @@ export function callerSession(
     built_version: 2,
     closed_at: null,
     compute: 'running',
+    disk_class: null,
     expires_at: '2999-01-01T00:00:00Z',
     expiry_cause: 'lifetime',
     forked_from: null,
@@ -118,6 +119,8 @@ export async function stubOpenSessionsLimit(
       max_lifetime_seconds: 86400,
       idle_shutdown_seconds: 1800,
       network_reach: 'open',
+      environment_reach: 'custom',
+      disk_class: null,
     },
   });
 }

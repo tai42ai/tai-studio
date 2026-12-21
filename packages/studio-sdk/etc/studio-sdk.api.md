@@ -597,6 +597,7 @@ export function callerSessionsQuery(api: ApiClient): {
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -2502,6 +2503,8 @@ export function myLimitsQuery(api: ApiClient): {
     queryFn: (input: {
         readonly signal: AbortSignal;
     }) => Promise<{
+        disk_class: string | null;
+        environment_reach: "custom" | "base";
         idle_shutdown_seconds: number;
         max_agents: {
             limit: number;
@@ -2697,6 +2700,7 @@ export function ownSessionRowsQuery<R extends TargetedRecord>(api: ApiClient, ro
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -3921,6 +3925,7 @@ export function sessionPickerQuery(api: ApiClient, kind: TargetKind | undefined)
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -4052,14 +4057,6 @@ export type SharedInstallBody = Pick<MarketplaceInstallBody, Exclude<keyof Marke
 
 // @public
 export type SharedWith = readonly string[] | '*' | null;
-
-// @public
-export interface ShareEnds {
-    // (undocumented)
-    readonly failed: (line: WriteFailureProps) => void;
-    // (undocumented)
-    readonly opened: () => void;
-}
 
 // @public
 export interface ShareRefusal {
@@ -5278,12 +5275,6 @@ export function useSearchDraft(committedValue: string): readonly [string, (value
 export function useSessionTargets<R extends TargetedRecord>(owned: (row: R) => boolean, sessions: SessionsRead): SessionTargets<R>;
 
 // @public
-export function useShareLine(view: unknown): {
-    readonly ends: ShareEnds;
-    readonly line: WriteFailureProps | null;
-};
-
-// @public
 export function useSubjectFields(): {
     target: string;
     setTarget: Dispatch<SetStateAction<string>>;
@@ -5314,6 +5305,12 @@ export function useToolMetaWriteAccess(): ToolMetaWriteAccess;
 
 // @public
 export function useViewMode(surface: string, fallback?: ViewMode): readonly [ViewMode, (mode: ViewMode) => void];
+
+// @public
+export function useWriteLine(view: unknown): {
+    readonly ends: WriteLineEnds;
+    readonly line: Required<WriteFailureProps> | null;
+};
 
 // @public
 export function validateAgainstSchema(schema: JsonSchema, value: unknown, options?: ValidateOptions): SchemaFormErrors;
@@ -5410,6 +5407,14 @@ export interface WriteFailureProps {
     readonly about?: string;
     readonly error: unknown;
     readonly scope: string;
+}
+
+// @public
+export interface WriteLineEnds {
+    // (undocumented)
+    readonly failed: (line: Required<WriteFailureProps>) => void;
+    // (undocumented)
+    readonly opened: () => void;
 }
 
 // @public

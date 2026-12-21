@@ -20,12 +20,6 @@ export interface ShareRefusal {
   readonly error: unknown;
 }
 
-/** A page's ends of a share dialog it hosts: its opening, and a refusal's line for its seat. */
-export interface ShareEnds {
-  readonly opened: () => void;
-  readonly failed: (line: WriteFailureProps) => void;
-}
-
 /** The page line of `refusal`, naming the write and `record` (its kind and name). */
 export function shareRefusalLine(
   refusal: ShareRefusal,

@@ -16,7 +16,6 @@ import {
   errorMessage,
   ErrorState,
   ownsRecord,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
@@ -24,6 +23,7 @@ import {
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -44,7 +44,7 @@ export function HooksList({
   /** The hook a deep link points at, if any. */
   readonly highlight?: string;
   /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  readonly shareEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
 

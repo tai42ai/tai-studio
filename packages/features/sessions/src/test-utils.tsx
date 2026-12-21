@@ -108,6 +108,7 @@ export function makeSession(overrides: Partial<schemas.Session> = {}): schemas.S
     built_version: null,
     closed_at: null,
     compute: 'running',
+    disk_class: null,
     expires_at: '2999-01-01T00:00:00Z',
     expiry_cause: 'lifetime',
     forked_from: null,

@@ -186,7 +186,7 @@ export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from '
 export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
 export type { RadioGroupProps, RadioOption } from './radio-group';
 export { RadioGroup } from './radio-group';
-export type { RecordShareDialogProps, ShareEnds, ShareRefusal } from './record-share-dialog';
+export type { RecordShareDialogProps, ShareRefusal } from './record-share-dialog';
 export { RecordShareDialog, shareRefusalLine } from './record-share-dialog';
 export type { RecordTargetProps } from './record-target';
 export { RecordTarget, SessionTargetsFailure } from './record-target';

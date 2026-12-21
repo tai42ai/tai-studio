@@ -124,6 +124,7 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
           confirmLabel="Erase"
           pendingLabel="Erasing"
           confirmVariant="danger"
+          cancelDisabled={rec.eraseMutation.isPending}
           isPending={rec.eraseMutation.isPending}
           failure={{ error: rec.eraseMutation.error, scope: 'erase record' }}
           onConfirm={() => {

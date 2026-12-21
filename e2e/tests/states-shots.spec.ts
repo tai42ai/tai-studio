@@ -207,6 +207,95 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
     );
   }
 
+  /** The label of the close button when the refusal names two records. */
+  const CLOSE_RECORDS = 'Close 2 record items and save';
+
+  /**
+   * Give the seeded template a declarations schema and a close program that takes an input,
+   * and refuse the declarations save the way the skeleton does while open records are left
+   * uncovered. Served here: a template that closes records would change the seeded ones.
+   */
+  async function stubOpenRecordsRefusal(page: Page): Promise<void> {
+    await page.route(
+      (url) => url.pathname === '/api/state-templates',
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        const response = await route.fetch();
+        const body = (await response.json()) as { data: { name: string }[] };
+        await route.fulfill({
+          response,
+          json: {
+            ...body,
+            data: body.data.map((template) =>
+              template.name === TEMPLATE
+                ? {
+                    ...template,
+                    declarations: {
+                      schema: {
+                        type: 'object',
+                        properties: { locale: { type: 'string', title: 'Default locale' } },
+                      },
+                      check: null,
+                    },
+                    reconcile: {
+                      orphans: { content: '[]' },
+                      close: { content: '[]' },
+                      input: {
+                        schema: {
+                          type: 'object',
+                          properties: {
+                            reason: {
+                              type: 'string',
+                              title: 'Reason',
+                              description: 'Written on every record this save closes.',
+                            },
+                          },
+                          required: ['reason'],
+                        },
+                        check: null,
+                      },
+                    },
+                  }
+                : template,
+            ),
+          },
+        });
+      },
+    );
+    await page.route(
+      (url) => url.pathname === `/api/states/${STATE}/attachments/${TEMPLATE}`,
+      async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          status: 422,
+          json: {
+            error: `updating the declarations of template '${TEMPLATE}' on state '${STATE}' would orphan 2 open records`,
+            reconcile: true,
+            orphans: [
+              { subject: 't-001', kind: 'thread', id: 'n1', label: 'Acme welcome note' },
+              { subject: 't-002', kind: 'thread', id: 'n2', label: null },
+            ],
+          },
+        });
+      },
+    );
+  }
+
+  /** Save the declarations into the refusal, so the dialog lists the open records. */
+  async function openRecordsRefusal(page: Page): Promise<Locator> {
+    await page.getByRole('button', { name: 'Edit declarations' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await dialog.getByRole('button', { name: CLOSE_RECORDS }).waitFor({ state: 'visible' });
+    return dialog;
+  }
+
   /** One captured States screen, with a POPULATED-content
    * signal (never a bare timeout) and, where the frame drives the page into a state, the
    * action that gets it there. */
@@ -489,6 +578,32 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
         await dialog.getByTestId('binding-jq-migration-program').scrollIntoViewIfNeeded();
       },
       showsRefusal: true,
+    },
+    {
+      // The declarations save the server refused over open records: the dialog lists them and
+      // asks for the template's close input, which holds the save until it is given.
+      name: 'states-declarations-open-records',
+      path: `/states?state=${STATE}&tab=templates`,
+      setup: stubOpenRecordsRefusal,
+      ready: (page) => page.getByRole('button', { name: 'Edit declarations' }),
+      action: async (page) => {
+        const dialog = await openRecordsRefusal(page);
+        await expect(dialog.getByRole('button', { name: CLOSE_RECORDS })).toBeDisabled();
+        await dialog.getByRole('button', { name: CLOSE_RECORDS }).scrollIntoViewIfNeeded();
+      },
+    },
+    {
+      // The same dialog with the close input given, ready to close the records and save.
+      name: 'states-declarations-close-input',
+      path: `/states?state=${STATE}&tab=templates`,
+      setup: stubOpenRecordsRefusal,
+      ready: (page) => page.getByRole('button', { name: 'Edit declarations' }),
+      action: async (page) => {
+        const dialog = await openRecordsRefusal(page);
+        await dialog.getByLabel('Reason').fill('No longer tracked');
+        await expect(dialog.getByRole('button', { name: CLOSE_RECORDS })).toBeEnabled();
+        await dialog.getByRole('button', { name: CLOSE_RECORDS }).scrollIntoViewIfNeeded();
+      },
     },
     {
       // The History tab of a state no migration ever ran on. The list is served here: the

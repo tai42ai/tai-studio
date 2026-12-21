@@ -57,6 +57,12 @@ function seedAttachment(
   }
 }
 
+/** An attach the server refused: the template it sent, and how. */
+export interface AttachFailure {
+  readonly error: unknown;
+  readonly template: string;
+}
+
 export interface AttachTemplateDialogProps {
   readonly stateName: string;
   readonly schema: JsonSchema;
@@ -66,6 +72,8 @@ export interface AttachTemplateDialogProps {
   readonly onClose: () => void;
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
+  /** Told of every refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: (failure: AttachFailure) => void;
   readonly onAttached: (attached: StateAttached) => void;
 }
 
@@ -120,6 +128,7 @@ export function AttachTemplateDialog({
   catalog,
   onClose,
   onAttempt,
+  onFailed,
   onAttached,
 }: AttachTemplateDialogProps): ReactNode {
   const api = useApi();
@@ -141,7 +150,11 @@ export function AttachTemplateDialog({
   }));
 
   const attachMutation = useMutation({
-    mutationFn: (body: StateAttachBody) => api.attachStateTemplate(stateName, template, body),
+    mutationFn: (sent: { readonly template: string; readonly body: StateAttachBody }) =>
+      api.attachStateTemplate(stateName, sent.template, sent.body),
+    onError: (error, sent) => {
+      onFailed({ error, template: sent.template });
+    },
   });
 
   const onSubmit = async (): Promise<void> => {
@@ -149,10 +162,13 @@ export function AttachTemplateDialog({
     const pathParts = path === '' ? [] : path.split('/');
     const attached = await migration.run((body) =>
       attachMutation.mutateAsync({
-        path: pathParts,
-        parameters: (params ?? {}) as Record<string, unknown>,
-        declarations: (declarations ?? {}) as Record<string, unknown>,
-        migration: body,
+        template,
+        body: {
+          path: pathParts,
+          parameters: (params ?? {}) as Record<string, unknown>,
+          declarations: (declarations ?? {}) as Record<string, unknown>,
+          migration: body,
+        },
       }),
     );
     onAttached(attached);

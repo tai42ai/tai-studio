@@ -9,7 +9,8 @@
  * The whole surface reads OFF proactively: a deployment with no state store reports
  * the `states` kind `off`, so the page shows the muted `FeatureDisabled` note instead
  * of a list whose every read is empty and every write refuses. With the feature on, the
- * pending-saves card sits under the header on every view.
+ * pending-saves card sits under the header on every view, below the line of a write refused
+ * after its dialog was gone.
  */
 import {
   Card,
@@ -20,8 +21,10 @@ import {
   type PageProps,
   useFeatureOff,
   useFeatureOffMessage,
+  useWriteLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { PendingSavesCard } from './PendingSavesCard';
 import { RecordPage } from './RecordPage';
@@ -34,6 +37,13 @@ export function StatesPage({ search }: PageProps<'states'>): ReactNode {
   const templateName = search.template;
   const recordMode = selected !== undefined && search.subject !== undefined;
   const pane = selected !== undefined ? 'detail' : 'list';
+  const { state, template, subject, target } = search;
+  const view = useMemo(
+    () => ({ state, template, subject, target }),
+    [state, template, subject, target],
+  );
+  // A write refused once its dialog is gone stands under the header.
+  const { ends: writeEnds, line: writeLine } = useWriteLine(view);
 
   // Proactive OFF read off the kind-status table (no write is attempted here): the
   // server's own `detail` line is the remediation message. OFF is a state, not an error.
@@ -48,8 +58,10 @@ export function StatesPage({ search }: PageProps<'states'>): ReactNode {
         description="A state is a declared JSON document kept per subject and checked against its schema on every write. A preset, conversation route, hook or schedule that binds a state reads the record into the run's input before the run and writes the result back after it; plugins and the API write records too, and you can edit one here. Each state's Consumers tab lists what binds it."
       />
 
+      {writeLine === null ? null : <WriteFailure {...writeLine} />}
+
       <FailedRefreshBoundary noun="states">
-        {off && offMessage !== null ? null : <PendingSavesCard />}
+        {off && offMessage !== null ? null : <PendingSavesCard writeEnds={writeEnds} />}
 
         {off && offMessage !== null ? (
           <Card>
@@ -66,12 +78,17 @@ export function StatesPage({ search }: PageProps<'states'>): ReactNode {
         ) : (
           <div className="tai-split" data-pane={pane}>
             <div className="tai-split-list">
-              <StatesList selected={selected} />
+              <StatesList selected={selected} writeEnds={writeEnds} />
             </div>
 
             <div className="tai-split-detail">
               {selected !== undefined ? (
-                <StateDetail key={selected} name={selected} tab={search.tab} />
+                <StateDetail
+                  key={selected}
+                  name={selected}
+                  tab={search.tab}
+                  writeEnds={writeEnds}
+                />
               ) : (
                 <Card>
                   <EmptyState

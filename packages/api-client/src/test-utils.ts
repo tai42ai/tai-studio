@@ -16,6 +16,7 @@ export const SESSION_RECORD = {
   state: 'idle',
   keep_running: false,
   network: 'egress',
+  disk_class: null,
   sandbox_session_id: 'sb-1',
   opened_at: TIME,
   last_turn_at: null,

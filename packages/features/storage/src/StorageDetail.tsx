@@ -21,12 +21,12 @@ import {
   formatBytes,
   isFeatureDisabled,
   OwnershipBadges,
-  type ShareEnds,
   Skeleton,
   Spinner,
   useApi,
   useAppNavigate,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useId, useState } from 'react';
@@ -161,7 +161,7 @@ export function StorageDetail({
 }: {
   readonly id: string;
   /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: ShareEnds;
+  readonly shareEnds: WriteLineEnds;
   readonly doors: StorageDoors;
   /** The active `?q=`, kept by the links that clear the selection. */
   readonly filter: string | undefined;

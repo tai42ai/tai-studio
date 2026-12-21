@@ -213,6 +213,7 @@ export type {
   DisplayBlockKind,
   DoorDeclaration,
   DoorListing,
+  EnvironmentReach,
   Extension,
   FieldWording,
   FilePut,

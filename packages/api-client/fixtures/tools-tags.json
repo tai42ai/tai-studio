@@ -1,34 +1,1970 @@
 [
   {
-    "name": "echo",
-    "description": null,
-    "tags": [],
+    "name": "add_agents_entries",
+    "description": "Add ``entries`` to the manifest's ``agents`` section (``replace`` swaps colliding titles) and reload.",
+    "tags": ["manifest"],
+    "hidden": false,
     "badges": [],
-    "hidden": false,
     "schedulable": false
   },
   {
-    "name": "paris_weather",
-    "description": null,
-    "tags": ["geo"],
-    "badges": ["network"],
+    "name": "add_mcp_entries",
+    "description": "Add ``entries`` to the manifest's ``mcp`` section (``replace`` swaps colliding titles) and reload.",
+    "tags": ["manifest"],
     "hidden": false,
-    "schedulable": false
-  },
-  {
-    "name": "quick",
-    "description": null,
-    "tags": ["scratch"],
     "badges": [],
-    "hidden": false,
     "schedulable": false
   },
   {
-    "name": "weather",
-    "description": null,
-    "tags": [],
-    "badges": ["network"],
+    "name": "add_tools_entries",
+    "description": "Add ``entries`` to the manifest's ``tools`` section (``replace`` swaps colliding titles) and reload.",
+    "tags": ["manifest"],
     "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "answer_interaction",
+    "description": "Answer a pending interaction through the authenticated human door.\n\nA value is checked as given; a person's typed reply (the body's ``answer_text``) is read by the\nreply reader first.\n\nThe ask's gate (after the existence/format/status guards): only a caller who reads the ask\n(:class:`~tai42_skeleton.interactions.readers.AskReader`) answers it; every other caller is a\nloud ``403``. This gate is sound ONLY because a caller can never obtain a question's callback\nticket — the ticket is delivered exclusively over the configured channel (never on any\nread/stream frame), so the unauthenticated callback route stays the sole ticket-bearing\nsurface and no filtered stream leaks it.",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "apply_state_record",
+    "description": "Apply an ordered op batch to a subject's document.\n\nRefused if a whole-path write violates an attached path's regime; idempotent on a\nreplayed ``op_id``.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "apply_state_template_jq",
+    "description": "Apply an ``update``-purpose ``template_jq`` program to one subject.\n\nIts jq returns a template-relative op batch applied through the same chokepoint as a\ndelta — regimes, the composing-shape guard, trace stamping and ``op_id`` idempotency all\nhold. ``program`` may be unqualified or ``<template>.<name>``. An unknown program is a\n404; an ambiguous unqualified name, an ``input``-purpose name, or a program that fails to\nevaluate or returns the wrong shape is a 422.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "ask",
+    "description": "Ask a human a question mid-run.\n\nIn \"sync\" mode block until they answer; in \"async\" mode park the caller and return a\nsuspension sentinel immediately.\n\nArgs:\n    question: The question shown to the human.\n    answer_format: How the answer (the result's ``answer``) is collected and typed:\n        - \"text\": free-form text, returned as a string.\n        - \"confirm\": a yes/no choice, returned as a bool.\n        - \"select\": one value from ``options``, the chosen string returned.\n        - \"form\": a structured object validated against ``schema``, returned\n          as a dict.\n        - \"external\": the human acts on an EXTERNAL surface (sign, approve,\n          pay) reached through ``link``, and the external system delivers the\n          answer through a public callback URL. Returns the callback payload.\n        - \"free\": any JSON value, returned as given (checked against ``schema``\n          when one is given).\n    options: For \"select\", the allowed values (required) — the answer is one of\n        them. For \"text\", an OPTIONAL list of suggested replies: a tap submits that\n        option's text as the free-text answer (any string is still accepted), so it\n        is a convenience, not a constraint. Forbidden for every other format.\n    schema: A JSON schema describing the answer; required for \"form\", optional for\n        \"external\" and \"free\" (the answer is checked against it). A \"form\"\n        delivered over a ``channel`` must use the channel-deliverable subset\n        (it is answered on a server-rendered page): root object with a\n        non-empty ``properties`` map, every property a scalar\n        (string/boolean/integer/number), ``enum`` only on a string property\n        (a non-empty list of strings), and ``required`` naming only declared\n        properties. A richer schema is rejected before the question is stored.\n    group_id: An optional thread key grouping related questions.\n    timeout: Seconds to wait before raising; defaults to the configured\n        interactions timeout.\n    link: Required for \"external\", forbidden otherwise. A URL template\n        containing the literal placeholder ``{callback_url}``, which is\n        substituted with the public callback URL before the human visits it.\n    channel: Optional name of a registered delivery channel that pushes the\n        question to a human on an external medium (e.g. a chat or SMS\n        channel) and bridges the reply back. Omit for the default inbox\n        surface. Forbids ``link`` — the channel owns delivery. A ``form``\n        question is delivered only over a channel that advertises form\n        delivery; a channel without that capability refuses it loudly, and its\n        ``schema`` must use the channel-deliverable subset (see ``schema``).\n        An unknown name is rejected before the question is stored.\n    recipient: Optional per-call address (chat id, phone number, ...) the\n        named channel sends to; the channel validates it against its\n        operator allowlist and refuses an unlisted address. Omit to use\n        the channel's operator-configured default recipient. Requires\n        ``channel`` — an address is meaningless without one.\n    audience: The principal this question is addressed to. Left unset, a\n        non-administrator's question is addressed to their own principal and\n        an administrator's to the administrators. Distinct from\n        ``recipient``, which is a channel delivery address, not a principal.\n    media: Optional display-only images and links shown WITH the question in\n        the Studio inbox; each item is an object\n        ``{\"kind\": \"image\"|\"link\", \"url\": ..., \"caption\": ...?}``. For an\n        ``image`` the url is an absolute ``https`` URL or a ``data:image/*``\n        URI (remote images are https-only — the inbox CSP blocks ``http:``\n        images); for a ``link`` it is an absolute ``http(s)`` URL. A\n        ``data:image/*`` URI is stored by the platform and the record keeps a\n        served reference to it, not the inline bytes. ``caption`` is the image\n        alt text or link label. The item count is bounded by a loose platform\n        guard, within a per-request total URI budget. Media is display-only —\n        the human still answers via ``answer_format``. It renders in the Studio\n        inbox AND, when a ``channel`` delivers the question, rides the delivery so\n        the channel shows it alongside the question text; a channel that renders\n        only text ignores it (media is an enhancement, never a refusal). Invalid\n        media fails the call before the question is stored.\n    mode: The wait discipline. \"sync\" (the default) blocks and returns the\n        answer object (see Returns). \"async\" PARKS the caller: it stores (and optionally\n        delivers) the question but returns a suspension sentinel immediately,\n        and a later answer or expiry resumes the run's driver out of band.\n        An \"async\" ask requires a resuming driver bound by the engine.\n    expiry_at: The async park deadline — when the parked question expires.\n        Only valid with mode=\"async\" and mutually exclusive with ``timeout``.\n    on_mismatch: What a channel-delivered ask does with a participant reply the\n        answer door REJECTS on a LIVE ask (its format did not fit):\n        - \"retry\" (the default): keep the ask parked and tell the participant what\n          is expected so they answer again in place.\n        - \"bridge\": treat an unmatched reply as a DIGRESSION — keep the ask\n          parked with NO participant notice and hand the reply to the conversation\n          as a fresh routed turn, so the ask ends only by a real answer or its\n          timeout, never by unmatched input.\n        Takes effect only on a channel-delivered ask; an inbox-only ask ignores it.\n    data: Per-send enrichment for a \"form\" ask (forbidden otherwise). An object\n        ``{\"values\": {prop: value}, \"options\": {prop: [{\"value\", \"label\"?}]}}``:\n        ``values`` prefills a property's control with a known value (validated\n        against that property's schema); ``options`` supplies a per-send choice\n        list for a string property, REPLACING its schema ``enum`` for this send\n        only (labels shown, values submitted). Unknown property, a value that\n        fails its schema, or options on a non-string property is rejected before\n        the question is stored.\n    pages: Per-send step layout for a \"form\" ask (forbidden otherwise). A list of\n        ``{\"title\": ..., \"elements\": [...]}`` splitting the form into ordered steps.\n        ``elements`` is the page's ordered list, drawn in that order: a field\n        ``{\"kind\": \"field\", \"name\": prop}`` or a display block (``heading``/``body``/\n        ``image``); every top-level property must appear as a field on exactly one\n        page. Omit for a single-page form. The submitted answer is the union of all\n        pages' fields.\n    reaction_tool: The handler tool run whenever a declared reaction trigger fires on\n        a \"form\" ask, under the park's rebound identity and state context (forbidden on\n        every other format). Pairs with ``reactions`` — each requires the other — and a\n        reacting form must use ``mode=\"async\"``. A reacting form delivered over a\n        ``channel`` requires that channel to advertise form reaction (refused loudly\n        otherwise); a ``channel``-less reacting form is served by the in-app reaction\n        door. Omit both ``reaction_tool`` and ``reactions`` for a static form.\n    reactions: The reaction declaration for a \"form\" ask (forbidden otherwise). An\n        object declaring the triggers — ``field_changed``, ``page_advanced``,\n        ``submitted`` — that run ``reaction_tool`` while the form is open, and the\n        ``choices`` fields a reaction may re-supply (any ``choices`` field requires the\n        ``submitted`` trigger). Pairs with ``reaction_tool`` — each requires the other.\n    wording: The caller's per-send catalogue of the question's platform-drawn texts, in the\n        end-user's language (absent, every surface shows its own word). An object grouped by\n        what each word decorates — ``form`` (a form's chrome: title/open/cancel/back/submit,\n        review line, the refusal summary line, the could-not-update sentence, the\n        step-progress line, and per-field picker placeholders, yes/no words, length hint,\n        required sentence and list words), ``choice`` (a choice list's control\n        label, numbered-reply hint, group name), ``answer`` (a non-form question's open /\n        affirmative / negative / submit controls, reply hint, and the ``rejected`` /\n        ``rejected_final`` refusal sentences), ``lines`` (the delivery message's answer-link /\n        deadline / reply / options lines), ``answer_page`` (the confirm/done/awaiting pages,\n        the form page's submitted copy and its own validation/error sentences) and ``status``\n        (in-flight and settled status copy). Each member is admitted only on a send that draws\n        it; a member a format has no control for is refused loudly.\n    to: Who the question is addressed to. \"user\" (the default) is a human answered\n        through the inbox/callback/channel surfaces. \"caller\" addresses another RUN:\n        the ask carries NO out-of-band delivery — it parks this run and its answer is\n        handed back by the run that resolves it. A \"caller\" ask is always mode=\"async\".\n    payload: A structured value a \"caller\" ask hands the resolving run in place of (or\n        beside) ``question``; when given, ``question`` may be empty. Forbidden for \"user\".\n    on_expiry: What happens when a parked ask's deadline lapses unanswered. \"kill\" (the\n        default) tears the whole run chain down; \"resume\" resumes with the expiry marker.\n        Applies only to an async park.\n\nReturns:\n    In \"sync\" mode the object ``{\"answer\", \"reply_to\", \"params\"}``: ``answer`` is the typed\n    answer (text -> str, confirm -> bool, select -> chosen value, form -> validated dict,\n    external -> the callback payload); ``reply_to`` is the message the answering reply quoted\n    (``{\"message_id\", \"status\", \"text\"}``), or null when it quoted none or the answer did not\n    come over a channel; ``params`` is the channel's extra detail of the answering tap or\n    reply, or null. In \"async\" mode the park sentinel; the run's driver later hands the same\n    object back as the ask's result.\n\nRaises:\n    InteractionTimeoutError: No answer arrived before the timeout elapsed.\n    InteractionLimitError: Too many questions are already open (the\n        ``max_concurrent`` guard tripped).\n    ValueError: The ``answer_format``, its argument combination, the\n        ``channel`` combination, or the ``audience`` (blank, or naming no\n        principal: ``audience <id> names no principal``) is invalid.\n    AudienceOutsidePersonError: A non-administrator addressed a principal\n        outside their own person.\n    RuntimeError: An ``external`` question (or one bound to a ``channel``)\n        was asked without ``TAI_PUBLIC_BASE_URL`` configured.",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "attach_state_template",
+    "description": "Attach ``template`` on the state at the body's ``path`` with its parameters and static declarations.\n\nRecomposes and validates the effective schema in one transaction. Over stored records a schema that removes or\nnarrows a field, or that a record does not fit, is refused unless the body's ``migration``\n(``{\"program\": \"<jq>\"}``) rewrites them, as on a re-declare. ``version`` answers the declaration's new version and\n``migrated`` how many documents were rewritten.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_active_tasks",
+    "description": "List the tasks running now, on every worker or the one named.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_cancel_task",
+    "description": "Cancel a task: keep a task that has not started from running; with ``terminate`` also stop it while it runs.\n\nA backend that does not serve ``terminate=True`` refuses it; one that cannot cancel a\nrunning task without stopping it refuses ``terminate=False`` for a running task; a worker\nthat answers that it cannot stop the task it runs refuses ``terminate=True`` for that task.\nEach refusal raises ``UnsupportedBackendTool``. The reply says what was done, or that the\nstop was requested but not confirmed.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_delete_schedule",
+    "description": "Delete a schedule, its owner's act.\n\nReplies ``{\"status\": \"deleted\", \"name\"}``, or ``not_found`` when no schedule of that name is\nthe caller's own.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_export_schedules",
+    "description": "Export every schedule as a ``ScheduleRecord`` dump that ``backend_import_schedules`` takes back.\n\nEach record carries the schedule's ``name``, the ``target_kind`` and ``target_name`` it fires, its ``args`` and\n``kwargs``, its ``cadence``, ``paused`` and its ``ownership`` — its definition, never its\nruntime state. Entered by the platform's own export alone; a direct dispatch is refused with\n``DirectScheduleExportError`` before any schedule is read.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_get_schedule",
+    "description": "Get one schedule: its listing row plus the ``args`` and ``kwargs`` it fires its target with.\n\nReplies ``{\"status\": \"not_found\", \"name\": name}`` when no schedule of that name is in the\ncaller's reach; a disabled schedule the caller reads as a sharee is refused.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_import_schedules",
+    "description": "Write schedule records produced by ``backend_export_schedules`` for the platform door that entered it.\n\nThe backend half of the platform's own schedule write (the backup restore): that door\ndecided each record's ownership and reserved kwargs, which are written as given. A dispatch\nno platform door entered is refused with ``ReservedScheduleKeyError`` before any record is\nread, nothing written.\n\nEach entry is validated as a ``ScheduleRecord``, its ownership and ``runs_as`` pair as the\none ownership check reads them, and written as the schedule of its name, its ``args`` and\n``kwargs`` as the JSON data a job carries. Under ``mode=\"skip\"`` (the default) a name already\nstored is left untouched and its row's index listed in ``skipped_existing``; under\n``overwrite`` it is replaced. A new name is created under both.\n\nA record the backend cannot represent is refused as an error row before any write: a\ncadence its scheduler cannot fire, and a paused record on a backend that holds no paused\nschedule (counted in ``skipped`` too). A record that fails validation, whose arguments have\nno faithful JSON form, or whose write fails is an error row with its reason; the other\nrecords still import.\n\nReplies a ``ScheduleImportReport`` dump: ``created``, ``updated``, ``skipped``,\n``skipped_existing`` and ``errors`` (each ``{\"index\", \"name\", \"error\"}``).",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_list_active_workers",
+    "description": "List the names of the workers alive now.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_list_failed_tasks",
+    "description": "List the tasks that failed, as the backend retains them.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_list_schedules",
+    "description": "List every schedule in the caller's reach, paused or not.\n\nEach row carries the schedule's ``name``, the ``target_kind`` and ``target_name`` it fires, its ``cadence``,\n``paused``, its ownership fields (``enabled``, ``owner``, ``visibility``,\n``shared_with``), its next run (``next_run_at_ts`` and ``next_run_at_iso``, ``None`` when\nit has none) and its last scheduling ``error`` — never its arguments.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_pause_schedule",
+    "description": "Pause a schedule: it is kept, and fires no more until it is resumed.\n\nReplies ``{\"status\": \"paused\", \"name\"}``, or ``not_found`` when no schedule of that name\nis the caller's own. A backend that holds no paused schedule refuses the call with\n``UnsupportedBackendTool`` and leaves the schedule as it is.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_ping_worker",
+    "description": "Ping every worker, or the one named, and reply the answers of those alive.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_registered_tasks",
+    "description": "List the task names the workers can run, on every worker or the one named.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_reserved_tasks",
+    "description": "List the tasks taken off the queue and waiting for a free worker slot.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_resume_schedule",
+    "description": "Resume a paused schedule, so it fires on its cadence again.\n\nReplies ``{\"status\": \"resumed\", \"name\"}``, or ``not_found`` when no schedule of that name\nis the caller's own. On a backend that holds no paused schedule, no stored schedule is\npaused, and nothing is written.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_run_schedule_now",
+    "description": "Run a schedule at once; its cadence is kept. The run is a use of the schedule.\n\nReplies ``{\"status\": \"queued\", \"name\"}``, or ``not_found`` when no schedule of that name is\nin the caller's reach; a disabled schedule is refused ``schedule <name> is disabled``.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_schedule_exists",
+    "description": "Whether a schedule with the given name is in the caller's reach.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_scheduled_tasks",
+    "description": "List each task deferred by an ``eta`` or ``countdown``, by its id, with its due time.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_share_schedule",
+    "description": "Share a schedule with the principals named, or with ``\"*\"`` (the whole deployment), its owner's act.\n\nReplies ``{\"status\": \"shared\", \"name\", \"shared_with\"}``, or ``not_found`` when no schedule\nof that name is the caller's own.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_task_result",
+    "description": "Reply the result of a finished task.\n\nWith a ``timeout``, wait up to that many seconds for the task to finish; with none, read\nits state at once. A task still unfinished replies ``Task <id> is not ready (status:\n<status>)``; a failed task raises its failure.\n\nA job does not wait for another job's result: given a ``timeout`` inside a job, it raises\n``RuntimeError`` (a job chains the next one with ``callback_kwargs``).",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_task_status",
+    "description": "Reply the backend's status word for a task.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_unshare_schedule",
+    "description": "Return a schedule to private, its owner's act.\n\nReplies ``{\"status\": \"private\", \"name\", \"shared_with\": null}``, or ``not_found`` when no\nschedule of that name is the caller's own.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_update_schedule",
+    "description": "Change a schedule's cadence, its next run, or both, in one step.\n\n- ``new_schedule``: seconds (int/float), a 5-field crontab string, or a cadence dict; the\n  new cadence. Omitted, the cadence is kept.\n- ``next_run_in_ms``: the next run, in milliseconds from now.\n- ``next_run_at_ts``: the next run, as a POSIX timestamp. Ignored when ``next_run_in_ms``\n  is given.\n\nA new cadence without a next run takes its next run from the backend's own rule for a new\ncadence. Replies ``{\"status\": \"updated\", \"name\", \"previous_schedule\", \"new_schedule\",\n\"next_run_at_ts\", \"next_run_at_iso\"}``; ``{\"status\": \"skipped\", \"name\", \"message\"}`` when\nnothing is given; ``{\"status\": \"not_found\", \"name\"}`` when no schedule of that name is the\ncaller's own.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_worker_queues",
+    "description": "List the queues the workers consume, for every worker or the one named.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_worker_stats",
+    "description": "Reply the workers' runtime statistics, for every worker or the one named.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "backend_write_input_schedule",
+    "description": "Write the recurring schedule ``name`` whose fires hand an input to a session or an agent, its owner's act.\n\nThe write half of the platform's schedule create for a target that runs no tool: ``kwargs`` are the\nreserved door stamps the create door decided (the input, the subject, the binding, the identity and the\nstart program), written as given. A dispatch no platform door entered is refused with\n``ReservedScheduleKeyError`` before anything is written. A new name is owned by the owner the write decided;\na name already stored is its owner's edit, its ownership kept.",
+    "tags": ["backend"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "cancel_interaction",
+    "description": "Cancel a pending interaction — WITHDRAW one specific ask without answering or deleting its thread.\n\nThe mirror of ``answer_interaction`` for the terminal-without-an-answer case: it\ntakes the pending question's whole run down through the status-gated kill seam\n(``kill_park``) — every open ask of the run, nested runs and the callers waiting on it —\nso NO continuation fires — nothing of the run is resumed — and the removed event\nrides tagged ``reason=\"cancelled\"`` so a live operator surface tells a deliberate\nwithdrawal apart from a timeout/expiry removal. A door that started the run is delivered\nthe ``withdrawn`` terminal: nothing is said to the person.\n\nA session's ask is no run chain: its cancel withdraws it — the ask leaves every inbox — and\nfires its stored continuation with the cancel provenance, so its session hands the withdrawal\non; a later answer, and a cancel of an ask already withdrawn, meet ``409 ask <id> was withdrawn\n(<cause>)``.\n\nStatus-gated exactly like the answer door, by what the store still holds for the id: a\nPENDING (or parked) question cancels; a held ``answered`` question is a loud ``409``\nconflict; a session's ask held ``withdrawn`` meets the withdrawal's ``409`` above — a re-cancel\namong them — and so, until the ask's expiry, does an id with no state whose withdrawn mark\nstands: a session's ask withdrawn before it was persisted, and a question of a paused run\nthat a later call on its thread took down. Any other id with no state is a ``404``,\nwhatever ended it, as at the answer door; so the teardown re-run on a cancelled run\nchain's ask is a clean no-op, and its re-cancel reports the question gone rather than\ndouble-tearing anything down. It is a TEARDOWN door, so unlike the user-facing answer door it\naccepts a CALLER ask (``to=\"caller\"``) as well as a user ask, and unlike the answer door it is\nanswer-format-AGNOSTIC: an EXTERNAL ask is a pending ask an operator may withdraw, so it is\ncancellable too.\n\nThe teardown ends the question and, for a question delivered over a channel before its\ndeadline, owes that channel one settle, completed as this door returns where the channel is\nreachable and behind the door otherwise; the rest of the run's takedown is durable and\nfinishes behind the door. The question already sent stays on the medium: a\nparticipant who still answers it reaches the callback door, which answers a question whose\nstate is gone with a ``404`` and a withdrawn one with the withdrawal's ``409``; the inbound\nladder maps either to a fresh bridged turn.\n\nThe gate is ``answer_interaction``'s (after the existence/status guards): only a caller who\nreads the ask cancels it; every other caller is a loud ``403``.",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "cancel_parked",
+    "description": "Cancel the parked interactions named in ``ids`` on the current run's subject, taking each one's run down.\n\nEach named interaction's whole run is taken down for good — every open ask of the run, nested\nruns and the callers waiting on it; nothing of the run is resumed; the channel that delivered\nan ask releases what it held for it, so the person's address is free for the\nnext ask at once, and nothing is said to the person. Use it to withdraw asks a run no longer\nneeds answered.\n\nArgs:\n    ids: The parked interaction ids to cancel (from ``list_parked``).\n\nReturns:\n    The visit outcome naming the ids cancelled.",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "check_state_records",
+    "description": "A keyset page of the stored records that do NOT fit the state's current effective schema.\n\n``checked`` reports how many records the page read; ``items`` are only the misfits, each with\nevery reason. Pages like the subjects listing (optionally one ``kind``); ``held`` names the\nsaves held by a failed save or by a reply's outcome that the page skipped.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "clear_templates_cache",
+    "description": "Drop every compiled template from the render cache, fleet-wide.\n\nThe manual escape hatch that pairs with the automatic per-key eviction: it\nbroadcasts a ``clear_template_cache`` op so every worker cold-starts its compiled\ncache, not only the one that served this call. The response embeds the per-worker\nfleet report.",
+    "tags": ["templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "close_session",
+    "description": "Close the session; refused while a turn runs or waits or work is open, unless ``force``.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "create_agent",
+    "description": "Create version 1 of the agent template ``name``, owned by the acting principal and private.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "create_folder",
+    "description": "Create a folder under ``parent_id`` (``null`` = a root folder).\n\nA blank name is a 400, an unknown ``parent_id`` a 400, and a sibling already holding the name a 409.",
+    "tags": ["tool_meta"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "create_preset",
+    "description": "Create a preset, atomically.\n\nThe shared :func:`_create_preset_core` runs the ordered name pre-checks,\nvalidation, store write THEN register (rolling the row fully back on a register\nfailure), one ``list_changed``, and the bus rebind fan-out. The response embeds\nthe per-worker fleet report under ``fanout``.\n\nA preset's NAME is its identity everywhere — it IS the live tool binding, and every\nreference keys on it deliberately; there are no surrogate ids.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_agent",
+    "description": "Delete the agent template ``name``; its version history is kept. A template with open sessions is not deleted.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_conversation_config",
+    "description": "Delete the per-target config for ``(target_kind, target_name)``.\n\nAn unknown key is a loud 404; a malformed key is a 400. Returns ``{\"removed\", \"target_kind\", \"target_name\"}``.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_conversation_person",
+    "description": "Erase a LINKED person and every person it absorbed by a link from the bridge's stores.\n\n- the session the person's address goes to on each of its routes whose ``agent`` target opens a\n  session per address, and on each route of every thread below, closed first through the one close\n  operation, each thread's sessions all checked before any closes — ``404 session <id> is not yours or does\n  not exist`` where the caller does not own one, and a ``409`` naming the session while a turn runs or waits\n  or work is open: stop its turn or close it with force at the session's own doors, then retry. The refusal is\n  answered before any thread is waited for, since a session's turn holds its thread. A route whose target is\n  an existing session closes nothing: the erase waits for that session's turn on the thread's message;\n- the person's aggregated ``bridge:@person:{person_id}`` thread — its agent checkpoint,\n  the conversations its model-call turns were kept in, each on the store the route's target kept\n  (a turn whose ``start_expr`` chose another store keeps its conversation there until that\n  store's retention ends), and across EVERY route the person wrote\n  under (its addresses' routes and the routes its thread's writes recorded) its answer records,\n  per-thread transcript indexes, route-thread index memberships and per-thread mode override (the\n  thread-delete machinery, reused);\n- for every person it absorbed by a ``/link`` (a chain flattened into it): that person's\n  aggregated thread the same way;\n- every route-keyed thread, on any route, that only the person and the persons it absorbed\n  wrote in — its checkpoint, records, parks and ``thread``-subject state, exactly as a thread\n  delete forgets it. The thread's records decide, read under its hold: a thread a record of\n  another writer still stands in (another person, or an address nobody held when it wrote)\n  is left to them, unless that person's own erase is running too, and nothing is written to\n  a thread left;\n- the declared state of the person and of every person it absorbed (``person``-subject and\n  their aggregated threads' ``thread``-subject memory);\n- the person row ``conversations:person:{person_id}``, its absorbed SET, the absorbed\n  persons' pointers, their lists of the threads they wrote in, and every ``person_index``\n  ``door_address_key → person_id`` mapping of its addresses.\n\nThe bridge's stores only: the interaction store's answered state hashes (which keep a request's\n``recipient`` and a non-sensitive answer until their idle TTL) and the hook-runs store (whose\nfailed run can carry a participant's address in its event payload until an operator retries or\ndiscards it) are not erased by it.\n\nCaller authority is the door's grantable ``write`` action — the same grant that forgets a\nthread; closing a session the person's address or thread goes to is that session's owner's act,\na ``404`` to every other caller. IDEMPOTENT and retryable: the erase first sets the person's erase mark under the\nper-thread FIFO, and from then on every person write refuses the person, its addresses are\nattributed as unlinked and its thread takes no new record; the person row is the durable marker\nof an owed erase and is deleted LAST (atomically with its mark, its index mappings, its\nabsorbed SET and the lists of the threads they wrote in), so an interruption after the\nteardown began leaves the row and the mark and a retry FINISHES. A refusal before the\nteardown (a 409 or a 503) removes the mark first. A write by the person or a person it absorbed\nthat lands in a thread the erase had not reached, in its last moment, is a 409 after the\nteardown: the mark stands, and a retry finishes the erase and clears that thread too. A retry,\nor an id that was never a person, is not a 404 — its aggregated checkpoint is forgotten\nregardless (it defaults to keep-forever) and the call answers ``erased=false``. An id a\n``/link`` absorbed into another person is a 409 naming that person (``absorbed_into_person_id``), whose\nerase clears it. A turn IN FLIGHT on a thread the erase clears is a 409 (retry once it drains),\nre-checked under the thread's FIFO before its sessions' close and its teardown, so an admitted\nturn cannot re-create memory behind the erase; a full queue is the retriable 503. Every wait\nfor a thread's slot is bounded by ``sync_door_wait_seconds``: a wait past it\n— behind a turn possibly HITL-paused on another worker, behind a turn on an absorbed person's\nthread that holds its lock while it waits for a gate slot, or behind a ``delete-person`` call of\nan absorbed id — is the loud, retriable 503 ``ThreadBusyError``. A blank ``person_id`` is a 400;\nno backend is a loud 501.\n\nA model call still running on the memory of a thread the erase clears is waited for as a later\ncall waits, up to the platform's redelivery horizon, and then is a 409 ``still busy``. An erase\nthat loses its hold on that memory is a 503 that says to delete again. An erase made by a tool of\na call on such a thread is refused with the 409 ``thread <thread> is the thread of the call this\ndelete runs inside: delete it once that call has ended``.\n\nReturns ``{\"person_id\", \"removed\", \"erased\", \"states_erased\", \"absorbed_person_ids\"}``, where\n``removed`` counts the answer records this call deleted across the person's routes, in every\nabsorbed person's thread and in every route thread it cleared, ``erased`` says whether THIS call\nremoved the person row, ``states_erased`` counts the declared-state records forgotten for the person and every\nabsorbed person, the cleared route threads' ``thread`` subjects included, and\n``absorbed_person_ids`` lists, sorted, the absorbed ids this call cleared.\n\nA send still going out to one of the person's addresses keeps that address on its ``sending``\nrow until its completion, end or settle (at most one settle deadline), and ``removed`` does not\ncount it. A completion re-attributed once the erase has begun is placed without the person\nlink, in the route-keyed thread an inbound from that address would now start.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_conversation_route",
+    "description": "Delete a conversation route by name, its owner's act, along with the thread indexes it owned.\n\nThose indexes carry no TTL and the prune pass only walks LIVE routes, so a delete that\nleft them behind would strand them unreachable forever; the answer records they name\nkeep their own retention TTL and are not touched.\n\nThe reclamation is RETRYABLE, because it can be interrupted (a socket timeout, a\nSIGTERM, a Redis blip) after the routing row is already gone: a name whose route index\nsurvives is one whose reclamation is still owed, so this door re-runs it and answers\n``removed=false`` rather than the 404 that would leave those keys unnameable forever.\nOnly a name that neither routes nor owes reclamation is the loud 404. A name that is not\na valid slug is a 400. A standing route is its owner's to delete; a name whose row is gone\nand whose reclamation is owed is retried by any caller. Returns ``{\"removed\",\n\"route_name\"}``, where ``removed`` says whether THIS call removed the routing row.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_conversation_thread",
+    "description": "Forget ONE conversation thread: its checkpoint, its answer records and its thread indexes.\n\nA later message on the same address starts a memory the deleted turns never touched. A LINKED\nperson's aggregated ``bridge:@person:{id}`` thread is forgotten across every route index it\nspans.\n\nOn each route the thread spans whose ``agent`` target opens a session per address, the delete is\nfirst the close of the session the thread's address goes to, through the one close operation — the session's\nowner's act: ``404 session <id> is not yours or does not exist`` to every other caller, the close's ``409``\nwhile a turn runs or waits or work is open unless ``force`` —, its workspace removed with it. Every such\nsession is checked before any is closed: nothing is closed or forgotten where a close is refused. A session's\nturn on the thread's message holds the thread's FIFO to its end, so the refusal is answered before the FIFO is\nwaited for, and ``force`` closes the sessions there, which ends the turn; under the FIFO the sessions are\nreached, checked and closed again, for one a newer message opened or started meanwhile. The session holds that\nthread's memory, so no agent checkpoint is deleted for it. A route whose target is an existing session closes\nnothing: the delete waits for that session's turn on the thread's message.\n\nThe conversations the thread's model-call turns were kept in are deleted from the thread's own record of\nthem, whatever the route targets now, each on the store the route's target kept at that turn. A turn whose\n``start_expr`` chose another store keeps its conversation there until that store's retention ends. A store\nthat cannot forget, or that the deployment no longer registers, is a loud 501 and the record stands for a\nretry.\n\nForgetting is ABSOLUTE: a valid id on its own route always succeeds, even when nothing is\nstored. An aged-out thread whose answer records already expired under the retention TTL,\nor one never seen, answers ``removed=0`` and never a 404 — and its checkpoint is deleted\nregardless, because that memory defaults to keep-forever and is otherwise left behind once\nthe records lapse. A route-keyed id MUST carry the route's ``bridge:{route_name}:`` prefix;\nan id belonging to another route is a loud 400, the sole guard stopping a delete on one\nroute from wiping another route's memory. A person ``bridge:@person:{id}`` thread whose\nperson is unknown, or whose ``route_name`` is not one of the person's routes, is a loud\n404. A turn IN FLIGHT on the thread (an ``accepted`` intake still holding a live lease) is\na 409: its completion re-writes checkpoint state and re-stamps the indexes behind the\ndelete, half-forgetting the memory — retry once it drains. The guard is re-checked under\nthe FIFO, before the sessions' close, so a turn admitted while the lock was being taken is\nrefused before any teardown, never left to re-create memory behind the delete. A ``route_name`` that is not a valid\nslug is a 400. Over HTTP, a query the door's model refuses (a missing or blank ``thread_id``,\na ``force`` that reads as no boolean) is a 422 naming its members; as a tool call, a blank\n``thread_id`` is a 400.\n\nCaller authority is the door's grantable write action — the SAME write grant that creates\na route deletes routes and forgets threads; closing a session the thread's address goes to is\nthat session's owner's act, a ``404`` to every other caller.\n\nThe teardown runs in an order an interruption cannot strand: the checkpoint FIRST — its\nmemory is reachable only through the indexes once this call returns, so it must go while\nthe indexes still name the thread to bring a re-run back — then the records and the indexes\ntogether, the index being the durable marker of an owed reclamation and torn down LAST.\nIdempotent under re-run, so a partial completion is FINISHED by a retry.\n\nThe whole teardown runs under the thread's per-thread FIFO (the lock an operator send and\nan in-flight turn take, and a session's turn on the thread's message holds), so an operator\nsend already in flight on the thread within this worker drains BEFORE the delete rather than\nhalf-behind it; a full queue is the loud, retriable 503 that FIFO raises before anything is\ntorn down. A reply a session still owes the thread's address when the thread is forgotten — the\nline of a turn ``force`` stopped or that failed, a dropped input's, a final of a turn its engine\nopened — is sent to the address after the turn's end as every reply is, and its record is a record\nof the address's conversation from then on, as a later message's is: the thread the address goes by\nat the send holds it, and nothing of what was forgotten. The wait for the thread's slot is\nbounded by ``sync_door_wait_seconds``: a wait past it — behind a turn possibly HITL-paused on\nanother worker — is the loud, retriable 503 ``ThreadBusyError``. A session ``force`` closed stays\nclosed where the delete is then refused, and a retry finishes the delete.\n\nA model call still running on the thread's memory once the slot is held is waited for as a later\ncall waits, up to the platform's redelivery horizon, and then is a 409 ``still busy``. A delete\nthat loses its hold on that memory is a 503 that says to delete again. A delete made by a tool of\na call on that thread is refused with a 409: delete it once that call has ended.\n\nReturns ``{\"removed\", \"route_name\", \"thread_id\", \"states_erased\"}``, where ``removed`` counts\nthe answer records this call deleted (0 when a prior run already cleared them, when their rows\nhad expired under the retention TTL, or when the id was never stored) and ``states_erased``\ncounts the thread-subject declared-state records forgotten across the routes the thread spans\n(0 when the states feature is off or the thread held no declared state).\n\nA send still going out on the thread when this call runs is forgotten when it ends, not by\nthis call: for at most one settle deadline its ``sending`` row, in no thread index, still holds\nthe participant's address, and ``removed`` does not count it.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_folder",
+    "description": "Delete an EMPTY folder.\n\nAn unknown folder is a 404; a folder still holding subfolders or overlay rows is a 409 (empty it first).",
+    "tags": ["tool_meta"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_preset",
+    "description": "Delete a preset.\n\nThe owner's act. Order: the owner's reach (a ``404`` for a name out of it) → refuse with a\n409 listing every holder of a tool name the delete removes (the preset and its extension\nbranch tools) → every delete cascade for each of those names → removal → the overlay rows\nof those names cleared. A cascade that raises fails the delete before anything is removed:\nits typed operation error as it is, any other raise as a ``500`` naming the cascade's\nreason; the cascades already run are not undone. A non-conflicted record is soft-deleted\nand its base + branch tools torn down (one ``list_changed``). A conflicted record whose\nname a live tool holds removes nothing: no holder is asked about, no cascade runs, no\noverlay row changes. Any other conflicted record is held, cascaded and cleared exactly as a\nlive preset is. A conflicted record is removed store-side ONLY (HARD delete + drop the\nquarantine entry), touching no registration and firing no emit. Both branches fan the\nremoval out on the bus and embed the per-worker fleet report under ``fanout``.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_profile",
+    "description": "Soft-delete the profile, keeping its version history (audit).\n\n404 for an absent name.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_schedule",
+    "description": "Delete the schedule named ``schedule_name``, its owner's act; 501 when no scheduling backend is present.\n\nThe media its stored input held go with it.",
+    "tags": ["schedules"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_state",
+    "description": "Delete a state with its records, attachments and aliases; refused while a consumer binds it.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_state_template",
+    "description": "Delete a state-template document and its jq file.\n\nRefused while the template is attached, while another jq library file or stored template calls a def its file\ndefines, and while a stored object names its file; nothing is deleted then.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_template",
+    "description": "Delete the stored template at ``path``, its owner's act; its ownership record goes with it.\n\nWith no storage provider the delete is a ``501``, nothing read. A path that is no stored file\nin the caller's reach is a ``404``; a stored file whose object is already absent is deleted\nwith its record. A template a stored object still names is\nrefused with a ``409`` naming its holders; a holder that cannot be read fails the delete with\na ``500``.\n\nThe store delete evicts this process's compiled entry with it, then a fleet\n``evict_template`` broadcast makes every sibling drop its stale compilation; the\nresponse embeds the per-worker fleet report. A file whose record is not as this delete read\nit when it acts — gone, or changed since — refuses the delete with a ``409`` naming it,\nnothing deleted. A delete whose object is gone but whose record's removal failed still fans\nthe eviction out, then answers a ``500`` whose body is the masked error envelope; the record\nstays and a retry deletes it.",
+    "tags": ["templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_template_dir",
+    "description": "Delete the caller's stored templates under the directory ``path``, each its owner's act.\n\nWith no storage provider the delete is a ``501``, nothing read.\nThe directory's templates are the caller's stored files under it, read from the records; a\nfile under it the caller may not delete is left as it is, and a directory holding none of the\ncaller's files is a loud ``404``. The key guard refuses every spelling of the template root\n(``.``, ``a/..``) with a ``400``; every directory it admits (``....`` and ``\" \"`` among them) is\na name, deleted like any other.\nA directory holding a template a stored object names is refused with a ``409`` naming every\nholder, deleting nothing. A file whose record is not as this delete read it when it acts —\ngone, or changed since — refuses the delete with a ``409`` naming it, nothing deleted. A\nfailure once deletion may have begun still fans the eviction out, then the delete answers a\n``500`` whose body is the masked error envelope; each record the failure left stays and a\nretry deletes what is left.",
+    "tags": ["templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "delete_tool_meta",
+    "description": "Drop the overlay row for ``tool_name``.\n\nIdempotent — deleting a tool with no row is a no-op, not an error (most tools never own one).",
+    "tags": ["tool_meta"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "deliver_tool_completion",
+    "description": "Deliver a resumed TOOL route's deferred outcome back into its originating thread.\n\nThe completion continuation the conversation door binds around a parked tool turn. When the\nparked tool's own resumer drives to a clean terminal out of band, the platform fires this by\nname with the bound context (the originating ``route_name``, ``message_id``, ``inbound_kind``\nand ``target_name``) plus the address's ``thread_id`` and ``{completion_id, result, status}``. It\nreverses the thread to its delivery address (a tool turn runs under a reversible bridge\nthread), maps the terminal ``result`` through the ORIGINATING route's ``reply_expr`` (the SAME\nmapping the live tool turn applied), mints the outcome as a record keyed by\n``completion_id`` (:func:`_mint_completion`) and hands it to the SAME delivery machine a\nproduced answer takes.\n\n``status`` names the terminal outcome with the shared contract vocabulary\n(:func:`_terminal_kind`): :data:`PARK_COMPLETION_SUCCEEDED` maps ``result`` via\n``reply_expr``; :data:`PARK_COMPLETION_WITHDRAWN` (the platform took the run down on purpose)\ndelivers NOTHING — no record read, no thread resolved, no mint, no send, no warning — and\nreturns ``{\"message_id\": None}``, the same answer on every redelivery; every other shape —\nthe explicit :data:`PARK_COMPLETION_FAILED`, an UNSTAMPED fire (``None``), and an\nUNRECOGNIZED value alike — is a non-success terminal (the route carries no error mapping)\nrecorded as an ``error`` outcome carrying the run's detail, whose line (if any) is the one\n:func:`failure_line` resolves for the originating turn, so a failed/stopped/aborted resume is\nnever silently dropped and a fire this tool cannot read never pushes a non-success payload\nthrough ``reply_expr``. EVERY non-success shape is warned about by\n:func:`_announce_non_success` — that log is the only detection a resumer/delivery version skew\nhas, since a degraded fire still mints a record. An OMITTED ``status`` keeps this tool's published\nfail-safe default (:data:`PARK_COMPLETION_FAILED`), so it is reported as that terminal\nrather than as an unstamped fire; an explicit ``None`` on the wire is read as unstamped. A\n``reply_expr`` the terminal cannot be mapped through is a failed outcome the same way rather\nthan crashing the resumer. A success whose reply maps to null/blank is a designed\nsilent outcome: nothing is delivered, and its record is minted like every other outcome's, so\nthe turn's outcome lands.\n\n``route_name`` pins the ORIGINATING route the park started under, bound at park time. The\nreply is mapped through THAT route's ``reply_expr`` — not the route the thread's newest\nrecord happens to name. A linked multichannel person may write from a DIFFERENT route\nbetween the park and the resume, and its ``reply_expr`` (or absence of one) would map the\ntool's result wrongly; the pinned route keeps the mapping the one the parking turn owned.\nDelivery still lands where the person last wrote (the reversed thread's address), so a\nchannel-hopping person still receives the reply. ``None`` (no pin) maps through the\nreversed delivery route, matching a route-keyed thread where the two are the same route.\n\n``completion_id`` is the stable idempotency id of the resolved terminal: the delivery\nrecord is keyed by it, so a redelivered fire finds the record already committed and is a\nbenign no-op (as far as the store makes it — the record write is a best-effort HSET, so this\nread-then-write is the caller-side dedupe, not a store-enforced uniqueness constraint).\nReturns ``{\"message_id\": completion_id}`` for the minted (or already minted) record. Generic:\nit knows nothing of the parking tool, only the route contract and the opaque context it\nreverses. A vanished originating route raises :class:`CompletionDeliveryError` loudly so the\nresumer's at-least-once seam retains and retries rather than dropping the outcome.\n\nThe two halves of the fire's address are guarded differently ON PURPOSE. A missing ``completion_id`` RAISES: it\nis the idempotency key and nothing can guess a stable one, so delivering anyway would key every key-less fire\nonto ONE record — the second such terminal, from an unrelated park, would read the first as already delivered\nand vanish. A missing ``thread_id`` DROPS (logged, ``{\"message_id\": None}``): nothing reverses a completion id\nto a thread, so the payload is permanently unroutable and raising the retriable error would only buy an unending\nretry storm against a fire no attempt can ever land. An unresolvable but PRESENT thread still raises — that one\ncan come back (a route can be restored), so it is the resumer's to retry.\n\n``message_id`` is the originating turn's intake record id, carried on the completion binding so a\n``reply_expr`` rebuilds ``$turn`` from that record (:func:`_resumed_tool_parts`). ``inbound_kind`` is\nwho sent the originating turn, carried on the same binding: a failure of a turn the participant\nsent (``\"message\"``) delivers the delivery route's fixed text when the run gave no reply, and\none the participant did not send (``\"event\"``) delivers nothing then — its record carries the\nerror and the ERROR log names it. Required: a fire without it fails on the call.\n\n``target_name`` is the tool the parked turn ran, carried on the same binding: the minted record\ncarries it as its target (:func:`_mint_completion`), so the outcome is that tool's own output\nwhether or not the originating record is still held. Required: a fire without it fails on the call.\n\n``reply`` is the participant-facing text the run's failure carried, present only on a\n:data:`PARK_COMPLETION_FAILED` fire: it is the failed turn's line whoever sent the turn\n(:func:`failure_line`). It is validated at entry, and a reply on any other status raises,\nbefore any record read or mint (:func:`_admitted_terminal`).",
+    "tags": ["conversations"],
+    "hidden": true,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "deregister_mcp",
+    "description": "Detach a single MCP server's tools (by manifest title) without touching the other servers.\n\nThe removal counterpart of ``reload_mcp``. Applied on this worker through the gate and\nbroadcast to the fleet (all workers, or only ``targets``); the response embeds the per-worker\nfleet report.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "detach_state_template",
+    "description": "Remove a template's attachment and recompose the effective schema.\n\nOver stored records the template's fields are lost, so ``migration`` (``{\"program\": \"<jq>\"}``) must say what\nbecomes of their data, as on a re-declare: ``del(.notes)`` drops it. No data is dropped without one. The body is\noptional. ``version`` answers the declaration's new version and ``migrated`` how many documents were rewritten.\n\nA template still named by a live door binding (a preset version, a conversation config, a\nhook, a schedule, a plugin's binding) is a 409 that detaches nothing and lists those\nholders, so a binding never faults at run time on a template detached out from under it.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "diff_profile",
+    "description": "The saved profile's env vs the CURRENT stored env, with REAL values (the UI masks) — a preview, not a report.\n\n``added`` / ``removed`` are key names, ``changed`` is ``[{key, old, new}]``: the stored-row diff,\na stored copy of a key the deployment sets included. ``recycle_keys`` and the bus-reaching part of\n``refused_keys`` are read from the change the reload really produces, as the apply classifies it\n(a key the deployment sets is never part of it): ``recycle_keys`` are the changed keys whose\nregistry ``reload_class`` is ``recycle``; ``refused_keys`` are the keys the apply would refuse\nupfront, named: the changed bus-reaching keys, and the keys the deployment sets that the profile\nsets to a value other than the stored one. 404 for an absent name.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "discard_hook_run",
+    "description": "Delete a failed hook run for good: its hook never runs again for that event.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "discard_state_pending_save",
+    "description": "Drop a failed pending save, or one held for its turn's reply (awaiting or parked), for good.\n\nThe dropped save is never applied.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "disconnect",
+    "description": "Disconnect (purge) a connection, its grant revoked at the vendor; the owner's act.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "erase_state_record",
+    "description": "Erase a subject's record; a fresh read then returns ``null``.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "eval_state_template_jq",
+    "description": "An ``input``-purpose ``template_jq`` program's result for one subject — its jq over the record.\n\n``params`` supplies the program's declared parameters. ``program`` may be unqualified or\n``<template>.<name>``. An unknown program (or a subject with no attachment declaring it)\nis a 404; an ambiguous unqualified name, an ``update``-purpose name, an undeclared param\nor a program that fails to evaluate is a 422. Read-only.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "fold_state_record",
+    "description": "Fold this subject's record into the ``into`` subject under ``mode`` (an alias the reads resolve through).\n\nRefused on a self-fold, a cycle, or a merge that no longer validates.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "fork_session",
+    "description": "Open a new session from before ``turn`` of this one (its conversation as it stands without one).",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_agent",
+    "description": "The agent template ``name``'s active version, its fields and its ownership fields.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_agent_defaults",
+    "description": "The deployment's default tools a template without ``tools`` takes, and the default agent file's text.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_agent_version",
+    "description": "One version of the agent template ``name``.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_connection",
+    "description": "One connection's secret-free view, with live sub-service reachability; an unknown id is a 404.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_conversation_config",
+    "description": "One per-target config by ``(target_kind, target_name)``.\n\nAn unknown key is a loud 404; a key whose ``target_kind`` is not a known kind, or whose ``target_name``\nis blank, is a 400.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_conversation_message",
+    "description": "One conversation answer record by ``message_id`` under ``route_name``.\n\nThe record is read by the route's readers, decided by the one check as the route's own read\nis (its owner, and its sharees while it is enabled), and on an api-door route by the\nprincipal the record's address names, a linked person's records included. The route's\nowner reads the whole record; every other reader the caller-safe projection, which\nwithholds the internal detail of the route key's run. Anyone else, the route unknown or not,\nmeets the one check's 404 whatever the id, and a sharee reading a disabled route its 409; to\na reader, a missing record or one on another route is a 404.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_conversation_person",
+    "description": "The person row named by ``person_id`` — its identity, folded addresses and stored ``locale``.\n\n``locale`` is the BCP 47 tag the rendering layer resolves text against, or ``null`` when\nnone is known. The subject read that serves a person's locale. The person is read by the\nreaders of its routes, each reading the addresses on the routes it reads, an address's\n``routes`` cut to those. A blank ``person_id`` is a 400; an unknown one, or one none of whose\nroutes the caller reads, the one 404; no backend a loud 501.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_conversation_route",
+    "description": "One conversation route by name, with its ``callback_secret`` withheld, read through the one check.\n\nA route not in the caller's reach is a loud 404, a disabled one a sharee reads a 409; a\nname that is not a valid slug is a 400.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_conversation_thread",
+    "description": "One thread's records under ``route_name``, one page at a time after ``cursor``.\n\n``order`` picks the direction: ``asc`` (the default) reads the transcript oldest first,\n``desc`` reads it newest first, which is the order a live tail wants because the first page\nthen always holds the latest messages. Each page continues after the cursor's place in that\norder, so a message written between two reads moves no later page.\n\n``q`` filters to records whose inbound text or answer contains that substring — a BOUNDED\nscan (the searched text lives inside the record content blob), so a page that spent its\nscan budget answers ``truncated: true`` LOUDLY. A ``q`` read never answers the unknown-thread\n404: that 404 below is gated on an UNFILTERED read, so under ``q`` an unknown thread and one\nthat matched nothing alike read as an EMPTY page.\n\nThe thread is read by the route's readers, decided by the one check as the route's own read\nis (its owner, and its sharees while it is enabled), and on an api-door route by the\nprincipal a route-keyed thread's address names. The route's owner reads whole records;\nevery other reader the caller-safe projection, which withholds the internal detail of the\nroute key's run. Anyone else, the route unknown or not, meets the one check's 404, and a\nsharee reading a disabled route its 409. A thread that is absent or keyed to another route answers the uniform\nthread not-found. A ``cursor`` no page returned is a 400. Over HTTP, a query the door's model refuses\n(a missing or blank ``thread_id``, a ``page_size`` that is no integer or below 1, an unknown\n``order``) is a 422 naming its members; as a tool call, a blank ``thread_id``, a ``page_size``\nbelow 1 or an unknown ``order`` is a 400.\n\nA thread the index still holds but whose rows have expired under the retention TTL is\nNOT that 404: it reads as an empty page carrying the indexed ``total``, until the prune\npass reclaims the members and the thread becomes unknown.\n\nReturns ``{\"items\", \"total\", \"page_size\", \"next_cursor\", \"order\", \"truncated\",\n\"unreadable\", \"person_id\"}``, where ``total`` counts the thread's indexed records for an\nunfiltered read, or the matches a bounded ``q`` scan found, ``next_cursor`` is ``None`` on the\nlast page, ``unreadable`` counts the members whose row was gone or unparseable, and\n``person_id`` names the linked person of a person thread (``None`` for a route-keyed thread).",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_conversation_thread_mode",
+    "description": "The mode in force for ``thread_id`` on ``route_name`` and where it comes from.\n\nReturns ``{\"mode\", \"source\"}``, ``source`` being ``thread`` for a per-thread override and\n``route`` for the no-override default. A route-keyed thread's default is the route's\n``initial_mode``; a LINKED person's aggregated thread defaults to ``manual`` when ANY\nroute the person spans defaults to ``manual``, else ``agent``.\n\nThe mode is read by the route's readers, decided by the one check as the route's own read\nis: anyone else, the route unknown or not, meets the one 404, and a sharee reading a\ndisabled route its 409. The thread-belongs-to-route guard is the thread delete's: a\nroute-keyed id off the route is a 400, a person thread off the named route a 404. A blank\n``thread_id`` is a 400.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_manifest",
+    "description": "Return the MCP section, user tools and extension settings of the PRESERVED persisted manifest.\n\n``!ENV ${KEY}`` markers are kept intact, so a secret leaf is its placeholder marker, NEVER the\nplaintext value.\n\nThis door serves ONLY the preserved read: no resolved-view surface exists here, so no\n``!ENV`` marker is ever materialized onto the wire; a client renders the markers as they are.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_manifest_preserved",
+    "description": "Return the PRESERVED persisted manifest's MCP section, user tools and extension settings, markers intact.\n\nNo secret is resolved — the source an MCP config editor reads so it can round-trip\nmarkers instead of baking a resolved secret. Same view (MCP section, user tools and extension settings) as\n``get_manifest`` — both serve the preserved read; this explicit ``/preserved`` door names that\nno-resolve contract in its path.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_mcp_config_schema",
+    "description": "The JSON schema for one MCP-config entry.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_mcp_env_refs",
+    "description": "The ``!ENV ${VAR[:default]}`` markers carried by the manifest's MCP section.\n\nNAMES and BOOLEANS only, never values.\n\nWalks the PRESERVED manifest (markers intact) with the shared marker scan and\nreturns one row per marker ref, in document order:\n``{var, pointer, has_default, set}``. ``pointer`` is the RFC 6901 json-pointer of\nthe leaf (``/mcp/<i>/config/...``); ``has_default`` is whether the ref carries a\n``:default``; ``set`` is whether the var is present in ``os.environ`` — the SAME\neffective env the store flows into and the source-marker resolution + dangling\nrefusals read, so a var supplied only by the deployment environment shows green,\nnever a false red. Works identically for hand-written marker-bearing entries (a\nplatform feature, not an mcp-server-kind feature).",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_mcp_status",
+    "description": "A snapshot of the live MCP binding status.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_metrics",
+    "description": "Aggregate metrics over the time range via the contract's ``query_metrics``.\n\nThe backend DECLARES what it serves (``metrics_capability``) before any query.\nA backend that does not serve the core measures is refused (400 not served). The by-model\npanel's availability is the backend's DECLARATION that it groups by the model\ndimension — not a swallowed query error: when declared, the by-model query runs\nHARD and any failure propagates; when not declared, the panel is reported absent\nand no query is issued.",
+    "tags": ["observability"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_my_limits",
+    "description": "The caller's per-person settings in effect, with the caller's person's current counts.\n\nA minted key reads its principal's person's figures.",
+    "tags": ["limits"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_observability_capabilities",
+    "description": "The metrics measures and dimensions the backend serves.\n\nRead from the backend's pure ``metrics_capability`` declaration; no backend query is issued.",
+    "tags": ["observability"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_person_limits",
+    "description": "A person's override, the deployment defaults, the values in effect and the row's key (admin only).\n\n``person`` is a member id or any principal id of a person; an id that names no person\n— a service principal's and the deployment's own among them — is a 404.",
+    "tags": ["limits"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_preset",
+    "description": "The store record + the active ``fixed_kwargs`` + the ``uses`` / ``used_by`` cross-references.\n\nA read of the preset: 404 for a name out of the caller's reach, 409 for a sharee's read\nof a disabled one. The cross-references name presets in the caller's reach alone, as the\nlist's rows do.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_profile",
+    "description": "The profile's active body — ``{description, env, secret_keys}`` with REAL env values.\n\nThis authed ``secret``-fenced door round-trips values through the editor; masking is display-side only,\nnever on the wire. 404 for an absent name.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_profile_version",
+    "description": "One version row extended with its full ``body`` (REAL values — this door is ``secret``-fenced).\n\nThe body is ``{description, env, secret_keys}``. A non-integer segment is a 400, an unknown version\na 404.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_resolved_span_value",
+    "description": "One span field's value at ``pointer``, with every record reference on the way and inside it resolved.\n\nThe pointer is applied exactly as a reference's pointer: a step that lands on a\nreference resolves it and continues inside its value. An absent trace or span is a 404;\na reference the backend does not hold (not yet ingested, or lost), or a pointer the\nrecord does not hold, is a 502 carrying the reason.",
+    "tags": ["observability"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_run",
+    "description": "Get a background tool run by ``run_id``; a restricted caller may read only its own runs.",
+    "tags": ["tool-runs"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_run_trace",
+    "description": "Full detailed trace for one run via the contract's ``get_trace``, to a caller who reads its runs-index row.\n\nThe contract's ``get_trace`` always returns a trace or raises: an absent trace\nis ``TraceNotFoundError`` → 404, and every other backend error propagates as a\nloud 500.",
+    "tags": ["observability"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_run_trace_outline",
+    "description": "The span tree of one run via the contract's ``get_trace``: every span without its input and output.\n\nAn absent trace is a 404 and a read the backend cannot serve a 501, exactly as ``get_run_trace``.",
+    "tags": ["observability"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_session",
+    "description": "The session's record, its compute and its usage.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_state",
+    "description": "One state's served declaration.\n\nBase ``schema``, ``effective_schema``, ``subject_kinds``, ``default_subject_kind``, its\n``attachments``, computed ``regimes`` and ``updated_at`` (the ISO timestamp of its last\nwrite).",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_state_attachment",
+    "description": "One template's attachment on the state — its path, resolved parameters and declarations.\n\nThe same row the list serves. A template not attached on the state is a 404.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_state_template",
+    "description": "One state template by name with its jq file, in the shape the upload takes.\n\n``document`` is the template document and ``jq`` the stored text of its jq file, ``None`` when it has none.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_template",
+    "description": "Return one stored object as a template entry: the stored entry plus its inferred input schema.\n\nThe entry is the shared stored-entry reader's (``text``, ``document`` or ``binary``), a read\nof the stored file.\nA text entry carries the schema inferred from its content; when the inference meets\nbroken Jinja the entry is still served (``200``) with ``schema: null`` and the\n``schema_error`` beside it. A document's extracted text and a binary object are not\ntemplates: their ``schema`` is ``null``.\n\nA missing object is a ``404``; a non-canonical key or a refused text or document\n(over the size cap, not UTF-8, an extractor's failure) a ``400``; no provider, or no\n``files`` extra, a ``501``. When type inference cannot describe a template, the schema\ndegrades to variable names carrying an ``x-tai42-inference: partial`` marker.",
+    "tags": ["templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_tool_extensions",
+    "description": "Return the tool's applied extension combos and the available extensions; 404 for an unknown tool.\n\nThe combos are served as stored, ``!ENV`` markers intact; no resolved value leaves on the wire.",
+    "tags": ["extensions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "get_version",
+    "description": "One version of a preset by its integer version number.\n\nA non-integer segment is a 400 and an unknown version a 404.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "interaction_answer",
+    "description": "Answer a pending question addressed to you, as its card or its answer route answers it.\n\nThe answer is the value as given: a ``free`` question's answer is the structured value itself. A question the\nperson completes at a link is not answered here. A refusal leaves the question as it was.\n\nArgs:\n    interaction_id: The question to answer (a session read's ``ask``, or a pending question's id).\n    answer: The answer, in the question's format.\n\nReturns:\n    ``{interaction_id, status}``, the answer door's answer.",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_agent_kinds",
+    "description": "Every installed agent kind, each with its description, capabilities, settings schema, skills path and sign-in.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_agent_versions",
+    "description": "Every version of the agent template ``name``, the active one marked.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_agents",
+    "description": "The agent templates in the caller's reach, each with its kind, newest version and ownership fields.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_channels",
+    "description": "The registered channels, sorted by name, for ``ask(channel=...)`` and route authoring.\n\nEach entry carries the channel's ``identity_hint`` for a route's ``our_identity`` (``None``\nwhen the channel declares none).",
+    "tags": ["channels"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_connections",
+    "description": "The caller's own connections and the deployment's shared ones, as secret-free views, each with its ``way``.\n\n``state`` filters the returned items; ``limit`` caps their number (``total`` still reports the\nfull match count). ``unhealthy`` counts every listed connection not ``connected``, independent\nof the filter and limit.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_connectors_directory",
+    "description": "The installed services that carry a connector — each with its ways and cardinality — and the categories.\n\nConnectors come from the in-memory registry (populated from the manifest's ``connectors`` list\nat boot/reload), so they list regardless of store configuration. The category groupings live in\nthe connector store's Postgres, so they are served only when that store is configured.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_conversation_configs",
+    "description": "Every stored per-target conversation config.\n\nReturns ``{\"items\", \"total\", \"unreadable\"}``, where ``unreadable`` counts the indexed configs\nwhose row was gone or unparseable.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_conversation_routes",
+    "description": "Every stored conversation route in the caller's reach, each with its ``callback_secret`` withheld.\n\nReturns ``{\"items\", \"total\", \"unreadable\"}``, where ``unreadable`` counts the indexed routes\nwhose row was gone or unparseable.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_conversation_threads",
+    "description": "The threads of ``route_name``, newest activity first, one page at a time after ``cursor``.\n\nThe listing is the route's readers', decided by the one check as the route's own read is:\nits owner, and its sharees while it is enabled. Each item carries ``thread_id``,\n``client_address``, ``message_count`` and ``last_delivery_status`` summarized from the\nthread's newest readable record, plus ``last_activity_at`` — the route index's own score,\nwhich is what this listing SORTS by, so the moment shown and the position it is shown in\nalways agree. That score is stamped when a record is created and again when its turn\ncompletes; a later delivery transition on the same record moves the record's\n``updated_at`` but not the thread's activity.\n\n``status`` (one of the delivery-status vocabulary) keeps only threads whose summary status\nmatches; ``address`` keeps only threads whose id client-address suffix contains that\nsubstring. Neither has a direct index — the per-status indexes are GLOBAL over\n``message_id``s, not per-route thread ids — so a filter is a BOUNDED app-side post-scan\nand a page that spent its scan budget answers ``truncated: true`` LOUDLY, never a silent\ncut. An unknown ``status`` is a loud 400.\n\nA route not in the caller's reach is the one 404 whether the name routes or not, a\ndisabled one a sharee reads a 409; a ``cursor`` no page of a listing returned is a 400.\nOver HTTP, a ``page_size`` that is no integer or below 1 is a 422 naming it; as a tool\ncall, one below 1 is a 400. Returns\n``{\"items\", \"total\", \"page_size\", \"next_cursor\", \"truncated\", \"unreadable\"}``, where\n``total`` counts the route's indexed threads for an unfiltered listing, or the matches the\nbounded scan found for a filtered one, ``next_cursor`` is ``None`` on the last page, and\n``unreadable`` counts the threads with no readable record.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_doors",
+    "description": "Every door the registry holds, sorted by name, each declaration whole.",
+    "tags": ["doors"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_extensions",
+    "description": "Return the flat ``{\"name\", \"kind\", \"multiple\", \"config_schema\"}`` list of every registered extension.",
+    "tags": ["extensions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_failed_conversations",
+    "description": "List the answer records whose delivery ended ``failed`` on the routes the caller reads.\n\nThe caller's reach, decided by the one check as the routes listing decides it: its own\nroutes, and the enabled routes shared with it. A record of a route the caller owns is served\nwhole, one of a route shared with it as the caller-safe projection; a record of a route no\nrouting row names is no route's content and is left out. Returns\n``{\"items\", \"total\", \"unreadable\"}``, where ``unreadable`` counts the indexed failed members whose\nrow was gone or unparseable.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_failed_mcps",
+    "description": "List MCP servers skipped due to a failed viability check (server down or slow).\n\nSkipped at boot or last reload. Use ``reload_mcp`` to re-attach one once healthy.\n\nEach entry is ``{\"title\", \"status\", \"category\", \"message\", \"http_status\"}`` — the\ntitle plus the coarse status and a credential-free failure detail (``category`` one\nof ``preset_store`` / ``auth`` / ``unreachable`` / ``starting`` / ``error``, the redacted ``message``, and the\n``http_status`` when the failure carried one). A query op rides the same fan-out primitive as a mutation:\nevery worker's list arrives as its per-worker ``payload`` in the fleet report\n(this worker's list on its own self entry); ``targets`` optionally restricts the\nquery to specific workers.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_hook_runs",
+    "description": "Kept hook runs, with the outstanding and failed totals; never their payloads.\n\n``status`` ``outstanding`` lists the pending and running runs, the soonest due first;\n``failed`` the failed runs, the most recently failed first; none lists both, outstanding\nfirst. A page holds at most ``page_size`` runs, capped at the door's largest page, never refused\nabove it; a ``page_size`` below 1 is a 400. ``cursor`` continues from a page's ``next_cursor``.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_hooks",
+    "description": "List registered hooks plus the per-topic verifier bindings.\n\nWith a topic, lists only the hooks registered for that topic; without one,\nlists every registered hook — of either, those in the caller's reach. The response carries the hooks under ``items``\n(with ``total``), the per-topic verifier bindings under ``topic_verifiers``, and\nunder ``trigger_auth`` how a topic's webhook ingress door authenticates its caller —\nDERIVED from the live verifier bindings just read, never stored. ``trigger_auth`` is\nkeyed by every topic among the LISTED hooks plus every topic currently carrying a\nverifier binding (one may be bound before any hook exists on it), so under a\n``topic`` filter it is neither a subset nor a superset of the listed topics.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_interactions",
+    "description": "The pending questions the inbox shows, one page at a time.\n\nThe initial-load surface a client reads BEFORE applying the live stream\n(``GET /api/interactions/stream``).\n\nOrder is the store's pending order (the ``created_at`` of the question that made each group\npending, then stream order within a group). A caller sees only the questions it reads\n(:class:`~tai42_skeleton.interactions.readers.AskReader`) — the filter runs BEFORE paging so\n``total`` is honest. A ``page_size`` below 1, or a ``cursor`` no page returned, is a 400; a\n``page_size`` above the cap is capped, never refused. A page continues after the cursor's\nplace, so a question answered or added ahead of it moves no later page. The pending read\nreconciles phantom/abandoned questions as it goes (phantom-group prune, abandoned\npast-deadline prune, answered/missing skip). Returns\n``{\"items\", \"total\", \"page_size\", \"next_cursor\", \"truncated\"}`` — ``items``\ncarry the same shape as the stream's add frames, ``next_cursor`` is ``None`` on the last\npage, and ``truncated`` is always ``false`` (the pending index is the whole set, sliced in\nmemory).",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_mcp_advertised_tools",
+    "description": "Every tool MCP server ``title`` advertised at its bind on this worker, with the entry's lists.\n\nThe rows cover the whole listing, before the selection. ``unadvertised`` names the entries of\nthe set list (``include`` when non-empty, else ``exclude``) that no advertised tool carries, in\nstored order. The read answers from the listing this worker bound the server from and never\nstarts the server. Unknown title → 404; a server whose start is\nin progress → 503 with ``code`` ``mcp-server-starting``; a server this worker has not loaded →\n503 with ``code`` ``mcp-server-not-loaded``; a server this worker holds no listing for, whose\nlast start or bind failed → 502 with the recorded cause.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_parked",
+    "description": "List the interactions parked on the current run's subject.\n\nReturns every parked interaction addressed to this run — pending asks (``asking``), asks being\nresumed (``running``), and resolved runs' waiting outcomes (``finished``/``failed``) — each a\nfull entry with its id, status, addressing (``to``), question and answer-format fields. Use it\nto see what is waiting before resuming, taking, or cancelling one with the tools below.\n\nReturns:\n    A list of parked-interaction entry objects (empty when nothing is parked).",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_pending_interactions",
+    "description": "A read-only admin audit of the parked async asks awaiting an answer.\n\nThe native surface a scheduled watchdog tool reads to spot parks nearing (or past) their\nexpiry.\n\nA caller sees only the parks it reads, the inbox's own rule\n(:class:`~tai42_skeleton.interactions.readers.AskReader`) — never a 403: this operation is\nprojected, and a projected route must agree with the gate for every identity it is projected\nto (the owned-keys e2e pins that invariant).\nReads the ``pending:expiry`` index WITHOUT mutating it (no claim, no TTL change):\npurely an audit. ``limit`` is clamped to ``1..``:data:`MAX_PENDING_INTERACTIONS_LIMIT`\n(default :data:`DEFAULT_PENDING_INTERACTIONS_LIMIT`); it bounds the underlying index\nscan, so a caller's filtered slice may hold fewer items. Returns\n``{\"items\", \"count\"}`` — each item carries ``interaction_id``, ``group_id``,\n``question`` (truncated), ``channel``, ``recipient``, ``audience``, ``thread_id``\n(when the park carries one), ``expiry_at``, ``created_at``, ``mode``.",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_presets",
+    "description": "One row per store-backed record in the caller's reach (the presets plus the ``conflicted`` quarantined ones).\n\nThe population the presets management table shows: the caller's own presets, and the\nenabled ones shared with it while its role reads presets. A row's cross-references name\npresets of that population alone.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_profile_versions",
+    "description": "The profile's version history as a bare array of ``{version, tags, created_at, is_current}`` rows — NO body.\n\n404 for an absent name.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_profiles",
+    "description": "One ``{name, description}`` row per active settings profile, excluding reserved ``@``-prefixed snapshots.\n\nReserved snapshots include e.g. ``@previous``. A store-less deploy holds no profiles, so it serves an\nempty list rather than opening an absent store.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_runs",
+    "description": "A newest-first, filterable page of the runs index under the caller's scope, after ``cursor``.\n\n``next_cursor`` is ``None`` on the last page. With the store OFF the honest answer is the empty page.\nA ``cursor`` no page returned is a 400. Over HTTP, a query the door's model refuses (a filter of the\nwrong type, an unknown ``outcome``, a time bound that is no ISO-8601 instant, a ``page_size`` below 1)\nis a 422 naming its members, the store ON or OFF; as a tool call, a ``page_size`` below 1 is a 400, and an\nunknown ``outcome`` is refused by the tool's input schema before the store is read.",
+    "tags": ["runs"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_schedules",
+    "description": "List the installed backend's schedules as ``ScheduleListRow`` dumps; 501 when no scheduling backend is present.\n\nThe backend tool's output is validated as ``list[ScheduleListRow]``; any other shape is a 500 naming\neach violation.",
+    "tags": ["schedules"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_sections",
+    "description": "List the registered backup sections as ``{name, secret}`` entries.",
+    "tags": ["backup"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_sessions",
+    "description": "The caller's sessions, newest first; a restricted key's are the ones it opened.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_skills",
+    "description": "Every installed skill an agent template may name, each with its version and description.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_state_attachments",
+    "description": "Every template attached on the state — its path, resolved parameters and declarations.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_state_migrations",
+    "description": "Every migration applied to the state, newest first.\n\nEach names the declaration versions it moved between, its jq program, how many records it rewrote, when, and the\ndoor and actor that asked for it.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_state_pending_saves",
+    "description": "Outstanding pending state saves newest first, with the outstanding, failed, awaiting-outcome and parked totals.\n\n``status`` ``failed`` lists the failed saves only; ``awaiting_outcome`` the saves holding what\nconversation turns hold until their replies reach their first announced delivery status;\n``parked`` the saves holding what turns that parked held, which wait for the resumed turn's reply\nand hold nothing up meanwhile; ``outstanding`` (or none) every save still outstanding. A page\nholds at most ``page_size`` saves, capped at the door's largest page, never refused above it; a\n``page_size`` below 1 is a 400. ``cursor`` continues from a page's ``next_cursor``.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_state_subjects",
+    "description": "A keyset page of the subjects holding a record for the state, optionally one ``kind``.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_state_templates",
+    "description": "Every platform state-template document (the reusable schema fragments), each with the catalog columns.\n\n``attached_to`` (the number of states it is attached on) and ``shipped_default``\n(whether it is an unedited shipped default).",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_state_writes",
+    "description": "One keyset page of a subject's write ledger.\n\n``items`` (each entry's seq, timestamp, completed origin (door/actor/consumer/meta/run/\nturn) and the paths it touched) and the ``next_cursor`` the next page reads from (null on\nthe last page).",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_states",
+    "description": "Every declared state, base + composed effective schema included, each with its ``updated_at``.\n\nThe ``updated_at`` timestamp is the Updated column.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_studio_plugins",
+    "description": "Every registered studio plugin's manifest contents and route mounts, or a loud 500 if the registry is unbuilt.\n\n``mounts`` is read off the committed route generation, so a remapped or dropped route item reads as it is\nserved now.",
+    "tags": ["plugins"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_sub_mcp",
+    "description": "List the registered sub-MCP apps from the durable store, keyed by slug, with each served mount.",
+    "tags": ["sub-mcp"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_system_kinds",
+    "description": "List the status of every pluggable kind.",
+    "tags": ["system"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_templates",
+    "description": "List the ids of the stored files in the caller's reach, sorted.",
+    "tags": ["templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_tool_meta",
+    "description": "The whole overlay in one read: every folder (the flat tree) plus every per-tool row.\n\nThe UI builds the tree and merges the rows against the live tool list client-side.",
+    "tags": ["tool_meta"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_tool_runs",
+    "description": "List the recent runs for one tool, newest first.\n\nA restricted caller reads its OWN per-identity index (complete within its own\nbound — never truncated by other identities' volume that saturates the shared\nwindow); an unrestricted caller reads the shared index unchanged. An empty list\nis the honest answer to \"my runs of this tool\" — this filters a collection to the\ncaller's own slice (distinct from GET-by-id, which raises ``403`` for a NAMED run\nowned by another identity).",
+    "tags": ["tool-runs"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_tools",
+    "description": "The sorted registered tool names the caller's reach admits at the tool gate.",
+    "tags": ["tools"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_trigger_links",
+    "description": "Every live trigger link in the caller's reach: its record plus its hash PREFIX and its derived ``trigger_auth``.\n\nNever a raw token (none is stored; a listed link's QR is unrecoverable by design).\nReturns ``{\"items\", \"total\"}``.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_verifiers",
+    "description": "The sorted names of every registered webhook verifier — the catalog the Studio bind form offers.\n\nOffered instead of free text. Names ONLY: a verifier object and a bound config are\nsecret-adjacent and never leave this door. An empty registry (no verifier lifecycle\nmodule loaded) is a valid state, so it returns ``[]``.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "list_versions",
+    "description": "The full version history for a preset, a read of it; 404 for a name out of the caller's reach.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "login_methods",
+    "description": "Aggregate every registered accounts provider's login methods + the setup state.\n\nIts route is public by declaration (``authed=False``) and a pre-authentication surface\n(``pre_auth=True``): it is served without a credential, and a presented credential is\nnever verified, so a stale one cannot lock a caller out of login. Each method is\nserialized with ``model_dump(exclude_none=True)`` so a ``None``-valued optional\n(icon/autocomplete) is OMITTED, never ``null`` (the Studio's zod schemas accept absent but reject\n``null``). ``needs_setup`` is the one platform fact \"no principal other than the deployment's\nown exists\"; ``setup_login`` names what the setup door can attach (``kinds`` from a configured\nlogin-attaching provider, ``null`` when none); ``claim_fragment_key`` the declared claim-link\nfragment key.\nProvider errors propagate (loud, never a silently empty\nmethods list).",
+    "tags": ["login"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "merge_state_record",
+    "description": "Shallow top-level merge of ``patch`` into a subject's document.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "model_call_deliver_chained",
+    "description": "Deliver the end of a run nested in a paused model call, as the result of the call it was nested in.\n\nArgs:\n    chain_token: The chain key the model call bound around the call.\n    status: ``succeeded`` or ``failed``.\n    result: The nested run's end: its value, or its failed outcome.",
+    "tags": ["model-call"],
+    "hidden": true,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "model_call_resume",
+    "description": "Resume a paused model call with the answer to one of its questions.\n\nArgs:\n    interaction_id: The question answered.\n    ask_result: The answer, as a waiting ``ask`` would have returned it.\n    answered_by: Who resolved the question; the run goes on the same whoever it was.",
+    "tags": ["model-call"],
+    "hidden": true,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "modify_tool_extension_combos",
+    "description": "Granularly edit a tool's extension combos: append ``add`` and drop ``remove``.\n\nApplied over the merge of its current combos, then persisted through the same\npipeline ``set_tool_extensions`` rides. Pinned order (each check loud, nothing\npersisted on a reject): the tool must be\nREGISTERED (404, as ``get_tool_extensions``); its owning config resolves\n(400/400/409, as ``set_tool_extensions``); membership over the OWNING config's\ncombos in their stored form — adding a present combo → 400, removing an absent\none → 404, each naming the combo; the MERGED list validates against the live\nregistry (400) before any write. Returns the tool's full new combos and the catalog in the\nGET door's shape, served as stored, ``!ENV`` markers intact (no resolved value leaves on the\nwire), plus the write's ``span_release_error``: each release of the write that failed after\nthe persist, named with its error, ``None`` when every one released.",
+    "tags": ["extensions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "move_folder",
+    "description": "Re-parent a folder (``null`` = move to root).\n\nAn unknown folder or parent is a 404, a move that would form a cycle a 400, and a sibling\ncollision at the destination a 409.",
+    "tags": ["tool_meta"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "move_session_version",
+    "description": "Move the session to ``version`` of its template (the active one without one).\n\nRefused while a turn runs or waits or work is open, and once the session has ended.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "open_session",
+    "description": "Open a session of the agent ``agent``: the record in ``opening``, its open run by its holder.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "parking_ask",
+    "description": "Ask ``count`` times and park, returning the run's suspension.\n\nBinds ``parking_ask_resume`` as the async park's resume continuation — the resuming\ndriver a ``to=\"caller\"`` async ask requires — then asks ``count`` times in one call,\neach parking at once. The per-ask suspensions are merged into one so the synchronous\nrun-tool door returns the whole set: a caller park surfaces as the caller-asks\nenvelope the run panel lists (one row per ask), a user park as the suspension receipt.\nA caller ask is subject-indexed, so the run must carry a subject.\n\nArgs:\n    prompt: The question text; multiple asks suffix their one-based position.\n    count: How many asks to park in the one run; at least 1.\n    to: ``\"caller\"`` (the calling run resumes it) or ``\"user\"`` (a person answers it).",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "parking_ask_resume",
+    "description": "Resume a parked ``parking_ask`` run with the answer, finalizing it.\n\nThe resume continuation ``parking_ask`` binds: the platform re-enters the parked run\nunder its restored call chain and hands this the parked id and the answer, which it\nreturns as the run's final result.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "patch_sub_services",
+    "description": "Toggle a connection's enabled sub-services; the owner's act.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "preset_referees",
+    "description": "Every live holder a rename or delete of this preset would be refused on — the gate's own gather.\n\n``action`` picks the gather: ``rename`` answers what the rename door blocks on — a 409 for\na conflicted record, which the rename refuses first — over the preset and every extension\nbranch tool bound off it; ``delete`` what the delete door blocks on, over the tool names the\ndelete removes. A read of the preset: 404 for a name out of the caller's reach; a referee\nraising propagates loudly, exactly as at the gate.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "prune_runs",
+    "description": "Delete runs-index rows older than the configured retention window; return the window and count pruned.\n\nA row of a session that exists lives with the session.\n\nA no-op (nothing deleted) when the store is OFF or ``TAI_RUNS_INDEX_RETENTION_DAYS``\nis unset — each reported in ``skipped``, mirroring the checkpoint-retention sweep's\ndisabled-retention posture (unset = rows kept forever).",
+    "tags": ["runs"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "prune_state_retention",
+    "description": "Delete every record past its state's ``retention_days`` horizon.\n\nReturns the per-state deleted counts and the saves held by a failed save or by a\nreply's outcome whose records it kept.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "put_profile",
+    "description": "Create the profile, or append a new version when it exists (whole-body replace).\n\nReturns ``{ok: true, version}`` — NEVER the stored body, so a secret never re-emits on the write path.\nA reserved ``@``-prefixed name is a loud 400. The profile's DECLARED env is run through the shared\nboundary validator (``ConfigService.validate_profile_env``): a payload carrying an X-band key, setting a\nkey the deployment sets to a value other than its stored one, or leaving a manifest ``!ENV`` marker\ndangling is refused at save time, naming the key.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "put_state",
+    "description": "Upsert a state declaration; the ``name`` is taken from the path.\n\nWith records present the new schema must be compatible: an added optional field, an added\nchoice value, a loosened limit or a reworded description is accepted; a removed or renamed\nfield, a tightened type, a new required field or a removed choice value is refused, and so is\nany schema a stored record does not fit. The state's pending saves are applied first; a save held by a failed\nsave or by a reply's outcome counts as records present and an accepted re-declare names it in ``held``.\n\n``migration`` (``{\"program\": \"<jq>\"}``) lets an existing state take a schema that narrows: the program runs once\nper stored document (``.`` is the document, ``$subject`` its subject) and emits the document in the new shape.\nEvery document is rewritten and checked against the new schema in one transaction, or nothing changes and the\nrefusal names the first record that failed; writes to the state wait meanwhile. Any held save refuses a\nre-declare that carries a migration. ``migrated`` answers how many documents were rewritten.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "put_state_template",
+    "description": "Upload a state-template document and the jq file its programs call; the ``name`` is taken from the path.\n\nAn existing name without ``replace`` is refused so an overwrite is deliberate. ``jq`` is stored as the\ntemplate's jq library file; without it the template has none, and a replace removes the one it had. The\nlibrary with this file is verified, the document's programs and every other stored template's compile against\nit, before anything is written.\n\nA replace recomposes the schema of every state the template is attached to. A state whose stored records the new\nschema removes or narrows a field of, or does not fit, refuses the whole replace by name, unless ``migration``\n(``{\"program\": \"<jq>\"}``) rewrites them: the program runs once per stored document of every attached state, where\n``.`` is the part of the document at the attach path, ``$subject`` its subject and ``$parameters`` the attachment's\nparameters, and emits that part in the new shape. Every state is rewritten in one transaction, or nothing changes.\n``version`` answers the template's new version and ``migrated`` how many documents were rewritten over all states.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "react_interaction",
+    "description": "React to an OPEN reacting form through the AUTHENTICATED in-app door — the ``channel=None`` surface.\n\nThe SIBLING of the authenticated answer door, under the SAME authenticated correlation:\nthe same existence/format/status guards and the SAME gate (only a caller who reads the ask\nreacts to it). It then runs the ONE ``react``\nchokepoint, which asserts the form is open, type-validates the partial values, runs the\nasker's handler under its stored identity with a deadline, validates the returned update,\nand returns it. STATELESS: no answer is recorded, the interaction is never resolved, the\nstored request is never rewritten. A closed form is a ``409``, a malformed request a\n``400``, and a handler that raises or times out a loud ``502`` (never a stale value).",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "read_env",
+    "description": "Return the stored env map alongside the operator's secret-key marks and the deployment-set keys.\n\n``data.env`` is the stored env key-value map (a never-written store yields\nan empty map). ``data.secret_keys`` is the masked-key set\n(:func:`~tai42_skeleton.settings.env_secret_marks.effective_secret_keys`): the\noperator's stored ``TAI_ENV_SECRET_KEYS`` marks. ``data.deployment_keys`` names the\nstored keys the deployment sets on any worker of the fleet, sorted: a key a worker's\ndeployment env sets, or an accepted name of a settings field set under any of its names. Such\na stored copy never takes effect (the deployment's value wins); a write may remove\nit or carry it unchanged, never set it to a new value. A deployment key with no\nstored copy is not named.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "read_mode",
+    "description": "Return the active config backend mode.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "read_settings_schema",
+    "description": "Return every registered settings group with per-field current values.\n\nEach group carries the settings class' field metadata plus a ``value`` per\nfield, resolved as the answering process resolves it. Each layer reads a field under every\nname that sets it: its accepted names, the JSON name of a nested group it is in, and its\ndelimited names. A field the deployment sets on any worker of the fleet, under any such\nname, keeps the deployment's value (its value in this process's env, then the shared\n``TAI_DEFAULT_*`` namespace, then the field default — a stored copy never applies); a\nworker whose deployment does not set it runs that fallback. Every other field resolves from\nthe stored env, then the shared ``TAI_DEFAULT_*`` namespace (process env, then the store),\nthen the field default.\nNested-group reference fields (``env_var == \"\"``) are non-editable and report\n``value: null``. Secret fields report their real value — this authed surface\nround-trips values through the editor; masking is display-side only, never on the wire.\n\nEach field also carries ``value_source`` naming which layer supplied its\nresolved ``value`` so a UI can badge provenance: ``\"deployment\"`` (the field is\nset by the deployment env; it is locked, and a save that sets it is refused),\n``\"stored\"`` (the stored env), ``\"default_namespace\"`` (a ``TAI_DEFAULT_*``\nfallback, from process env or the store), ``\"field_default\"`` (the bare field\ndefault), or ``null`` for a non-editable nested-group reference.\n\nOnly IMPORTED settings classes appear: in a running skeleton the kit,\nskeleton, and manifest-loaded plugin modules — the intended scope.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "read_state_record",
+    "description": "One subject's record, or ``null`` when none exists.\n\nAn unknown ``person`` subject is a refusal, never an empty document. A subject ``key``\nthat contains ``/`` (a thread key is a thread id) is percent-encoded as one path segment;\nthis holds for every single-record door.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "reconnect",
+    "description": "Re-run the connection's recorded way, or re-make it under another; the owner's act.\n\n``ask`` names a session's connect ask of the connection's connector, read before anything starts\nand completed at the flow's end, as a connect's is.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "register_sub_mcp",
+    "description": "Register or reload the sub-MCP app ``slug`` exposing ``tools`` on ``transport``; an unserved tool is a 400.",
+    "tags": ["sub-mcp"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "reload_config",
+    "description": "Soft-restart the fleet from its manifest, then restart the workers whose env needs a restart.\n\nRefreshes env from the config manager, resets every settings cache, and re-initializes from the\nmanifest, in-process. Applied on this worker (when it is a target) and broadcast to the fleet (all\nworkers, or only ``targets``); the response embeds the per-worker fleet report.\n\nHeavy (a full re-init); meant for env/config saves, not tool edits. A convergence\nop: its whole purpose is aligning siblings to persisted state, so a failed local\nreload still broadcasts and then re-raises with the fleet report attached.\n\nCalled over MCP on a worker the reload applies to (no ``targets``, or ``targets`` naming that\nworker), the reload answers on the session that called it and then retires that session with the\ngeneration it ran on: a later call on the same session fails (streamable HTTP answers it 404, and an\nSSE session's stream closes), so the client starts a new session to go on. When ``targets`` leave\nthat worker out, nothing reloads there and the session keeps working.\n\nAn applied worker's payload is ``{status: \"ok\", env_keys, awaiting_respawn}``; a worker whose\nreload was refused at its epoch build (the build discarded before its swap) replies ``failed``\nwith ``{status: \"discarded\", awaiting_respawn}``, serving its previous epoch with that drift\nstanding; any other failed reload, a failed discard among them, carries no payload.\n``awaiting_respawn`` names the recycle-class keys whose value now differs from the one that\nworker bound (at boot, or when the plugin that declares them was loaded) — the soft restart\ncarries every hot key in place, and those keys take effect only on a restart. Once the reports\nare in, every worker the reload addressed that names such a key is restarted one at a time\nthrough the deployment's supervisor, except a worker whose reload was refused at its epoch\nbuild: the stored config did not build on it and a restart may fail the same way, so it keeps\nserving its current config and is named in ``awaiting_respawn``. Any worker other than this one\nwhose state is unknown (its reload failed otherwise or did not finish, it has no row, its reply\ncarries no ``awaiting_respawn`` list, or the bus was unreachable) is asked once it is ready and\nrestarted unless its reply confirms it clean or states a refused build (its restart then\nwithheld); the workers that confirmed none are left running. This worker is never asked: when\nits own state is unknown, it needs its own restart. ``recycle`` reports that roll (``null`` when\nthe roll had no worker to visit: every addressed worker confirmed no recycle-class key, or the\nonly ones naming one were refused at their epoch build) and ``awaiting_respawn`` the workers\nstill awaiting a respawn after it. When this worker needs its own restart and the roll\nconverged, it exits gracefully once the reply is answered and its supervisor starts it again. A\nsoft restart run under a bound the roll's waits can outlast (a dispatched job's budget, an armed\nturn budget) runs no roll itself: it hands the roll to the bus member it acts for, which carries\nit out after the reply and departs itself last, once the roll converged, when it needs its own\nrestart; ``roll_deferred`` is then ``true``, ``roll_deferred_to`` names that member, ``recycle`` is ``null`` and\n``awaiting_respawn`` empty, the roll not judged in this reply. Otherwise ``roll_deferred`` is\n``false`` and ``roll_deferred_to`` ``null``.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "reload_failed_mcps",
+    "description": "Re-probe every MCP server currently in the failed list and attach the ones now viable.\n\nEach server is asked with no credential, as the single-server reload asks it.\n\nApplied on this worker through the gate and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "reload_mcp",
+    "description": "Re-probe a single MCP server by ``title`` (unknown title → loud 404) and reattach it.\n\nApplied on this worker through the gate and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report. A worker's outcome has\n``status`` ``ok``, or ``unavailable`` when the probe failed. A failed probe, or a bind that\nfails after a good probe, is recorded as the server's failure and reads back from\n``GET /api/mcp-status/failed``; the failed bind raises, and if the local reload raises\nnothing is broadcast. A connector's managed entry is asked with no credential, its listing\nkept or not: an answer replaces the kept listing; any failure leaves a kept listing bound,\nand with none kept a refusal records the entry as needing a connection.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "reload_tool",
+    "description": "Re-register one app tool (e.g. kind \"example_tool\") from its current stored definition.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); each worker re-reads the definition itself, so the op carries only\nthe kind and name. The response embeds the per-worker fleet report.",
+    "tags": ["tools"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "remove_agents_entry",
+    "description": "Remove the ``agents`` entry named ``title`` and hot-reload; an unknown title is a 404.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "remove_mcp_entry",
+    "description": "Remove the ``mcp`` entry named ``title`` and hot-reload; an unknown title is a 404.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "remove_tool",
+    "description": "Remove one app tool (e.g. kind \"example_tool\") from the live registry.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report.",
+    "tags": ["tools"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "remove_tools_entry",
+    "description": "Remove the ``tools`` entry named ``title`` and hot-reload; an unknown title is a 404.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "rename_agent",
+    "description": "Re-key the agent template ``name`` to ``new_name``, its versions, tags and ownership moving with it.\n\nA template with open sessions is not renamed.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "rename_folder",
+    "description": "Rename a folder in place.\n\nA blank name is a 400, an unknown folder a 404, and a sibling collision a 409.",
+    "tags": ["tool_meta"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "rename_preset",
+    "description": "Rename a preset, ATOMIC (a preset's name IS its live tool name).\n\nRuns create's ordered name pre-checks on the NEW name, BLOCKS with a 409 listing every holder of\nthe current name or one of its extension branch tools, binds the new tool, runs every rename\ncascade (a raising cascade undoes the rename and answers a 500 carrying its message) BEFORE\ntearing the old one down, fires one ``list_changed``, and fans the rebind out NEW-first then the\nold removal. The response embeds the primary rebind (new-name) fan-out report under ``fanout``;\nthe old-name removal stays log-only.\n\nA preset's NAME is its identity everywhere — it IS the live tool binding, and every\nreference (preset bodies, platform wiring, plugin holders) keys on it deliberately;\nrename integrity is enforced at THIS gate, and there are no surrogate ids.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "render_template",
+    "description": "Render the one authored ``text`` — inline ``content`` OR a stored ``id`` — with its ``kwargs``.\n\n``text`` carries EXACTLY ONE source: its own type refuses neither and both, so a\ncaller supplying the wrong shape is a loud ``400`` at the edge. A stored ``id``, or an id\nthe body includes, that names no stored template is a ``404`` naming it; any other text\nthat cannot be rendered as authored (a body that does not parse or render — a syntax\nerror, a construct the sandbox refuses, an undefined access — or a stored object that is\nnot UTF-8 text) is author error → ``400``. The render is a use of each stored file it loads,\nas the caller: one out of the caller's reach answers as one not stored, a disabled one\n``409 file <id> is disabled``. Genuine storage failures raise other types (``500``).",
+    "tags": ["templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "replace_state_record",
+    "description": "Replace a subject's whole document with ``data`` (validated against the effective schema).",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "resume_parked",
+    "description": "Resume a parked caller ask with an answer, or TAKE a resolved run's waiting outcome.\n\nWith ``payload`` given, resume the ``asking`` caller ask ``interaction_id`` with that answer and\nreturn the resumed run's next outcome. With ``payload`` omitted (or null), TAKE the waiting\noutcome of a ``finished`` interaction (its result is returned) — a ``failed`` one raises so the\ncaller fails as the resolved run did.\n\nArgs:\n    interaction_id: The parked interaction to resume or take (from ``list_parked``).\n    payload: The answer to resume the caller ask with; omit (or pass null) to take a waiting\n        outcome instead of resuming.\n\nReturns:\n    The visit outcome: the action taken, and the resumed run's result, new caller asks, or\n    re-park.",
+    "tags": ["interactions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "retry_hook_run",
+    "description": "Re-queue a failed hook run as a fresh run with the same id, and so the same idempotency key.\n\nA run whose hook started its tool replays that start alone; any other runs its hook again on\nthe current parked entries. A run whose hook committed a resume or a take is refused: retrying\nit would act twice, so it can only be discarded. Answers the re-queued run.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "retry_state_pending_save",
+    "description": "Requeue a failed pending save and apply its records now; answer its status after that.\n\n``applied`` when the save landed whole and is gone; ``calls`` or ``running`` while its calls\nare queued or running; ``failed`` (with ``last_error``) when it failed again.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "rewind_session",
+    "description": "Resume the session from before ``turn``.\n\nRefused while a turn runs or waits or work is open, and once the session has ended.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "rollback_agent",
+    "description": "Make an existing version of the agent template ``name`` the active one; no copy is made.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "rollback_preset",
+    "description": "Re-point the active version then reload and fan out.\n\n409 if the record is conflicted, 404 for an absent name or version, 400 if\nthe target version cannot bind against the current live registry. The\nresponse embeds the per-worker fleet report under ``fanout``. The owner's act: the\nre-point is a new active version, made under the record's lock.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "rollback_profile",
+    "description": "Re-point the active version to ``version`` (no data copy), making it the current body.\n\nReturns ``{ok: true, version}``. 404 for an absent name or version. A store-only re-point — the live\nprocess is realigned by a later apply, not by this door.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "sandbox_info",
+    "description": "Whether a provider is registered, the resolved policy, the session count, tiers and prepared environments.\n\nThe tiers enforced are the provider's capabilities; ``egress_allow_list`` is whether the public\nreach in force is a list's; the two counts are of the ledger's rows.",
+    "tags": ["sandbox"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "save_agent_version",
+    "description": "Add a version of the agent template ``name`` — the whole document — and make it the active one.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "save_version",
+    "description": "Save a new version (carry-forward sentinels on omitted fields) then reload and fan out.\n\n409 if the record is conflicted, 404 for an absent name. The ``list_changed``\nemit is GUARDED on a real change to the serialized wire tool OR its extension\ncombos. The response embeds the per-worker fleet report under ``fanout``.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "search_conversation_messages",
+    "description": "Return every record on ``route_name`` whose inbound text or answer contains ``q``, one page at a time.\n\nAcross ALL the route's threads.\nThe search is the route's readers', decided by the one check as the route's own read is: its\nowner, and its sharees while it is enabled. The route's owner reads whole records, a sharee\nthe caller-safe projection, as the transcript serves them. ``q`` is REQUIRED and non-blank.\nThere is no per-route record index, so the search is a BOUNDED nested scan of the route's\nthreads and their records; a page that spent its scan budget answers ``truncated: true``\nLOUDLY, never a silent cut.\n\nA route not in the caller's reach is the one 404 whether the name routes or not, a disabled\none a sharee reads a 409; a ``cursor`` no page returned is a 400. Over HTTP, a query the\ndoor's model refuses (a missing or blank ``q``, a ``page_size`` that is no integer or below\n1) is a 422 naming its members; as a tool call, a blank ``q`` or a ``page_size`` below 1 is\na 400. Returns\n``{\"items\", \"total\", \"page_size\", \"next_cursor\", \"truncated\", \"unreadable\"}``, where ``total``\nis the matches the bounded scan found, ``next_cursor`` is ``None`` on the last page and\n``unreadable`` counts the scanned members whose row was gone or unparseable.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "search_state_records",
+    "description": "A keyset page of records whose document contains ``filters`` (a JSON containment match).",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "send_conversation_thread_message",
+    "description": "Send a message BY HAND into ``thread_id`` on ``route_name`` as the route identity.\n\nReturns ``{\"message_id\", \"thread_id\"}``. No turn runs: the message is stored already\n``answered`` and delivered through the same machine a produced answer takes.\n\n``media`` (a list of ``{\"kind\", \"url\", \"caption\"?, \"filename\"?}`` display items),\n``location`` (a shared map pin ``{\"latitude\", \"longitude\", \"name\"?, \"address\"?}``),\n``template`` (a pre-approved out-of-window template ``{\"name\", \"language\", \"parameters\"?}`` —\n``parameters`` is the channel-owned opaque runtime-argument object), ``options`` (a list of\nFLAT tappable option objects —\neach a ``{\"kind\": \"reply\", \"text\"}`` reply or a ``{\"kind\": \"link\", \"label\", \"url\"}`` link\naction), ``sections`` (the SECTIONED tappable-options alternative — titled groups of reply\nrows), ``header``/``footer`` (a media header / trailing line composing an interactive\nmessage) and ``schema`` (an ask-less form's\nanswer schema — the channel renders ``text`` as the form's prompt, and the participant's\nsubmission enters the conversation as an ordinary inbound message) are OPTIONAL\nricher-send forms — FULL parity with the turn answer path's ``AnswerPart`` vocabulary —\ndelivered ALONGSIDE ``text`` — the message is then stored and delivered as one rich\npart, exactly as a produced rich answer is, including the delivery machine's capability\ngate (a channel that does not advertise the matching ``supports_*_notifications`` flag\nnever receives the part; the record fails loudly instead of the field dropping). A\ncontract-invalid value (an empty list/dict, an over-cap value, or a combination the shared\ncomposition matrix refuses — ``options`` XOR ``sections``, ``schema`` excludes both,\n``header``/``footer`` require a choice surface, ``template`` standalone) is a loud 400;\nomit them all for a plain text send.\n\nA ``media`` or ``header`` whose url is a served reference of this deployment names a media of\nthe platform: a pending upload of the caller becomes the sent message's, and an id that is\nunknown, expired or another's pending upload is a 400 with nothing written or sent.\n\nAllowed in either mode and it never flips the mode. Blank ``text`` is a loud 400, and a\npresent-but-blank ``address`` is a 400. The thread-belongs-to-route guard is the thread\ndelete's: a route-keyed id must carry the route's ``bridge:{route_name}:`` prefix (400\notherwise), a person thread must be on the named route (404 otherwise). ``address`` picks\nthe send target on a LINKED person's aggregated thread — it must be one of the person's\naddresses (400 otherwise); with no ``address`` the target is the thread's newest record\nthat is not a send record, and a person thread with no such record and no ``address`` is a\n400. The send writes the transcript only: a tool target reads the message at its next turn,\nin that turn's ``turn.unseen``; an agent or session target's session is handed it as an\n``assistant`` line before its next turn on the thread, once.\nThe send takes the thread's per-thread FIFO, so it waits behind an in-flight turn and\nnever interleaves it; a full queue is a loud, retriable 503. As a live-caller sync door the\nwait to acquire the slot is bounded by ``sync_door_wait_seconds``: a wait past it — behind a\nturn possibly HITL-paused on another worker — is the loud, retriable 503 ``ThreadBusyError``\nrather than a block past the proxy timeout.\n\nCaller authority is the door's grantable ``write`` action — the same write grant that\nforgets threads — and the record names the calling operator. An unauthenticated caller\n(access control disabled or unbound) is a loud 501, since an operator action must be\nattributable.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "server_datetime",
+    "description": "Return the server's current date and time, read from the platform's own clock.",
+    "tags": ["schedules"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "session_answer",
+    "description": "Put the ask's end on its session's queue as the ``answer`` command, once per ask, then serve the session.",
+    "tags": ["sessions"],
+    "hidden": true,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "session_input",
+    "description": "Write an input on the session: it starts a turn, or queues behind the holder's work.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_agent_version_tags",
+    "description": "Replace one version's tags; the version's body is never touched.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_conversation_config",
+    "description": "Create or replace the per-target config for ``(target_kind, target_name)`` — an UPSERT.\n\nThis is the create path AND the edit path for a config of that key.\n\nThe target must merely EXIST — the agent template (``target_kind=agent``) or tool\n(``target_kind=tool``) — or, for a ``session`` target, be a session of the caller's, exactly as\nthe route create checks it. ``greeting_template``\nmay reference at most the ``{pairing_code}`` placeholder and a blank template is refused\n(``null`` = no greeting), both enforced by the model. No key is bound and no authority\ndelegated: this is inert operator config. Returns\n``{\"created\", \"target_kind\", \"target_name\", \"config\"}``.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_conversation_person_locale",
+    "description": "Set (or clear) a person's stored ``locale``.\n\nThe operator override the rendering layer resolves text against, winning over the\nchannel-seeded value on every later turn. ``locale`` is a BCP 47 tag (canonicalized here —\n``he-il`` stores as ``he-IL``); ``null`` clears it back to no-locale-known. A blank\n``person_id`` or a malformed ``locale`` is a 400; an unknown person a 404; a person being\nerased a 503 with nothing changed; no backend a loud 501. Returns ``{\"person_id\", \"locale\"}``,\nthe locale the person now holds.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_conversation_thread_mode",
+    "description": "Set the per-thread mode override for ``thread_id`` on ``route_name`` to ``mode``.\n\n``mode`` is one of ``agent``/``manual``. Returns ``{\"route_name\", \"thread_id\", \"mode\",\n\"source\"}`` with ``source`` always ``thread`` — a set writes an override.\n\nThis is the one way a thread's mode is set: the caller names the thread.\n\nCaller authority is the door's grantable ``write`` action. The thread-belongs-to-route\nguard is the thread delete's: a route-keyed id off the route is a 400, a person thread off\nthe named route a 404. An unknown route is a loud 404; a blank ``thread_id`` or a ``mode``\noutside the vocabulary is a 400.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_mcp_config",
+    "description": "Replace the manifest's ``mcp`` section through the pipeline and hot-reload the fleet.\n\nThe mutator edits the PRESERVED document in place, then ConfigService validates, persists,\nreloads locally, and broadcasts the reload to the whole fleet. A malformed entry fails\nvalidation inside the transaction (nothing persisted) and maps to a loud 400.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_mcp_secret_env",
+    "description": "Store a pasted secret as an env value and reference it from the manifest by a marker.\n\nThe env KEY is EITHER an explicit ``key`` OR generated from ``key_hint`` — exactly one\n(``key | key_hint``). Writes the secret ``value`` to the env store under that key AND\nmarks the key secret (adding it to ``TAI_ENV_SECRET_KEYS``), and writes an ``!ENV ${KEY}``\nMARKER at ``manifest_pointer`` — all through the combined\n``ConfigService.apply_env_and_change`` pipeline so the env write and the manifest mutate\nstay consistent. Partial-failure: a manifest-persist failure after the env write does\nNO rollback — the env write stands as an inert, re-runnable orphan and the op raises\nloudly. An explicit ``key`` colliding with an existing stored key holding a DIFFERENT value\nis a loud 400 naming the key; a generated key never shadows a registered settings\n``env_var``. The pointer's HEAD segment MUST be ``mcp`` (loud 400 otherwise). The response\nis the ``reloadConfigResult`` shape; the resolved key is NEVER returned. A dangling\n``!ENV`` / X-band refusal surfaces as a loud 400 naming the key (the shared boundary\nvalidator, same as ``POST /api/mcp-config``). An explicit ``key`` that is a recycle-class\nsetting rolls a worker recycle as every env write does (the response's ``recycle``; this\nworker recycles itself after replying when the roll converged and it needs its own restart).\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_mcp_tool_filter",
+    "description": "Set the ``include`` and ``exclude`` of the ``mcp`` entry named ``title`` and hot-reload the fleet.\n\nEvery other key of the entry is kept as stored. An unknown title is a 404; unpicking a tool\nsomething still uses is a 409; for that check, a server whose start is in progress is a 503 with\n``code`` ``mcp-server-starting``, one this worker has not loaded a 503 with ``code``\n``mcp-server-not-loaded``, and one this worker holds no listing for, whose last start or bind\nfailed, a 502 with the recorded cause.",
+    "tags": ["manifest"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_person_limits",
+    "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer of at most 9223372036854775807 and the network reach\n``open`` or ``tools-only``; the idle shutdown in effect may not exceed the lifetime in effect.\nTwo writes of one person land one after the other, each checked against the override the\nother left. The answer is the read's.",
+    "tags": ["limits"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_preset_version_tags",
+    "description": "Replace one version's ``tags`` annotation.\n\nTags are labels on an immutable version body, so this edits only the\nannotation and never rebinds the live tool (no reload / no fan-out). 404 for\nan unknown preset or version; a 501 ``NotSupportedError``\n(versioning-not-configured) on a store-less deploy, exactly as the create\nroute refuses. The owner's edit, made under the record's lock.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "set_tool_extensions",
+    "description": "Author all of a tool's extension combos through the pipeline (persist, reload, broadcast).\n\nOwner resolution, the consolidation-conflict check, the contract's combo rules and the\nregistry combo validation all run BEFORE the pipeline (nothing persisted on a reject). The\nmutator then upserts the providing config's ``extensions`` entry, and\nConfigService validates the whole document, persists, reloads locally, and\nbroadcasts the reload so every worker rebinds; the per-worker fleet report rides\nthe response as its ``fanout`` summary. The persist + local reload have already\nlanded, so re-running the apply (or a ``reload_config``) is the recovery for a\nsibling that did not converge.",
+    "tags": ["extensions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "share_agent",
+    "description": "Publish the agent template ``name`` — every version — to the principals named, or to ``*``, its owner's act.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "share_connection",
+    "description": "Mark the connection the deployment's shared one of its connector; the administrator owner's act.\n\nA connection is shared with ``*`` alone: any other ``with`` is a 400. For a ``one`` connector, a\nshare where the deployment shares another replaces that one — its grant revoked at the vendor,\nthe record written its owner's private one in state ``revoked`` with the reason; the shared one\nshared again is answered unchanged. Any other share of a connection whose connector no installed\nitem ships is a 400.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "share_conversation_route",
+    "description": "Share the route ``route_name`` with the principals named, or with ``*``, its owner's act.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "share_hook",
+    "description": "Share the hook ``name`` with the principals named, or with ``*`` (the whole deployment), its owner's act.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "share_preset",
+    "description": "Share the preset ``name`` — every version — with the principals named, or with ``*``, its owner's act.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "share_schedule",
+    "description": "Share the schedule ``schedule_name`` with the principals named, or with ``*``, its owner's act.",
+    "tags": ["schedules"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "share_trigger_link",
+    "description": "Share the trigger link ``name`` with the principals named, or with ``*``, its owner's act.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "start_connect",
+    "description": "Connect the acting principal's account under exactly one of the connector's ways.\n\nAn ``oauth`` way answers the authorize URL; a ``form`` way stores the connection and answers it.\n``ask`` names a session's connect ask of the connector, read before anything starts — its\nrefusal the request's answer — and completed at the flow's end.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "state_consumers",
+    "description": "Everything that binds the state — every registered consumer family — as the Consumers tab reads it.\n\nA consumer family the deployment cannot list is a labelled, muted row.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "state_stats",
+    "description": "Record counts for a state — the total and the per-subject-kind breakdown.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "state_template_referees",
+    "description": "Every live door binding a detach of ``template`` from ``name`` would be refused on — the gate's own gather.\n\n404 for an unknown state or an unattached template; a referee raising propagates loudly,\nexactly as at the gate.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "stop_session",
+    "description": "Stop the turn running or waiting now; the stop names it and can end no other.",
+    "tags": ["sessions"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "storage_info",
+    "description": "Report the registered provider's identity, or ``present: false`` when none is installed.\n\nA ``200``, so the UI renders the empty state without an error. ``surfaces`` names the\nmanagement routers this deployment mounts (``storage``, ``templates``), so a caller\nnever calls a door that is not served.",
+    "tags": ["storage", "templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "studio_demo_echo",
+    "description": "Echo a message back, optionally upper-cased.\n\nArgs:\n    message: Text to echo.\n    shout: When true, the echoed text is upper-cased.\n\nReturns:\n    A payload with the original and transformed message.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": true
+  },
+  {
+    "name": "studio_demo_echo_schedule_task",
+    "description": "Scheduled version of 'studio_demo_echo'. Schedules the task to run later via a background queue.\n\nOriginal Doc:\nEcho a message back, optionally upper-cased.\n\nArgs:\n    message: Text to echo.\n    shout: When true, the echoed text is upper-cased.\n\nReturns:\n    A payload with the original and transformed message.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "studio_demo_empty",
+    "description": "Return an empty value of the chosen shape.\n\nArgs:\n    shape: ``object`` returns ``{}``, ``list`` returns ``[]`` and ``none`` returns ``None``.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "studio_demo_fail",
+    "description": "Always raise, so the Studio's error handling can be exercised.\n\nArgs:\n    reason: Message carried by the raised error.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "studio_demo_form",
+    "description": "Build a greeting from a typed set of fields.\n\nThe mix of a required string, a bounded integer, an enum, and a boolean is\nwhat the Studio's auto-form renders for a tool that ships no custom panel.\n\nArgs:\n    name: Who to greet.\n    count: How many times to repeat the greeting; must be at least 1.\n    mood: Tone of the greeting.\n    loud: When true, the greeting is upper-cased.\n\nReturns:\n    The rendered greeting and the echoed inputs.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": true
+  },
+  {
+    "name": "studio_demo_form_schedule_task",
+    "description": "Scheduled version of 'studio_demo_form'. Schedules the task to run later via a background queue.\n\nOriginal Doc:\nBuild a greeting from a typed set of fields.\n\nThe mix of a required string, a bounded integer, an enum, and a boolean is\nwhat the Studio's auto-form renders for a tool that ships no custom panel.\n\nArgs:\n    name: Who to greet.\n    count: How many times to repeat the greeting; must be at least 1.\n    mood: Tone of the greeting.\n    loud: When true, the greeting is upper-cased.\n\nReturns:\n    The rendered greeting and the echoed inputs.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "studio_demo_union",
+    "description": "Echo a value that is text, a whole number or a list of text.\n\nArgs:\n    value: The value to echo; its type is a union whose members carry no title.\n\nReturns:\n    The value and the name of its type.",
+    "tags": [],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "tool_schema",
+    "description": "One tool's input/output/description view; a name not registered, or out of the caller's reach, is a 404.",
+    "tags": ["tools"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "tool_tags",
+    "description": "The per-tool description and native ``tags`` plus the plugin-declared visibility and capability badges.\n\nOne ``{name, description, tags, hidden, badges, schedulable}`` entry per tool in the caller's reach, ``tags`` and\n``badges`` each sorted for a stable wire order. ``description`` is the tool's own declared description\n(null when it declares none). ``hidden`` is the tool's OWN declaration, read from the\nFastMCP ``meta`` under ``TOOL_META_HIDDEN`` (a tool that never declared it is\nnot hidden); ``badges`` is likewise the tool's OWN declared INFORMATIONAL capability badges,\nread from ``meta`` under ``TOOL_META_BADGES`` (a tool that declared none carries an empty list).\nThe tool_meta overlay's tri-state override and its own badge set are merged on top\nclient-side; this read exposes only the declaration. ``schedulable`` is whether the tool's\n``<name>_schedule_task`` vehicle is in the caller's reach, so a client never spells the suffix. Additive to\nthe flat names contract; a tool with no tags carries an empty list.",
+    "tags": ["tools"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "tools_schema",
+    "description": "The input/output/description view of every tool in the caller's reach, keyed by name.",
+    "tags": ["tools"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unregister_hook",
+    "description": "Unregister a hook by name, its owner's act. A hook not in the caller's reach is a loud 404.\n\nReturns ``{\"removed\", \"name\"}``.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unregister_sub_mcp",
+    "description": "Unregister the sub-MCP app ``slug`` and tear down its lifespan; an unknown slug is a 404.",
+    "tags": ["sub-mcp"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unshare_agent",
+    "description": "Return the agent template ``name`` to private, its owner's act.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unshare_connection",
+    "description": "Make the deployment's shared connection private to its owner again; the owner's act.\n\nAn owner whose live private connection of a ``one`` connector holds the slot is refused with its\n``409``; a lapsed one holding it is purged by the write. A private connection is answered\nunchanged; any other unshare of one whose connector no installed item ships is a 400.",
+    "tags": ["connections"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unshare_conversation_route",
+    "description": "Return the route ``route_name`` to private, its owner's act.",
+    "tags": ["conversations"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unshare_hook",
+    "description": "Return the hook ``name`` to private, its owner's act.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unshare_preset",
+    "description": "Return the preset ``name`` to private, its owner's act.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unshare_schedule",
+    "description": "Return the schedule ``schedule_name`` to private, its owner's act.",
+    "tags": ["schedules"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "unshare_trigger_link",
+    "description": "Return the trigger link ``name`` to private, its owner's act.",
+    "tags": ["hooks"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "update_state_attachment",
+    "description": "Replace an attachment's static declaration values.\n\n``options`` is a per-operation bag of directives for the attach reconcilers, never stored; its\n``close`` key, the close input the template's ``reconcile.input`` declares (``{}`` when it\ndeclares none), closes the open records the new declarations orphan. Without it an update that\norphans records is refused with their list. Re-runs the attach validators and reconcilers\nand recomposes the effective schema.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "upload_template",
+    "description": "Write ``content`` to the template store under ``path``: a create, or the owner's edit.\n\nThe write target is guarded against a root escape before it reaches the store. A new path is\na create, owned by the acting principal and private, its record claimed before its object; a\npath already a stored file is its owner's edit, which leaves the record as it is; a path held\nby an object that is no stored file is a ``409``, writing nothing, as is the edit of a file\nshared with everyone that a deployment-wide configuration names (``file <id> cannot be edited —\nheld by:``). A path under the platform's reserved prefix or the jq library's place is a ``400``,\nwriting nothing. A path the provider refuses (a key the\nstore keeps for itself, content it cannot hold) is a ``400`` carrying the provider's words,\nwriting nothing.\n\nA template id cannot also name a directory that still holds templates: an\nupload whose ``path`` collides with such a directory is refused with a ``409``\nnaming the templates in the way, so the caller deletes them first. A stored object\nthat uses the text and refuses ``content`` (a state template whose program body the writer\nreaches is the text or includes it at any depth, when the jq compile check refuses the content\nthere) refuses the\nwrite with a ``409`` naming it and why, storing nothing; a holder that cannot be read\nfails the write with a ``500``.\n\nThe store write is a single durable act, but the compiled template is held in a\nper-worker cache: the write evicts this process's compiled entry with it, then a fleet\n``evict_template`` broadcast makes every sibling drop its stale compilation. The response\nembeds the per-worker fleet report so a caller has deterministic proof the eviction\npropagated; an unconfirmed worker is logged loudly, matching the reload broadcast.",
+    "tags": ["templates"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "upsert_tool_meta",
+    "description": "Merge-patch the overlay row for ``tool_name`` (create it if absent).\n\n``patch`` holds ONLY the fields the caller sent; each is applied over the current row (or\nthe empty defaults when none exists), absent fields unchanged. A blank\n``display_name`` is refused; a present-null clears; a present ``tags`` or\n``badges`` array replaces that set. An unknown ``folder_id`` is a loud 400.",
+    "tags": ["tool_meta"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "validate_agent",
+    "description": "Check a draft against every refusal a create or a new version makes; writes nothing.",
+    "tags": ["agents"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "validate_preset",
+    "description": "Report whether a preset draft would be accepted, running the SAME pre-store verdict the write route would.\n\nCREATE mode when no preset named ``name`` exists, VERSION mode when one does\n(mode-resolved by a store lookup). Both verdicts return 200; only a malformed body is a\n400. VERSION mode is a dry run of the owner's new version: a preset out of the caller's\nreach is a 404.",
+    "tags": ["presets"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "validate_state_record",
+    "description": "Check a candidate document against the state's effective schema without storing it.\n\nThe request body IS the document (any JSON). A document that does not fit is answered with a\n``200`` body ``{fits: false, reasons: [...]}`` naming every misfit; a non-object body or an\neffective schema with a broken ``$ref`` is a ``422``, and an undeclared state a ``404``.",
+    "tags": ["states"],
+    "hidden": false,
+    "badges": [],
+    "schedulable": false
+  },
+  {
+    "name": "write_env",
+    "description": "Merge env changes into the stored env and reload this worker and the fleet.\n\nA hot-class key is re-read in place. A recycle-class key rolls a worker recycle across the\nfleet: the response's ``recycle`` carries the roll's rows (``null`` when the roll had no worker\nto visit: every worker's reload confirmed no recycle-class key moved off its bound value, or the\nonly ones naming one were refused at their epoch build or are the writer whose own restart cannot\nfollow as its exit), and when the roll converged and this worker needs its own restart, it\nrecycles itself after replying — on the HTTP edge and on every projected tool door alike\n(a post-reply graceful self-exit its supervisor respawns). A write run under a bound the roll's\nwaits can outlast (a dispatched job's budget, an armed turn budget) hands the roll to the bus\nmember it acts for, which carries it out after the reply and departs itself last, once the roll\nconverged, when it needs its own restart: ``roll_deferred`` is then ``true`` and\n``roll_deferred_to`` names that member, ``recycle`` ``null`` and ``awaiting_respawn`` empty.\nA change that cannot take effect is refused with a 400 before anything is written, naming\nthe key, under any spelling of its name: a key that locates the worker bus (a bus URL or the\nbus namespace), a deployment / boot-identity (X-band) key no editor may set, and a key the\ndeployment sets (set it in the deployment's environment and restart; removing its stored\ncopy is allowed).\n\n``secret_keys`` (when not ``None``) replaces the operator's secret marks in the same write;\nthe marks variable itself is never accepted as an ``env`` key.\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.\n\nCalled over MCP, the reload answers on the session that called it and then retires that session with\nthe generation it ran on: a later call on the same session fails (streamable HTTP answers it 404,\nand an SSE session's stream closes), so the client starts a new session to go on.",
+    "tags": ["config"],
+    "hidden": false,
+    "badges": [],
     "schedulable": false
   }
 ]

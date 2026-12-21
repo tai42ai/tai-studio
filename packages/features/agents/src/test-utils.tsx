@@ -213,6 +213,8 @@ export function limits(used = 12, limit = 20): MeLimits {
     max_lifetime_seconds: 86400,
     idle_shutdown_seconds: 600,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   };
 }
 

@@ -8,7 +8,6 @@ import {
   Button,
   ownsRecord,
   RecordShareDialog,
-  type ShareEnds,
   type ShareRefusal,
   shareRefusalLine,
   storedFilesKey,
@@ -16,6 +15,7 @@ import {
   useApi,
   useCapabilities,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -73,7 +73,7 @@ export function StoredFileShareAction({
   ends,
 }: {
   readonly row: StoredFileRow;
-  readonly ends: ShareEnds;
+  readonly ends: WriteLineEnds;
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly kind: 'share' }>();
   const { dialog } = dialogs;

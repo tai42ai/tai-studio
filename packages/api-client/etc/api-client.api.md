@@ -6664,6 +6664,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6713,6 +6714,7 @@ export function createApiClient(config: ApiConfig): {
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6763,6 +6765,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6825,6 +6828,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6873,6 +6877,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6921,6 +6926,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6969,6 +6975,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -7060,6 +7067,8 @@ export function createApiClient(config: ApiConfig): {
         owner: string;
     }>;
     readonly getMyLimits: (signal?: AbortSignal) => Promise<{
+        disk_class: string | null;
+        environment_reach: "custom" | "base";
         idle_shutdown_seconds: number;
         max_agents: {
             limit: number;
@@ -7074,6 +7083,8 @@ export function createApiClient(config: ApiConfig): {
     }>;
     readonly getLimits: (person: string, signal?: AbortSignal) => Promise<{
         defaults: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7081,6 +7092,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         effective: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7088,6 +7101,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         override: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base" | null;
             idle_shutdown_seconds: number | null;
             max_agents: number | null;
             max_lifetime_seconds: number | null;
@@ -7098,6 +7113,8 @@ export function createApiClient(config: ApiConfig): {
     }>;
     readonly setLimits: (person: string, body: Partial<PersonLimitsOverride>) => Promise<{
         defaults: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7105,6 +7122,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         effective: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7112,6 +7131,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         override: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base" | null;
             idle_shutdown_seconds: number | null;
             max_agents: number | null;
             max_lifetime_seconds: number | null;
@@ -10860,12 +10881,15 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             };
+            input: {
+                check: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                } | null;
+                schema: Record<string, unknown>;
+            } | null;
             orphans: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            resolutions: {
                 content?: string | undefined;
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
@@ -10922,12 +10946,15 @@ export function createApiClient(config: ApiConfig): {
                     id?: string | undefined;
                     kwargs?: Record<string, unknown> | undefined;
                 };
+                input: {
+                    check: {
+                        content?: string | undefined;
+                        id?: string | undefined;
+                        kwargs?: Record<string, unknown> | undefined;
+                    } | null;
+                    schema: Record<string, unknown>;
+                } | null;
                 orphans: {
-                    content?: string | undefined;
-                    id?: string | undefined;
-                    kwargs?: Record<string, unknown> | undefined;
-                };
-                resolutions: {
                     content?: string | undefined;
                     id?: string | undefined;
                     kwargs?: Record<string, unknown> | undefined;
@@ -10981,12 +11008,15 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             };
+            input: {
+                check: {
+                    content?: string | undefined;
+                    id?: string | undefined;
+                    kwargs?: Record<string, unknown> | undefined;
+                } | null;
+                schema: Record<string, unknown>;
+            } | null;
             orphans: {
-                content?: string | undefined;
-                id?: string | undefined;
-                kwargs?: Record<string, unknown> | undefined;
-            };
-            resolutions: {
                 content?: string | undefined;
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
@@ -11573,6 +11603,10 @@ export function createApiClient(config: ApiConfig): {
             interaction_id: string;
             interaction_ids: string[];
             resume_owner: string | null;
+        } | {
+            expiry_at: string | null;
+            remaining_ids: string[];
+            resume_owner: string | null;
         };
     } | {
         kind: "none";
@@ -11697,6 +11731,10 @@ export function createApiClient(config: ApiConfig): {
                 expiry_at: string | null;
                 interaction_id: string;
                 interaction_ids: string[];
+                resume_owner: string | null;
+            } | {
+                expiry_at: string | null;
+                remaining_ids: string[];
                 resume_owner: string | null;
             };
         };
@@ -11932,6 +11970,9 @@ const envConfig: z.ZodObject<{
     env: z.ZodRecord<z.ZodString, z.ZodString>;
     secret_keys: z.ZodArray<z.ZodString>;
 }, z.core.$strip>;
+
+// @public
+export type EnvironmentReach = PersonLimits['effective']['environment_reach'];
 
 // @public (undocumented)
 export type Extension = z.infer<typeof extension>;
@@ -15057,6 +15098,11 @@ export type MeLimits = z.infer<typeof meLimits>;
 
 // @public (undocumented)
 const meLimits: z.ZodObject<{
+    disk_class: z.ZodNullable<z.ZodString>;
+    environment_reach: z.ZodEnum<{
+        custom: "custom";
+        base: "base";
+    }>;
     idle_shutdown_seconds: z.ZodNumber;
     max_agents: z.ZodObject<{
         limit: z.ZodNumber;
@@ -15902,6 +15948,11 @@ export type PersonLimits = z.infer<typeof personLimits>;
 // @public
 const personLimits: z.ZodObject<{
     defaults: z.ZodObject<{
+        disk_class: z.ZodNullable<z.ZodString>;
+        environment_reach: z.ZodEnum<{
+            custom: "custom";
+            base: "base";
+        }>;
         idle_shutdown_seconds: z.ZodNumber;
         max_agents: z.ZodNumber;
         max_lifetime_seconds: z.ZodNumber;
@@ -15912,6 +15963,11 @@ const personLimits: z.ZodObject<{
         }>;
     }, z.core.$strict>;
     effective: z.ZodObject<{
+        disk_class: z.ZodNullable<z.ZodString>;
+        environment_reach: z.ZodEnum<{
+            custom: "custom";
+            base: "base";
+        }>;
         idle_shutdown_seconds: z.ZodNumber;
         max_agents: z.ZodNumber;
         max_lifetime_seconds: z.ZodNumber;
@@ -15922,6 +15978,11 @@ const personLimits: z.ZodObject<{
         }>;
     }, z.core.$strict>;
     override: z.ZodObject<{
+        disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        environment_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            custom: "custom";
+            base: "base";
+        }>>>;
         idle_shutdown_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
@@ -15939,6 +16000,11 @@ export type PersonLimitsOverride = z.infer<typeof personLimitsOverride>;
 
 // @public
 const personLimitsOverride: z.ZodObject<{
+    disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    environment_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        custom: "custom";
+        base: "base";
+    }>>>;
     idle_shutdown_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
@@ -17443,13 +17509,17 @@ export const runAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-    suspended: z.ZodObject<{
+    suspended: z.ZodUnion<readonly [z.ZodObject<{
         caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         interaction_id: z.ZodString;
         interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strip>]>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"none">>;
 }, z.core.$strip>], "kind">;
@@ -17835,13 +17905,17 @@ const runToolResult: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-    suspended: z.ZodObject<{
+    suspended: z.ZodUnion<readonly [z.ZodObject<{
         caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         interaction_id: z.ZodString;
         interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strip>]>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"none">>;
 }, z.core.$strip>], "kind">;
@@ -18458,6 +18532,7 @@ declare namespace schemas {
         personLimits,
         PersonLimits,
         NetworkReach,
+        EnvironmentReach,
         loginFormField,
         loginMethod,
         loginMethods,
@@ -25481,45 +25556,36 @@ export const servedDocumentsJson: {
             };
             readonly StateTemplateReconcile: {
                 readonly additionalProperties: false;
-                readonly description: "The ``reconcile`` section of a state-template document.\n\nThree jq programs the store runs to settle a state's OPEN records on a declarations edit —\n``orphans`` names the items a record subtree orphans against the new declarations,\n``resolutions`` names the not-done resolutions a close may name, and ``close`` returns the op\nbatch that closes one orphan. Each is a :class:`~tai42_contract.template.TemplatedText` (inline\n``content`` or a stored ``id``).";
+                readonly description: "The ``reconcile`` section of a state-template document.\n\nThe programs the platform runs at a declarations update to settle the state's open records:\n``orphans`` names the items of a record's attached subtree the new declarations no longer cover,\n``close`` returns the template-relative op batch that closes one of them, and ``input`` declares\nwhat a close takes from the caller. Each program is a\n:class:`~tai42_contract.template.TemplatedText` (inline ``content`` or a stored ``id``).";
                 readonly properties: {
                     readonly close: {
                         readonly $ref: "#/$defs/TemplatedText";
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the orphan's record subtree";
-                            readonly label: "close program";
+                            readonly blurb: "the orphaned record's attached subtree";
+                            readonly label: "reconcile close";
                             readonly language: "jq";
-                            readonly returns: "a batch (list) of template-relative ops that closes the orphan";
-                            readonly sample: {
-                                readonly done: false;
-                            };
-                            readonly variables: readonly [{
-                                readonly blurb: "the orphaned item's id";
-                                readonly name: "id";
-                                readonly sample: "a";
-                            }, {
-                                readonly blurb: "the not-done resolution the close names";
-                                readonly name: "resolution";
-                                readonly sample: "dropped";
-                            }];
-                        };
-                    };
-                    readonly orphans: {
-                        readonly $ref: "#/$defs/TemplatedText";
-                        readonly "x-tai42-expression": {
-                            readonly blurb: "an open record's attached subtree";
-                            readonly label: "orphans program";
-                            readonly language: "jq";
-                            readonly returns: "a list of {id, label} objects naming the items the subtree orphans against the new declarations";
+                            readonly returns: "a list of template-relative ops that closes the orphan";
                             readonly sample: {
                                 readonly items: {
                                     readonly a: {
-                                        readonly done: false;
+                                        readonly open: true;
                                     };
                                 };
                             };
                             readonly variables: readonly [{
-                                readonly blurb: "the declarations before the edit";
+                                readonly blurb: "the attachment's effective parameters";
+                                readonly name: "parameters";
+                                readonly sample: {
+                                    readonly limit: 3;
+                                };
+                            }, {
+                                readonly blurb: "the declarations the update writes";
+                                readonly name: "declarations";
+                                readonly sample: {
+                                    readonly items: readonly [];
+                                };
+                            }, {
+                                readonly blurb: "the declarations before the update";
                                 readonly name: "previous";
                                 readonly sample: {
                                     readonly items: readonly [{
@@ -25528,29 +25594,120 @@ export const servedDocumentsJson: {
                                     }];
                                 };
                             }, {
-                                readonly blurb: "the declarations after the edit";
-                                readonly name: "new";
+                                readonly blurb: "one item the orphans program returned, whole";
+                                readonly name: "orphan";
+                                readonly sample: {
+                                    readonly id: "a";
+                                    readonly label: "a";
+                                };
+                            }, {
+                                readonly blurb: "the close input the caller supplied, admitted against reconcile.input";
+                                readonly name: "input";
+                                readonly sample: {};
+                            }];
+                        };
+                    };
+                    readonly input: {
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/StateTemplateReconcileInput";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
+                    };
+                    readonly orphans: {
+                        readonly $ref: "#/$defs/TemplatedText";
+                        readonly "x-tai42-expression": {
+                            readonly blurb: "an open record's attached subtree";
+                            readonly label: "reconcile orphans";
+                            readonly language: "jq";
+                            readonly returns: "a list of {id, label} objects naming the items the subtree holds that the new declarations no longer cover; id and label are strings, any other key travels to close on $orphan";
+                            readonly sample: {
+                                readonly items: {
+                                    readonly a: {
+                                        readonly open: true;
+                                    };
+                                };
+                            };
+                            readonly variables: readonly [{
+                                readonly blurb: "the attachment's effective parameters";
+                                readonly name: "parameters";
+                                readonly sample: {
+                                    readonly limit: 3;
+                                };
+                            }, {
+                                readonly blurb: "the declarations the update writes";
+                                readonly name: "declarations";
                                 readonly sample: {
                                     readonly items: readonly [];
+                                };
+                            }, {
+                                readonly blurb: "the declarations before the update";
+                                readonly name: "previous";
+                                readonly sample: {
+                                    readonly items: readonly [{
+                                        readonly id: "a";
+                                        readonly label: "First item";
+                                    }];
                                 };
                             }];
                         };
                     };
-                    readonly resolutions: {
-                        readonly $ref: "#/$defs/TemplatedText";
+                };
+                readonly required: readonly ["orphans", "close"];
+                readonly title: "StateTemplateReconcile";
+                readonly type: "object";
+            };
+            readonly StateTemplateReconcileInput: {
+                readonly additionalProperties: false;
+                readonly description: "What a reconcile close takes from the caller: the JSON Schema of the input object, and an optional jq check.\n\nThe wire key ``schema`` is the attribute ``schema_`` (alias) because a ``schema`` field\nwould shadow ``BaseModel.schema``.";
+                readonly properties: {
+                    readonly check: {
+                        readonly anyOf: readonly [{
+                            readonly $ref: "#/$defs/TemplatedText";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
                         readonly "x-tai42-expression": {
-                            readonly blurb: "the new declarations";
-                            readonly label: "resolutions program";
+                            readonly blurb: "the close input the caller supplied";
+                            readonly caveats: readonly ["any other result refuses the input"];
+                            readonly label: "reconcile input check";
                             readonly language: "jq";
-                            readonly returns: "a list of the not-done resolution names a close may name";
-                            readonly sample: {
-                                readonly items: readonly [];
-                            };
+                            readonly returns: "true to admit the input; a string is the refusal's message";
+                            readonly sample: {};
+                            readonly variables: readonly [{
+                                readonly blurb: "the attachment's effective parameters";
+                                readonly name: "parameters";
+                                readonly sample: {
+                                    readonly limit: 3;
+                                };
+                            }, {
+                                readonly blurb: "the declarations the update writes";
+                                readonly name: "declarations";
+                                readonly sample: {
+                                    readonly items: readonly [];
+                                };
+                            }, {
+                                readonly blurb: "the declarations before the update";
+                                readonly name: "previous";
+                                readonly sample: {
+                                    readonly items: readonly [{
+                                        readonly id: "a";
+                                        readonly label: "First item";
+                                    }];
+                                };
+                            }];
                         };
                     };
+                    readonly schema: {
+                        readonly additionalProperties: true;
+                        readonly title: "Schema";
+                        readonly type: "object";
+                    };
                 };
-                readonly required: readonly ["orphans", "close", "resolutions"];
-                readonly title: "StateTemplateReconcile";
+                readonly required: readonly ["schema"];
+                readonly title: "StateTemplateReconcileInput";
                 readonly type: "object";
             };
             readonly StateTemplateTrace: {
@@ -26255,6 +26412,7 @@ const session: z.ZodObject<{
         recovered: "recovered";
     }>>>;
     compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    disk_class: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
     expires_at: z.ZodString;
     expiry_cause: z.ZodEnum<{
@@ -26359,6 +26517,7 @@ const sessionDetail: z.ZodObject<{
         recovered: "recovered";
     }>>>;
     compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    disk_class: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
     expires_at: z.ZodString;
     expiry_cause: z.ZodEnum<{
@@ -26481,6 +26640,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 name: z.ZodString;
             }, z.core.$strict>;
         }, z.core.$strict>>;
+        disk_class: z.ZodNullable<z.ZodString>;
         idle_shutdown_seconds: z.ZodNumber;
         agent_version: z.ZodNumber;
         built_version: z.ZodNullable<z.ZodNumber>;
@@ -27035,6 +27195,7 @@ const sessionListing: z.ZodObject<{
             recovered: "recovered";
         }>>>;
         compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        disk_class: z.ZodNullable<z.ZodString>;
         enabled: z.ZodDefault<z.ZodBoolean>;
         expires_at: z.ZodString;
         expiry_cause: z.ZodEnum<{
@@ -28141,12 +28302,15 @@ const stateTemplateDocument: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28216,12 +28380,15 @@ const stateTemplateInstall: z.ZodObject<{
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
             }, z.core.$strict>;
+            input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    content: z.ZodOptional<z.ZodString>;
+                    id: z.ZodOptional<z.ZodString>;
+                    kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                }, z.core.$strict>>>;
+                schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+            }, z.core.$strict>>>;
             orphans: z.ZodObject<{
-                content: z.ZodOptional<z.ZodString>;
-                id: z.ZodOptional<z.ZodString>;
-                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            }, z.core.$strict>;
-            resolutions: z.ZodObject<{
                 content: z.ZodOptional<z.ZodString>;
                 id: z.ZodOptional<z.ZodString>;
                 kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28299,12 +28466,15 @@ const stateTemplateList: z.ZodArray<z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28375,12 +28545,15 @@ const stateTemplateListItem: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -28458,12 +28631,15 @@ const stateTemplateSaved: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>;
+        input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                content: z.ZodOptional<z.ZodString>;
+                id: z.ZodOptional<z.ZodString>;
+                kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+            }, z.core.$strict>>>;
+            schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        }, z.core.$strict>>>;
         orphans: z.ZodObject<{
-            content: z.ZodOptional<z.ZodString>;
-            id: z.ZodOptional<z.ZodString>;
-            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-        }, z.core.$strict>;
-        resolutions: z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -29100,12 +29276,15 @@ const templateReconcile: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>;
+    input: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        check: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>>>;
+        schema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    }, z.core.$strict>>>;
     orphans: z.ZodObject<{
-        content: z.ZodOptional<z.ZodString>;
-        id: z.ZodOptional<z.ZodString>;
-        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-    }, z.core.$strict>;
-    resolutions: z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -29425,13 +29604,17 @@ export const toolRunParkAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-    suspended: z.ZodObject<{
+    suspended: z.ZodUnion<readonly [z.ZodObject<{
         caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         interaction_id: z.ZodString;
         interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strip>]>;
 }, z.core.$strip>], "kind">;
 
 // @public (undocumented)
@@ -29530,13 +29713,17 @@ export const toolRunRecord: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }, z.core.$strip>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-        suspended: z.ZodObject<{
+        suspended: z.ZodUnion<readonly [z.ZodObject<{
             caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
             expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             interaction_id: z.ZodString;
             interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
             resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        }, z.core.$strip>;
+        }, z.core.$strip>, z.ZodObject<{
+            expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        }, z.core.$strip>]>;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>], "status">;
 

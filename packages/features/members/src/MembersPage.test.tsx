@@ -677,6 +677,8 @@ describe('MembersPage person actions', () => {
         max_lifetime_seconds: null,
         idle_shutdown_seconds: null,
         network_reach: null,
+        environment_reach: null,
+        disk_class: null,
       },
       defaults: {
         max_open_sessions: 5,
@@ -684,6 +686,8 @@ describe('MembersPage person actions', () => {
         max_lifetime_seconds: 86400,
         idle_shutdown_seconds: 600,
         network_reach: 'open',
+        environment_reach: 'custom',
+        disk_class: null,
       },
       effective: {
         max_open_sessions: 5,
@@ -691,6 +695,8 @@ describe('MembersPage person actions', () => {
         max_lifetime_seconds: 86400,
         idle_shutdown_seconds: 600,
         network_reach: 'open',
+        environment_reach: 'custom',
+        disk_class: null,
       },
     };
     const setLimits = vi.fn().mockResolvedValue(limits);

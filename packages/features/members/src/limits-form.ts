@@ -1,11 +1,16 @@
 /**
- * The "Limits…" dialog's form: the five per-person settings as the dialog edits them,
+ * The "Limits…" dialog's form: the seven per-person settings as the dialog edits them,
  * their drafts read from a person's override, the write that sends only what the
  * administrator changed, and which rows a refused save's text sits under.
  */
-import type { NetworkReach, PersonLimits, PersonLimitsOverride } from '@tai42/api-client';
+import type {
+  EnvironmentReach,
+  NetworkReach,
+  PersonLimits,
+  PersonLimitsOverride,
+} from '@tai42/api-client';
 
-/** The five settings, in the dialog's row order. */
+/** The seven settings, in the dialog's row order. */
 export type LimitMember = keyof PersonLimitsOverride;
 
 export const LIMIT_MEMBERS: readonly LimitMember[] = [
@@ -14,6 +19,8 @@ export const LIMIT_MEMBERS: readonly LimitMember[] = [
   'max_lifetime_seconds',
   'idle_shutdown_seconds',
   'network_reach',
+  'environment_reach',
+  'disk_class',
 ];
 
 /** The "Longest session" field's two parts. */
@@ -29,6 +36,8 @@ export interface LimitsDraft {
   readonly max_lifetime_seconds: DurationDraft;
   readonly idle_shutdown_seconds: string;
   readonly network_reach: NetworkReach | '';
+  readonly environment_reach: EnvironmentReach | '';
+  readonly disk_class: string;
 }
 
 const SECONDS_PER_MINUTE = 60;
@@ -55,6 +64,8 @@ export function draftOf(override: PersonLimitsOverride): LimitsDraft {
         ? ''
         : String(override.idle_shutdown_seconds / SECONDS_PER_MINUTE),
     network_reach: override.network_reach ?? '',
+    environment_reach: override.environment_reach ?? '',
+    disk_class: override.disk_class ?? '',
   };
 }
 
@@ -65,12 +76,20 @@ export const DEFAULT_DRAFT: LimitsDraft = draftOf({
   max_lifetime_seconds: null,
   idle_shutdown_seconds: null,
   network_reach: null,
+  environment_reach: null,
+  disk_class: null,
 });
 
 /** A typed number as the wire's integer; a blank is `null`, anything else is sent as typed for the server to judge. */
 function typedNumber(text: string, unit: number): number | null {
   if (text.trim() === '') return null;
   return Math.round(Number(text) * unit);
+}
+
+/** A typed name trimmed; a blank is `null`, anything else is sent as typed for the server to judge. */
+function typedName(text: string): string | null {
+  const name = text.trim();
+  return name === '' ? null : name;
 }
 
 function lifetimeSeconds({ days, hours }: DurationDraft): number | null {
@@ -87,6 +106,8 @@ export function overrideOf(draft: LimitsDraft): PersonLimitsOverride {
     max_lifetime_seconds: lifetimeSeconds(draft.max_lifetime_seconds),
     idle_shutdown_seconds: typedNumber(draft.idle_shutdown_seconds, SECONDS_PER_MINUTE),
     network_reach: draft.network_reach === '' ? null : draft.network_reach,
+    environment_reach: draft.environment_reach === '' ? null : draft.environment_reach,
+    disk_class: typedName(draft.disk_class),
   };
 }
 
@@ -117,6 +138,12 @@ export const NETWORK_LABEL: Record<NetworkReach, string> = {
   'tools-only': 'Platform tools only',
 };
 
+/** "Packages and images" and "Base image only", the environment reach's two words. */
+export const ENVIRONMENT_LABEL: Record<EnvironmentReach, string> = {
+  custom: 'Packages and images',
+  base: 'Base image only',
+};
+
 function durationText(seconds: number): string {
   const { days, hours } = durationDraft(seconds);
   const parts = [
@@ -135,5 +162,7 @@ export function defaultPlaceholders(limits: PersonLimits): Record<LimitMember, s
     max_lifetime_seconds: `Default: ${durationText(defaults.max_lifetime_seconds)}`,
     idle_shutdown_seconds: `Default: ${String(defaults.idle_shutdown_seconds / SECONDS_PER_MINUTE)} min`,
     network_reach: `Default: ${NETWORK_LABEL[defaults.network_reach]}`,
+    environment_reach: `Default: ${ENVIRONMENT_LABEL[defaults.environment_reach]}`,
+    disk_class: `Default: ${defaults.disk_class ?? "the provider's own"}`,
   };
 }

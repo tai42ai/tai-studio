@@ -101,17 +101,35 @@ describe('saveRefusalOf', () => {
     expect(refusalOf(error).field).toBe('skills');
   });
 
-  it.each(['environment', 'keep_running'])(
-    'a refusal naming %j, a member with no control of its own, sits under the footer',
-    (member) => {
-      expect(refusalOf(refusal('refused', member)).field).toBeNull();
-    },
-  );
+  it('a refusal naming keep_running, a member with no control of its own, sits under the footer', () => {
+    expect(refusalOf(refusal('refused', 'keep_running')).field).toBeNull();
+  });
+
+  it('a refusal naming environment sits under Environment', () => {
+    const reach = refusal(
+      'your environment reach is the base image only; packages or an image are not yours to set',
+      'environment',
+    );
+    expect(refusalOf(reach)).toEqual({
+      message:
+        'your environment reach is the base image only; packages or an image are not yours to set',
+      field: 'environment',
+      conflict: false,
+    });
+  });
+
+  it('a validation refusal of a nested environment member sits under Environment', () => {
+    const error = new ApiError('invalid request body', 422, undefined, undefined, {
+      error: 'invalid request body',
+      fields: [{ loc: ['environment', 'image'], type: 'string_type' }],
+    });
+    expect(refusalOf(error).field).toBe('environment');
+  });
 
   it('a validation refusal of a member the editor has no control for sits under the footer', () => {
     const error = new ApiError('invalid request body', 422, undefined, undefined, {
       error: 'invalid request body',
-      fields: [{ loc: ['environment', 'image'], type: 'string_type' }],
+      fields: [{ loc: ['keep_running'], type: 'bool_type' }],
     });
     expect(refusalOf(error).field).toBeNull();
   });

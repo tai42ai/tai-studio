@@ -234,8 +234,8 @@
  *   - conversation-config-refresh-failed — the per-target config CREATE dialog on a tool
  *                  target after a failed re-read of the tool descriptions and the states
  *                  catalog (forced 503s): the dialog's failed-refresh line with its Retry.
- *   - members-limits — a member's "Limits…" dialog over a stubbed person read: each
- *                  setting's default as its placeholder (forced).
+ *   - members-limits — a member's "Limits…" dialog over a stubbed person read: its seven
+ *                  rows, each setting's default as its placeholder (forced).
  *   - members-team-things — a member's "Team things…" dialog over a stubbed view: one
  *                  private and one disabled thing with their states (forced).
  *   - schedule-contract — the add-schedule dialog framing its door-contract section (the
@@ -465,15 +465,10 @@ async function fillWebDoor(page, dialog) {
  * the dialog locator. Shared by both preset-kwargs frames (fields + JSON view).
  *
  * The base tool is `studio_demo_form`, whose params (name/count/mood) are the row keys —
- * a preset's kwargs must name real base-tool params. The demo backend seeds no env key,
- * so an existing one is written through the real config door first; the create form's env
- * read then lists it in the picker.
+ * a preset's kwargs must name real base-tool params. The secret-reference row picks
+ * `SERVICE_API_TOKEN`, the env key the runner seeds before any run is parked.
  */
 async function authorPresetKwargs(page) {
-  await page.request.post(`${STUDIO_URL}/api/config/env`, {
-    headers: { 'x-api-key': DEMO_KEY, 'content-type': 'application/json' },
-    data: { env: { SERVICE_API_TOKEN: 's3cr3t' } },
-  });
   await page.getByRole('button', { name: 'Create preset' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Name' }).fill('daily_digest');
@@ -857,6 +852,7 @@ const DOCS_SESSION = {
   open_work: {},
   compute: 'asleep',
   network: 'none',
+  disk_class: null,
   idle_shutdown_seconds: 900,
   keep_running: false,
   sandbox_session_id: null,
@@ -1342,7 +1338,7 @@ async function openDeliveryDetail(page, text) {
   await page
     .getByTestId('conversation-exchange')
     .filter({ hasText: text })
-    .getByTestId('exchange-admin-detail')
+    .getByTestId('exchange-owner-detail')
     .locator('summary')
     .click();
 }
@@ -1575,6 +1571,8 @@ const DOCS_MEMBER_LIMITS = {
     max_lifetime_seconds: null,
     idle_shutdown_seconds: null,
     network_reach: null,
+    environment_reach: null,
+    disk_class: null,
   },
   defaults: {
     max_open_sessions: 5,
@@ -1582,6 +1580,8 @@ const DOCS_MEMBER_LIMITS = {
     max_lifetime_seconds: 604800,
     idle_shutdown_seconds: 1800,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   },
   effective: {
     max_open_sessions: 5,
@@ -1589,6 +1589,8 @@ const DOCS_MEMBER_LIMITS = {
     max_lifetime_seconds: 604800,
     idle_shutdown_seconds: 1800,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   },
 };
 
@@ -1661,6 +1663,8 @@ async function stubOwnLimits(page, openSessions) {
     max_lifetime_seconds: 86400,
     idle_shutdown_seconds: 600,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   });
 }
 
@@ -2566,9 +2570,9 @@ const AUTHED_PAGES = [
     frame: (page) => page.getByRole('dialog'),
   },
   {
-    // A member's "Limits…" dialog: each setting with its deployment default as its
-    // placeholder, the network reach's line under it. The members list and the person's
-    // limits are stubbed; nothing is saved.
+    // A member's "Limits…" dialog: its seven rows, each with its deployment default as its
+    // placeholder, and the lines under the network reach, the environment reach and the
+    // disk class. The members list and the person's limits are stubbed; nothing is saved.
     name: 'members-limits',
     path: '/members',
     wait: 'button:has-text("Limits…")',
@@ -2579,7 +2583,7 @@ const AUTHED_PAGES = [
     action: async (page) => {
       await page.getByRole('button', { name: 'Limits…' }).click();
       await page
-        .getByRole('spinbutton', { name: 'Open sessions' })
+        .getByRole('textbox', { name: 'Disk class' })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
     frame: (page) => page.getByRole('dialog'),
@@ -2795,7 +2799,7 @@ const AUTHED_PAGES = [
     // rows (a recycled backend joined onto its fresh life, the writer's own self-deferred
     // line). The docs-demo stack runs bare, where a recycle-class save is refused, so the
     // save's response is the forced roll payload below, and the stored env the tab reads is
-    // forced too (the demo store is empty). The action opens the tab, saves,
+    // forced too, so the rows never depend on the seeded env. The action opens the tab, saves,
     // and waits for the "Worker recycle" region; the Environment variables card is
     // captured whole. Deterministic — the rows come entirely from the forced payload.
     name: 'settings-env-recycle',

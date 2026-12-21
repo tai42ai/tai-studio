@@ -1,4 +1,623 @@
 {
-  "items": [],
-  "total": 0
+  "items": [
+    {
+      "name": "e2e-fake-kind",
+      "description": "A scripted engine that answers each turn from its script.",
+      "capabilities": {
+        "images": false,
+        "structured_output": false,
+        "custom_image": false
+      },
+      "kind_settings_schema": {
+        "$defs": {
+          "AnswerFormat": {
+            "description": "The shape a question's answer takes.",
+            "enum": ["text", "confirm", "select", "form", "external", "free"],
+            "title": "AnswerFormat",
+            "type": "string"
+          },
+          "ScriptedAsk": {
+            "additionalProperties": false,
+            "description": "The question a turn asks its person through ``rt.ask`` before it answers, and what ends it unanswered.",
+            "properties": {
+              "question": {
+                "title": "Question",
+                "type": "string"
+              },
+              "answer_format": {
+                "$ref": "#/$defs/AnswerFormat",
+                "default": "text"
+              },
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Schema"
+              },
+              "on_expiry": {
+                "default": "resume",
+                "enum": ["kill", "resume"],
+                "title": "On Expiry",
+                "type": "string"
+              },
+              "expiry_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Expiry Seconds"
+              }
+            },
+            "required": ["question"],
+            "title": "ScriptedAsk",
+            "type": "object"
+          },
+          "ScriptedCall": {
+            "additionalProperties": false,
+            "description": "A tool a turn calls through the bridge, and its arguments.",
+            "properties": {
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              }
+            },
+            "required": ["tool"],
+            "title": "ScriptedCall",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The script a template gives the engine, every member off by default.",
+        "properties": {
+          "reply_prefix": {
+            "default": "echo: ",
+            "title": "Reply Prefix",
+            "type": "string"
+          },
+          "show_unseen": {
+            "default": false,
+            "title": "Show Unseen",
+            "type": "boolean"
+          },
+          "replies": {
+            "default": 1,
+            "minimum": 0,
+            "title": "Replies",
+            "type": "integer"
+          },
+          "replies_by_turn": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": "Replies By Turn",
+            "type": "array"
+          },
+          "answer_named_file": {
+            "default": false,
+            "title": "Answer Named File",
+            "type": "boolean"
+          },
+          "deltas": {
+            "default": false,
+            "title": "Deltas",
+            "type": "boolean"
+          },
+          "reasoning": {
+            "default": false,
+            "title": "Reasoning",
+            "type": "boolean"
+          },
+          "hold": {
+            "default": false,
+            "title": "Hold",
+            "type": "boolean"
+          },
+          "call_tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Call Tool"
+          },
+          "call_arguments": {
+            "additionalProperties": true,
+            "title": "Call Arguments",
+            "type": "object"
+          },
+          "own_session_argument": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Own Session Argument"
+          },
+          "call_arguments_each": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Call Arguments Each"
+          },
+          "input_calls": {
+            "default": false,
+            "title": "Input Calls",
+            "type": "boolean"
+          },
+          "list_reach": {
+            "default": false,
+            "title": "List Reach",
+            "type": "boolean"
+          },
+          "search_reach": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Search Reach"
+          },
+          "describe_tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Describe Tool"
+          },
+          "report_credentials": {
+            "default": false,
+            "title": "Report Credentials",
+            "type": "boolean"
+          },
+          "report_template": {
+            "default": false,
+            "title": "Report Template",
+            "type": "boolean"
+          },
+          "background": {
+            "default": false,
+            "title": "Background",
+            "type": "boolean"
+          },
+          "background_works": {
+            "default": 1,
+            "title": "Background Works",
+            "type": "integer"
+          },
+          "finish_works": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Finish Works"
+          },
+          "background_result_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Background Result Bytes"
+          },
+          "work_final": {
+            "default": false,
+            "title": "Work Final",
+            "type": "boolean"
+          },
+          "engine_tool": {
+            "default": false,
+            "title": "Engine Tool",
+            "type": "boolean"
+          },
+          "record_engine_acts": {
+            "default": false,
+            "title": "Record Engine Acts",
+            "type": "boolean"
+          },
+          "fail_at": {
+            "anyOf": [
+              {
+                "enum": ["build", "start", "place", "fork", "rewind", "shutdown", "between_turns"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fail At"
+          },
+          "fail_calls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fail Calls"
+          },
+          "fail_text": {
+            "default": "scripted failure",
+            "title": "Fail Text",
+            "type": "string"
+          },
+          "fail_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Fail Code"
+          },
+          "fail_from_task": {
+            "default": false,
+            "title": "Fail From Task",
+            "type": "boolean"
+          },
+          "fail_before_hold": {
+            "default": false,
+            "title": "Fail Before Hold",
+            "type": "boolean"
+          },
+          "shutdown_raises": {
+            "default": false,
+            "title": "Shutdown Raises",
+            "type": "boolean"
+          },
+          "interrupt_seconds": {
+            "default": 0,
+            "title": "Interrupt Seconds",
+            "type": "number"
+          },
+          "engine_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Engine Event"
+          },
+          "engine_event_at": {
+            "default": "start",
+            "enum": ["start", "between_turns", "rewind", "shutdown", "fork"],
+            "title": "Engine Event At",
+            "type": "string"
+          },
+          "engine_event_named": {
+            "default": "open",
+            "enum": ["open", "end", "both", "never"],
+            "title": "Engine Event Named",
+            "type": "string"
+          },
+          "engine_turn_then": {
+            "anyOf": [
+              {
+                "const": "fail",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Engine Turn Then"
+          },
+          "signal_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Signal Dir"
+          },
+          "hold_before_open": {
+            "default": false,
+            "title": "Hold Before Open",
+            "type": "boolean"
+          },
+          "present_twice": {
+            "default": false,
+            "title": "Present Twice",
+            "type": "boolean"
+          },
+          "hold_call": {
+            "anyOf": [
+              {
+                "enum": ["attach", "start", "fork", "turn"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hold Call"
+          },
+          "act_after_end": {
+            "default": false,
+            "title": "Act After End",
+            "type": "boolean"
+          },
+          "act_after_hold": {
+            "default": false,
+            "title": "Act After Hold",
+            "type": "boolean"
+          },
+          "unanswered_after_hold": {
+            "default": false,
+            "title": "Unanswered After Hold",
+            "type": "boolean"
+          },
+          "lose_worker_at": {
+            "anyOf": [
+              {
+                "enum": [
+                  "background.finished",
+                  "message.final",
+                  "usage",
+                  "turn.started",
+                  "engine_turn",
+                  "shutdown",
+                  "fork",
+                  "forked",
+                  "fail_written",
+                  "failed",
+                  "answer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lose Worker At"
+          },
+          "lose_worker_after": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Lose Worker After",
+            "type": "integer"
+          },
+          "malformed": {
+            "anyOf": [
+              {
+                "enum": ["unlisted", "frameless", "frameless_usage"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Malformed"
+          },
+          "image": {
+            "default": "python:3.13-slim",
+            "title": "Image",
+            "type": "string"
+          },
+          "attach_state": {
+            "default": "idle",
+            "enum": ["mid_turn", "idle", "gone"],
+            "title": "Attach State",
+            "type": "string"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScriptedAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "engine_ask": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScriptedAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "ask_beside": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScriptedCall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "work_ask": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScriptedAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "work_call_tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Work Call Tool"
+          },
+          "work_call_arguments": {
+            "additionalProperties": true,
+            "title": "Work Call Arguments",
+            "type": "object"
+          },
+          "worded_work": {
+            "anyOf": [
+              {
+                "enum": ["before", "after"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Worded Work"
+          },
+          "drop_turn_at_loss": {
+            "default": false,
+            "title": "Drop Turn At Loss",
+            "type": "boolean"
+          },
+          "engine_gone_at": {
+            "anyOf": [
+              {
+                "enum": [
+                  "start",
+                  "place",
+                  "after_place",
+                  "turn",
+                  "engine_turn",
+                  "interrupt",
+                  "between_turns",
+                  "attach",
+                  "rewind",
+                  "shutdown",
+                  "after_shutdown",
+                  "once_failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Engine Gone At"
+          },
+          "engine_gone_calls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Engine Gone Calls"
+          },
+          "engine_gone_text": {
+            "default": "the engine's process exited",
+            "title": "Engine Gone Text",
+            "type": "string"
+          },
+          "engine_gone_reports": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Engine Gone Reports",
+            "type": "integer"
+          },
+          "engine_gone_end_seconds": {
+            "default": 0,
+            "title": "Engine Gone End Seconds",
+            "type": "number"
+          }
+        },
+        "title": "ScriptSettings",
+        "type": "object"
+      },
+      "skills_path": ".skills",
+      "signin_connector": null
+    }
+  ],
+  "total": 1
 }

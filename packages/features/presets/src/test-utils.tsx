@@ -23,9 +23,9 @@ import {
   CapabilityProvider,
   FailedRefreshBoundary,
   NavigationProvider,
-  type ShareEnds,
   SystemKindsProvider,
   ThemeProvider,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult, screen, waitFor } from '@testing-library/react';
@@ -326,7 +326,7 @@ export const versions = [
 ];
 
 /** A share host's page ends for a test that renders the host without its page. */
-export const unheldShareEnds: ShareEnds = {
+export const unheldShareEnds: WriteLineEnds = {
   opened: () => undefined,
   failed: () => undefined,
 };

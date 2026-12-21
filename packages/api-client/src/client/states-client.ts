@@ -63,9 +63,9 @@ export interface StateAttachmentBody {
   readonly path?: string[];
   readonly parameters?: Record<string, unknown>;
   readonly declarations?: Record<string, unknown>;
-  // Reconcile directive for a re-attach that would orphan open records: retry with
-  // `{ orphans: "close", resolution: "<name>" }` to close them (the server refuses
-  // without it). Omitted on a first attach.
+  // How to go on when the change would leave open records uncovered: `{ close: <input> }`
+  // closes them with the template's close program (`{}` for a template whose program takes
+  // no input). The server refuses such a change without it. Omitted on a first attach.
   readonly options?: Record<string, unknown>;
 }
 
