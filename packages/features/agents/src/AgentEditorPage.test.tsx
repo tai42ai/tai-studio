@@ -1854,4 +1854,55 @@ describe('an act on an existing agent that ends after its dialog was cancelled',
       expect(screen.queryByText(line)).not.toBeInTheDocument();
     },
   );
+
+  it.each([
+    ['another agent', { agent: 'planner' }, 'planner'],
+    ['the explorer', {}, 'Agents'],
+  ])('a refused delete is said on %s the person moved to', async (_where, search, heading) => {
+    const remove = heldWrite();
+    const { rerender } = renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ deleteAgent: remove.write }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    rerender(<AgentsPage search={search} />);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+
+    await remove.refuse(new ApiConflictError('agent writer has 2 open sessions'));
+    expect(
+      screen.getByText('Could not delete writer: agent writer has 2 open sessions'),
+    ).toBeInTheDocument();
+    rerender(<AgentsPage search={{ create: true }} />);
+    expect(screen.queryByText(/^Could not delete writer/)).not.toBeInTheDocument();
+  });
+
+  it('a refused folder delete is said under the explorer header until the next dialog opens', async () => {
+    const remove = heldWrite();
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listToolMeta: () =>
+          Promise.resolve({
+            folders: [{ id: 'f1', name: 'Writing', parent_id: null }],
+            meta: [],
+          }),
+        deleteFolder: remove.write,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Delete folder Writing' }));
+    await user.click(screen.getByRole('button', { name: 'Delete folder' }));
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await remove.refuse(new ApiConflictError('the folder is not empty'));
+    const line = 'Could not delete folder Writing: the folder is not empty';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rename folder Writing' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
 });

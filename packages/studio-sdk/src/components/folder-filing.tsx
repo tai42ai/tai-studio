@@ -5,13 +5,14 @@
  * `folder_id`; the tool's display name, tags and visibility are left untouched.
  *
  * The picker offers the FULL tree with inline create. The write resolves only after
- * the screen's `onFoldersChanged` refresh, and a failure is shown in the dialog — a
+ * the screen's `onFoldersChanged` refresh. A failure is shown in the dialog — a
  * not-configured refusal as the server's off note, reported so every screen withdraws
- * its overlay writes.
+ * its overlay writes — and told to the screen, which says it once the dialog is gone.
  */
 import { type ReactNode, useState } from 'react';
 
 import { useApi } from '../hooks/useApi';
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { Dialog } from './dialog';
 import { Field } from './field';
 import { type FoldersChanged, useCreateFolder } from './folder-actions';
@@ -31,6 +32,8 @@ export interface MoveToFolderDialogProps {
   readonly folders: readonly Folder[];
   /** The screen's refresh of its overlay read, awaited after the write. */
   readonly onFoldersChanged: FoldersChanged;
+  /** Told every refusal of the move. */
+  readonly onFailed: WriteLineEnds['failed'];
   /** Close the dialog (Cancel, dismiss, or after a successful move). */
   readonly onClose: () => void;
 }
@@ -42,6 +45,7 @@ export function MoveToFolderDialog({
   currentFolderId,
   folders,
   onFoldersChanged,
+  onFailed,
   onClose,
 }: MoveToFolderDialogProps): ReactNode {
   const api = useApi();
@@ -67,6 +71,11 @@ export function MoveToFolderDialog({
           setError(failure);
           setPending(false);
           reportRefusal(failure);
+          onFailed({
+            error: failure,
+            scope: 'move to a folder',
+            about: `move ${label} to a folder`,
+          });
         },
       );
   };

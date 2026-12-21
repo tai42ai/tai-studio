@@ -11,7 +11,8 @@
  *   - WITHDRAW: each pending card's quiet "Cancel question" ghost opens the house
  *     `ConfirmDialog`; on confirm `cancelInteraction(id)` withdraws the ask without
  *     answering it and refetches the paged base. A failed cancel keeps the dialog
- *     open with its specific, non-retryable copy — never a half-open state.
+ *     open with its specific, non-retryable copy, said under the page's header once
+ *     the dialog is gone.
  */
 import type { PageProps, StreamInteraction } from '@tai42/studio-sdk';
 import {
@@ -25,6 +26,9 @@ import {
   Stack,
   useApi,
   useOpenDialog,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -35,13 +39,18 @@ import { InboxList, InboxLoading } from './InboxList';
 import { inboxKey } from './keys';
 import { INBOX_PAGE_SIZE, useInbox } from './use-inbox';
 
+const WITHDRAW_SCOPE = 'withdraw question';
+
 /** The confirm that withdraws one pending ask. The withdrawn card leaves the list on the
  *  re-read of the paged base or on the server's `interaction.removed`, whichever lands first. */
 function WithdrawQuestionDialog({
   interactionId,
+  onFailed,
   onClose,
 }: {
   readonly interactionId: string;
+  /** Told a refused write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -52,6 +61,13 @@ function WithdrawQuestionDialog({
       onClose();
       void queryClient.invalidateQueries({ queryKey: inboxKey(INBOX_PAGE_SIZE) });
     },
+    onError: (error) => {
+      onFailed({
+        error: resolveCancelError(error),
+        scope: WITHDRAW_SCOPE,
+        about: 'withdraw the question',
+      });
+    },
   });
   return (
     <ConfirmDialog
@@ -59,7 +75,7 @@ function WithdrawQuestionDialog({
       confirmLabel="Withdraw question"
       pendingLabel="Cancelling"
       isPending={withdraw.isPending}
-      failure={{ error: resolveCancelError(withdraw.error), scope: 'withdraw question' }}
+      failure={{ error: resolveCancelError(withdraw.error), scope: WITHDRAW_SCOPE }}
       onConfirm={() => {
         withdraw.mutate();
       }}
@@ -83,6 +99,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   const inbox = useInbox();
   const dialogs = useOpenDialog<{ readonly interaction: StreamInteraction }>();
   const { dialog } = dialogs;
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
   const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError);
   // A read failure (stream OR list) that left nothing to show must not sit beside a
@@ -101,6 +118,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
       <InboxList
         interactions={inbox.interactions}
         onCancel={(interaction) => {
+          lineEnds.opened();
           dialogs.open({ interaction });
         }}
         hasNextPage={inbox.hasNextPage}
@@ -116,6 +134,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   return (
     <Stack gap={4}>
       <PageHeader eyebrow="Activity" title="Interactions" />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="interactions" reads={[inbox.reread]}>
         <ChannelsCard />
         {inbox.disabled ? (
@@ -137,6 +156,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
         <WithdrawQuestionDialog
           key={dialogs.key}
           interactionId={dialog.interaction.interaction_id}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

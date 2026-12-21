@@ -11,6 +11,7 @@ import {
   ErrorBoundary,
   isFullProjection,
   type TabItem,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { contributionCovered, type usePluginContributions } from '@tai42/studio-sdk/host';
 import type { ReactNode } from 'react';
@@ -65,7 +66,7 @@ export function coreTabVisible(state: CapabilityState, prefixes: readonly string
  * requirement, sorted by (pluginId, title), each wrapped in an {@link ErrorBoundary}
  * and carrying a collision-proof `plugin:{pluginId}:{id}` value. The effective
  * read-only flows to the core tabs other than API keys, which gates its writes on the
- * caller's mint grant; a plugin tab's contract is `{ pluginId }`.
+ * caller's mint grant, and the page's line goes to each tab whose dialogs write; a plugin tab's contract is `{ pluginId }`.
  */
 export function buildSettingsTabs(input: {
   readonly readOnly: boolean;
@@ -77,8 +78,9 @@ export function buildSettingsTabs(input: {
   readonly pluginStatus: PluginContributions['status'];
   readonly contributions: PluginContributions['contributions'];
   readonly projection: MeProjection;
+  readonly lineEnds: WriteLineEnds;
 }): TabItem[] {
-  const { readOnly } = input;
+  const { readOnly, lineEnds } = input;
   const tabs: TabItem[] = [];
   if (input.configVisible) {
     tabs.push(
@@ -94,26 +96,30 @@ export function buildSettingsTabs(input: {
     tabs.push({
       value: 'profiles',
       label: 'Profiles',
-      content: <ProfilesTab readOnly={readOnly} />,
+      content: <ProfilesTab readOnly={readOnly} lineEnds={lineEnds} />,
     });
   }
   tabs.push({
     value: 'api-keys',
     label: 'API keys',
-    content: <ApiKeysTab publicId={input.projection.public_resource_id} />,
+    content: <ApiKeysTab publicId={input.projection.public_resource_id} lineEnds={lineEnds} />,
   });
   if (input.principalsVisible) {
     tabs.push({
       value: 'service-principals',
       label: 'Service principals',
-      content: <ServicePrincipalsTab />,
+      content: <ServicePrincipalsTab lineEnds={lineEnds} />,
     });
   }
   if (input.backupVisible) {
     tabs.push({ value: 'backup', label: 'Backup', content: <BackupTab readOnly={readOnly} /> });
   }
   if (input.rolesVisible) {
-    tabs.push({ value: 'roles', label: 'Roles', content: <RolesTab readOnly={readOnly} /> });
+    tabs.push({
+      value: 'roles',
+      label: 'Roles',
+      content: <RolesTab readOnly={readOnly} lineEnds={lineEnds} />,
+    });
   }
 
   // Plugin tabs appear only once the load pass has committed them; until then the tab

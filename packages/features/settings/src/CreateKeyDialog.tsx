@@ -13,6 +13,7 @@ import {
   isFullProjection,
   useApi,
   useCapabilities,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -47,11 +48,13 @@ function KeyOwnerField({
   projection,
   owner,
   onOwnerChange,
+  onFailed,
 }: {
   readonly isAdmin: boolean;
   readonly projection: MeProjection | null;
   readonly owner: PrincipalRef | null;
   readonly onOwnerChange: (owner: PrincipalRef | null) => void;
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   return (
     <div>
@@ -66,6 +69,7 @@ function KeyOwnerField({
             value={owner}
             describedBy={PRINCIPAL_HINT_ID}
             onChange={onOwnerChange}
+            onFailed={onFailed}
           />
         </>
       ) : (
@@ -82,6 +86,7 @@ export function CreateKeyDialog({
   scopeIds,
   fullAccessAvailable,
   onMinted,
+  onFailed,
   onClose,
 }: {
   readonly scopeIds: readonly string[];
@@ -89,6 +94,8 @@ export function CreateKeyDialog({
   readonly fullAccessAvailable: boolean;
   /** The key was minted: the host closes the dialog. */
   readonly onMinted: (apiKey: string, principal: PrincipalRef | null) => void;
+  /** Told every refusal: of the key's create, and of a principal's create in its owner picker. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -111,6 +118,9 @@ export function CreateKeyDialog({
     onSuccess: (apiKey) => {
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
       onMinted(apiKey, owner);
+    },
+    onError: (error, { user_id }) => {
+      onFailed({ error, scope: 'create API key', about: `create the API key for ${user_id}` });
     },
   });
 
@@ -151,6 +161,7 @@ export function CreateKeyDialog({
           projection={projection}
           owner={owner}
           onOwnerChange={setOwner}
+          onFailed={onFailed}
         />
         <KeyFormFields
           userId={userId}

@@ -417,6 +417,35 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
     expect(screen.getByRole('dialog', { name: 'Cancel question' })).toBeInTheDocument();
   });
 
+  it('says a refused withdrawal under the header once its dialog is cancelled, until the next opens', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const withdraw = heldWrite();
+    const { channel } = renderWithCancel({ cancelInteraction: withdraw.write });
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({ interaction_id: 'q1', format: 'text', prompt: 'Name?' }),
+    );
+    const line =
+      'Could not withdraw the question: This question was already answered and can no longer be cancelled.';
+    const send = async () => {
+      await user.click(screen.getByTestId('interaction-cancel'));
+      await user.click(screen.getByRole('button', { name: 'Withdraw question' }));
+    };
+    await send();
+    await withdraw.refuse(new ApiConflictError('interaction already answered'));
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(line)).toBeNull();
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await send();
+    await cancelDialog(screen.getByRole('dialog'));
+    await withdraw.refuse(new ApiConflictError('interaction already answered'));
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByTestId('interaction-cancel'));
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
   it('closing the withdraw dialog dismisses it without hitting the cancel door', async () => {
     const user = userEvent.setup();
     const cancel = vi.fn().mockResolvedValue({ interaction_id: 'q1', status: 'cancelled' });

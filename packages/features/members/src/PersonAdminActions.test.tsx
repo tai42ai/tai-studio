@@ -57,9 +57,16 @@ function renderActions(overrides: Partial<ApiClient> = {}) {
     listMembers: vi.fn().mockResolvedValue({ members: [MEMBER], invites: [] }),
     ...overrides,
   } as unknown as ApiClient;
-  render(<PersonAdminActions member={MEMBER} onPrincipalActLanded={vi.fn()} />, {
-    wrapper: wrapper(client, adminProjection()),
-  });
+  render(
+    <PersonAdminActions
+      member={MEMBER}
+      onPrincipalActLanded={vi.fn()}
+      lineEnds={{ opened: vi.fn(), failed: vi.fn() }}
+    />,
+    {
+      wrapper: wrapper(client, adminProjection()),
+    },
+  );
   return client;
 }
 

@@ -5,20 +5,23 @@
  * /api/auth/principals/{user_id}`). It is PRESENTATIONAL over its one read: the host makes the
  * roles listing (`rolesQuery`) on its query client and hands it in; the writes are the
  * menu's own over the API client, their in-flight state and refusal in the dialog, which
- * stays open on a refusal. A landed act closes its dialog and is handed back; a `503` is an
+ * stays open on a refusal; a refusal whose dialog is no longer open stands on the page's
+ * line. A landed act closes its dialog and is handed back; a `503` is an
  * act that landed whose completion is owed, handed back with the server's text.
  */
 import { type ReactNode, useState } from 'react';
 
-import { errorMessage, errorStatus } from '../errors';
+import { errorMessage } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { useOpenDialog } from '../hooks/useOpenDialog';
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { ActionMenu } from './action-menu';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
 import { Field } from './field';
 import { TextInput } from './inputs';
 import type { ListReadFlags } from './named-list-picker';
+import { landedWithCompletionOwed } from './owed-completion';
 import { Button, ErrorState } from './primitives';
 import { Select } from './select';
 import { WriteFailure } from './write-failure';
@@ -49,9 +52,21 @@ export interface PrincipalActionMenuProps {
    * completion is owed.
    */
   readonly onLanded: (owed: string | null) => void;
+  /** The page's line: a dialog's opening ends it, and an act refused once its dialog is no
+   *  longer open stands on it. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 type PrincipalAct = 'rename' | 'disable' | 'enable' | 'role' | 'remove';
+
+/** Each act before the principal's name: as its dialog's title reads it, and as a sentence does. */
+const ACT_WORDS: Record<PrincipalAct, { readonly title: string; readonly about: string }> = {
+  rename: { title: 'Rename', about: 'rename' },
+  disable: { title: 'Disable', about: 'disable' },
+  enable: { title: 'Enable', about: 'enable' },
+  role: { title: 'Change role of', about: 'change role of' },
+  remove: { title: 'Remove', about: 'remove' },
+};
 
 /** The one write each act makes. */
 type PrincipalWrite =
@@ -59,11 +74,6 @@ type PrincipalWrite =
   | { readonly disabled: boolean }
   | { readonly role: string }
   | 'remove';
-
-/** True where the route answered that the act landed and its completion is owed. */
-function landedWithCompletionOwed(error: unknown): boolean {
-  return errorStatus(error) === 503;
-}
 
 export const disablePrincipalLine = (name: string, isOwn: boolean): string =>
   isOwn
@@ -106,12 +116,14 @@ function SaveButtons({
 }
 
 function RenameDialog({
+  title,
   subject,
   isPending,
   failure,
   onSave,
   onClose,
 }: {
+  readonly title: string;
   readonly subject: PrincipalActionSubject;
   readonly isPending: boolean;
   readonly failure: unknown;
@@ -122,7 +134,7 @@ function RenameDialog({
   const next = name.trim();
   return (
     <Dialog
-      title={`Rename ${subject.name}`}
+      title={title}
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -144,9 +156,7 @@ function RenameDialog({
             }}
           />
         </Field>
-        {failure === null ? null : (
-          <WriteFailure error={failure} scope={`Rename ${subject.name}`} />
-        )}
+        {failure === null ? null : <WriteFailure error={failure} scope={title} />}
         <SaveButtons
           isPending={isPending}
           canSave={next.length > 0 && next !== subject.name}
@@ -158,6 +168,7 @@ function RenameDialog({
 }
 
 function ChangeRoleDialog({
+  title,
   subject,
   roles,
   isPending,
@@ -165,6 +176,7 @@ function ChangeRoleDialog({
   onSave,
   onClose,
 }: {
+  readonly title: string;
   readonly subject: PrincipalActionSubject;
   readonly roles: RolesRead;
   readonly isPending: boolean;
@@ -175,7 +187,7 @@ function ChangeRoleDialog({
   const [role, setRole] = useState(subject.role ?? '');
   return (
     <Dialog
-      title={`Change role of ${subject.name}`}
+      title={title}
       description={`What ${subject.name} and every key they hold may reach.`}
       refreshReads={[roles]}
       open
@@ -207,9 +219,7 @@ function ChangeRoleDialog({
             />
           </Field>
         )}
-        {failure === null ? null : (
-          <WriteFailure error={failure} scope={`Change role of ${subject.name}`} />
-        )}
+        {failure === null ? null : <WriteFailure error={failure} scope={title} />}
         <SaveButtons
           isPending={isPending}
           canSave={role !== '' && role !== subject.role}
@@ -222,11 +232,12 @@ function ChangeRoleDialog({
 
 /**
  * The principal's write: in flight, refused, or landed, which `onLanded` is told with the
- * server's text where the completion is owed, else `null`.
+ * server's text where the completion is owed, else `null`. `onFailed` is told every refusal.
  */
 function usePrincipalWrite(
   userId: string,
   onLanded: (owed: string | null) => void,
+  onFailed: (failure: unknown) => void,
 ): {
   readonly write: (change: PrincipalWrite) => Promise<void>;
   readonly isPending: boolean;
@@ -245,7 +256,10 @@ function usePrincipalWrite(
       onLanded(null);
     } catch (error) {
       if (landedWithCompletionOwed(error)) onLanded(errorMessage(error));
-      else setFailure(error);
+      else {
+        setFailure(error);
+        onFailed(error);
+      }
     } finally {
       setIsPending(false);
     }
@@ -260,17 +274,24 @@ function PrincipalActDialog({
   subject,
   roles,
   onLanded,
+  onFailed,
   onClose,
 }: Pick<PrincipalActionMenuProps, 'subject' | 'roles' | 'onLanded'> & {
   readonly act: PrincipalAct;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
-  const { write, isPending, failure } = usePrincipalWrite(subject.userId, onLanded);
   const { name } = subject;
+  const words = ACT_WORDS[act];
+  const title = `${words.title} ${name}`;
+  const { write, isPending, failure } = usePrincipalWrite(subject.userId, onLanded, (error) => {
+    onFailed({ error, scope: title, about: `${words.about} ${name}` });
+  });
   switch (act) {
     case 'rename':
       return (
         <RenameDialog
+          title={title}
           subject={subject}
           isPending={isPending}
           failure={failure}
@@ -281,6 +302,7 @@ function PrincipalActDialog({
     case 'role':
       return (
         <ChangeRoleDialog
+          title={title}
           subject={subject}
           roles={roles}
           isPending={isPending}
@@ -292,12 +314,12 @@ function PrincipalActDialog({
     case 'disable':
       return (
         <ConfirmDialog
-          title={`Disable ${name}`}
+          title={title}
           confirmLabel="Disable"
           pendingLabel="Disabling"
           confirmVariant="danger"
           isPending={isPending}
-          failure={{ error: failure, scope: `Disable ${name}` }}
+          failure={{ error: failure, scope: title }}
           onConfirm={() => void write({ disabled: true })}
           onClose={onClose}
         >
@@ -307,12 +329,12 @@ function PrincipalActDialog({
     case 'enable':
       return (
         <ConfirmDialog
-          title={`Enable ${name}`}
+          title={title}
           confirmLabel="Enable"
           pendingLabel="Enabling"
           confirmVariant="primary"
           isPending={isPending}
-          failure={{ error: failure, scope: `Enable ${name}` }}
+          failure={{ error: failure, scope: title }}
           onConfirm={() => void write({ disabled: false })}
           onClose={onClose}
         >
@@ -322,12 +344,12 @@ function PrincipalActDialog({
     case 'remove':
       return (
         <ConfirmDialog
-          title={`Remove ${name}`}
+          title={title}
           confirmLabel="Remove"
           pendingLabel="Removing"
           confirmVariant="danger"
           isPending={isPending}
-          failure={{ error: failure, scope: `Remove ${name}` }}
+          failure={{ error: failure, scope: title }}
           onConfirm={() => void write('remove')}
           onClose={onClose}
         >
@@ -342,11 +364,13 @@ export function PrincipalActionMenu({
   roles,
   onRolesNeeded,
   onLanded,
+  lineEnds,
 }: PrincipalActionMenuProps): ReactNode {
   const dialogs = useOpenDialog<{ readonly act: PrincipalAct }>();
   const { dialog } = dialogs;
 
   const open = (act: PrincipalAct): void => {
+    lineEnds.opened();
     dialogs.open({ act });
     onRolesNeeded(act === 'role');
   };
@@ -409,6 +433,7 @@ export function PrincipalActionMenu({
             close();
             onLanded(owed);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={close}
         />
       ) : null}

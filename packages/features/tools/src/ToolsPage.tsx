@@ -23,7 +23,8 @@
  *
  * Server state flows through TanStack Query: loading → `Skeleton`, empty →
  * `EmptyState`, error → a loud `ErrorState`. A tags OR overlay read failure never
- * takes down browsing — the flat list survives under a loud notice.
+ * takes down browsing — the flat list survives under a loud notice. An overlay write
+ * refused once its dialog is gone is said under the page's header.
  *
  * LAYOUT is a design-system master/detail split. Below 1024
  * (`useBreakpoint().isSinglePane`) exactly one pane shows, driven by `data-pane`.
@@ -60,6 +61,9 @@ import {
   useSearchCommit,
   useSearchDraft,
   useToolMetaWriteAccess,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useCallback, useRef, useState } from 'react';
@@ -79,6 +83,7 @@ function ToolList({
   selectedTags,
   committedQuery,
   onEdit,
+  lineEnds,
 }: {
   readonly catalog: ToolCatalog;
   /** Re-reads the overlay after a folder write. */
@@ -88,6 +93,8 @@ function ToolList({
   /** The committed `?q=` value from the URL (`''` when the param is absent). */
   readonly committedQuery: string;
   readonly onEdit: (view: ToolView) => void;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   // The per-tool edit needs its own route and a live tool_meta store: once the store is
   // known off (the kind-status table, or any overlay write's 501 anywhere in the app)
@@ -164,6 +171,7 @@ function ToolList({
                   folder={folder}
                   folders={catalog.folders}
                   onFoldersChanged={onFoldersChanged}
+                  lineEnds={lineEnds}
                 />
               )
             : undefined
@@ -243,11 +251,14 @@ function EditToolDialog({
   tool,
   catalog,
   onCreateFolder,
+  onFailed,
   onClose,
 }: {
   readonly tool: ToolView;
   readonly catalog: ToolCatalog;
   readonly onCreateFolder: CreateFolder | undefined;
+  /** Told a refused write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -265,7 +276,14 @@ function EditToolDialog({
       reloadDisplayNames();
       onClose();
     },
-    onError: reportRefusal,
+    onError: (error) => {
+      reportRefusal(error);
+      onFailed({
+        error,
+        scope: 'edit tool details',
+        about: `edit the details of tool ${tool.name}`,
+      });
+    },
   });
   return (
     <ToolMetaEditDialog
@@ -298,6 +316,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
   // The tool being edited; its form seeds from the view it opened with.
   const dialogs = useOpenDialog<ToolView>();
   const { dialog: editing } = dialogs;
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(selected);
 
   const onFoldersChanged = useCallback(
     () => queryClient.invalidateQueries({ queryKey: toolMetaKey }),
@@ -330,6 +349,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Capabilities" title="Tools" />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
 
       <FailedRefreshBoundary noun="tools" reads={catalog.reads}>
         <div className="tai-split" data-pane={pane}>
@@ -342,7 +362,11 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
                 selected={selected}
                 selectedTags={selectedTags}
                 committedQuery={search.q ?? ''}
-                onEdit={dialogs.open}
+                onEdit={(view) => {
+                  lineEnds.opened();
+                  dialogs.open(view);
+                }}
+                lineEnds={lineEnds}
               />
             </Stack>
           </Card>
@@ -364,6 +388,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
             tool={editing}
             catalog={catalog}
             onCreateFolder={createFolder}
+            onFailed={dialogs.failureOfDialogAct(editing, lineEnds.failed)}
             onClose={() => {
               dialogs.close(editing);
             }}

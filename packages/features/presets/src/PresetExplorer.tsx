@@ -29,6 +29,7 @@ import {
   useSearchCommit,
   useSearchDraft,
   useToolMetaWriteAccess,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 
@@ -82,6 +83,8 @@ export interface PresetExplorerProps {
   readonly onFoldersChanged: FoldersChanged;
   /** The overlay has been read, so the folder actions act on a known tree. */
   readonly overlayLoaded: boolean;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 export function PresetExplorer({
@@ -93,6 +96,7 @@ export function PresetExplorer({
   tagsAvailable,
   onFoldersChanged,
   overlayLoaded,
+  lineEnds,
 }: PresetExplorerProps): ReactNode {
   const navigate = useAppNavigate();
   const { editTool: canFilePresets } = useToolMetaWriteAccess();
@@ -171,6 +175,7 @@ export function PresetExplorer({
                   folder={folder}
                   folders={allFolders}
                   onFoldersChanged={onFoldersChanged}
+                  lineEnds={lineEnds}
                 />
               )
             : undefined

@@ -14,6 +14,7 @@ import {
   NavigationProvider,
   storageInfoKey,
   ThemeProvider,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -204,3 +205,9 @@ export async function clickWhenInteractable(
   });
   await user.click(element);
 }
+
+/** The page's line for a test that renders a tab without its page. */
+export const unheldLineEnds: WriteLineEnds = {
+  opened: () => undefined,
+  failed: () => undefined,
+};

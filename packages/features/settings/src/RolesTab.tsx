@@ -35,6 +35,7 @@ import {
   useApi,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -106,10 +107,13 @@ type RoleDialog =
 function DeleteRoleDialog({
   name,
   onDeleted,
+  onFailed,
   onClose,
 }: {
   readonly name: string;
   readonly onDeleted: (name: string) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -120,6 +124,9 @@ function DeleteRoleDialog({
       onDeleted(name);
       onClose();
       void queryClient.invalidateQueries({ queryKey: rolesKey });
+    },
+    onError: (error) => {
+      onFailed({ error, scope: 'delete role', about: `delete role ${name}` });
     },
   });
   return (
@@ -148,18 +155,21 @@ function OpenRoleDialog({
   readOnly,
   onCreated,
   onDeleted,
+  lineEnds,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<RoleDialog>>;
   readonly readOnly: boolean;
   /** A role was created from a dialog still open. */
   readonly onCreated: (name: string) => void;
   readonly onDeleted: (name: string) => void;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { dialog, key } = dialogs;
   if (dialog === null) return null;
   const close = (): void => {
     dialogs.close(dialog);
   };
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'create':
       return (
@@ -168,6 +178,7 @@ function OpenRoleDialog({
           onCreated={(name) => {
             if (dialogs.close(dialog)) onCreated(name);
           }}
+          onFailed={onFailed}
           onClose={close}
         />
       );
@@ -179,22 +190,31 @@ function OpenRoleDialog({
           name={role.name}
           // The reserved admin role has no editable history; keep rollback hidden.
           readOnly={readOnly || role.allow_all || role.name === RESERVED_ADMIN_ROLE}
+          onFailed={onFailed}
           onClose={close}
         />
       );
     }
     case 'delete':
       return (
-        <DeleteRoleDialog key={key} name={dialog.name} onDeleted={onDeleted} onClose={close} />
+        <DeleteRoleDialog
+          key={key}
+          name={dialog.name}
+          onDeleted={onDeleted}
+          onFailed={onFailed}
+          onClose={close}
+        />
       );
   }
 }
 
 export interface RolesTabProps {
   readonly readOnly: boolean;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
+export function RolesTab({ readOnly, lineEnds }: RolesTabProps): ReactNode {
   const api = useApi();
 
   const rolesListing = useQuery(rolesQuery(api));
@@ -205,6 +225,10 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
 
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const dialogs = useOpenDialog<RoleDialog>();
+  const open = (dialog: RoleDialog): void => {
+    lineEnds.opened();
+    dialogs.open(dialog);
+  };
   useRegisterRefreshableRead(rolesListing);
   useRegisterRefreshableRead(routesQuery);
 
@@ -244,7 +268,7 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
               type="button"
               variant="primary"
               onClick={() => {
-                dialogs.open({ kind: 'create' });
+                open({ kind: 'create' });
               }}
             >
               Create role
@@ -287,10 +311,10 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
                 grantableGroups={grantableGroups}
                 levelFreeGroups={levelFreeGroups}
                 onHistory={(role) => {
-                  dialogs.open({ kind: 'versions', role });
+                  open({ kind: 'versions', role });
                 }}
                 onDelete={(name) => {
-                  dialogs.open({ kind: 'delete', name });
+                  open({ kind: 'delete', name });
                 }}
               />
             ) : null}
@@ -305,6 +329,7 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
         onDeleted={(name) => {
           setSelectedName((current) => (current === name ? null : current));
         }}
+        lineEnds={lineEnds}
       />
     </div>
   );

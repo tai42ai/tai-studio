@@ -47,7 +47,13 @@ function renderDialog(overrides: Partial<ApiClient> = {}) {
   const onSaved = vi.fn();
   const onClose = vi.fn();
   render(
-    <LimitsDialog person="m-1" name="alice@example.com" onSaved={onSaved} onClose={onClose} />,
+    <LimitsDialog
+      person="m-1"
+      name="alice@example.com"
+      onSaved={onSaved}
+      onFailed={vi.fn()}
+      onClose={onClose}
+    />,
     {
       wrapper: wrapper(client, adminProjection()),
     },

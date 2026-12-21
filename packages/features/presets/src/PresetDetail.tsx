@@ -180,7 +180,7 @@ export function PresetDetail({
       {conflicted ? null : (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Version history</h3>
-          <PresetVersions name={preset.name} version={version} />
+          <PresetVersions name={preset.name} version={version} lineEnds={lineEnds} />
         </section>
       )}
 

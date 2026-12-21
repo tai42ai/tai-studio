@@ -217,6 +217,30 @@ describe('StatesPage write line', () => {
     expect(screen.queryByText(door.said)).toBeNull();
   });
 
+  it('says the template a refused attach sent, whatever its dialog picks since', async () => {
+    const held = heldWrite();
+    renderPage(
+      TEMPLATES,
+      pageClient({
+        attachStateTemplate: held.write,
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValue([TEMPLATE, { ...TEMPLATE, name: 'tags', description: 'A tag list' }]),
+      }),
+    );
+    await startAttach();
+    await waitFor(() => {
+      expect(held.write).toHaveBeenCalledOnce();
+    });
+    const picker = within(screen.getByRole('dialog')).getByLabelText('Template');
+    await clickWhenInteractable(user, picker);
+    await user.click(await screen.findByRole('option', { name: 'tags — A tag list' }));
+    expect(picker).toHaveTextContent('tags');
+    await press('Cancel');
+    await held.refuse();
+    expect(await screen.findByText(doorOf('attach').said)).toBeInTheDocument();
+  });
+
   it('says a refused attach once the person moved to another tab', async () => {
     const door = doorOf('attach');
     const { refuse, go } = await startOn(door);

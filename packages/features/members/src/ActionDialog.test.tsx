@@ -1,5 +1,6 @@
-import type { ApiClient, MemberActionDescriptor } from '@tai42/api-client';
+import { type ApiClient, ApiError, type MemberActionDescriptor } from '@tai42/api-client';
 import { ApiProvider, AuthProvider, NavigationProvider, ThemeProvider } from '@tai42/studio-sdk';
+import { heldWrite } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -289,5 +290,41 @@ describe('ActionDialog input not ready', () => {
     await waitFor(() => {
       expect(invokeMemberAction).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('ActionDialog while the action runs', () => {
+  it('cannot be left, so its one-time result is shown', async () => {
+    const user = userEvent.setup({ delay: null });
+    const invoke = heldWrite();
+    const { onClose } = renderDialog({ invokeMemberAction: invoke.write } as unknown as ApiClient, {
+      descriptor: descriptor({
+        result_schema: {
+          type: 'object',
+          properties: { code: { type: 'string', title: 'Code' } },
+        },
+      }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Run action' }));
+    expect(invoke.write).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    await invoke.land({ result: { code: 'once-7' } });
+    expect(screen.getByText('once-7')).toBeInTheDocument();
+  });
+
+  it('can be left once the action is refused', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { onClose } = renderDialog(
+      {
+        invokeMemberAction: vi.fn().mockRejectedValue(new ApiError('member is gone', 404)),
+      } as unknown as ApiClient,
+      { descriptor: descriptor({}) },
+    );
+    await user.click(screen.getByRole('button', { name: 'Run action' }));
+    expect(await screen.findByText('member is gone')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

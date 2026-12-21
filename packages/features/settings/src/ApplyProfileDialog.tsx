@@ -3,7 +3,8 @@
  * revert): it reviews the diff first — the recycle/refused callouts and a warning —
  * then the fenced Apply fires. A diff carrying refused keys BLOCKS apply (a refusal
  * aborts, it is never sent). On success the dedicated apply report replaces the
- * review; on failure the review stays with a loud error.
+ * review; on failure the review stays with a loud error. While the apply runs the dialog
+ * cannot be left, since it alone shows the report.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -195,6 +196,7 @@ export function ApplyProfileDialog({
       description={intro}
       refreshReads={apply.isSuccess ? [] : [diffQuery]}
       open
+      dismissable={!apply.isPending}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -233,7 +235,7 @@ export function ApplyProfileDialog({
         )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
-          <Button type="button" onClick={onClose}>
+          <Button type="button" disabled={apply.isPending} onClick={onClose}>
             {apply.isSuccess ? 'Close' : 'Cancel'}
           </Button>
           {apply.isSuccess ? null : (

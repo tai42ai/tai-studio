@@ -31,8 +31,8 @@ import {
   useLeaveWhereStillOn,
   useOpenDialog,
   useRegisterRefreshableRead,
-  useWriteLine,
   WriteFailure,
+  type WriteFailureProps,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
@@ -50,6 +50,10 @@ import { agentsListKey, agentTemplateKey, agentVersionsKey, myLimitsKey } from '
 export interface AgentEditorPageProps {
   /** The template's name, or `null` for a new agent. */
   readonly name: string | null;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
+  /** That line, on this screen. */
+  readonly refusalLine: WriteFailureProps | null;
 }
 
 function EditorLoading(): ReactNode {
@@ -155,7 +159,7 @@ function ExistingAgentEditor({
   );
 }
 
-export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
+export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPageProps): ReactNode {
   const navigate = useAppNavigate();
   const defaults = useAgentDefaults();
   const template = useAgentTemplate(name);
@@ -164,8 +168,6 @@ export function AgentEditorPage({ name }: AgentEditorPageProps): ReactNode {
   const { dialog } = dialogs;
   const [deleted, setDeleted] = useState(false);
   const isOwner = template.data !== undefined && ownsRecord(state, template.data.owner);
-  // A write the server refused once its dialog is gone stands under the header on this agent.
-  const { ends: lineEnds, line: refusalLine } = useWriteLine(name);
 
   const leaveDeleted = useLeaveWhereStillOn(name, () => {
     // Close the dialog and the form, its dirty registration with it, before the move.

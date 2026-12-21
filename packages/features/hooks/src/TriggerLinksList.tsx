@@ -82,13 +82,7 @@ function OpenTriggerLinkDialog({
     });
   switch (dialog.kind) {
     case 'create':
-      return (
-        <CreateTriggerLinkDialog
-          key={key}
-          onFailed={failedAfterClose('create trigger link', 'create the trigger link')}
-          onClose={close}
-        />
-      );
+      return <CreateTriggerLinkDialog key={key} onClose={close} />;
     case 'share':
       return (
         <HooksShareDialog

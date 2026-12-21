@@ -22,7 +22,8 @@
  * (True only when every principal is disabled); a row with a mix of enabled and
  * disabled principals reads active and shows that it is partially disabled. A person's
  * role is the one role every principal holds; principals holding different roles read
- * `Mixed roles` with each principal's own role.
+ * `Mixed roles` with each principal's own role. A write refused once its dialog is gone is
+ * said under the page's header.
  */
 import type { InviteRow, MemberActionDescriptor, MemberRow, Principal } from '@tai42/api-client';
 import {
@@ -57,6 +58,9 @@ import {
   TR,
   useApi,
   useOpenDialog,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
@@ -213,11 +217,13 @@ function PeopleTable({
   byKey,
   onInvoke,
   onPrincipalActLanded,
+  lineEnds,
 }: {
   readonly members: readonly MemberRow[];
   readonly byKey: ReadonlyMap<string, MemberActionDescriptor>;
   readonly onInvoke: OnInvoke;
   readonly onPrincipalActLanded: (owed: string | null) => void;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   if (members.length === 0) {
     return <EmptyState title="No people yet" description="No person has been added yet." />;
@@ -267,6 +273,7 @@ function PeopleTable({
                     <PersonAdminActions
                       member={member}
                       onPrincipalActLanded={onPrincipalActLanded}
+                      lineEnds={lineEnds}
                     />
                   }
                 />
@@ -346,12 +353,49 @@ function InvitesTable({
   );
 }
 
+/** The header's actions: "Add a person", then, once the catalog is read, each page-scoped action. */
+function PageActionButtons({
+  descriptors,
+  onAddPerson,
+  onInvoke,
+}: {
+  readonly descriptors: readonly MemberActionDescriptor[] | undefined;
+  readonly onAddPerson: () => void;
+  readonly onInvoke: OnInvoke;
+}): ReactNode {
+  const addPerson = (
+    <Button type="button" variant="primary" onClick={onAddPerson}>
+      Add a person
+    </Button>
+  );
+  if (descriptors === undefined) return addPerson;
+  return (
+    <div style={pageActionsStyle} role="group" aria-label="Member actions">
+      {addPerson}
+      {descriptors.map((descriptor) => (
+        <Button
+          key={descriptor.key}
+          type="button"
+          variant={descriptor.destructive ? 'danger' : 'primary'}
+          onClick={() => {
+            onInvoke(descriptor, null);
+          }}
+        >
+          {descriptor.label} <Badge variant="neutral">{descriptor.provider_name}</Badge>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 /** The header's "Add a person": the create dialog over a `human`, with its roles read. */
 function AddPersonDialog({
   onCreated,
+  onFailed,
   onClose,
 }: {
   readonly onCreated: (principal: Principal) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -363,6 +407,7 @@ function AddPersonDialog({
       kind="human"
       roles={roles}
       onCreated={onCreated}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
@@ -385,8 +430,10 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
   const adding = useOpenDialog<{ readonly kind: 'add' }>();
   const { dialog: addDialog } = adding;
   const [owed, setOwed] = useState<string | null>(null);
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
   const onInvoke: OnInvoke = (descriptor, targetHandle) => {
+    lineEnds.opened();
     setActive({ descriptor, targetHandle });
   };
   const onCompleted = (): void => {
@@ -402,17 +449,10 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
     void catalog.refetch();
   };
 
-  const addPerson = (
-    <Button
-      type="button"
-      variant="primary"
-      onClick={() => {
-        adding.open({ kind: 'add' });
-      }}
-    >
-      Add a person
-    </Button>
-  );
+  const onAddPerson = (): void => {
+    lineEnds.opened();
+    adding.open({ kind: 'add' });
+  };
   const owedLine =
     owed === null ? null : (
       <OwedCompletionLine
@@ -422,7 +462,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
         }}
       />
     );
-  let headerActions: ReactNode = addPerson;
+  let pageDescriptors: readonly MemberActionDescriptor[] | undefined;
   let body: ReactNode;
   // Both reads gate the page together: the directory carries the rows, the catalog
   // carries the actions those rows reference — a failure of either is loud, never a
@@ -440,24 +480,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
       );
   } else {
     const byKey = catalogByKey(catalog.data);
-    const pageDescriptors = pageActions(catalog.data);
-    headerActions = (
-      <div style={pageActionsStyle} role="group" aria-label="Member actions">
-        {addPerson}
-        {pageDescriptors.map((descriptor) => (
-          <Button
-            key={descriptor.key}
-            type="button"
-            variant={descriptor.destructive ? 'danger' : 'primary'}
-            onClick={() => {
-              onInvoke(descriptor, null);
-            }}
-          >
-            {descriptor.label} <Badge variant="neutral">{descriptor.provider_name}</Badge>
-          </Button>
-        ))}
-      </div>
-    );
+    pageDescriptors = pageActions(catalog.data);
 
     if (listing.data.members.length === 0 && listing.data.invites.length === 0) {
       body = (
@@ -482,6 +505,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
                 byKey={byKey}
                 onInvoke={onInvoke}
                 onPrincipalActLanded={(text) => void onPrincipalActLanded(text)}
+                lineEnds={lineEnds}
               />
               {owedLine}
             </div>
@@ -499,7 +523,18 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
 
   return (
     <Stack gap={6}>
-      <PageHeader eyebrow="Administration" title="Members" actions={headerActions} />
+      <PageHeader
+        eyebrow="Administration"
+        title="Members"
+        actions={
+          <PageActionButtons
+            descriptors={pageDescriptors}
+            onAddPerson={onAddPerson}
+            onInvoke={onInvoke}
+          />
+        }
+      />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="members" reads={[listing, catalog]}>
         {body}
       </FailedRefreshBoundary>
@@ -520,6 +555,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
             adding.close(addDialog);
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
+          onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
           onClose={() => {
             adding.close(addDialog);
           }}

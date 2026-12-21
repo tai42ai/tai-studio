@@ -6,7 +6,8 @@
  *
  * A successful rollback invalidates the list, this preset's detail + versions, and
  * the tools master list (rollback rebinds the live tool). The confirm copy states
- * the live tool rebinds immediately.
+ * the live tool rebinds immediately; a rollback refused once the confirm is gone is said on
+ * the page's line.
  *
  * Per-version tags are threaded into the panel (a Tags column) and editable: the
  * panel's `onEditTags` callback runs `setPresetVersionTags` and invalidates this
@@ -30,6 +31,7 @@ import {
   useRegisterRefreshableRead,
   type VersionHistoryEntry,
   VersionHistoryPanel,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -39,10 +41,13 @@ import { presetDetailKey, presetsListKey, presetVersionsKey } from './keys';
 export function PresetVersions({
   name,
   version,
+  lineEnds,
 }: {
   readonly name: string;
   /** The version a deep link points at, if any. */
   readonly version?: number;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -124,14 +129,14 @@ export function PresetVersions({
       ) : null}
       <VersionHistoryPanel
         versions={entries}
-        onRollback={(target) => {
-          rollback.mutate(target);
+        record={`preset ${name}`}
+        onRollback={async (target) => {
+          await rollback.mutateAsync(target);
         }}
+        lineEnds={lineEnds}
         // The panel's read-only mode withholds every row mutation; Edit tags is
         // additionally offered only with its own grant.
         readOnly={!canRollback}
-        rollbackPending={rollback.isPending}
-        rollbackError={rollback.isError ? errorMessage(rollback.error) : undefined}
         rollbackConfirmDescription="The live preset tool rebinds to this version immediately."
         onEditTags={
           canEditTags

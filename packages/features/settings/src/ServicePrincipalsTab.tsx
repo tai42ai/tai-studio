@@ -2,7 +2,8 @@
  * The Settings "Service principals" tab: the deployment's principals no person is behind,
  * one row per `kind: service` principal of the shared principals listing, in display-name
  * order. Each row opens its "Team things…" dialog and carries the principal's own acts; the
- * header creates one. A landed act or create reads the listing again.
+ * header creates one. A landed act or create reads the listing again; one refused once its
+ * dialog is gone is said on the page's line.
  */
 import type { ListedPrincipal, Principal } from '@tai42/api-client';
 import {
@@ -35,6 +36,7 @@ import {
   TR,
   useApi,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -77,9 +79,11 @@ function PrincipalsFrame({ children }: { readonly children: ReactNode }): ReactN
 /** The "Team things…" dialog over one service principal, with its two reads. */
 function PrincipalTeamThings({
   principal,
+  onFailed,
   onClose,
 }: {
   readonly principal: ListedPrincipal;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -91,6 +95,7 @@ function PrincipalTeamThings({
       subject={{ name: principal.display_name, owners, isOwn: false, told: 'administrators' }}
       view={view}
       directory={directory}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
@@ -99,12 +104,15 @@ function PrincipalTeamThings({
 function PrincipalRow({
   principal,
   onLanded,
+  lineEnds,
 }: {
   readonly principal: ListedPrincipal;
   readonly onLanded: (owed: string | null) => void;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
-  const [teamThings, setTeamThings] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'team-things' }>();
+  const { dialog } = dialogs;
   const [rolesNeeded, setRolesNeeded] = useState(false);
   const roles = useQuery({ ...rolesQuery(api), enabled: rolesNeeded });
   const name = principal.display_name;
@@ -130,7 +138,8 @@ function PrincipalRow({
           <Button
             type="button"
             onClick={() => {
-              setTeamThings(true);
+              lineEnds.opened();
+              dialogs.open({ kind: 'team-things' });
             }}
           >
             Team things…
@@ -146,13 +155,16 @@ function PrincipalRow({
             roles={roles}
             onRolesNeeded={setRolesNeeded}
             onLanded={onLanded}
+            lineEnds={lineEnds}
           />
         </div>
-        {teamThings ? (
+        {dialog !== null ? (
           <PrincipalTeamThings
+            key={dialogs.key}
             principal={principal}
+            onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
             onClose={() => {
-              setTeamThings(false);
+              dialogs.close(dialog);
             }}
           />
         ) : null}
@@ -164,9 +176,11 @@ function PrincipalRow({
 /** The header's create: the dialog over a `service`, with its roles read. */
 function CreateServicePrincipal({
   onCreated,
+  onFailed,
   onClose,
 }: {
   readonly onCreated: (principal: Principal) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -178,12 +192,18 @@ function CreateServicePrincipal({
       kind="service"
       roles={roles}
       onCreated={onCreated}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
 }
 
-export function ServicePrincipalsTab(): ReactNode {
+export interface ServicePrincipalsTabProps {
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
+}
+
+export function ServicePrincipalsTab({ lineEnds }: ServicePrincipalsTabProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const listing = useQuery(principalsQuery(api));
@@ -227,6 +247,7 @@ export function ServicePrincipalsTab(): ReactNode {
               key={principal.user_id}
               principal={principal}
               onLanded={(text) => void onLanded(text)}
+              lineEnds={lineEnds}
             />
           ))}
         </PrincipalsFrame>
@@ -241,6 +262,7 @@ export function ServicePrincipalsTab(): ReactNode {
           type="button"
           variant="primary"
           onClick={() => {
+            lineEnds.opened();
             dialogs.open({ kind: 'create' });
           }}
         >
@@ -269,6 +291,7 @@ export function ServicePrincipalsTab(): ReactNode {
             dialogs.close(dialog);
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

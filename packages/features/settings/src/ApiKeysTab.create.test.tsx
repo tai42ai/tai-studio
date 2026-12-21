@@ -14,6 +14,7 @@ import {
   fullProjection,
   renderWithProviders,
   scopedProjection,
+  unheldLineEnds,
 } from './test-utils';
 
 /** A service-principal row as `listPrincipals` returns it. */
@@ -111,7 +112,7 @@ describe('ApiKeysTab — create key', () => {
   it('creates a key and shows the minted key once', async () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockResolvedValue('sk-generated-123');
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey }),
     });
 
@@ -144,7 +145,7 @@ describe('ApiKeysTab — create key', () => {
 
   it('offers no scope named after the served public marker', async () => {
     const user = userEvent.setup({ delay: null });
-    renderTab(<ApiKeysTab publicId="open" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="open" />, {
       client: baseStub({
         listScopes: vi.fn(() => Promise.resolve({ ...scopes(), 'https://open': 'open' })),
       }),
@@ -159,7 +160,7 @@ describe('ApiKeysTab — create key', () => {
   it('reopens a blank create form with the minted key cleared', async () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockResolvedValue('sk-generated-123');
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey }),
     });
 
@@ -188,7 +189,7 @@ describe('ApiKeysTab — create key', () => {
   it('round-trips policy_data key/value rows into the create body', async () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockResolvedValue('sk-x');
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey }),
     });
 
@@ -220,7 +221,7 @@ describe('ApiKeysTab — create key', () => {
     const validateCondition = vi
       .fn()
       .mockRejectedValue(new ApiError('jq: syntax error, unexpected end of file', 400));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey, validateCondition }),
     });
 
@@ -253,7 +254,7 @@ describe('ApiKeysTab — create key', () => {
     const validateCondition = vi
       .fn()
       .mockRejectedValue(new ApiError('jq: syntax error, unexpected end of file', 400));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ validateCondition }),
     });
 
@@ -271,7 +272,7 @@ describe('ApiKeysTab — create key', () => {
   it('the Test button sends {condition, sample_context} and badges an allowed sample', async () => {
     const user = userEvent.setup({ delay: null });
     const validateCondition = vi.fn().mockResolvedValue({ ok: true, result: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ validateCondition }),
     });
 
@@ -295,7 +296,7 @@ describe('ApiKeysTab — create key', () => {
   it('the Test button badges a denied sample when the guard returns result false', async () => {
     const user = userEvent.setup({ delay: null });
     const validateCondition = vi.fn().mockResolvedValue({ ok: true, result: false });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ validateCondition }),
     });
 
@@ -310,7 +311,7 @@ describe('ApiKeysTab — create key', () => {
   it('the Test button badges compile-only (no sample) when the sample editor is blank', async () => {
     const user = userEvent.setup({ delay: null });
     const validateCondition = vi.fn().mockResolvedValue({ ok: true, result: null });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ validateCondition }),
     });
 
@@ -332,7 +333,7 @@ describe('ApiKeysTab — create key', () => {
     const lockout =
       'condition rendered empty — this would lock the key out of every request; refusing to save';
     const validateCondition = vi.fn().mockRejectedValue(new ApiError(lockout, 400));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ validateCondition }),
     });
 
@@ -347,7 +348,7 @@ describe('ApiKeysTab — create key', () => {
   it('blocks the Test with a loud field error on malformed sample-context JSON (no request)', async () => {
     const user = userEvent.setup({ delay: null });
     const validateCondition = vi.fn();
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ validateCondition }),
     });
 
@@ -366,7 +367,7 @@ describe('ApiKeysTab — create key', () => {
   it('stored-template mode sends a condition with an id + kwargs and no inline content', async () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockResolvedValue('sk-x');
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey }),
     });
 
@@ -398,7 +399,7 @@ describe('ApiKeysTab — create key', () => {
 
   it('the clear affordances are absent in create mode (nothing to clear)', async () => {
     const user = userEvent.setup({ delay: null });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())) }),
     });
 
@@ -413,7 +414,7 @@ describe('ApiKeysTab — create key', () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockResolvedValue('sk-svc');
     const listPrincipals = vi.fn(() => Promise.resolve([servicePrincipal()]));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey, listPrincipals }),
     });
 
@@ -440,7 +441,7 @@ describe('ApiKeysTab — create key', () => {
   it("keeps the principals and the roles over a failed re-read, said on the create dialog's line", async () => {
     const user = userEvent.setup({ delay: null });
     let down = false;
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         listPrincipals: vi.fn(() =>
           down
@@ -478,7 +479,7 @@ describe('ApiKeysTab — create key', () => {
       .fn()
       .mockResolvedValue(servicePrincipal({ user_id: 'svc-new', display_name: 'New Bot' }));
     const listRoles = vi.fn(() => Promise.resolve([role('editor')]));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey, createPrincipal, listRoles }),
     });
 
@@ -522,7 +523,7 @@ describe('ApiKeysTab — create key', () => {
       listed = [created];
       return Promise.resolve(created);
     });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         listPrincipals,
         createPrincipal,
@@ -553,7 +554,7 @@ describe('ApiKeysTab — create key', () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockResolvedValue('sk-self');
     const listPrincipals = vi.fn();
-    renderWithProviders(<ApiKeysTab publicId="public" />, {
+    renderWithProviders(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey, listPrincipals }),
       projection: scopedProjection({
         owner_user_id: null,
@@ -588,7 +589,7 @@ describe('ApiKeysTab — create key', () => {
   it('surfaces a create failure loudly', async () => {
     const user = userEvent.setup({ delay: null });
     const createApiKey = vi.fn().mockRejectedValue(new Error('user_id already exists'));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey }),
     });
 
@@ -606,7 +607,7 @@ describe('ApiKeysTab — create key', () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'user_id already exists';
     const createApiKey = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey }),
     });
 
@@ -631,7 +632,7 @@ describe('ApiKeysTab — create key', () => {
     const refusal = 'display_name is too long';
     const createPrincipal = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
     const listRoles = vi.fn(() => Promise.resolve([role('editor')]));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createPrincipal, listRoles }),
     });
 
@@ -656,7 +657,7 @@ describe('ApiKeysTab — create key', () => {
   it('shows the key of a cancelled create over the create opened since, whose text stays', async () => {
     const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
     const create = heldWrite();
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ createApiKey: create.write }),
     });
     await screen.findByText('alice');
@@ -682,7 +683,7 @@ describe('ApiKeysTab — create key', () => {
   it('keeps the chosen owner where a cancelled inline principal create lands', async () => {
     const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
     const create = heldWrite();
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         createPrincipal: create.write,
         listRoles: vi.fn(() => Promise.resolve([role('editor')])),

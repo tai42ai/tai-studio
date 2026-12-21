@@ -7,7 +7,14 @@
  * (the server checks sent scopes against the caller's own).
  */
 import type { ApiClient } from '@tai42/api-client';
-import { Button, Dialog, errorMessage, ErrorState, useApi } from '@tai42/studio-sdk';
+import {
+  Button,
+  Dialog,
+  errorMessage,
+  ErrorState,
+  useApi,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -22,12 +29,15 @@ import { PolicySection } from './PolicySection';
 
 export function EditKeyDialog({
   payload,
+  onFailed,
   onClose,
   scopeIds,
   publicId,
   fullAccessAvailable,
 }: {
   readonly payload: KeyPayload;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
   readonly scopeIds: readonly string[];
   /** Whether the caller may grant Full access (the universal scope). */
@@ -61,6 +71,13 @@ export function EditKeyDialog({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
       onClose();
+    },
+    onError: (error) => {
+      onFailed({
+        error,
+        scope: 'save API key',
+        about: `save the API key of ${payload.user_id}`,
+      });
     },
   });
 

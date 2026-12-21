@@ -3,7 +3,8 @@
  * dialog over the person, and, on a row the platform holds (no accounts provider), the
  * principal's own acts in the design system's `PrincipalActionMenu`. A saved limits write
  * shows "Limits saved" on the row for three seconds. The Team things dialog's two reads and
- * the menu's roles listing are made here, on the Studio's one query client.
+ * the menu's roles listing are made here, on the Studio's one query client. A write refused once
+ * its dialog is gone is said on the page's line.
  */
 import type { MemberRow } from '@tai42/api-client';
 import {
@@ -17,6 +18,7 @@ import {
   useApi,
   useCapabilities,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -31,11 +33,13 @@ function PersonTeamThings({
   name,
   owners,
   isOwn,
+  onFailed,
   onClose,
 }: {
   readonly name: string;
   readonly owners: readonly string[];
   readonly isOwn: boolean;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -46,6 +50,7 @@ function PersonTeamThings({
       subject={{ name, owners, isOwn, told: 'owner' }}
       view={view}
       directory={directory}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
@@ -59,10 +64,12 @@ function PersonPrincipalActs({
   member,
   isOwn,
   onLanded,
+  lineEnds,
 }: {
   readonly member: MemberRow;
   readonly isOwn: boolean;
   readonly onLanded: (owed: string | null) => void;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const [rolesNeeded, setRolesNeeded] = useState(false);
@@ -79,6 +86,7 @@ function PersonPrincipalActs({
       roles={roles}
       onRolesNeeded={setRolesNeeded}
       onLanded={onLanded}
+      lineEnds={lineEnds}
     />
   );
 }
@@ -86,14 +94,21 @@ function PersonPrincipalActs({
 export function PersonAdminActions({
   member,
   onPrincipalActLanded,
+  lineEnds,
 }: {
   readonly member: MemberRow;
   /** A principal's own act on this row landed; `owed` is the server's text of a `503`. */
   readonly onPrincipalActLanded: (owed: string | null) => void;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { state } = useCapabilities();
   const dialogs = useOpenDialog<{ readonly kind: 'limits' | 'team-things' }>();
   const { dialog } = dialogs;
+  const open = (kind: 'limits' | 'team-things'): void => {
+    lineEnds.opened();
+    dialogs.open({ kind });
+  };
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -117,7 +132,7 @@ export function PersonAdminActions({
       <Button
         type="button"
         onClick={() => {
-          dialogs.open({ kind: 'limits' });
+          open('limits');
         }}
       >
         Limits…
@@ -125,13 +140,18 @@ export function PersonAdminActions({
       <Button
         type="button"
         onClick={() => {
-          dialogs.open({ kind: 'team-things' });
+          open('team-things');
         }}
       >
         Team things…
       </Button>
       {member.provider_name === null ? (
-        <PersonPrincipalActs member={member} isOwn={isOwn} onLanded={onPrincipalActLanded} />
+        <PersonPrincipalActs
+          member={member}
+          isOwn={isOwn}
+          onLanded={onPrincipalActLanded}
+          lineEnds={lineEnds}
+        />
       ) : null}
       {saved ? (
         <span role="status" className="tai-muted">
@@ -147,6 +167,7 @@ export function PersonAdminActions({
             close();
             setSaved(true);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={close}
         />
       ) : null}
@@ -156,6 +177,7 @@ export function PersonAdminActions({
           name={name}
           owners={owners}
           isOwn={isOwn}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={close}
         />
       ) : null}

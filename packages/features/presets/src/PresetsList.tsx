@@ -201,6 +201,7 @@ function PresetsListBody({
             tagsAvailable={metaQuery.data !== undefined}
             onFoldersChanged={onFoldersChanged}
             overlayLoaded={metaQuery.data !== undefined}
+            lineEnds={lineEnds}
           />
         </div>
       </Card>

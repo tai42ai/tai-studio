@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deferred } from '../testing';
 import {
   PrincipalActionMenu,
   type PrincipalActionSubject,
@@ -42,16 +43,18 @@ function renderMenu(
   };
   const onLanded = vi.fn();
   const onRolesNeeded = vi.fn();
+  const lineEnds = { opened: vi.fn(), failed: vi.fn() };
   renderAsAdmin(
     <PrincipalActionMenu
       subject={subject}
       roles={roles}
       onRolesNeeded={onRolesNeeded}
       onLanded={onLanded}
+      lineEnds={lineEnds}
     />,
     api,
   );
-  return { api, onLanded, onRolesNeeded };
+  return { api, onLanded, onRolesNeeded, lineEnds };
 }
 
 async function choose(item: string, name = 'Robot'): Promise<void> {
@@ -250,28 +253,86 @@ describe('PrincipalActionMenu', () => {
     expect(onRolesNeeded).toHaveBeenLastCalledWith(true);
   });
 
-  it('shows no refusal of a cancelled act in the dialog opened since', async () => {
+  /** What each act's dialog needs before its confirm, and the words its line reads. */
+  const ACTS: readonly [
+    string,
+    string,
+    boolean,
+    (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+    string,
+  ][] = [
+    [
+      'Rename…',
+      'Save',
+      false,
+      async (user) => {
+        await user.type(screen.getByRole('textbox', { name: 'Display name' }), ' two');
+      },
+      'rename Robot',
+    ],
+    [
+      'Change role…',
+      'Save',
+      false,
+      async (user) => {
+        await user.click(screen.getByRole('combobox', { name: 'Role' }));
+        await user.click(screen.getByRole('option', { name: 'editor' }));
+      },
+      'change role of Robot',
+    ],
+    ['Disable', 'Disable', false, () => Promise.resolve(), 'disable Robot'],
+    ['Enable', 'Enable', true, () => Promise.resolve(), 'enable Robot'],
+    ['Remove…', 'Remove', false, () => Promise.resolve(), 'remove Robot'],
+  ];
+
+  it.each(ACTS)(
+    "tells a refused %s to the page's line only once its dialog is cancelled",
+    async (item, confirm, disabled, prepare, about) => {
+      const user = userEvent.setup();
+      const refused = refusal(LAST_ADMIN, 409);
+      const late = deferred<never>();
+      const write = vi.fn().mockRejectedValueOnce(refused).mockReturnValueOnce(late.promise);
+      const { lineEnds, onLanded } = renderMenu(
+        { updatePrincipal: write, deletePrincipal: write },
+        { ...SUBJECT, disabled },
+      );
+      await choose(item);
+      expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+      await prepare(user);
+      await user.click(screen.getByRole('button', { name: confirm }));
+      expect(await screen.findByText(LAST_ADMIN)).toBeInTheDocument();
+      expect(lineEnds.failed).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: confirm }));
+      expect(write).toHaveBeenCalledTimes(2);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await choose('Rename…');
+      expect(lineEnds.opened).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        late.reject(refused);
+        await Promise.resolve();
+      });
+      expect(lineEnds.failed).toHaveBeenCalledTimes(1);
+      expect(lineEnds.failed).toHaveBeenCalledWith(
+        expect.objectContaining({ error: refused, about }),
+      );
+      expect(screen.queryByText(LAST_ADMIN)).not.toBeInTheDocument();
+      expect(onLanded).not.toHaveBeenCalled();
+    },
+  );
+
+  it("hands a cancelled act's 503 back as landed, never to the page's line", async () => {
     const user = userEvent.setup();
-    let refuse = (): void => undefined;
-    const updatePrincipal = vi.fn(
-      () =>
-        new Promise<never>((_resolve, reject) => {
-          refuse = () => {
-            reject(refusal(LAST_ADMIN, 409));
-          };
-        }),
-    );
-    renderMenu({ updatePrincipal });
+    const late = deferred<never>();
+    const { lineEnds, onLanded } = renderMenu({ updatePrincipal: vi.fn(() => late.promise) });
     await choose('Disable');
     await user.click(screen.getByRole('button', { name: 'Disable' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await choose('Rename…');
-
     await act(async () => {
-      refuse();
+      late.reject(refusal('its enforcement was not refreshed', 503));
       await Promise.resolve();
     });
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.queryByText(LAST_ADMIN)).not.toBeInTheDocument();
+    expect(onLanded).toHaveBeenCalledWith('its enforcement was not refreshed');
+    expect(lineEnds.failed).not.toHaveBeenCalled();
   });
 });

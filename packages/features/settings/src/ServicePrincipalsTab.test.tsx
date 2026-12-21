@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ServicePrincipalsTab } from './ServicePrincipalsTab';
-import { fullProjection, renderWithProviders } from './test-utils';
+import { fullProjection, renderWithProviders, unheldLineEnds } from './test-utils';
 
 function principal(overrides: Partial<ListedPrincipal>): ListedPrincipal {
   return {
@@ -33,7 +33,7 @@ function renderTab(client: Partial<ApiClient>) {
     listRoles: vi.fn().mockResolvedValue([{ name: 'viewer' }, { name: 'editor' }]),
     ...client,
   };
-  renderWithProviders(<ServicePrincipalsTab />, {
+  renderWithProviders(<ServicePrincipalsTab lineEnds={unheldLineEnds} />, {
     client: api as unknown as ApiClient,
     projection: fullProjection(),
   });

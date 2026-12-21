@@ -5,7 +5,8 @@
  * answers a `next`. Each row offers the acts its owner allows the caller; after an act the
  * table reads its pages again from the same cursors, so its rows are the view's. An act's
  * refusal — and the server's text where the act landed and the owner's notice did not — is
- * shown under the table. Nothing of a record's content is read.
+ * shown under the table; a refusal is told to the host too, which says it once the dialog is
+ * gone. Nothing of a record's content is read.
  *
  * It is PRESENTATIONAL over its two reads: the host makes the view's pages
  * (`teamThingsQuery`) and the directory the transfer's picker shows (`membersQuery`) on its
@@ -18,10 +19,12 @@ import { errorMessage } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { ownsRecord, useCapabilities } from '../hooks/useCapabilities';
 import { useOpenDialog } from '../hooks/useOpenDialog';
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { ActionMenu } from './action-menu';
 import { Badge } from './badge';
 import { Dialog } from './dialog';
 import type { RefreshableRead } from './failed-refresh-notice';
+import { landedWithCompletionOwed } from './owed-completion';
 import type { DirectoryRead } from './person-picker';
 import { Button, EmptyState, ErrorState, Skeleton } from './primitives';
 import { ScrollRegion } from './scroll-region';
@@ -52,6 +55,9 @@ const ACT_LABEL: Record<TeamThingAct, string> = {
   disable: 'Disable',
   enable: 'Enable',
 };
+
+/** The name of the view's acts in a failure's report. */
+const VIEW_SCOPE = 'Team things';
 
 interface ActiveAct {
   readonly act: TeamThingAct;
@@ -115,6 +121,8 @@ export interface TeamThingsDialogProps {
   readonly subject: TeamThingsSubject;
   readonly view: TeamThingsViewRead;
   readonly directory: DirectoryRead;
+  /** Told every refused act. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 
@@ -122,6 +130,7 @@ export function TeamThingsDialog({
   subject,
   view,
   directory,
+  onFailed,
   onClose,
 }: TeamThingsDialogProps): ReactNode {
   const api = useApi();
@@ -140,6 +149,9 @@ export function TeamThingsDialog({
       else await api.enableTeamThing(row.kind, row.name);
     } catch (error) {
       setFailure(error);
+      if (which !== 'transfer' || !landedWithCompletionOwed(error)) {
+        onFailed({ error, scope: VIEW_SCOPE, about: `${which} ${row.kind} ${row.name}` });
+      }
     } finally {
       setIsPending(false);
       acts.close(from);
@@ -194,7 +206,7 @@ export function TeamThingsDialog({
       {view.isFetchNextPageError ? (
         <ErrorState message={errorMessage(view.error)} onRetry={() => void view.fetchNextPage()} />
       ) : null}
-      {failure === null ? null : <WriteFailure error={failure} scope="Team things" />}
+      {failure === null ? null : <WriteFailure error={failure} scope={VIEW_SCOPE} />}
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
           Close

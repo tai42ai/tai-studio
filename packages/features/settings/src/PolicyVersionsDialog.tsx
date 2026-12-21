@@ -8,8 +8,9 @@
  *    `POST /api/auth/api-keys/{user_id}/policy/rollback`.
  *
  * Rollback invalidates BOTH this user's policy-versions key AND the tokens-payload
- * query, so the list's active version and the key table stay in sync. Rollback
- * errors surface loudly inside the panel's confirm dialog — never swallowed.
+ * query, so the list's active version and the key table stay in sync. A refused
+ * rollback is shown in the panel's confirm, above the panel once the confirm is gone,
+ * and on the page once this dialog is.
  *
  * The API keys tab opens History only for a caller whose projection covers the
  * versions read; `readOnly` hides the per-row Rollback (the mutation). A 404 (the user has no policy
@@ -28,23 +29,30 @@ import {
   useApi,
   type VersionHistoryEntry,
   VersionHistoryPanel,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 
 import { policyVersionsKey, tokensPayloadKey } from './keys';
+import { useNestedWriteLine } from './use-nested-write-line';
 
 export function PolicyVersionsDialog({
   userId,
   readOnly = false,
+  onFailed,
   onClose,
 }: {
   readonly userId: string;
   readonly readOnly?: boolean;
+  /** Told every refused rollback. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
 
   const versionsQuery = useQuery({
     queryKey: policyVersionsKey(userId),
@@ -108,11 +116,11 @@ export function PolicyVersionsDialog({
       <VersionHistoryPanel
         versions={entries}
         readOnly={readOnly}
-        onRollback={(version) => {
-          rollback.mutate(version);
+        record={`the policy of ${userId}`}
+        onRollback={async (version) => {
+          await rollback.mutateAsync(version);
         }}
-        rollbackPending={rollback.isPending}
-        rollbackError={rollback.isError ? errorMessage(rollback.error) : undefined}
+        lineEnds={lineEnds}
         rollbackConfirmDescription="Rollback re-points access-control enforcement immediately — the selected version is live on the very next request."
       />
     );
@@ -128,6 +136,7 @@ export function PolicyVersionsDialog({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-5)' }}>
+        {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
         {body}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

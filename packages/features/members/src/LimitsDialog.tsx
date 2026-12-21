@@ -5,7 +5,7 @@
  * with "Use default" clearing an override; "Save" writes `PUT /api/limits/{person}`
  * with the rows the administrator changed and closes. A refused save keeps the dialog
  * open with the server's text under the rows it names, or once under the rows where it
- * names none. The minutes and the hours take any fraction, so a stored value of no
+ * names none, and is told to the host for once the dialog is gone. The minutes and the hours take any fraction, so a stored value of no
  * whole unit never blocks a save.
  */
 import type { EnvironmentReach, NetworkReach, PersonLimits } from '@tai42/api-client';
@@ -22,6 +22,7 @@ import {
   TextInput,
   useApi,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -64,12 +65,16 @@ const REACH_ROW = {
 const DISK_CLASS_LINE =
   "The provider's class for the saved disks of sessions this person opens from now on; a class the installed provider does not offer refuses those sessions at their open";
 
+const SAVE_SCOPE = 'save limits';
+
 export interface LimitsDialogProps {
   /** The member id or principal id the server resolves to the person's row. */
   readonly person: string;
   /** The person's name in the title: an email or a display name. */
   readonly name: string;
   readonly onSaved: () => void;
+  /** Told a refused write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 
@@ -257,15 +262,20 @@ function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsP
 
 function LimitsForm({
   person,
+  name,
   limits,
   onSaved,
+  onFailed,
   onClose,
-}: Omit<LimitsDialogProps, 'name'> & { readonly limits: PersonLimits }): ReactNode {
+}: LimitsDialogProps & { readonly limits: PersonLimits }): ReactNode {
   const api = useApi();
   const [draft, setDraft] = useState<LimitsDraft>(() => draftOf(limits.override));
   const save = useMutation({
     mutationFn: () => api.setLimits(person, changedMembers(limits.override, draft)),
     onSuccess: onSaved,
+    onError: (error) => {
+      onFailed({ error, scope: SAVE_SCOPE, about: `save the limits of ${name}` });
+    },
   });
   const refusal = save.error === null ? null : errorMessage(save.error);
   const named = refusal === null ? [] : membersNamedBy(refusal);
@@ -294,7 +304,7 @@ function LimitsForm({
       <ReachRow {...rows} member="environment_reach" />
       <DiskClassRow {...rows} />
       {save.error !== null && named.length === 0 ? (
-        <WriteFailure error={save.error} scope="save limits" />
+        <WriteFailure error={save.error} scope={SAVE_SCOPE} />
       ) : null}
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
@@ -308,7 +318,13 @@ function LimitsForm({
   );
 }
 
-export function LimitsDialog({ person, name, onSaved, onClose }: LimitsDialogProps): ReactNode {
+export function LimitsDialog({
+  person,
+  name,
+  onSaved,
+  onFailed,
+  onClose,
+}: LimitsDialogProps): ReactNode {
   const api = useApi();
   const limits = useQuery({
     queryKey: personLimitsKey(person),
@@ -323,7 +339,16 @@ export function LimitsDialog({ person, name, onSaved, onClose }: LimitsDialogPro
       <ErrorState message={errorMessage(limits.error)} onRetry={() => void limits.refetch()} />
     );
   } else {
-    body = <LimitsForm person={person} limits={limits.data} onSaved={onSaved} onClose={onClose} />;
+    body = (
+      <LimitsForm
+        person={person}
+        name={name}
+        limits={limits.data}
+        onSaved={onSaved}
+        onFailed={onFailed}
+        onClose={onClose}
+      />
+    );
   }
   return (
     <Dialog

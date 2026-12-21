@@ -7,7 +7,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiKeysTab } from './ApiKeysTab';
-import { clickWhenInteractable, fullProjection, renderWithProviders } from './test-utils';
+import {
+  clickWhenInteractable,
+  fullProjection,
+  renderWithProviders,
+  unheldLineEnds,
+} from './test-utils';
 
 function tokens(): TokensPayload {
   return [
@@ -78,7 +83,9 @@ describe('ApiKeysTab — edit key', () => {
     const listTokensPayload = vi.fn(() =>
       down ? Promise.reject(new ApiError('keys down', 502)) : Promise.resolve(tokens()),
     );
-    renderTab(<ApiKeysTab publicId="public" />, { client: baseStub({ listTokensPayload }) });
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ listTokensPayload }),
+    });
     await screen.findByText('alice');
     await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
     const desc = screen.getByLabelText('Description');
@@ -103,7 +110,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { content: '.policy.limit > 0' },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ listTokensPayload: vi.fn(() => Promise.resolve(withPolicy)) }),
     });
 
@@ -118,7 +125,7 @@ describe('ApiKeysTab — edit key', () => {
   it('edits a key description and scopes', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey }),
     });
 
@@ -141,7 +148,7 @@ describe('ApiKeysTab — edit key', () => {
   it('a description-only edit omits scopes, so the stored scopes are kept', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey }),
     });
 
@@ -164,7 +171,7 @@ describe('ApiKeysTab — edit key', () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'scope ghost is not served';
     const editApiKey = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey }),
     });
 
@@ -187,7 +194,7 @@ describe('ApiKeysTab — edit key', () => {
   it('"Remove condition" sends an explicit null clear for the whole condition', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -213,7 +220,7 @@ describe('ApiKeysTab — edit key', () => {
   it('a plain emptied condition textarea preserves the saved condition (no null clear)', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -237,7 +244,7 @@ describe('ApiKeysTab — edit key', () => {
   it('"Clear policy data" sends an explicit policy_data null clear', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -262,7 +269,7 @@ describe('ApiKeysTab — edit key', () => {
   it('removing all policy_data rows without the explicit clear preserves the saved value', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -303,7 +310,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: null,
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(stringSeed)) }),
     });
 
@@ -336,7 +343,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { id: 'ac_tier', kwargs: { min: '7' } },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(templateSeed)),
@@ -376,7 +383,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { content: '  .policy.limit > 0  ' },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
     });
 
@@ -414,7 +421,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { content: '.policy.limit > {{ min }}', kwargs: { min: '7' } },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
     });
 
@@ -451,7 +458,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { id: 'ac_tier' },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
     });
 
@@ -484,7 +491,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { id: 'ac_tier', kwargs: { min: '7' } },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(templateSeed)),
@@ -528,7 +535,7 @@ describe('ApiKeysTab — edit key', () => {
         policy_data: {},
       },
     ];
-    renderTab(<ApiKeysTab publicId="open" />, {
+    renderTab(<ApiKeysTab lineEnds={unheldLineEnds} publicId="open" />, {
       client: baseStub({
         editApiKey,
         listScopes: vi.fn(() => Promise.resolve(renamedMarkerScopes)),

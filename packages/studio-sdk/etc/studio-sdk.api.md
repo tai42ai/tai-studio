@@ -929,6 +929,7 @@ export interface CreatePrincipalDialogProps {
     readonly onClose: () => void;
     // (undocumented)
     readonly onCreated: (principal: Principal) => void;
+    readonly onFailed: WriteLineEnds['failed'];
     // (undocumented)
     readonly roles: RolesRead;
     // (undocumented)
@@ -947,6 +948,7 @@ export interface CreatePrincipalFormProps {
     readonly onCancel: () => void;
     // (undocumented)
     readonly onCreated: (principal: Principal) => void;
+    readonly onFailed: WriteLineEnds['failed'];
     // (undocumented)
     readonly roles: RolesRead;
 }
@@ -1676,6 +1678,7 @@ export function FolderActionsMenu(input: FolderActionsMenuProps): ReactNode;
 export interface FolderActionsMenuProps {
     readonly folder: Folder;
     readonly folders: readonly Folder[];
+    readonly lineEnds: WriteLineEnds;
     readonly onFoldersChanged: FoldersChanged;
 }
 
@@ -2490,6 +2493,7 @@ export interface MoveToFolderDialogProps {
     readonly folders: readonly Folder[];
     readonly label: string;
     readonly onClose: () => void;
+    readonly onFailed: WriteLineEnds['failed'];
     readonly onFoldersChanged: FoldersChanged;
     readonly toolName: string;
 }
@@ -3009,6 +3013,7 @@ export function PrincipalActionMenu(input: PrincipalActionMenuProps): ReactNode;
 
 // @public (undocumented)
 export interface PrincipalActionMenuProps {
+    readonly lineEnds: WriteLineEnds;
     readonly onLanded: (owed: string | null) => void;
     readonly onRolesNeeded: (needed: boolean) => void;
     // (undocumented)
@@ -4694,6 +4699,7 @@ export interface TeamThingsDialogProps {
     readonly directory: DirectoryRead;
     // (undocumented)
     readonly onClose: () => void;
+    readonly onFailed: WriteLineEnds['failed'];
     // (undocumented)
     readonly subject: TeamThingsSubject;
     // (undocumented)
@@ -5348,13 +5354,13 @@ export function VersionHistoryPanel(input: VersionHistoryPanelProps): ReactNode;
 // @public (undocumented)
 export interface VersionHistoryPanelProps {
     readonly highlightVersion?: number;
+    readonly lineEnds: WriteLineEnds;
     readonly onEditTags?: (version: number, tags: string[]) => Promise<void>;
-    readonly onRollback: (version: number) => void;
+    readonly onRollback: (version: number) => Promise<void>;
     readonly onView?: (version: number) => void;
     readonly readOnly?: boolean;
+    readonly record: string;
     readonly rollbackConfirmDescription?: string;
-    readonly rollbackError?: string;
-    readonly rollbackPending?: boolean;
     // (undocumented)
     readonly versions: readonly VersionHistoryEntry[];
 }

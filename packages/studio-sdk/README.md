@@ -611,7 +611,9 @@ the FULL tree. `FolderActionsMenu` (Rename, Move, Delete) goes on each drawn
 folder, `MoveToFolderDialog` files a single tool where the row has no edit dialog
 of its own, and `useCreateFolder` backs a `FolderPicker`'s inline create. Each
 takes the screen's `onFoldersChanged` refresh. A failed create or write is shown
-in its dialog or picker. Every screen reads the overlay under the one query key
+in its dialog or picker; a menu's or dialog's write refused once its dialog is gone goes
+to the screen's own line (`useWriteLine`: `FolderActionsMenu` takes its ends as
+`lineEnds`, `MoveToFolderDialog` tells `onFailed`). Every screen reads the overlay under the one query key
 `toolMetaKey` and every overlay or folder write invalidates it, so a move made on
 one screen shows on every other without a reload.
 

@@ -29,6 +29,7 @@ import {
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -131,6 +132,7 @@ function OpenKeyDialog({
   scopeIds,
   publicId,
   readOnly,
+  lineEnds,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<KeyDialog>>;
   readonly canMint: boolean;
@@ -140,12 +142,14 @@ function OpenKeyDialog({
   readonly scopeIds: readonly string[];
   readonly publicId: string;
   readonly readOnly: boolean;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { dialog, key } = dialogs;
   if (dialog === null) return null;
   const close = (): void => {
     dialogs.close(dialog);
   };
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'create':
       return canMint ? (
@@ -157,6 +161,7 @@ function OpenKeyDialog({
             onMinted({ apiKey, principal });
             close();
           }}
+          onFailed={onFailed}
           onClose={close}
         />
       ) : null;
@@ -168,17 +173,21 @@ function OpenKeyDialog({
           scopeIds={scopeIds}
           publicId={publicId}
           fullAccessAvailable={fullAccessAvailable}
+          onFailed={onFailed}
           onClose={close}
         />
       );
     case 'revoke':
-      return <RevokeKeyDialog key={key} userId={dialog.userId} onClose={close} />;
+      return (
+        <RevokeKeyDialog key={key} userId={dialog.userId} onFailed={onFailed} onClose={close} />
+      );
     case 'policy':
       return (
         <PolicyVersionsDialog
           key={key}
           userId={dialog.userId}
           readOnly={readOnly}
+          onFailed={onFailed}
           onClose={close}
         />
       );
@@ -188,9 +197,11 @@ function OpenKeyDialog({
 export interface ApiKeysTabProps {
   /** The deployment's public marker, served on the caller's projection — never a scope. */
   readonly publicId: string;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
+export function ApiKeysTab({ publicId, lineEnds }: ApiKeysTabProps): ReactNode {
   const api = useApi();
   const { state: capabilityState } = useCapabilities();
   const canWriteKeys = projectionCanMint(capabilityState, useCanWrite(MINT_ROUTE, 'POST'));
@@ -214,6 +225,10 @@ export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
   });
 
   const dialogs = useOpenDialog<KeyDialog>();
+  const open = (dialog: KeyDialog): void => {
+    lineEnds.opened();
+    dialogs.open(dialog);
+  };
   // A queue: a key minted by a dialog cancelled since never takes the place of one still
   // being copied.
   const [minted, setMinted] = useState<readonly MintedKey[]>([]);
@@ -270,18 +285,18 @@ export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
             canWriteKeys={canWriteKeys}
             deploymentMintable={deploymentMintable}
             onCreate={() => {
-              dialogs.open({ kind: 'create' });
+              open({ kind: 'create' });
             }}
           />
         }
         onEdit={(payload) => {
-          dialogs.open({ kind: 'edit', payload });
+          open({ kind: 'edit', payload });
         }}
         onHistory={(userId) => {
-          dialogs.open({ kind: 'policy', userId });
+          open({ kind: 'policy', userId });
         }}
         onRevoke={(userId) => {
-          dialogs.open({ kind: 'revoke', userId });
+          open({ kind: 'revoke', userId });
         }}
       />
 
@@ -300,6 +315,7 @@ export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
         scopeIds={scopeIds}
         publicId={publicId}
         readOnly={!canWriteKeys}
+        lineEnds={lineEnds}
       />
       {shownKey !== undefined ? (
         <MintedKeyDialog

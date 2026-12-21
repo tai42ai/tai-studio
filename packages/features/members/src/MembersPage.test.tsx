@@ -984,3 +984,162 @@ describe('MembersPage add a person', () => {
     expect(screen.getByText('alice@example.com')).toBeInTheDocument();
   });
 });
+
+describe('MembersPage: a write refused after its dialog was cancelled', () => {
+  const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+  const REFUSAL = 'the directory is read-only';
+  const NO_LIMITS = {
+    max_open_sessions: null,
+    max_agents: null,
+    max_lifetime_seconds: null,
+    idle_shutdown_seconds: null,
+    network_reach: null,
+    environment_reach: null,
+    disk_class: null,
+  };
+  const held = {
+    ...member,
+    id: 'p-hand',
+    email: null,
+    handle: null,
+    provider_name: null,
+    principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+  };
+  const PAGE_ACTION = {
+    key: 'act-sync',
+    label: 'Sync people',
+    provider_name: 'Alpha',
+    scope: 'page',
+    destructive: false,
+    input_schema: emptySchema,
+    result_schema: emptySchema,
+  };
+
+  const press = async (name: string): Promise<void> => {
+    const button = await screen.findByRole('button', { name });
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    await user.click(button);
+  };
+
+  interface Door {
+    readonly door: string;
+    readonly method: string;
+    readonly open: () => Promise<void>;
+    readonly send: () => Promise<void>;
+    readonly said: string;
+  }
+
+  const DOORS: readonly Door[] = [
+    {
+      door: 'person create',
+      method: 'createPrincipal',
+      open: () => press('Add a person'),
+      send: async () => {
+        await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Grace');
+        await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+        await user.click(await screen.findByRole('option', { name: 'editor' }));
+        await press('Create principal');
+      },
+      said: 'create principal Grace',
+    },
+    {
+      door: 'limits save',
+      method: 'setLimits',
+      open: () => press('Limits…'),
+      send: async () => {
+        await user.type(await screen.findByRole('spinbutton', { name: 'Agents' }), '25');
+        await press('Save');
+      },
+      said: 'save the limits of Ada',
+    },
+    {
+      door: 'removal',
+      method: 'deletePrincipal',
+      open: async () => {
+        await press('Actions for Ada');
+        await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+      },
+      send: () => press('Remove'),
+      said: 'remove Ada',
+    },
+  ];
+
+  async function renderHeld(method: string) {
+    const write = heldWrite();
+    const limits = { person: 'p-hand', override: NO_LIMITS, defaults: DEFAULT_LIMITS };
+    renderPage(
+      stubClient({
+        listMembers: vi.fn().mockResolvedValue({ members: [held], invites: [] }),
+        listMemberActions: vi.fn().mockResolvedValue({ actions: [PAGE_ACTION] }),
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+        getLimits: vi.fn().mockResolvedValue({ ...limits, effective: DEFAULT_LIMITS }),
+        listTeamThings: vi.fn().mockResolvedValue({
+          items: [{ kind: 'presets', name: 'digest', owner: 'p-hand', enabled: true }],
+          next: null,
+        }),
+        [method]: write.write,
+      }),
+    );
+    await screen.findByTestId('members-table');
+    return {
+      ...write,
+      sent: () =>
+        waitFor(() => {
+          expect(write.write).toHaveBeenCalledOnce();
+        }),
+    };
+  }
+  const DEFAULT_LIMITS = {
+    max_open_sessions: 5,
+    max_agents: 20,
+    max_lifetime_seconds: 86400,
+    idle_shutdown_seconds: 600,
+    network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
+  };
+
+  it.each(DOORS)(
+    'a $door is said under the header, until the next dialog opens',
+    async ({ method, open, send, said }) => {
+      const { refuse, sent } = await renderHeld(method);
+      await open();
+      await send();
+      await sent();
+      await cancelDialog(screen.getByRole('dialog'));
+      await refuse(new ApiError(REFUSAL, 400));
+      const line = `Could not ${said}: ${REFUSAL}`;
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await press('Sync people Alpha');
+      expect(screen.queryByText(line)).toBeNull();
+    },
+  );
+
+  it.each(DOORS)(
+    'a $door still open keeps its refusal in the dialog',
+    async ({ method, open, send, said }) => {
+      const { refuse, sent } = await renderHeld(method);
+      await open();
+      await send();
+      await sent();
+      await refuse(new ApiError(REFUSAL, 400));
+      expect(within(screen.getByRole('dialog')).getByText(REFUSAL)).toBeInTheDocument();
+      expect(screen.queryByText(`Could not ${said}: ${REFUSAL}`)).toBeNull();
+    },
+  );
+
+  it('a team thing is said under the header once its dialogs are gone', async () => {
+    const { refuse, sent } = await renderHeld('disableTeamThing');
+    await press('Team things…');
+    await press('Actions for digest');
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+    await press('Disable');
+    await sent();
+    await press('Cancel');
+    await press('Close');
+    await refuse(new ApiError(REFUSAL, 409));
+    expect(screen.getByText(`Could not disable presets digest: ${REFUSAL}`)).toBeInTheDocument();
+  });
+});

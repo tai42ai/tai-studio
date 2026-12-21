@@ -281,7 +281,38 @@ describe('PresetsPage — a write that ends after its dialog was cancelled', () 
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  /** A page whose preset has two versions and whose overlay holds one folder. */
+  const HISTORY_AND_FOLDER: StubApiClient = {
+    listPresetVersions: vi.fn().mockResolvedValue(
+      [1, 2].map((version) => ({
+        version,
+        body: {},
+        tags: [],
+        is_current: version === 2,
+        created_at: '2026-01-02T00:00:00Z',
+      })),
+    ),
+    listToolMeta: vi.fn().mockResolvedValue({
+      folders: [{ id: 'f1', name: 'Weather', parent_id: null }],
+      meta: [],
+    }),
+  };
+
+  async function rollBack(user: User): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: 'Roll back to version 1' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
+  async function deleteFolder(user: User): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: 'Delete folder Weather' }));
+    await user.click(screen.getByRole('button', { name: 'Delete folder' }));
+    await cancelDialog(screen.getByRole('dialog'));
+  }
+
   it.each([
+    ['rollbackPreset', rollBack, 'roll back preset paris to version 1'],
+    ['deleteFolder', deleteFolder, 'delete folder Weather'],
     ['deletePreset', confirmDelete, 'delete preset paris'],
     ['renamePreset', rename, 'rename preset paris'],
     ['upsertToolMeta', saveDetails, 'edit the details of preset paris'],
@@ -290,7 +321,7 @@ describe('PresetsPage — a write that ends after its dialog was cancelled', () 
     'says a refused %s under the header until the next dialog opens',
     async (route, act, about) => {
       const write = heldWrite();
-      const { user } = openPage({ [route]: write.write });
+      const { user } = openPage({ ...HISTORY_AND_FOLDER, [route]: write.write });
       await act(user);
 
       await write.refuse(new ApiError('the store is read-only', 409));

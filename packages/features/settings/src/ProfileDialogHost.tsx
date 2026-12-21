@@ -1,9 +1,11 @@
 /**
  * The profile dialog host: renders whichever profile dialog the tab has opened
- * (create / edit / diff / apply / revert / versions / delete). Revert re-applies the reserved `@previous` profile each apply auto-saves.
+ * (create / edit / diff / apply / revert / versions / delete), each write's refusal said on the
+ * page's line once its dialog is gone. Revert re-applies the reserved `@previous` profile each
+ * apply auto-saves.
  */
 import { schemas } from '@tai42/api-client';
-import { ConfirmDialog, useApi, type useOpenDialog } from '@tai42/studio-sdk';
+import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -27,9 +29,12 @@ export type OpenDialog =
 
 function DeleteProfileDialog({
   name,
+  onFailed,
   onClose,
 }: {
   readonly name: string;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -39,6 +44,9 @@ function DeleteProfileDialog({
     onSuccess: () => {
       onClose();
       void queryClient.invalidateQueries({ queryKey: settingsProfilesKey });
+    },
+    onError: (error) => {
+      onFailed({ error, scope: 'delete profile', about: `delete profile ${name}` });
     },
   });
   return (
@@ -65,25 +73,40 @@ export function ProfileDialogHost({
   dialogs,
   ownedSecret,
   readOnly,
+  lineEnds,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<OpenDialog>>;
   readonly ownedSecret: ReadonlyMap<string, boolean>;
   readonly readOnly: boolean;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { dialog: open, key } = dialogs;
   if (open === null) return null;
   const onClose = (): void => {
     dialogs.close(open);
   };
+  const onFailed = dialogs.failureOfDialogAct(open, lineEnds.failed);
 
   switch (open.kind) {
     case 'create':
       return (
-        <ProfileFormDialog key={key} name={null} ownedSecret={ownedSecret} onClose={onClose} />
+        <ProfileFormDialog
+          key={key}
+          name={null}
+          ownedSecret={ownedSecret}
+          onFailed={onFailed}
+          onClose={onClose}
+        />
       );
     case 'edit':
       return (
-        <ProfileFormDialog key={key} name={open.name} ownedSecret={ownedSecret} onClose={onClose} />
+        <ProfileFormDialog
+          key={key}
+          name={open.name}
+          ownedSecret={ownedSecret}
+          onFailed={onFailed}
+          onClose={onClose}
+        />
       );
     case 'diff':
       return <DiffDialog key={key} name={open.name} onClose={onClose} />;
@@ -114,10 +137,13 @@ export function ProfileDialogHost({
           name={open.name}
           ownedSecret={ownedSecret}
           readOnly={readOnly}
+          onFailed={onFailed}
           onClose={onClose}
         />
       );
     case 'delete':
-      return <DeleteProfileDialog key={key} name={open.name} onClose={onClose} />;
+      return (
+        <DeleteProfileDialog key={key} name={open.name} onFailed={onFailed} onClose={onClose} />
+      );
   }
 }

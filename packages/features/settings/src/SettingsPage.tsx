@@ -18,7 +18,9 @@
  * render only when the caller's projection reaches their backing read route; the API
  * keys tab is an own-key surface the server self-limits, so it is always shown. Each
  * tab owns its own server reads; this container reads only the mode. A failed opening
- * read of the mode walls the page; a failed re-read of it is said above the content.
+ * read of the mode walls the page; a failed re-read of it is said above the content. The page
+ * holds one line under its header for a write a tab's dialog started and the server refused once
+ * that dialog was gone, since switching tabs unmounts a tab.
  *
  * The route carries no search parameters, so the props are unused; the typed
  * signature keeps this page interchangeable with every other feature the shell mounts.
@@ -36,6 +38,8 @@ import {
   Stack,
   useApi,
   useCapabilities,
+  useWriteLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { usePluginContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
@@ -73,6 +77,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   const api = useApi();
   const { status, contributions } = usePluginContributions();
   const { state: capabilityState } = useCapabilities();
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
   // Tab VISIBILITY and the mode read share one gate: the Settings/Environment tabs
   // read the deployment's ADMIN-ONLY `secret` config routes, and the mode read is
@@ -120,6 +125,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
       pluginStatus: status,
       contributions,
       projection: capabilityState.projection,
+      lineEnds,
     });
     body = (
       <>
@@ -148,6 +154,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   return (
     <Stack>
       <PageHeader eyebrow="Administration" title="Settings" id="settings-heading" />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="settings" reads={[modeQuery]}>
         {body}
       </FailedRefreshBoundary>

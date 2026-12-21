@@ -20,7 +20,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { baseTierLabel, effectiveLevelsOf, featureGroupsOf } from './role-grants';
 import { RolesTab } from './RolesTab';
-import { decorBorderedControls, renderWithProviders } from './test-utils';
+import { decorBorderedControls, renderWithProviders, unheldLineEnds } from './test-utils';
 
 // -- fixtures ----------------------------------------------------------------
 
@@ -213,7 +213,9 @@ describe('RolesTab', () => {
     const listRoles = vi.fn(() =>
       down ? Promise.reject(new ApiError('roles down', 502)) : Promise.resolve([role()]),
     );
-    renderWithProviders(<RolesTab readOnly={false} />, { client: baseStub([], { listRoles }) });
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([], { listRoles }),
+    });
     await user.click(await screen.findByRole('button', { name: 'Create role' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Role name'), 'auditor');
@@ -224,7 +226,7 @@ describe('RolesTab', () => {
   });
 
   it('walls the tab with the server text when its opening read fails', async () => {
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([], {
         listRoles: vi.fn(() => Promise.reject(new ApiError('roles down', 502))),
       }),
@@ -236,7 +238,7 @@ describe('RolesTab', () => {
 
   it('renders one tri-state selector per grantable group, none for a group no level governs', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })]),
     });
     await selectRole(user, 'editor');
@@ -272,7 +274,7 @@ describe('RolesTab', () => {
   it('lists a public-only group without a level and badges public routes in a mixed group', async () => {
     const user = userEvent.setup();
     const updateRole = vi.fn(() => Promise.resolve(role({ grants: { tools: 'read' } })));
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })], { updateRole }),
     });
     await selectRole(user, 'editor');
@@ -307,7 +309,7 @@ describe('RolesTab', () => {
 
   it('seeds the selector from the role grant map', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })]),
     });
     await selectRole(user, 'editor');
@@ -321,7 +323,7 @@ describe('RolesTab', () => {
   it('setting a group to a level and saving PUTs the whole grant map', async () => {
     const user = userEvent.setup();
     const updateRole = vi.fn(() => Promise.resolve(role({ grants: { tools: 'read' } })));
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })], { updateRole }),
     });
     await selectRole(user, 'editor');
@@ -339,7 +341,7 @@ describe('RolesTab', () => {
     const user = userEvent.setup();
     const refusal = "role 'auditor' already exists";
     const createRole = vi.fn(() => Promise.reject(new ApiError(refusal, 409)));
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role()], { createRole }),
     });
 
@@ -359,7 +361,7 @@ describe('RolesTab', () => {
 
   it('disables the grant editor for the reserved admin role and hides its delete', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([adminRole, role({ grants: { tools: 'write' } })]),
     });
     await selectRole(user, 'admin');
@@ -374,7 +376,7 @@ describe('RolesTab', () => {
     const user = userEvent.setup();
     // A `write` grant under a `viewer` base: the per-tag level is shown as-is and the
     // ceiling that caps it is surfaced as the role's tier badge (no client re-compute).
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([
         role({ name: 'reporter', base_tier: 'viewer', grants: { tools: 'write' } }),
       ]),
@@ -392,7 +394,9 @@ describe('RolesTab', () => {
 
   it('renders the reserved admin with an un-lockable full-access note in the effective view', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, { client: baseStub([adminRole]) });
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([adminRole]),
+    });
     await selectRole(user, 'admin');
     expect(
       screen.getByText(/reaches every feature group — full access, un-lockable/),
@@ -418,7 +422,7 @@ describe('RolesTab', () => {
             audit: [],
           }),
     );
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role()], { listRoleVersions }),
     });
     await selectRole(user, 'editor');
@@ -464,7 +468,7 @@ describe('RolesTab', () => {
       grants = { tools: 'read' };
       return Promise.resolve(role({ grants }));
     });
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([], { listRoles, listRoleVersions, rollbackRole }),
     });
     await selectRole(user, 'editor');
@@ -483,9 +487,8 @@ describe('RolesTab', () => {
       expect(rollbackRole).toHaveBeenCalledWith('editor', 1);
     });
 
-    // Dismiss the confirm sub-dialog then the history dialog so the underlying editor is
-    // no longer aria-hidden (the rollback has already fired and invalidated the list).
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    // The landed rollback closes its confirm; dismiss the history dialog so the underlying
+    // editor is no longer aria-hidden.
     await user.click(await screen.findByRole('button', { name: 'Close' }));
 
     // The editor now reflects the rolled-back grants — NOT the pre-rollback draft.
@@ -510,7 +513,7 @@ describe('RolesTab', () => {
       grants = body.grants;
       return Promise.resolve(role({ grants }));
     });
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([], { listRoles, updateRole }),
     });
     await selectRole(user, 'editor');
@@ -537,7 +540,7 @@ describe('RolesTab', () => {
   it('draws every role control with the contrast-safe border, never the decorative one', async () => {
     // `tokens.css`: the decorative border sits below 3:1 and may never be a
     // control's only boundary. Derived over the whole rendered tab.
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })]),
     });
 
@@ -548,7 +551,7 @@ describe('RolesTab', () => {
   it('leaves the create dialog opened since, and what is typed there, where a cancelled delete lands', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const remove = heldWrite();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role()], { deleteRole: remove.write }),
     });
     await user.click(await screen.findByRole('button', { name: `Delete role ${role().name}` }));
@@ -565,7 +568,7 @@ describe('RolesTab', () => {
   it('keeps the selected role and the dialog opened since where a cancelled create lands', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const create = heldWrite();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ name: 'auditor' }), role({ name: 'viewer' })], {
         createRole: create.write,
       }),

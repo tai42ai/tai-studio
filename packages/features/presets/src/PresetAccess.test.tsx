@@ -287,20 +287,26 @@ describe('the stored-preset fault view', () => {
 
 describe('PresetVersions deep link', () => {
   it('marks the linked version row', async () => {
-    renderWithProviders(<PresetVersions name="paris_weather" version={2} />, {
-      client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" version={2} />,
+      {
+        client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
+        projection: fullProjection(),
+      },
+    );
     const button = await screen.findByRole('button', { name: 'Roll back to version 2' });
     expect(button.closest('tr')).toHaveAttribute('aria-current', 'true');
     expect(screen.queryByText(/is not in this preset's history/)).not.toBeInTheDocument();
   });
 
   it('says so when the linked version is not in the history', async () => {
-    renderWithProviders(<PresetVersions name="paris_weather" version={9} />, {
-      client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" version={9} />,
+      {
+        client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
+        projection: fullProjection(),
+      },
+    );
     expect(
       await screen.findByText("Version 9 is not in this preset's history."),
     ).toBeInTheDocument();

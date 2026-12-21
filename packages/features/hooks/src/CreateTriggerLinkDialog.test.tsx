@@ -7,6 +7,7 @@
  * pass-role / token-free-evaluable refusals included — renders verbatim.
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
+import { heldWrite } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -62,7 +63,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
   it('creates a permanent link and shows the QR (shown once, no reopen affordance)', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -94,7 +95,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={onClose} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={onClose} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -114,16 +115,46 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('cannot be left while the create runs, so the minted link is shown', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onClose = vi.fn();
+    const create = heldWrite();
+    renderWithProviders(<CreateTriggerLinkDialog onClose={onClose} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(create.write),
+    });
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(create.write).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    await create.land(CREATED);
+    expect(screen.getByTestId('trigger-link-qr')).toBeInTheDocument();
+  });
+
+  it('can be left once the create is refused', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onClose = vi.fn();
+    const createTriggerLink = vi.fn().mockRejectedValue(new ApiError('topic is taken', 409));
+    renderWithProviders(<CreateTriggerLinkDialog onClose={onClose} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(createTriggerLink),
+    });
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(await screen.findByText('topic is taken')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('rebuilds the QR only when the link changes, not on every re-render', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    const { rerender } = renderWithProviders(
-      <CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />,
-      {
-        projection: accountSessionProjection(),
-        client: baseClient(createTriggerLink),
-      },
-    );
+    const { rerender } = renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(createTriggerLink),
+    });
 
     await fillRequired(user);
     await user.click(screen.getByRole('button', { name: 'Create link' }));
@@ -136,7 +167,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
     // `dangerouslySetInnerHTML` prop by IDENTITY, so a fresh `{ __html }` literal
     // re-encodes the QR and re-writes the container's innerHTML, replacing every
     // node under it. Held by identity, the encode and the write do not happen.
-    rerender(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />);
+    rerender(<CreateTriggerLinkDialog onClose={vi.fn()} />);
 
     expect(screen.getByTestId('trigger-link-qr').querySelector('svg')).toBe(svg);
   });
@@ -144,7 +175,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
   it('holds submit while the mint is IN FLIGHT, so a double click cannot mint twice', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockReturnValue(new Promise(() => undefined));
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -164,7 +195,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
     const createTriggerLink = vi
       .fn()
       .mockResolvedValue({ ...CREATED, expires_at: '2026-07-22T10:00:00Z' });
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -182,7 +213,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
   it('sends a validated custom seconds value', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -201,7 +232,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
   it('blocks submit with a loud error on a fractional custom value; never calls the API', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -217,7 +248,7 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
 
 describe('CreateTriggerLinkDialog — require api key', () => {
   it('a link is a token door, so the api-key toggle is always present and starts off', () => {
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn()),
     });
@@ -227,7 +258,7 @@ describe('CreateTriggerLinkDialog — require api key', () => {
   it('sends require_api_key: true when the toggle is on (never a trigger_auth object)', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -247,7 +278,7 @@ describe('CreateTriggerLinkDialog — require api key', () => {
   it('sends require_api_key: false when the toggle is left off', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -267,7 +298,7 @@ describe('CreateTriggerLinkDialog — params editor', () => {
   it('lands valid JSON in the body tool_kwargs', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -291,7 +322,7 @@ describe('CreateTriggerLinkDialog — params editor', () => {
   it('blocks submit with a loud error on invalid JSON; never calls the API', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -307,7 +338,7 @@ describe('CreateTriggerLinkDialog — params editor', () => {
   it('omits tool_kwargs from the body when the params editor is blank', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn().mockResolvedValue(CREATED);
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -326,7 +357,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
   it('names the missing TOPIC when everything else is supplied', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -343,7 +374,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
   it('names the missing EXPIRY when everything else is supplied', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -358,7 +389,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
   });
 
   it('shows no required-field error before the operator submits', async () => {
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(vi.fn()),
     });
@@ -371,7 +402,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
   it('blocks a non-object params value locally, never shipping it', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -388,7 +419,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
   it('clears a stale params error on the next submit, while still mounted', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -411,7 +442,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
   it('clears a stale EXPIRY error on the next submit, while still mounted', async () => {
     const user = userEvent.setup({ delay: null });
     const createTriggerLink = vi.fn();
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -438,7 +469,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
     const createTriggerLink = vi
       .fn()
       .mockRejectedValue(new ApiConflictError('trigger link name already exists'));
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -453,7 +484,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
     const user = userEvent.setup({ delay: null });
     const message = 'runs_as svc-events is not yours to delegate';
     const createTriggerLink = vi.fn().mockRejectedValue(new ApiError(message, 403, 'pass_role'));
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -471,7 +502,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
     const createTriggerLink = vi
       .fn()
       .mockRejectedValue(new ApiError(message, 400, 'runs_as_not_token_free'));
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });
@@ -487,7 +518,7 @@ describe('CreateTriggerLinkDialog — required choices + loud errors', () => {
     const createTriggerLink = vi
       .fn()
       .mockRejectedValue(new ApiError('trigger links require the redis hooks backend', 501));
-    renderWithProviders(<CreateTriggerLinkDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
       projection: accountSessionProjection(),
       client: baseClient(createTriggerLink),
     });

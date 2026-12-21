@@ -31,6 +31,7 @@ import {
   Skeleton,
   useAppNavigate,
   useCanWrite,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useMemo, useState } from 'react';
 
@@ -51,6 +52,8 @@ interface AgentExplorerProps {
   readonly catalog: AgentCatalog;
   /** The page's committed filter. */
   readonly search: RouteSearch<'agents'>;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 /** The list read's loading and failure states, then the explorer over its entries. */
@@ -95,7 +98,7 @@ export function NewAgentButton(): ReactNode {
 }
 
 /** The explorer over a loaded list, with its URL-backed filter. */
-function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode {
+function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps): ReactNode {
   const navigate = useAppNavigate();
   const canOpenSession = useCanWrite(apiRoutes.post_api_sessions.path);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -164,6 +167,7 @@ function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode
                     folder={folder}
                     folders={allFolders}
                     onFoldersChanged={onFoldersChanged}
+                    lineEnds={lineEnds}
                   />
                 )
               : undefined

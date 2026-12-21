@@ -1,10 +1,12 @@
 /**
  * `CreatePrincipalDialog` — a dialog over the one {@link CreatePrincipalForm}: its title, the
- * line under it and the kind its opener fixes. A landed create closes it and is handed back.
+ * line under it and the kind its opener fixes. A landed create closes it and is handed back; a
+ * refused one is shown in it and told to its opener, which says it once the dialog is gone.
  */
 import type { Principal } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { type CreatedPrincipalKind, CreatePrincipalForm } from './create-principal-form';
 import { Dialog } from './dialog';
 import type { RolesRead } from './principal-action-menu';
@@ -16,6 +18,8 @@ export interface CreatePrincipalDialogProps {
   readonly kind: CreatedPrincipalKind;
   readonly roles: RolesRead;
   readonly onCreated: (principal: Principal) => void;
+  /** Told every refusal of the create. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 
@@ -25,6 +29,7 @@ export function CreatePrincipalDialog({
   kind,
   roles,
   onCreated,
+  onFailed,
   onClose,
 }: CreatePrincipalDialogProps): ReactNode {
   return (
@@ -41,6 +46,7 @@ export function CreatePrincipalDialog({
         label={title}
         roles={roles}
         onCreated={onCreated}
+        onFailed={onFailed}
         onCancel={onClose}
       />
     </Dialog>

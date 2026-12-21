@@ -4,7 +4,8 @@
  * merge-patch seeded from an unread overlay would overwrite the stored display name,
  * tags, badges, folder and visibility with blanks — and stay over a failed re-read of a
  * loaded overlay, whose values are still held; a failed save shows the
- * server's error in the open dialog, cleared when the dialog closes.
+ * server's error in the open dialog, cleared when the dialog closes, and one refused after
+ * that is said under the page's header.
  */
 import { ApiError, type ToolMetaOverlay } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
@@ -146,4 +147,37 @@ describe('ToolsPage — an overlay save that lands after its dialog was closed',
     await save.land({});
     expect(screen.getByLabelText('Display name')).toHaveValue('Echo typed');
   });
+});
+
+describe('ToolsPage — an overlay write refused after its dialog was closed', () => {
+  const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+
+  it.each([
+    ['upsertToolMeta', 'Edit tool echo', 'Save', 'edit the details of tool echo'],
+    ['deleteFolder', 'Delete folder Weather', 'Delete folder', 'delete folder Weather'],
+  ])(
+    '%s is said under the header, until the next dialog opens',
+    async (route, opener, confirm, about) => {
+      const write = heldWrite();
+      renderWithProviders(<ToolsPage search={{}} />, {
+        client: client({ [route]: write.write }),
+        projection: fullProjection(),
+      });
+      const line = `Could not ${about}: the store is read-only`;
+      const refused = new ApiError('the store is read-only', 409);
+      await user.click(await screen.findByRole('button', { name: opener }));
+      await user.click(screen.getByRole('button', { name: confirm }));
+      await write.refuse(refused);
+      expect(screen.getByText('the store is read-only')).toBeInTheDocument();
+      expect(screen.queryByText(line)).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: confirm }));
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await write.refuse(refused);
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Rename folder Weather' }));
+      expect(screen.queryByText(line)).toBeNull();
+    },
+  );
 });

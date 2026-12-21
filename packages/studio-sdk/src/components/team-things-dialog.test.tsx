@@ -1,8 +1,9 @@
 import type { ApiClient, TeamThing, TeamThingPage } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deferred } from '../testing';
 import type { TeamThingsSubject } from './team-things';
 import { TeamThingsDialog, type TeamThingsViewRead } from './team-things-dialog';
 import { directoryRead, memberRow, renderAsAdmin } from './test-principal-harness';
@@ -53,26 +54,28 @@ function renderDialog(
     enableTeamThing: vi.fn().mockResolvedValue(DISABLED),
     ...overrides,
   };
+  const onFailed = vi.fn();
   renderAsAdmin(
     <TeamThingsDialog
       subject={subject}
       view={view}
       directory={directoryRead([memberRow('m-0', 'admin@example.com', ['p-admin'])])}
+      onFailed={onFailed}
       onClose={vi.fn()}
     />,
     client,
   );
-  return { client, view };
+  return { client, view, onFailed };
 }
 
-async function openRowAct(rowName: string, act: string): Promise<void> {
+async function openRowAct(rowName: string, item: string): Promise<void> {
   const user = userEvent.setup();
   const row = (await screen.findAllByTestId('team-thing-row')).find((r) =>
     within(r).queryByText(rowName),
   );
   if (row === undefined) throw new Error(`no row ${rowName}`);
   await user.click(within(row).getByRole('button', { name: `Actions for ${rowName}` }));
-  await user.click(screen.getByRole('menuitem', { name: act }));
+  await user.click(screen.getByRole('menuitem', { name: item }));
 }
 
 describe('TeamThingsDialog', () => {
@@ -254,5 +257,54 @@ describe('TeamThingsDialog', () => {
       expect(view.refetch).toHaveBeenCalledTimes(1);
     });
     expect(screen.getByRole('dialog', { name: 'Enable nightly' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Transfer…', 'Transfer', 'transferTeamThing', 'transfer schedules nightly'],
+    ['Enable', 'Enable', 'enableTeamThing', 'enable schedules nightly'],
+  ])('tells its host a refused %s, shown under the table', async (item, confirm, door, about) => {
+    const refused = refusal('the thing is held', 409);
+    const { onFailed } = renderDialog({ [door]: vi.fn().mockRejectedValue(refused) });
+    await openRowAct('nightly', item);
+    const press = screen.getByRole('button', { name: confirm });
+    await waitFor(() => {
+      expect(press).toBeEnabled();
+    });
+    await userEvent.setup().click(press);
+    expect(await screen.findByText('the thing is held')).toBeInTheDocument();
+    expect(onFailed.mock.calls).toEqual([[{ error: refused, scope: 'Team things', about }]]);
+  });
+
+  it('tells its host the refusal of a cancelled act', async () => {
+    const user = userEvent.setup();
+    const late = deferred<never>();
+    const refused = refusal('the thing is held', 409);
+    const { onFailed } = renderDialog({ disableTeamThing: vi.fn(() => late.promise) });
+    await openRowAct('digest', 'Disable');
+    const confirm = screen.getByRole('dialog', { name: 'Disable digest' });
+    await user.click(within(confirm).getByRole('button', { name: 'Disable' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      late.reject(refused);
+      await Promise.resolve();
+    });
+    expect(onFailed.mock.calls).toEqual([
+      [{ error: refused, scope: 'Team things', about: 'disable presets digest' }],
+    ]);
+  });
+
+  it('tells its host no refusal of a transfer that landed with its notice owed', async () => {
+    const text = "digest is Ada's now; its former owner is not yet told";
+    const { onFailed } = renderDialog({
+      transferTeamThing: vi.fn().mockRejectedValue(refusal(text, 503)),
+    });
+    await openRowAct('digest', 'Transfer…');
+    const press = screen.getByRole('button', { name: 'Transfer' });
+    await waitFor(() => {
+      expect(press).toBeEnabled();
+    });
+    await userEvent.setup().click(press);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(onFailed).not.toHaveBeenCalled();
   });
 });

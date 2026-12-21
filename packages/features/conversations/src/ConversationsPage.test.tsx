@@ -1005,10 +1005,10 @@ describe('a landing write that ends after its dialog is gone', () => {
     expect(screen.queryByText(/^Could not delete route chat/)).toBeNull();
   });
 
-  it("a route save closed with Escape then refused shows on the page's line", async () => {
+  /** Send the save of route `chat`, answered by `saved`, and press Escape while it runs. */
+  async function saveThenEscape(saved: Promise<unknown>) {
     const user = userEvent.setup();
-    const saved = deferred<unknown>();
-    const createOrReplaceConversationRoute = vi.fn(() => saved.promise);
+    const createOrReplaceConversationRoute = vi.fn(() => saved);
     renderWithProviders(<ConversationsPage search={{}} />, {
       client: landingClient({ createOrReplaceConversationRoute }),
       projection: fullProjection(),
@@ -1020,6 +1020,29 @@ describe('a landing write that ends after its dialog is gone', () => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalled();
     });
     await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    return { user, dialog };
+  }
+
+  it('a route save cannot be left while it runs, so its one-time secret is shown', async () => {
+    const saved = deferred<unknown>();
+    const { user } = await saveThenEscape(saved.promise);
+    saved.resolve({ route_name: 'chat', callback_secret: 'cb-once' });
+    expect(await screen.findByText('cb-once')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByText('cb-once')).toBeInTheDocument();
+  });
+
+  it("a route save whose view was left then refused shows on the page's line", async () => {
+    const user = userEvent.setup();
+    const saved = deferred<unknown>();
+    const { rerender } = renderWithProviders(<ConversationsPage search={{}} />, {
+      client: landingClient({ createOrReplaceConversationRoute: () => saved.promise }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit route chat' }));
+    await user.click(await screen.findByRole('button', { name: 'Save changes' }));
+    rerender(<ConversationsPage search={{ route: 'chat' }} />);
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
@@ -1027,6 +1050,17 @@ describe('a landing write that ends after its dialog is gone', () => {
     expect(
       await screen.findByText('Could not save route chat: target missing'),
     ).toBeInTheDocument();
+  });
+
+  it('a refused route save shows in its dialog, which can then be left', async () => {
+    const saved = deferred<unknown>();
+    const { user, dialog } = await saveThenEscape(saved.promise);
+    saved.reject(new ApiError('target missing', 422));
+    expect(await within(dialog).findByText(/target missing/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 
   it("a route share cancelled then refused shows on the page's line", async () => {

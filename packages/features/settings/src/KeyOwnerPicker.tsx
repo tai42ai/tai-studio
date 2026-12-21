@@ -4,7 +4,8 @@
  * service principal…" entry that reveals the inline create sub-form. The chosen
  * principal is lifted to the caller as a {@link PrincipalRef} — the owner the mint
  * body names. The list is admin-only and fetched with {@link principalsQuery}; an inline
- * create reads it again.
+ * create reads it again. A create refused after its form was left is said under the picker, and
+ * told to the dialog's host, which says it once the dialog is gone.
  */
 import type { Principal, PrincipalRef } from '@tai42/api-client';
 import {
@@ -19,9 +20,13 @@ import {
   useApi,
   useOpenDialog,
   useRegisterRefreshableRead,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
+
+import { useNestedWriteLine } from './use-nested-write-line';
 
 /** The sentinel option value that opens the inline create sub-form. */
 const CREATE_VALUE = '__create-service-principal__';
@@ -46,18 +51,22 @@ export function KeyOwnerPicker({
   value,
   describedBy,
   onChange,
+  onFailed,
 }: {
   readonly selfPrincipal: PrincipalRef | null;
   readonly value: PrincipalRef | null;
   /** The id of the hint that describes the picker, wired as its `aria-describedby`. */
   readonly describedBy?: string;
   readonly onChange: (principal: PrincipalRef | null) => void;
+  /** Told a refused create whose form is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const principals = useQuery(principalsQuery(api));
   const creates = useOpenDialog<{ readonly kind: 'create' }>();
   const { dialog: creating } = creates;
+  const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
   useRegisterRefreshableRead(principals);
   const roles = useQuery({ ...rolesQuery(api), enabled: creating !== null });
 
@@ -104,6 +113,7 @@ export function KeyOwnerPicker({
         placeholder={principals.isPending ? 'Loading principals…' : 'Select a principal'}
         onValueChange={(next) => {
           if (next === CREATE_VALUE) {
+            lineEnds.opened();
             creates.open({ kind: 'create' });
             return;
           }
@@ -111,6 +121,7 @@ export function KeyOwnerPicker({
           onChange(known.get(next)?.ref ?? null);
         }}
       />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       {creating !== null ? (
         <CreatePrincipalForm
           key={creates.key}
@@ -122,6 +133,7 @@ export function KeyOwnerPicker({
             if (creates.close(creating)) onChange(toRef(principal));
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
+          onFailed={creates.failureOfDialogAct(creating, lineEnds.failed)}
           onCancel={() => {
             creates.close(creating);
           }}

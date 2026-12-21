@@ -2,11 +2,13 @@
  * `VersionHistoryPanel` — a GENERIC, kind-agnostic viewer for a versioned
  * document's history. It knows nothing about presets, AC policies, or authored
  * agents: it takes a plain versions list (`{version, body, is_current,
- * created_at}`, optionally `tags`) plus a `onRollback` callback, renders the list
+ * created_at}`, optionally `tags`) plus an `onRollback` callback, renders the list
  * (a "Current" status mark driven by `is_current`), a `JsonTree` view of the selected
  * version's opaque body, a per-row Rollback action behind a confirm dialog, and a
  * per-row Compare action that opens a structural `JsonDiff` of two versions' bodies.
- * Each consumer (e.g. presets, AC policies) wires it to its own routes.
+ * Each consumer (e.g. presets, AC policies) wires it to its own routes. A rollback's
+ * in-flight state and refusal are its confirm's; a refusal whose confirm is no longer
+ * open stands on the host's line.
  *
  * Two optional affordances, inert unless supplied:
  *  - a Tags column appears when any entry carries `tags` OR `onEditTags` is given
@@ -25,10 +27,11 @@
  * machine voice (`tai-table-id` / `tai-mono`). The table itself sits in a
  * `ScrollRegion` so a narrow viewport scrolls it instead of the page.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { errorMessage } from '../errors';
 import { useOpenDialog } from '../hooks/useOpenDialog';
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { Dialog } from './dialog';
 import { Field } from './field';
 import { Button, Card, ErrorState } from './primitives';
@@ -54,14 +57,20 @@ export interface VersionHistoryEntry {
 
 export interface VersionHistoryPanelProps {
   readonly versions: readonly VersionHistoryEntry[];
-  /** Roll the active pointer to `version`. The consumer owns the mutation. */
-  readonly onRollback: (version: number) => void;
+  /** The versioned record's kind and name (e.g. `preset paris`), as a refusal names it. */
+  readonly record: string;
+  /**
+   * Roll the active pointer to `version`; the confirm awaits it with its own pending and
+   * error state, and closes once it resolves.
+   */
+  readonly onRollback: (version: number) => Promise<void>;
+  /**
+   * The host's line: a dialog's opening ends it, and a rollback refused once its confirm is
+   * no longer open stands on it.
+   */
+  readonly lineEnds: WriteLineEnds;
   /** Fired when a version is selected for viewing (optional). */
   readonly onView?: (version: number) => void;
-  /** The consumer's rollback mutation is in flight. */
-  readonly rollbackPending?: boolean;
-  /** A loud rollback failure message to surface in the confirm dialog. */
-  readonly rollbackError?: string;
   /**
    * A read-only history view: the version list and each version's body stay
    * visible (history is a read surface), but EVERY mutating action is hidden —
@@ -167,10 +176,10 @@ function EditTagsDialog({
 
 export function VersionHistoryPanel({
   versions,
+  record,
   onRollback,
+  lineEnds,
   onView,
-  rollbackPending,
-  rollbackError,
   readOnly = false,
   rollbackConfirmDescription,
   onEditTags,
@@ -183,25 +192,6 @@ export function VersionHistoryPanel({
   const [compareFrom, setCompareFrom] = useState<number | null>(null);
   const [comparePair, setComparePair] = useState<{ from: number; to: number } | null>(null);
   const [editingTags, setEditingTags] = useState<number | null>(null);
-
-  // Close the confirm dialog on a SUCCESSFUL rollback: the consumer's mutation
-  // drives `rollbackPending` true→false, and success is that transition WITHOUT a
-  // `rollbackError`. We compare the prior `rollbackPending` to the current one via a
-  // ref so this fires exactly once on the true→false edge — never on mount (the ref
-  // seeds from the initial value, so no edge exists) and never on a failure (a set
-  // `rollbackError` keeps the dialog open showing the error). The dialog it closes is
-  // the one open when the rollback started, never one opened since.
-  const wasRollbackPending = useRef<boolean | undefined>(rollbackPending);
-  const startedFrom = useRef(confirming);
-  useEffect(() => {
-    const wasPending = wasRollbackPending.current === true;
-    const isPending = rollbackPending === true;
-    wasRollbackPending.current = rollbackPending;
-    if (!wasPending && isPending) startedFrom.current = confirming;
-    if (wasPending && !isPending && rollbackError === undefined && startedFrom.current !== null) {
-      closeRollback(startedFrom.current);
-    }
-  }, [rollbackPending, rollbackError, confirming, closeRollback]);
 
   const selectedEntry = versions.find((entry) => entry.version === selected);
   const showTags =
@@ -219,6 +209,7 @@ export function VersionHistoryPanel({
     } else if (compareFrom === version) {
       setCompareFrom(null);
     } else {
+      lineEnds.opened();
       setComparePair({ from: compareFrom, to: version });
     }
   };
@@ -261,8 +252,12 @@ export function VersionHistoryPanel({
                   highlighted={entry.version === highlightVersion}
                   onView={view}
                   onCompare={compare}
-                  onEditTags={setEditingTags}
+                  onEditTags={(version) => {
+                    lineEnds.opened();
+                    setEditingTags(version);
+                  }}
                   onRollback={(version) => {
+                    lineEnds.opened();
                     rollbacks.open({ version });
                   }}
                 />
@@ -305,13 +300,13 @@ export function VersionHistoryPanel({
         <RollbackConfirmDialog
           key={rollbacks.key}
           version={confirming.version}
-          rollbackPending={rollbackPending}
-          rollbackError={rollbackError}
+          record={record}
           extraDescription={rollbackConfirmDescription}
-          onCancel={() => {
+          onRollback={onRollback}
+          onFailed={rollbacks.failureOfDialogAct(confirming, lineEnds.failed)}
+          onClose={() => {
             closeRollback(confirming);
           }}
-          onConfirm={onRollback}
         />
       ) : null}
     </div>

@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { projectionReaching, writeSession } from '../hooks/test-write-session';
 import { useCapabilities } from '../hooks/useCapabilities';
+import { deferred } from '../testing';
 import { FolderActionsMenu } from './folder-actions';
 import type { Folder } from './folder-nav';
 
@@ -39,14 +40,20 @@ function ProjectionStatus(): ReactNode {
 
 function renderMenu(client: Partial<ApiClient>, folder: Folder = ALPHA, projection?: MeProjection) {
   const onFoldersChanged = vi.fn(() => Promise.resolve());
+  const lineEnds = { opened: vi.fn(), failed: vi.fn() };
   render(
     <>
-      <FolderActionsMenu folder={folder} folders={FOLDERS} onFoldersChanged={onFoldersChanged} />
+      <FolderActionsMenu
+        folder={folder}
+        folders={FOLDERS}
+        onFoldersChanged={onFoldersChanged}
+        lineEnds={lineEnds}
+      />
       <ProjectionStatus />
     </>,
     { wrapper: writeSession(client, { projection }) },
   );
-  return { onFoldersChanged };
+  return { onFoldersChanged, lineEnds };
 }
 
 describe('FolderActionsMenu', () => {
@@ -230,4 +237,70 @@ describe('FolderActionsMenu', () => {
     });
     expect(screen.getByLabelText('Folder name')).toHaveValue('Alpha two');
   });
+
+  /** Each action: its client door, its opener, and the press that sends it. */
+  const ACTS: readonly [
+    'renameFolder' | 'moveFolder' | 'deleteFolder',
+    string,
+    (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+    string,
+  ][] = [
+    [
+      'renameFolder',
+      'Rename folder Alpha',
+      async (user) => {
+        await user.type(screen.getByLabelText('Folder name'), ' two');
+        await user.click(screen.getByRole('button', { name: 'Rename' }));
+      },
+      'rename folder',
+    ],
+    [
+      'moveFolder',
+      'Move folder Alpha',
+      async (user) => {
+        await user.click(screen.getByRole('combobox'));
+        await user.click(await screen.findByRole('option', { name: 'Beta' }));
+        await user.click(screen.getByRole('button', { name: 'Move' }));
+      },
+      'move folder',
+    ],
+    [
+      'deleteFolder',
+      'Delete folder Alpha',
+      async (user) => {
+        await user.click(screen.getByRole('button', { name: 'Delete folder' }));
+      },
+      'delete folder',
+    ],
+  ];
+
+  it.each(ACTS)(
+    "tells a refused %s to the page's line only once its dialog is cancelled",
+    async (door, opener, send, words) => {
+      const user = userEvent.setup();
+      const refused = new Error('the store is locked');
+      const late = deferred<never>();
+      const write = vi.fn().mockRejectedValueOnce(refused).mockReturnValueOnce(late.promise);
+      const { lineEnds } = renderMenu({ [door]: write });
+
+      await user.click(await screen.findByRole('button', { name: opener }));
+      expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+      await send(user);
+      expect(await screen.findByText('the store is locked')).toBeInTheDocument();
+      expect(lineEnds.failed).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: /^(Rename|Move|Delete folder)$/ }));
+      expect(write).toHaveBeenCalledTimes(2);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await act(async () => {
+        late.reject(refused);
+        await Promise.resolve();
+      });
+      expect(lineEnds.failed.mock.calls).toEqual([
+        [{ error: refused, scope: words, about: `${words} Alpha` }],
+      ]);
+      await user.click(screen.getByRole('button', { name: opener }));
+      expect(lineEnds.opened).toHaveBeenCalledTimes(2);
+    },
+  );
 });

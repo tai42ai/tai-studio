@@ -1,18 +1,19 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import {
   failureWithRoll,
+  heldWrite,
+  refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
 } from '@tai42/test-support';
-import { refocusWindow } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProfilesTab } from './ProfilesTab';
-import { fullProjection, renderWithProviders } from './test-utils';
+import { fullProjection, renderWithProviders, unheldLineEnds } from './test-utils';
 
 // -- fixtures ----------------------------------------------------------------
 
@@ -153,7 +154,7 @@ describe('ProfilesTab — the diff through a re-read', () => {
   it("keeps the diff over a failed re-read, said on the diff dialog's line", async () => {
     const user = userEvent.setup();
     let down = false;
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() =>
           down ? Promise.reject(new ApiError('diff down', 502)) : Promise.resolve(cleanDiff()),
@@ -175,7 +176,7 @@ describe('ProfilesTab — the diff through a re-read', () => {
   it("keeps the reviewed diff over a failed re-read with Apply held, said on the apply dialog's line", async () => {
     const user = userEvent.setup();
     let down = false;
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() =>
           down ? Promise.reject(new ApiError('diff down', 502)) : Promise.resolve(cleanDiff()),
@@ -199,7 +200,7 @@ describe('ProfilesTab — the diff through a re-read', () => {
 describe('ProfilesTab — diff preview', () => {
   it('masks changed values and calls out recycle keys', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())) }),
       projection: fullProjection(),
     });
@@ -220,7 +221,7 @@ describe('ProfilesTab — diff preview', () => {
   it('calls out refused keys prominently, naming every reason a key may be refused', async () => {
     const user = userEvent.setup();
     const diff = { ...cleanDiff(), refused_keys: ['APP_LOG_LEVEL', 'TAI_BUS_REDIS_URL'] };
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ diffSettingsProfile: vi.fn(() => Promise.resolve(diff)) }),
       projection: fullProjection(),
     });
@@ -238,10 +239,51 @@ describe('ProfilesTab — diff preview', () => {
 // -- apply -------------------------------------------------------------------
 
 describe('ProfilesTab — apply', () => {
+  it('cannot be left while the apply runs, and shows its report', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const apply = heldWrite();
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
+        applySettingsProfile: apply.write,
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    await screen.findByTestId('diff-recycle');
+    await user.click(screen.getByRole('button', { name: 'Apply profile' }));
+    expect(apply.write).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await apply.land(await applyReport());
+    expect(screen.getByTestId('apply-report')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('can be left once the apply is refused', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
+        applySettingsProfile: vi.fn().mockRejectedValue(new ApiError('fleet busy', 409)),
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    await screen.findByTestId('diff-recycle');
+    await user.click(screen.getByRole('button', { name: 'Apply profile' }));
+    expect(await screen.findByText('fleet busy')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('applies after review and renders the report (recycle lives + self-deferred line)', async () => {
     const user = userEvent.setup();
     const applySettingsProfile = vi.fn(() => applyReport());
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile,
@@ -277,7 +319,7 @@ describe('ProfilesTab — apply', () => {
     const user = userEvent.setup();
     const message =
       "tool selection of 'relay' cannot be checked: the server did not list its tools: MCP server 'relay' start still in progress after 10s; it continues up to the start budget 60s";
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile: vi.fn(() =>
@@ -326,7 +368,7 @@ describe('ProfilesTab — apply', () => {
           fanout: fleetFanoutWithTimedOutRow(),
         })),
       );
-      renderWithProviders(<ProfilesTab readOnly={false} />, {
+      renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
         client: stubClient({
           diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
           applySettingsProfile,
@@ -357,7 +399,7 @@ describe('ProfilesTab — apply', () => {
         fanout: fleetFanoutWithTimedOutRow(),
       })),
     );
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile,
@@ -405,7 +447,7 @@ describe('ProfilesTab — apply', () => {
         fanout: { mode: 'local-only' as const, note: 'only this worker reloaded' },
       }),
     );
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile,
@@ -448,7 +490,7 @@ describe('ProfilesTab — apply', () => {
         fanout: { mode: 'local-only' as const, note: 'only this worker reloaded' },
       }),
     );
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile,
@@ -467,7 +509,7 @@ describe('ProfilesTab — apply', () => {
     const user = userEvent.setup();
     const applySettingsProfile = vi.fn(() => applyReport());
     const diff = { ...cleanDiff(), refused_keys: ['TAI_K8S_NAMESPACE'] };
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(diff)),
         applySettingsProfile,
@@ -486,7 +528,7 @@ describe('ProfilesTab — apply', () => {
   it('reverts the last apply by applying the reserved @previous profile', async () => {
     const user = userEvent.setup();
     const applySettingsProfile = vi.fn(() => applyReport());
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile,
@@ -510,7 +552,7 @@ describe('ProfilesTab — apply', () => {
     const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile: vi.fn(() => applyReport()),
@@ -569,7 +611,7 @@ describe('ProfilesTab — version history', () => {
   it("keeps the versions over a failed re-read, said on the history dialog's line", async () => {
     const user = userEvent.setup();
     let down = false;
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         listSettingsProfileVersions: vi.fn(() =>
           down
@@ -596,7 +638,7 @@ describe('ProfilesTab — version history', () => {
   it('lists versions with masked bodies and rolls back', async () => {
     const user = userEvent.setup();
     const rollbackSettingsProfile = vi.fn(() => Promise.resolve({ ok: true as const, version: 1 }));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         listSettingsProfileVersions: vi.fn(() => Promise.resolve(versionsMeta())),
         getSettingsProfileVersion: vi.fn((_name: string, version: number) =>
@@ -688,7 +730,7 @@ function rolledApply(
 describe('ProfilesTab — apply report restart panel', () => {
   async function applyWith(awaiting: { name: string; keys: string[] }[]): Promise<HTMLElement> {
     const user = userEvent.setup();
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile: vi.fn(() => rolledApply(awaiting)),
@@ -732,7 +774,7 @@ describe('ProfilesTab — apply report restart panel', () => {
 describe('ProfilesTab — a failed apply that carries a recycle roll', () => {
   it('shows the roll beside the error', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
         applySettingsProfile: vi.fn(() => Promise.reject(failureWithRoll())),

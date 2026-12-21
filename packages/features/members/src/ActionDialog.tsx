@@ -7,8 +7,9 @@
  * validated with `validateAgainstSchema` before submit — its correct, input-only use.
  * A `destructive` action takes a confirm step before it runs. On success the result is
  * shown through {@link ActionResult} (read-only, schema-driven); because a result may
- * carry a one-time secret, the result view is undismissable — only Done closes it — so
- * an accidental dismiss cannot lose a value the server will not reproduce.
+ * carry a one-time secret, the dialog cannot be left while the action runs, and the result
+ * view is undismissable — only Done closes it — so an accidental dismiss cannot lose a
+ * value the server will not reproduce.
  *
  * Everything is driven by the opaque descriptor: the title is the provider's rendered
  * label, the description is the display name the provider declares, the form and result
@@ -131,6 +132,7 @@ export function ActionDialog({
       title={descriptor.label}
       description={descriptor.provider_name}
       open
+      dismissable={!mutation.isPending}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}

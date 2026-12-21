@@ -199,10 +199,10 @@ export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogP
       title={title}
       refreshNoun="this form"
       open
-      // During the shown-once callback-secret reveal the secret cannot be
-      // re-read, so light dismissal is disabled there — only the explicit Done
-      // button closes it. The form phase stays an ordinary dismissable modal.
-      dismissable={secret === null}
+      // The callback secret is shown once and cannot be re-read, so light dismissal
+      // is disabled while the save that answers it runs and during its reveal, which
+      // only the explicit Done button closes.
+      dismissable={secret === null && !mutation.isPending}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}

@@ -16,7 +16,12 @@ import {
 } from './KeyFormFields';
 import { CONDITION_HINT, POLICY_DATA_HINT } from './PolicySection';
 import { FULL_ACCESS_LABEL, FULL_ACCESS_WARNING } from './ScopePicker';
-import { fullProjection, renderWithProviders, scopedProjection } from './test-utils';
+import {
+  fullProjection,
+  renderWithProviders,
+  scopedProjection,
+  unheldLineEnds,
+} from './test-utils';
 
 function key(overrides: Partial<TokensPayload[number]> = {}): TokensPayload[number] {
   return {
@@ -56,7 +61,10 @@ function baseStub(overrides: Stub = {}): ApiClient {
 
 async function openCreate(client: ApiClient, projection = fullProjection()) {
   const user = userEvent.setup({ delay: null });
-  renderWithProviders(<ApiKeysTab publicId="public" />, { client, projection });
+  renderWithProviders(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
+    client,
+    projection,
+  });
   await screen.findByText('alice');
   await user.click(screen.getByRole('button', { name: 'Create key' }));
   return user;
@@ -226,10 +234,13 @@ describe('ApiKeysTab — scope choice and refusals', () => {
 
   it('offers Full access to a scoped session only when it holds "*" itself', async () => {
     const routes = [{ path: '/api/auth/api-keys', methods: ['POST'] }];
-    const { unmount } = renderWithProviders(<ApiKeysTab publicId="public" />, {
-      client: baseStub(),
-      projection: scopedProjection({ scopes: ['read'], routes }),
-    });
+    const { unmount } = renderWithProviders(
+      <ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />,
+      {
+        client: baseStub(),
+        projection: scopedProjection({ scopes: ['read'], routes }),
+      },
+    );
     const user = userEvent.setup({ delay: null });
     await screen.findByText('alice');
     await user.click(screen.getByRole('button', { name: 'Create key' }));
@@ -242,7 +253,7 @@ describe('ApiKeysTab — scope choice and refusals', () => {
   });
 
   it('lists a "*" key as Full access in the keys table', async () => {
-    renderWithProviders(<ApiKeysTab publicId="public" />, {
+    renderWithProviders(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         listTokensPayload: vi.fn(() => Promise.resolve([key({ scopes: ['*'] })])),
       }),
@@ -259,7 +270,10 @@ describe('ApiKeysTab — edit with Full access', () => {
 
   async function openEdit(client: ApiClient) {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<ApiKeysTab publicId="public" />, { client, projection: fullProjection() });
+    renderWithProviders(<ApiKeysTab lineEnds={unheldLineEnds} publicId="public" />, {
+      client,
+      projection: fullProjection(),
+    });
     await screen.findByText('alice');
     await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
     return user;

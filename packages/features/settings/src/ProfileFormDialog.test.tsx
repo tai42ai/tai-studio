@@ -9,7 +9,7 @@ import { settingsProfileKey } from './keys';
 import type { ProfileBody } from './profile-secrets';
 import { ProfileFormDialog } from './ProfileFormDialog';
 import { ProfilesTab } from './ProfilesTab';
-import { fullProjection, renderWithProviders } from './test-utils';
+import { fullProjection, renderWithProviders, unheldLineEnds } from './test-utils';
 
 const EDIT = 'Edit profile prod';
 
@@ -55,7 +55,7 @@ function profileServer() {
 }
 
 function renderTab(client: ApiClient, queryClient?: QueryClient): void {
-  renderWithProviders(<ProfilesTab readOnly={false} />, {
+  renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
     client,
     projection: fullProjection(),
     queryClient,
@@ -368,7 +368,12 @@ describe('ProfileFormDialog — a refused save', () => {
     putSettingsProfile.mockRejectedValue(new ApiError('settings store is down', 503));
     const onClose = vi.fn();
     renderWithProviders(
-      <ProfileFormDialog name="prod" ownedSecret={new Map()} onClose={onClose} />,
+      <ProfileFormDialog
+        onFailed={vi.fn()}
+        name="prod"
+        ownedSecret={new Map()}
+        onClose={onClose}
+      />,
       { client },
     );
     const user = userEvent.setup();
@@ -393,7 +398,12 @@ describe('ProfileFormDialog — close', () => {
     );
     const onClose = vi.fn();
     renderWithProviders(
-      <ProfileFormDialog name="prod" ownedSecret={new Map()} onClose={onClose} />,
+      <ProfileFormDialog
+        onFailed={vi.fn()}
+        name="prod"
+        ownedSecret={new Map()}
+        onClose={onClose}
+      />,
       { client },
     );
     const user = userEvent.setup();

@@ -1357,23 +1357,4 @@ describe('a write that ends after its dialog was cancelled', () => {
       expect(screen.queryByText(/the store is read-only/)).not.toBeInTheDocument();
     },
   );
-
-  it('a refused trigger link create is said under the header', async () => {
-    const create = heldWrite();
-    const user = renderPage({ createTriggerLink: create.write });
-    await user.click(await screen.findByRole('button', { name: 'Create trigger link' }));
-    const dialog = screen.getByRole('dialog');
-    await user.type(within(dialog).getByLabelText('Topic'), 'events.created');
-    await user.click(within(dialog).getByRole('radio', { name: 'Permanent' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Create link' }));
-    await waitFor(() => {
-      expect(create.write).toHaveBeenCalledTimes(1);
-    });
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-
-    await create.refuse(new ApiError('the store is read-only', 409));
-    expect(
-      screen.getByText('Could not create the trigger link: the store is read-only'),
-    ).toBeInTheDocument();
-  });
 });

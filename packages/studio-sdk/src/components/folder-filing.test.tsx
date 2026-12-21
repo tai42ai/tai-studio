@@ -31,6 +31,7 @@ function StoreOff(): ReactNode {
 function renderDialog(client: Partial<ApiClient>, currentFolderId: string | null = null) {
   const onFoldersChanged = vi.fn(() => Promise.resolve());
   const onClose = vi.fn();
+  const onFailed = vi.fn();
   render(
     <>
       <MoveToFolderDialog
@@ -39,13 +40,14 @@ function renderDialog(client: Partial<ApiClient>, currentFolderId: string | null
         currentFolderId={currentFolderId}
         folders={FOLDERS}
         onFoldersChanged={onFoldersChanged}
+        onFailed={onFailed}
         onClose={onClose}
       />
       <StoreOff />
     </>,
     { wrapper: writeSession(client) },
   );
-  return { onFoldersChanged, onClose };
+  return { onFoldersChanged, onClose, onFailed };
 }
 
 describe('MoveToFolderDialog', () => {
@@ -77,10 +79,11 @@ describe('MoveToFolderDialog', () => {
     expect(upsertToolMeta).toHaveBeenCalledWith('echo_agent', { folder_id: null });
   });
 
-  it('shows a refused write and stays open', async () => {
+  it('shows a refused write, tells its host, and stays open', async () => {
     const user = userEvent.setup();
-    const upsertToolMeta = vi.fn().mockRejectedValue(new Error('Folder not found'));
-    const { onFoldersChanged, onClose } = renderDialog({ upsertToolMeta });
+    const refused = new Error('Folder not found');
+    const upsertToolMeta = vi.fn().mockRejectedValue(refused);
+    const { onFoldersChanged, onClose, onFailed } = renderDialog({ upsertToolMeta });
 
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'Alpha' }));
@@ -89,6 +92,9 @@ describe('MoveToFolderDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Folder not found');
     expect(onFoldersChanged).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    expect(onFailed.mock.calls).toEqual([
+      [{ error: refused, scope: 'move to a folder', about: 'move echo-agent to a folder' }],
+    ]);
   });
 
   it('shows a not-configured refusal as the off note and reports the store off', async () => {

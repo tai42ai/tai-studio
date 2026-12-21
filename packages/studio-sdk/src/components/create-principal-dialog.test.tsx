@@ -27,6 +27,7 @@ const ROLES: RolesRead = stubQuery({ data: [{ name: 'editor' }] });
 function renderDialog(client: Partial<ApiClient>, roles: RolesRead = ROLES) {
   const onCreated = vi.fn();
   const onClose = vi.fn();
+  const onFailed = vi.fn();
   renderAsAdmin(
     <CreatePrincipalDialog
       title="Add a person"
@@ -34,11 +35,12 @@ function renderDialog(client: Partial<ApiClient>, roles: RolesRead = ROLES) {
       kind="human"
       roles={roles}
       onCreated={onCreated}
+      onFailed={onFailed}
       onClose={onClose}
     />,
     client,
   );
-  return { onCreated, onClose };
+  return { onCreated, onClose, onFailed };
 }
 
 async function fill(dialog: HTMLElement, name: string, userId = ''): Promise<void> {
@@ -70,12 +72,23 @@ describe('CreatePrincipalDialog', () => {
     });
   });
 
-  it('names a duplicate id in its own line', async () => {
-    renderDialog({ createPrincipal: vi.fn().mockRejectedValue(refusal('exists', 409)) });
+  it('names a duplicate id in its own line, and tells its host the same words', async () => {
+    const { onFailed } = renderDialog({
+      createPrincipal: vi.fn().mockRejectedValue(refusal('exists', 409)),
+    });
     await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada', 'p-new');
     expect(
       await screen.findByText('A principal with that user ID already exists.'),
     ).toBeInTheDocument();
+    expect(onFailed.mock.calls).toEqual([
+      [
+        {
+          error: 'A principal with that user ID already exists.',
+          scope: 'create principal',
+          about: 'create principal Ada',
+        },
+      ],
+    ]);
   });
 
   it("shows any other refusal's server text", async () => {
