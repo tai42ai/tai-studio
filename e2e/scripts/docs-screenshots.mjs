@@ -2790,7 +2790,7 @@ const AUTHED_PAGES = [
     // rows (a recycled backend joined onto its fresh life, the writer's own self-deferred
     // line). The docs-demo stack runs bare, where a recycle-class save is refused, so the
     // save's response is the forced roll payload below, and the stored env the tab reads is
-    // forced too (the demo store is empty). The action opens the tab, saves,
+    // forced too, so the rows never depend on the seeded env. The action opens the tab, saves,
     // and waits for the "Worker recycle" region; the Environment variables card is
     // captured whole. Deterministic — the rows come entirely from the forced payload.
     name: 'settings-env-recycle',
