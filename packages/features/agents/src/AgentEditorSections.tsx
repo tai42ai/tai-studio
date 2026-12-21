@@ -96,6 +96,7 @@ export function AgentEditorSections({
           change({ image });
         }}
         customImage={allowsCustomImage(kind)}
+        error={fieldError(refusal, 'environment')}
         disabled={disabled}
       />
       <AgentSkillsSection

@@ -17,6 +17,7 @@ export type AgentField =
   | 'name'
   | 'kind'
   | 'instructions'
+  | 'environment'
   | 'skills'
   | 'tools'
   | 'network'
@@ -35,7 +36,7 @@ const MEMBER_FIELDS: Readonly<Record<keyof AgentTemplateBody | 'name', AgentFiel
   name: 'name',
   kind: 'kind',
   instructions: 'instructions',
-  environment: null,
+  environment: 'environment',
   skills: 'skills',
   tools: 'tools',
   network: 'network',
