@@ -736,7 +736,7 @@ describe('state-template document + record-result schemas', () => {
       reconcile: {
         orphans: { content: '[ .data.items[] ]' },
         close: { content: '[]' },
-        resolutions: { content: '.names' },
+        input: { schema: { type: 'object' }, check: { content: '.ok' } },
       },
     });
     expect(doc.template_jq?.active?.jq).toEqual({ content: '.items' });
@@ -744,7 +744,7 @@ describe('state-template document + record-result schemas', () => {
     expect(doc.template_jq?.active?.params).toEqual(['since']);
     expect(doc.template_jq?.append?.writes).toEqual([['items']]);
     expect(doc.reconcile?.orphans).toEqual({ content: '[ .data.items[] ]' });
-    expect(doc.reconcile?.resolutions).toEqual({ content: '.names' });
+    expect(doc.reconcile?.input?.check).toEqual({ content: '.ok' });
     expect(doc.declarations?.check).toEqual({ content: '.ok' });
   });
 
@@ -787,9 +787,7 @@ describe('state-template document + record-result schemas', () => {
   });
 
   it('throws on a reconcile missing a required jq program (never a silent coerce)', () => {
-    expect(() =>
-      schemas.templateReconcile.parse({ orphans: { content: '.open' }, close: { content: '[]' } }),
-    ).toThrow();
+    expect(() => schemas.templateReconcile.parse({ orphans: { content: '.open' } })).toThrow();
   });
 });
 
