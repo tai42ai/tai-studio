@@ -118,6 +118,8 @@ export async function stubOpenSessionsLimit(
       max_lifetime_seconds: 86400,
       idle_shutdown_seconds: 1800,
       network_reach: 'open',
+      environment_reach: 'custom',
+      disk_class: null,
     },
   });
 }

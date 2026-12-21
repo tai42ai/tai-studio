@@ -804,7 +804,7 @@ describe('TemplatesTab — orphan reconcile on a declarations edit', () => {
               reconcile: {
                 orphans: { content: '.' },
                 close: { content: '[]' },
-                resolutions: { content: '.' },
+                input: { schema: { type: 'string' }, check: null },
               },
             }),
           ]),

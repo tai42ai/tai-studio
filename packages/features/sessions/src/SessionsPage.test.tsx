@@ -28,6 +28,8 @@ function limitsOf(used: number): MeLimits {
     max_lifetime_seconds: 86400,
     max_open_sessions: { limit: 5, used },
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   };
 }
 

@@ -78,6 +78,8 @@ describe('Back from a session opened by an address that names its agent', () => 
     max_lifetime_seconds: 86400,
     idle_shutdown_seconds: 600,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   };
   const agent = {
     name: 'writer',

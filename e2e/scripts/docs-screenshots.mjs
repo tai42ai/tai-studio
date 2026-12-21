@@ -234,8 +234,8 @@
  *   - conversation-config-refresh-failed — the per-target config CREATE dialog on a tool
  *                  target after a failed re-read of the tool descriptions and the states
  *                  catalog (forced 503s): the dialog's failed-refresh line with its Retry.
- *   - members-limits — a member's "Limits…" dialog over a stubbed person read: each
- *                  setting's default as its placeholder (forced).
+ *   - members-limits — a member's "Limits…" dialog over a stubbed person read: its seven
+ *                  rows, each setting's default as its placeholder (forced).
  *   - members-team-things — a member's "Team things…" dialog over a stubbed view: one
  *                  private and one disabled thing with their states (forced).
  *   - schedule-contract — the add-schedule dialog framing its door-contract section (the
@@ -1570,6 +1570,8 @@ const DOCS_MEMBER_LIMITS = {
     max_lifetime_seconds: null,
     idle_shutdown_seconds: null,
     network_reach: null,
+    environment_reach: null,
+    disk_class: null,
   },
   defaults: {
     max_open_sessions: 5,
@@ -1577,6 +1579,8 @@ const DOCS_MEMBER_LIMITS = {
     max_lifetime_seconds: 604800,
     idle_shutdown_seconds: 1800,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   },
   effective: {
     max_open_sessions: 5,
@@ -1584,6 +1588,8 @@ const DOCS_MEMBER_LIMITS = {
     max_lifetime_seconds: 604800,
     idle_shutdown_seconds: 1800,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   },
 };
 
@@ -1656,6 +1662,8 @@ async function stubOwnLimits(page, openSessions) {
     max_lifetime_seconds: 86400,
     idle_shutdown_seconds: 600,
     network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
   });
 }
 
@@ -2561,9 +2569,9 @@ const AUTHED_PAGES = [
     frame: (page) => page.getByRole('dialog'),
   },
   {
-    // A member's "Limits…" dialog: each setting with its deployment default as its
-    // placeholder, the network reach's line under it. The members list and the person's
-    // limits are stubbed; nothing is saved.
+    // A member's "Limits…" dialog: its seven rows, each with its deployment default as its
+    // placeholder, and the lines under the network reach, the environment reach and the
+    // disk class. The members list and the person's limits are stubbed; nothing is saved.
     name: 'members-limits',
     path: '/members',
     wait: 'button:has-text("Limits…")',
@@ -2574,7 +2582,7 @@ const AUTHED_PAGES = [
     action: async (page) => {
       await page.getByRole('button', { name: 'Limits…' }).click();
       await page
-        .getByRole('spinbutton', { name: 'Open sessions' })
+        .getByRole('textbox', { name: 'Disk class' })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
     frame: (page) => page.getByRole('dialog'),
