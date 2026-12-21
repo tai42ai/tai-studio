@@ -39,21 +39,27 @@ import {
   NETWORK_LABEL,
 } from './limits-form';
 
-const NETWORK_LINE =
-  "Platform tools only: sessions this person opens from now on reach the platform's tools, the services of the installed agent engines and the model service each session signs in to, nothing else";
+function reachOptions<V extends string>(
+  labels: Record<V, string>,
+): readonly { readonly value: V; readonly label: string }[] {
+  return (Object.keys(labels) as V[]).map((value) => ({ value, label: labels[value] }));
+}
 
-const NETWORK_OPTIONS = (Object.keys(NETWORK_LABEL) as NetworkReach[]).map((value) => ({
-  value,
-  label: NETWORK_LABEL[value],
-}));
-
-const ENVIRONMENT_LINE =
-  "Base image only: agents this person saves from now on run their kind's base image as it is, with no packages and no image of their own";
-
-const ENVIRONMENT_OPTIONS = (Object.keys(ENVIRONMENT_LABEL) as EnvironmentReach[]).map((value) => ({
-  value,
-  label: ENVIRONMENT_LABEL[value],
-}));
+/** The reach rows: each a choice among its label record's words, blank at the default. */
+const REACH_ROW = {
+  network_reach: {
+    label: 'Network',
+    description:
+      "Platform tools only: sessions this person opens from now on reach the platform's tools, the services of the installed agent engines and the model service each session signs in to, nothing else",
+    options: reachOptions<NetworkReach>(NETWORK_LABEL),
+  },
+  environment_reach: {
+    label: 'Environment',
+    description:
+      "Base image only: agents this person saves from now on run their kind's base image as it is, with no packages and no image of their own",
+    options: reachOptions<EnvironmentReach>(ENVIRONMENT_LABEL),
+  },
+} as const;
 
 const DISK_CLASS_LINE =
   "The provider's class for the saved disks of sessions this person opens from now on; a class the installed provider does not offer refuses those sessions at their open";
@@ -190,60 +196,32 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
   );
 }
 
-function NetworkRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
+function ReachRow({
+  member,
+  ...props
+}: RowsProps & { readonly member: keyof typeof REACH_ROW }): ReactNode {
+  const { draft, setDraft, placeholders, errors, disabled } = props;
+  const { label, description, options } = REACH_ROW[member];
   return (
-    <Field label="Network" description={NETWORK_LINE} error={errors.network_reach} group>
+    <Field label={label} description={description} error={errors[member]} group>
       <div className="tai-row">
-        <Field label="Network" hideLabel>
+        <Field label={label} hideLabel>
           <Select
-            options={NETWORK_OPTIONS}
-            value={draft.network_reach}
-            placeholder={placeholders.network_reach}
+            options={options}
+            value={draft[member]}
+            placeholder={placeholders[member]}
             disabled={disabled}
             onValueChange={(next) => {
-              if (next === 'open' || next === 'tools-only')
-                setDraft({ ...draft, network_reach: next });
+              const option = options.find((candidate) => candidate.value === next);
+              if (option !== undefined) setDraft({ ...draft, [member]: option.value });
             }}
           />
         </Field>
         <UseDefault
-          label="Network"
+          label={label}
           disabled={disabled}
           onClick={() => {
-            setDraft({ ...draft, network_reach: '' });
-          }}
-        />
-      </div>
-    </Field>
-  );
-}
-
-function EnvironmentRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
-  return (
-    <Field
-      label="Environment"
-      description={ENVIRONMENT_LINE}
-      error={errors.environment_reach}
-      group
-    >
-      <div className="tai-row">
-        <Field label="Environment" hideLabel>
-          <Select
-            options={ENVIRONMENT_OPTIONS}
-            value={draft.environment_reach}
-            placeholder={placeholders.environment_reach}
-            disabled={disabled}
-            onValueChange={(next) => {
-              if (next === 'custom' || next === 'base')
-                setDraft({ ...draft, environment_reach: next });
-            }}
-          />
-        </Field>
-        <UseDefault
-          label="Environment"
-          disabled={disabled}
-          onClick={() => {
-            setDraft({ ...draft, environment_reach: DEFAULT_DRAFT.environment_reach });
+            setDraft({ ...draft, [member]: DEFAULT_DRAFT[member] });
           }}
         />
       </div>
@@ -312,8 +290,8 @@ function LimitsForm({
       <CountRow {...rows} member="max_agents" label="Agents" />
       <LifetimeRow {...rows} />
       <CountRow {...rows} member="idle_shutdown_seconds" label="Idle shutdown" unit="minutes" />
-      <NetworkRow {...rows} />
-      <EnvironmentRow {...rows} />
+      <ReachRow {...rows} member="network_reach" />
+      <ReachRow {...rows} member="environment_reach" />
       <DiskClassRow {...rows} />
       {save.error !== null && named.length === 0 ? (
         <WriteFailure error={save.error} scope="save limits" />

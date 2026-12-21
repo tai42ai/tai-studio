@@ -852,6 +852,7 @@ const DOCS_SESSION = {
   open_work: {},
   compute: 'asleep',
   network: 'none',
+  disk_class: null,
   idle_shutdown_seconds: 900,
   keep_running: false,
   sandbox_session_id: null,

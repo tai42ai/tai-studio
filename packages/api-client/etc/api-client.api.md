@@ -26412,7 +26412,7 @@ const session: z.ZodObject<{
         recovered: "recovered";
     }>>>;
     compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    disk_class: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
     expires_at: z.ZodString;
     expiry_cause: z.ZodEnum<{
@@ -26517,7 +26517,7 @@ const sessionDetail: z.ZodObject<{
         recovered: "recovered";
     }>>>;
     compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    disk_class: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
     expires_at: z.ZodString;
     expiry_cause: z.ZodEnum<{
@@ -26640,7 +26640,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 name: z.ZodString;
             }, z.core.$strict>;
         }, z.core.$strict>>;
-        disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        disk_class: z.ZodNullable<z.ZodString>;
         idle_shutdown_seconds: z.ZodNumber;
         agent_version: z.ZodNumber;
         built_version: z.ZodNullable<z.ZodNumber>;
@@ -27195,7 +27195,7 @@ const sessionListing: z.ZodObject<{
             recovered: "recovered";
         }>>>;
         compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        disk_class: z.ZodNullable<z.ZodString>;
         enabled: z.ZodDefault<z.ZodBoolean>;
         expires_at: z.ZodString;
         expiry_cause: z.ZodEnum<{
