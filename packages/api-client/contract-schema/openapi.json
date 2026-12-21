@@ -10203,8 +10203,27 @@
       },
       "LimitValues": {
         "additionalProperties": false,
-        "description": "A value for each of the five per-person settings.",
+        "description": "A value for each of the seven per-person settings.",
         "properties": {
+          "disk_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Class"
+          },
+          "environment_reach": {
+            "enum": [
+              "base",
+              "custom"
+            ],
+            "title": "Environment Reach",
+            "type": "string"
+          },
           "idle_shutdown_seconds": {
             "title": "Idle Shutdown Seconds",
             "type": "integer"
@@ -10235,7 +10254,9 @@
           "max_agents",
           "max_lifetime_seconds",
           "idle_shutdown_seconds",
-          "network_reach"
+          "network_reach",
+          "environment_reach",
+          "disk_class"
         ],
         "title": "LimitValues",
         "type": "object"
@@ -12392,6 +12413,25 @@
         "additionalProperties": false,
         "description": "The caller's per-person settings in effect, the counted ones with the caller's current counts.",
         "properties": {
+          "disk_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Class"
+          },
+          "environment_reach": {
+            "enum": [
+              "base",
+              "custom"
+            ],
+            "title": "Environment Reach",
+            "type": "string"
+          },
           "idle_shutdown_seconds": {
             "title": "Idle Shutdown Seconds",
             "type": "integer"
@@ -12420,7 +12460,9 @@
           "max_agents",
           "max_lifetime_seconds",
           "idle_shutdown_seconds",
-          "network_reach"
+          "network_reach",
+          "environment_reach",
+          "disk_class"
         ],
         "title": "MyLimits",
         "type": "object"
@@ -13963,6 +14005,35 @@
         "additionalProperties": false,
         "description": "A person's override of the per-person settings; a field left ``None`` falls to the deployment default.",
         "properties": {
+          "disk_class": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Disk Class"
+          },
+          "environment_reach": {
+            "anyOf": [
+              {
+                "enum": [
+                  "base",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Environment Reach"
+          },
           "idle_shutdown_seconds": {
             "anyOf": [
               {
@@ -17473,6 +17544,45 @@
         "title": "ResourceStored",
         "type": "object"
       },
+      "ResumeBuffered": {
+        "description": "A resume that did NOT drive its run to a terminal: questions the run waits on are still open.\n\nA held run can wait on SEVERAL asks at once, its own and those of the runs nested in it.\nAnswering one of them buffers that answer and leaves the run suspended until the last resolves. A\nresuming driver returns this in place of a terminal to say exactly that: ``remaining_ids`` are the\nquestions the waiting run still has open. It is NOT terminal — the platform's delivery chokepoint\ndelivers nothing for it (the run stays parked), and ``visit`` normalises it to the caller/user\npartition of the remaining ids. Kept by TYPE through the run-tool seam alongside\n``SuspendedInteraction`` so a caller recognises a still-suspended run rather than mistaking it\nfor a terminal result.\n\nA run nested in the waiting run asks its own questions, so the driver names those too, and reports\nthe owner and the deadline of the waiting step beside them. Both facts stay in process: the wire\nmarker carries ``remaining_ids`` alone.\n\nNo remaining id means the run still waits, till ``expiry_at``, with nothing to answer now: a run it\nwaits for is driven on, whose end or next questions are on their way. A resume that has no end to\ndeliver is a :class:`ResumeHandedOff`.\n\n``resume_owner`` is the resume continuation the waiting step is resumed under; ``None`` means the\ndriver names none, and the continuation the open asks store stands.\n\n``expiry_at`` is the latest deadline among ``remaining_ids``, the step's own where there are none,\n``None`` when the driver reports none.",
+        "properties": {
+          "expiry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expiry At"
+          },
+          "remaining_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Remaining Ids",
+            "type": "array"
+          },
+          "resume_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Resume Owner"
+          }
+        },
+        "title": "ResumeBuffered",
+        "type": "object"
+      },
       "RevokeAck": {
         "description": "Acknowledges an api-key revocation.",
         "properties": {
@@ -18014,7 +18124,7 @@
         "type": "object"
       },
       "RunParkedAnswer": {
-        "description": "A run that parked on asks only someone else answers: the re-park sentinel alone.",
+        "description": "A run that parked with nothing for its caller to answer.\n\n``suspended`` is the re-park sentinel over the asks someone else answers, or a ``ResumeBuffered`` with no id where\nno question is open now: the run waits on, till its ``expiry_at``.",
         "properties": {
           "kind": {
             "const": "parked",
@@ -18023,7 +18133,15 @@
             "type": "string"
           },
           "suspended": {
-            "$ref": "#/components/schemas/SuspendedInteraction"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuspendedInteraction"
+              },
+              {
+                "$ref": "#/components/schemas/ResumeBuffered"
+              }
+            ],
+            "title": "Suspended"
           }
         },
         "required": [
@@ -18188,7 +18306,7 @@
         "type": "object"
       },
       "RunView": {
-        "description": "One platform-runs-index row as the caller reads it.\n\nEvery reader of a row reads its facts: ``kind``, ``door``, ``preset``, ``outcome``, the cost\nfigures and the times. Its principal reads it whole; ``tool`` (the tool a dispatch's run\ndispatched, ``null`` on a turn row) and the other fields only a whole read carries are absent\nfrom a facts-only row. ``error`` is the failure's text on a run whose ``outcome`` is ``error``\n(``null`` on every other), each character the index cannot hold replaced by U+FFFD. ``traceId``\ndeep-links the observability trace (``null`` when the run opened none); ``interactionId`` joins a parked\nrun with its resume row; ``endedAt`` is ``null`` while the run is still running; ``calls`` is\none entry per nested call the run made, flat at every depth, in the order they ended,\n``call_id`` the engine's own id of the call (``null`` where no engine made it): an entry's cost\nholds the cost of the calls inside it, so the entries' costs are never summed;\n``resumedInteractions`` is the parked ids this run resumed or took across its span.",
+        "description": "One platform-runs-index row as the caller reads it.\n\nEvery reader of a row reads its facts: ``kind``, ``door``, ``preset``, ``outcome``, the cost\nfigures and the times. Its principal reads it whole; ``tool`` (the tool a dispatch's run\ndispatched, ``null`` on a turn row) and the other fields only a whole read carries are absent\nfrom a facts-only row. ``error`` is the failure's text on a run whose ``outcome`` is ``error``\n(``null`` on every other), each character the index cannot hold replaced by U+FFFD. ``traceId``\ndeep-links the observability trace (``null`` when the run opened none); ``interactionId`` joins a parked\nrun with every resume row of it; ``endedAt`` is ``null`` while the run is still running; ``calls`` is\none entry per nested call the run made, flat at every depth, in the order they ended,\n``call_id`` the engine's own id of the call (``null`` where no engine made it): an entry's cost\nholds the cost of the calls inside it, so the entries' costs are never summed;\n``resumedInteractions`` is the parked ids this run resumed or took across its span.",
         "properties": {
           "attempts": {
             "anyOf": [
@@ -19451,6 +19569,17 @@
             "default": null,
             "title": "Compute Detail"
           },
+          "disk_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Class"
+          },
           "enabled": {
             "default": true,
             "title": "Enabled",
@@ -19757,6 +19886,7 @@
           "state",
           "keep_running",
           "network",
+          "disk_class",
           "sandbox_session_id",
           "opened_at",
           "last_turn_at",
@@ -20093,6 +20223,17 @@
             "default": null,
             "title": "Compute Detail"
           },
+          "disk_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Class"
+          },
           "enabled": {
             "default": true,
             "title": "Enabled",
@@ -20396,6 +20537,7 @@
           "state",
           "keep_running",
           "network",
+          "disk_class",
           "sandbox_session_id",
           "opened_at",
           "last_turn_at",
@@ -28076,6 +28218,16 @@
               }
             },
             "description": "Request failed validation."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal server error."
           }
         },
         "security": [
@@ -28415,7 +28567,7 @@
     },
     "/api/agents/{name}/rollback": {
       "post": {
-        "description": "Make an existing version of the agent template ``name`` the active one; no copy is made.",
+        "description": "Make an existing version of the agent template ``name`` the active one; no copy is made.\n\nA version whose environment its kind or the acting person may not set now is refused, the active one unchanged.",
         "operationId": "post_api_agents_name_rollback",
         "parameters": [
           {
@@ -39943,7 +40095,7 @@
         ]
       },
       "put": {
-        "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer of at most 9223372036854775807 and the network reach\n``open`` or ``tools-only``; the idle shutdown in effect may not exceed the lifetime in effect.\nTwo writes of one person land one after the other, each checked against the override the\nother left. The answer is the read's.",
+        "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer of at most 9223372036854775807, the network reach ``open``\nor ``tools-only``, the environment reach ``base`` or ``custom`` and the disk class a non-empty\nname; the idle shutdown in effect may not exceed the lifetime in effect.\nTwo writes of one person land one after the other, each checked against the override the\nother left. The answer is the read's.",
         "operationId": "put_api_limits_person",
         "parameters": [
           {
@@ -40058,7 +40210,7 @@
     },
     "/api/login/claim": {
       "post": {
-        "description": "Burn a one-time claim token and return the raw API key it carried — the public exchange leg.\n\nThe public exchange leg of QR onboarding: its route is public by declaration\n(``authed=False``) and a pre-authentication surface (``pre_auth=True``), so a presented\ncredential is never verified.\n\nThe claim record is single-use: a used / unknown / expired token all answer the SAME\n404 (no oracle distinguishing them). The handed-out key is guaranteed not-REVOKED\n(re-validated at exchange), NOT owner-alive — owner-death is enforced by the gate on\nevery request. Response mirrors the ``loginResult`` wire shape:\n``{\"data\": {\"token\": <raw key>, \"user_id\": ...}}``.\n\n``authority_changing=True`` keeps this OFF the default MCP tool surface: a\ncredential-exchange login door is not an agent tool (it sits outside the\n``/api/auth/*`` prefix, so the flag is what excludes it, not the prefix).",
+        "description": "Burn a one-time claim token and return the raw API key it carried — the public exchange leg.\n\nThe public exchange leg of QR onboarding: its route is public by declaration\n(``authed=False``) and a pre-authentication surface (``pre_auth=True``), so a presented\ncredential is never verified.\n\nThe claim record is single-use: a used / unknown / expired token all answer the SAME\n404 (no oracle distinguishing them). The handed-out key is guaranteed not-REVOKED\n(re-validated at exchange), NOT owner-alive — owner-death is enforced by the gate on\nevery request. Response mirrors the ``loginResult`` wire shape:\n``{\"data\": {\"token\": <raw key>, \"user_id\": ...}}``.\n\n``authority_changing=True`` keeps this OFF the default MCP tool surface: a\ncredential-exchange login door is not an agent tool (it carries the ``login`` tag,\nso the flag is what excludes it, not its feature).",
         "operationId": "post_api_login_claim",
         "requestBody": {
           "content": {
@@ -46680,7 +46832,7 @@
             }
           },
           {
-            "description": "Filter to one park lifecycle by interaction id — the caller's own parked dispatch's row and its resume dispatch's row.",
+            "description": "Filter to one park lifecycle by interaction id — the caller's own parked dispatch's row and every resume dispatch's row.",
             "in": "query",
             "name": "interaction",
             "required": false,
@@ -46858,7 +47010,7 @@
             }
           },
           {
-            "description": "Filter to one park lifecycle by interaction id — the caller's own parked dispatch's row and its resume dispatch's row.",
+            "description": "Filter to one park lifecycle by interaction id — the caller's own parked dispatch's row and every resume dispatch's row.",
             "in": "query",
             "name": "interaction",
             "required": false,

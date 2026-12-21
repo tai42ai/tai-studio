@@ -1,13 +1,14 @@
 /**
- * The "Limits…" dialog of a person: "Limits for <name>", five rows over
- * `GET /api/limits/{person}` — four numbers and the network reach — each blank or
- * unset at the deployment default (its placeholder) with "Use default" clearing an
- * override; "Save" writes `PUT /api/limits/{person}` with the rows the administrator
- * changed and closes. A refused save keeps the dialog open with the server's text
- * under the rows it names, or once under the rows where it names none. The minutes and
- * the hours take any fraction, so a stored value of no whole unit never blocks a save.
+ * The "Limits…" dialog of a person: "Limits for <name>", seven rows over
+ * `GET /api/limits/{person}` — four numbers, the network reach, the environment reach
+ * and the disk class — each blank or unset at the deployment default (its placeholder)
+ * with "Use default" clearing an override; "Save" writes `PUT /api/limits/{person}`
+ * with the rows the administrator changed and closes. A refused save keeps the dialog
+ * open with the server's text under the rows it names, or once under the rows where it
+ * names none. The minutes and the hours take any fraction, so a stored value of no
+ * whole unit never blocks a save.
  */
-import type { NetworkReach, PersonLimits } from '@tai42/api-client';
+import type { EnvironmentReach, NetworkReach, PersonLimits } from '@tai42/api-client';
 import {
   ActionButton,
   Button,
@@ -18,6 +19,7 @@ import {
   NumberInput,
   Select,
   Skeleton,
+  TextInput,
   useApi,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -30,19 +32,37 @@ import {
   DEFAULT_DRAFT,
   defaultPlaceholders,
   draftOf,
+  ENVIRONMENT_LABEL,
   type LimitMember,
   type LimitsDraft,
   membersNamedBy,
   NETWORK_LABEL,
 } from './limits-form';
 
-const NETWORK_LINE =
-  "Platform tools only: sessions this person opens from now on reach the platform's tools, the services of the installed agent engines and the model service each session signs in to, nothing else";
+function reachOptions<V extends string>(
+  labels: Record<V, string>,
+): readonly { readonly value: V; readonly label: string }[] {
+  return (Object.keys(labels) as V[]).map((value) => ({ value, label: labels[value] }));
+}
 
-const NETWORK_OPTIONS = (Object.keys(NETWORK_LABEL) as NetworkReach[]).map((value) => ({
-  value,
-  label: NETWORK_LABEL[value],
-}));
+/** The reach rows: each a choice among its label record's words, blank at the default. */
+const REACH_ROW = {
+  network_reach: {
+    label: 'Network',
+    description:
+      "Platform tools only: sessions this person opens from now on reach the platform's tools, the services of the installed agent engines and the model service each session signs in to, nothing else",
+    options: reachOptions<NetworkReach>(NETWORK_LABEL),
+  },
+  environment_reach: {
+    label: 'Environment',
+    description:
+      "Base image only: agents this person saves from now on run their kind's base image as it is, with no packages and no image of their own",
+    options: reachOptions<EnvironmentReach>(ENVIRONMENT_LABEL),
+  },
+} as const;
+
+const DISK_CLASS_LINE =
+  "The provider's class for the saved disks of sessions this person opens from now on; a class the installed provider does not offer refuses those sessions at their open";
 
 export interface LimitsDialogProps {
   /** The member id or principal id the server resolves to the person's row. */
@@ -176,27 +196,58 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
   );
 }
 
-function NetworkRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
+function ReachRow({
+  member,
+  ...props
+}: RowsProps & { readonly member: keyof typeof REACH_ROW }): ReactNode {
+  const { draft, setDraft, placeholders, errors, disabled } = props;
+  const { label, description, options } = REACH_ROW[member];
   return (
-    <Field label="Network" description={NETWORK_LINE} error={errors.network_reach} group>
+    <Field label={label} description={description} error={errors[member]} group>
       <div className="tai-row">
-        <Field label="Network" hideLabel>
+        <Field label={label} hideLabel>
           <Select
-            options={NETWORK_OPTIONS}
-            value={draft.network_reach}
-            placeholder={placeholders.network_reach}
+            options={options}
+            value={draft[member]}
+            placeholder={placeholders[member]}
             disabled={disabled}
             onValueChange={(next) => {
-              if (next === 'open' || next === 'tools-only')
-                setDraft({ ...draft, network_reach: next });
+              const option = options.find((candidate) => candidate.value === next);
+              if (option !== undefined) setDraft({ ...draft, [member]: option.value });
             }}
           />
         </Field>
         <UseDefault
-          label="Network"
+          label={label}
           disabled={disabled}
           onClick={() => {
-            setDraft({ ...draft, network_reach: '' });
+            setDraft({ ...draft, [member]: DEFAULT_DRAFT[member] });
+          }}
+        />
+      </div>
+    </Field>
+  );
+}
+
+function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
+  return (
+    <Field label="Disk class" description={DISK_CLASS_LINE} error={errors.disk_class} group>
+      <div className="tai-row">
+        <Field label="Disk class" hideLabel>
+          <TextInput
+            value={draft.disk_class}
+            placeholder={placeholders.disk_class}
+            disabled={disabled}
+            onChange={(event) => {
+              setDraft({ ...draft, disk_class: event.target.value });
+            }}
+          />
+        </Field>
+        <UseDefault
+          label="Disk class"
+          disabled={disabled}
+          onClick={() => {
+            setDraft({ ...draft, disk_class: DEFAULT_DRAFT.disk_class });
           }}
         />
       </div>
@@ -239,7 +290,9 @@ function LimitsForm({
       <CountRow {...rows} member="max_agents" label="Agents" />
       <LifetimeRow {...rows} />
       <CountRow {...rows} member="idle_shutdown_seconds" label="Idle shutdown" unit="minutes" />
-      <NetworkRow {...rows} />
+      <ReachRow {...rows} member="network_reach" />
+      <ReachRow {...rows} member="environment_reach" />
+      <DiskClassRow {...rows} />
       {save.error !== null && named.length === 0 ? (
         <WriteFailure error={save.error} scope="save limits" />
       ) : null}

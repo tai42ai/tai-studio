@@ -15,6 +15,8 @@ const NONE = {
   max_lifetime_seconds: null,
   idle_shutdown_seconds: null,
   network_reach: null,
+  environment_reach: null,
+  disk_class: null,
 } as const;
 
 const DEFAULTS = {
@@ -23,6 +25,8 @@ const DEFAULTS = {
   max_lifetime_seconds: 86400 + 7200,
   idle_shutdown_seconds: 600,
   network_reach: 'open',
+  environment_reach: 'custom',
+  disk_class: null,
 } as const;
 
 describe('the limits form', () => {
@@ -78,6 +82,10 @@ describe('the limits form', () => {
       'idle_shutdown_seconds',
     ]);
     expect(membersNamedBy('network_reach must be open or tools-only')).toEqual(['network_reach']);
+    expect(membersNamedBy('environment_reach must be base or custom')).toEqual([
+      'environment_reach',
+    ]);
+    expect(membersNamedBy('disk_class must be a non-empty string')).toEqual(['disk_class']);
     expect(membersNamedBy('the store is down')).toEqual([]);
   });
 
@@ -94,7 +102,40 @@ describe('the limits form', () => {
       max_lifetime_seconds: 'Default: 1 day 2 hours',
       idle_shutdown_seconds: 'Default: 10 min',
       network_reach: 'Default: Internet',
+      environment_reach: 'Default: Packages and images',
+      disk_class: "Default: the provider's own",
     });
+  });
+
+  it("shows the deployment's disk class where it names one", () => {
+    const defaults = { ...DEFAULTS, disk_class: 'standard-disk' };
+    expect(
+      defaultPlaceholders({ person: 'm-1', override: NONE, defaults, effective: defaults })
+        .disk_class,
+    ).toBe('Default: standard-disk');
+  });
+
+  it('reads a stored environment reach and disk class, blank where unset', () => {
+    expect(draftOf({ ...NONE, environment_reach: 'base', disk_class: 'fast-disk' })).toMatchObject({
+      environment_reach: 'base',
+      disk_class: 'fast-disk',
+    });
+    expect(draftOf(NONE)).toMatchObject({ environment_reach: '', disk_class: '' });
+  });
+
+  it('sends a picked environment reach, a typed disk class trimmed, and a blank one as null', () => {
+    const stored = { ...NONE, disk_class: 'fast-disk' };
+    expect(
+      changedMembers(NONE, {
+        ...DEFAULT_DRAFT,
+        environment_reach: 'base',
+        disk_class: ' fast-disk ',
+      }),
+    ).toEqual({ environment_reach: 'base', disk_class: 'fast-disk' });
+    expect(changedMembers(stored, { ...draftOf(stored), disk_class: '  ' })).toEqual({
+      disk_class: null,
+    });
+    expect(changedMembers(stored, { ...draftOf(stored), disk_class: ' fast-disk' })).toEqual({});
   });
 
   it('writes a default longest session in whole days alone, hours alone, or zero hours', () => {

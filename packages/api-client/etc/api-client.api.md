@@ -6664,6 +6664,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6713,6 +6714,7 @@ export function createApiClient(config: ApiConfig): {
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6763,6 +6765,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6825,6 +6828,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6873,6 +6877,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6921,6 +6926,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -6969,6 +6975,7 @@ export function createApiClient(config: ApiConfig): {
         compute: "running" | "none" | "creating" | "asleep";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
+        disk_class: string | null;
         enabled: boolean;
         expires_at: string;
         expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -7060,6 +7067,8 @@ export function createApiClient(config: ApiConfig): {
         owner: string;
     }>;
     readonly getMyLimits: (signal?: AbortSignal) => Promise<{
+        disk_class: string | null;
+        environment_reach: "custom" | "base";
         idle_shutdown_seconds: number;
         max_agents: {
             limit: number;
@@ -7074,6 +7083,8 @@ export function createApiClient(config: ApiConfig): {
     }>;
     readonly getLimits: (person: string, signal?: AbortSignal) => Promise<{
         defaults: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7081,6 +7092,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         effective: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7088,6 +7101,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         override: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base" | null;
             idle_shutdown_seconds: number | null;
             max_agents: number | null;
             max_lifetime_seconds: number | null;
@@ -7098,6 +7113,8 @@ export function createApiClient(config: ApiConfig): {
     }>;
     readonly setLimits: (person: string, body: Partial<PersonLimitsOverride>) => Promise<{
         defaults: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7105,6 +7122,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         effective: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base";
             idle_shutdown_seconds: number;
             max_agents: number;
             max_lifetime_seconds: number;
@@ -7112,6 +7131,8 @@ export function createApiClient(config: ApiConfig): {
             network_reach: "open" | "tools-only";
         };
         override: {
+            disk_class: string | null;
+            environment_reach: "custom" | "base" | null;
             idle_shutdown_seconds: number | null;
             max_agents: number | null;
             max_lifetime_seconds: number | null;
@@ -11582,6 +11603,10 @@ export function createApiClient(config: ApiConfig): {
             interaction_id: string;
             interaction_ids: string[];
             resume_owner: string | null;
+        } | {
+            expiry_at: string | null;
+            remaining_ids: string[];
+            resume_owner: string | null;
         };
     } | {
         kind: "none";
@@ -11706,6 +11731,10 @@ export function createApiClient(config: ApiConfig): {
                 expiry_at: string | null;
                 interaction_id: string;
                 interaction_ids: string[];
+                resume_owner: string | null;
+            } | {
+                expiry_at: string | null;
+                remaining_ids: string[];
                 resume_owner: string | null;
             };
         };
@@ -11941,6 +11970,9 @@ const envConfig: z.ZodObject<{
     env: z.ZodRecord<z.ZodString, z.ZodString>;
     secret_keys: z.ZodArray<z.ZodString>;
 }, z.core.$strip>;
+
+// @public
+export type EnvironmentReach = PersonLimits['effective']['environment_reach'];
 
 // @public (undocumented)
 export type Extension = z.infer<typeof extension>;
@@ -15066,6 +15098,11 @@ export type MeLimits = z.infer<typeof meLimits>;
 
 // @public (undocumented)
 const meLimits: z.ZodObject<{
+    disk_class: z.ZodNullable<z.ZodString>;
+    environment_reach: z.ZodEnum<{
+        custom: "custom";
+        base: "base";
+    }>;
     idle_shutdown_seconds: z.ZodNumber;
     max_agents: z.ZodObject<{
         limit: z.ZodNumber;
@@ -15911,6 +15948,11 @@ export type PersonLimits = z.infer<typeof personLimits>;
 // @public
 const personLimits: z.ZodObject<{
     defaults: z.ZodObject<{
+        disk_class: z.ZodNullable<z.ZodString>;
+        environment_reach: z.ZodEnum<{
+            custom: "custom";
+            base: "base";
+        }>;
         idle_shutdown_seconds: z.ZodNumber;
         max_agents: z.ZodNumber;
         max_lifetime_seconds: z.ZodNumber;
@@ -15921,6 +15963,11 @@ const personLimits: z.ZodObject<{
         }>;
     }, z.core.$strict>;
     effective: z.ZodObject<{
+        disk_class: z.ZodNullable<z.ZodString>;
+        environment_reach: z.ZodEnum<{
+            custom: "custom";
+            base: "base";
+        }>;
         idle_shutdown_seconds: z.ZodNumber;
         max_agents: z.ZodNumber;
         max_lifetime_seconds: z.ZodNumber;
@@ -15931,6 +15978,11 @@ const personLimits: z.ZodObject<{
         }>;
     }, z.core.$strict>;
     override: z.ZodObject<{
+        disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        environment_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            custom: "custom";
+            base: "base";
+        }>>>;
         idle_shutdown_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
@@ -15948,6 +16000,11 @@ export type PersonLimitsOverride = z.infer<typeof personLimitsOverride>;
 
 // @public
 const personLimitsOverride: z.ZodObject<{
+    disk_class: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    environment_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        custom: "custom";
+        base: "base";
+    }>>>;
     idle_shutdown_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
@@ -17452,13 +17509,17 @@ export const runAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-    suspended: z.ZodObject<{
+    suspended: z.ZodUnion<readonly [z.ZodObject<{
         caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         interaction_id: z.ZodString;
         interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strip>]>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"none">>;
 }, z.core.$strip>], "kind">;
@@ -17844,13 +17905,17 @@ const runToolResult: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-    suspended: z.ZodObject<{
+    suspended: z.ZodUnion<readonly [z.ZodObject<{
         caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         interaction_id: z.ZodString;
         interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strip>]>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"none">>;
 }, z.core.$strip>], "kind">;
@@ -18467,6 +18532,7 @@ declare namespace schemas {
         personLimits,
         PersonLimits,
         NetworkReach,
+        EnvironmentReach,
         loginFormField,
         loginMethod,
         loginMethods,
@@ -26346,6 +26412,7 @@ const session: z.ZodObject<{
         recovered: "recovered";
     }>>>;
     compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    disk_class: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
     expires_at: z.ZodString;
     expiry_cause: z.ZodEnum<{
@@ -26450,6 +26517,7 @@ const sessionDetail: z.ZodObject<{
         recovered: "recovered";
     }>>>;
     compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    disk_class: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
     expires_at: z.ZodString;
     expiry_cause: z.ZodEnum<{
@@ -26572,6 +26640,7 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 name: z.ZodString;
             }, z.core.$strict>;
         }, z.core.$strict>>;
+        disk_class: z.ZodNullable<z.ZodString>;
         idle_shutdown_seconds: z.ZodNumber;
         agent_version: z.ZodNumber;
         built_version: z.ZodNullable<z.ZodNumber>;
@@ -27126,6 +27195,7 @@ const sessionListing: z.ZodObject<{
             recovered: "recovered";
         }>>>;
         compute_detail: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        disk_class: z.ZodNullable<z.ZodString>;
         enabled: z.ZodDefault<z.ZodBoolean>;
         expires_at: z.ZodString;
         expiry_cause: z.ZodEnum<{
@@ -29534,13 +29604,17 @@ export const toolRunParkAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>;
 }, z.core.$strip>, z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-    suspended: z.ZodObject<{
+    suspended: z.ZodUnion<readonly [z.ZodObject<{
         caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         interaction_id: z.ZodString;
         interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
         resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>;
+    }, z.core.$strip>, z.ZodObject<{
+        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strip>]>;
 }, z.core.$strip>], "kind">;
 
 // @public (undocumented)
@@ -29639,13 +29713,17 @@ export const toolRunRecord: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }, z.core.$strip>;
     }, z.core.$strip>, z.ZodObject<{
         kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-        suspended: z.ZodObject<{
+        suspended: z.ZodUnion<readonly [z.ZodObject<{
             caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
             expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             interaction_id: z.ZodString;
             interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
             resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        }, z.core.$strip>;
+        }, z.core.$strip>, z.ZodObject<{
+            expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        }, z.core.$strip>]>;
     }, z.core.$strip>], "kind">;
 }, z.core.$strip>], "status">;
 

@@ -27,6 +27,8 @@ const NONE = {
   max_lifetime_seconds: null,
   idle_shutdown_seconds: null,
   network_reach: null,
+  environment_reach: null,
+  disk_class: null,
 } as const;
 
 const DEFAULTS = {
@@ -35,6 +37,8 @@ const DEFAULTS = {
   max_lifetime_seconds: 86400,
   idle_shutdown_seconds: 600,
   network_reach: 'open',
+  environment_reach: 'custom',
+  disk_class: null,
 } as const;
 
 const LIMITS: PersonLimits = {

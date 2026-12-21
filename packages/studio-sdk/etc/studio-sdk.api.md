@@ -597,6 +597,7 @@ export function callerSessionsQuery(api: ApiClient): {
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -2502,6 +2503,8 @@ export function myLimitsQuery(api: ApiClient): {
     queryFn: (input: {
         readonly signal: AbortSignal;
     }) => Promise<{
+        disk_class: string | null;
+        environment_reach: "custom" | "base";
         idle_shutdown_seconds: number;
         max_agents: {
             limit: number;
@@ -2697,6 +2700,7 @@ export function ownSessionRowsQuery<R extends TargetedRecord>(api: ApiClient, ro
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";
@@ -3921,6 +3925,7 @@ export function sessionPickerQuery(api: ApiClient, kind: TargetKind | undefined)
             compute: "running" | "none" | "creating" | "asleep";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
+            disk_class: string | null;
             enabled: boolean;
             expires_at: string;
             expiry_cause: "lifetime" | "kind_state" | "account_ended";

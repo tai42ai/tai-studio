@@ -276,6 +276,31 @@ describe('the new agent editor', () => {
     });
   });
 
+  it('a refusal naming environment shows under the Environment section and moves focus into it', async () => {
+    const reach =
+      'your environment reach is the base image only; packages or an image are not yours to set';
+    renderWithProviders(
+      <AgentsPage search={{ create: true }} />,
+      stubClient({
+        createAgent: () =>
+          Promise.reject(
+            new ApiError(reach, 400, undefined, undefined, { error: reach, field: 'environment' }),
+          ),
+      }),
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    const section = screen.getByRole('region', { name: 'Environment' });
+    const environment = await within(section).findByRole('group', { name: 'Environment' });
+    await waitFor(() => {
+      expect(environment).toHaveAccessibleDescription(reach);
+    });
+    expect(within(section).getByRole('alert')).toHaveTextContent(reach);
+    expect(within(section).getByRole('textbox', { name: 'apt' })).toHaveFocus();
+  });
+
   it('a name that exists shows the server text under Name, focused, with no Reload', async () => {
     renderWithProviders(
       <AgentsPage search={{ create: true }} />,

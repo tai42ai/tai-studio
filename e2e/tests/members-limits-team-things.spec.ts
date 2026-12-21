@@ -1,6 +1,6 @@
 /**
  * A person on the Members page: the "Limits…" dialog (each deployment default as its
- * row's placeholder, the save of the changed member alone, a refusal under the rows it
+ * row's placeholder, the save of the changed members alone, a refusal under the rows it
  * names) and the "Team things…" dialog (its listing, and its three acts — Transfer…,
  * Disable and Enable — each behind its confirm). The reads and writes each case asserts
  * are served through `page.route`; the session is the live one.
@@ -44,6 +44,8 @@ const NO_OVERRIDE = {
   max_lifetime_seconds: null,
   idle_shutdown_seconds: null,
   network_reach: null,
+  environment_reach: null,
+  disk_class: null,
 };
 
 const DEFAULTS = {
@@ -52,6 +54,8 @@ const DEFAULTS = {
   max_lifetime_seconds: 604800,
   idle_shutdown_seconds: 1800,
   network_reach: 'open',
+  environment_reach: 'custom',
+  disk_class: null,
 };
 
 const LIMITS_PATH = '/api/limits/m-e2e';
@@ -121,6 +125,29 @@ test.describe('Limits…', () => {
       );
     }
     await expect(dialog.getByRole('combobox', { name: 'Network' })).toHaveText('Default: Internet');
+    await expect(dialog.getByRole('combobox', { name: 'Environment' })).toHaveText(
+      'Default: Packages and images',
+    );
+    await expect(dialog.getByRole('textbox', { name: 'Disk class' })).toHaveAttribute(
+      'placeholder',
+      "Default: the provider's own",
+    );
+  });
+
+  test('saves a picked environment reach and a typed disk class, trimmed', async ({ page }) => {
+    await serveWrite(page, 'PUT', (path) => path === LIMITS_PATH, {
+      data: personLimits({ environment_reach: 'base', disk_class: 'fast-disk' }),
+    });
+    const dialog = await openLimits(page);
+
+    await dialog.getByRole('combobox', { name: 'Environment' }).click();
+    await page.getByRole('option', { name: 'Base image only' }).click();
+    await dialog.getByRole('textbox', { name: 'Disk class' }).fill(' fast-disk ');
+    const saved = nextRequest(page, 'PUT', (path) => path === LIMITS_PATH);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    expect(bodyOf(await saved)).toEqual({ environment_reach: 'base', disk_class: 'fast-disk' });
+    await expect(page.getByRole('status').filter({ hasText: 'Limits saved' })).toBeVisible();
   });
 
   test('saves only the changed member, then reports the limits saved', async ({ page }) => {
