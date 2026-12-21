@@ -1081,6 +1081,115 @@ describe('TemplatesTab saved line', () => {
   });
 });
 
+describe('TemplatesTab late answer of a cancelled dialog', () => {
+  const user = userEvent.setup({ delay: null });
+  const tagged = { schema: { type: 'object', properties: { tag: { type: 'string' } } } };
+
+  it('an edit answered after its Cancel keeps the edit open now, and refreshes the state', async () => {
+    let land: () => void = () => undefined;
+    const patchStateAttachment = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        land = () => {
+          resolve({});
+        };
+      }),
+    );
+    const { queryClient } = renderWithFullAccess(
+      <TemplatesTab
+        state={detail([
+          { template: 'notes', path: ['notes'], parameters: {}, declarations: {} },
+          { template: 'flags', path: ['flags'], parameters: {}, declarations: {} },
+        ])}
+      />,
+      {
+        client: client({
+          listStateTemplates: vi
+            .fn()
+            .mockResolvedValue([
+              templateDoc({ declarations: tagged }),
+              templateDoc({ name: 'flags', declarations: tagged }),
+            ]),
+          patchStateAttachment,
+        }),
+      },
+    );
+    await screen.findByRole('link', { name: 'Open template flags' });
+    const openEdit = async (row: number): Promise<HTMLElement> => {
+      const opener = screen.getAllByRole('button', { name: 'Edit declarations' })[row];
+      if (opener === undefined) throw new Error(`no attachment row ${String(row)}`);
+      await clickWhenInteractable(user, opener);
+      return screen.findByRole('dialog');
+    };
+    const first = await openEdit(0);
+    await user.click(within(first).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(patchStateAttachment).toHaveBeenCalledOnce();
+    });
+    await user.click(within(first).getByRole('button', { name: 'Cancel' }));
+
+    const second = await openEdit(1);
+    await user.type(within(second).getByRole('textbox'), 'kept');
+    const stale = seedSchemaViews(queryClient, 'profile');
+    land();
+    await waitFor(() => {
+      expect(stale()).toEqual([]);
+    });
+    expect(
+      screen.getByRole('dialog', { name: "Edit declarations of 'flags'" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('kept');
+  });
+
+  it('an attach answered after its Cancel keeps the attach open now, and says what it rewrote', async () => {
+    let land: () => void = () => undefined;
+    const attachStateTemplate = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        land = () => {
+          resolve({ state: 'profile', template: 'notes', version: 3, migrated: 2 });
+        };
+      }),
+    );
+    const { queryClient } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValue([
+            templateDoc(),
+            templateDoc({ name: 'flags', description: 'A flags fragment' }),
+          ]),
+        attachStateTemplate,
+      }),
+    });
+    await screen.findByRole('link', { name: 'Open template flags' });
+    const openAttach = async (option: string): Promise<HTMLElement> => {
+      const [opener] = screen.getAllByRole('button', { name: 'Attach template' });
+      if (opener === undefined) throw new Error('no Attach template button');
+      await clickWhenInteractable(user, opener);
+      const dialog = await screen.findByRole('dialog');
+      await clickWhenInteractable(user, within(dialog).getByLabelText('Template'));
+      await user.click(await screen.findByRole('option', { name: option }));
+      return dialog;
+    };
+    const first = await openAttach('notes — A notes fragment');
+    await user.click(within(first).getByRole('button', { name: 'Attach' }));
+    await waitFor(() => {
+      expect(attachStateTemplate).toHaveBeenCalledOnce();
+    });
+    await user.click(within(first).getByRole('button', { name: 'Cancel' }));
+
+    await openAttach('flags — A flags fragment');
+    const stale = seedSchemaViews(queryClient, 'profile');
+    land();
+    expect(await screen.findByText('Saved. 2 records rewritten to version 3.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(stale()).toEqual([]);
+    });
+    expect(within(screen.getByRole('dialog')).getByLabelText('Template')).toHaveTextContent(
+      'flags — A flags fragment',
+    );
+  });
+});
+
 describe('TemplatesTab access', () => {
   const controls = [
     'Attach template',

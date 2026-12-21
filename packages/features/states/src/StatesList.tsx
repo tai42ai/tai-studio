@@ -18,10 +18,11 @@ import {
   useApi,
   useAppNavigate,
   useCanWrite,
+  useOpenDialog,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { DeclareStateDialog } from './DeclarationTab';
 import { statesListKey } from './keys';
@@ -42,7 +43,8 @@ export function StatesList({ selected }: { readonly selected: string | undefined
   });
   useRegisterRefreshableRead(query);
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'declare' }>();
+  const { dialog } = dialogs;
   const canPutState = useCanWrite(apiRoutes.put_api_states_name.path, 'PUT');
   // Upload takes a state or a state template, so the write of either one offers it.
   const canPutTemplate = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
@@ -59,7 +61,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
         uploading={upload.uploading}
         onRefresh={() => void query.refetch()}
         onDeclare={() => {
-          setCreateOpen(true);
+          dialogs.open({ kind: 'declare' });
         }}
         onFile={(event) => void upload.onFile(event)}
       />
@@ -86,7 +88,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
                   type="button"
                   variant="primary"
                   onClick={() => {
-                    setCreateOpen(true);
+                    dialogs.open({ kind: 'declare' });
                   }}
                 >
                   Declare state
@@ -101,14 +103,15 @@ export function StatesList({ selected }: { readonly selected: string | undefined
         </Card>
       )}
 
-      {createOpen ? (
+      {dialog !== null ? (
         <DeclareStateDialog
+          key={dialogs.key}
           onClose={() => {
-            setCreateOpen(false);
+            dialogs.close(dialog);
           }}
           onCreated={(name) => {
-            setCreateOpen(false);
-            navigate('states', { state: name });
+            // A person who left the dialog before the answer stays where they are.
+            if (dialogs.close(dialog)) navigate('states', { state: name });
           }}
         />
       ) : null}

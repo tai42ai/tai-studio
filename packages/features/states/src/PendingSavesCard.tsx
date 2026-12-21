@@ -26,6 +26,7 @@ import {
   THead,
   TR,
   useApi,
+  useOpenDialog,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -237,6 +238,11 @@ function PendingSavesTable({
   );
 }
 
+/** The confirm a save's row holds open. */
+interface DiscardDialog {
+  readonly kind: 'discard';
+}
+
 /**
  * Discarding one save, behind a confirmation that says what is lost: a failed save's writes never
  * apply and its subjects are released; a held save's writes no longer apply when its turn's reply
@@ -250,11 +256,12 @@ function DiscardPendingSave({
   readonly onDiscarded: () => Promise<void>;
 }): ReactNode {
   const api = useApi();
-  const [confirming, setConfirming] = useState(false);
+  const dialogs = useOpenDialog<DiscardDialog>();
+  const { dialog } = dialogs;
   const discard = useMutation({
-    mutationFn: () => api.discardPendingSave(row.id),
-    onSuccess: async () => {
-      setConfirming(false);
+    mutationFn: (_from: DiscardDialog) => api.discardPendingSave(row.id),
+    onSuccess: async (_discarded, from) => {
+      dialogs.close(from);
       await onDiscarded();
     },
   });
@@ -265,13 +272,14 @@ function DiscardPendingSave({
         variant="danger"
         onClick={() => {
           discard.reset();
-          setConfirming(true);
+          dialogs.open({ kind: 'discard' });
         }}
       >
         Discard
       </Button>
-      {confirming ? (
+      {dialog !== null ? (
         <ConfirmDialog
+          key={dialogs.key}
           title={`Discard pending save ${row.id}?`}
           confirmLabel="Discard save"
           pendingLabel="Discarding"
@@ -279,10 +287,10 @@ function DiscardPendingSave({
           isPending={discard.isPending}
           failure={{ error: discard.error, scope: 'discard pending save' }}
           onConfirm={() => {
-            discard.mutate();
+            discard.mutate(dialog);
           }}
           onClose={() => {
-            setConfirming(false);
+            dialogs.close(dialog);
           }}
         >
           {row.status === 'failed'

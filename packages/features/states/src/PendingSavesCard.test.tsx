@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PendingSavesCard } from './PendingSavesCard';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { clickWhenInteractable, renderWithProviders, type StubApiClient } from './test-utils';
 
 const subject = { target_kind: 'agent', target_name: 'assistant', kind: 'thread', key: 't-1' };
 
@@ -342,6 +342,37 @@ describe('PendingSavesCard', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+
+  it('a discard answered after its Cancel keeps the confirm open now, and reads the saves again', async () => {
+    const user = userEvent.setup({ delay: null });
+    let land: () => void = () => undefined;
+    const discardPendingSave = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        land = () => {
+          resolve({ discarded: '17' });
+        };
+      }),
+    );
+    const listPendingSaves = vi
+      .fn()
+      .mockResolvedValueOnce(page([save()]))
+      .mockResolvedValue(page([save({ attempts: 7 })]));
+    renderWithProviders(<PendingSavesCard />, {
+      client: client({ discardPendingSave, listPendingSaves }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    await user.click(await screen.findByRole('button', { name: 'Discard save' }));
+    await waitFor(() => {
+      expect(discardPendingSave).toHaveBeenCalledOnce();
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Discard' }));
+    await screen.findByRole('dialog', { name: 'Discard pending save 17?' });
+
+    land();
+    expect(await screen.findByText('7')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Discard pending save 17?' })).toBeInTheDocument();
   });
 
   it('loads the next page and hides Load more at the end', async () => {

@@ -6,7 +6,7 @@
  */
 import { ApiError, apiRoutes } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -355,6 +355,54 @@ describe('StatesList', () => {
       expect(navigate).toHaveBeenCalledWith('states', { state: 'newone' });
     });
   });
+
+  it.each([
+    { now: 'no dialog is open', reopen: false },
+    { now: 'another declare is open', reopen: true },
+  ])(
+    'a declare answered after its Cancel lists the state and moves nowhere while $now',
+    async ({ reopen }) => {
+      const user = userEvent.setup({ delay: null });
+      let land: () => void = () => undefined;
+      const putState = vi.fn().mockReturnValue(
+        new Promise((resolve) => {
+          land = () => {
+            resolve({ name: 'newone', attachments: [] });
+          };
+        }),
+      );
+      const { navigate } = renderWithFullAccess(<StatesList selected={undefined} />, {
+        client: listClient([], {
+          listStates: vi
+            .fn()
+            .mockResolvedValueOnce([stateRow()])
+            .mockResolvedValue([stateRow(), stateRow({ name: 'newone' })]),
+          putState,
+        }),
+      });
+      await screen.findByTestId('state-row-profile');
+      await user.click(screen.getByRole('button', { name: 'Declare state' }));
+      await user.type(await screen.findByLabelText('Name'), 'newone');
+      await user.type(screen.getByLabelText('Subject kinds'), 'person{Enter}');
+      await user.click(screen.getByRole('button', { name: 'Declare' }));
+      await waitFor(() => {
+        expect(putState).toHaveBeenCalledOnce();
+      });
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      if (reopen) {
+        await clickWhenInteractable(user, screen.getByRole('button', { name: 'Declare state' }));
+        await user.type(await screen.findByLabelText('Name'), 'second');
+      }
+
+      await act(async () => {
+        land();
+        await screen.findByTestId('state-row-newone');
+      });
+      expect(navigate).not.toHaveBeenCalled();
+      if (reopen) expect(screen.getByLabelText('Name')).toHaveValue('second');
+      else expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
 
   it('the empty state opens the create dialog', async () => {
     const user = userEvent.setup({ delay: null });
