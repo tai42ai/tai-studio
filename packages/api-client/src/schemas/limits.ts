@@ -19,3 +19,6 @@ export type PersonLimits = z.infer<typeof personLimits>;
 
 /** The session network reach a person's sessions open with. */
 export type NetworkReach = PersonLimits['effective']['network_reach'];
+
+/** How far a person may set an agent's environment: the base image only, or a custom one. */
+export type EnvironmentReach = PersonLimits['effective']['environment_reach'];
