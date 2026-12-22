@@ -93,7 +93,7 @@ function ServerStatusTable({
   readonly verdicts: ReloadVerdicts;
 }): ReactNode {
   return (
-    <ScrollRegion label="MCP servers">
+    <ScrollRegion label="MCP servers, table">
       <Table>
         <THead>
           <TR>

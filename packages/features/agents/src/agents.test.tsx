@@ -35,7 +35,7 @@ describe('AgentsPage header', () => {
 });
 
 describe('AgentsPage list', () => {
-  it('lists each template with its kind, newest version and visibility, its name a link to its editor', async () => {
+  it('lists each template with its kind, active version and visibility, its name a link to its editor', async () => {
     const client = stubClient({
       listAgents: listOf(
         agent({ name: 'writer', kind: 'claude-code', version: 3 }),

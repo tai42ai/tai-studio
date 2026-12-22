@@ -69,7 +69,7 @@ function ConnectionsTable({
   readonly offerOf: (connection: ConnectionView) => RowOffer;
 }): ReactNode {
   return (
-    <ScrollRegion label={label}>
+    <ScrollRegion label={`${label}, table`}>
       <Table aria-label={label}>
         <THead>
           <TR>

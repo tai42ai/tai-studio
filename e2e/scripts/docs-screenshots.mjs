@@ -58,7 +58,7 @@
  *                  recycle (a forced save response: the docs-demo stack runs bare): the
  *                  recycle rows, captured as the whole Environment variables card.
  *   - agents     — the agents explorer over three agent templates (`GET /api/agents`, forced:
- *                  the demo seeds one): their kinds, newest versions and sharing.
+ *                  the demo seeds one): their kinds, active versions and sharing.
  *   - agent-skills-picker — a new agent's *Skills* picker open over its two groups, the
  *                  installed skills (`GET /api/skills`, forced: the demo installs none) and the
  *                  folders of the caller's stored files (forced), the installed skills' place left out.

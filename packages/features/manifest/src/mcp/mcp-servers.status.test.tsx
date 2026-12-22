@@ -1,3 +1,4 @@
+import { flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/testing';
 import {
   cancelDialog,
   failureWithRoll,
@@ -6,7 +7,7 @@ import {
   ROLL_FAILURE_HEADING,
   settleReads,
 } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +44,25 @@ describe('McpServersSection — mounted + failed status', () => {
     // their own health section (this test leaves it empty via the harness default).
     expect(screen.getByText('2 tools')).toBeInTheDocument();
     expect(screen.queryByText('Unbound servers')).not.toBeInTheDocument();
+  });
+
+  it('names the scrolling table apart from the section, so each region is listed once', async () => {
+    const client = {
+      getMcpStatus: vi.fn().mockResolvedValue(status()),
+      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+      getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+      listExtensions: vi.fn().mockResolvedValue([]),
+    };
+    renderWithProviders(<McpServersSection />, { client });
+
+    const pane = (await screen.findByText('srv')).closest('.tai-scroll-region');
+    if (!(pane instanceof HTMLElement)) throw new Error('The mounted table has no pane');
+    setElementOverflow(pane, true);
+    act(() => {
+      flushResizeObservers();
+    });
+    expect(screen.getByRole('region', { name: 'MCP servers, table' })).toBe(pane);
+    expect(screen.getByRole('region', { name: 'MCP servers' })).toContainElement(pane);
   });
 
   it('surfaces failed servers in a dedicated health section with reload + deregister', async () => {

@@ -7,7 +7,7 @@
  */
 import type { ConnectionView } from '@tai42/api-client';
 import { ApiError } from '@tai42/api-client';
-import { deferred } from '@tai42/studio-sdk/testing';
+import { deferred, flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/testing';
 import { cancelDialog, refocusWindow } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -169,6 +169,23 @@ describe('the three parts', () => {
     expect(within(yours).getByText('· Access token')).toBeInTheDocument();
     expect(within(yours).queryByText('bob@acme.example')).not.toBeInTheDocument();
     expect(within(part('Shared connections')).getByText('bob@acme.example')).toBeInTheDocument();
+  });
+
+  it("names a part's scrolling table apart from the part, so each region is listed once", async () => {
+    renderPage({
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection(), theirs])),
+    });
+    for (const name of ['Your connections', 'Shared connections']) {
+      const table = await screen.findByRole('table', { name });
+      const pane = table.parentElement;
+      if (pane === null) throw new Error(`The ${name} table has no pane`);
+      setElementOverflow(pane, true);
+      act(() => {
+        flushResizeObservers();
+      });
+      expect(screen.getByRole('region', { name: `${name}, table` })).toBe(pane);
+      expect(part(name)).toContainElement(pane);
+    }
   });
 
   it('says what each part holds when it is empty', async () => {
