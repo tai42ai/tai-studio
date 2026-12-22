@@ -94,7 +94,7 @@ describe('TemplatedTextField', () => {
     expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { tier: 'pro' } });
   });
 
-  it('says on its row that a parameter without a name, or with a repeated one, is not saved', async () => {
+  it('says on its row that a parameter without a name, or with a repeated one, is not used', async () => {
     const user = userEvent.setup();
     const onEmit = vi.fn();
     render(<Harness onEmit={onEmit} initial={{ content: '.x' }} />);
@@ -104,12 +104,14 @@ describe('TemplatedTextField', () => {
     expect(onEmit).toHaveBeenLastCalledWith({ content: '.x' });
     const name = screen.getByLabelText('Condition render parameters key 1');
     expect(name).toBeInvalid();
-    expect(name).toHaveAccessibleDescription(/has no name, so it is not saved/);
+    expect(name).toHaveAccessibleDescription(/^Parameter 1 has no name, so it is not used/);
     await user.type(name, 'a');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add parameter' }));
     await user.type(screen.getByLabelText('Condition render parameters key 2'), 'a');
-    expect(name).toHaveAccessibleDescription(/also named "a", so this one is not saved/);
+    expect(name).toHaveAccessibleDescription(
+      /^Parameter 1 is not used: a later one is also named "a"/,
+    );
   });
 
   it('offers render parameters for a stored source alone where an inline one takes none', async () => {

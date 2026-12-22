@@ -56,20 +56,21 @@ export function rowsToObject(rows: readonly KwargRow[]): Record<string, unknown>
 }
 
 /**
- * Why the row at `index` is left out of what the field emits, or `undefined` for a row that is
- * emitted and for a blank one, which holds nothing to lose.
+ * Why the row at `index` is left out of the parameters, naming it by its place, or `undefined`
+ * for a row that is one of them and for a blank one, which holds nothing to lose.
  */
 export function rowOmission(rows: readonly KwargRow[], index: number): string | undefined {
   const row = rows[index];
   if (row === undefined) return undefined;
   const key = row.key.trim();
+  const place = String(index + 1);
   if (key === '') {
     return row.value.trim() === ''
       ? undefined
-      : 'This parameter has no name, so it is not saved. Name it or remove it.';
+      : `Parameter ${place} has no name, so it is not used. Name it or remove it.`;
   }
   return rows.slice(index + 1).some((later) => later.key.trim() === key)
-    ? `A later parameter is also named "${key}", so this one is not saved. Rename or remove it.`
+    ? `Parameter ${place} is not used: a later one is also named "${key}". Rename or remove it.`
     : undefined;
 }
 
