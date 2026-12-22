@@ -1,8 +1,9 @@
 /** How an act on a server tells its end, and what its caller is left with where the end raises. */
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ReloadShort } from './reload-outcome';
 import { installReceipt } from './test-utils';
-import { type ReloadShort, tellServerActEnd } from './use-server-act';
+import { tellServerActEnd } from './use-server-act';
 
 const CREDENTIALS = { act: 'client credentials', service: 'Remote files' } as const;
 const REFUSED = new Error('the server refused it');
@@ -40,7 +41,7 @@ describe('the end of an act on a server', () => {
     const ends = makeEnds();
     await tellServerActEnd(ends, CREDENTIALS, Promise.reject(REFUSED));
     expect(ends.act.onFailed).toHaveBeenCalledExactlyOnceWith({
-      kind: 'refused',
+      kind: 'server-refused',
       ...CREDENTIALS,
       error: REFUSED,
     });

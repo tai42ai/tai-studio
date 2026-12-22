@@ -58,7 +58,10 @@ function endsOfDialog(
     disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
     connect: { onFailed: dialogs.failureOfDialogAct(dialog, ends.connect.onFailed) },
     signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
-    install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
+    install: {
+      act: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.act.onFailed) },
+      reload: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.reload.onFailed) },
+    },
     server: {
       act: dialogs.endOfDialogAct(dialog, ends.server.act),
       reload: { onFailed: dialogs.failureOfDialogAct(dialog, ends.server.reload.onFailed) },
@@ -72,6 +75,7 @@ export function ConnectionsScreen({
   onConnected,
   line,
   onDismissLine,
+  onCarriedTaken,
   ends,
 }: {
   readonly reads: ConnectionsReads;
@@ -81,6 +85,8 @@ export function ConnectionsScreen({
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
+  /** The connect page's dialog opened with the notice the page carried to it. */
+  readonly onCarriedTaken: () => void;
   /** How each act the list starts ended. */
   readonly ends: ListActEnds;
 }): ReactNode {
@@ -95,7 +101,7 @@ export function ConnectionsScreen({
     page: connectPage,
     reads,
     dialogs,
-    onCarriedTaken: onDismissLine,
+    onCarriedTaken,
   });
 
   const connectors = connectorsById(

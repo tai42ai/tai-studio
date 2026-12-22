@@ -14,15 +14,16 @@
  * page's connector, makes the act its redirect stash says the flow still owes (install and
  * connect's share), and leaves the same line on the view it returned to; an owed share that
  * fails leaves its failure instead. A sign-in that ends without a connection leaves its
- * notice there instead. On the connect page the dialog it opens carries the notice, and the
- * page shows nothing of it until that dialog opens or is ruled out.
+ * notice there instead. On the connect page the dialog it opens carries the notice, whatever
+ * other act's line lands before it does, and the page shows nothing of it until that dialog
+ * opens or is ruled out.
  *
  * The last finished act's line stands on the view the person is on when it lands, or the
  * one the ending moves them to, until the person leaves that view, dismisses it, or
  * finishes another act; a refusal names its act and the connection's service; a share or unshare that
- * goes through leaves none; an act the server refused leaves its failure, a server's
- * add or removal whose reload did not reach every worker its report, and a sign-in that
- * ended without a connection its notice, unless the dialog that started it is still open
+ * goes through leaves none; an act the server refused leaves its failure, an install, or a
+ * server's add or removal, whose reload did not reach every worker its report, and a sign-in
+ * that ended without a connection its notice, unless the dialog that started it is still open
  * and shows it; a sub-services change that needs the vendor's consent and got
  * no sign-in link says so; a disconnect from a record's detail returns to the list where
  * the person is still on that record.
@@ -32,11 +33,10 @@ import {
   type ActEnd,
   type PageProps,
   useAppNavigate,
-  useLandedOn,
   useLeaveWhereStillOn,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { ActLine } from './act-line';
 import type { FlowAnswer } from './connect-outcome';
@@ -51,6 +51,7 @@ import type { ConnectRefusal } from './use-connect-flow';
 import type { ConnectLink } from './use-connect-page';
 import type { ConnectionAct, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
+import { usePageLine } from './use-page-line';
 
 const sameLink = (now: ConnectLink, named: ConnectLink): boolean =>
   now.connector === named.connector && now.ask === named.ask;
@@ -74,12 +75,13 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   );
   const leaveConnectPage = useLeaveWhereStillOn(link, toListReplacing, sameLink);
   const leaveDetail = useLeaveWhereStillOn(detailId, toList);
-  const line = useLandedOn<string | null, ActLine>(detailId);
+  const line = usePageLine(detailId, pageConnector);
   const lineEnded = (): void => {
     line.land(null);
   };
   const connected = (answer: FlowAnswer, connectorId: string | null): void => {
     line.land({ kind: 'connected', answer, connectorId });
+    line.dropReturned(connectorId);
   };
   const notConnected = (notice: OAuthNotice): void => {
     line.land({ kind: 'not-connected', notice });
@@ -132,28 +134,19 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     connect: { onFailed: connectFailed },
     signIn: { onFailed: notConnected },
     install: {
-      onFailed: ({ name, error }) => {
-        line.land({ kind: 'write-failed', scope: 'install', about: `install ${name}`, error });
+      act: {
+        onFailed: ({ name, error }) => {
+          line.land({ kind: 'write-failed', scope: 'install', about: `install ${name}`, error });
+        },
       },
+      reload: { onFailed: line.land },
     },
     server: {
-      act: {
-        onDone: lineEnded,
-        onFailed: (refusal) => {
-          line.land({ kind: 'server-act', said: refusal });
-        },
-      },
-      reload: {
-        onFailed: (short) => {
-          line.land({ kind: 'server-act', said: short });
-        },
-      },
+      act: { onDone: lineEnded, onFailed: line.land },
+      reload: { onFailed: line.land },
     },
   };
 
-  // The connector of the sign-in that returned here and failed — its stash's, or this page's
-  // where the stash said nothing readable — whose notice the connect page's dialog carries.
-  const [returnedFailed, setReturnedFailed] = useState<string | null>(null);
   const resumed = useFinishFlow<string | null>((answer, connectorId) => {
     connected(answer, connectorId);
   }, failed('share'));
@@ -166,14 +159,9 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     onFailure: (notice, flow) => {
       // A stash that cannot be read still brought the sign-in back here: the page it returned
       // to is its.
-      setReturnedFailed(flow?.connector ?? pageConnector);
-      notConnected(notice);
+      line.landReturned(flow?.connector ?? pageConnector, notice);
     },
   });
-  const carried =
-    returnedFailed !== null && pageConnector === returnedFailed && line.on?.kind === 'not-connected'
-      ? line.on.notice
-      : null;
 
   // One record's detail is one view: nothing of it, its dialogs among them, carries to another's.
   return detailId !== null ? (
@@ -183,7 +171,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       reads={reads}
       lines={{
         line: line.on,
-        onDismiss: lineEnded,
+        onDismiss: line.dismiss,
         lineEnded,
         connected,
         connectFailed,
@@ -199,12 +187,13 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
         connector: pageConnector,
         ask: pageAsk,
         resuming: resume.resuming || resumed.pending,
-        carried,
+        carried: line.carried,
         leave: leaveConnectPage,
       }}
       onConnected={connected}
       line={line.on}
-      onDismissLine={lineEnded}
+      onDismissLine={line.dismiss}
+      onCarriedTaken={line.takeCarried}
       ends={listEnds}
     />
   );

@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AddServerDialog } from './add-server-dialog';
-import { connectionsKey, CONNECTORS_KEY } from './keys';
+import { connectionsKey, connectorsKey } from './keys';
 import {
   connector,
   connectorsAnswer,
@@ -239,7 +239,7 @@ describe('the details', () => {
     expect(add.compareDocumentPosition(refusal)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByLabelText('Identifier')).toHaveValue('remote_files');
     expect(ends.act.onFailed).toHaveBeenCalledExactlyOnceWith({
-      kind: 'refused',
+      kind: 'server-refused',
       act: 'add server',
       service: 'Remote files',
       error,
@@ -265,7 +265,7 @@ describe('the added server', () => {
     expect(ends.act.onFailed).not.toHaveBeenCalled();
     expect(onNeedsCredentials).not.toHaveBeenCalled();
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
-      CONNECTORS_KEY,
+      connectorsKey,
       connectionsKey,
       ['marketplace', 'installed'],
     ]);

@@ -41,7 +41,7 @@ import type { ConnectionWords } from './connection-words';
 import { type PendingAct, useFinishFlow } from './finish-flow';
 import { InstallStep } from './install-step';
 import type { OAuthNotice } from './oauth';
-import { reloadOutcome, unsettledReload } from './reload-outcome';
+import { reloadOutcome, type ReloadShort, unsettledReload } from './reload-outcome';
 import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
 import type { ConnectRefusal } from './use-connect-flow';
@@ -183,6 +183,7 @@ export function InstallAndConnectDialog({
   onConnectFailed,
   onNotConnected,
   onInstallFailed,
+  onInstallReloadShort,
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
@@ -209,6 +210,8 @@ export function InstallAndConnectDialog({
   readonly onNotConnected: (notice: OAuthNotice) => void;
   /** The install's refusal; this dialog shows it itself while it is open. */
   readonly onInstallFailed: (refusal: InstallRefusal) => void;
+  /** The install's reload that fell short; this dialog reports it itself while it is open. */
+  readonly onInstallReloadShort: (short: ReloadShort) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
@@ -232,6 +235,7 @@ export function InstallAndConnectDialog({
           listing={listing}
           onReady={onReady}
           onFailed={onInstallFailed}
+          onReloadShort={onInstallReloadShort}
           onClose={onClose}
         />
       );

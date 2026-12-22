@@ -622,7 +622,7 @@ describe('a connect the person opened while a sign-in returning to the page stil
   const held = connection({ way: 'key', kind: 'form' });
 
   /** The connect page of Acme Files with its returning sign-in in flight; `fail` ends that. */
-  async function pageResuming(connections = [held]) {
+  async function pageResuming(connections = [held], services = [acme]) {
     window.history.replaceState(
       null,
       '',
@@ -635,7 +635,7 @@ describe('a connect the person opened while a sign-in returning to the page stil
     const page = renderRoutedPage(
       {
         completeOAuth: vi.fn().mockReturnValue(completed.promise),
-        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([acme])),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer(services)),
         listConnections: vi.fn().mockResolvedValue(connectionsAnswer(connections)),
         startConnect,
         reconnectConnection,
@@ -698,5 +698,47 @@ describe('a connect the person opened while a sign-in returning to the page stil
     expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(search()).toEqual({});
+  });
+
+  it("on another service leaves its line, and the page's dialog opens saying why the sign-in failed", async () => {
+    const { fail, search } = await pageResuming([], [acme, mail]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
+    await fail();
+    submitKey('Connect');
+    const own = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    expect(within(own).getByText('Sign-in failed')).toBeInTheDocument();
+    expect(within(own).getByText('denied')).toBeInTheDocument();
+    expect(screen.getAllByText('Sign-in failed')).toHaveLength(1);
+    expect(screen.getByText('Connected.')).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+  });
+
+  it("on another service, where no service carries the page's connector, keeps the sign-in's notice under its line until its Dismiss", async () => {
+    const { fail } = await pageResuming([], [mail]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
+    await fail();
+    submitKey('Connect');
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    const dismiss = (): void => {
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss notice' }));
+    };
+    dismiss();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    dismiss();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+  });
+
+  it("on the page's service ends the failed sign-in's notice: the page visited again says nothing of it", async () => {
+    const { fail, visit, search } = await pageResuming([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    await fail();
+    submitKey('Connect');
+    await waitFor(() => {
+      expect(search()).toEqual({});
+    });
+    visit({ connect: 'acme_files' });
+    await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
   });
 });

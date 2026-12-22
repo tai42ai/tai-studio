@@ -37,7 +37,7 @@ import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-q
 import { useEffect } from 'react';
 
 import { type SignInKinds, signInKindsOf } from './connection-words';
-import { CONNECTABLE_LISTINGS_KEY, connectionsKey, CONNECTORS_KEY } from './keys';
+import { connectableListingsKey, connectionsKey, connectorsKey } from './keys';
 import { connectableListings } from './services';
 
 export type ReadState<T> =
@@ -103,6 +103,21 @@ function mapped<S, T>(state: ReadState<S>, map: (data: S) => T): ReadState<T> {
     : state;
 }
 
+/** Two reads as one: `ready` once both are, and otherwise the first that is not. */
+function combined<A, B, T>(
+  a: ReadState<A>,
+  b: ReadState<B>,
+  combine: (a: A, b: B) => T,
+): ReadState<T> {
+  if (a.status !== 'ready') return a;
+  if (b.status !== 'ready') return b;
+  return {
+    status: 'ready',
+    data: combine(a.data, b.data),
+    rereading: a.rereading || b.rereading,
+  };
+}
+
 /** Every page of the marketplace search, each fetched as soon as the one before it answers. */
 function useAllListings(enabled: boolean) {
   const api = useApi();
@@ -113,7 +128,7 @@ function useAllListings(enabled: boolean) {
     readonly unknown[],
     number
   >({
-    queryKey: CONNECTABLE_LISTINGS_KEY,
+    queryKey: connectableListingsKey,
     queryFn: ({ pageParam, signal }) =>
       api.searchMarketplace({ page: pageParam, page_size: LISTINGS_PAGE_SIZE }, signal),
     initialPageParam: 1,
@@ -167,7 +182,7 @@ export function useConnectionsReads(): ConnectionsReads {
   const rowsReach: Reach = canUninstall ? installedReach : listingsReach;
 
   const connectors = useQuery({
-    queryKey: CONNECTORS_KEY,
+    queryKey: connectorsKey,
     queryFn: ({ signal }) => api.listConnectors(signal),
     enabled: connectorsReach === 'reached',
   });
@@ -188,7 +203,6 @@ export function useConnectionsReads(): ConnectionsReads {
   });
   const listings = useAllListings(listingsReach === 'reached');
 
-  const installedOfListings = stateOf(listingsReach, installed);
   const listingsLoading = listings.hasNextPage || listings.isFetchingNextPage;
   // A page after the first that fails ends the walk short of the last listing: the list is
   // not whole, so it fails as the opening read does.
@@ -197,21 +211,19 @@ export function useConnectionsReads(): ConnectionsReads {
     isPending: listings.isPending || (listingsLoading && !listings.isError),
     isLoadingError: listings.isLoadingError || listings.isFetchNextPageError,
   };
-  const pagesState = stateOf(listingsReach, pages);
-  let listingsState: ConnectionsReads['listings'];
-  if (installedOfListings.status !== 'ready') listingsState = installedOfListings;
-  else
-    listingsState = mapped(pagesState, (data) =>
-      connectableListings(
-        data.pages.flatMap((page) => page.listings),
-        new Set(installedOfListings.data.installed.map((row) => row.ref)),
-      ),
-    );
 
   return {
     connectors: mapped(stateOf(connectorsReach, connectors), (data) => data.connectors),
     connections: mapped(stateOf(connectionsReach, connections), (data) => data.items),
-    listings: listingsState,
+    listings: combined(
+      stateOf(listingsReach, installed),
+      stateOf(listingsReach, pages),
+      (rows, found) =>
+        connectableListings(
+          found.pages.flatMap((page) => page.listings),
+          new Set(rows.installed.map((row) => row.ref)),
+        ),
+    ),
     installed: mapped(stateOf(rowsReach, installed), (data) => data.installed),
     signInKinds: mapped(stateOf(kindsReach, kinds), (data) => signInKindsOf(data.items)),
     rereads: {

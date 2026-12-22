@@ -33,7 +33,7 @@ export interface ConnectPage {
   readonly ask: string | null;
   /** Whether the sign-in that returned here is still running; the dialog waits for it. */
   readonly resuming: boolean;
-  /** The notice of the sign-in that returned to this connect page, while its line stands. */
+  /** The notice of the sign-in that returned to this connect page, until its dialog takes it. */
   readonly carried: OAuthNotice | null;
   /** End the connect page where the person is still on `link`; whether it ended. */
   readonly leave: (link: ConnectLink | null) => boolean;

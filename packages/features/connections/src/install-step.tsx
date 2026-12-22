@@ -23,6 +23,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { ConnectorWait } from './connector-wait';
+import { type ReloadShort, reloadShortOf } from './reload-outcome';
 import { connectorIdOf } from './services';
 import { listingName } from './services-panel';
 import type { InstallRefusal } from './use-connection-acts';
@@ -31,6 +32,7 @@ export function InstallStep({
   listing,
   onReady,
   onFailed,
+  onReloadShort,
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
@@ -38,6 +40,11 @@ export function InstallStep({
   readonly onReady: (connector: ConnectorView, reload: MarketplaceInstallResult['reload']) => void;
   /** The install's refusal, whatever became of this step; the step shows it itself while mounted. */
   readonly onFailed: (refusal: InstallRefusal) => void;
+  /**
+   * The install went through with a reload that did not reach every worker, whatever became
+   * of this step; the step reports it itself while mounted.
+   */
+  readonly onReloadShort: (short: ReloadShort) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -72,6 +79,8 @@ export function InstallStep({
         onInstalled={(result) => {
           setInstalled(result);
           void queryClient.invalidateQueries();
+          const short = reloadShortOf('install', name, result.reload);
+          if (short !== null) onReloadShort(short);
         }}
         onFailed={(error) => {
           onFailed({ name, error });

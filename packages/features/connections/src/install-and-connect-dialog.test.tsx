@@ -29,6 +29,7 @@ import {
   makeClient,
   makeFakePopup,
   postMessageFrom,
+  readsDelivered,
   renderWithProviders,
   searchPage,
   signedIn,
@@ -213,7 +214,8 @@ describe('install and connect', () => {
       installMarketplacePlugin: vi.fn().mockResolvedValue({ ...receipt, reload }),
     });
     const dialog = await installMail();
-    expect(within(dialog).getAllByText('serve-a')).toHaveLength(1);
+    expect(screen.getAllByText('serve-a')).toHaveLength(1);
+    expect(screen.queryByText('Acme Mail was installed.')).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
     expect(await within(dialog).findByLabelText('Key *')).toBeInTheDocument();
     expect(within(dialog).getAllByText('serve-a')).toHaveLength(1);
@@ -337,6 +339,7 @@ describe('install and connect', () => {
         onConnectFailed={vi.fn()}
         onNotConnected={vi.fn()}
         onInstallFailed={vi.fn()}
+        onInstallReloadShort={vi.fn()}
         onClose={vi.fn()}
       />,
       {
@@ -471,8 +474,10 @@ describe('install and connect', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  /** Open Install and connect on Acme Mail, press Install, Cancel, then the install is refused with `error`. */
-  async function refuseInstallAfterCancel(error: unknown): Promise<void> {
+  /** Open Install and connect on Acme Mail, press Install, Cancel, then `end` the install. */
+  async function endInstallAfterCancel(
+    end: (install: ReturnType<typeof deferred<unknown>>) => void,
+  ): Promise<void> {
     const install = deferred<unknown>();
     renderInstallScene({ installMarketplacePlugin: vi.fn().mockReturnValue(install.promise) });
     fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
@@ -480,10 +485,38 @@ describe('install and connect', () => {
     fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
     await cancelDialog(dialog);
     await act(async () => {
-      install.reject(error);
+      end(install);
       await install.promise.catch(() => undefined);
     });
+    await readsDelivered();
   }
+
+  const refuseInstallAfterCancel = (error: unknown): Promise<void> =>
+    endInstallAfterCancel((install) => {
+      install.reject(error);
+    });
+
+  it("whose install went through after its Cancel with a reload that fell short is reported under the list's header", async () => {
+    const receipt = installReceipt();
+    await endInstallAfterCancel((install) => {
+      install.resolve({
+        ...receipt,
+        reload: { ...receipt.reload, awaiting_respawn: [{ name: 'serve-a', keys: ['TAI_KEY'] }] },
+      });
+    });
+    const said = screen.getByText('Acme Mail was installed.');
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), said)).toBe(true);
+    expect(screen.getByText('serve-a')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('whose install went through whole after its Cancel says nothing', async () => {
+    await endInstallAfterCancel((install) => {
+      install.resolve(installReceipt());
+    });
+    expect(screen.queryByText(/was installed/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 
   it("whose install the server refused after its Cancel stands under the list's header", async () => {
     await refuseInstallAfterCancel(new Error('install refused'));
