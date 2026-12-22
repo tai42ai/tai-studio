@@ -11,6 +11,9 @@ import type { MeProjection } from '@tai42/api-client';
 import type { ReferenceHolder } from '@tai42/api-client';
 
 // @public
+export function awaitUnlessAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T>;
+
+// @public
 export type ChannelConversationRoute = Exclude<ConversationRouteView, {
     readonly door: typeof API_ROUTE_DOOR;
 }>;
@@ -127,6 +130,8 @@ export interface PluginLoadInputs {
     readonly declaredRoutePanels: readonly string[];
     // (undocumented)
     readonly mounts: Readonly<Record<string, string>>;
+    // (undocumented)
+    readonly signal?: AbortSignal;
 }
 
 // @public

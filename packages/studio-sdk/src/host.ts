@@ -19,7 +19,7 @@ export {
   usePluginContributions,
 } from './plugin/host-state';
 export type { PluginLoadInputs } from './plugin/registry';
-export { getContributions, loadPlugin } from './plugin/registry';
+export { awaitUnlessAborted, getContributions, loadPlugin } from './plugin/registry';
 export type {
   ChannelConversationRoute,
   HolderLinkContribution,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { __resetContributions, getContributions, loadPlugin } from './registry';
+import { __resetContributions, awaitUnlessAborted, getContributions, loadPlugin } from './registry';
 
 /** No route mounts and no declared route panels: the host inputs of a plugin that contributes none. */
 const NO_HOST_INPUTS = { mounts: {}, declaredRoutePanels: [] };
@@ -216,6 +216,50 @@ describe('plugin registry — loadPlugin', () => {
     // instead of pushing into an orphaned staged array that never commits.
     expect(deferred).toThrow(/registration is closed/i);
     expect(getContributions().pages).toHaveLength(0);
+  });
+
+  it('ends an entry that never settles when the host’s signal aborts, committing NOTHING', async () => {
+    const controller = new AbortController();
+    const reason = new Error('the host stopped waiting');
+    let late: () => void = () => undefined;
+    let settle: () => void = () => undefined;
+    const load = loadPlugin(
+      'acme',
+      (ctx) => {
+        ctx.registerPage(page('dashboard'));
+        late = () => {
+          ctx.registerPage(page('late'));
+        };
+        return new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+      },
+      { ...NO_HOST_INPUTS, signal: controller.signal },
+    );
+
+    controller.abort(reason);
+
+    await expect(load).rejects.toBe(reason);
+    expect(late).toThrow(/registration is closed/i);
+    // The entry's own end, coming late, commits nothing either.
+    settle();
+    await Promise.resolve();
+    expect(getContributions().pages).toHaveLength(0);
+  });
+
+  it('commits an entry that settles before the host’s signal aborts', async () => {
+    const controller = new AbortController();
+    await loadPlugin(
+      'acme',
+      async (ctx) => {
+        await Promise.resolve();
+        ctx.registerPage(page('dashboard'));
+      },
+      { ...NO_HOST_INPUTS, signal: controller.signal },
+    );
+    controller.abort();
+
+    expect(getContributions().pages.map((p) => p.path)).toEqual(['dashboard']);
   });
 
   it('stamps settings tabs and lets two plugins share a tab id', async () => {
@@ -678,5 +722,29 @@ describe('plugin registry — holder links', () => {
     );
     expect(() => late?.()).toThrow();
     expect(getContributions().holderLinks.size).toBe(0);
+  });
+});
+
+describe('awaitUnlessAborted', () => {
+  const never = new Promise<never>(() => undefined);
+
+  it('settles with the promise, with or without a signal', async () => {
+    const { signal } = new AbortController();
+    const failure = new Error('failed');
+
+    await expect(awaitUnlessAborted(Promise.resolve('done'), undefined)).resolves.toBe('done');
+    await expect(awaitUnlessAborted(Promise.resolve('done'), signal)).resolves.toBe('done');
+    await expect(awaitUnlessAborted(Promise.reject(failure), signal)).rejects.toBe(failure);
+  });
+
+  it('rejects with the signal’s reason once it aborts, or where it already has', async () => {
+    const controller = new AbortController();
+    const reason = new Error('stopped');
+    const waiting = awaitUnlessAborted(never, controller.signal);
+
+    controller.abort(reason);
+
+    await expect(waiting).rejects.toBe(reason);
+    await expect(awaitUnlessAborted(never, controller.signal)).rejects.toBe(reason);
   });
 });

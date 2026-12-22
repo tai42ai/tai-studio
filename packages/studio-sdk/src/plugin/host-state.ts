@@ -106,8 +106,9 @@ export interface PluginContributionsSnapshot {
 /**
  * Subscribe to the plugin host state and read the committed contributions. The
  * status drives re-renders as the load pass advances; `contributions` is only
- * meaningful once `status === 'ready'` (before then the pass has committed
- * nothing, so callers render their non-plugin content).
+ * meaningful once `status === 'ready'`. Until then a caller whose content depends on
+ * the contributions draws its loading state; one whose content only gains contributed
+ * parts draws its own and adds them at `ready`.
  */
 export function usePluginContributions(): PluginContributionsSnapshot {
   const status = useSyncExternalStore(subscribePluginHost, () => getPluginHostState().status);

@@ -39,9 +39,8 @@ test.describe(() => {
     await loginViaUi(page); // lands on the Dashboard; the shell starts the plugin load pass
 
     // Wait for the plugin BUNDLE to finish importing — it sets `window.__pluginReact`
-    // at module-eval, which is the same point it registers its page + tool panel. Core
-    // routes never block on the load pass, so we synchronise on it explicitly
-    // before driving a contributed panel.
+    // at module-eval, which is the same point it registers its page + tool panel — so
+    // the test drives the panel the pass committed, not the page's loading state.
     await page.waitForFunction(() => '__pluginReact' in window);
 
     // The tool list lives on the Tools page; the landing route lands on the Dashboard,

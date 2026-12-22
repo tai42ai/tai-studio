@@ -30,9 +30,11 @@
  *    error, integrity rejection), or a broken registry response is recorded
  *    LOUDLY and surfaced as an error card on the affected plugin's page — never a
  *    silent skip;
- *  - core routes never start or wait on this; a `/plugins/*` route starts a pass where
- *    none stands, and the plugin page resolves by the pass's status, never before it is
- *    `ready`.
+ *  - a plugin whose load does not end within {@link PLUGIN_LOAD_TIMEOUT_MS} is a loud
+ *    plugin load failure like any other, and the pass goes on to the next plugin;
+ *  - a core route never starts a pass; a `/plugins/*` route starts one where none stands;
+ *    a reader of contributed content, the tool page among them, waits for `ready` and
+ *    draws nothing contributed before it.
  */
 import type { ApiClient } from '@tai42/api-client';
 import { type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
@@ -48,10 +50,15 @@ export type ImportModule = (url: string) => Promise<unknown>;
 /**
  * Inject a plugin stylesheet as an SRI'd `<link rel="stylesheet">` and resolve
  * once it has loaded, with a remover that detaches it. Rejects if the stylesheet
- * fails to fetch or fails its integrity check. Injected so tests drive it without
- * a network or a real DOM.
+ * fails to fetch or fails its integrity check, and, with the link removed and the
+ * signal's reason, if `signal` aborts first. Injected so tests drive it without a
+ * network or a real DOM.
  */
-export type LoadStylesheet = (url: string, integrity: string) => Promise<() => void>;
+export type LoadStylesheet = (
+  url: string,
+  integrity: string,
+  signal: AbortSignal,
+) => Promise<() => void>;
 
 export interface PluginLoaderDeps {
   readonly api: Pick<ApiClient, 'listStudioPlugins'>;

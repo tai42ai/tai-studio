@@ -24,9 +24,8 @@
  *   - tool-run   — `studio_demo_form`'s schema-driven auto-form, filled + run, so
  *                  the shot shows a populated result card (never a required-field
  *                  validation error). The auto-form is used rather than
- *                  `studio_demo_echo`'s plugin panel because core routes do not
- *                  wait on plugin load — the custom panel races the route mount —
- *                  whereas the auto-form always renders, keeping this reproducible.
+ *                  `studio_demo_echo`'s plugin panel because it is the form most tools
+ *                  have, and it needs no plugin.
  *   - tool-run-in-flight — the same auto-form, filled + run, with the run's POST held
  *                  unanswered: the Run button holds its pending state ("Running…").
  *   - tool-run-attach — `model_call`'s run panel at its attachments field: an image link

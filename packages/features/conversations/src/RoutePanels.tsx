@@ -5,11 +5,11 @@
  * `RouteThreads` hands only the route NAME, so the slot looks the route up in the shared
  * route catalogue (the route picker's query, same cache key) to learn its door and
  * channel. It renders nothing until that read resolves to a `channel`-door row whose
- * channel has a committed panel the caller's projection covers. Core routes never wait
- * on the plugin pass: until it is `ready` the slot is empty, and it re-renders off the
- * host-state store once the pass commits. A throwing panel is contained in the
- * SDK's error card, named by the panel's title. The card and the panel are keyed by the
- * route: a crash, like what the panel holds, belongs to that route alone.
+ * channel has a committed panel the caller's projection covers. The slot is empty until
+ * the plugin pass is `ready`, and it re-renders off the host-state store once the pass
+ * commits. A throwing panel is contained in the SDK's error card, named by the panel's
+ * title. The card and the panel are keyed by the route: a crash, like what the panel
+ * holds, belongs to that route alone.
  */
 import { doorChannel, isChannelRoute } from '@tai42/api-client';
 import {
