@@ -93,12 +93,14 @@ export function RoleGrantEditor({
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const save = useMutation({
     mutationFn: (grants: RoleGrants) => api.updateRole(role.name, { grants }),
-    onSuccess: async (updated) => {
-      setDraft(effectiveLevelsOf(updated.grants, grantableTags));
+    onSuccess: (updated) => {
+      // The reply is the role as stored: it stands in the list at once, so a pick made after it
+      // is an edit over it, however the list's re-read ends.
+      queryClient.setQueryData<RoleBody[]>(rolesKey, (roles) =>
+        roles?.map((listed) => (listed.name === updated.name ? updated : listed)),
+      );
+      void queryClient.invalidateQueries({ queryKey: rolesKey });
       void queryClient.invalidateQueries({ queryKey: roleVersionsKey(role.name) });
-      // The draft is taken whole from the list's re-read, so the save, which holds the
-      // levels, ends with it.
-      await queryClient.invalidateQueries({ queryKey: rolesKey });
     },
     onError: (error) => {
       failedOnceGone({

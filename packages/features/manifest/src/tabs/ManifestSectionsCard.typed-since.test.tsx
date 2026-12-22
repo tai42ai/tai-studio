@@ -18,7 +18,7 @@ const applied = {
   fanout: { mode: 'local-only', note: 'only this worker reloaded' },
 };
 
-describe.each([
+const FIELDS = [
   {
     field: 'Add tool entries',
     button: 'Add tool entries',
@@ -31,32 +31,41 @@ describe.each([
     door: 'updateApiTools',
     text: 'list_agents',
   },
-] as const)('the field "$field" after its write', ({ field, button, door, text }) => {
-  async function press() {
-    const user = userEvent.setup();
-    const write = heldWrite();
-    renderWithProviders(<ManifestSectionsCard />, {
-      client: { [door]: write.write },
-      projection: fullProjection(),
-    });
-    const input = await screen.findByRole('textbox', { name: field });
-    await user.click(input);
-    await user.paste(text);
-    await user.click(screen.getByRole('button', { name: button }));
-    expect(write.write).toHaveBeenCalledOnce();
-    return { user, write, input };
-  }
+] as const;
 
+async function press({ field, button, door, text }: (typeof FIELDS)[number]) {
+  const user = userEvent.setup();
+  const write = heldWrite();
+  renderWithProviders(<ManifestSectionsCard />, {
+    client: { [door]: write.write },
+    projection: fullProjection(),
+  });
+  const input = await screen.findByRole('textbox', { name: field });
+  await user.click(input);
+  await user.paste(text);
+  await user.click(screen.getByRole('button', { name: button }));
+  expect(write.write).toHaveBeenCalledOnce();
+  return { user, write, input };
+}
+
+describe.each(FIELDS)('the field "$field" after its write', (tested) => {
   it('keeps the text typed since the press', async () => {
-    const { user, write, input } = await press();
+    const { user, write, input } = await press(tested);
     await user.type(input, 'x');
     await write.land(applied);
-    expect(input).toHaveValue(`${text}x`);
+    expect(input).toHaveValue(`${tested.text}x`);
   });
 
   it('is emptied of the text it sent', async () => {
-    const { write, input } = await press();
+    const { write, input } = await press(tested);
     await write.land(applied);
     expect(input).toHaveValue('');
   });
+});
+
+it('empties a name whose only change since the press is a space around it', async () => {
+  const { user, write, input } = await press(FIELDS[1]);
+  await user.type(input, ' ');
+  await write.land(applied);
+  expect(input).toHaveValue('');
 });

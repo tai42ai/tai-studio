@@ -341,4 +341,13 @@ describe('ServedEndpointsPage — the create form after its create', () => {
     });
     expect(slug).toHaveValue('next');
   });
+
+  it('stands whole where the edit made since the press is a tool', async () => {
+    const { user, create, slug } = await sendByEnter();
+    await user.click(screen.getByRole('checkbox', { name: 'echo' }));
+    await create.land(created);
+    expect(slug).toHaveValue('beta');
+    expect(screen.getByRole('checkbox', { name: 'sum' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'echo' })).toBeChecked();
+  });
 });

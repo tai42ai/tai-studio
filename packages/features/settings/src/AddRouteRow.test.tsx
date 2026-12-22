@@ -108,4 +108,11 @@ describe('the route of an add', () => {
     expect(screen.getByRole('checkbox', { name: 'Dynamic pattern' })).not.toBeChecked();
     expect(addButton('s1')).toBeEnabled();
   });
+
+  it('leaves no pattern behind for the next route', async () => {
+    const { user, add } = await pressAdd();
+    await add.land({ scope_id: 's1', url: '/x' });
+    await user.click(screen.getByRole('checkbox', { name: 'Dynamic pattern' }));
+    expect(screen.getByLabelText('Pattern (regex) for route added to s1')).toHaveValue('');
+  });
 });

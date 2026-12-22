@@ -563,17 +563,18 @@ describe('RolesTab', () => {
     expect(updateRole).toHaveBeenCalledOnce();
   });
 
-  describe('the levels while the re-read after a save runs', () => {
-    async function saveToolsRead() {
+  describe('a level picked while the list is read again after a save', () => {
+    const saved = role({ grants: { tools: 'read', config: 'none', hooks: 'none' } });
+
+    async function saveThenPick() {
       const user = userEvent.setup();
       const reread = deferred<RoleBody[]>();
       const listRoles = vi
-        .fn(() => reread.promise)
-        .mockResolvedValueOnce([role({ grants: { tools: 'write' } })]);
-      const saved = role({ grants: { tools: 'read', config: 'none', hooks: 'none' } });
-      const updateRole = vi.fn().mockResolvedValue(saved);
+        .fn(() => Promise.resolve([saved]))
+        .mockResolvedValueOnce([role({ grants: { tools: 'write' } })])
+        .mockReturnValueOnce(reread.promise);
       renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
-        client: baseStub([], { listRoles, updateRole }),
+        client: baseStub([], { listRoles, updateRole: vi.fn().mockResolvedValue(saved) }),
       });
       await selectRole(user, 'editor');
       const level = (group: string): HTMLElement =>
@@ -586,33 +587,33 @@ describe('RolesTab', () => {
         expect(listRoles).toHaveBeenCalledTimes(2);
       });
       await settleReads();
-      return { user, reread, saved, config: level('config') };
+      await user.click(level('config'));
+      return { reread, listRoles, level };
     }
 
-    it('take no pick the re-read would take back', async () => {
-      const { user, reread, saved, config } = await saveToolsRead();
-      expect(config).toBeDisabled();
-      await user.click(config);
-      const picked = config.getAttribute('aria-checked');
+    it('stands once it lands', async () => {
+      const { reread, level } = await saveThenPick();
       await act(async () => {
         reread.resolve([saved]);
         await reread.promise;
       });
       await settleReads();
-      expect(config).toHaveAttribute('aria-checked', picked);
-      await user.click(config);
-      expect(config).toBeChecked();
+      expect(level('config')).toBeChecked();
+      expect(level('tools')).toBeChecked();
     });
 
-    it('are free again after a re-read that failed', async () => {
-      const { user, reread, config } = await saveToolsRead();
+    it('stands over a re-read that failed, and over the next good one', async () => {
+      const { reread, listRoles, level } = await saveThenPick();
       await act(async () => {
         reread.reject(new ApiError('bad gateway', 502));
         await reread.promise.catch(() => undefined);
       });
       await settleReads();
-      await user.click(config);
-      expect(config).toBeChecked();
+      refocusWindow();
+      await settleReads();
+      expect(listRoles).toHaveBeenCalledTimes(3);
+      expect(level('config')).toBeChecked();
+      expect(level('tools')).toBeChecked();
     });
   });
 

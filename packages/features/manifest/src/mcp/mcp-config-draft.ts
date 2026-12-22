@@ -227,17 +227,30 @@ export interface ConfigDraft {
 }
 
 /**
+ * Tells this editor's own save from another's change: a server move is its own only as the first
+ * one since the press of the save that sent `sent`, and only to exactly that. A later move to the
+ * same entries is somebody else's. The answer is asked once per move, as it is met.
+ */
+function useOwnMove(sent: readonly unknown[] | undefined): (moved: string) => boolean {
+  const [met, setMet] = useState(sent);
+  return (moved) => {
+    setMet(sent);
+    return sent !== met && moved === JSON.stringify(sent);
+  };
+}
+
+/**
  * The two-view working-list draft. The FORM view drives `servers`; the JSON view
  * drives `text`; a view switch converts one into the other so neither goes stale. A
  * server-side move (a save that normalizes the config, or a background refetch) is
  * ADOPTED only when it is safe — the draft carries no unsaved edits, or already equals
  * the new server config; a move landing under differing unsaved edits keeps the draft, and
- * is a CONFLICT it surfaces unless the server moved to `savedEntries`, what this editor's
- * latest save sent.
+ * is a CONFLICT it surfaces unless the move is this editor's own save, which sent
+ * `sentEntries`.
  */
 export function useConfigDraftState(
   initialEntries: readonly Record<string, unknown>[],
-  savedEntries: readonly unknown[] | undefined,
+  sentEntries: readonly unknown[] | undefined,
 ): ConfigDraft {
   const baseline = JSON.stringify(initialEntries);
   const [view, setView] = useState<ConfigView>('form');
@@ -273,13 +286,15 @@ export function useConfigDraftState(
   // down the instant its own save lands, dropping the keyboard caret and the "Saved"
   // badge/fleet report. Re-seeding leaves the operator in the view they chose.
   const [seededFrom, setSeededFrom] = useState(baseline);
+  const isOwnMove = useOwnMove(sentEntries);
   if (seededFrom !== baseline) {
     const adopt = draftSignature === seededFrom || draftSignature === baseline;
+    const own = isOwnMove(baseline);
     setSeededFrom(baseline);
     if (adopt) {
       servers.follow(initialEntries);
       seedText();
-    } else setConflict(baseline !== JSON.stringify(savedEntries));
+    } else setConflict(!own);
   }
 
   const dirty = draftSignature !== baseline;
@@ -362,7 +377,9 @@ export function useMcpConfigDraft({
   const sessionGeneratedKeysRef = useRef<Set<string>>(new Set());
   const paste = useSecretPasteMutation(sessionGeneratedKeysRef);
   const save = useMcpSaveMutation();
-  const draft = useConfigDraftState(initialEntries, save.variables?.mcp);
+  // A refused save moved nothing; one that failed after its manifest write did.
+  const refused = save.isError && save.replies.length === 0;
+  const draft = useConfigDraftState(initialEntries, refused ? undefined : save.variables?.mcp);
 
   useRegisterDirty(draft.dirty);
 

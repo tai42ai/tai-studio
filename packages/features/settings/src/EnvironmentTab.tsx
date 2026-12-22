@@ -30,7 +30,7 @@
  * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
  * of a read on screen is said above the screen's content, the draft kept. Save waits while
  * the copy is being read again, its re-read is paused offline, or its last re-read failed.
- * The rows are held while a save runs and until the re-read it starts has ended.
+ * The rows are held while a save runs and until the variables it left are read back.
  * Read-only config mode disables every control.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
@@ -145,6 +145,7 @@ function EnvSaveFooter({
   disabled,
   copyUnsettled,
   pending,
+  awaitingCopy,
   onSave,
 }: {
   readonly readOnly: boolean;
@@ -152,6 +153,8 @@ function EnvSaveFooter({
   /** The copy the rows were read from is not settled: the button is held, its focus kept. */
   readonly copyUnsettled: boolean;
   readonly pending: boolean;
+  /** A save landed and the variables it left are not read back yet. */
+  readonly awaitingCopy: boolean;
   readonly onSave: () => void;
 }): ReactNode {
   if (readOnly) return null;
@@ -173,14 +176,20 @@ function EnvSaveFooter({
           <Spinner label="Applying" />
           Applying settings across the fleet - this can take up to 30 seconds.
         </span>
+      ) : awaitingCopy ? (
+        <span role="status" style={pendingStyle}>
+          Saved. The variables can be edited once they are read back from the server.
+        </span>
       ) : null}
     </div>
   );
 }
 
 interface EditorProps {
-  /** The reads the editor's copy comes from; Save waits until each is settled. */
-  readonly reads: readonly UseQueryResult[];
+  /** The read the rows come from; Save waits until it is settled. */
+  readonly envRead: UseQueryResult;
+  /** The read the owned keys come from; Save waits until it is settled. */
+  readonly schemaRead: UseQueryResult;
   readonly initialEnv: Record<string, string>;
   readonly initialSecretKeys: readonly string[];
   readonly ownedSecret: Map<string, boolean>;
@@ -191,7 +200,8 @@ interface EditorProps {
 }
 
 function EnvironmentEditor({
-  reads,
+  envRead,
+  schemaRead,
   initialEnv,
   initialSecretKeys,
   ownedSecret,
@@ -219,16 +229,16 @@ function EnvironmentEditor({
     },
   );
 
-  // The rows are taken whole from the re-read a save ends in, so none is edited until it lands.
-  const [rereading, setRereading] = useState(false);
+  // The rows are taken whole from the copy read after a save, so none is edited over the copy the
+  // save left out of date: this is the time that copy was read.
+  const [outdatedAt, setOutdatedAt] = useState<number | null>(null);
+  const awaitingCopy = outdatedAt !== null && envRead.dataUpdatedAt <= outdatedAt;
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (body: EnvSave) => api.setEnvConfig(body),
     onSuccess: () => {
-      setRereading(true);
-      void queryClient.invalidateQueries({ queryKey: envConfigKey }).finally(() => {
-        setRereading(false);
-      });
+      setOutdatedAt(queryClient.getQueryState(envConfigKey)?.dataUpdatedAt ?? null);
+      void queryClient.invalidateQueries({ queryKey: envConfigKey });
     },
     onError: (error) => {
       failedOnceGone({ error, scope: 'environment', about: 'save the environment' });
@@ -238,7 +248,7 @@ function EnvironmentEditor({
   const isValid = !editor.hasBlankKey && !editor.hasDuplicateKey;
   // The body diffs the rows against the copy read; over a copy whose re-read is in
   // flight, paused or failed, a removed key may be missing from it and so never posted as ''.
-  const copyUnsettled = reads.some((read) => !isSettledRead(read));
+  const copyUnsettled = !isSettledRead(envRead) || !isSettledRead(schemaRead);
 
   // Report to the enclosing tab guard whenever the editable state has diverged from
   // the server baseline, so a tab switch / navigation / unload confirms before the
@@ -272,7 +282,7 @@ function EnvironmentEditor({
 
   return (
     <Card>
-      <fieldset disabled={mutation.isPending || rereading} style={heldRowsStyle}>
+      <fieldset disabled={mutation.isPending || awaitingCopy} style={heldRowsStyle}>
         <div style={headerStyle}>
           <h3 style={headingStyle}>Environment variables</h3>
           {readOnly ? null : (
@@ -341,6 +351,7 @@ function EnvironmentEditor({
         disabled={!isValid}
         copyUnsettled={copyUnsettled}
         pending={mutation.isPending}
+        awaitingCopy={awaitingCopy}
         onSave={onSave}
       />
     </Card>
@@ -384,7 +395,8 @@ export function EnvironmentTab({ readOnly, lineEnds }: EnvironmentTabProps): Rea
 
   return (
     <EnvironmentEditor
-      reads={[envQuery, schemaQuery]}
+      envRead={envQuery}
+      schemaRead={schemaQuery}
       initialEnv={env}
       initialSecretKeys={secret_keys}
       ownedSecret={ownedSecret}

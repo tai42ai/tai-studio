@@ -1401,7 +1401,7 @@ describe('HooksPage — a form after its write', () => {
     return { user, write: register, field: name };
   }
 
-  async function sendVerifier() {
+  async function sendVerifier(typedTopic = 'events.created') {
     const user = userEvent.setup({ delay: null });
     const bind = heldWrite();
     renderWithProviders(<HooksPage search={{}} />, {
@@ -1417,7 +1417,7 @@ describe('HooksPage — a form after its write', () => {
     const topic = within(form).getByLabelText('Topic');
     await openSelect(user, 'Verifier');
     await user.click(await screen.findByRole('option', { name: 'shared_secret' }));
-    await user.type(topic, 'events.created{Enter}');
+    await user.type(topic, `${typedTopic}{Enter}`);
     expect(bind.write).toHaveBeenCalledOnce();
     return { user, write: bind, field: topic };
   }
@@ -1457,5 +1457,31 @@ describe('HooksPage — a form after its write', () => {
     const { write, field } = await sendVerifier();
     await write.land({ topic: 'events.created', verifier: 'shared_secret' });
     expect(field).toHaveValue('');
+  });
+
+  it('keeps the whole hook where the edit made since the press is its topic', async () => {
+    const { user, write, field } = await sendHook();
+    const topic = within(screen.getByRole('form', { name: 'Register hook' })).getByLabelText(
+      'Topic',
+    );
+    await user.type(topic, 'x');
+    await write.land({ registered: true, name: 'greet' });
+    expect(field).toHaveValue('greet');
+    expect(topic).toHaveValue('events.createdx');
+  });
+
+  it('keeps the whole binding where the edit made since the press is its config', async () => {
+    const { user, write, field } = await sendVerifier();
+    const config = screen.getByLabelText('Config (JSON)');
+    await user.click(config);
+    await user.paste('{"header":"X-Sig"}');
+    await write.land({ topic: 'events.created', verifier: 'shared_secret' });
+    expect(field).toHaveValue('events.created');
+    expect(config).toHaveValue('{"header":"X-Sig"}');
+  });
+
+  it('sends a topic typed with spaces around it without them', async () => {
+    const { write } = await sendVerifier(' events.created ');
+    expect(write.write).toHaveBeenCalledWith('events.created', { verifier: 'shared_secret' });
   });
 });
