@@ -4,6 +4,7 @@
  * offers none of them), and the share it sends.
  */
 import type { PresetDetail as PresetDetailView } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,7 +18,6 @@ import {
   record,
   renderWithProviders,
   type StubApiClient,
-  unheldLineEnds,
   versions,
 } from './test-utils';
 

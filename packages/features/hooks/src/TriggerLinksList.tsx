@@ -20,8 +20,6 @@ import {
   ErrorState,
   ownsRecord,
   ScrollRegion,
-  type ShareRefusal,
-  shareRefusalLine,
   Skeleton,
   Table,
   TBody,
@@ -76,10 +74,7 @@ function OpenTriggerLinkDialog({
   const close = (): void => {
     dialogs.close(dialog);
   };
-  const failedAfterClose = (scope: string, about: string) =>
-    dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-      lineEnds.failed({ error, scope, about });
-    });
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'create':
       return <CreateTriggerLinkDialog key={key} onClose={close} />;
@@ -90,20 +85,13 @@ function OpenTriggerLinkDialog({
           kind="trigger_link"
           name={dialog.link.name}
           sharedWith={dialog.link.shared_with}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            lineEnds.failed(shareRefusalLine(refusal, `trigger link ${dialog.link.name}`));
-          })}
+          onFailed={onFailed}
           onClose={close}
         />
       );
     case 'revoke':
       return (
-        <RevokeTriggerLinkDialog
-          key={key}
-          name={dialog.name}
-          onFailed={failedAfterClose('revoke trigger link', `revoke trigger link ${dialog.name}`)}
-          onClose={close}
-        />
+        <RevokeTriggerLinkDialog key={key} name={dialog.name} onFailed={onFailed} onClose={close} />
       );
   }
 }

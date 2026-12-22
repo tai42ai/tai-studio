@@ -11769,6 +11769,7 @@ export function createApiClient(config: ApiConfig): {
     readonly isMcpNotLoadedError: (error: unknown) => boolean;
     readonly isReloadingError: (error: unknown) => boolean;
     readonly isWorkerLeavingError: (error: unknown) => boolean;
+    readonly isCompletionOwedError: (error: unknown) => boolean;
     readonly failedReplyRoll: typeof failedReplyRoll;
 };
 

@@ -391,10 +391,12 @@ function PageActionButtons({
 /** The header's "Add a person": the create dialog over a `human`, with its roles read. */
 function AddPersonDialog({
   onCreated,
+  onOwed,
   onFailed,
   onClose,
 }: {
   readonly onCreated: (principal: Principal) => void;
+  readonly onOwed: (text: string) => void;
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
@@ -407,6 +409,7 @@ function AddPersonDialog({
       kind="human"
       roles={roles}
       onCreated={onCreated}
+      onOwed={onOwed}
       onFailed={onFailed}
       onClose={onClose}
     />
@@ -442,7 +445,8 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
   };
   const onPrincipalActLanded = async (text: string | null): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: membersKey });
-    setOwed(text);
+    // An act that owes nothing leaves an earlier act's owed text standing.
+    if (text !== null) setOwed(text);
   };
   const retry = (): void => {
     void listing.refetch();
@@ -546,6 +550,11 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
             setActive(null);
           }}
           onCompleted={onCompleted}
+          onOwed={(text) => {
+            setActive(null);
+            void queryClient.invalidateQueries({ queryKey: memberActionsKey });
+            void onPrincipalActLanded(text);
+          }}
         />
       ) : null}
       {addDialog !== null ? (
@@ -554,6 +563,12 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
           onCreated={(principal) => {
             adding.close(addDialog);
             void readAgainAfterPrincipalCreated(queryClient, principal);
+          }}
+          onOwed={(text) => {
+            adding.close(addDialog);
+            void readAgainAfterPrincipalCreated(queryClient, { kind: 'human' }).then(() => {
+              setOwed(text);
+            });
           }}
           onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
           onClose={() => {

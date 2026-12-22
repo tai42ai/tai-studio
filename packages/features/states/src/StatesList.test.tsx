@@ -5,7 +5,7 @@
  * document by its `kind` (a missing kind is a loud alert; a name clash prompts Replace).
  */
 import { ApiError, apiRoutes } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,6 @@ import {
   grantedProjection,
   renderWithFullAccess,
   type StubApiClient,
-  unheldWriteEnds,
 } from './test-utils';
 
 function stateRow(over: Record<string, unknown> = {}) {
@@ -57,7 +56,7 @@ function listClient(rows: readonly unknown[], over: Partial<StubApiClient> = {})
 
 describe('StatesList', () => {
   it("keeps the rows over a failed re-read, said on the screen's line", async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([], {
         listStates: vi
           .fn()
@@ -72,7 +71,7 @@ describe('StatesList', () => {
   });
 
   it('renders every column, with person as a primary badge and the lazy consumers count', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()]),
     });
 
@@ -86,7 +85,7 @@ describe('StatesList', () => {
   });
 
   it('the lazy Templates cell renders the attachments count', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()]),
     });
     const row = await screen.findByTestId('state-row-profile');
@@ -100,7 +99,7 @@ describe('StatesList', () => {
     const pending = new Promise((resolve) => {
       resolveAttachments = resolve;
     });
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()], {
         listStateAttachments: vi.fn().mockReturnValue(pending),
       }),
@@ -113,7 +112,7 @@ describe('StatesList', () => {
   });
 
   it('a failing attachments read degrades the Templates cell to — with the error on title', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()], {
         listStateAttachments: vi.fn().mockRejectedValue(new Error('attachments down')),
       }),
@@ -123,7 +122,7 @@ describe('StatesList', () => {
   });
 
   it('a failing consumers read degrades that cell to — with the error on title', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()], {
         stateConsumers: vi.fn().mockRejectedValue(new Error('consumers down')),
       }),
@@ -136,7 +135,7 @@ describe('StatesList', () => {
   it('selecting a row navigates to ?state=', async () => {
     const user = userEvent.setup({ delay: null });
     const { navigate } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()]),
       },
@@ -146,7 +145,7 @@ describe('StatesList', () => {
   });
 
   it('the empty state offers Declare state', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([]),
     });
     expect(await screen.findByText('No states declared')).toBeInTheDocument();
@@ -158,7 +157,7 @@ describe('StatesList', () => {
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce([stateRow()]);
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: {
         listStates,
         getStateStats: vi.fn().mockResolvedValue({ records: 4 }),
@@ -174,7 +173,7 @@ describe('StatesList', () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn();
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()], { putState }),
       },
@@ -197,7 +196,7 @@ describe('StatesList', () => {
       .fn()
       .mockRejectedValue(new ApiError('state has records; cannot change a declared field', 409));
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()], { putState }),
       },
@@ -229,7 +228,7 @@ describe('StatesList', () => {
       .mockRejectedValueOnce(narrows())
       .mockResolvedValueOnce({ kind: 'state-template', name: 'notes', version: 3, migrated: 2 });
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()], { putStateTemplate }),
       },
@@ -266,7 +265,7 @@ describe('StatesList', () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue({ kind: 'state-template', name: 'notes' });
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()], { putStateTemplate }),
       },
@@ -293,7 +292,7 @@ describe('StatesList', () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue({ kind: 'state-template', name: 'notes' });
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()], { putStateTemplate }),
       },
@@ -315,7 +314,7 @@ describe('StatesList', () => {
   });
 
   it("the consumers count excludes families that can't be listed", async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()], {
         stateConsumers: vi.fn().mockResolvedValue([
           {
@@ -333,7 +332,7 @@ describe('StatesList', () => {
   });
 
   it('the master pane is compact when a state is open (numeric/time columns dropped)', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected="profile" />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected="profile" />, {
       client: listClient([stateRow()]),
     });
     const row = await screen.findByTestId('state-row-profile');
@@ -345,7 +344,7 @@ describe('StatesList', () => {
   });
 
   it('a failing records read degrades that cell to — with the error on title', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()], {
         getStateStats: vi.fn().mockRejectedValue(new Error('stats down')),
       }),
@@ -355,7 +354,7 @@ describe('StatesList', () => {
   });
 
   it('formats the Updated cell, falling back for a null or unparseable value', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([
         stateRow({ name: 'never', updated_at: null }),
         stateRow({ name: 'bad', updated_at: 'not-a-date' }),
@@ -371,7 +370,7 @@ describe('StatesList', () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn().mockResolvedValue({ name: 'newone', attachments: [] });
     const { navigate } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()], { putState }),
       },
@@ -402,7 +401,7 @@ describe('StatesList', () => {
         }),
       );
       const { navigate } = renderWithFullAccess(
-        <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+        <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
         {
           client: listClient([], {
             listStates: vi
@@ -439,7 +438,7 @@ describe('StatesList', () => {
 
   it('the empty state opens the create dialog', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([]),
     });
     await user.click(await screen.findByText('No states declared'));
@@ -453,7 +452,7 @@ describe('StatesList', () => {
   it('Upload rejects a file that is not JSON', async () => {
     const user = userEvent.setup({ delay: null });
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()]),
       },
@@ -471,7 +470,7 @@ describe('StatesList', () => {
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockRejectedValueOnce(new Error('replace denied'));
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()], { putStateTemplate }),
       },
@@ -496,7 +495,7 @@ describe('StatesList access', () => {
     ['a state', apiRoutes.put_api_states_name],
     ['a template', apiRoutes.put_api_state_templates_name],
   ])('offers Upload to a caller who may write only %s', async (_what, route) => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()]),
       projection: grantedProjection(route),
     });
@@ -505,7 +504,7 @@ describe('StatesList access', () => {
 
   it('draws no Upload, hint or file input for a caller who may write neither', async () => {
     const { container } = renderWithFullAccess(
-      <StatesList writeEnds={unheldWriteEnds} selected={undefined} />,
+      <StatesList writeEnds={unheldLineEnds} selected={undefined} />,
       {
         client: listClient([stateRow()]),
         projection: grantedProjection(apiRoutes.get_api_states),
@@ -520,7 +519,7 @@ describe('StatesList access', () => {
   const DECLARE_NOTE = 'Declaring a state is outside your access.';
 
   it('offers Declare state, in the header and the empty state, to a caller who may write one', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([]),
       projection: grantedProjection(apiRoutes.put_api_states_name),
     });
@@ -532,7 +531,7 @@ describe('StatesList access', () => {
   });
 
   it('says declaring is outside the access of a caller who may write only a template', async () => {
-    renderWithFullAccess(<StatesList writeEnds={unheldWriteEnds} selected={undefined} />, {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([]),
       projection: grantedProjection(apiRoutes.put_api_state_templates_name),
     });

@@ -43,7 +43,7 @@ import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { DeleteRouteDialog } from './DeleteRouteDialog';
 import { conversationRoutesKey } from './keys';
 import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
-import { RouteFormDialog, type RouteSaveFailure } from './RouteFormDialog';
+import { RouteFormDialog } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
 import { failedOnPage, type WriteLine, type WriteLineEnds } from './write-line';
 
@@ -114,11 +114,6 @@ function OpenRouteDialog({
           key={dialogs.key}
           {...(dialog.kind === 'edit' ? { initial: dialog.route } : {})}
           onClose={close}
-          onFailed={failedAfterClose(({ error, routeName }: RouteSaveFailure) => ({
-            scope: 'save route',
-            about: `${dialog.kind === 'create' ? 'create' : 'save'} route ${routeName}`,
-            error,
-          }))}
         />
       );
     case 'share':

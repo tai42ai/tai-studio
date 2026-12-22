@@ -15,7 +15,8 @@ import {
   routeItemsOf,
   Skeleton,
   Stack,
-  WriteFailure,
+  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -30,16 +31,22 @@ import {
   VersionsCard,
 } from './plugin-detail-cards';
 import { PluginDetailDialogs } from './plugin-detail-dialogs';
+import { RefusedActionLine } from './refused-action-line';
 import { usePluginDetail } from './use-plugin-detail';
 
 export function PluginDetail({
   refValue,
+  lineEnds,
+  refusalLine,
   onBack,
 }: {
   readonly refValue: string;
+  /** The page's line of an action refused once its dialog is gone, and what stands on it. */
+  readonly lineEnds: WriteLineEnds;
+  readonly refusalLine: Required<WriteFailureProps> | null;
   readonly onBack: () => void;
 }): ReactNode {
-  const detail = usePluginDetail(refValue);
+  const detail = usePluginDetail(refValue, lineEnds);
   const { detailQuery, installedQuery, advisoriesQuery, actions } = detail;
 
   if (detail.slash < 0) {
@@ -113,13 +120,7 @@ export function PluginDetail({
         ) : null}
 
         {actions.result !== null ? <ActionResultCard result={actions.result} /> : null}
-        {actions.refusal !== null ? (
-          <WriteFailure
-            error={actions.refusal.error}
-            scope={actions.refusal.write}
-            about={`${actions.refusal.write} ${actions.refusal.ref}`}
-          />
-        ) : null}
+        <RefusedActionLine line={refusalLine} storeOffSaid={actions.storeRefusalMessage !== null} />
 
         <AdvisoriesStrip
           isLoadingError={advisoriesQuery.isLoadingError}
@@ -136,6 +137,7 @@ export function PluginDetail({
         <PluginDetailDialogs
           dialogs={detail.dialogs}
           actions={actions}
+          lineEnds={lineEnds}
           refValue={refValue}
           detail={plugin}
           routeItems={routeItems}

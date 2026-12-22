@@ -30,13 +30,14 @@ import {
   SubjectSection,
   type TargetKind,
   useExecutionKeyBinding,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
 import { ScheduleContractSection } from './ScheduleContractSection';
 import { ScheduleFields } from './ScheduleFields';
 import { ScheduleSpecFields } from './ScheduleSpecFields';
-import { type AddScheduleFailure, useAddSchedule } from './use-add-schedule';
+import { useAddSchedule } from './use-add-schedule';
 import { useScheduleBinding } from './use-schedule-binding';
 import { useScheduleContract } from './use-schedule-contract';
 import { useScheduleExecutionKeys } from './use-schedule-execution-key';
@@ -66,7 +67,7 @@ export function AddScheduleDialog({
 }: {
   readonly onClose: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (failure: AddScheduleFailure) => void;
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   const fields = useScheduleFields();
   const { target, validation } = fields;

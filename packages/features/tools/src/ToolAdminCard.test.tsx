@@ -12,6 +12,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { fullProjection, renderWithProviders, scopedProjection } from './test-utils';
 import { ToolAdminCard } from './ToolAdminCard';
 
+/** A broadcast one worker never confirmed. */
+const unconverged = (op: string) => ({
+  op,
+  reachable: true,
+  local_only: false,
+  results: [{ name: 'serve-b', outcome: 'timed_out', payload: null, error: null, detail: null }],
+  error: null,
+});
+
 const fleetOk = (op: string) => ({
   op,
   reachable: true,
@@ -121,7 +130,7 @@ describe('ToolAdminCard', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Remove tool' }));
 
-    expect(await screen.findByText(heading('remove'))).toBeVisible();
+    expect(await screen.findByText(heading('remove tool echo'))).toBeVisible();
     expect(screen.getByText(heading('reload'))).toBeVisible();
   });
 
@@ -218,5 +227,40 @@ describe('ToolAdminCard — a remove that ends after its confirm was cancelled',
     expect(screen.getByText(line)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove tool' }));
     expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
+  /** Cancel `echo`'s remove while it runs, then send `echo-two`'s. */
+  async function removeBoth() {
+    const echo = heldWrite();
+    const two = heldWrite();
+    const user = await removeEcho(
+      vi.fn((tool: unknown) =>
+        (tool as { name: string }).name === 'echo' ? echo.write() : two.write(),
+      ),
+    );
+    await user.type(screen.getByLabelText('Name'), '-two');
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tool' }),
+    );
+    return { echo, two };
+  }
+
+  it('keeps a refusal where a later remove lands', async () => {
+    const { echo, two } = await removeBoth();
+    await echo.refuse(new Error('unknown kind'));
+    await two.land(fleetOk('remove_tool'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Could not remove tool echo: unknown kind')).toBeInTheDocument();
+  });
+
+  it('keeps the report of a remove that did not converge where a later one converges, naming its tool', async () => {
+    const { echo, two } = await removeBoth();
+    await echo.land(unconverged('remove_tool'));
+    await two.land(fleetOk('remove_tool'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText(reportHeading('1 worker did not converge — remove tool echo')),
+    ).toBeInTheDocument();
   });
 });

@@ -1,7 +1,14 @@
 /** The Storage screen's delete dialogs: one object, and one directory. A delete the
  * server refuses because something still names the object answers 409 with its
  * holders; the dialog stays open and lists them as links. */
-import { ConfirmDialog, errorMessage, ErrorState, HolderList, useApi } from '@tai42/studio-sdk';
+import {
+  ConfirmDialog,
+  errorMessage,
+  ErrorState,
+  HolderList,
+  useApi,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -47,7 +54,7 @@ export function DeleteResourceDialog({
   readonly door: StorageDoor;
   readonly onDeleted: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -64,7 +71,7 @@ export function DeleteResourceDialog({
       onDeleted();
     },
     onError: (error) => {
-      onFailed(error);
+      onFailed({ error, scope: 'delete resource', about: `delete file ${id}` });
     },
   });
 
@@ -105,7 +112,7 @@ export function DeleteDirDialog({
   readonly door: StorageDoor;
   readonly onDeleted: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -122,7 +129,7 @@ export function DeleteDirDialog({
       onDeleted();
     },
     onError: (error) => {
-      onFailed(error);
+      onFailed({ error, scope: 'delete directory', about: `delete directory ${dir}` });
     },
   });
 

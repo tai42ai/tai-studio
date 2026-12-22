@@ -7,6 +7,7 @@ import {
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
   settleReads,
+  unheldLineEnds,
 } from '@tai42/test-support';
 import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -113,7 +114,11 @@ describe('EnvironmentTab unsaved-changes guard', () => {
     renderWithProviders(
       <GuardedTabs
         items={[
-          { value: 'env', label: 'Environment', content: <EnvironmentTab readOnly={false} /> },
+          {
+            value: 'env',
+            label: 'Environment',
+            content: <EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />,
+          },
           { value: 'other', label: 'Other', content: <div>other panel</div> },
         ]}
         defaultValue="env"
@@ -140,7 +145,11 @@ describe('EnvironmentTab unsaved-changes guard', () => {
     renderWithProviders(
       <GuardedTabs
         items={[
-          { value: 'env', label: 'Environment', content: <EnvironmentTab readOnly /> },
+          {
+            value: 'env',
+            label: 'Environment',
+            content: <EnvironmentTab lineEnds={unheldLineEnds} readOnly />,
+          },
           { value: 'other', label: 'Other', content: <div>other panel</div> },
         ]}
         defaultValue="env"
@@ -173,7 +182,7 @@ describe('EnvironmentTab reads', () => {
     const getSettingsSchema = vi.fn(() =>
       down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve(schemaFixture()),
     );
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ getEnvConfig, getSettingsSchema }),
     });
     const user = userEvent.setup();
@@ -200,7 +209,7 @@ describe('EnvironmentTab reads', () => {
       down = true;
       return saved();
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getEnvConfig,
         getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
@@ -253,7 +262,7 @@ describe('EnvironmentTab reads', () => {
       held = true;
       return saved();
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getEnvConfig,
         getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
@@ -289,7 +298,7 @@ describe('EnvironmentTab reads', () => {
 
   it('holds Save while a re-read is paused offline, until it lands back online', async () => {
     const getEnvConfig = vi.fn(() => Promise.resolve(envFixture()));
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getEnvConfig,
         getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
@@ -315,7 +324,7 @@ describe('EnvironmentTab reads', () => {
   });
 
   it('walls a failed opening read with its own text and Retry', async () => {
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getEnvConfig: () => Promise.resolve(envFixture()),
         getSettingsSchema: () => Promise.reject(new ApiError('schema down', 503)),
@@ -330,7 +339,9 @@ describe('EnvironmentTab', () => {
   it('offers a secret toggle for an unowned key and saves the updated marks', async () => {
     const user = userEvent.setup();
     const setEnvConfig = vi.fn(saved);
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: baseStub(setEnvConfig) });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub(setEnvConfig),
+    });
 
     const row = (await screen.findByLabelText('Name of variable OPENAI_API_KEY')).closest('li');
     expect(row).not.toBeNull();
@@ -362,7 +373,7 @@ describe('EnvironmentTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const row = (await screen.findByLabelText('Name of variable FOO')).closest('li');
     expect(row).not.toBeNull();
@@ -383,7 +394,7 @@ describe('EnvironmentTab', () => {
       ),
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const row = (await screen.findByLabelText('Name of variable FOO')).closest('li');
     // The per-row Remove in the env-map editor is a routine list-item control; it stays
@@ -405,7 +416,7 @@ describe('EnvironmentTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const row = (await screen.findByLabelText('Name of variable B')).closest('li');
     expect(row).not.toBeNull();
@@ -424,7 +435,9 @@ describe('EnvironmentTab', () => {
     const setEnvConfig = vi.fn(() =>
       Promise.reject(new ApiError(message, 503, 'mcp-server-starting')),
     );
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: baseStub(setEnvConfig) });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub(setEnvConfig),
+    });
 
     const row = (await screen.findByLabelText('Name of variable FOO')).closest('li');
     expect(row).not.toBeNull();
@@ -451,7 +464,7 @@ describe('EnvironmentTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const keyInput = await screen.findByLabelText('Name of variable A');
     await user.clear(keyInput);
@@ -464,7 +477,9 @@ describe('EnvironmentTab', () => {
   });
 
   it('does not offer a secret toggle for a settings-owned key', async () => {
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: baseStub() });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub(),
+    });
 
     const row = (await screen.findByLabelText('Name of variable TAI_PORT')).closest('li');
     expect(row).not.toBeNull();
@@ -474,7 +489,9 @@ describe('EnvironmentTab', () => {
 
   it('masks a secret-marked row and reveals it on toggle', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: baseStub() });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub(),
+    });
 
     await screen.findByLabelText('Name of variable FOO');
     const container = screen.getByTestId('env-secret-FOO');
@@ -503,7 +520,7 @@ describe('EnvironmentTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig: vi.fn(degradedSave),
     });
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const valueInput = await screen.findByLabelText('Value of variable A');
     await user.clear(valueInput);
@@ -523,7 +540,9 @@ describe('EnvironmentTab', () => {
 
   it('disables every control in read-only mode', async () => {
     const setEnvConfig = vi.fn(saved);
-    renderWithProviders(<EnvironmentTab readOnly={true} />, { client: baseStub(setEnvConfig) });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={true} />, {
+      client: baseStub(setEnvConfig),
+    });
 
     expect(await screen.findByLabelText('Name of variable FOO')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
@@ -641,7 +660,9 @@ describe('EnvironmentTab — a key the deployment sets', () => {
   }
 
   it('locks every row the server names: read-only, the badge, the note, and Remove kept', async () => {
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: deploymentStub() });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: deploymentStub(),
+    });
 
     await screen.findByLabelText('Name of variable TAI_PORT');
     // The alias PORT is no settings field's env var, yet the server names it, so it locks too.
@@ -667,7 +688,9 @@ describe('EnvironmentTab — a key the deployment sets', () => {
   });
 
   it('describes a locked row inputs by the lock text and its note', async () => {
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: deploymentStub() });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: deploymentStub(),
+    });
 
     const lock = "Set by the deployment Stored value not used; the deployment's value applies.";
     expect(await screen.findByLabelText('Name of variable TAI_PORT')).toHaveAccessibleDescription(
@@ -690,7 +713,7 @@ describe('EnvironmentTab — a key the deployment sets', () => {
         },
       ],
     };
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getEnvConfig: vi.fn(() => Promise.resolve(envFixture())),
         getSettingsSchema: vi.fn(() => Promise.resolve(deploymentSchema)),
@@ -707,7 +730,7 @@ describe('EnvironmentTab — a key the deployment sets', () => {
   it('carries the locked rows unchanged on Save', async () => {
     const user = userEvent.setup();
     const setEnvConfig = vi.fn(saved);
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: deploymentStub(setEnvConfig),
     });
 
@@ -725,7 +748,7 @@ describe('EnvironmentTab — a key the deployment sets', () => {
   it('deletes the stored copy of a locked key through Remove', async () => {
     const user = userEvent.setup();
     const setEnvConfig = vi.fn(saved);
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: deploymentStub(setEnvConfig),
     });
 
@@ -742,7 +765,9 @@ describe('EnvironmentTab — a key the deployment sets', () => {
 
   it('keeps a new row editable while its typed name passes through a locked key', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: deploymentStub() });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: deploymentStub(),
+    });
 
     await screen.findByLabelText('Name of variable TAI_PORT');
     await user.click(screen.getByRole('button', { name: 'Add variable' }));
@@ -760,7 +785,7 @@ describe('EnvironmentTab — a key the deployment sets', () => {
   it('keeps a new row that names a locked key editable, and saves the value typed', async () => {
     const user = userEvent.setup();
     const setEnvConfig = vi.fn(saved);
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: deploymentStub(setEnvConfig),
     });
 
@@ -790,7 +815,7 @@ describe('EnvironmentTab — a key the deployment sets', () => {
 describe('EnvironmentTab — a save that rolls a worker recycle', () => {
   it('shows every recycled worker and the writer recycling itself, and no restart list', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub(vi.fn(() => rolledSave(false))),
     });
     await screen.findByLabelText('Name of variable OPENAI_API_KEY');
@@ -815,7 +840,7 @@ describe('EnvironmentTab — a save that rolls a worker recycle', () => {
 
   it('says where a stopped recycle stopped and lists the workers still waiting for a restart', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EnvironmentTab readOnly={false} />, {
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub(vi.fn(() => rolledSave(true))),
     });
     await screen.findByLabelText('Name of variable OPENAI_API_KEY');
@@ -833,7 +858,9 @@ describe('EnvironmentTab — a save that rolls a worker recycle', () => {
 
   it('shows no recycle section for a save that carried no recycle-class key', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: baseStub(vi.fn(saved)) });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub(vi.fn(saved)),
+    });
     await screen.findByLabelText('Name of variable OPENAI_API_KEY');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -848,7 +875,9 @@ describe('EnvironmentTab — a failed save that carries a recycle roll', () => {
   it('shows the roll beside the error', async () => {
     const user = userEvent.setup();
     const setEnvConfig = vi.fn(() => Promise.reject(failureWithRoll()));
-    renderWithProviders(<EnvironmentTab readOnly={false} />, { client: baseStub(setEnvConfig) });
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub(setEnvConfig),
+    });
 
     const row = (await screen.findByLabelText('Name of variable OPENAI_API_KEY')).closest('li');
     expect(row).not.toBeNull();

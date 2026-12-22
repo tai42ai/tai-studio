@@ -27,6 +27,7 @@ import {
   placeRefusal,
   StateBindingSection,
   type TargetKind,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent } from 'react';
 
@@ -68,7 +69,7 @@ export interface RegisterHookFormProps {
    */
   readonly onClose?: () => void;
   /** Told each refusal, for the seat of a host whose dialog may be gone. */
-  readonly onFailed?: (error: unknown) => void;
+  readonly onFailed?: WriteLineEnds['failed'];
 }
 
 export function RegisterHookForm({

@@ -28,7 +28,6 @@ import {
   FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
-  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -317,9 +316,3 @@ export async function clickWhenInteractable(
   });
   await user.click(element);
 }
-
-/** A share host's page ends for a test that renders the host without its page. */
-export const unheldLineEnds: WriteLineEnds = {
-  opened: () => undefined,
-  failed: () => undefined,
-};

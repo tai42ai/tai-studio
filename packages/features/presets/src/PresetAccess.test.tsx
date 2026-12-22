@@ -6,6 +6,7 @@
  * out, and a deep-linked version is marked in the history.
  */
 import { ApiError, apiRoutes, type MeProjection } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,6 @@ import {
   record,
   renderWithProviders,
   type StubApiClient,
-  unheldLineEnds,
   versions,
 } from './test-utils';
 

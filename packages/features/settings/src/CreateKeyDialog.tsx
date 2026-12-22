@@ -1,8 +1,8 @@
 /**
  * The create-key dialog: collects user_id, description, scopes (or Full access) and
  * policy fields, refuses before sending what the server would refuse, mints a new
- * key, and hands the raw `sk-…` string back to the caller exactly once before
- * clearing the form and mutation state.
+ * key, and hands the raw `sk-…` string back to the caller exactly once. The answer
+ * is the key's only showing, so the dialog cannot be left while the create runs.
  */
 import type { MeProjection, PrincipalRef } from '@tai42/api-client';
 import {
@@ -13,6 +13,7 @@ import {
   isFullProjection,
   useApi,
   useCapabilities,
+  useNavigationGuard,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -48,12 +49,14 @@ function KeyOwnerField({
   projection,
   owner,
   onOwnerChange,
+  onOwed,
   onFailed,
 }: {
   readonly isAdmin: boolean;
   readonly projection: MeProjection | null;
   readonly owner: PrincipalRef | null;
   readonly onOwnerChange: (owner: PrincipalRef | null) => void;
+  readonly onOwed: (text: string) => void;
   readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   return (
@@ -69,6 +72,7 @@ function KeyOwnerField({
             value={owner}
             describedBy={PRINCIPAL_HINT_ID}
             onChange={onOwnerChange}
+            onOwed={onOwed}
             onFailed={onFailed}
           />
         </>
@@ -86,6 +90,7 @@ export function CreateKeyDialog({
   scopeIds,
   fullAccessAvailable,
   onMinted,
+  onOwed,
   onFailed,
   onClose,
 }: {
@@ -94,7 +99,10 @@ export function CreateKeyDialog({
   readonly fullAccessAvailable: boolean;
   /** The key was minted: the host closes the dialog. */
   readonly onMinted: (apiKey: string, principal: PrincipalRef | null) => void;
-  /** Told every refusal: of the key's create, and of a principal's create in its owner picker. */
+  /** Told the server's text of a principal the owner picker created whose create did not finish,
+   *  once the dialog is gone. */
+  readonly onOwed: (text: string) => void;
+  /** Told a principal's refused create in the owner picker whose form is gone. */
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
@@ -114,15 +122,14 @@ export function CreateKeyDialog({
   // default (self-ownership), swapped by the admin picker to a service principal.
   const [owner, setOwner] = useState<PrincipalRef | null>(projection?.principal ?? null);
   const mutation = useMutation({
-    mutationFn: (body: CreateKeyBody) => api.createApiKey(body),
-    onSuccess: (apiKey) => {
+    mutationFn: ({ body }: { readonly body: CreateKeyBody; readonly owner: PrincipalRef | null }) =>
+      api.createApiKey(body),
+    onSuccess: (apiKey, sent) => {
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
-      onMinted(apiKey, owner);
-    },
-    onError: (error, { user_id }) => {
-      onFailed({ error, scope: 'create API key', about: `create the API key for ${user_id}` });
+      onMinted(apiKey, sent.owner);
     },
   });
+  useNavigationGuard(mutation.isPending, () => false);
 
   const submit = (): void => {
     // A submit starts with no verdict of an earlier save.
@@ -144,13 +151,14 @@ export function CreateKeyDialog({
     }
     // A failed condition Test does NOT block save — the server re-validates at
     // enforcement; a non-blocking warning next to Save is the only signal.
-    mutation.mutate(request.body);
+    mutation.mutate({ body: request.body, owner });
   };
 
   return (
     <Dialog
       title="Create API key"
       open
+      dismissable={!mutation.isPending}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -161,6 +169,7 @@ export function CreateKeyDialog({
           projection={projection}
           owner={owner}
           onOwnerChange={setOwner}
+          onOwed={onOwed}
           onFailed={onFailed}
         />
         <KeyFormFields
@@ -194,7 +203,7 @@ export function CreateKeyDialog({
         </p>
       ) : null}
       <div style={dialogActionsStyle}>
-        <Button type="button" onClick={onClose}>
+        <Button type="button" onClick={onClose} disabled={mutation.isPending}>
           Cancel
         </Button>
         <Button

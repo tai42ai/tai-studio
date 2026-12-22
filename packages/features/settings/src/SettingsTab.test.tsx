@@ -4,6 +4,7 @@ import {
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  unheldLineEnds,
 } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -117,7 +118,7 @@ function saved(): ReturnType<ApiClient['setEnvConfig']> {
 describe('SettingsTab', () => {
   it('renders one card per group with a typed input per field and a required marker', async () => {
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByRole('heading', { name: 'AppSettings' })).toBeInTheDocument();
     expect(screen.getByText('tai42_app.settings')).toBeInTheDocument();
@@ -130,7 +131,7 @@ describe('SettingsTab', () => {
   it('masks a secret field and reveals it on toggle', async () => {
     const user = userEvent.setup();
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const secret = await screen.findByLabelText('api_key *');
     expect(secret).toHaveAttribute('type', 'password');
@@ -142,7 +143,7 @@ describe('SettingsTab', () => {
 
   it('renders a nested-group field as a non-editable reference', async () => {
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const ref = await screen.findByTestId('settings-nested-redis');
     expect(ref).toHaveTextContent('RedisSettings');
@@ -157,7 +158,7 @@ describe('SettingsTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);
@@ -220,7 +221,7 @@ describe('SettingsTab', () => {
         }),
       ),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);
@@ -244,7 +245,7 @@ describe('SettingsTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig: vi.fn(() => Promise.reject(new ApiError(message, 503, 'mcp-server-starting'))),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);
@@ -265,7 +266,7 @@ describe('SettingsTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<SettingsTab readOnly={true} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={true} />, { client });
 
     expect(await screen.findByLabelText('port')).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: 'debug' })).toBeDisabled();
@@ -282,7 +283,7 @@ describe('SettingsTab', () => {
     const client = stubClient({
       getSettingsSchema: vi.fn(() => Promise.resolve({ groups: [] })),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByText('No settings')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
@@ -292,7 +293,7 @@ describe('SettingsTab', () => {
     const client = stubClient({
       getSettingsSchema: vi.fn().mockRejectedValue(new Error('schema unavailable')),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('schema unavailable');
   });
@@ -327,7 +328,7 @@ describe('SettingsTab', () => {
       ],
     };
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schema)) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const input = await screen.findByLabelText('pg_host');
     // Unset value, and the placeholder is an honest em-dash — not an empty string that
@@ -428,7 +429,7 @@ describe('SettingsTab — fields the deployment sets', () => {
 
   it('shows each deployment-set field read-only with its value and the lock text', async () => {
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(lockedFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const host = await screen.findByLabelText('host');
     expect(host).toBeDisabled();
@@ -462,7 +463,7 @@ describe('SettingsTab — fields the deployment sets', () => {
       ],
     };
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(described)) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByLabelText('host')).toHaveAccessibleDescription(
       'Set by the deployment The bind address.',
@@ -482,7 +483,7 @@ describe('SettingsTab — fields the deployment sets', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(lockedFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const host = await screen.findByLabelText('host');
     await user.type(host, 'x');
@@ -508,7 +509,7 @@ describe('SettingsTab — a failed save that carries a recycle roll', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig: vi.fn(() => Promise.reject(failureWithRoll())),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);

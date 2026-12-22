@@ -1103,4 +1103,21 @@ describe('SystemPage — a reload that ends after its confirm was cancelled', ()
     await user.click(opener);
     expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
+
+  it('keeps a refusal beside the report of a later reload that lands', async () => {
+    const first = heldWrite();
+    const second = heldWrite();
+    const { user, opener } = await cancelReload(
+      vi.fn().mockImplementationOnce(first.write).mockImplementationOnce(second.write),
+    );
+    await user.click(opener);
+    await user.click(screen.getByRole('button', { name: 'Reload config' }));
+
+    await first.refuse(new ApiError('the bus is down', 502));
+    await second.land(converged('w1'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText('Could not reload the worker config: the bus is down'),
+    ).toBeInTheDocument();
+  });
 });

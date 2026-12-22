@@ -112,7 +112,7 @@ function renderDialog({
 } = {}) {
   const dialog = (
     <StaticToolDisplayNamesProvider names={toolDisplayNames}>
-      <RouteFormDialog initial={initial} onClose={onClose} onFailed={vi.fn()} />
+      <RouteFormDialog initial={initial} onClose={onClose} />
     </StaticToolDisplayNamesProvider>
   );
   return renderWithProviders(

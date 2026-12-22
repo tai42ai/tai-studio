@@ -20,7 +20,6 @@ import {
   NavigationProvider,
   SystemKindsProvider,
   ThemeProvider,
-  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -31,9 +30,6 @@ import { expect, type Mock, vi } from 'vitest';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
-
-/** The page's write line, for a view rendered without its page. */
-export const unheldWriteEnds: WriteLineEnds = { opened: vi.fn(), failed: vi.fn() };
 
 export interface RenderWithProvidersResult extends RenderResult {
   readonly navigate: Mock;

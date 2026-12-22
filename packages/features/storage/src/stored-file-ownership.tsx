@@ -8,7 +8,6 @@ import {
   Button,
   ownsRecord,
   RecordShareDialog,
-  type ShareRefusal,
   shareRefusalLine,
   storedFilesKey,
   storedFilesQuery,
@@ -50,7 +49,8 @@ function StoredFileShareDialog({
   onClose,
 }: {
   readonly row: StoredFileRow;
-  readonly onFailed: (refusal: ShareRefusal) => void;
+  /** Told every refused share and unshare. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -62,7 +62,9 @@ function StoredFileShareDialog({
       share={(audience) => api.shareFile(row.id, { with: audience })}
       unshare={() => api.unshareFile(row.id)}
       onLanded={() => queryClient.invalidateQueries({ queryKey: storedFilesKey })}
-      onFailed={onFailed}
+      onFailed={(refusal) => {
+        onFailed(shareRefusalLine(refusal, `file ${row.id}`));
+      }}
       onClose={onClose}
     />
   );
@@ -92,9 +94,7 @@ export function StoredFileShareAction({
         <StoredFileShareDialog
           key={dialogs.key}
           row={row}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            ends.failed(shareRefusalLine(refusal, `file ${row.id}`));
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

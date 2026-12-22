@@ -42,7 +42,6 @@ import { storageEntryRoot, storageInfoKey, templateNamesKey } from './keys';
 import { ResourceBrowser } from './ResourceBrowser';
 import { monoStyle } from './storage-view';
 import { StorageDetail } from './StorageDetail';
-import type { UploadFailure } from './upload-data';
 import { UploadDialog } from './UploadDialog';
 import { type StorageDoors, useStorageDoors } from './use-storage-doors';
 
@@ -215,9 +214,7 @@ function StorageHeader({
           key={uploading.key}
           door={upload}
           existingIds={existingIds}
-          onFailed={uploading.failureOfDialogAct(uploadDialog, ({ error, what }: UploadFailure) => {
-            lineEnds.failed({ error, scope: 'upload resource', about: `upload ${what}` });
-          })}
+          onFailed={uploading.failureOfDialogAct(uploadDialog, lineEnds.failed)}
           onClose={() => {
             uploading.close(uploadDialog);
           }}

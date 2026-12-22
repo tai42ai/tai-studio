@@ -2,6 +2,7 @@
  * A link that names a hook (`?hook=`) lands on its row: the row is marked
  * `aria-current` on the accent tint, and a name the list does not hold says so.
  */
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +12,6 @@ import {
   hook,
   renderWithProviders,
   type StubApiClient,
-  unheldLineEnds,
 } from './test-utils';
 
 function client(): StubApiClient {

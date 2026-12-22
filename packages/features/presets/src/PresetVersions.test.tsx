@@ -3,6 +3,7 @@
  * rollback confirm calls `rollbackPreset` and invalidates the list + detail keys.
  */
 import { toolsListKey } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,7 +15,6 @@ import {
   fullProjection,
   renderWithProviders,
   type StubApiClient,
-  unheldLineEnds,
 } from './test-utils';
 
 function version(v: number, isCurrent: boolean) {

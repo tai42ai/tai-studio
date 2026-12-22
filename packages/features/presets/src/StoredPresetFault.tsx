@@ -88,13 +88,7 @@ export function StoredPresetFault({
           onClose={() => {
             dialogs.close(dialog);
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            lineEnds.failed({
-              error,
-              scope: 'delete preset',
-              about: `delete preset ${dialog.name}`,
-            });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onDeleted={() => {
             dialogs.close(dialog);
             // Every presets read walked the faulted row, so each reads again.

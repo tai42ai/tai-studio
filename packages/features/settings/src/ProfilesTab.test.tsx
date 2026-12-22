@@ -1,6 +1,12 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import { GuardedTabs } from '@tai42/studio-sdk';
-import { cancelDialog, heldWrite, refocusWindow, settleReads } from '@tai42/test-support';
+import {
+  cancelDialog,
+  heldWrite,
+  refocusWindow,
+  settleReads,
+  unheldLineEnds,
+} from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,7 +17,6 @@ import {
   fullProjection,
   renderWithProviders,
   scopedProjection,
-  unheldLineEnds,
 } from './test-utils';
 
 // -- fixtures ----------------------------------------------------------------

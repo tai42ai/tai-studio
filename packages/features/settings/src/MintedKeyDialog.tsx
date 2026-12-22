@@ -11,7 +11,15 @@
  * one-time link. Failures surface loudly inline.
  */
 import type { ClaimLinkCreated, PrincipalRef } from '@tai42/api-client';
-import { Button, CopyField, Dialog, errorMessage, ErrorState, useApi } from '@tai42/studio-sdk';
+import {
+  Button,
+  CopyField,
+  Dialog,
+  errorMessage,
+  ErrorState,
+  useApi,
+  useNavigationGuard,
+} from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { renderSVG } from 'uqr';
@@ -60,6 +68,7 @@ export function MintedKeyDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
+  useNavigationGuard(true, () => false);
   // The last link is held in local state (not `mutation.data`) so the QR stays
   // visible while a regenerate is in flight — each regenerate mints an independent
   // one-time link that replaces this one on success.
@@ -87,8 +96,8 @@ export function MintedKeyDialog({
       title="API key created"
       open
       // The raw key is shown once and cannot be retrieved again, and this dialog
-      // opens straight into that reveal — so it is undismissable for its whole
-      // life; the explicit Done below is the only way out.
+      // opens straight into that reveal — so neither a dismiss nor Back closes it
+      // for its whole life; the explicit Done below is the only way out.
       dismissable={false}
       onOpenChange={(next) => {
         if (!next) onClose();

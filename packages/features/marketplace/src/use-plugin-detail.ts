@@ -9,24 +9,23 @@ import {
   marketplacePluginKey,
   useApi,
   useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { marketplaceAdvisoriesKey } from './keys';
-import type { ActionDialog, ActionRefusal, ActionResult, ActiveAction } from './plugin-detail-data';
+import type { ActionDialog, ActionResult, ActiveAction } from './plugin-detail-data';
 
 /**
  * The host side of every action: each success records the receipt and invalidates the
  * whole query cache — a pip install/uninstall + reload can stale ANY server-derived
- * read. A failure is said here only where its dialog is gone; the store-off refusal
- * message reads the last failure, wherever it landed.
+ * read. The store-off refusal message reads the last failure, wherever it landed.
  */
 function usePluginActions() {
   const queryClient = useQueryClient();
   const [result, setResult] = useState<ActionResult | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
-  const [refusal, setRefusal] = useState<ActionRefusal | null>(null);
 
   const landed = (receipt: ActionResult): void => {
     setFailure(null);
@@ -75,24 +74,16 @@ function usePluginActions() {
       });
     },
     onFailed: setFailure,
-    /** A refusal whose dialog is gone; the store's own is the store-off message. */
-    onRefusedAfterClose: (refused: ActionRefusal) => {
-      if (!isFeatureDisabled(refused.error)) setRefusal(refused);
-    },
     /** Forget the failure a dialog recorded, on its close. */
     resetFailure: () => {
       setFailure(null);
     },
-    clearRefusal: () => {
-      setRefusal(null);
-    },
     result,
-    refusal,
     storeRefusalMessage,
   };
 }
 
-export function usePluginDetail(refValue: string) {
+export function usePluginDetail(refValue: string, lineEnds: WriteLineEnds) {
   const api = useApi();
   const dialogs = useOpenDialog<ActionDialog>();
 
@@ -126,7 +117,7 @@ export function usePluginDetail(refValue: string) {
     actions,
     dialogs,
     openAction: (kind: ActiveAction): void => {
-      actions.clearRefusal();
+      lineEnds.opened();
       dialogs.open({ kind });
     },
   };

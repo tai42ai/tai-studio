@@ -27,7 +27,7 @@ const SESSION_LINE =
   'Messages on this route reach this session; each reply goes back to whoever sent the message.';
 
 function renderDialog(client: StubApiClient) {
-  return renderWithProviders(<RouteFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
+  return renderWithProviders(<RouteFormDialog onClose={vi.fn()} />, {
     client: {
       listAgents: vi.fn().mockResolvedValue(agentListing(['assistant'])),
       listTools: vi.fn().mockResolvedValue([]),
@@ -252,7 +252,6 @@ describe('RouteFormDialog — Session target', () => {
       <RouteFormDialog
         initial={makeRoute({ target_kind: 'session', target_name: 'ses-1' })}
         onClose={vi.fn()}
-        onFailed={vi.fn()}
       />,
       {
         client: {

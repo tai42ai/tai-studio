@@ -3,6 +3,7 @@ import {
   type MarketplaceInstallPreview,
   type MarketplacePluginDetail,
 } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -31,7 +32,15 @@ describe('PluginDetail — install env dialog', () => {
       previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview(['DATABASE_URL'])),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/postgres-mcp" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/postgres-mcp"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const field = await screen.findByLabelText('DATABASE_URL');
@@ -61,7 +70,15 @@ describe('PluginDetail — install env dialog', () => {
       previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview(['DATABASE_URL'])),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/postgres-mcp" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/postgres-mcp"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const field = await screen.findByLabelText('DATABASE_URL');
@@ -91,7 +108,15 @@ describe('PluginDetail — install env dialog', () => {
         .mockResolvedValue(envPreview(['IOTA_CLIENT_ID', 'IOTA_CLIENT_SECRET'])),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="iota/relay" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="iota/relay"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const idField = await screen.findByLabelText('IOTA_CLIENT_ID');
@@ -127,7 +152,15 @@ describe('PluginDetail — install env dialog', () => {
       previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview(['IOTA_CLIENT_ID'])),
       installMarketplacePlugin: vi.fn(),
     };
-    renderWithProviders(<PluginDetail refValue="iota/relay" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="iota/relay"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     await screen.findByLabelText('IOTA_CLIENT_ID');
@@ -142,7 +175,15 @@ describe('PluginDetail — install env dialog', () => {
       previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview([])),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="iota/relay" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="iota/relay"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -223,7 +264,15 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
         ),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/llm-mcp" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/llm-mcp"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     // The env dialog opened solely because the preview reported missing env — the
@@ -261,7 +310,15 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
         ),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/llm-mcp" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/llm-mcp"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const field = await screen.findByLabelText('LLM_ENDPOINT');
@@ -292,7 +349,15 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
       previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreviewWith([], [])),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/llm-mcp" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/llm-mcp"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -327,7 +392,15 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
       previewMarketplaceInstall,
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/llm-mcp" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/llm-mcp"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -359,7 +432,15 @@ describe('PluginDetail — env dialog var selection and store-off state', () => 
         .mockResolvedValue(envPreview(['IOTA_CLIENT_ID', 'IOTA_CLIENT_SECRET'])),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="iota/relay" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="iota/relay"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const idField = await screen.findByLabelText('IOTA_CLIENT_ID');
@@ -397,7 +478,15 @@ describe('PluginDetail — env dialog var selection and store-off state', () => 
       previewMarketplaceInstall,
       installMarketplacePlugin: vi.fn(),
     };
-    renderWithProviders(<PluginDetail refValue="iota/relay" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="iota/relay"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
 

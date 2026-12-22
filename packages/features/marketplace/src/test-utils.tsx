@@ -41,6 +41,10 @@ import { act, render, type RenderResult, screen } from '@testing-library/react';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { type Mock, vi } from 'vitest';
 
+import type { MarketplaceSearch } from './filters';
+import { InstalledTab } from './InstalledTab';
+import { useUpgradeAll } from './use-upgrade-all';
+
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
 
@@ -520,4 +524,13 @@ export function browseReads(
     listMarketplaceCategories: vi.fn().mockResolvedValue(categories),
     listMarketplaceKinds: vi.fn().mockResolvedValue(kinds),
   };
+}
+
+/** The Installed tab under the page's upgrade-all run. */
+export function InstalledTabOnPage({
+  search,
+}: {
+  readonly search: MarketplaceSearch;
+}): ReactElement {
+  return <InstalledTab search={search} upgradeAll={useUpgradeAll()} />;
 }

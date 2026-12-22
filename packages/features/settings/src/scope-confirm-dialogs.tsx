@@ -3,12 +3,7 @@
  * pin public, unpin public — and the host that renders whichever the mapper holds
  * open. Each names the cascade its mutation triggers and surfaces its error inline.
  */
-import {
-  ConfirmDialog,
-  useApi,
-  type useOpenDialog,
-  type WriteFailureProps,
-} from '@tai42/studio-sdk';
+import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -22,18 +17,22 @@ export function DeleteScopeDialog({
 }: {
   readonly scopeId: string;
   readonly itemCount: number;
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'delete scope';
   const mutation = useMutation({
     mutationFn: () => api.removeScope(scopeId),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, true);
       onClose();
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope, about: `delete scope ${scopeId}` });
+    },
   });
   return (
     <ConfirmDialog
@@ -41,7 +40,7 @@ export function DeleteScopeDialog({
       confirmLabel="Delete scope"
       pendingLabel="Deleting"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'delete scope' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -64,18 +63,22 @@ export function RemoveLastUrlDialog({
 }: {
   readonly scopeId: string;
   readonly url: string;
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'remove last URL';
   const mutation = useMutation({
     mutationFn: () => api.removeUrlFromScope({ url }),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, true);
       onClose();
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope, about: `remove ${url} from scope ${scopeId}` });
+    },
   });
   return (
     <ConfirmDialog
@@ -83,7 +86,7 @@ export function RemoveLastUrlDialog({
       confirmLabel="Remove URL"
       pendingLabel="Removing"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'remove last URL' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -106,18 +109,22 @@ export function PinPublicDialog({
 }: {
   readonly url: string;
   readonly pattern?: string;
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'pin route public';
   const mutation = useMutation({
     mutationFn: () => api.pinRoutePublic(pattern === undefined ? { url } : { url, pattern }),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, false);
       onClose();
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope, about: `pin ${url} public` });
+    },
   });
   return (
     <ConfirmDialog
@@ -125,7 +132,7 @@ export function PinPublicDialog({
       confirmLabel="Pin public"
       pendingLabel="Pinning"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'pin route public' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -146,18 +153,22 @@ export function UnpinPublicDialog({
   onClose,
 }: {
   readonly url: string;
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'unpin public route';
   const mutation = useMutation({
     mutationFn: () => api.unpinPublicRoute(url),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, false);
       onClose();
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope, about: `unpin ${url}` });
+    },
   });
   return (
     <ConfirmDialog
@@ -165,7 +176,7 @@ export function UnpinPublicDialog({
       confirmLabel="Unpin"
       pendingLabel="Unpinning"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'unpin public route' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -186,23 +197,21 @@ export type MapperDialog =
   | { readonly kind: 'last-url'; readonly scopeId: string; readonly url: string }
   | { readonly kind: 'delete'; readonly scopeId: string; readonly itemCount: number };
 
-/** The confirm the mapper holds open, and where its refusal lands: in the confirm while it is open, `onFailed` once it is gone. */
+/** The confirm the mapper holds open, and where its refusal lands: in the confirm while it is
+ *  open, on the page's line once it is gone. */
 export function MapperConfirmDialog({
   dialogs,
-  onFailed,
+  lineEnds,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<MapperDialog>>;
-  readonly onFailed: (failure: WriteFailureProps) => void;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { dialog, key } = dialogs;
   if (dialog === null) return null;
   const close = (): void => {
     dialogs.close(dialog);
   };
-  const failedAfterClose = (scope: string, about: string) =>
-    dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-      onFailed({ error, scope, about });
-    });
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'pin':
       return (
@@ -210,29 +219,19 @@ export function MapperConfirmDialog({
           key={key}
           url={dialog.url}
           pattern={dialog.pattern}
-          onFailed={failedAfterClose('pin route public', `pin ${dialog.url} public`)}
+          onFailed={onFailed}
           onClose={close}
         />
       );
     case 'unpin':
-      return (
-        <UnpinPublicDialog
-          key={key}
-          url={dialog.url}
-          onFailed={failedAfterClose('unpin public route', `unpin ${dialog.url}`)}
-          onClose={close}
-        />
-      );
+      return <UnpinPublicDialog key={key} url={dialog.url} onFailed={onFailed} onClose={close} />;
     case 'last-url':
       return (
         <RemoveLastUrlDialog
           key={key}
           scopeId={dialog.scopeId}
           url={dialog.url}
-          onFailed={failedAfterClose(
-            'remove last URL',
-            `remove ${dialog.url} from scope ${dialog.scopeId}`,
-          )}
+          onFailed={onFailed}
           onClose={close}
         />
       );
@@ -242,7 +241,7 @@ export function MapperConfirmDialog({
           key={key}
           scopeId={dialog.scopeId}
           itemCount={dialog.itemCount}
-          onFailed={failedAfterClose('delete scope', `delete scope ${dialog.scopeId}`)}
+          onFailed={onFailed}
           onClose={close}
         />
       );

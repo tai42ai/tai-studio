@@ -10,6 +10,23 @@ import { CapabilityProvider } from '../hooks/useCapabilities';
 import { writeFailureReaders } from '../test-listing-refusals';
 import type { DirectoryRead } from './person-picker';
 
+/** A rejection shaped like the client's `ApiError` for a `503` whose body is `body`. */
+function unavailable(body: { readonly error: string } & Record<string, unknown>): Error {
+  return Object.assign(new Error(body.error), { status: 503, body });
+}
+
+/** The answer of an act that landed with its completion owed, saying `message`. */
+export const completionOwed = (message: string): Error =>
+  unavailable({ error: message, completion_owed: true });
+
+/** The `503` answers of an act that did not land. */
+export const UNLANDED: readonly (readonly [string, Error])[] = [
+  ['a reloading worker', unavailable({ error: 'reloading; retry shortly', reloading: true })],
+  ['a leaving worker', unavailable({ error: 'leaving; retry shortly', leaving: 'recycle' })],
+  ['an unbound identity', unavailable({ error: 'no identity provider is bound' })],
+  ['a starting worker', unavailable({ error: 'the worker is starting' })],
+];
+
 /** An administrator acting as principal `p-admin`. */
 export function adminProjection(): MeProjection {
   return {
@@ -33,6 +50,8 @@ export function renderAsAdmin(ui: ReactElement, client: Partial<ApiClient> = {})
   globalThis.sessionStorage.setItem('tai-studio.apiKey', 'sk-test');
   const api = {
     ...writeFailureReaders,
+    isCompletionOwedError: (error: unknown) =>
+      (error as { body?: { completion_owed?: unknown } }).body?.completion_owed === true,
     ...client,
     getMe: () => Promise.resolve(adminProjection()),
   } as unknown as ApiClient;

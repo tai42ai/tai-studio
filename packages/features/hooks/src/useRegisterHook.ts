@@ -4,7 +4,7 @@
  * clears the form through `onReset`.
  */
 import type { HookRegister } from '@tai42/api-client';
-import { invalidateBoundStateAttachments, useApi } from '@tai42/studio-sdk';
+import { invalidateBoundStateAttachments, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/react-query';
 
 import { HOOKS_KEY_ROOT } from './keys';
@@ -15,7 +15,8 @@ export function useRegisterHook({
   onReset,
 }: {
   readonly onClose?: () => void;
-  readonly onFailed?: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed?: WriteLineEnds['failed'];
   readonly onReset: () => void;
 }): UseMutationResult<unknown, Error, HookRegister> {
   const api = useApi();
@@ -31,8 +32,8 @@ export function useRegisterHook({
       }
       onReset();
     },
-    onError: (error) => {
-      onFailed?.(error);
+    onError: (error, { name }) => {
+      onFailed?.({ error, scope: 'save hook', about: `save hook ${name}` });
     },
   });
 }

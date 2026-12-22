@@ -5883,7 +5883,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "Requeue a failed pending save and apply its records now; answer its status after that.\n\n``applied`` when the save landed whole and is gone; ``calls`` or ``running`` while its calls\nare queued or running; ``failed`` (with ``last_error``) when it failed again."
+    "description": "Requeue a failed pending save and apply its records now; answer its status after that.\n\n``applied`` when the save landed whole and is gone; ``pending`` while its records wait behind an\nolder save, for a subject another write holds, or for the next try after a failure that may pass;\n``calls`` or ``running`` while its calls are queued or running; ``failed`` when it failed again.\n``last_error`` is the last failure recorded since the retry, ``null`` when there is none."
   },
   "rewind_session": {
     "input": {

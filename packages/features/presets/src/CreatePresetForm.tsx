@@ -20,7 +20,14 @@
  * binds a live tool), closes, and navigates the detail to the new preset.
  */
 import { apiRoutes } from '@tai42/api-client';
-import { Dialog, Field, StateBindingSection, useCanWrite, useFeatureOff } from '@tai42/studio-sdk';
+import {
+  Dialog,
+  Field,
+  StateBindingSection,
+  useCanWrite,
+  useFeatureOff,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
 
 import { ExtensionsField } from './ExtensionsField';
@@ -32,7 +39,6 @@ import { PresetIoFields } from './PresetIoFields';
 import { PresetKwargsEditor } from './PresetKwargsEditor';
 import { PresetSubmitFeedback } from './PresetSubmitFeedback';
 import { TagsInput } from './tags';
-import type { PresetCreateFailure } from './useCreatePreset';
 import { useCreatePresetDraft } from './useCreatePresetDraft';
 import { usePresetEnvKeys } from './usePresetEnvKeys';
 import { draftSchemasValid, usePresetMutations } from './usePresetMutations';
@@ -48,7 +54,7 @@ export function CreatePresetForm({
   /** The preset was created: the host closes the dialog. */
   readonly onCreated: (name: string) => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (failure: PresetCreateFailure) => void;
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   // The overlay tags input is HIDDEN when the tool_meta store is OFF: an author must
   // not type categorization tags that the OFF overlay would silently drop.

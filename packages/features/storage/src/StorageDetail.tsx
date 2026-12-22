@@ -253,9 +253,7 @@ export function StorageDetail({
             deleting.close(deleteDialog);
             leaveDeleted(id);
           }}
-          onFailed={deleting.failureOfDialogAct(deleteDialog, (error: unknown) => {
-            lineEnds.failed({ error, scope: 'delete resource', about: `delete ${id}` });
-          })}
+          onFailed={deleting.failureOfDialogAct(deleteDialog, lineEnds.failed)}
           onClose={() => {
             deleting.close(deleteDialog);
           }}

@@ -9,13 +9,6 @@ export interface ActionDialog {
   readonly kind: ActiveAction;
 }
 
-/** A refused action the page says: it landed once its dialog was gone. */
-export interface ActionRefusal {
-  readonly write: ActiveAction;
-  readonly ref: string;
-  readonly error: unknown;
-}
-
 /** The last completed action's receipt, rendered as an inline success line. */
 export interface ActionResult {
   readonly verb: string;

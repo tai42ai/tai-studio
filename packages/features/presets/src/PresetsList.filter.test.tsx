@@ -3,17 +3,13 @@
  * description (committed to `?q=` on Enter), the tag chips over the overlay tags
  * (kept in `?tags=`), and opening a preset keeping both.
  */
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PresetsList } from './PresetsList';
-import {
-  fullProjection,
-  renderWithProviders,
-  type StubApiClient,
-  unheldLineEnds,
-} from './test-utils';
+import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
 
 function preset(name: string, description: string) {
   return {

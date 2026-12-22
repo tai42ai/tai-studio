@@ -6,7 +6,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { deferred } from '../testing';
 import type { TeamThingsSubject } from './team-things';
 import { TeamThingsDialog, type TeamThingsViewRead } from './team-things-dialog';
-import { directoryRead, memberRow, renderAsAdmin } from './test-principal-harness';
+import {
+  completionOwed,
+  directoryRead,
+  memberRow,
+  renderAsAdmin,
+  UNLANDED,
+} from './test-principal-harness';
 
 /** A rejection the API client would throw for `status`. */
 function refusal(message: string, status: number): Error {
@@ -203,7 +209,9 @@ describe('TeamThingsDialog', () => {
         name: 'Enable',
       }),
     );
-    expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+    expect(
+      await screen.findByText(`Could not enable nightly (schedules): ${text}`),
+    ).toBeInTheDocument();
     expect(view.refetch).toHaveBeenCalledTimes(1);
   });
 
@@ -260,8 +268,8 @@ describe('TeamThingsDialog', () => {
   });
 
   it.each([
-    ['Transfer…', 'Transfer', 'transferTeamThing', 'transfer schedules nightly'],
-    ['Enable', 'Enable', 'enableTeamThing', 'enable schedules nightly'],
+    ['Transfer…', 'Transfer', 'transferTeamThing', 'transfer nightly (schedules)'],
+    ['Enable', 'Enable', 'enableTeamThing', 'enable nightly (schedules)'],
   ])('tells its host a refused %s, shown under the table', async (item, confirm, door, about) => {
     const refused = refusal('the thing is held', 409);
     const { onFailed } = renderDialog({ [door]: vi.fn().mockRejectedValue(refused) });
@@ -271,7 +279,7 @@ describe('TeamThingsDialog', () => {
       expect(press).toBeEnabled();
     });
     await userEvent.setup().click(press);
-    expect(await screen.findByText('the thing is held')).toBeInTheDocument();
+    expect(await screen.findByText(`Could not ${about}: the thing is held`)).toBeInTheDocument();
     expect(onFailed.mock.calls).toEqual([[{ error: refused, scope: 'Team things', about }]]);
   });
 
@@ -289,14 +297,14 @@ describe('TeamThingsDialog', () => {
       await Promise.resolve();
     });
     expect(onFailed.mock.calls).toEqual([
-      [{ error: refused, scope: 'Team things', about: 'disable presets digest' }],
+      [{ error: refused, scope: 'Team things', about: 'disable digest (presets)' }],
     ]);
   });
 
   it('tells its host no refusal of a transfer that landed with its notice owed', async () => {
     const text = "digest is Ada's now; its former owner is not yet told";
     const { onFailed } = renderDialog({
-      transferTeamThing: vi.fn().mockRejectedValue(refusal(text, 503)),
+      transferTeamThing: vi.fn().mockRejectedValue(completionOwed(text)),
     });
     await openRowAct('digest', 'Transfer…');
     const press = screen.getByRole('button', { name: 'Transfer' });
@@ -306,5 +314,43 @@ describe('TeamThingsDialog', () => {
     await userEvent.setup().click(press);
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(onFailed).not.toHaveBeenCalled();
+    expect(screen.queryByText('Something went wrong')).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it("holds each act's in-flight state in its own confirm, and names the record of a refusal", async () => {
+    const user = userEvent.setup();
+    const late = deferred<never>();
+    renderDialog({ disableTeamThing: vi.fn(() => late.promise) });
+    await openRowAct('digest', 'Disable');
+    const first = screen.getByRole('dialog', { name: 'Disable digest' });
+    await user.click(within(first).getByRole('button', { name: 'Disable' }));
+    await user.click(within(first).getByRole('button', { name: 'Cancel' }));
+    await openRowAct('nightly', 'Enable');
+    const second = screen.getByRole('dialog', { name: 'Enable nightly' });
+    expect(within(second).getByRole('button', { name: 'Enable' })).toBeEnabled();
+    expect(within(second).queryByRole('button', { name: /Enabling/ })).toBeNull();
+
+    await act(async () => {
+      late.reject(refusal('the thing is held', 409));
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('dialog', { name: 'Enable nightly' })).toBeInTheDocument();
+    expect(screen.getByText('Could not disable digest (presets): the thing is held')).toBeVisible();
+  });
+
+  it.each(UNLANDED)('reads a transfer answered %s as a refusal', async (_what, answer) => {
+    const { onFailed } = renderDialog({ transferTeamThing: vi.fn().mockRejectedValue(answer) });
+    await openRowAct('nightly', 'Transfer…');
+    const press = screen.getByRole('button', { name: 'Transfer' });
+    await waitFor(() => {
+      expect(press).toBeEnabled();
+    });
+    await userEvent.setup().click(press);
+    expect(
+      await screen.findByText(`Could not transfer nightly (schedules): ${answer.message}`),
+    ).toBeInTheDocument();
+    expect(onFailed).toHaveBeenCalledTimes(1);
   });
 });

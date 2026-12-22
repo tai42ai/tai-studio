@@ -2,6 +2,7 @@
  * The hook and trigger-link rows' ownership: the visibility and Disabled badges, the
  * owner's acts (another person's row offers none), and the share each sends.
  */
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,7 +14,6 @@ import {
   hook,
   renderWithProviders,
   triggerLink,
-  unheldLineEnds,
 } from './test-utils';
 import { TriggerLinksList } from './TriggerLinksList';
 

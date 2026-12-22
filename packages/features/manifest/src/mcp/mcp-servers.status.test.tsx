@@ -848,3 +848,134 @@ describe('McpServersSection — a deregister that ends after its confirm was can
     );
   });
 });
+
+describe('McpServersSection — a verdict whose server left its table', () => {
+  /** The section over a roster and a mounted status the test moves servers between. */
+  function renderMoving(
+    unbound: string[],
+    bound: string[],
+    over: Record<string, unknown>,
+  ): { readonly move: (unbound: string[], bound: string[]) => void } {
+    const at = { unbound, bound };
+    renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi.fn().mockImplementation(() =>
+          Promise.resolve({
+            bound: Object.fromEntries(at.bound.map((title) => [title, ['a']])),
+            failed: [],
+          }),
+        ),
+        listFailedMcps: vi
+          .fn()
+          .mockImplementation(() =>
+            Promise.resolve(
+              failedReport(at.unbound.map((title) => ({ title, status: 'timeout' }))),
+            ),
+          ),
+        getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+        getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+        ...over,
+      },
+    });
+    return {
+      move: (nextUnbound, nextBound) => {
+        at.unbound = nextUnbound;
+        at.bound = nextBound;
+      },
+    };
+  }
+  const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+  const heading = (scope: string) => reportHeading(`1 worker did not converge — ${scope}`);
+
+  it('keeps an open deregister confirm, and the shortfall it reports, once no server is unbound', async () => {
+    const deregister = heldWrite();
+    const { move } = renderMoving(['bad'], [], {
+      deregisterMcp: deregister.write,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Deregister bad' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Deregister' }),
+    );
+    move([], []);
+    await deregister.land(UNCONVERGED_RELOAD);
+    const dialog = screen.getByRole('dialog', { name: 'Deregister MCP server' });
+    expect(within(dialog).getByText(heading('deregister'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload all unbound' })).toBeNull();
+    await cancelDialog(dialog);
+    expect(screen.queryByText('Unbound servers')).toBeNull();
+  });
+
+  it('says a cancelled deregister that fell short once no server is unbound', async () => {
+    const deregister = heldWrite();
+    const { move } = renderMoving(['bad'], [], { deregisterMcp: deregister.write });
+    await user.click(await screen.findByRole('button', { name: 'Deregister bad' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Deregister' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    move([], []);
+    await deregister.land(UNCONVERGED_RELOAD);
+    expect(screen.getByText(heading('deregister bad'))).toBeInTheDocument();
+    expect(screen.queryByText('bad')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reload all unbound' })).toBeNull();
+  });
+
+  it('says a reload-all that did not converge once no server is unbound', async () => {
+    const reloadAll = heldWrite();
+    const { move } = renderMoving(['bad'], [], { reloadFailedMcps: reloadAll.write });
+    await user.click(await screen.findByRole('button', { name: 'Reload all unbound' }));
+    move([], ['bad']);
+    await reloadAll.land(UNCONVERGED_RELOAD);
+    expect(screen.getByText(heading('reload all unbound'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload all unbound' })).toBeNull();
+  });
+
+  it("says one server's reload in the table's place, naming it, once no row is left", async () => {
+    const reload = heldWrite();
+    const { move } = renderMoving(['bad'], [], { reloadMcp: reload.write });
+    await user.click(await screen.findByRole('button', { name: 'Reload' }));
+    move([], ['bad']);
+    await reload.land(UNCONVERGED_RELOAD);
+    expect(screen.getByText(heading('reload bad'))).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: /Unbound/ })).toBeNull();
+
+    await user.click(within(rowOf('bad')).getByRole('button', { name: 'Reload' }));
+    expect(screen.queryByText(heading('reload bad'))).toBeNull();
+  });
+
+  it("says one server's reload as the table's last row, naming it, while other rows are left", async () => {
+    const reload = heldWrite();
+    const { move } = renderMoving([], ['first', 'second'], { reloadMcp: reload.write });
+    await screen.findByText('first');
+    await user.click(within(rowOf('first')).getByRole('button', { name: 'Reload' }));
+    move(['first'], ['second']);
+    await reload.land(UNCONVERGED_RELOAD);
+    expect(
+      within(rowOf('second').nextElementSibling as HTMLElement).getByText(heading('reload first')),
+    ).toBeInTheDocument();
+  });
+
+  it("names a refused reload's server where its row has left", async () => {
+    const reload = heldWrite();
+    const { move } = renderMoving(['bad', 'other'], [], {
+      reloadMcp: reload.write,
+      deregisterMcp: vi.fn().mockResolvedValue(fleetOk('deregister_mcp')),
+    });
+    await user.click(
+      within((await screen.findByText('bad')).closest('tr') as HTMLElement).getByRole('button', {
+        name: 'Reload',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Deregister bad' }));
+    move(['other'], []);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Deregister' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText('bad')).toBeNull();
+    });
+    await reload.refuse(new Error('the server is gone'));
+    expect(screen.getByText('Could not reload bad: the server is gone')).toBeInTheDocument();
+  });
+});

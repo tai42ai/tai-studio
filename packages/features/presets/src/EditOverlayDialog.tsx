@@ -26,6 +26,7 @@ import {
   useCreateFolder,
   useReloadToolDisplayNames,
   useReportToolMetaRefusal,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useState } from 'react';
@@ -46,7 +47,7 @@ export function EditOverlayDialog({
   readonly folders: readonly Folder[];
   readonly onClose: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -73,7 +74,11 @@ export function EditOverlayDialog({
     },
     onError: (error) => {
       reportRefusal(error);
-      onFailed(error);
+      onFailed({
+        error,
+        scope: 'edit details',
+        about: `edit the details of preset ${toolName}`,
+      });
     },
   });
 

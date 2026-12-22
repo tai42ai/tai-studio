@@ -13,14 +13,14 @@ import {
   type RoleBody,
   type RoleGrants,
 } from '@tai42/api-client';
-import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { baseTierLabel, effectiveLevelsOf, featureGroupsOf } from './role-grants';
 import { RolesTab } from './RolesTab';
-import { decorBorderedControls, renderWithProviders, unheldLineEnds } from './test-utils';
+import { decorBorderedControls, renderWithProviders } from './test-utils';
 
 // -- fixtures ----------------------------------------------------------------
 

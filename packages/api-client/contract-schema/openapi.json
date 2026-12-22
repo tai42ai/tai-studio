@@ -4469,6 +4469,23 @@
         "title": "CompletedOrigin",
         "type": "object"
       },
+      "CompletionOwedError": {
+        "properties": {
+          "completion_owed": {
+            "const": true,
+            "description": "A change the request made landed; the error names it and what is not done.",
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "completion_owed"
+        ],
+        "type": "object"
+      },
       "ConditionCheckResult": {
         "description": "A jq policy-condition validation verdict.\n\n``result`` is the sampled allow/deny boolean, or ``null`` when no sample context was evaluated.",
         "properties": {
@@ -22466,7 +22483,7 @@
         "type": "object"
       },
       "StatePendingSaveRetried": {
-        "description": "A retried pending save's state after its records phase.\n\n``applied`` — it landed whole and is gone; ``pending`` — it waits behind an older save or a\ncontended subject; ``calls`` / ``running`` — its records applied and its calls are queued or\nrunning; ``failed`` — it failed again (``last_error`` says why).",
+        "description": "A retried pending save's state after its records phase.\n\n``applied`` — it landed whole and is gone; ``pending`` — its records are not applied yet: it waits\nbehind an older save, for a subject another write holds, or for its next try after a failure that\nmay pass; ``calls`` / ``running`` — its records applied and its calls are queued or running;\n``failed`` — it failed again. ``last_error`` is the last failure recorded since the retry, ``null`` when\nthere is none.",
         "properties": {
           "id": {
             "title": "Id",
@@ -30422,11 +30439,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/CompletionOwedError"
                 }
               }
             },
-            "description": "The request's change landed, and a step it owes after the change failed; the error names what landed and what is owed."
+            "description": "Marked \"completion_owed\", the answer is no refusal: a change the request made landed, and the error names it and what is not done."
           }
         },
         "security": [
@@ -30550,7 +30567,7 @@
         ]
       },
       "post": {
-        "description": "Create a ``human`` or ``service`` principal and apply its role (admin only).\n\nThe door mints a ``user_id`` when absent. A duplicate id, the deployment's own id, and an id in the\nplatform's reserved ``system:`` namespace are a 409; an unknown role is a 400. ``created_by`` records\nthe admin who created it.",
+        "description": "Create a ``human`` or ``service`` principal and apply its role (admin only).\n\nThe door mints a ``user_id`` when absent. A duplicate id, the deployment's own id, and an id in the\nplatform's reserved ``system:`` namespace are a 409; an unknown role is a 400. ``created_by`` records\nthe admin who created it. A create that landed whose completion is owed answers 503 with the principal\nstanding.",
         "operationId": "post_api_auth_principals",
         "requestBody": {
           "content": {
@@ -30630,6 +30647,16 @@
               }
             },
             "description": "Request failed validation."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletionOwedError"
+                }
+              }
+            },
+            "description": "Marked \"completion_owed\", the answer is no refusal: a change the request made landed, and the error names it and what is not done."
           }
         },
         "security": [
@@ -30720,11 +30747,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/CompletionOwedError"
                 }
               }
             },
-            "description": "The request's change landed, and a step it owes after the change failed; the error names what landed and what is owed."
+            "description": "Marked \"completion_owed\", the answer is no refusal: a change the request made landed, and the error names it and what is not done."
           }
         },
         "security": [
@@ -30844,11 +30871,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/CompletionOwedError"
                 }
               }
             },
-            "description": "The request's change landed, and a step it owes after the change failed; the error names what landed and what is owed."
+            "description": "Marked \"completion_owed\", the answer is no refusal: a change the request made landed, and the error names it and what is not done."
           }
         },
         "security": [
@@ -44722,11 +44749,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/CompletionOwedError"
                 }
               }
             },
-            "description": "The request's change landed, and a step it owes after the change failed; the error names what landed and what is owed."
+            "description": "Marked \"completion_owed\", the answer is no refusal: a change the request made landed, and the error names it and what is not done."
           }
         },
         "security": [
@@ -46758,12 +46785,15 @@
                     },
                     {
                       "$ref": "#/components/schemas/LeavingError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CompletionOwedError"
                     }
                   ]
                 }
               }
             },
-            "description": "The server cannot serve this request right now, or the server is applying a config reload, or this worker is leaving and begins no change; retry shortly.",
+            "description": "The server cannot serve this request right now, or the server is applying a config reload, or this worker is leaving and begins no change; retry shortly. Marked \"completion_owed\", the answer is no refusal: a change the request made landed, and the error names it and what is not done.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying; carried by the reloading answer.",
@@ -49462,7 +49492,7 @@
     },
     "/api/state-pending-saves/{id}/retry": {
       "post": {
-        "description": "Requeue a failed pending save and apply its records now; answer its status after that.\n\n``applied`` when the save landed whole and is gone; ``calls`` or ``running`` while its calls\nare queued or running; ``failed`` (with ``last_error``) when it failed again.",
+        "description": "Requeue a failed pending save and apply its records now; answer its status after that.\n\n``applied`` when the save landed whole and is gone; ``pending`` while its records wait behind an\nolder save, for a subject another write holds, or for the next try after a failure that may pass;\n``calls`` or ``running`` while its calls are queued or running; ``failed`` when it failed again.\n``last_error`` is the last failure recorded since the retry, ``null`` when there is none.",
         "operationId": "post_api_state_pending_saves_id_retry",
         "parameters": [
           {

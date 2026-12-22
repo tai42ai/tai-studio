@@ -4,12 +4,7 @@
  * one host rather than five inline conditional mounts.
  */
 import type { PresetDetail } from '@tai42/api-client';
-import {
-  type ShareRefusal,
-  shareRefusalLine,
-  type useOpenDialog,
-  type WriteLineEnds,
-} from '@tai42/studio-sdk';
+import type { useOpenDialog, WriteLineEnds } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { DeletePresetDialog } from './DeletePresetDialog';
@@ -48,10 +43,7 @@ export function OpenPresetDialog({
   const close = (): void => {
     dialogs.close(dialog);
   };
-  const failedAfterClose = (scope: string, about: string) =>
-    dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-      lineEnds.failed({ error, scope, about });
-    });
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'rename':
       return (
@@ -59,7 +51,7 @@ export function OpenPresetDialog({
           key={key}
           name={name}
           onClose={close}
-          onFailed={failedAfterClose('rename preset', `rename preset ${name}`)}
+          onFailed={onFailed}
           onRenamed={(newName) => {
             close();
             onRenamed(newName);
@@ -75,7 +67,7 @@ export function OpenPresetDialog({
           initialFolderId={overlay.folderId}
           folders={overlay.folders}
           onClose={close}
-          onFailed={failedAfterClose('edit details', `edit the details of preset ${name}`)}
+          onFailed={onFailed}
         />
       );
     case 'delete':
@@ -85,7 +77,7 @@ export function OpenPresetDialog({
           name={name}
           conflicted={preset.conflicted}
           onClose={close}
-          onFailed={failedAfterClose('delete preset', `delete preset ${name}`)}
+          onFailed={onFailed}
           onDeleted={() => {
             close();
             onDeleted();
@@ -93,24 +85,8 @@ export function OpenPresetDialog({
         />
       );
     case 'save':
-      return (
-        <SaveVersionDialog
-          key={key}
-          detail={preset}
-          onClose={close}
-          onFailed={failedAfterClose('save version', `save a new version of preset ${name}`)}
-        />
-      );
+      return <SaveVersionDialog key={key} detail={preset} onClose={close} onFailed={onFailed} />;
     case 'share':
-      return (
-        <PresetShareDialog
-          key={key}
-          preset={preset}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            lineEnds.failed(shareRefusalLine(refusal, `preset ${name}`));
-          })}
-          onClose={close}
-        />
-      );
+      return <PresetShareDialog key={key} preset={preset} onFailed={onFailed} onClose={close} />;
   }
 }

@@ -133,6 +133,7 @@ function OpenKeyDialog({
   publicId,
   readOnly,
   lineEnds,
+  onOwed,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<KeyDialog>>;
   readonly canMint: boolean;
@@ -143,6 +144,8 @@ function OpenKeyDialog({
   readonly publicId: string;
   readonly readOnly: boolean;
   readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of a principal created whose create did not finish. */
+  readonly onOwed: (text: string) => void;
 }): ReactNode {
   const { dialog, key } = dialogs;
   if (dialog === null) return null;
@@ -161,6 +164,7 @@ function OpenKeyDialog({
             onMinted({ apiKey, principal });
             close();
           }}
+          onOwed={onOwed}
           onFailed={onFailed}
           onClose={close}
         />
@@ -197,11 +201,13 @@ function OpenKeyDialog({
 export interface ApiKeysTabProps {
   /** The deployment's public marker, served on the caller's projection — never a scope. */
   readonly publicId: string;
-  /** The page's line of a write refused once its dialog is gone. */
+  /** The page's line of a write refused once its dialog, or the mapper, is gone. */
   readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of a principal created whose create did not finish. */
+  readonly onOwed: (text: string) => void;
 }
 
-export function ApiKeysTab({ publicId, lineEnds }: ApiKeysTabProps): ReactNode {
+export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): ReactNode {
   const api = useApi();
   const { state: capabilityState } = useCapabilities();
   const canWriteKeys = projectionCanMint(capabilityState, useCanWrite(MINT_ROUTE, 'POST'));
@@ -229,10 +235,7 @@ export function ApiKeysTab({ publicId, lineEnds }: ApiKeysTabProps): ReactNode {
     lineEnds.opened();
     dialogs.open(dialog);
   };
-  // A queue: a key minted by a dialog cancelled since never takes the place of one still
-  // being copied.
-  const [minted, setMinted] = useState<readonly MintedKey[]>([]);
-  const shownKey = minted[0];
+  const [minted, setMinted] = useState<MintedKey | null>(null);
   useRegisterRefreshableRead(keysQuery);
   useRegisterRefreshableRead(scopesQuery);
   useRegisterRefreshableRead(capabilitiesQuery);
@@ -301,7 +304,12 @@ export function ApiKeysTab({ publicId, lineEnds }: ApiKeysTabProps): ReactNode {
       />
 
       {scopesMapperVisible(capabilityState) ? (
-        <ScopesMapper scopes={scopes} readOnly={!canWriteKeys} publicId={publicId} />
+        <ScopesMapper
+          scopes={scopes}
+          readOnly={!canWriteKeys}
+          publicId={publicId}
+          lineEnds={lineEnds}
+        />
       ) : null}
 
       <OpenKeyDialog
@@ -309,21 +317,19 @@ export function ApiKeysTab({ publicId, lineEnds }: ApiKeysTabProps): ReactNode {
         canMint={canMint}
         dialogScopeIds={dialogScopeIds}
         fullAccessAvailable={canGrantFullAccess(capabilityState)}
-        onMinted={(key) => {
-          setMinted((keys) => [...keys, key]);
-        }}
+        onMinted={setMinted}
         scopeIds={scopeIds}
         publicId={publicId}
         readOnly={!canWriteKeys}
         lineEnds={lineEnds}
+        onOwed={onOwed}
       />
-      {shownKey !== undefined ? (
+      {minted !== null ? (
         <MintedKeyDialog
-          key={shownKey.apiKey}
-          apiKey={shownKey.apiKey}
-          principal={shownKey.principal}
+          apiKey={minted.apiKey}
+          principal={minted.principal}
           onClose={() => {
-            setMinted((keys) => keys.slice(1));
+            setMinted(null);
           }}
         />
       ) : null}

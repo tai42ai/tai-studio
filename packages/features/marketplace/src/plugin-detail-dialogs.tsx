@@ -18,6 +18,7 @@ import {
   type RouteItem,
   useApi,
   useInstallAction,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -120,6 +121,7 @@ function UninstallPluginDialog({
 export function PluginDetailDialogs({
   dialogs,
   actions,
+  lineEnds,
   refValue,
   detail,
   routeItems,
@@ -128,6 +130,8 @@ export function PluginDetailDialogs({
 }: {
   readonly dialogs: PluginDetailState['dialogs'];
   readonly actions: PluginDetailState['actions'];
+  /** The page's line of an action refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
   readonly refValue: string;
   readonly detail: MarketplacePluginDetail;
   readonly routeItems: readonly RouteItem[];
@@ -139,12 +143,10 @@ export function PluginDetailDialogs({
   const onClose = (): void => {
     if (dialogs.close(dialog)) actions.resetFailure();
   };
-  const refusedAfterClose = dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-    actions.onRefusedAfterClose({ write: dialog.kind, ref: refValue, error });
-  });
+  const refusedAfterClose = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   const onFailed = (error: unknown): void => {
     actions.onFailed(error);
-    refusedAfterClose(error);
+    refusedAfterClose({ error, scope: dialog.kind, about: `${dialog.kind} ${refValue}` });
   };
   /** The end of a landed action: its own dialog closed, its receipt recorded. */
   const ended =

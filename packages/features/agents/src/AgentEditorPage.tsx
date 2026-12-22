@@ -236,13 +236,7 @@ export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPage
           onClose={() => {
             dialogs.close(dialog);
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            lineEnds.failed({
-              error,
-              scope: `Delete ${dialog.name}`,
-              about: `delete ${dialog.name}`,
-            });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onDeleted={() => leaveDeleted(dialog.name)}
         />
       ) : null}

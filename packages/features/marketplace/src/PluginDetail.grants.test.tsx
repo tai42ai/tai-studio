@@ -6,6 +6,7 @@
  */
 import { apiRoutes } from '@tai42/api-client';
 import { INSTALL_NO_GRANT } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -25,34 +26,58 @@ import {
 
 describe('PluginDetail — write controls follow the grant', () => {
   it('draws no Install button without the install route, and says why', async () => {
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, {
-      client: reads(detailFixture(), []),
-      projection: scopedProjection(),
-    });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      {
+        client: reads(detailFixture(), []),
+        projection: scopedProjection(),
+      },
+    );
     expect(await screen.findByText(INSTALL_NO_GRANT)).toBeInTheDocument();
     expect(screen.getByText(INSTALL_NO_GRANT).closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
   });
 
   it('draws Install for a session whose grant reaches the install route', async () => {
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, {
-      client: reads(detailFixture(), []),
-      projection: scopedProjection({
-        routes: [{ path: apiRoutes.post_api_marketplace_install.path, methods: ['POST'] }],
-      }),
-    });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      {
+        client: reads(detailFixture(), []),
+        projection: scopedProjection({
+          routes: [{ path: apiRoutes.post_api_marketplace_install.path, methods: ['POST'] }],
+        }),
+      },
+    );
     expect(await screen.findByRole('button', { name: 'Install' })).toBeInTheDocument();
     expect(screen.queryByText(INSTALL_NO_GRANT)).toBeNull();
   });
 
   it('draws only the granted control of an installed plugin and lines for the rest', async () => {
     const row = installedRow({ update_available: true, latest: '2.0.0' });
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, {
-      client: reads(detailFixture(), [row]),
-      projection: scopedProjection({
-        routes: [{ path: apiRoutes.post_api_marketplace_uninstall.path, methods: ['POST'] }],
-      }),
-    });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      {
+        client: reads(detailFixture(), [row]),
+        projection: scopedProjection({
+          routes: [{ path: apiRoutes.post_api_marketplace_uninstall.path, methods: ['POST'] }],
+        }),
+      },
+    );
     expect(await screen.findByRole('button', { name: 'Uninstall' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
     expect(screen.getByText(UPDATE_NO_GRANT)).toBeInTheDocument();
@@ -61,10 +86,18 @@ describe('PluginDetail — write controls follow the grant', () => {
 
   it('names both missing grants of an installed plugin', async () => {
     const row = installedRow({ update_available: true, latest: '2.0.0' });
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, {
-      client: reads(detailFixture(), [row]),
-      projection: scopedProjection(),
-    });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      {
+        client: reads(detailFixture(), [row]),
+        projection: scopedProjection(),
+      },
+    );
     expect(await screen.findByText(UPDATE_NO_GRANT)).toBeInTheDocument();
     expect(screen.getByText(UNINSTALL_NO_GRANT)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
@@ -110,7 +143,15 @@ describe('PluginDetail — the receipt reports the reload', () => {
       },
     });
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -130,7 +171,15 @@ describe('PluginDetail — the receipt reports the reload', () => {
     const user = userEvent.setup();
     const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt('tai42/toolbox'));
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');

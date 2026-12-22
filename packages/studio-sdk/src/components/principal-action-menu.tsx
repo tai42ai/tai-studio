@@ -6,8 +6,8 @@
  * roles listing (`rolesQuery`) on its query client and hands it in; the writes are the
  * menu's own over the API client, their in-flight state and refusal in the dialog, which
  * stays open on a refusal; a refusal whose dialog is no longer open stands on the page's
- * line. A landed act closes its dialog and is handed back; a `503` is an
- * act that landed whose completion is owed, handed back with the server's text.
+ * line. A landed act closes its dialog and is handed back; one the server
+ * answers as landed with its completion owed is handed back with the server's text.
  */
 import { type ReactNode, useState } from 'react';
 
@@ -21,7 +21,6 @@ import { Dialog } from './dialog';
 import { Field } from './field';
 import { TextInput } from './inputs';
 import type { ListReadFlags } from './named-list-picker';
-import { landedWithCompletionOwed } from './owed-completion';
 import { Button, ErrorState } from './primitives';
 import { Select } from './select';
 import { WriteFailure } from './write-failure';
@@ -255,7 +254,7 @@ function usePrincipalWrite(
       else await api.updatePrincipal(userId, change);
       onLanded(null);
     } catch (error) {
-      if (landedWithCompletionOwed(error)) onLanded(errorMessage(error));
+      if (api.isCompletionOwedError(error)) onLanded(errorMessage(error));
       else {
         setFailure(error);
         onFailed(error);

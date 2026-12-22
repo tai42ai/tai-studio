@@ -21,6 +21,7 @@ import {
   Spinner,
   StateBindingSection,
   TextInput,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode, SyntheticEvent } from 'react';
 
@@ -40,7 +41,7 @@ export function SaveVersionDialog({
   readonly detail: PresetDetail;
   readonly onClose: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   const draft = useSaveVersionDraft(detail, { onClose, onFailed });
   const { reads: bindingReads, ...binding } = useStateBindingSources(

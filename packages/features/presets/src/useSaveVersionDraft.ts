@@ -20,6 +20,7 @@ import {
   type SchemaEditorDraft,
   toolsListKey,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -146,33 +147,10 @@ function useVersionDraftState(detail: PresetDetail) {
   };
 }
 
-/** The seeded draft state plus the save/validate mutations and their submit handlers. */
-export type SaveVersionDraft = ReturnType<typeof useSaveVersionDraft>;
-
-export function useSaveVersionDraft(
-  detail: PresetDetail,
-  {
-    onClose,
-    onFailed,
-  }: { readonly onClose: () => void; readonly onFailed: (error: unknown) => void },
-) {
+/** The dry-run validation of a draft; an edit clears its verdict. */
+function useVersionValidation(draft: ReturnType<typeof useVersionDraftState>) {
   const api = useApi();
-  const queryClient = useQueryClient();
-  const draft = useVersionDraftState(detail);
   const { name, parsed } = draft;
-
-  const save = useMutation({
-    mutationFn: (body: SavePresetVersionBody) => api.savePresetVersion(name, body),
-    onSuccess: (_version, body) => {
-      void queryClient.invalidateQueries({ queryKey: presetsListKey });
-      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
-      void queryClient.invalidateQueries({ queryKey: presetDetailKey(name) });
-      void queryClient.invalidateQueries({ queryKey: presetVersionsKey(name) });
-      void queryClient.invalidateQueries({ queryKey: toolsListKey });
-      onClose();
-    },
-    onError: onFailed,
-  });
   // The dry-run validate door in VERSION mode: the server carries base_tool +
   // description forward, so the draft sends only the MERGED editable fields plus name.
   const validate = useMutation({
@@ -193,20 +171,6 @@ export function useSaveVersionDraft(
   useEffect(() => {
     resetValidate();
   }, [draftSignature, resetValidate]);
-
-  const submit = (): void => {
-    if (!draft.dirty) return;
-    if (!draft.schemasValid || !draft.extensionsValid || draft.descriptionInvalid) return;
-    // A half-edited kwarg row holds the text at its last VALID serialisation, which would
-    // parse and carry the stale value forward; refuse so it can never be saved silently.
-    if (!draft.kwargsRowsValid) return;
-    if ('error' in parsed) {
-      draft.setKwargsError(parsed.error);
-      return;
-    }
-    draft.setKwargsError(undefined);
-    save.mutate(changedFields(draft));
-  };
 
   const runValidate = (): void => {
     if (!draft.kwargsRowsValid) return;
@@ -229,6 +193,54 @@ export function useSaveVersionDraft(
       // Send the edited binding (null when cleared) only when it changed.
       ...(draft.stateBindingChanged ? { state_binding: draft.stateBinding } : {}),
     });
+  };
+
+  return { validate, runValidate };
+}
+
+/** The seeded draft state plus the save/validate mutations and their submit handlers. */
+export type SaveVersionDraft = ReturnType<typeof useSaveVersionDraft>;
+
+export function useSaveVersionDraft(
+  detail: PresetDetail,
+  {
+    onClose,
+    onFailed,
+  }: { readonly onClose: () => void; readonly onFailed: WriteLineEnds['failed'] },
+) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const draft = useVersionDraftState(detail);
+  const { name, parsed } = draft;
+
+  const save = useMutation({
+    mutationFn: (body: SavePresetVersionBody) => api.savePresetVersion(name, body),
+    onSuccess: (_version, body) => {
+      void queryClient.invalidateQueries({ queryKey: presetsListKey });
+      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
+      void queryClient.invalidateQueries({ queryKey: presetDetailKey(name) });
+      void queryClient.invalidateQueries({ queryKey: presetVersionsKey(name) });
+      void queryClient.invalidateQueries({ queryKey: toolsListKey });
+      onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope: 'save version', about: `save a new version of preset ${name}` });
+    },
+  });
+  const { validate, runValidate } = useVersionValidation(draft);
+
+  const submit = (): void => {
+    if (!draft.dirty) return;
+    if (!draft.schemasValid || !draft.extensionsValid || draft.descriptionInvalid) return;
+    // A half-edited kwarg row holds the text at its last VALID serialisation, which would
+    // parse and carry the stale value forward; refuse so it can never be saved silently.
+    if (!draft.kwargsRowsValid) return;
+    if ('error' in parsed) {
+      draft.setKwargsError(parsed.error);
+      return;
+    }
+    draft.setKwargsError(undefined);
+    save.mutate(changedFields(draft));
   };
 
   // A half-edited kwarg row blocks the dry-run Validate too, beside the schema/parse gates.

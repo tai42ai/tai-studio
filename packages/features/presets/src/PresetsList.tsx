@@ -54,7 +54,6 @@ import {
 } from './PresetEntry';
 import { PresetExplorer } from './PresetExplorer';
 import { StoredPresetFault } from './StoredPresetFault';
-import type { PresetCreateFailure } from './useCreatePreset';
 
 /** The conflicted presets' table — outside the folder explorer, since a conflicted
  *  preset is delete-only and never filed. */
@@ -346,9 +345,7 @@ export function PresetsList({
             // A person who left the dialog before the answer stays where they are.
             if (dialogs.close(dialog)) navigate('presets', { preset: name });
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, ({ error, name }: PresetCreateFailure) => {
-            lineEnds.failed({ error, scope: 'create preset', about: `create preset ${name}` });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
         />
       ) : null}
     </div>

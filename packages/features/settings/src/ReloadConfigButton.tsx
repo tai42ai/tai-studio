@@ -26,7 +26,9 @@ import {
   useCanWrite,
   useCapabilities,
   useOpenDialog,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -38,6 +40,9 @@ import { configModeKey, envConfigKey, settingsSchemaKey } from './keys';
  * gates on the caller's projection reaching this exact route+method.
  */
 const RELOAD_ROUTE = apiRoutes.post_api_config_reload.path;
+
+/** The name the reload's report and failure carry. */
+const RELOAD_WRITE = 'reload';
 
 /**
  * The reload confirmation. Self-contained: it owns its mutation and is mounted only
@@ -52,8 +57,8 @@ function ReloadConfigDialog({
   onClose,
 }: {
   readonly onReloaded: (result: FleetReloadResult) => void;
-  /** Told each refusal, for the control's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -66,7 +71,9 @@ function ReloadConfigDialog({
       void queryClient.invalidateQueries({ queryKey: settingsSchemaKey });
       onReloaded(result);
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope: RELOAD_WRITE, about: 'reload the configuration' });
+    },
   });
 
   return (
@@ -76,7 +83,7 @@ function ReloadConfigDialog({
       pendingLabel="Reloading config"
       confirmVariant="primary"
       isPending={reload.isPending}
-      failure={{ error: reload.error, scope: 'reload' }}
+      failure={{ error: reload.error, scope: RELOAD_WRITE }}
       onConfirm={() => {
         reload.mutate();
       }}
@@ -91,12 +98,6 @@ function ReloadConfigDialog({
   );
 }
 
-/** How the last reload ended, where the control says it: the per-worker report, kept once its
- *  dialog closes, or a refusal that landed once its dialog was gone. */
-type ReloadEnd =
-  | { readonly kind: 'reloaded'; readonly reply: FleetReloadResult }
-  | { readonly kind: 'refused'; readonly error: unknown };
-
 /**
  * The reload-configuration action for the Settings surface. Hidden for a caller whose
  * projection cannot reach the fenced door; disabled (fail-closed) until the projection
@@ -110,7 +111,9 @@ export function ReloadConfigButton(): ReactNode {
 
   const dialogs = useOpenDialog<{ readonly kind: 'reload' }>();
   const { dialog } = dialogs;
-  const [reloadEnd, setReloadEnd] = useState<ReloadEnd | null>(null);
+  const { ends, line: refusalLine } = useWriteLine(null);
+  // The newest landed reload, whose per-worker report stays once its dialog closes.
+  const [landed, setLanded] = useState<FleetReloadResult | null>(null);
 
   if (hide) return null;
 
@@ -121,7 +124,8 @@ export function ReloadConfigButton(): ReactNode {
           variant="primary"
           disabled={!canReload}
           onClick={() => {
-            setReloadEnd(null);
+            ends.opened();
+            setLanded(null);
             dialogs.open({ kind: 'reload' });
           }}
         >
@@ -129,27 +133,23 @@ export function ReloadConfigButton(): ReactNode {
         </Button>
       </div>
 
-      {reloadEnd?.kind === 'reloaded' ? (
+      {landed === null ? null : (
         <FleetReloadReport
-          summary={summarizeFleetReload(reloadEnd.reply, null)}
-          recycle={reloadEnd.reply.recycle}
-          scope="reload"
+          summary={summarizeFleetReload(landed, null)}
+          recycle={landed.recycle}
+          scope={RELOAD_WRITE}
         />
-      ) : null}
-      {reloadEnd?.kind === 'refused' ? (
-        <WriteFailure error={reloadEnd.error} scope="reload" about="reload the configuration" />
-      ) : null}
+      )}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
 
       {dialog !== null ? (
         <ReloadConfigDialog
           key={dialogs.key}
           onReloaded={(result) => {
-            setReloadEnd({ kind: 'reloaded', reply: result });
+            setLanded(result);
             dialogs.close(dialog);
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            setReloadEnd({ kind: 'refused', error });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

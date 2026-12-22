@@ -23,6 +23,7 @@ import { ProfilesTab } from './ProfilesTab';
 import { RolesTab } from './RolesTab';
 import { ServicePrincipalsTab } from './ServicePrincipalsTab';
 import { SettingsTab } from './SettingsTab';
+import type { BackupImport } from './use-backup-import';
 
 type PluginContributions = ReturnType<typeof usePluginContributions>;
 
@@ -66,7 +67,8 @@ export function coreTabVisible(state: CapabilityState, prefixes: readonly string
  * requirement, sorted by (pluginId, title), each wrapped in an {@link ErrorBoundary}
  * and carrying a collision-proof `plugin:{pluginId}:{id}` value. The effective
  * read-only flows to the core tabs other than API keys, which gates its writes on the
- * caller's mint grant, and the page's line goes to each tab whose dialogs write; a plugin tab's contract is `{ pluginId }`.
+ * caller's mint grant. What a tab's write must still say once the tab is gone is the page's:
+ * its line, its owed text and its backup import; a plugin tab's contract is `{ pluginId }`.
  */
 export function buildSettingsTabs(input: {
   readonly readOnly: boolean;
@@ -79,16 +81,23 @@ export function buildSettingsTabs(input: {
   readonly contributions: PluginContributions['contributions'];
   readonly projection: MeProjection;
   readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of an act that landed with its completion owed. */
+  readonly onOwed: (text: string) => void;
+  readonly backupImport: BackupImport;
 }): TabItem[] {
   const { readOnly, lineEnds } = input;
   const tabs: TabItem[] = [];
   if (input.configVisible) {
     tabs.push(
-      { value: 'settings', label: 'Settings', content: <SettingsTab readOnly={readOnly} /> },
+      {
+        value: 'settings',
+        label: 'Settings',
+        content: <SettingsTab readOnly={readOnly} lineEnds={lineEnds} />,
+      },
       {
         value: 'environment',
         label: 'Environment',
-        content: <EnvironmentTab readOnly={readOnly} />,
+        content: <EnvironmentTab readOnly={readOnly} lineEnds={lineEnds} />,
       },
     );
   }
@@ -102,17 +111,27 @@ export function buildSettingsTabs(input: {
   tabs.push({
     value: 'api-keys',
     label: 'API keys',
-    content: <ApiKeysTab publicId={input.projection.public_resource_id} lineEnds={lineEnds} />,
+    content: (
+      <ApiKeysTab
+        publicId={input.projection.public_resource_id}
+        lineEnds={lineEnds}
+        onOwed={input.onOwed}
+      />
+    ),
   });
   if (input.principalsVisible) {
     tabs.push({
       value: 'service-principals',
       label: 'Service principals',
-      content: <ServicePrincipalsTab lineEnds={lineEnds} />,
+      content: <ServicePrincipalsTab lineEnds={lineEnds} onOwed={input.onOwed} />,
     });
   }
   if (input.backupVisible) {
-    tabs.push({ value: 'backup', label: 'Backup', content: <BackupTab readOnly={readOnly} /> });
+    tabs.push({
+      value: 'backup',
+      label: 'Backup',
+      content: <BackupTab readOnly={readOnly} backupImport={input.backupImport} />,
+    });
   }
   if (input.rolesVisible) {
     tabs.push({

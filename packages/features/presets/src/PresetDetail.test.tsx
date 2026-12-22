@@ -7,7 +7,7 @@
 import { ApiError } from '@tai42/api-client';
 import { toolMetaKey, toolsListKey } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
-import { refocusWindow } from '@tai42/test-support';
+import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,7 +22,6 @@ import {
   fullProjection,
   renderWithProviders,
   type StubApiClient,
-  unheldLineEnds,
   versions,
 } from './test-utils';
 

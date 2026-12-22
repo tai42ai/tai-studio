@@ -24,7 +24,8 @@
  *
  * After a Save, the fleet report surfaces any failed propagation, and a change to a
  * recycle-class setting shows the worker recycle it rolled (the shared recycle rows; a
- * stopped roll says where and why).
+ * stopped roll says where and why). A Save refused once the tab is gone is said on the page's
+ * line.
  *
  * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
  * of a read on screen is said above the screen's content, the draft kept. Save waits while
@@ -46,6 +47,7 @@ import {
   useRegisterDirty,
   useRegisterRefreshableRead,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
@@ -53,6 +55,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { type EnvVarRow, EnvVarRows, useEnvVarRows } from './env-var-rows';
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { ownedSecretMap, SECRET_MARKS_ENV_VAR } from './settings-secrets';
+import { useToldOnceGone } from './use-told-once-gone';
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -169,6 +172,8 @@ interface EditorProps {
   readonly ownedSecret: Map<string, boolean>;
   readonly deploymentSet: ReadonlySet<string>;
   readonly readOnly: boolean;
+  /** The page's line of a write refused once this form is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 function EnvironmentEditor({
@@ -178,6 +183,7 @@ function EnvironmentEditor({
   ownedSecret,
   deploymentSet,
   readOnly,
+  lineEnds,
 }: EditorProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -199,10 +205,14 @@ function EnvironmentEditor({
     },
   );
 
+  const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (body: EnvSave) => api.setEnvConfig(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: envConfigKey });
+    },
+    onError: (error) => {
+      failedOnceGone({ error, scope: 'environment', about: 'save the environment' });
     },
   });
 
@@ -230,6 +240,7 @@ function EnvironmentEditor({
   const isDeploymentSet = (key: string): boolean => deploymentSet.has(key);
 
   const onSave = (): void => {
+    lineEnds.opened();
     mutation.mutate(
       assembleEnvSave({
         rows: editor.rows,
@@ -316,9 +327,11 @@ function EnvironmentEditor({
 
 export interface EnvironmentTabProps {
   readonly readOnly: boolean;
+  /** The page's line of a write refused once this form is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function EnvironmentTab({ readOnly }: EnvironmentTabProps): ReactNode {
+export function EnvironmentTab({ readOnly, lineEnds }: EnvironmentTabProps): ReactNode {
   const api = useApi();
 
   const envQuery = useQuery({
@@ -355,6 +368,7 @@ export function EnvironmentTab({ readOnly }: EnvironmentTabProps): ReactNode {
       ownedSecret={ownedSecret}
       deploymentSet={deploymentSet}
       readOnly={readOnly}
+      lineEnds={lineEnds}
     />
   );
 }

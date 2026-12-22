@@ -7,17 +7,19 @@
  * (now-unmounted) dialog closes.
  */
 import type { FleetReloadResult } from '@tai42/api-client';
-import { ConfirmDialog, useApi } from '@tai42/studio-sdk';
+import { ConfirmDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { fleetWorkersKey } from './keys';
 
+const SCOPE = 'reload';
+
 export interface ReloadConfigDialogProps {
   readonly targets: string[] | null;
   readonly onReloaded: (result: FleetReloadResult, sentTargets: string[] | null) => void;
-  /** Told each refusal, for the card's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 
@@ -35,7 +37,9 @@ export function ReloadConfigDialog({
       void queryClient.invalidateQueries({ queryKey: fleetWorkersKey });
       onReloaded(result, sentTargets);
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope: SCOPE, about: 'reload the worker config' });
+    },
   });
 
   return (
@@ -45,7 +49,7 @@ export function ReloadConfigDialog({
       pendingLabel="Reloading config"
       confirmVariant="primary"
       isPending={reload.isPending}
-      failure={{ error: reload.error, scope: 'reload' }}
+      failure={{ error: reload.error, scope: SCOPE }}
       onConfirm={() => {
         reload.mutate(targets);
       }}

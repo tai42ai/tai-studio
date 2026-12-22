@@ -43,8 +43,6 @@ import {
   ScrollRegion,
   SessionTargetsFailure,
   type SessionTargetView,
-  type ShareRefusal,
-  shareRefusalLine,
   Skeleton,
   Spinner,
   Table,
@@ -69,7 +67,6 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
 import { ScheduleShareDialog } from './ScheduleShareDialog';
-import type { AddScheduleFailure } from './use-add-schedule';
 
 /** Render an opaque JSON scalar as text; objects/arrays fall back to compact JSON. */
 function display(value: unknown): string {
@@ -162,7 +159,7 @@ function DeleteScheduleDialog({
   readonly name: string;
   readonly onClose: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -174,7 +171,7 @@ function DeleteScheduleDialog({
       onClose();
     },
     onError: (error) => {
-      onFailed(error);
+      onFailed({ error, scope: 'delete schedule', about: `delete schedule ${name}` });
     },
   });
 
@@ -341,9 +338,7 @@ function ScheduleTable({
         <ScheduleShareDialog
           key={dialogs.key}
           schedule={dialog.schedule}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            lineEnds.failed(shareRefusalLine(refusal, `schedule ${dialog.schedule.name}`));
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}
@@ -353,13 +348,7 @@ function ScheduleTable({
         <DeleteScheduleDialog
           key={dialogs.key}
           name={dialog.name}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            lineEnds.failed({
-              error,
-              scope: 'delete schedule',
-              about: `delete schedule ${dialog.name}`,
-            });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}
@@ -467,12 +456,7 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
             onClose={() => {
               adding.close(addDialog);
             }}
-            onFailed={adding.failureOfDialogAct(
-              addDialog,
-              ({ error, name }: AddScheduleFailure) => {
-                lineEnds.failed({ error, scope: 'add schedule', about: `add schedule ${name}` });
-              },
-            )}
+            onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
           />
         ) : null}
       </FailedRefreshBoundary>

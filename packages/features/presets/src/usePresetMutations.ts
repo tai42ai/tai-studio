@@ -10,13 +10,18 @@ import type {
   StateBinding,
   TemplatedText,
 } from '@tai42/api-client';
-import { isFeatureDisabled, type SchemaEditorDraft, useApi } from '@tai42/studio-sdk';
+import {
+  isFeatureDisabled,
+  type SchemaEditorDraft,
+  useApi,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { parseJsonObject } from './parse';
 import { buildCreatePresetBody } from './preset-body';
-import { type PresetCreateFailure, useCreatePreset } from './useCreatePreset';
+import { useCreatePreset } from './useCreatePreset';
 
 /** The editable create-form values the submit/validate bodies are built from. */
 export interface CreateDraft {
@@ -97,7 +102,7 @@ export function usePresetMutations({
   readonly draft: CreateDraft;
   readonly tags: string[];
   readonly onCreated: (name: string) => void;
-  readonly onFailed: (failure: PresetCreateFailure) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly setKwargsError: (message: string | undefined) => void;
 }) {
   const api = useApi();

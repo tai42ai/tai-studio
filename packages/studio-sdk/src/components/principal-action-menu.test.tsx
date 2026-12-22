@@ -10,7 +10,7 @@ import {
   type RolesRead,
 } from './principal-action-menu';
 import { stubQuery } from './test-picker-reads';
-import { renderAsAdmin } from './test-principal-harness';
+import { completionOwed, renderAsAdmin, UNLANDED } from './test-principal-harness';
 
 /** A rejection the API client would throw for `status`. */
 function refusal(message: string, status: number): Error {
@@ -210,10 +210,10 @@ describe('PrincipalActionMenu', () => {
     expect(onLanded).not.toHaveBeenCalled();
   });
 
-  it("closes on a 503 and hands back the server's text: the act landed, its completion owed", async () => {
+  it("closes on an act that landed with its completion owed and hands back the server's text", async () => {
     const text = 'the principal was disabled; its enforcement was not refreshed';
     const { onLanded } = renderMenu({
-      updatePrincipal: vi.fn().mockRejectedValue(refusal(text, 503)),
+      updatePrincipal: vi.fn().mockRejectedValue(completionOwed(text)),
     });
     await choose('Disable');
     await userEvent.setup().click(
@@ -321,7 +321,7 @@ describe('PrincipalActionMenu', () => {
     },
   );
 
-  it("hands a cancelled act's 503 back as landed, never to the page's line", async () => {
+  it("hands a cancelled act that landed with its completion owed back as landed, never to the page's line", async () => {
     const user = userEvent.setup();
     const late = deferred<never>();
     const { lineEnds, onLanded } = renderMenu({ updatePrincipal: vi.fn(() => late.promise) });
@@ -329,10 +329,19 @@ describe('PrincipalActionMenu', () => {
     await user.click(screen.getByRole('button', { name: 'Disable' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await act(async () => {
-      late.reject(refusal('its enforcement was not refreshed', 503));
+      late.reject(completionOwed('its enforcement was not refreshed'));
       await Promise.resolve();
     });
     expect(onLanded).toHaveBeenCalledWith('its enforcement was not refreshed');
     expect(lineEnds.failed).not.toHaveBeenCalled();
+  });
+
+  it.each(UNLANDED)('keeps the dialog open on %s: the act did not land', async (_what, answer) => {
+    const { onLanded } = renderMenu({ updatePrincipal: vi.fn().mockRejectedValue(answer) });
+    await choose('Disable');
+    const dialog = screen.getByRole('dialog', { name: 'Disable Robot' });
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Disable' }));
+    expect(await within(dialog).findByText(answer.message)).toBeInTheDocument();
+    expect(onLanded).not.toHaveBeenCalled();
   });
 });

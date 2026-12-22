@@ -77,14 +77,22 @@ function RollbackDialog({
   readonly name: string;
   readonly version: number;
   readonly onRolledBack: () => void;
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
+  const scope = `Roll back ${name}`;
   const rollback = useMutation({
     mutationFn: () => api.rollbackAgent(name, version),
     onSuccess: onRolledBack,
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({
+        error,
+        scope,
+        about: `roll back agent ${name} to version ${String(version)}`,
+      });
+    },
   });
   return (
     <ConfirmDialog
@@ -93,7 +101,7 @@ function RollbackDialog({
       pendingLabel="Rolling back"
       confirmVariant="primary"
       isPending={rollback.isPending}
-      failure={{ error: rollback.error, scope: `Roll back ${name}` }}
+      failure={{ error: rollback.error, scope }}
       onConfirm={() => {
         rollback.mutate();
       }}
@@ -144,13 +152,7 @@ export function AgentVersionsRail({
           onRolledBack={() => {
             onRolledBack(dialogs.close(dialog));
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            lineEnds.failed({
-              error,
-              scope: `Roll back ${name}`,
-              about: `roll back ${name} to v${String(dialog.version)}`,
-            });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

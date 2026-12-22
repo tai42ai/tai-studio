@@ -4,7 +4,7 @@
  * closing on success.
  */
 import type { HookParams } from '@tai42/api-client';
-import { Dialog } from '@tai42/studio-sdk';
+import { Dialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { RegisterHookForm } from './RegisterHookForm';
@@ -12,7 +12,7 @@ import { RegisterHookForm } from './RegisterHookForm';
 export interface EditHookDialogProps {
   readonly hook: HookParams;
   /** Told each refusal, for the host's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 

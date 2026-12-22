@@ -1,11 +1,17 @@
 import { type ApiClient, ApiError, type ListedPrincipal } from '@tai42/api-client';
-import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
+import {
+  cancelDialog,
+  completionOwed,
+  heldWrite,
+  refocusWindow,
+  unheldLineEnds,
+} from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ServicePrincipalsTab } from './ServicePrincipalsTab';
-import { fullProjection, renderWithProviders, unheldLineEnds } from './test-utils';
+import { fullProjection, renderWithProviders } from './test-utils';
 
 function principal(overrides: Partial<ListedPrincipal>): ListedPrincipal {
   return {
@@ -33,11 +39,12 @@ function renderTab(client: Partial<ApiClient>) {
     listRoles: vi.fn().mockResolvedValue([{ name: 'viewer' }, { name: 'editor' }]),
     ...client,
   };
-  renderWithProviders(<ServicePrincipalsTab lineEnds={unheldLineEnds} />, {
+  const onOwed = vi.fn();
+  renderWithProviders(<ServicePrincipalsTab onOwed={onOwed} lineEnds={unheldLineEnds} />, {
     client: api as unknown as ApiClient,
     projection: fullProjection(),
   });
-  return api;
+  return { ...api, onOwed };
 }
 
 describe('ServicePrincipalsTab', () => {
@@ -158,9 +165,9 @@ describe('ServicePrincipalsTab', () => {
     ).toBeInTheDocument();
   });
 
-  it("reads the listing again after a landed act that owes its completion, then shows the server's text", async () => {
+  it("reads the listing again after a landed act that owes its completion, then hands the server's text to its page", async () => {
     const text = 'the principal was disabled; its enforcement was not refreshed';
-    const api = renderTab({ updatePrincipal: vi.fn().mockRejectedValue(new ApiError(text, 503)) });
+    const api = renderTab({ updatePrincipal: vi.fn().mockRejectedValue(completionOwed(text)) });
     const user = userEvent.setup();
     await screen.findByRole('rowheader', { name: 'Robot' });
     await user.click(screen.getByRole('button', { name: 'Actions for Robot' }));
@@ -170,7 +177,9 @@ describe('ServicePrincipalsTab', () => {
         name: 'Disable',
       }),
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    await waitFor(() => {
+      expect(api.onOwed.mock.calls).toEqual([[text]]);
+    });
     expect(api.listPrincipals).toHaveBeenCalledTimes(2);
   });
 

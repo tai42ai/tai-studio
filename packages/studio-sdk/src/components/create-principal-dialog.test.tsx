@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CreatePrincipalDialog } from './create-principal-dialog';
 import type { RolesRead } from './principal-action-menu';
 import { stubQuery } from './test-picker-reads';
-import { renderAsAdmin } from './test-principal-harness';
+import { completionOwed, renderAsAdmin, UNLANDED } from './test-principal-harness';
 
 /** A rejection the API client would throw for `status`. */
 function refusal(message: string, status: number): Error {
@@ -28,6 +28,7 @@ function renderDialog(client: Partial<ApiClient>, roles: RolesRead = ROLES) {
   const onCreated = vi.fn();
   const onClose = vi.fn();
   const onFailed = vi.fn();
+  const onOwed = vi.fn();
   renderAsAdmin(
     <CreatePrincipalDialog
       title="Add a person"
@@ -36,11 +37,12 @@ function renderDialog(client: Partial<ApiClient>, roles: RolesRead = ROLES) {
       roles={roles}
       onCreated={onCreated}
       onFailed={onFailed}
+      onOwed={onOwed}
       onClose={onClose}
     />,
     client,
   );
-  return { onCreated, onClose, onFailed };
+  return { onCreated, onClose, onFailed, onOwed };
 }
 
 async function fill(dialog: HTMLElement, name: string, userId = ''): Promise<void> {
@@ -97,6 +99,30 @@ describe('CreatePrincipalDialog', () => {
     });
     await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada');
     expect(await screen.findByText("unknown role: 'editor'")).toBeInTheDocument();
+  });
+
+  it("hands back the server's text of a create that landed and did not finish, as no refusal", async () => {
+    const text = 'principal p-new was created; its enforcement is not yet refreshed';
+    const { onCreated, onFailed, onOwed } = renderDialog({
+      createPrincipal: vi.fn().mockRejectedValue(completionOwed(text)),
+    });
+    await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada');
+    await waitFor(() => {
+      expect(onOwed.mock.calls).toEqual([[text]]);
+    });
+    expect(onFailed).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it.each(UNLANDED)('reads a create answered by %s as a refusal', async (_what, answer) => {
+    const { onFailed, onOwed } = renderDialog({
+      createPrincipal: vi.fn().mockRejectedValue(answer),
+    });
+    await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada');
+    expect(await screen.findByText(answer.message)).toBeInTheDocument();
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onOwed).not.toHaveBeenCalled();
   });
 
   it('asks for a display name before writing', async () => {

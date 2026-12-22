@@ -4,16 +4,18 @@
  * rejected revoke keeps the dialog open with a loud error, so the kill switch never
  * fails silently. Mounted fresh per open, so no prior row's error leaks in.
  */
-import { ConfirmDialog, useApi } from '@tai42/studio-sdk';
+import { ConfirmDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { TRIGGER_LINKS_KEY_ROOT } from './keys';
 
+const SCOPE = 'revoke trigger link';
+
 export interface RevokeTriggerLinkDialogProps {
   readonly name: string;
   /** Told each refusal, for the host's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 
@@ -32,7 +34,9 @@ export function RevokeTriggerLinkDialog({
       });
       onClose();
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope: SCOPE, about: `${SCOPE} ${name}` });
+    },
   });
 
   return (
@@ -45,7 +49,7 @@ export function RevokeTriggerLinkDialog({
       }}
       onClose={onClose}
       isPending={mutation.isPending}
-      failure={{ error: mutation.isError ? mutation.error : null, scope: 'revoke trigger link' }}
+      failure={{ error: mutation.isError ? mutation.error : null, scope: SCOPE }}
     >
       <p style={{ margin: 0 }}>
         Revoke &ldquo;{name}&rdquo;? Its URL stops working immediately and cannot be restored — a

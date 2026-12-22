@@ -1,4 +1,5 @@
 import { type ApiClient, ApiError, type ClaimLinkCreated } from '@tai42/api-client';
+import { goBack, standOn } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -41,15 +42,18 @@ describe('MintedKeyDialog', () => {
     expect(screen.getByText('Owned by Acme Bot (service)')).toBeInTheDocument();
   });
 
-  it('keeps the revealed key on Escape, then closes only on the explicit Done', async () => {
+  it('keeps the revealed key on Escape and Back, then closes only on the explicit Done', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
+    standOn('/settings');
     renderWithProviders(<MintedKeyDialog apiKey={KEY} principal={null} onClose={onClose} />, {
       client: stubClient(vi.fn()),
     });
 
-    // Escape must NOT dismiss the reveal — the raw key cannot be retrieved again.
+    // Neither may dismiss the reveal — the raw key cannot be retrieved again.
     await user.keyboard('{Escape}');
+    await goBack();
+    expect(window.location.pathname).toBe('/settings');
     expect(screen.getByText(KEY)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
 

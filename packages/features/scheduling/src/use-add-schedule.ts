@@ -12,6 +12,7 @@ import {
   type TargetChoice,
   type TargetKind,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -45,18 +46,13 @@ export interface AddScheduleRequest {
 
 type FireRead = { readonly ok: true; readonly fire: ScheduleFire } | { readonly ok: false };
 
-/** A refused create of schedule `name`. */
-export interface AddScheduleFailure {
-  readonly error: unknown;
-  readonly name: string;
-}
-
 export function useAddSchedule({
   onClose,
   onFailed,
 }: {
   readonly onClose: () => void;
-  readonly onFailed: (failure: AddScheduleFailure) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -73,7 +69,7 @@ export function useAddSchedule({
       onClose();
     },
     onError: (error, { name }) => {
-      onFailed({ error, name });
+      onFailed({ error, scope: 'add schedule', about: `add schedule ${name}` });
     },
   });
 

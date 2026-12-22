@@ -930,6 +930,7 @@ export interface CreatePrincipalDialogProps {
     // (undocumented)
     readonly onCreated: (principal: Principal) => void;
     readonly onFailed: WriteLineEnds['failed'];
+    readonly onOwed: (text: string) => void;
     // (undocumented)
     readonly roles: RolesRead;
     // (undocumented)
@@ -949,6 +950,7 @@ export interface CreatePrincipalFormProps {
     // (undocumented)
     readonly onCreated: (principal: Principal) => void;
     readonly onFailed: WriteLineEnds['failed'];
+    readonly onOwed: (text: string) => void;
     // (undocumented)
     readonly roles: RolesRead;
 }
@@ -4681,10 +4683,8 @@ export interface TeamThingActDialogProps {
     readonly act: TeamThingAct;
     readonly directory: DirectoryRead;
     // (undocumented)
-    readonly isPending: boolean;
-    // (undocumented)
     readonly onClose: () => void;
-    readonly onConfirm: (to: string) => void;
+    readonly onConfirm: (to: string) => Promise<void>;
     // (undocumented)
     readonly row: TeamThing;
     readonly told: TeamThingsSubject['told'];

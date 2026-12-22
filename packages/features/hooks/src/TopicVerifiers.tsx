@@ -27,13 +27,16 @@ export interface TopicVerifier {
   readonly config: Record<string, unknown>;
 }
 
+const UNBIND_SCOPE = 'unbind topic verifier';
+
 function UnbindVerifierDialog({
   topic,
   onFailed,
   onClose,
 }: {
   readonly topic: string;
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -44,7 +47,9 @@ function UnbindVerifierDialog({
       onClose();
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === HOOKS_KEY_ROOT });
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope: UNBIND_SCOPE, about: `unbind the verifier from ${topic}` });
+    },
   });
   return (
     <ConfirmDialog
@@ -56,7 +61,7 @@ function UnbindVerifierDialog({
       }}
       onClose={onClose}
       isPending={unbind.isPending}
-      failure={{ error: unbind.error, scope: 'unbind topic verifier' }}
+      failure={{ error: unbind.error, scope: UNBIND_SCOPE }}
     >
       <p style={{ margin: 0 }}>
         Unbind the verifier from &ldquo;{topic}&rdquo;? Its webhook ingress becomes OPEN —
@@ -130,13 +135,7 @@ export function TopicVerifiers({
         <UnbindVerifierDialog
           key={dialogs.key}
           topic={dialog.topic}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            lineEnds.failed({
-              error,
-              scope: 'unbind topic verifier',
-              about: `unbind the verifier from ${dialog.topic}`,
-            });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

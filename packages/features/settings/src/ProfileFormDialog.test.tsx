@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError } from '@tai42/api-client';
-import { refocusWindow, settleReads } from '@tai42/test-support';
+import { refocusWindow, settleReads, unheldLineEnds } from '@tai42/test-support';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,7 +9,7 @@ import { settingsProfileKey } from './keys';
 import type { ProfileBody } from './profile-secrets';
 import { ProfileFormDialog } from './ProfileFormDialog';
 import { ProfilesTab } from './ProfilesTab';
-import { fullProjection, renderWithProviders, unheldLineEnds } from './test-utils';
+import { fullProjection, renderWithProviders } from './test-utils';
 
 const EDIT = 'Edit profile prod';
 

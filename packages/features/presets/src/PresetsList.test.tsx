@@ -3,18 +3,13 @@
  * badge + delete-to-resolve note, selecting a row navigates `?preset=`, and the
  * four-state render (loading skeleton / loud error / empty / data) holds.
  */
-import { refocusWindow } from '@tai42/test-support';
+import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PresetsList } from './PresetsList';
-import {
-  fullProjection,
-  renderWithProviders,
-  type StubApiClient,
-  unheldLineEnds,
-} from './test-utils';
+import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
 
 const normal = {
   name: 'paris_weather',

@@ -2,7 +2,8 @@
  *  call through an injected `fetch` is read back through the client's own members. */
 import { describe, expect, it, vi } from 'vitest';
 
-import { createApiClient } from './client';
+import { type ApiClient, createApiClient } from './client';
+import type { CompletionOwedError } from './generated/openapi-schemas';
 
 const holder = {
   kind: 'hook',
@@ -64,6 +65,7 @@ describe('client refusal readers', () => {
     expect(client.isMcpNotLoadedError(new Error('boom'))).toBe(false);
     expect(client.isReloadingError(new Error('boom'))).toBe(false);
     expect(client.isWorkerLeavingError(new Error('boom'))).toBe(false);
+    expect(client.isCompletionOwedError(new Error('boom'))).toBe(false);
   });
 
   const declaration = {
@@ -123,6 +125,44 @@ describe('client refusal readers', () => {
     const error = await rejectionOf(client.listMcpAdvertisedTools('relay'));
     expect(client.isWorkerLeavingError(error)).toBe(true);
     expect(client.isReloadingError(error)).toBe(false);
+  });
+
+  it.each<[string, CompletionOwedError, (client: ApiClient) => Promise<unknown>]>([
+    [
+      'principal create',
+      {
+        error: 'principal p-1 was created; its enforcement is not yet refreshed: the store is down',
+        completion_owed: true,
+      },
+      (client) =>
+        client.createPrincipal({ kind: 'service', display_name: 'Robot', role: 'viewer' }),
+    ],
+    [
+      'principal removal',
+      {
+        error: 'principal p-1 was removed; its enforcement is not yet refreshed: the store is down',
+        completion_owed: true,
+      },
+      (client) => client.deletePrincipal('p-1'),
+    ],
+  ])('reads the completion-owed 503 of a %s as a change that landed', async (_act, body, act) => {
+    const client = clientAnswering(503, body);
+    const error = await rejectionOf(act(client));
+    expect(client.isCompletionOwedError(error)).toBe(true);
+    expect(client.isReloadingError(error)).toBe(false);
+    expect(client.isWorkerLeavingError(error)).toBe(false);
+    expect(error).toMatchObject({ message: body.error, status: 503, body });
+  });
+
+  it.each([
+    ['a reloading worker', { error: 'reloading', reloading: true }],
+    ['a leaving worker', { error: 'leaving', leaving: 'recycle' }],
+    ['an unbound identity', { error: 'no identity provider is bound' }],
+    ['a starting worker', { error: 'the worker is starting' }],
+  ])('reads the 503 of %s as no landed change', async (_what, body) => {
+    const client = clientAnswering(503, body);
+    const error = await rejectionOf(client.deletePrincipal('p-1'));
+    expect(client.isCompletionOwedError(error)).toBe(false);
   });
 
   it('reads a 503 without either envelope as neither refusal', async () => {

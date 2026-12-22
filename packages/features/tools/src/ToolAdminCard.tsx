@@ -14,7 +14,9 @@
  */
 import {
   apiRoutes,
+  type FleetReportSummary,
   type FleetResult,
+  isFleetReportFailure,
   summarizeFleetResult,
   type ToolAdminArgs,
 } from '@tai42/api-client';
@@ -33,7 +35,9 @@ import {
   useApi,
   useCanWrite,
   useOpenDialog,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -53,6 +57,9 @@ function useInvalidateCatalog(): () => Promise<void> {
   };
 }
 
+/** The removal of one tool, as its report and its failure name it. */
+const removalOf = (tool: ToolAdminArgs): string => `remove tool ${tool.name}`;
+
 function RemoveToolDialog({
   tool,
   onRemoved,
@@ -61,12 +68,13 @@ function RemoveToolDialog({
 }: {
   readonly tool: ToolAdminArgs;
   readonly onRemoved: (result: FleetResult) => void;
-  /** Told each refusal, for the card's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const invalidateCatalog = useInvalidateCatalog();
+  const scope = removalOf(tool);
   const remove = useMutation({
     mutationFn: () => api.removeTool(tool),
     onSuccess: async (result) => {
@@ -74,7 +82,9 @@ function RemoveToolDialog({
       onRemoved(result);
       onClose();
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope, about: scope });
+    },
   });
   return (
     <ConfirmDialog
@@ -86,7 +96,7 @@ function RemoveToolDialog({
       }}
       onClose={onClose}
       isPending={remove.isPending}
-      failure={{ error: remove.error, scope: 'remove' }}
+      failure={{ error: remove.error, scope }}
     >
       <p style={{ margin: 0 }}>
         Remove <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{tool.name}</strong> (kind{' '}
@@ -97,11 +107,11 @@ function RemoveToolDialog({
   );
 }
 
-/** How the card's last remove ended, where the card says it: the removal's report, or a refusal
- *  that landed once its dialog was gone. */
-type RemoveEnd =
-  | { readonly kind: 'removed'; readonly result: FleetResult }
-  | { readonly kind: 'refused'; readonly error: unknown; readonly name: string };
+/** A removal the fleet has not wholly applied, with the name its report carries. */
+interface RemovalReport {
+  readonly scope: string;
+  readonly summary: FleetReportSummary;
+}
 
 export function ToolAdminCard(): ReactNode {
   const api = useApi();
@@ -115,7 +125,8 @@ export function ToolAdminCard(): ReactNode {
   const [name, setName] = useState('');
   const dialogs = useOpenDialog<ToolAdminArgs>();
   const { dialog } = dialogs;
-  const [removeEnd, setRemoveEnd] = useState<RemoveEnd | null>(null);
+  const { ends, line: refusalLine } = useWriteLine(null);
+  const [removal, setRemoval] = useState<RemovalReport | null>(null);
 
   const reload = useMutation({
     mutationFn: (args: ToolAdminArgs) => api.reloadTool(args),
@@ -179,7 +190,8 @@ export function ToolAdminCard(): ReactNode {
               variant="danger"
               disabled={!ready}
               onClick={() => {
-                setRemoveEnd(null);
+                ends.opened();
+                setRemoval(null);
                 dialogs.open(args);
               }}
             >
@@ -194,31 +206,19 @@ export function ToolAdminCard(): ReactNode {
         {reload.isSuccess ? (
           <FleetReport summary={summarizeFleetResult(reload.data)} action="reload" scope="reload" />
         ) : null}
-        {removeEnd?.kind === 'removed' ? (
-          <FleetReport
-            summary={summarizeFleetResult(removeEnd.result)}
-            action="remove"
-            scope="remove"
-          />
-        ) : null}
-        {removeEnd?.kind === 'refused' ? (
-          <WriteFailure
-            error={removeEnd.error}
-            scope="remove"
-            about={`remove tool ${removeEnd.name}`}
-          />
-        ) : null}
+        {removal === null ? null : <FleetReport {...removal} action="remove" />}
+        {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       </Stack>
       {dialog !== null ? (
         <RemoveToolDialog
           key={dialogs.key}
           tool={dialog}
           onRemoved={(result) => {
-            setRemoveEnd({ kind: 'removed', result });
+            const summary = summarizeFleetResult(result);
+            // A converged removal says nothing, so it leaves an earlier removal's report.
+            if (isFleetReportFailure(summary)) setRemoval({ scope: removalOf(dialog), summary });
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            setRemoveEnd({ kind: 'refused', error, name: dialog.name });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

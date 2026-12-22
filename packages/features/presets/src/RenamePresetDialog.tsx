@@ -18,6 +18,7 @@ import {
   toolMetaKey,
   toolsListKey,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -34,7 +35,7 @@ export function RenamePresetDialog({
   readonly name: string;
   readonly onClose: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onRenamed: (newName: string) => void;
 }): ReactNode {
   const api = useApi();
@@ -48,7 +49,7 @@ export function RenamePresetDialog({
     mutationFn: () => api.renamePreset(name, trimmed),
     onError: (error) => {
       preview.invalidate();
-      onFailed(error);
+      onFailed({ error, scope: 'rename preset', about: `rename preset ${name}` });
     },
     onSuccess: (result) => {
       // A rename changes the tool listing (old gone, new present), so the master

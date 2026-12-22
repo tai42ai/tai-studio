@@ -4,7 +4,7 @@
  * dialog, and a save posts through `registerHook` and closes on success.
  */
 import { ApiError } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,6 @@ import {
   keySessionProjection,
   renderWithProviders,
   type StubApiClient,
-  unheldLineEnds,
 } from './test-utils';
 
 describe('HooksList — row doors', () => {

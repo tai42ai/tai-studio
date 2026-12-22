@@ -5,13 +5,15 @@
  * principal is lifted to the caller as a {@link PrincipalRef} — the owner the mint
  * body names. The list is admin-only and fetched with {@link principalsQuery}; an inline
  * create reads it again. A create refused after its form was left is said under the picker, and
- * told to the dialog's host, which says it once the dialog is gone.
+ * told to the dialog's host, which says it once the dialog is gone. The text of a create that
+ * landed and did not finish is said the same way, the new owner then to be picked from the list.
  */
 import type { Principal, PrincipalRef } from '@tai42/api-client';
 import {
   CreatePrincipalForm,
   errorMessage,
   ErrorState,
+  OwedCompletionLine,
   principalsQuery,
   readAgainAfterPrincipalCreated,
   rolesQuery,
@@ -24,9 +26,10 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { useNestedWriteLine } from './use-nested-write-line';
+import { useToldOnceGone } from './use-told-once-gone';
 
 /** The sentinel option value that opens the inline create sub-form. */
 const CREATE_VALUE = '__create-service-principal__';
@@ -51,6 +54,7 @@ export function KeyOwnerPicker({
   value,
   describedBy,
   onChange,
+  onOwed,
   onFailed,
 }: {
   readonly selfPrincipal: PrincipalRef | null;
@@ -58,6 +62,8 @@ export function KeyOwnerPicker({
   /** The id of the hint that describes the picker, wired as its `aria-describedby`. */
   readonly describedBy?: string;
   readonly onChange: (principal: PrincipalRef | null) => void;
+  /** Told the server's text of a create that landed and did not finish, once the picker is gone. */
+  readonly onOwed: (text: string) => void;
   /** Told a refused create whose form is gone. */
   readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
@@ -67,6 +73,8 @@ export function KeyOwnerPicker({
   const creates = useOpenDialog<{ readonly kind: 'create' }>();
   const { dialog: creating } = creates;
   const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
+  const [owed, setOwed] = useState<string | null>(null);
+  const owedOnceGone = useToldOnceGone(onOwed);
   useRegisterRefreshableRead(principals);
   const roles = useQuery({ ...rolesQuery(api), enabled: creating !== null });
 
@@ -122,6 +130,14 @@ export function KeyOwnerPicker({
         }}
       />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      {owed === null ? null : (
+        <OwedCompletionLine
+          text={owed}
+          onDismiss={() => {
+            setOwed(null);
+          }}
+        />
+      )}
       {creating !== null ? (
         <CreatePrincipalForm
           key={creates.key}
@@ -132,6 +148,13 @@ export function KeyOwnerPicker({
             // A person who left the form before the answer keeps the owner they chose.
             if (creates.close(creating)) onChange(toRef(principal));
             void readAgainAfterPrincipalCreated(queryClient, principal);
+          }}
+          onOwed={(text) => {
+            creates.close(creating);
+            void readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }).then(() => {
+              setOwed(text);
+              owedOnceGone(text);
+            });
           }}
           onFailed={creates.failureOfDialogAct(creating, lineEnds.failed)}
           onCancel={() => {

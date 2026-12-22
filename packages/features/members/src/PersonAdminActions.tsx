@@ -97,7 +97,7 @@ export function PersonAdminActions({
   lineEnds,
 }: {
   readonly member: MemberRow;
-  /** A principal's own act on this row landed; `owed` is the server's text of a `503`. */
+  /** A principal's own act on this row landed; `owed` is the server's text where its completion is owed. */
   readonly onPrincipalActLanded: (owed: string | null) => void;
   /** The page's line of a write refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;

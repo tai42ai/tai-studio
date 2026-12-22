@@ -23,7 +23,8 @@
  * rotates it — the door is an upsert), returned in the reply exactly once and never
  * re-readable from any door. On such a success the dialog becomes a one-time reveal
  * of that secret in a `CopyField` under a loud caption, rather than closing; a
- * `channel` write carries no secret and closes straight away. Submit/error house
+ * `channel` write carries no secret and closes straight away. Neither a dismiss nor Back
+ * leaves the dialog while a save runs or during the reveal. Submit/error house
  * style follows the hooks `RegisterHookForm`.
  */
 import {
@@ -41,6 +42,7 @@ import {
   SchemaForm,
   type SchemaFormErrors,
   useApi,
+  useNavigationGuard,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type SyntheticEvent, useMemo, useState } from 'react';
@@ -64,14 +66,6 @@ export interface RouteFormDialogProps {
   readonly initial?: ConversationRouteView;
   /** Called on Cancel, any close gesture, and after a successful save is acknowledged. */
   readonly onClose: () => void;
-  /** Told a refused save; the dialog shows it itself while it is open. */
-  readonly onFailed: (failure: RouteSaveFailure) => void;
-}
-
-/** A save the server refused: the route it wrote, and how. */
-export interface RouteSaveFailure {
-  readonly error: unknown;
-  readonly routeName: string;
 }
 
 /** The form field of the target picker; which picker it is follows the target kind. */
@@ -134,7 +128,7 @@ function placeSaveRefusal(
     : { errors: { ...shown, [field]: placed.message }, general: null };
 }
 
-export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogProps): ReactNode {
+export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
@@ -163,10 +157,11 @@ export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogP
       }
       onClose();
     },
-    onError: (error, body) => {
-      onFailed({ error, routeName: body.route_name });
-    },
   });
+  // The callback secret is shown once and cannot be re-read, so nothing but the reveal's
+  // explicit Done leaves the dialog from the save's start on.
+  const held = mutation.isPending || secret !== null;
+  useNavigationGuard(held, () => false);
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -199,10 +194,7 @@ export function RouteFormDialog({ initial, onClose, onFailed }: RouteFormDialogP
       title={title}
       refreshNoun="this form"
       open
-      // The callback secret is shown once and cannot be re-read, so light dismissal
-      // is disabled while the save that answers it runs and during its reveal, which
-      // only the explicit Done button closes.
-      dismissable={secret === null && !mutation.isPending}
+      dismissable={!held}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}

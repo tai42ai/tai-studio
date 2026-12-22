@@ -1831,8 +1831,8 @@ describe('an act on an existing agent that ends after its dialog was cancelled',
   });
 
   it.each([
-    ['rollbackAgent', 'Roll back to v1…', 'Roll back', 'roll back writer to v1'],
-    ['deleteAgent', 'Delete', 'Delete agent', 'delete writer'],
+    ['rollbackAgent', 'Roll back to v1…', 'Roll back', 'roll back agent writer to version 1'],
+    ['deleteAgent', 'Delete', 'Delete agent', 'delete agent writer'],
   ])(
     'a refused %s is said under the header until the next dialog opens',
     async (route, opener, confirm, about) => {
@@ -1874,10 +1874,10 @@ describe('an act on an existing agent that ends after its dialog was cancelled',
 
     await remove.refuse(new ApiConflictError('agent writer has 2 open sessions'));
     expect(
-      screen.getByText('Could not delete writer: agent writer has 2 open sessions'),
+      screen.getByText('Could not delete agent writer: agent writer has 2 open sessions'),
     ).toBeInTheDocument();
     rerender(<AgentsPage search={{ create: true }} />);
-    expect(screen.queryByText(/^Could not delete writer/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Could not delete agent writer/)).not.toBeInTheDocument();
   });
 
   it('a refused folder delete is said under the explorer header until the next dialog opens', async () => {

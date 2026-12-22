@@ -9,16 +9,11 @@ import {
   toolMetaKey,
   toolsListKey,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { presetsListKey } from './keys';
-
-/** A refused create of preset `name`. */
-export interface PresetCreateFailure {
-  readonly error: unknown;
-  readonly name: string;
-}
 
 export function useCreatePreset({
   tags,
@@ -27,7 +22,8 @@ export function useCreatePreset({
 }: {
   readonly tags: string[];
   readonly onCreated: (name: string) => void;
-  readonly onFailed: (failure: PresetCreateFailure) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -59,7 +55,7 @@ export function useCreatePreset({
       onCreated(record.name);
     },
     onError: (error, body) => {
-      onFailed({ error, name: body.name });
+      onFailed({ error, scope: 'create preset', about: `create preset ${body.name}` });
     },
   });
 }

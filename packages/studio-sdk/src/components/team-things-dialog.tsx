@@ -4,9 +4,9 @@
  * (`GET /api/ownership/team-things`), one page at a time with "Show more" while the server
  * answers a `next`. Each row offers the acts its owner allows the caller; after an act the
  * table reads its pages again from the same cursors, so its rows are the view's. An act's
- * refusal — and the server's text where the act landed and the owner's notice did not — is
- * shown under the table; a refusal is told to the host too, which says it once the dialog is
- * gone. Nothing of a record's content is read.
+ * refusal is shown under the table, naming its record, and told to the host too, which says it
+ * once the dialog is gone; the server's text where a transfer landed and the owner's notice did
+ * not stands there until it is dismissed or a newer one replaces it. Nothing of a record's content is read.
  *
  * It is PRESENTATIONAL over its two reads: the host makes the view's pages
  * (`teamThingsQuery`) and the directory the transfer's picker shows (`membersQuery`) on its
@@ -19,12 +19,12 @@ import { errorMessage } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { ownsRecord, useCapabilities } from '../hooks/useCapabilities';
 import { useOpenDialog } from '../hooks/useOpenDialog';
-import type { WriteLineEnds } from '../hooks/useWriteLine';
+import { useWriteLine, type WriteLineEnds } from '../hooks/useWriteLine';
 import { ActionMenu } from './action-menu';
 import { Badge } from './badge';
 import { Dialog } from './dialog';
 import type { RefreshableRead } from './failed-refresh-notice';
-import { landedWithCompletionOwed } from './owed-completion';
+import { OwedCompletionLine } from './owed-completion-line';
 import type { DirectoryRead } from './person-picker';
 import { Button, EmptyState, ErrorState, Skeleton } from './primitives';
 import { ScrollRegion } from './scroll-region';
@@ -137,26 +137,23 @@ export function TeamThingsDialog({
   const { state } = useCapabilities();
   const acts = useOpenDialog<ActiveAct>();
   const { dialog: active } = acts;
-  const [isPending, setIsPending] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
+  const { ends, line: refusalLine } = useWriteLine(null);
+  const [owed, setOwed] = useState<string | null>(null);
 
-  const runAct = async (from: ActiveAct, to: string): Promise<void> => {
-    const { act: which, row } = from;
-    setIsPending(true);
+  const runAct = async ({ act: which, row }: ActiveAct, to: string): Promise<void> => {
     try {
       if (which === 'transfer') await api.transferTeamThing(row.kind, row.name, { to });
       else if (which === 'disable') await api.disableTeamThing(row.kind, row.name);
       else await api.enableTeamThing(row.kind, row.name);
     } catch (error) {
-      setFailure(error);
-      if (which !== 'transfer' || !landedWithCompletionOwed(error)) {
-        onFailed({ error, scope: VIEW_SCOPE, about: `${which} ${row.kind} ${row.name}` });
+      if (which === 'transfer' && api.isCompletionOwedError(error)) setOwed(errorMessage(error));
+      else {
+        const refusal = { error, scope: VIEW_SCOPE, about: `${which} ${row.name} (${row.kind})` };
+        ends.failed(refusal);
+        onFailed(refusal);
       }
-    } finally {
-      setIsPending(false);
-      acts.close(from);
-      await view.refetch();
     }
+    void view.refetch();
   };
 
   let body: ReactNode;
@@ -176,7 +173,7 @@ export function TeamThingsDialog({
           rows={rows}
           ownsRow={(row) => ownsRecord(state, row.owner)}
           onAct={(next) => {
-            setFailure(null);
+            ends.opened();
             acts.open(next);
           }}
         />
@@ -206,7 +203,15 @@ export function TeamThingsDialog({
       {view.isFetchNextPageError ? (
         <ErrorState message={errorMessage(view.error)} onRetry={() => void view.fetchNextPage()} />
       ) : null}
-      {failure === null ? null : <WriteFailure error={failure} scope={VIEW_SCOPE} />}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      {owed === null ? null : (
+        <OwedCompletionLine
+          text={owed}
+          onDismiss={() => {
+            setOwed(null);
+          }}
+        />
+      )}
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
           Close
@@ -219,10 +224,7 @@ export function TeamThingsDialog({
           row={active.row}
           told={subject.told}
           directory={directory}
-          isPending={isPending}
-          onConfirm={(to) => {
-            void runAct(active, to);
-          }}
+          onConfirm={(to) => runAct(active, to)}
           onClose={() => {
             acts.close(active);
           }}

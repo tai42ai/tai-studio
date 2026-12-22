@@ -159,13 +159,7 @@ export function ResourceBrowser({
             deleting.close(deleteDialog);
             leaveDeletedDir(deleteDialog.dir);
           }}
-          onFailed={deleting.failureOfDialogAct(deleteDialog, (error: unknown) => {
-            lineEnds.failed({
-              error,
-              scope: 'delete directory',
-              about: `delete directory ${deleteDialog.dir}`,
-            });
-          })}
+          onFailed={deleting.failureOfDialogAct(deleteDialog, lineEnds.failed)}
           onClose={() => {
             deleting.close(deleteDialog);
           }}

@@ -15,6 +15,7 @@ const {
   isMcpNotLoadedError,
   isReloadingError,
   isWorkerLeavingError,
+  isCompletionOwedError,
   failedReplyRoll,
 } = createApiClient({ getToken: () => null });
 
@@ -31,6 +32,7 @@ export const refusalReaders: Pick<
   | 'isMcpNotLoadedError'
   | 'isReloadingError'
   | 'isWorkerLeavingError'
+  | 'isCompletionOwedError'
   | 'failedReplyRoll'
 > = {
   holdersFromError,
@@ -40,6 +42,7 @@ export const refusalReaders: Pick<
   isMcpNotLoadedError,
   isReloadingError,
   isWorkerLeavingError,
+  isCompletionOwedError,
   failedReplyRoll,
 };
 
@@ -137,4 +140,36 @@ export function heldWrite(): HeldWrite {
       await settleReads();
     },
   };
+}
+
+/** The page's line for a test that renders a view without its page. */
+export const unheldLineEnds = {
+  opened: (): void => undefined,
+  failed: (): void => undefined,
+};
+
+/** The answer of a change that landed with its completion owed, saying `message`. */
+export function completionOwed(message: string): ApiError {
+  return new ApiError(message, 503, undefined, undefined, {
+    error: message,
+    completion_owed: true,
+  });
+}
+
+/** Put `address` on the browser's history over another entry, so Back has a page to go to. */
+export function standOn(address: string): void {
+  window.history.pushState({}, '', '/before');
+  window.history.pushState({}, '', address);
+}
+
+/** Press the browser's Back; resolves once the page has answered it. */
+export async function goBack(): Promise<void> {
+  await act(async () => {
+    const moved = new Promise((resolve) => {
+      window.addEventListener('popstate', resolve, { once: true });
+    });
+    window.history.back();
+    await moved;
+  });
+  await settleReads();
 }

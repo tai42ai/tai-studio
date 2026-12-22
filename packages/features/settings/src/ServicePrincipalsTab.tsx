@@ -2,8 +2,8 @@
  * The Settings "Service principals" tab: the deployment's principals no person is behind,
  * one row per `kind: service` principal of the shared principals listing, in display-name
  * order. Each row opens its "Team things…" dialog and carries the principal's own acts; the
- * header creates one. A landed act or create reads the listing again; one refused once its
- * dialog is gone is said on the page's line.
+ * header creates one. A landed act or create reads the listing again, and a completion it owes
+ * is the page's to say; one refused once its dialog is gone is said on the page's line.
  */
 import type { ListedPrincipal, Principal } from '@tai42/api-client';
 import {
@@ -17,7 +17,6 @@ import {
   FailedRefreshBoundary,
   formatInstant,
   membersQuery,
-  OwedCompletionLine,
   PrincipalActionMenu,
   principalsKey,
   principalsQuery,
@@ -176,10 +175,12 @@ function PrincipalRow({
 /** The header's create: the dialog over a `service`, with its roles read. */
 function CreateServicePrincipal({
   onCreated,
+  onOwed,
   onFailed,
   onClose,
 }: {
   readonly onCreated: (principal: Principal) => void;
+  readonly onOwed: (text: string) => void;
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
@@ -192,6 +193,7 @@ function CreateServicePrincipal({
       kind="service"
       roles={roles}
       onCreated={onCreated}
+      onOwed={onOwed}
       onFailed={onFailed}
       onClose={onClose}
     />
@@ -201,20 +203,21 @@ function CreateServicePrincipal({
 export interface ServicePrincipalsTabProps {
   /** The page's line of a write refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of an act that landed with its completion owed, its row read again. */
+  readonly onOwed: (text: string) => void;
 }
 
-export function ServicePrincipalsTab({ lineEnds }: ServicePrincipalsTabProps): ReactNode {
+export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const listing = useQuery(principalsQuery(api));
   const dialogs = useOpenDialog<{ readonly kind: 'create' }>();
   const { dialog } = dialogs;
-  const [owed, setOwed] = useState<string | null>(null);
 
   const readAgain = (): Promise<void> => queryClient.invalidateQueries({ queryKey: principalsKey });
   const onLanded = async (text: string | null): Promise<void> => {
     await readAgain();
-    setOwed(text);
+    if (text !== null) onOwed(text);
   };
 
   let body: ReactNode;
@@ -276,20 +279,18 @@ export function ServicePrincipalsTab({ lineEnds }: ServicePrincipalsTabProps): R
       <FailedRefreshBoundary noun="service principals" reads={[listing]}>
         {body}
       </FailedRefreshBoundary>
-      {owed === null ? null : (
-        <OwedCompletionLine
-          text={owed}
-          onDismiss={() => {
-            setOwed(null);
-          }}
-        />
-      )}
       {dialog !== null ? (
         <CreateServicePrincipal
           key={dialogs.key}
           onCreated={(principal) => {
             dialogs.close(dialog);
             void readAgainAfterPrincipalCreated(queryClient, principal);
+          }}
+          onOwed={(text) => {
+            dialogs.close(dialog);
+            void readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }).then(() => {
+              onOwed(text);
+            });
           }}
           onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {

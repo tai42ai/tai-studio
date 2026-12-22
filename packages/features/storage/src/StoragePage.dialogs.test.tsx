@@ -226,7 +226,7 @@ describe('StoragePage', () => {
     },
   );
 
-  it('surfaces a per-file read error on upload and clears it when switching to Text', async () => {
+  it('surfaces a per-file read error on upload and keeps the failed batch through a look at Text', async () => {
     const user = userEvent.setup();
     // A FileReader whose reads always fail, so the per-file upload rejects loudly.
     class ErroringFileReader {
@@ -255,9 +255,11 @@ describe('StoragePage', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
       expect(await within(dialog).findByText('Could not read a.txt')).toBeInTheDocument();
 
-      // Switching to Text drops the failed batch and its stale error.
+      // The batch is Files mode's: Text does not show it, and Files still lists it.
       await user.click(within(dialog).getByRole('radio', { name: 'Text' }));
       expect(within(dialog).queryByText('Could not read a.txt')).not.toBeInTheDocument();
+      await user.click(within(dialog).getByRole('radio', { name: 'Files' }));
+      expect(within(dialog).getByText('Could not read a.txt')).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -576,7 +578,7 @@ describe('StoragePage — a write that ends after its dialog was cancelled', () 
     await confirm(user, 'Delete a.txt', 'Delete');
 
     await remove.refuse(new ApiError('the store is read-only', 409));
-    const line = 'Could not delete a.txt: the store is read-only';
+    const line = 'Could not delete file a.txt: the store is read-only';
     expect(screen.getByText(line)).toBeInTheDocument();
     await openUpload(user);
     expect(screen.queryByText(line)).not.toBeInTheDocument();
@@ -629,5 +631,56 @@ describe('StoragePage — a write that ends after its dialog was cancelled', () 
         'Could not upload 2 files: x.txt: the store is read-only; y.txt: too large',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('UploadDialog while an upload runs', () => {
+  async function openUpload(upload: ReturnType<typeof heldWrite>['write']) {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    renderWithProviders(<StoragePage search={{}} />, {
+      client: stubClient({
+        getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [] }),
+        uploadStorageResource: upload,
+      }),
+    });
+    await screen.findByText('No resources');
+    await user.click(screen.getByRole('button', { name: 'Upload' }));
+    return { user, dialog: screen.getByRole('dialog') };
+  }
+
+  /** Neither mode can be picked, and Cancel can. */
+  function expectHeld(dialog: HTMLElement): void {
+    expect(within(dialog).getByRole('radio', { name: 'Text' })).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: 'Files' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  }
+
+  it('says so on the text form, whose mode cannot change', async () => {
+    const upload = heldWrite();
+    const { user, dialog } = await openUpload(upload.write);
+    await user.type(within(dialog).getByLabelText('Resource id'), 'note.txt');
+    await user.type(within(dialog).getByLabelText('Text content'), 'hello');
+    await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+
+    expect(within(dialog).getByRole('button', { name: 'Uploading…' })).toBeInTheDocument();
+    expectHeld(dialog);
+  });
+
+  it('keeps the batch it sends: neither the mode nor the files can change', async () => {
+    const upload = heldWrite();
+    const { user, dialog } = await openUpload(upload.write);
+    await user.click(within(dialog).getByRole('radio', { name: 'Files' }));
+    await user.upload(
+      within(dialog).getByLabelText('Choose files'),
+      new File(['abc'], 'a.txt', { type: 'text/plain' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+    await waitFor(() => {
+      expect(upload.write).toHaveBeenCalledTimes(1);
+    });
+
+    expect(within(dialog).getByLabelText('Choose files')).toBeDisabled();
+    expectHeld(dialog);
   });
 });

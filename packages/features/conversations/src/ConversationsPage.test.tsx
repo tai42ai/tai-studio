@@ -5,7 +5,7 @@
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { cancelDialog, refocusWindow } from '@tai42/test-support';
+import { cancelDialog, goBack, refocusWindow, standOn } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -1026,30 +1026,16 @@ describe('a landing write that ends after its dialog is gone', () => {
 
   it('a route save cannot be left while it runs, so its one-time secret is shown', async () => {
     const saved = deferred<unknown>();
+    standOn('/conversations');
     const { user } = await saveThenEscape(saved.promise);
+    await goBack();
+    expect(window.location.pathname).toBe('/conversations');
     saved.resolve({ route_name: 'chat', callback_secret: 'cb-once' });
     expect(await screen.findByText('cb-once')).toBeInTheDocument();
     await user.keyboard('{Escape}');
+    await goBack();
+    expect(window.location.pathname).toBe('/conversations');
     expect(screen.getByText('cb-once')).toBeInTheDocument();
-  });
-
-  it("a route save whose view was left then refused shows on the page's line", async () => {
-    const user = userEvent.setup();
-    const saved = deferred<unknown>();
-    const { rerender } = renderWithProviders(<ConversationsPage search={{}} />, {
-      client: landingClient({ createOrReplaceConversationRoute: () => saved.promise }),
-      projection: fullProjection(),
-    });
-    await user.click(await screen.findByRole('button', { name: 'Edit route chat' }));
-    await user.click(await screen.findByRole('button', { name: 'Save changes' }));
-    rerender(<ConversationsPage search={{ route: 'chat' }} />);
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-    saved.reject(new ApiError('target missing', 422));
-    expect(
-      await screen.findByText('Could not save route chat: target missing'),
-    ).toBeInTheDocument();
   });
 
   it('a refused route save shows in its dialog, which can then be left', async () => {

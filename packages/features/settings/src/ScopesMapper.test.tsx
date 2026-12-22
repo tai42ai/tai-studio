@@ -1,5 +1,6 @@
 import { type ApiClient, ApiError, type AuthRoute } from '@tai42/api-client';
-import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
+import type { WriteLineEnds } from '@tai42/studio-sdk';
+import { cancelDialog, heldWrite, refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -59,7 +60,12 @@ describe('ScopesMapper rendering', () => {
 
   function renderMapper(overrides: Stub = {}, readOnly = false) {
     return renderWithProviders(
-      <ScopesMapper scopes={scopes} readOnly={readOnly} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={scopes}
+        readOnly={readOnly}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           listAuthRoutes: vi.fn(() =>
@@ -110,6 +116,7 @@ describe('ScopesMapper rendering', () => {
     // in it must not become a "public" scope zone beside the Public surface.
     renderWithProviders(
       <ScopesMapper
+        lineEnds={unheldLineEnds}
         scopes={{ '/a': 's1', 'https://pub': 'public' }}
         readOnly={false}
         publicId="public"
@@ -142,6 +149,7 @@ describe('ScopesMapper rendering', () => {
     // scope map is the Public surface, never a scope zone, and the Public zone renders.
     renderWithProviders(
       <ScopesMapper
+        lineEnds={unheldLineEnds}
         scopes={{ '/a': 's1', 'https://pub': 'open' }}
         readOnly={false}
         publicId="open"
@@ -218,7 +226,12 @@ describe('ScopesMapper rendering', () => {
     // `tokens.css`: the decorative border sits below 3:1 and may never be a
     // control's only boundary. Derived over the whole rendered mapper.
     renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub(),
       },
@@ -232,7 +245,12 @@ describe('ScopesMapper rendering', () => {
 describe('ScopesMapper create-scope', () => {
   function renderMapper(overrides: Stub = {}) {
     return renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           listAuthRoutes: vi.fn(() =>
@@ -246,13 +264,21 @@ describe('ScopesMapper create-scope', () => {
 
   it('rejects the served public marker as a scope name, naming it', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="open" />, {
-      client: mapperStub({
-        listAuthRoutes: vi.fn(() =>
-          Promise.resolve(routes({ path: '/a', methods: ['GET'], mapped: 's1' })),
-        ),
-      }),
-    });
+    renderWithProviders(
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="open"
+      />,
+      {
+        client: mapperStub({
+          listAuthRoutes: vi.fn(() =>
+            Promise.resolve(routes({ path: '/a', methods: ['GET'], mapped: 's1' })),
+          ),
+        }),
+      },
+    );
     await screen.findByText('/a');
 
     await user.type(screen.getByLabelText('New scope name'), 'open');
@@ -325,7 +351,12 @@ describe('ScopesMapper create-scope', () => {
 describe('ScopesMapper add-route row', () => {
   function renderMapper(overrides: Stub = {}) {
     return renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           listAuthRoutes: vi.fn(() =>
@@ -462,7 +493,12 @@ describe('ScopesMapper remove/delete', () => {
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const removeUrlFromScope = vi.fn().mockResolvedValue({ url: '/a' });
     renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1', '/b': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1', '/b': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           removeUrlFromScope,
@@ -496,7 +532,12 @@ describe('ScopesMapper remove/delete', () => {
     const addUrlToScope = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
     const removeUrlFromScope = vi.fn().mockResolvedValue({ url: '/a' });
     renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1', '/b': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1', '/b': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           addUrlToScope,
@@ -531,7 +572,12 @@ describe('ScopesMapper remove/delete', () => {
     const user = userEvent.setup();
     const removeUrlFromScope = vi.fn().mockResolvedValue({ url: '/a' });
     renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           removeUrlFromScope,
@@ -557,7 +603,12 @@ describe('ScopesMapper remove/delete', () => {
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const removeScope = vi.fn().mockResolvedValue({ scope_id: 's1', deleted_keys: 2 });
     renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           removeScope,
@@ -588,7 +639,12 @@ describe('ScopesMapper public surface interactions', () => {
       .fn()
       .mockRejectedValue(new ApiError("url is not pinned public: '/health'", 404));
     renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           unpinPublicRoute,
@@ -606,9 +662,14 @@ describe('ScopesMapper public surface interactions', () => {
     expect(await screen.findByText("url is not pinned public: '/health'")).toBeInTheDocument();
   });
 
-  function renderPinned(overrides: Stub) {
+  function renderPinned(overrides: Stub, lineEnds: WriteLineEnds = unheldLineEnds) {
     renderWithProviders(
-      <ScopesMapper scopes={{ '/a': 's1' }} readOnly={false} publicId="public" />,
+      <ScopesMapper
+        lineEnds={lineEnds}
+        scopes={{ '/a': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
       {
         client: mapperStub({
           listAuthRoutes: vi.fn(() =>
@@ -634,19 +695,23 @@ describe('ScopesMapper public surface interactions', () => {
     expect(screen.getByRole('dialog', { name: 'Delete scope' })).toBeInTheDocument();
   });
 
-  it('says the refusal of a cancelled confirm in the error strip until the next act', async () => {
+  it("tells the page's line the refusal of a cancelled confirm, and the next act it opens", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const unpin = heldWrite();
-    renderPinned({ unpinPublicRoute: unpin.write });
+    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    renderPinned({ unpinPublicRoute: unpin.write }, lineEnds);
     await user.click(await screen.findByRole('button', { name: 'Unpin /health' }));
+    expect(lineEnds.opened).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Unpin' }));
     await cancelDialog(screen.getByRole('dialog'));
 
-    await unpin.refuse(new ApiError('route store is read-only', 409));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Could not unpin /health: route store is read-only',
-    );
+    const error = new ApiError('route store is read-only', 409);
+    await unpin.refuse(error);
+    expect(lineEnds.failed.mock.calls).toEqual([
+      [{ error, scope: 'unpin public route', about: 'unpin /health' }],
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Delete scope s1' }));
-    expect(screen.queryByText(/route store is read-only/)).not.toBeInTheDocument();
+    expect(lineEnds.opened).toHaveBeenCalledTimes(2);
   });
 });

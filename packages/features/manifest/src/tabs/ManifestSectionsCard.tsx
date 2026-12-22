@@ -17,7 +17,7 @@
  * Each section renders only for a caller whose projection can reach its door.
  */
 import type { ApiClient } from '@tai42/api-client';
-import { apiRoutes, summarizeFleetFanout } from '@tai42/api-client';
+import { apiRoutes, isFleetReportFailure, summarizeFleetFanout } from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -32,13 +32,18 @@ import {
   useApi,
   useCanWrite,
   useOpenDialog,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { manifestKey } from '../keys';
 import { type ApplyFanout, useEntrySection } from './use-entry-section';
+
+/** The removal of one entry, as its report and its failure name it. */
+const removalOf = (noun: string, title: string): string => `remove ${noun} entry ${title}`;
 
 function RemoveEntryDialog({
   noun,
@@ -52,18 +57,21 @@ function RemoveEntryDialog({
   readonly title: string;
   readonly remove: (title: string) => Promise<ApplyFanout>;
   readonly onRemoved: (result: ApplyFanout) => void;
-  /** Told each refusal, for the section's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
+  const scope = removalOf(noun, title);
   const removal = useMutation({
     mutationFn: () => remove(title),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: manifestKey });
       onRemoved(result);
     },
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope, about: scope });
+    },
   });
   return (
     <ConfirmDialog
@@ -75,7 +83,7 @@ function RemoveEntryDialog({
       }}
       onClose={onClose}
       isPending={removal.isPending}
-      failure={{ error: removal.error, scope: `remove ${noun} entry` }}
+      failure={{ error: removal.error, scope }}
     >
       <p style={{ margin: 0 }}>
         Remove the {noun} entry{' '}
@@ -86,13 +94,24 @@ function RemoveEntryDialog({
   );
 }
 
-/** How the section's last removal ended, where the section says it: the removal's report, or a
- *  refusal that landed once its dialog was gone. */
-type RemovalEnd =
-  | { readonly kind: 'removed'; readonly result: ApplyFanout }
-  | { readonly kind: 'refused'; readonly error: unknown; readonly title: string };
+/** A removal with something to report, with the name its report carries. */
+interface RemovalReport {
+  readonly scope: string;
+  readonly result: ApplyFanout;
+}
 
-/** One section's remove-by-title control, its confirm and how the last removal ended. */
+/** Whether a removal's reply holds what `FleetOutcomeReport` shows. */
+function hasReport(result: ApplyFanout): boolean {
+  const summary = summarizeFleetFanout(result);
+  return (
+    isFleetReportFailure(summary) ||
+    (summary !== null && summary.awaiting.length > 0) ||
+    result.recycle !== null
+  );
+}
+
+/** One section's remove-by-title control, its confirm, the last removal with something to
+ *  report, and the refusal of one whose dialog was gone. */
 function EntryRemoval({
   noun,
   remove,
@@ -101,11 +120,11 @@ function EntryRemoval({
   readonly remove: (title: string) => Promise<ApplyFanout>;
 }): ReactNode {
   const [draft, setDraft] = useState('');
-  const [end, setEnd] = useState<RemovalEnd | null>(null);
+  const { ends, line: refusalLine } = useWriteLine(null);
+  const [report, setReport] = useState<RemovalReport | null>(null);
   const dialogs = useOpenDialog<{ readonly title: string }>();
   const { dialog } = dialogs;
   const title = draft.trim();
-  const removeWrite = `remove ${noun} entry`;
   return (
     <>
       <Field label={`Remove ${noun} entry`} description="The title of the entry to remove.">
@@ -124,27 +143,22 @@ function EntryRemoval({
           variant="danger"
           disabled={title === ''}
           onClick={() => {
-            setEnd(null);
+            ends.opened();
+            setReport(null);
             dialogs.open({ title });
           }}
         >
           Remove {noun} entry
         </Button>
       </div>
-      {end?.kind === 'removed' ? (
+      {report === null ? null : (
         <FleetOutcomeReport
-          summary={summarizeFleetFanout(end.result)}
-          recycle={end.result.recycle}
-          scope={removeWrite}
+          summary={summarizeFleetFanout(report.result)}
+          recycle={report.result.recycle}
+          scope={report.scope}
         />
-      ) : null}
-      {end?.kind === 'refused' ? (
-        <WriteFailure
-          error={end.error}
-          scope={removeWrite}
-          about={`remove ${noun} entry ${end.title}`}
-        />
-      ) : null}
+      )}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       {dialog !== null ? (
         <RemoveEntryDialog
           key={dialogs.key}
@@ -152,13 +166,11 @@ function EntryRemoval({
           title={dialog.title}
           remove={remove}
           onRemoved={(result) => {
-            setEnd({ kind: 'removed', result });
+            if (hasReport(result)) setReport({ scope: removalOf(noun, dialog.title), result });
             // A title typed since the dialog was left is another removal's.
             if (dialogs.close(dialog)) setDraft('');
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            setEnd({ kind: 'refused', error, title: dialog.title });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

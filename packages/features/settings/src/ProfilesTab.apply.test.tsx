@@ -6,6 +6,7 @@ import {
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  unheldLineEnds,
 } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -13,7 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProfilesTab } from './ProfilesTab';
-import { fullProjection, renderWithProviders, unheldLineEnds } from './test-utils';
+import { fullProjection, renderWithProviders } from './test-utils';
 
 // -- fixtures ----------------------------------------------------------------
 

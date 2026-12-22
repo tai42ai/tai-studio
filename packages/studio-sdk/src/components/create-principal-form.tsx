@@ -4,8 +4,10 @@
  * its opener fixes. It is PRESENTATIONAL over its one read: the opener makes the roles listing
  * (`rolesQuery`) on its query client and hands it in; the create is the form's own over the
  * API client. On success the new principal is handed back, for the opener to read again what the
- * create changes. Every failure surfaces inline — a duplicate id (409) gets its own line;
- * anything else shows the server message — and is told to the opener in the same words.
+ * create changes; of a create that landed and did not finish, the server's text is, which the
+ * answer carries in the principal's place. Every refusal surfaces inline — a duplicate id (409)
+ * gets its own line; anything else shows the server message — and is told to the opener in the
+ * same words.
  */
 import type { Principal } from '@tai42/api-client';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -53,6 +55,8 @@ export interface CreatePrincipalFormProps {
   readonly label: string;
   readonly roles: RolesRead;
   readonly onCreated: (principal: Principal) => void;
+  /** Told the server's text where the principal was created and the create did not finish. */
+  readonly onOwed: (text: string) => void;
   /** Told every refusal of the create. */
   readonly onFailed: WriteLineEnds['failed'];
   readonly onCancel: () => void;
@@ -63,6 +67,7 @@ export function CreatePrincipalForm({
   label,
   roles,
   onCreated,
+  onOwed,
   onFailed,
   onCancel,
 }: CreatePrincipalFormProps): ReactNode {
@@ -80,6 +85,10 @@ export function CreatePrincipalForm({
     try {
       onCreated(await api.createPrincipal(body));
     } catch (error) {
+      if (api.isCompletionOwedError(error)) {
+        onOwed(errorMessage(error));
+        return;
+      }
       const message = createErrorMessage(error);
       setFailure(message);
       onFailed({

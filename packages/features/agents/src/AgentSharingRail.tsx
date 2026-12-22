@@ -9,7 +9,6 @@ import {
   Button,
   Card,
   RecordShareDialog,
-  type ShareRefusal,
   shareRefusalLine,
   useApi,
   useOpenDialog,
@@ -31,7 +30,8 @@ function AgentShareDialog({
   onClose,
 }: {
   readonly template: AgentTemplate;
-  readonly onFailed: (refusal: ShareRefusal) => void;
+  /** Told every refused share and unshare. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -49,7 +49,9 @@ function AgentShareDialog({
           queryClient.invalidateQueries({ queryKey: agentsListKey }),
         ])
       }
-      onFailed={onFailed}
+      onFailed={(refusal) => {
+        onFailed(shareRefusalLine(refusal, `agent ${template.name}`));
+      }}
       onClose={onClose}
     />
   );
@@ -93,9 +95,7 @@ export function AgentSharingRail({
         <AgentShareDialog
           key={dialogs.key}
           template={template}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            ends.failed(shareRefusalLine(refusal, `agent ${template.name}`));
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

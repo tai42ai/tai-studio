@@ -2,101 +2,21 @@
  * The settings page's write line: a write refused after its dialog was cancelled is said under
  * the page's header, whichever tab the person moved to; a refusal its dialog is still open for
  * stays in it; the next dialog ends the line. A refusal a dialog on screen has its own line for
- * is said there, and on the page once that dialog is gone too.
+ * is said there, and on the page once that dialog is gone too. A form's own refusal stays in the
+ * form while it is there, and is the page's once a tab switch has taken the form away.
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
-import { cancelDialog, heldWrite, settleReads } from '@tai42/test-support';
+import { cancelDialog, completionOwed, heldWrite, settleReads } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SettingsPage } from './SettingsPage';
+import { pageClient, ROBOT } from './test-settings-page';
 import { fullProjection, renderWithProviders } from './test-utils';
 
 const REFUSAL = 'the store is read-only';
 const refused = new ApiError(REFUSAL, 409);
-
-const ROLE = {
-  name: 'viewer',
-  description: '',
-  scopes: [],
-  condition: null,
-  base_tier: 'viewer',
-  allow_all: false,
-  grants: {},
-};
-
-const PROFILE = { description: '', env: { PLAIN: 'hello' }, secret_keys: [] };
-
-const ROBOT = {
-  user_id: 'p-robot',
-  display_name: 'Robot',
-  kind: 'service',
-  created_at: '2026-07-11T00:00:00Z',
-  created_by: 'p-admin',
-  disabled: false,
-  role: 'viewer',
-};
-
-/** Versions 1 to 3 over `body`, the second current. */
-const history = (body: unknown) =>
-  [1, 2, 3].map((version) => ({
-    version,
-    body,
-    tags: [],
-    created_at: '2026-07-21T00:00:01Z',
-    is_current: version === 2,
-  }));
-
-/** Every read the page's tabs and their dialogs make, with `over`. */
-function pageClient(over: Partial<Record<keyof ApiClient, unknown>>): ApiClient {
-  const read = (answer: unknown) => vi.fn(() => Promise.resolve(answer));
-  return {
-    getConfigMode: read({ config_mode: 'env-file', read_only: false }),
-    getSettingsSchema: read({ groups: [] }),
-    getEnvConfig: read({ env: {}, secret_keys: [] }),
-    listSettingsProfiles: read([{ name: 'prod', description: '' }]),
-    getSettingsProfile: read(PROFILE),
-    diffSettingsProfile: read({
-      added: [],
-      removed: [],
-      changed: [],
-      recycle_keys: [],
-      refused_keys: [],
-    }),
-    listSettingsProfileVersions: read(history(PROFILE)),
-    getSettingsProfileVersion: vi.fn((_name: string, version: number) =>
-      Promise.resolve(history(PROFILE).find((entry) => entry.version === version)),
-    ),
-    listTokensPayload: read([
-      {
-        condition: null,
-        principal: null,
-        orphaned: false,
-        user_id: 'alice',
-        description: 'Alice key',
-        scopes: ['admin'],
-        policy_data: {},
-      },
-    ]),
-    listScopes: read({ 'https://a.com': 'admin' }),
-    getAuthCapabilities: read({ mintable: true, providers: [] }),
-    listPolicyVersions: read(history({ scopes: ['admin'] })),
-    listTemplates: read([]),
-    listAuthRoutes: read([]),
-    listPublicRoutes: read([]),
-    listSubMcp: read({}),
-    listPrincipals: read([ROBOT]),
-    listRoles: read([ROLE]),
-    listRoleVersions: read({ versions: history(ROLE), audit: [] }),
-    listTeamThings: read({
-      items: [{ kind: 'presets', name: 'digest', owner: 'p-robot', enabled: true }],
-      next: null,
-    }),
-    listMembers: read({ members: [], invites: [] }),
-    ...over,
-  } as unknown as ApiClient;
-}
 
 const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
 
@@ -179,19 +99,6 @@ const DOORS: readonly Door[] = [
     open: () => press('Delete role viewer'),
     send: () => press('Delete role'),
     said: 'delete role viewer',
-  },
-  {
-    door: 'key create',
-    tab: 'API keys',
-    method: 'createApiKey',
-    open: () => press('Create key'),
-    send: async () => {
-      await user.type(screen.getByLabelText('Key user ID'), 'bob');
-      await user.type(screen.getByLabelText('Description'), 'Bob key');
-      await user.click(screen.getByRole('checkbox', { name: 'admin' }));
-      await press('Create');
-    },
-    said: 'create the API key for bob',
   },
   {
     door: 'key edit',
@@ -325,7 +232,7 @@ describe('SettingsPage write line', () => {
 
     await refuse(refused);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText(lineOf('disable presets digest'))).toBeInTheDocument();
+    expect(screen.getByText(lineOf('disable digest (presets)'))).toBeInTheDocument();
   });
 });
 
@@ -423,5 +330,225 @@ describe('SettingsPage: a refused principal created for a key', () => {
     await cancelDialog(screen.getByRole('dialog'));
     await refuse(refused);
     expect(screen.getByText(line)).toBeInTheDocument();
+  });
+});
+
+describe('SettingsPage: a write a form of a tab sends', () => {
+  interface FormWrite {
+    readonly write: string;
+    readonly tab: string;
+    readonly method: keyof ApiClient;
+    readonly send: () => Promise<void>;
+    readonly said: string;
+    /** Leaving the form while its draft is unsaved asks first. */
+    readonly asksFirst: boolean;
+  }
+
+  const FORMS: readonly FormWrite[] = [
+    {
+      write: 'route added to a scope',
+      tab: 'API keys',
+      method: 'addUrlToScope',
+      send: async () => {
+        const field = await screen.findByLabelText('Add route to admin');
+        await user.type(field, '/x');
+        const zone = field.closest<HTMLElement>('[data-zone]');
+        if (zone === null) throw new Error('no zone holds the route field');
+        await user.click(within(zone).getByRole('button', { name: 'Add route' }));
+      },
+      said: 'assign /x to scope admin',
+      asksFirst: false,
+    },
+    {
+      write: 'route removed from its scope',
+      tab: 'API keys',
+      method: 'removeUrlFromScope',
+      send: () => press('Remove URL https://b.com'),
+      said: 'remove https://b.com from its scope',
+      asksFirst: false,
+    },
+    {
+      write: 'settings save',
+      tab: 'Settings',
+      method: 'setEnvConfig',
+      send: async () => {
+        await user.type(await screen.findByLabelText('port'), '1');
+        await press('Save');
+      },
+      said: 'save the settings',
+      asksFirst: false,
+    },
+    {
+      write: 'environment save',
+      tab: 'Environment',
+      method: 'setEnvConfig',
+      send: async () => {
+        await user.type(await screen.findByLabelText('Value of variable PLAIN'), 'x');
+        await press('Save');
+      },
+      said: 'save the environment',
+      asksFirst: true,
+    },
+    {
+      write: 'grants save',
+      tab: 'Roles',
+      method: 'updateRole',
+      send: async () => {
+        await user.click(await screen.findByRole('option', { name: /^viewer/ }));
+        const group = await screen.findByRole('group', { name: 'tools' });
+        await user.click(within(group).getByRole('radio', { name: 'read' }));
+        await press('Save grants');
+      },
+      said: 'save the grants of role viewer',
+      asksFirst: false,
+    },
+  ];
+
+  it.each(FORMS)(
+    'says a refused $write on the page once a tab switch took its form away',
+    async ({ tab, method, send, said, asksFirst }) => {
+      const { refuse, sent } = await renderOn(tab, method);
+      await send();
+      await sent();
+      await openTab('Profiles');
+      if (asksFirst) await press('Discard changes');
+      await screen.findByRole('button', { name: 'New profile' });
+
+      await refuse(refused);
+      expect(screen.getByText(lineOf(said))).toBeInTheDocument();
+    },
+  );
+
+  it.each(FORMS)(
+    'leaves a refused $write in its form while that is shown',
+    async ({ tab, method, send, said }) => {
+      const { refuse, sent } = await renderOn(tab, method);
+      await send();
+      await sent();
+
+      await refuse(refused);
+      expect(screen.getByText(REFUSAL)).toBeInTheDocument();
+      expect(screen.queryByText(lineOf(said))).toBeNull();
+    },
+  );
+
+  it("says a refused scope delete on the page after a tab switch, ended by the mapper's next write", async () => {
+    const { refuse, sent } = await renderOn('API keys', 'removeScope');
+    await press('Delete scope admin');
+    await press('Delete scope');
+    await sent();
+    await cancelDialog(screen.getByRole('dialog'));
+    await openTab('Profiles');
+    await screen.findByRole('button', { name: 'New profile' });
+
+    await refuse(refused);
+    expect(screen.getByText(lineOf('delete scope admin'))).toBeInTheDocument();
+    await openTab('API keys');
+    await press('Remove URL https://b.com');
+    expect(screen.queryByText(lineOf('delete scope admin'))).toBeNull();
+  });
+});
+
+describe('SettingsPage: the completion a landed principal act owes', () => {
+  const OWED = 'the principal was disabled; its enforcement was not refreshed';
+
+  async function act(item: string, confirm: string): Promise<void> {
+    await press('Actions for Robot');
+    await user.click(await screen.findByRole('menuitem', { name: item }));
+    await press(confirm);
+  }
+
+  it('stays through a tab switch and a later act that owes nothing, until dismissed', async () => {
+    const updatePrincipal = vi
+      .fn()
+      .mockRejectedValueOnce(completionOwed(OWED))
+      .mockResolvedValue(ROBOT);
+    renderWithProviders(<SettingsPage search={{}} />, {
+      client: pageClient({ updatePrincipal }),
+      projection: fullProjection(),
+    });
+    await openTab('Service principals');
+    await act('Disable', 'Disable');
+    expect(await screen.findByText(OWED)).toBeInTheDocument();
+
+    await openTab('Profiles');
+    await screen.findByRole('button', { name: 'New profile' });
+    expect(screen.getByText(OWED)).toBeInTheDocument();
+
+    await openTab('Service principals');
+    await act('Disable', 'Disable');
+    await waitFor(() => {
+      expect(updatePrincipal).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await settleReads();
+    expect(screen.getByText(OWED)).toBeInTheDocument();
+    await press('Dismiss');
+    expect(screen.queryByText(OWED)).toBeNull();
+  });
+
+  it('of a create closes its dialog and is said once the listing is read again', async () => {
+    const again = heldWrite();
+    const listPrincipals = vi
+      .fn()
+      .mockResolvedValueOnce([ROBOT])
+      .mockImplementation(() => again.write());
+    renderWithProviders(<SettingsPage search={{}} />, {
+      client: pageClient({
+        listPrincipals,
+        createPrincipal: vi.fn().mockRejectedValue(completionOwed(OWED)),
+      }),
+      projection: fullProjection(),
+    });
+    await openTab('Service principals');
+    await press('Create a service principal');
+    await fillPrincipal('Bot');
+    await waitFor(() => {
+      expect(listPrincipals).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(OWED)).toBeNull();
+
+    await again.land([ROBOT]);
+    expect(screen.getByText(OWED)).toBeInTheDocument();
+  });
+
+  /** The key dialog with its inline create sent and not answered. */
+  async function createOwner() {
+    const create = heldWrite();
+    const listPrincipals = vi.fn().mockResolvedValue([ROBOT]);
+    renderWithProviders(<SettingsPage search={{}} />, {
+      client: pageClient({ listPrincipals, createPrincipal: create.write }),
+      projection: fullProjection(),
+    });
+    await openTab('API keys');
+    await press('Create key');
+    await pick('Principal', 'Create a service principal…');
+    await fillPrincipal('Bot');
+    await waitFor(() => {
+      expect(create.write).toHaveBeenCalledTimes(1);
+    });
+    return { create, listPrincipals };
+  }
+
+  it("of the key dialog's own create closes the form and is said there, the new owner in the list", async () => {
+    const { create, listPrincipals } = await createOwner();
+    listPrincipals.mockResolvedValue([ROBOT, { ...ROBOT, user_id: 'p-bot', display_name: 'Bot' }]);
+    await create.refuse(completionOwed(OWED));
+
+    const dialog = screen.getByRole('dialog', { name: 'Create API key' });
+    expect(await within(dialog).findByText(OWED)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('form', { name: 'Create a service principal' })).toBeNull();
+    expect(screen.getAllByText(OWED)).toHaveLength(1);
+    await pick('Principal', 'Bot');
+    expect(within(dialog).getByRole('combobox', { name: 'Principal' })).toHaveTextContent('Bot');
+  });
+
+  it("of the key dialog's own create is said on the page once that dialog is gone", async () => {
+    const { create } = await createOwner();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await create.refuse(completionOwed(OWED));
+    expect(await screen.findByText(OWED)).toBeInTheDocument();
   });
 });

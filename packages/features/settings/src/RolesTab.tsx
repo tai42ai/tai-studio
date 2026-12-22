@@ -316,6 +316,7 @@ export function RolesTab({ readOnly, lineEnds }: RolesTabProps): ReactNode {
                 onDelete={(name) => {
                   open({ kind: 'delete', name });
                 }}
+                lineEnds={lineEnds}
               />
             ) : null}
           </div>

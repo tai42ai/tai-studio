@@ -6,7 +6,7 @@
  *
  * Edits accumulate into a pending `Record<env_var, string>`; Save posts the whole
  * pending map through the env merge door (`setEnvConfig`), and the save reports its fleet
- * outcome. The store is env strings, so every edited value is serialised the way
+ * outcome; one refused once the tab is gone is said on the page's line. The store is env strings, so every edited value is serialised the way
  * pydantic-settings re-parses it.
  *
  * <Spinner> while loading; a failed opening read — a rejected request or a zod mismatch —
@@ -25,12 +25,14 @@ import {
   useApi,
   useRegisterRefreshableRead,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { SettingsField } from './SettingsField';
+import { useToldOnceGone } from './use-told-once-gone';
 
 const listStyle: CSSProperties = {
   display: 'flex',
@@ -72,9 +74,11 @@ const footerStyle: CSSProperties = {
 
 export interface SettingsTabProps {
   readonly readOnly: boolean;
+  /** The page's line of a write refused once this form is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
+export function SettingsTab({ readOnly, lineEnds }: SettingsTabProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
 
@@ -88,12 +92,16 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
   // reported value in the input and is what Save posts.
   const [pending, setPending] = useState<Record<string, string>>({});
 
+  const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (env: Record<string, string>) => api.setEnvConfig({ env }),
     onSuccess: () => {
       setPending({});
       void queryClient.invalidateQueries({ queryKey: settingsSchemaKey });
       void queryClient.invalidateQueries({ queryKey: envConfigKey });
+    },
+    onError: (error) => {
+      failedOnceGone({ error, scope: 'settings', about: 'save the settings' });
     },
   });
 
@@ -174,6 +182,7 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
             variant="primary"
             disabled={!hasEdits}
             onClick={() => {
+              lineEnds.opened();
               mutation.mutate(pending);
             }}
             pending={mutation.isPending}

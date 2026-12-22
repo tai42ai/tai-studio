@@ -2,10 +2,12 @@ import { type ApiClient, ApiError, type BackupImportReport, schemas } from '@tai
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BackupTab } from './BackupTab';
 import { fullProjection, renderWithProviders, scopedProjection } from './test-utils';
+import { useBackupImport } from './use-backup-import';
 
 function sectionsFixture(): { name: string; secret: boolean }[] {
   return [
@@ -54,11 +56,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The tab under the page's import. */
+function BackupTabOnPage({ readOnly }: { readonly readOnly: boolean }): ReactNode {
+  return <BackupTab readOnly={readOnly} backupImport={useBackupImport()} />;
+}
+
 describe('BackupTab', () => {
   it("keeps the sections and the chosen ones over a failed re-read, said on the screen's line", async () => {
     const user = userEvent.setup();
     let down = false;
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({
         listBackupSections: vi.fn(() =>
           down
@@ -79,7 +86,7 @@ describe('BackupTab', () => {
 
   it('defaults secret sections unchecked and warns when one is checked', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub(),
       projection: fullProjection(),
     });
@@ -111,7 +118,7 @@ describe('BackupTab', () => {
     // the download wiring is still asserted for real via the captured anchor.
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const appendChild = vi.spyOn(document.body, 'appendChild');
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ exportBackup }),
       projection: fullProjection(),
     });
@@ -145,7 +152,7 @@ describe('BackupTab', () => {
       Promise.resolve(new Blob([JSON.stringify(exported)], { type: 'application/json' })),
     );
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ exportBackup }),
       projection: fullProjection(),
     });
@@ -203,7 +210,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -246,7 +253,7 @@ describe('BackupTab', () => {
       },
     });
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -287,7 +294,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -321,7 +328,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -394,7 +401,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -468,7 +475,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -536,7 +543,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -552,7 +559,7 @@ describe('BackupTab', () => {
 
   it('fronts the import surface with a danger-zone note and a danger restore button', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub(),
       projection: fullProjection(),
     });
@@ -568,7 +575,7 @@ describe('BackupTab', () => {
   });
 
   it('hides the danger zone in read-only mode', async () => {
-    renderWithProviders(<BackupTab readOnly />, {
+    renderWithProviders(<BackupTabOnPage readOnly />, {
       client: baseStub(),
       projection: fullProjection(),
     });
@@ -582,7 +589,7 @@ describe('BackupTab', () => {
   it('surfaces malformed JSON loudly and does not import', async () => {
     const user = userEvent.setup();
     const importBackup = vi.fn();
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -601,7 +608,7 @@ describe('BackupTab', () => {
     });
 
     it('lists the sections and names both admin actions to a caller without them', async () => {
-      renderWithProviders(<BackupTab readOnly />, {
+      renderWithProviders(<BackupTabOnPage readOnly />, {
         client: baseStub(),
         projection: SECTIONS_ONLY,
       });
@@ -625,7 +632,7 @@ describe('BackupTab', () => {
     });
 
     it('keeps export and shows the mode sentence to an admin on a read-only deployment', async () => {
-      renderWithProviders(<BackupTab readOnly />, {
+      renderWithProviders(<BackupTabOnPage readOnly />, {
         client: baseStub(),
         projection: fullProjection(),
       });
@@ -636,7 +643,7 @@ describe('BackupTab', () => {
     });
 
     it('shows both actions to an admin on a writable deployment', async () => {
-      renderWithProviders(<BackupTab readOnly={false} />, {
+      renderWithProviders(<BackupTabOnPage readOnly={false} />, {
         client: baseStub(),
         projection: fullProjection(),
       });

@@ -16,8 +16,6 @@ import {
   errorMessage,
   ErrorState,
   ownsRecord,
-  type ShareRefusal,
-  shareRefusalLine,
   Skeleton,
   useApi,
   useCapabilities,
@@ -55,20 +53,10 @@ function OpenHookDialog({
   const close = (): void => {
     dialogs.close(dialog);
   };
-  const failedAfterClose = (scope: string, about: string) =>
-    dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-      lineEnds.failed({ error, scope, about });
-    });
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'edit':
-      return (
-        <EditHookDialog
-          key={key}
-          hook={dialog.hook}
-          onFailed={failedAfterClose('save hook', `save hook ${dialog.hook.name}`)}
-          onClose={close}
-        />
-      );
+      return <EditHookDialog key={key} hook={dialog.hook} onFailed={onFailed} onClose={close} />;
     case 'share':
       return (
         <HooksShareDialog
@@ -76,21 +64,12 @@ function OpenHookDialog({
           kind="hook"
           name={dialog.hook.name}
           sharedWith={dialog.hook.shared_with}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            lineEnds.failed(shareRefusalLine(refusal, `hook ${dialog.hook.name}`));
-          })}
+          onFailed={onFailed}
           onClose={close}
         />
       );
     case 'delete':
-      return (
-        <DeleteHookDialog
-          key={key}
-          name={dialog.name}
-          onFailed={failedAfterClose('delete hook', `delete hook ${dialog.name}`)}
-          onClose={close}
-        />
-      );
+      return <DeleteHookDialog key={key} name={dialog.name} onFailed={onFailed} onClose={close} />;
   }
 }
 

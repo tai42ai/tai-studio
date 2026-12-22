@@ -11,8 +11,8 @@
  * keyboard-operable, with screen-reader announcements on drag start/over/end/cancel.
  *
  * Every mutation error renders VERBATIM in the error strip (drag/add-row/remove) or
- * inside its confirm dialog (delete-scope/last-url/pin/unpin), the strip once that
- * confirm was left — never swallowed.
+ * inside its confirm dialog (delete-scope/last-url/pin/unpin), and on the page's line once
+ * the mapper or that confirm is gone — never swallowed.
  * Every server-supplied string renders as escaped text through the design system.
  */
 import {
@@ -32,8 +32,7 @@ import {
   useApi,
   useOpenDialog,
   useRegisterRefreshableRead,
-  WriteFailure,
-  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -50,6 +49,7 @@ import {
   invalidateMapperKeys,
 } from './scope-mapping';
 import type { ChipData } from './ScopeItemChip';
+import { useToldOnceGone } from './use-told-once-gone';
 
 const cardHeaderStyle: CSSProperties = {
   display: 'flex',
@@ -78,12 +78,14 @@ const overlayStyle: CSSProperties = {
 };
 
 /** The assign/remove mutations and the drag/remove handlers, bound to the mapper's state. */
-function useMapperActions(setters: {
-  readonly onPin: (target: { url: string; pattern?: string }) => void;
-  readonly onLastUrl: (target: { scopeId: string; url: string }) => void;
-  readonly onScopePersisted: (scopeId: string) => void;
-  readonly onClearVerdict: () => void;
-}): {
+function useMapperActions(
+  lineEnds: WriteLineEnds,
+  setters: {
+    readonly onPin: (target: { url: string; pattern?: string }) => void;
+    readonly onLastUrl: (target: { scopeId: string; url: string }) => void;
+    readonly onScopePersisted: (scopeId: string) => void;
+  },
+): {
   readonly anyPending: boolean;
   readonly mutationError: Error | null;
   readonly clearVerdict: () => void;
@@ -94,6 +96,8 @@ function useMapperActions(setters: {
   const api = useApi();
   const queryClient = useQueryClient();
 
+  const failedOnceGone = useToldOnceGone(lineEnds.failed);
+
   const assignMutation = useMutation({
     mutationFn: (body: AddUrlToScopeBody) => api.addUrlToScope(body),
     onSuccess: (_data, body) => {
@@ -101,19 +105,26 @@ function useMapperActions(setters: {
       setters.onScopePersisted(body.scope_id);
       invalidateMapperKeys(queryClient, false);
     },
+    onError: (error, { url, scope_id }) => {
+      failedOnceGone({ error, scope: 'assign URL', about: `assign ${url} to scope ${scope_id}` });
+    },
   });
   const removeUrlMutation = useMutation({
     mutationFn: (url: string) => api.removeUrlFromScope({ url }),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, true);
     },
+    onError: (error, url) => {
+      failedOnceGone({ error, scope: 'remove URL', about: `remove ${url} from its scope` });
+    },
   });
 
-  /** An act that writes the strip starts with no verdict of an earlier act. */
+  /** An act that writes the strip starts with no verdict of an earlier act, there or on the
+   *  page's line. */
   const clearVerdict = (): void => {
     assignMutation.reset();
     removeUrlMutation.reset();
-    setters.onClearVerdict();
+    lineEnds.opened();
   };
 
   const onDragEnd = (event: DragEndEvent): void => {
@@ -150,11 +161,13 @@ export function ScopesMapper({
   scopes,
   readOnly,
   publicId,
+  lineEnds,
 }: {
   readonly scopes: Record<string, string>;
   readonly readOnly: boolean;
   /** The deployment's public marker, served on the caller's projection — never a scope. */
   readonly publicId: string;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
 
@@ -173,15 +186,13 @@ export function ScopesMapper({
 
   const [pendingScopes, setPendingScopes] = useState<string[]>([]);
   const dialogs = useOpenDialog<MapperDialog>();
-  /** The refusal of an act whose confirm had left. */
-  const [refused, setRefused] = useState<WriteFailureProps | null>(null);
   const openDialog = (next: MapperDialog): void => {
-    setRefused(null);
+    lineEnds.opened();
     dialogs.open(next);
   };
 
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor));
-  const actions = useMapperActions({
+  const actions = useMapperActions(lineEnds, {
     onPin: (target) => {
       openDialog({ kind: 'pin', ...target });
     },
@@ -190,9 +201,6 @@ export function ScopesMapper({
     },
     onScopePersisted: (scopeId) => {
       setPendingScopes((current) => current.filter((id) => id !== scopeId));
-    },
-    onClearVerdict: () => {
-      setRefused(null);
     },
   });
 
@@ -249,11 +257,6 @@ export function ScopesMapper({
           <ErrorState message={errorMessage(actions.mutationError)} />
         </div>
       ) : null}
-      {refused !== null ? (
-        <div style={{ marginBottom: 'var(--tai-space-3)' }}>
-          <WriteFailure {...refused} />
-        </div>
-      ) : null}
 
       {readOnly ? null : (
         <CreateScopeRow
@@ -299,7 +302,7 @@ export function ScopesMapper({
         </DndContext>
       </div>
 
-      <MapperConfirmDialog dialogs={dialogs} onFailed={setRefused} />
+      <MapperConfirmDialog dialogs={dialogs} lineEnds={lineEnds} />
     </Card>
   );
 }
