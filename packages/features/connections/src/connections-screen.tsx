@@ -56,6 +56,7 @@ function endsOfDialog(
   return {
     share: dialogs.endOfDialogAct(dialog, ends.share),
     disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
+    connect: { onFailed: dialogs.failureOfDialogAct(dialog, ends.connect.onFailed) },
     signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
     install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
     server: {

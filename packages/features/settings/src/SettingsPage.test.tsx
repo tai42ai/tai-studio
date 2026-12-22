@@ -213,14 +213,14 @@ describe('SettingsPage — a re-read', () => {
     expect(notice).toHaveTextContent('bad gateway');
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('valuex');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
     down = false;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => {
       expect(screen.queryByText(/^Could not refresh/)).toBeNull();
     });
     expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('valuex');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('keeps the Settings tab and its edits through a failed background re-read of the schema, said once above the content', async () => {

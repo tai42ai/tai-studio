@@ -351,7 +351,7 @@ describe('PendingSavesCard', () => {
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
     const dialog = await screen.findByRole('dialog', { name: 'Discard pending save 17?' });
     expect(dialog).toHaveTextContent(
-      'Its record writes and deferred calls are dropped and will never be applied. The held subjects are released.',
+      'What it has not applied is dropped; records already applied stay. The held subjects are released.',
     );
     expect(api.discardPendingSave).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Discard save' }));

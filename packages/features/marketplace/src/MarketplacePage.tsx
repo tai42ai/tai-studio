@@ -176,8 +176,11 @@ export function MarketplacePage({ search }: PageProps<'marketplace'>): ReactNode
   const { ends: lineEnds, line: refusalLine } = useWriteLine(search.plugin ?? null);
 
   if (search.plugin !== undefined) {
+    // One plugin's page is one view: nothing of it, an open confirm among them, carries to
+    // another's.
     return (
       <PluginDetail
+        key={search.plugin}
         refValue={search.plugin}
         lineEnds={lineEnds}
         refusalLine={refusalLine}

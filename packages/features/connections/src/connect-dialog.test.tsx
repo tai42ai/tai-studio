@@ -57,6 +57,7 @@ function open(
       ask={ask}
       settled={null}
       onConnected={onConnected}
+      onConnectFailed={vi.fn()}
       onNotConnected={vi.fn()}
       onClose={onClose}
     />,

@@ -43,9 +43,11 @@ import type { FlowAnswer } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
 import { connectionNamesOf } from './connection-names';
 import type { SubServicesSaved } from './connection-sub-services';
+import { connectionWordsOf } from './connection-words';
 import { ConnectionsScreen, type ListActEnds } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
+import type { ConnectRefusal } from './use-connect-flow';
 import type { ConnectLink } from './use-connect-page';
 import type { ConnectionAct, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
@@ -81,6 +83,11 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   };
   const notConnected = (notice: OAuthNotice): void => {
     line.land({ kind: 'not-connected', notice });
+  };
+  const connectFailed = ({ subject: { mode, connector }, error }: ConnectRefusal): void => {
+    const words = connectionWordsOf(reads.signInKinds)(connector.id);
+    const about = words[mode].failedOn(connector.display_name);
+    line.land({ kind: 'write-failed', scope: mode, about, error });
   };
   const names = connectionNamesOf(reads);
   const failed =
@@ -122,6 +129,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     share: { onDone: lineEnded, onFailed: failed('share') },
     unshare: { onDone: lineEnded, onFailed: failed('unshare') },
     disconnect: disconnectOn(null),
+    connect: { onFailed: connectFailed },
     signIn: { onFailed: notConnected },
     install: {
       onFailed: ({ name, error }) => {
@@ -178,6 +186,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
         onDismiss: lineEnded,
         lineEnded,
         connected,
+        connectFailed,
         notConnected,
         subServices: subServicesOn(detailId),
         disconnect: disconnectOn(detailId),

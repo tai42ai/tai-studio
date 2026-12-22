@@ -1,7 +1,8 @@
 /**
  * The Sessions page: one session's detail where the address names one, else the caller's sessions
  * under the two filters the address keeps, its count of open sessions against its limit, and the
- * dialog that opens one.
+ * dialog that opens one. The page holds one line for a write the server refused once what sent it
+ * is gone, said under the header of the screen the person is on when it ends.
  */
 import { apiRoutes, type schemas } from '@tai42/api-client';
 import {
@@ -20,7 +21,10 @@ import {
   useApi,
   useAppNavigate,
   useCanWrite,
+  useWriteLine,
   WriteFailure,
+  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode, RefObject } from 'react';
@@ -81,9 +85,18 @@ function SessionsList({ sessions, filter, onFilter, openButton }: SessionsListPr
 
 interface SessionsListScreenProps extends PageProps<'sessions'> {
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
+  /** That line, on this screen. */
+  readonly refusalLine: WriteFailureProps | null;
 }
 
-function SessionsListScreen({ search, titleRef }: SessionsListScreenProps): ReactNode {
+function SessionsListScreen({
+  search,
+  titleRef,
+  lineEnds,
+  refusalLine,
+}: SessionsListScreenProps): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
   const canOpen = useCanWrite(apiRoutes.post_api_sessions.path);
@@ -91,7 +104,7 @@ function SessionsListScreen({ search, titleRef }: SessionsListScreenProps): Reac
   const sessions = useQuery(sessionsQuery(api, filter));
   const limits = useQuery(myLimitsQuery(api));
   const agents = useQuery(agentsQuery(api));
-  const opening = useOpenSessionDialog(search.open);
+  const opening = useOpenSessionDialog(search.open, lineEnds);
   const { dialog } = opening;
 
   const onFilter = (next: SessionsFilter): void => {
@@ -112,7 +125,7 @@ function SessionsListScreen({ search, titleRef }: SessionsListScreenProps): Reac
         description={<LimitsLine limits={limits} />}
         actions={openButton}
       />
-      {opening.refusal === null ? null : <WriteFailure {...opening.refusal} />}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="sessions" reads={[sessions, limits, agents]}>
         <SessionsFilterRow filter={filter} onChange={onFilter} agents={agents} />
         <SessionsList
@@ -129,7 +142,7 @@ function SessionsListScreen({ search, titleRef }: SessionsListScreenProps): Reac
           onClose={() => {
             opening.close(dialog);
           }}
-          onFailed={opening.failureOfDialogAct(dialog, opening.refuse)}
+          onFailed={opening.failureOfDialogAct(dialog, lineEnds.failed)}
         />
       )}
     </Stack>
@@ -139,13 +152,25 @@ function SessionsListScreen({ search, titleRef }: SessionsListScreenProps): Reac
 export function SessionsPage({ search }: PageProps<'sessions'>): ReactNode {
   const { session, state, agent } = search;
   const titleRef = useTitleFocus(session);
-  if (session === undefined) return <SessionsListScreen search={search} titleRef={titleRef} />;
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(session);
+  if (session === undefined) {
+    return (
+      <SessionsListScreen
+        search={search}
+        titleRef={titleRef}
+        lineEnds={lineEnds}
+        refusalLine={refusalLine}
+      />
+    );
+  }
   return (
     <SessionDetail
       key={session}
       sessionId={session}
       filter={{ state, agent }}
       titleRef={titleRef}
+      lineEnds={lineEnds}
+      refusalLine={refusalLine}
     />
   );
 }

@@ -1,7 +1,8 @@
 /**
  * The composer at the detail's foot: a message and its attachments, sent as one input of the
  * session. What was sent is drawn by the session's own events, never here. A refusal shows under
- * the composer, which keeps its content. The host keys it by the session.
+ * the composer, which keeps its content, and on the page's line once the composer is gone. The host
+ * keys it by the session.
  */
 import {
   type AttachmentItem,
@@ -13,7 +14,9 @@ import {
   Textarea,
   useApi,
   useFocusReturnOnLeave,
+  useToldOnceGone,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
@@ -39,9 +42,17 @@ export interface ComposerProps {
   readonly disabled: boolean;
   /** Whether the caller may store a media, which "Attach" does. */
   readonly attaches: boolean;
+  /** The page's line of a message refused once the composer is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function Composer({ sessionId, placeholder, disabled, attaches }: ComposerProps): ReactNode {
+export function Composer({
+  sessionId,
+  placeholder,
+  disabled,
+  attaches,
+  lineEnds,
+}: ComposerProps): ReactNode {
   const api = useApi();
   const root = useRef<HTMLDivElement>(null);
   useFocusReturnOnLeave(root);
@@ -51,7 +62,9 @@ export function Composer({ sessionId, placeholder, disabled, attaches }: Compose
   // The mutation's own `isPending` reaches the render a task late, after a second Enter could.
   const [sending, setSending] = useState(false);
 
+  const tellOnceGone = useToldOnceGone(lineEnds.failed);
   const input = useMutation({
+    onMutate: lineEnds.opened,
     mutationFn: () =>
       api.sendSessionInput(sessionId, {
         text: text.trim() === '' ? null : text,
@@ -62,6 +75,13 @@ export function Composer({ sessionId, placeholder, disabled, attaches }: Compose
     onSuccess: () => {
       setText('');
       setItems([]);
+    },
+    onError: (error) => {
+      tellOnceGone({
+        error,
+        scope: 'send message',
+        about: `send the message to session ${sessionId}`,
+      });
     },
     onSettled: () => {
       setSending(false);

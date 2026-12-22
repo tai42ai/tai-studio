@@ -192,7 +192,7 @@ describe('EnvironmentTab reads', () => {
     refocusWindow();
     expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
     expect(screen.getByLabelText('Value of variable FOO')).toHaveValue('barx');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('holds Save after a save whose re-read failed, until Retry reads the saved copy; Remove then deletes the key', async () => {
@@ -225,12 +225,18 @@ describe('EnvironmentTab reads', () => {
     await user.type(screen.getByLabelText('Name of new variable 2'), 'NEWKEY');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toHaveFocus();
+    await user.click(save);
+    expect(setEnvConfig).toHaveBeenCalledTimes(1);
     down = false;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => {
       expect(screen.queryByText(/^Could not refresh/)).toBeNull();
     });
+    expect(save).not.toHaveAttribute('aria-disabled');
     expect(screen.getByLabelText('Value of variable NEWKEY')).toHaveValue('v');
     await user.click(screen.getByRole('button', { name: 'Remove variable NEWKEY' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -294,7 +300,7 @@ describe('EnvironmentTab reads', () => {
     });
     expect(save).toHaveFocus();
 
-    // A re-read this button did not start disables it.
+    // A re-read this button did not start holds it the same way.
     held = true;
     release = undefined;
     refocusWindow();
@@ -302,14 +308,14 @@ describe('EnvironmentTab reads', () => {
       expect(release).toBeDefined();
     });
     await waitFor(() => {
-      expect(save).toBeDisabled();
+      expect(save).toHaveAttribute('aria-disabled', 'true');
     });
-    expect(save).not.toHaveAttribute('aria-disabled');
+    expect(save).not.toHaveAttribute('disabled');
     act(() => {
       release?.();
     });
     await waitFor(() => {
-      expect(save).toBeEnabled();
+      expect(save).not.toHaveAttribute('aria-disabled');
     });
     await user.click(screen.getByRole('button', { name: 'Remove variable NEWKEY' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -330,7 +336,7 @@ describe('EnvironmentTab reads', () => {
       }),
     });
     await screen.findByLabelText('Value of variable FOO');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled');
     const reads = getEnvConfig.mock.calls.length;
     act(() => {
       onlineManager.setOnline(false);
@@ -338,12 +344,12 @@ describe('EnvironmentTab reads', () => {
     refocusWindow();
     await settleReads();
     expect(getEnvConfig).toHaveBeenCalledTimes(reads);
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
     act(() => {
       onlineManager.setOnline(true);
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled');
     });
     expect(getEnvConfig.mock.calls.length).toBeGreaterThan(reads);
   });

@@ -3,6 +3,7 @@
  * a refusal, and where the focus stands after each.
  */
 import { ApiError } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -41,6 +42,7 @@ function renderComposer(props: Partial<ComposerProps> = {}) {
       placeholder="Message the agent"
       disabled={false}
       attaches
+      lineEnds={unheldLineEnds}
       {...props}
     />,
     { client: api },

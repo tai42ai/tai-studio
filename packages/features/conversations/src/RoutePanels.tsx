@@ -7,7 +7,8 @@
  * channel. It renders nothing until that read resolves to a `channel`-door row whose
  * channel has a committed panel the caller's projection covers. Core routes never wait
  * on the plugin pass: until it is `ready` the slot is empty, and it re-renders off the
- * host-state store once the pass commits. A throwing panel is contained in the SDK's
+ * host-state store once the pass commits. The panel is keyed by the route: what it holds
+ * belongs to that route alone. A throwing panel is contained in the SDK's
  * error card, named by the panel's title.
  */
 import { doorChannel, isChannelRoute } from '@tai42/api-client';
@@ -59,7 +60,7 @@ export function RoutePanels({ route }: { readonly route: string }): ReactNode {
   return (
     <section aria-label={panel.title}>
       <ErrorBoundary label={panel.title}>
-        <Panel pluginId={panel.pluginId} route={row} />
+        <Panel key={route} pluginId={panel.pluginId} route={row} />
       </ErrorBoundary>
     </section>
   );

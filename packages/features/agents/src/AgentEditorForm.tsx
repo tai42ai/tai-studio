@@ -21,6 +21,7 @@ import {
   useFollowCopy,
   useFormReadiness,
   useRegisterDirty,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -42,6 +43,8 @@ export interface AgentEditorFormProps {
   readonly newestVersion: number;
   /** The page reopened the form after the person dropped its draft; it opens with focus on Save. */
   readonly reopened?: boolean;
+  /** The page's line of a save refused once the form is gone. */
+  readonly lineEnds: WriteLineEnds;
   /** Called once a save landed; the save reads as in flight until what it returns settles. */
   readonly onSaved: (template: AgentTemplate) => void | Promise<void>;
   /** Reopen the form on the saved template as it now stands, after a conflict; a new agent has none. */
@@ -112,6 +115,7 @@ export function AgentEditorForm({
   readOnly,
   newestVersion,
   reopened = false,
+  lineEnds,
   onSaved,
   onReload,
   rail,
@@ -127,6 +131,7 @@ export function AgentEditorForm({
   const save = useAgentSave({
     isNew,
     kind,
+    lineEnds,
     onLanded: (saved, template) => {
       // Commit the clean state, its dirty registration included, before the page moves on.
       flushSync(() => {

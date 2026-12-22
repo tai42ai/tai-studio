@@ -38,9 +38,9 @@ export type MemberPrincipalState = z.infer<typeof memberPrincipalState>;
  * stays visible. `principals` is empty for a member the platform holds no principal of:
  * nobody can sign in as that member, `disabled` is true and `role` is `null`. `handle`
  * routes an invoke back to the producing provider and pins this row; `action_keys` are the
- * opaque catalog keys of the actions applicable to it — Studio joins and echoes both, never parses them. `provider_name` is the
- * owning accounts provider's declared display name, shown on the row so rows of
- * different providers read apart. `created_at` is an ISO-8601 instant.
+ * opaque catalog keys of the actions applicable to it — Studio joins and echoes both, never
+ * parses them. `provider_name` is the owning accounts provider's declared display name, shown
+ * on the row so rows of different providers read apart. `created_at` is an ISO-8601 instant.
  */
 export const memberRow = openapi.memberRow;
 export type MemberRow = z.infer<typeof memberRow>;

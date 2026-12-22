@@ -309,7 +309,7 @@ function DiscardPendingSave({
           }}
         >
           {row.status === 'failed'
-            ? 'Its record writes and deferred calls are dropped and will never be applied. The held subjects are released.'
+            ? 'What it has not applied is dropped; records already applied stay. The held subjects are released.'
             : 'Its record writes and deferred calls are dropped and will not apply when the reply arrives or the turn resumes.'}
         </ConfirmDialog>
       ) : null}

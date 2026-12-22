@@ -3,8 +3,8 @@
  * template, `?create=` the editor of a new one, and otherwise the explorer of the
  * caller's templates under the page header, with the "New agent" action, the templates
  * limit line and the notice of a failed re-read. The page holds one line for a write the
- * server refused once its dialog is gone, said under the header of the screen the person is on
- * when it ends.
+ * server refused once its dialog or its form is gone, said under the header of the screen the
+ * person is on when it ends.
  */
 import type { MeLimits } from '@tai42/api-client';
 import {

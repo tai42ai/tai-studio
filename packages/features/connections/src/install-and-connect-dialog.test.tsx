@@ -334,6 +334,7 @@ describe('install and connect', () => {
         onConnected={onConnected}
         onFinished={onFinished}
         onShareFailed={vi.fn()}
+        onConnectFailed={vi.fn()}
         onNotConnected={vi.fn()}
         onInstallFailed={vi.fn()}
         onClose={vi.fn()}

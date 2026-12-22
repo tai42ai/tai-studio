@@ -25,6 +25,7 @@ import {
 import { type ReactNode, useMemo } from 'react';
 
 import { FoldCard } from './FoldCard';
+import { stateRecordKey } from './keys';
 import { parseSubjectRef } from './record-subject';
 import { RecordDocumentCard } from './RecordDocumentCard';
 import { useRegisterStatesRead } from './useRegisterStatesRead';
@@ -69,7 +70,15 @@ export function RecordPage({
     );
   }
 
-  return <RecordPageBody stateName={stateName} subject={subject} writeEnds={writeEnds} />;
+  // One record's page is one view: nothing of it, a running write among them, carries to another's.
+  return (
+    <RecordPageBody
+      key={JSON.stringify(stateRecordKey(stateName, subject))}
+      stateName={stateName}
+      subject={subject}
+      writeEnds={writeEnds}
+    />
+  );
 }
 
 /** The back-to-state link shown above the record header and on a load error. */

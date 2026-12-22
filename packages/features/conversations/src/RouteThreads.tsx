@@ -124,10 +124,11 @@ export function RouteThreads({
               </Card>
             )
           ) : (
-            /* Keyed by thread so a switch resets each control's own state — the
-               mode read and the compose text belong to the thread they were opened
-               on; every write's ending is the page's. */
-            <div key={thread} className="tai-stack tai-stack-3">
+            /* Keyed by route and thread so a switch resets each control's own state — the
+               mode read and the compose text belong to the thread they were opened on,
+               and a linked person's thread has one id on every route; every write's
+               ending is the page's. */
+            <div key={JSON.stringify([route, thread])} className="tai-stack tai-stack-3">
               <ThreadMode route={route} threadId={thread} line={ends.line} />
               <Transcript route={route} threadId={thread} q={q} detailRef={focus.detailRef} />
               <ComposeMessage route={route} threadId={thread} line={ends.line} />

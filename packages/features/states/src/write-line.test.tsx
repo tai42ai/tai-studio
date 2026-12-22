@@ -4,9 +4,9 @@
  * to; a refusal still shown where it was sent stays there; the next act or another view ends the
  * line.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiError, type StateSubjectRef } from '@tai42/api-client';
 import type { RouteSearch } from '@tai42/studio-sdk';
-import { heldWrite as heldAnswer } from '@tai42/test-support';
+import { heldWrite as heldAnswer, settleReads } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -626,6 +626,95 @@ describe('StatesPage: a write whose view the person left while it ran', () => {
       await clash();
       expect(await screen.findByRole('button', { name: 'Replace template' })).toBeInTheDocument();
       expect(screen.queryByText(line)).toBeNull();
+    });
+  });
+});
+
+/** The page of a state's record of the person `key`. */
+const recordOf = (key: string): Search => ({ ...RECORD, subject: `person:${key}` });
+
+const RECORD_DOORS = HELD_DOORS.filter(({ search }) => search === RECORD);
+
+/** The page on record p-1, record p-2 read before it. */
+async function renderRecords(over: StubApiClient = {}) {
+  const getStateRecord = vi.fn().mockImplementation((_state: string, subject: StateSubjectRef) =>
+    Promise.resolve({
+      state: 'profile',
+      subject,
+      data: { owner: subject.key },
+      seq: 1,
+      canonical_subject: subject,
+      folded_from: [],
+    }),
+  );
+  const page = renderPage(
+    recordOf('p-2'),
+    pageClient({ ...RECORD_READS, getStateRecord, ...over }),
+  );
+  await screen.findByRole('button', { name: 'Edit' });
+  page.go(recordOf('p-1'));
+  await screen.findByRole('button', { name: 'Edit' });
+  return {
+    ...page,
+    readsOf: (key: string) =>
+      getStateRecord.mock.calls.filter(([, subject]) => (subject as StateSubjectRef).key === key)
+        .length,
+  };
+}
+
+describe("StatesPage: one record's page is that record's alone", () => {
+  it.each(RECORD_DOORS)(
+    'names the record a refused $door was sent for, on the page of another',
+    async ({ method, start, said }) => {
+      const held = heldAnswer();
+      const { go } = await renderRecords({ [method]: held.write });
+      await start();
+      await waitFor(() => {
+        expect(held.write).toHaveBeenCalledOnce();
+      });
+      go(recordOf('p-2'));
+      await held.refuse(AWAY);
+      expect(await screen.findAllByText(/the store is away/)).toHaveLength(1);
+      expect(screen.getByText(said)).toBeInTheDocument();
+    },
+  );
+
+  it('an open editor does not carry over to another record', async () => {
+    const { go } = await renderRecords();
+    await press('Edit');
+    await screen.findByRole('button', { name: 'Save' });
+    go(recordOf('p-2'));
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('an open Erase confirm does not carry over to another record', async () => {
+    const { go } = await renderRecords();
+    await press('Erase');
+    await screen.findByRole('dialog');
+    go(recordOf('p-2'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('a save landed on the page of another record has its own read again, not that one', async () => {
+    const held = heldAnswer();
+    const { go, readsOf } = await renderRecords({ putStateRecord: held.write });
+    await press('Edit');
+    await press('Save');
+    await waitFor(() => {
+      expect(held.write).toHaveBeenCalledOnce();
+    });
+    go(recordOf('p-2'));
+    await settleReads();
+    const others = readsOf('p-2');
+    await held.land({});
+    expect(readsOf('p-2')).toBe(others);
+    const before = readsOf('p-1');
+    go(recordOf('p-1'));
+    await waitFor(() => {
+      expect(readsOf('p-1')).toBeGreaterThan(before);
     });
   });
 });

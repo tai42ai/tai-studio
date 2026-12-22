@@ -9,12 +9,11 @@ import type { ConnectorWayView } from '@tai42/api-client';
 import { Button, Field, RadioGroup, RevealInput, TextInput, WriteFailure } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import type { FlowAnswer } from './connect-outcome';
 import type { ConnectionWords } from './connection-words';
 import type { PendingAct } from './finish-flow';
 import { ConnectorRefusalNotice, Notice } from './notice';
 import { OAUTH_WRITE, type OAuthNotice } from './oauth';
-import { type ConnectSubject, useConnectFlow } from './use-connect-flow';
+import { type ConnectFlowEnds, type ConnectSubject, useConnectFlow } from './use-connect-flow';
 
 function FormFields({
   way,
@@ -102,8 +101,7 @@ export function ConnectBody({
   pendingAct = null,
   finishing = false,
   settled = null,
-  onConnected,
-  onNotConnected,
+  ends,
   onCancel,
 }: {
   readonly subject: ConnectSubject;
@@ -120,12 +118,10 @@ export function ConnectBody({
    * blocked popup's redirect, back on its return), read once.
    */
   readonly settled?: OAuthNotice | null;
-  readonly onConnected: (answer: FlowAnswer) => void;
-  /** A sign-in that ended without a connection, whatever became of this body. */
-  readonly onNotConnected: (notice: OAuthNotice) => void;
+  readonly ends: ConnectFlowEnds;
   readonly onCancel: () => void;
 }): ReactNode {
-  const flow = useConnectFlow(subject, ask, onConnected, onNotConnected, pendingAct, settled);
+  const flow = useConnectFlow(subject, ask, ends, pendingAct, settled);
   const { connector } = subject;
   const { submit, submitting, failed } = words[subject.mode];
   const pending = flow.pending || finishing;

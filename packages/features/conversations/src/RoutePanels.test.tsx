@@ -10,8 +10,8 @@ import type { RoutePanelProps } from '@tai42/studio-sdk';
 import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
-import { screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationRoutesKey } from './keys';
@@ -33,6 +33,22 @@ function SyntheticPanel({ pluginId, route }: RoutePanelProps): ReactNode {
     <p>
       synthetic panel of {pluginId} for {route.route_name} at {route.our_identity}
     </p>
+  );
+}
+
+/** A panel holding what the person typed in it. */
+function TypingPanel({ route }: RoutePanelProps): ReactNode {
+  const [text, setText] = useState('');
+  return (
+    <label>
+      Words of {route.route_name}
+      <input
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+      />
+    </label>
   );
 }
 
@@ -147,6 +163,20 @@ describe('RoutePanels', () => {
       }),
     });
     expect(await screen.findByRole('region', { name: 'Synthetic gate' })).toBeInTheDocument();
+  });
+
+  it('starts empty on another route of its channel, whatever was typed on the one before', async () => {
+    setPluginHostState(hostState('ready'));
+    await registerPanel(TypingPanel);
+    const { rerender } = renderWithProviders(<RoutePanels route="relay" />, {
+      client: clientWith([syntheticRoute, { ...syntheticRoute, route_name: 'alerts' }]),
+      projection: fullProjection(),
+    });
+    fireEvent.change(await screen.findByLabelText('Words of relay'), {
+      target: { value: 'for relay' },
+    });
+    rerender(<RoutePanels route="alerts" />);
+    expect(await screen.findByLabelText('Words of alerts')).toHaveValue('');
   });
 
   it('contains a throwing panel in the error card named by its title', async () => {

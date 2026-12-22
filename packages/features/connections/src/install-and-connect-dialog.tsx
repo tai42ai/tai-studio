@@ -44,6 +44,7 @@ import type { OAuthNotice } from './oauth';
 import { reloadOutcome, unsettledReload } from './reload-outcome';
 import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
+import type { ConnectRefusal } from './use-connect-flow';
 import type { ConnectionActFailure, InstallRefusal } from './use-connection-acts';
 
 export const WHO_LABEL = 'Who uses it';
@@ -125,6 +126,7 @@ function ConnectStep({
   onConnected,
   onFinished,
   onShareFailed,
+  onConnectFailed,
   onNotConnected,
   onCancel,
 }: {
@@ -137,6 +139,7 @@ function ConnectStep({
   readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
   readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   readonly onShareFailed: (failure: ConnectionActFailure) => void;
+  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
   readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -154,11 +157,14 @@ function ConnectStep({
         ask={ask}
         pendingAct={pendingAct}
         finishing={finishing.pending}
-        onConnected={(answer) => {
-          onConnected(answer, connector.id);
-          finishing.finish(answer, connector.id, pendingAct);
+        ends={{
+          onConnected: (answer) => {
+            onConnected(answer, connector.id);
+            finishing.finish(answer, connector.id, pendingAct);
+          },
+          onConnectFailed,
+          onNotConnected,
         }}
-        onNotConnected={onNotConnected}
         onCancel={onCancel}
       />
     </>
@@ -174,6 +180,7 @@ export function InstallAndConnectDialog({
   onConnected,
   onFinished,
   onShareFailed,
+  onConnectFailed,
   onNotConnected,
   onInstallFailed,
   onClose,
@@ -196,6 +203,8 @@ export function InstallAndConnectDialog({
   readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   /** The share's refusal; this dialog shows it itself while it is open. */
   readonly onShareFailed: (failure: ConnectionActFailure) => void;
+  /** The connect's refusal; this dialog shows it itself while it is open. */
+  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
   /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
   readonly onNotConnected: (notice: OAuthNotice) => void;
   /** The install's refusal; this dialog shows it itself while it is open. */
@@ -250,6 +259,7 @@ export function InstallAndConnectDialog({
           onConnected={onConnected}
           onFinished={onFinished}
           onShareFailed={onShareFailed}
+          onConnectFailed={onConnectFailed}
           onNotConnected={onNotConnected}
           onCancel={onClose}
         />

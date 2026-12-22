@@ -1,6 +1,7 @@
 /** A session's acts over a stub client: the header, its lines, the dialogs and two rows' controls. */
 import { type MeProjection, type ParsedSessionEvent, schemas } from '@tai42/api-client';
 import { agentVersionsQuery, errorMessage, useApi } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { useQuery } from '@tanstack/react-query';
 import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -71,6 +72,7 @@ function Acts({ session, timeline, onRows }: ActsProps): ReactNode {
     versions,
     pendingActs,
     replays: timeline.replays,
+    lineEnds: unheldLineEnds,
   });
   const { forkFrom, rewindTo, rewindPending, forceClose, closePending } = acts.rowControls;
   const rowAct = acts.rowActs.get(REFUSED_ROW);

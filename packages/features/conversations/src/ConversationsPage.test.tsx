@@ -1101,3 +1101,38 @@ describe('a landing write that ends after its dialog is gone', () => {
     },
   );
 });
+
+describe("ConversationsPage: one thread's pane on two routes", () => {
+  it("does not carry the text typed in a linked person's thread to that thread on another route", async () => {
+    const thread = 'bridge:@person:per-1';
+    const sendConversationThreadMessage = vi.fn();
+    const { rerender } = renderWithProviders(
+      <ConversationsPage search={{ route: 'chat', thread }} />,
+      {
+        projection: fullProjection(),
+        client: {
+          listConversationRoutes: vi.fn().mockResolvedValue({
+            items: [makeRoute(), makeRoute({ route_name: 'mail' })],
+            total: 2,
+          }),
+          listConversationThreads: vi
+            .fn()
+            .mockResolvedValue(page([makeThread({ thread_id: thread })])),
+          readConversationTranscript: vi.fn().mockResolvedValue(transcriptPage([makeMessage()])),
+          getConversationThreadMode: vi
+            .fn()
+            .mockResolvedValue({ mode: 'operator', source: 'route' }),
+          sendConversationThreadMessage,
+        },
+      },
+    );
+    await screen.findByRole('textbox', { name: 'Message' });
+    rerender(<ConversationsPage search={{ route: 'mail', thread }} />);
+    await userEvent
+      .setup()
+      .type(await screen.findByRole('textbox', { name: 'Message' }), 'for mail');
+    rerender(<ConversationsPage search={{ route: 'chat', thread }} />);
+    expect(await screen.findByRole('textbox', { name: 'Message' })).toHaveValue('');
+    expect(sendConversationThreadMessage).not.toHaveBeenCalled();
+  });
+});

@@ -1,7 +1,8 @@
 /**
  * Installing an uploaded state template from an upload door: a first upload never overwrites —
  * a name clash holds the upload as `pendingReplace` for the Replace confirm and answers the
- * refusal that confirm stands for, `null` where the template landed; only `replaceTemplate` retries with replace=true and the jq choice the confirm made.
+ * refusal that confirm stands for, `null` where the template landed; only `replaceTemplate`
+ * retries with replace=true and the jq choice the confirm made.
  * `installed` is the last landed install's answer until `clearInstalled`, which a door calls as
  * each upload attempt starts.
  */

@@ -11,8 +11,8 @@
  * template and its history before it reads as landed; a rollback or a reload drops the draft
  * and reopens the form on the copy read, waiting for it as for an opening read, with focus
  * on Save; a rollback whose confirm was cancelled reads the copy again and keeps the draft. A
- * new agent's save opens its own page, and a delete that lands closes the form and returns to
- * the explorer, unless the person has left the agent's page.
+ * new agent's save opens its own page unless the person has left the form, and a delete that lands
+ * closes the form and returns to the explorer, unless the person has left the agent's page.
  */
 import type { AgentDefaults } from '@tai42/api-client';
 import {
@@ -50,7 +50,7 @@ import { agentsListKey, agentTemplateKey, agentVersionsKey, myLimitsKey } from '
 export interface AgentEditorPageProps {
   /** The template's name, or `null` for a new agent. */
   readonly name: string | null;
-  /** The page's line of a write refused once its dialog is gone. */
+  /** The page's line of a write refused once its dialog or its form is gone. */
   readonly lineEnds: WriteLineEnds;
   /** That line, on this screen. */
   readonly refusalLine: WriteFailureProps | null;
@@ -67,19 +67,34 @@ function EditorLoading(): ReactNode {
   );
 }
 
-function NewAgentEditor({ defaults }: { readonly defaults: AgentDefaults }): ReactNode {
+function NewAgentEditor({
+  defaults,
+  lineEnds,
+}: {
+  readonly defaults: AgentDefaults;
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
   const navigate = useAppNavigate();
   const queryClient = useQueryClient();
+  // The form names no agent yet: the one it created opens wherever the form still stands.
+  const openCreated = useLeaveWhereStillOn<string>(
+    '',
+    (agent) => {
+      navigate('agents', { agent }, { replace: true });
+    },
+    () => true,
+  );
   return (
     <AgentEditorForm
       initial={newAgentDraft(defaults)}
       isNew
       readOnly={false}
       newestVersion={0}
+      lineEnds={lineEnds}
       onSaved={(template) => {
         void queryClient.invalidateQueries({ queryKey: agentsListKey });
         void queryClient.invalidateQueries({ queryKey: myLimitsKey });
-        navigate('agents', { agent: template.name }, { replace: true });
+        openCreated(template.name);
       }}
     />
   );
@@ -141,6 +156,7 @@ function ExistingAgentEditor({
       readOnly={!isOwner}
       newestVersion={newestVersion}
       reopened={revision > 0}
+      lineEnds={lineEnds}
       onSaved={reread}
       onReload={() => void reopen()}
       rail={
@@ -191,7 +207,7 @@ export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPage
   } else if (defaults.data === undefined) {
     body = <EditorLoading />;
   } else if (name === null) {
-    body = <NewAgentEditor defaults={defaults.data} />;
+    body = <NewAgentEditor defaults={defaults.data} lineEnds={lineEnds} />;
   } else {
     body = (
       <ExistingAgentEditor

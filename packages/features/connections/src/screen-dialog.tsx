@@ -22,7 +22,7 @@ import { InstallAndConnectDialog } from './install-and-connect-dialog';
 import type { OAuthNotice } from './oauth';
 import { RemoveServerDialog } from './remove-server-dialog';
 import { connectorIdOf, serviceNameOf } from './services';
-import type { ConnectSubject } from './use-connect-flow';
+import type { ConnectRefusal, ConnectSubject } from './use-connect-flow';
 import type { ConnectionActFailure, InstallRefusal } from './use-connection-acts';
 import type { ServerActEnds } from './use-server-act';
 
@@ -72,6 +72,7 @@ export function ScreenDialogView({
   readonly ends: {
     readonly share: ActEnd<void, ConnectionActFailure>;
     readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
+    readonly connect: ActFailure<ConnectRefusal>;
     readonly signIn: ActFailure<OAuthNotice>;
     readonly install: ActFailure<InstallRefusal>;
     readonly server: ServerActEnds;
@@ -105,6 +106,7 @@ export function ScreenDialogView({
             onConnected(answer, dialog.subject.connector.id);
             onFinished(answer, dialog.subject.connector.id);
           }}
+          onConnectFailed={ends.connect.onFailed}
           onNotConnected={ends.signIn.onFailed}
           onClose={onClose}
         />
@@ -120,6 +122,7 @@ export function ScreenDialogView({
           onConnected={onConnected}
           onFinished={onFinished}
           onShareFailed={ends.share.onFailed}
+          onConnectFailed={ends.connect.onFailed}
           onNotConnected={ends.signIn.onFailed}
           onInstallFailed={ends.install.onFailed}
           onClose={onClose}

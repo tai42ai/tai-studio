@@ -3,8 +3,8 @@
  * file) and hands it to the door's handler, holding the uploading flag meanwhile. Every
  * failure — a bad selection or the handler's — is the loud inline `uploadError`, and the page's
  * write line once the door is gone, never swallowed. A refusal the door asks about itself is no
- * `uploadError`, and is the write line's too once there is no door to ask. `onAttempt` runs as each attempt starts,
- * before anything can fail, so the door drops what its last attempt left.
+ * `uploadError`, and is the write line's too once there is no door to ask. `onAttempt` runs as
+ * each attempt starts, before anything can fail, so the door drops what its last attempt left.
  */
 import { errorMessage, useToldOnceGone, type WriteLineEnds } from '@tai42/studio-sdk';
 import { type ChangeEvent, useState } from 'react';
