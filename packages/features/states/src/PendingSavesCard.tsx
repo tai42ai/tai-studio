@@ -250,9 +250,9 @@ interface DiscardDialog {
 }
 
 /**
- * Discarding one save, behind a confirmation that says what is lost: a failed save's writes never
- * apply and its subjects are released; a held save's writes no longer apply when its turn's reply
- * arrives or the turn resumes.
+ * Discarding one save, behind a confirmation that says what is lost: what a failed save has not
+ * applied, its subjects released and the records already applied kept; a held save's writes, which
+ * no longer apply when its turn's reply arrives or the turn resumes.
  */
 function DiscardPendingSave({
   row,

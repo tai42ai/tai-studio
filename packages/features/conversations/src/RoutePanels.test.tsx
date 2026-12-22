@@ -190,6 +190,37 @@ describe('RoutePanels', () => {
     expect(await screen.findByText('Synthetic gate: panel blew up')).toBeInTheDocument();
   });
 
+  it.each([
+    { on: 'its channel', door: 'channel:synthetic' },
+    { on: "another plugin's channel", door: 'channel:second' },
+  ])('leaves a panel that threw behind on another route of $on', async ({ door }) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    setPluginHostState(hostState('ready'));
+    await registerPanel((props) => {
+      if (props.route.route_name === 'relay') throw new Error('panel blew up');
+      return <SyntheticPanel {...props} />;
+    });
+    await loadPlugin(
+      'second_plugin',
+      (ctx) => {
+        ctx.registerRoutePanel({
+          channel: 'second',
+          title: 'Second gate',
+          component: SyntheticPanel,
+        });
+      },
+      { mounts: {}, declaredRoutePanels: ['second'] },
+    );
+    const { rerender } = renderWithProviders(<RoutePanels route="relay" />, {
+      client: clientWith([syntheticRoute, { ...syntheticRoute, route_name: 'alerts', door }]),
+      projection: fullProjection(),
+    });
+    expect(await screen.findByText('Synthetic gate: panel blew up')).toBeInTheDocument();
+    rerender(<RoutePanels route="alerts" />);
+    expect(await screen.findByText(/for alerts at relay-ident/)).toBeInTheDocument();
+    expect(screen.queryByText(/panel blew up/)).toBeNull();
+  });
+
   it("keeps the panel over a failed re-read of the catalogue, said on the screen's line", async () => {
     await registerPanel();
     setPluginHostState(hostState('ready'));
