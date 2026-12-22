@@ -5,7 +5,7 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { cancelDialog } from '@tai42/test-support';
+import { cancelDialog, pressHeld } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
@@ -161,6 +161,32 @@ describe('the connection detail', () => {
     await waitFor(() => {
       expect(opened).toHaveBeenCalled();
     });
+  });
+
+  it('keeps the focus on Save sub-services from the save through its sign-in, and saves once', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(makeFakePopup() as unknown as Window);
+    const answer = deferred<unknown>();
+    const setSubServices = vi.fn().mockReturnValue(answer.promise);
+    renderDetail({ getConnection: vi.fn().mockResolvedValue(connection()), setSubServices });
+    const save = await screen.findByRole('button', { name: 'Save sub-services' });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(save).toHaveTextContent('Saving…');
+    });
+    await pressHeld(save);
+    answer.resolve({
+      connection_id: 'conn-1',
+      enabled_sub_services: ['read'],
+      consent_required: true,
+      flow_id: 'f1',
+      authorize_url: 'https://login.acme.example/consent',
+    });
+    await waitFor(() => {
+      expect(save).toHaveTextContent('Save sub-services');
+    });
+    await pressHeld(save);
+    expect(setSubServices).toHaveBeenCalledTimes(1);
   });
 
   it('says out loud a change that needs consent and returned no sign-in link', async () => {

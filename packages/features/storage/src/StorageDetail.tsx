@@ -22,7 +22,6 @@ import {
   isFeatureDisabled,
   OwnershipBadges,
   Skeleton,
-  Spinner,
   useApi,
   useAppNavigate,
   useLeaveWhereStillOn,
@@ -215,13 +214,13 @@ export function StorageDetail({
           <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
             {doors.download ? (
               <Button
-                aria-label={`Download ${id}`}
-                disabled={download.isPending}
+                aria-label={download.isPending ? undefined : `Download ${id}`}
+                pending={download.isPending}
+                pendingLabel="Downloading"
                 onClick={() => {
                   download.mutate();
                 }}
               >
-                {download.isPending ? <Spinner label="Downloading" /> : null}
                 Download
               </Button>
             ) : null}

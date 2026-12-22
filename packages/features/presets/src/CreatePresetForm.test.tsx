@@ -6,6 +6,7 @@
  */
 import { ApiError, apiRoutes } from '@tai42/api-client';
 import { toolMetaKey, toolsListKey } from '@tai42/studio-sdk';
+import { pressHeld } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -538,7 +539,8 @@ describe('CreatePresetForm', () => {
       'versioning is not configured: set TAI_DATABASE_DEFAULT_PG_PASSWORD',
     );
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Create preset' })).toBeDisabled();
+    await pressHeld(screen.getByRole('button', { name: 'Create preset' }));
+    expect(createPreset).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Validate' })).toBeDisabled();
   });
 

@@ -227,10 +227,7 @@ describe('ManifestSectionsCard', () => {
       'true',
     );
     expect(screen.queryByRole('button', { name: 'Remove name' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add name' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Add name' })).toBeDisabled();
   });
 
   it('shows an add in flight on Add alone, with Remove disabled', async () => {
@@ -250,10 +247,7 @@ describe('ManifestSectionsCard', () => {
       'true',
     );
     expect(screen.queryByRole('button', { name: 'Add name' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Remove name' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Remove name' })).toBeDisabled();
   });
 
   it('reports the recycle roll an entry add ran', async () => {

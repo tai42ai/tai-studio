@@ -460,11 +460,10 @@ describe('FormDialog', () => {
     await expectHeld();
     fireEvent.submit(form);
     await expectHeld();
-    expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toBeDisabled();
 
     await user.clear(entry);
-    expect(save).not.toHaveAttribute('aria-disabled');
+    expect(save).toBeEnabled();
     fireEvent.submit(form);
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledTimes(1);

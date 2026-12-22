@@ -182,7 +182,7 @@ describe('ThreadList', () => {
     expect(screen.queryByRole('button', { name: 'Load more threads' })).toBeNull();
   });
 
-  it('disables the paging control while the next page is in flight', async () => {
+  it('holds the paging control while the next page is in flight', async () => {
     const user = userEvent.setup();
     let releaseSecondPage: (() => void) | undefined;
     const listThreads = vi
@@ -199,7 +199,7 @@ describe('ThreadList', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
     const control = screen.getByRole('button', { name: 'Loading…' });
-    expect(control).toBeDisabled();
+    expect(control).toHaveAttribute('aria-disabled', 'true');
 
     releaseSecondPage?.();
     expect(await screen.findByText('+15557')).toBeInTheDocument();

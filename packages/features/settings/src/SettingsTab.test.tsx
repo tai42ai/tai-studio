@@ -534,7 +534,7 @@ describe('SettingsTab — fields the deployment sets', () => {
     await user.type(host, 'x');
     await user.type(screen.getByLabelText('token'), 'x');
     await user.click(screen.getByRole('checkbox', { name: 'verbose' }));
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
     const port = screen.getByLabelText('port');
     await user.clear(port);

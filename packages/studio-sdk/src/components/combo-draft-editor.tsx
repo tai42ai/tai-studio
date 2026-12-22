@@ -91,7 +91,7 @@ export function ComboDraftEditor({
           type="button"
           variant="primary"
           onClick={onCommit}
-          aria-disabled={!canAdd || !readiness.ready}
+          disabled={!canAdd || !readiness.ready}
         >
           {editing === null ? 'Add extension set' : 'Update extension set'}
         </Button>

@@ -107,11 +107,10 @@ async function runDoorsOpen(): Promise<void> {
   });
 }
 
-/** Both buttons are held, not disabled, and pressed; the caller checks that nothing ran. */
-async function pressHeldRunDoors(user: UserEvent): Promise<void> {
+/** Both buttons are off, and pressed; the caller checks that nothing ran. */
+async function pressOffRunDoors(user: UserEvent): Promise<void> {
   for (const button of [runButton(), backgroundButton()]) {
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toBeDisabled();
     await user.click(button);
   }
 }
@@ -156,12 +155,12 @@ describe('AutoFormRunPanel — an attachments field', () => {
     await runDoorsOpen();
 
     await user.upload(fileInput, [png('a.png')]);
-    await pressHeldRunDoors(user);
+    await pressOffRunDoors(user);
     await user.type(screen.getByRole('textbox', { name: 'Text' }), 'hello{Enter}');
     expect(runTool).not.toHaveBeenCalled();
 
     await at(0).refuse(new Error('too large'));
-    await pressHeldRunDoors(user);
+    await pressOffRunDoors(user);
     await user.type(screen.getByRole('textbox', { name: 'Text' }), '{Enter}');
     expect(runTool).not.toHaveBeenCalled();
     expect(submitToolRun).not.toHaveBeenCalled();
@@ -185,7 +184,7 @@ describe('AutoFormRunPanel — an attachments field', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       "Type an image's http or https link or its data: URI, or a stored file's id.",
     );
-    await pressHeldRunDoors(user);
+    await pressOffRunDoors(user);
     await user.type(screen.getByRole('textbox', { name: 'Text' }), 'hi{Enter}');
     expect(runTool).not.toHaveBeenCalled();
     expect(submitToolRun).not.toHaveBeenCalled();

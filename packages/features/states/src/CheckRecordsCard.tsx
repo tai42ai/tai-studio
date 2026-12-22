@@ -20,7 +20,6 @@ import {
   isFeatureDisabled,
   ScrollRegion,
   Select,
-  Spinner,
   Table,
   TBody,
   TD,
@@ -230,12 +229,13 @@ export function CheckRecordsCard({
             <Button
               type="button"
               variant="primary"
-              disabled={kind === '' || status === 'running'}
+              disabled={kind === ''}
+              pending={status === 'running'}
+              pendingLabel="Checking"
               onClick={() => {
                 run(false);
               }}
             >
-              {status === 'running' ? <Spinner label="Checking" /> : null}
               Check records
             </Button>
           </div>

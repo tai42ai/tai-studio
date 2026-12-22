@@ -16,11 +16,9 @@ export interface FocusHandoff {
  * (gone once their last page is in) and the two that resume a paused read (gone
  * with the notice that carried them).
  *
- * Every one of them takes focus to activate it and then removes it: a `disabled`
- * button is blurred by the browser the instant it is disabled, and an unmounted
- * one takes its focus with it. Either way the reader is left on `<body>` with
- * hundreds of new rows and a moved scroll position — the 2.4.3 drop this module
- * exists to prevent.
+ * Every one of them takes focus to activate it, and once unmounted takes that focus
+ * with it. The reader is left on `<body>` with hundreds of new rows and a moved
+ * scroll position — the 2.4.3 drop this module exists to prevent.
  *
  * `settle` puts focus back on the control when it is still there, and on
  * `fallback` — the pane's own heading — when it is not, so the reader lands at the

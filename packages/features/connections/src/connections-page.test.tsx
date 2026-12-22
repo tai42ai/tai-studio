@@ -1465,6 +1465,39 @@ describe('the line a finished act leaves', () => {
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
   });
 
+  it('of a refused connect is replaced by the line of the connect that succeeds after it', async () => {
+    const refused = deferred<never>();
+    renderPage({
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([keyConnector()])),
+      startConnect: vi
+        .fn()
+        .mockReturnValueOnce(refused.promise)
+        .mockResolvedValue({
+          ...connection({ way: 'key', kind: 'form' }),
+          ask_held: null,
+          ask_closed: null,
+        }),
+    });
+    const connect = async (): Promise<HTMLElement> => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+      fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+      return dialog;
+    };
+    await cancelDialog(await connect());
+    refused.reject(new Error('the store is away'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not connect Acme Files: the store is away',
+    );
+    await connect();
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/the store is away/)).not.toBeInTheDocument();
+  });
+
   it('of a sign-in that ended without a connection is not shown on a detail opened after it', async () => {
     returnSignIn();
     renderRoutedPage({

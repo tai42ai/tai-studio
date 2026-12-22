@@ -120,8 +120,7 @@ export function DocumentEditor({
           type="button"
           variant="primary"
           onClick={onSubmit}
-          disabled={formInvalid}
-          aria-disabled={!readiness.ready}
+          disabled={formInvalid || !readiness.ready}
           pending={pending}
           pendingLabel="Saving"
         >

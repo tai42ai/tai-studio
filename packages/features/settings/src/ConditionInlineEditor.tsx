@@ -6,15 +6,7 @@
  * (a non-blocking Save warning), but never blocks the save.
  */
 import { JqField } from '@tai42/jq-studio';
-import {
-  Badge,
-  Button,
-  errorMessage,
-  ErrorState,
-  Spinner,
-  Textarea,
-  useApi,
-} from '@tai42/studio-sdk';
+import { Badge, Button, errorMessage, ErrorState, Textarea, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import {
   type CSSProperties,
@@ -214,12 +206,13 @@ export function ConditionInlineEditor({
       <div>
         <Button
           type="button"
-          disabled={disabled || value.trim().length === 0 || validate.isPending}
+          disabled={disabled || value.trim().length === 0}
+          pending={validate.isPending}
+          pendingLabel="Testing"
           onClick={() => {
             runTest(value);
           }}
         >
-          {validate.isPending ? <Spinner label="Testing" /> : null}
           Test condition
         </Button>
       </div>

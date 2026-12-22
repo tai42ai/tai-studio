@@ -1,8 +1,10 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { listingRefusal, renderWithRefusalReaders } from '../test-listing-refusals';
+import { pressHeld } from '../test-press-held';
 import { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
 
 /** The required props, so each test states only what it is exercising. */
@@ -109,6 +111,36 @@ describe('ConfirmDialog', () => {
     expect(screen.getByTestId('off-note')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete scope' })).toBeDisabled();
+  });
+
+  it('keeps the focus on the confirm whose own answer brings the disabledNote', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    function Confirm() {
+      const [off, setOff] = useState(false);
+      return (
+        <ConfirmDialog
+          title="Delete scope"
+          confirmLabel="Delete scope"
+          pendingLabel="Deleting"
+          onConfirm={() => {
+            onConfirm();
+            setOff(true);
+          }}
+          onClose={vi.fn()}
+          isPending={false}
+          disabledNote={off ? <p>Marketplace is not configured.</p> : undefined}
+        >
+          Body
+        </ConfirmDialog>
+      );
+    }
+    renderWithRefusalReaders(<Confirm />);
+    const confirm = screen.getByRole('button', { name: 'Delete scope' });
+    await user.click(confirm);
+    expect(screen.getByText('Marketplace is not configured.')).toBeInTheDocument();
+    await pressHeld(user, confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('lands its actions in the shared dialog-actions row', () => {

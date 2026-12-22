@@ -320,7 +320,7 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
         <Button
           type="button"
           variant="primary"
-          aria-disabled={trimmed === '' || edit.isPending}
+          disabled={trimmed === '' || edit.isPending}
           onClick={() => {
             run('add');
           }}
@@ -332,7 +332,7 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
         <Button
           type="button"
           variant="secondary"
-          aria-disabled={trimmed === '' || edit.isPending}
+          disabled={trimmed === '' || edit.isPending}
           onClick={() => {
             run('remove');
           }}

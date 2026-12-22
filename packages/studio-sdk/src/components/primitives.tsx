@@ -24,11 +24,13 @@ import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   CSSProperties,
+  FocusEvent,
+  FocusEventHandler,
   MouseEvent,
   ReactNode,
   Ref,
 } from 'react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useFocusReturnOnLeave } from './focus-return';
 import { XCircleIcon } from './icons';
@@ -279,9 +281,11 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
    * (`aria-disabled`, never `disabled`, even when `disabled` is also set), reads `pendingLabel`
    * alone, and says it once in its status region.
    *
-   * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus, where
-   * `disabled` would drop it to the page. A button whose own act can leave it nothing to press
-   * takes it for that reason too. `pending` is this with its in-flight word.
+   * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus;
+   * `pending` is this with its in-flight word.
+   *
+   * A button that has the focus when `disabled` turns it off keeps it, held the same way, while
+   * the focus sits on it; without the focus, turned off so or left since, it is natively disabled.
    */
   readonly pending?: boolean;
   /**
@@ -346,6 +350,11 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
   return surfaceClass(VARIANT_CLASS[variant], className);
 }
 
+/** Whether the focus sits on the element. */
+function focusSitsOn(element: HTMLElement): boolean {
+  return element.ownerDocument.activeElement === element;
+}
+
 /**
  * A press on a held button, one whose write is in flight included: cancelling the click also
  * cancels the form submission it would start, `Enter` in the form's fields included.
@@ -365,25 +374,51 @@ export function ActionButton({
   pendingLabel,
   disabled,
   onClick,
+  onFocus,
+  onBlur,
+  ref,
   'aria-disabled': ariaDisabled,
   children,
-  ref,
   ...rest
 }: Omit<ButtonProps, 'variant'>): ReactNode {
-  const root = useRef<HTMLButtonElement>(null);
-  const setRoot = useComposedRefs(ref, root);
-  useFocusReturnOnLeave(root);
   const label = inFlightLabel(pending, pendingLabel, children);
   const inFlight = pending === true;
-  const held = inFlight || ariaDisabled === true || ariaDisabled === 'true';
+  const heldByCaller = inFlight || ariaDisabled === true || ariaDisabled === 'true';
+  // `disabled` with no hold of the caller's over it: only then may the native attribute be written.
+  const offAlone = disabled === true && !heldByCaller;
+  const button = useRef<HTMLButtonElement>(null);
+  const setButton = useComposedRefs(button, ref);
+  useFocusReturnOnLeave(button);
+  // Whether the focus sat on the button when the DOM was last read: in the commit that turns the
+  // button off alone, and at each focus event React hands it while it is. `null` until read, and
+  // whenever the button is not off alone. It is held until read: a browser drops the focus as the
+  // attribute is set. A button mounted off had no focus to keep.
+  const [focusKept, setFocusKept] = useState<boolean | null>(offAlone ? false : null);
+  if (!offAlone && focusKept !== null) setFocusKept(null);
+  useLayoutEffect(() => {
+    if (!offAlone || focusKept !== null) return;
+    const element = button.current;
+    if (element === null) return;
+    setFocusKept(focusSitsOn(element));
+  }, [offAlone, focusKept]);
+  const held = heldByCaller || (offAlone && focusKept !== false);
+  // A window that loses the focus blurs the button, which stays the document's active element.
+  const onFocusMove =
+    (handler: FocusEventHandler<HTMLButtonElement> | undefined) =>
+    (event: FocusEvent<HTMLButtonElement>): void => {
+      if (offAlone) setFocusKept(focusSitsOn(event.currentTarget));
+      handler?.(event);
+    };
   return (
     <>
       <button
         {...rest}
-        ref={setRoot}
-        disabled={inFlight ? undefined : disabled}
+        ref={setButton}
+        disabled={held ? undefined : disabled}
         aria-disabled={held ? true : undefined}
         onClick={held ? refusePress : onClick}
+        onFocus={onFocusMove(onFocus)}
+        onBlur={onFocusMove(onBlur)}
       >
         {label}
       </button>

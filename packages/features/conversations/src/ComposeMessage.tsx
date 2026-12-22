@@ -82,7 +82,7 @@ export function ComposeMessage({
           <Button
             type="submit"
             variant="primary"
-            aria-disabled={trimmed === ''}
+            disabled={trimmed === ''}
             pending={mutation.isPending}
             pendingLabel="Sending"
           >

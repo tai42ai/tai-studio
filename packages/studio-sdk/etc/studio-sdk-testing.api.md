@@ -34,6 +34,26 @@ export function flushResizeObserversFor(target: Element): void;
 export function installJsdomStubs(): void;
 
 // @public
+export interface LoadedPlugin {
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly version: string;
+}
+
+// @public
+export function pluginHostStateAt(status: PluginLoaderState['status']): PluginLoaderState;
+
+// @public
+export interface PluginLoaderState {
+    readonly errors: Readonly<Record<string, string>>;
+    readonly loaded: readonly string[];
+    readonly plugins: readonly LoadedPlugin[];
+    readonly registryError: string | null;
+    readonly status: 'idle' | 'loading' | 'ready';
+}
+
+// @public
 export function setElementOverflow(element: HTMLElement, overflowing: boolean, axis?: 'horizontal' | 'vertical'): void;
 
 // @public

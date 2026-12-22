@@ -162,8 +162,7 @@ describe('McpServersSection — config editor', () => {
     const link = within(entry).getByRole('textbox', { name: 'Image URL or stored file' });
     await user.type(link, 'ftp://example.com/a.png{Enter}');
     const save = screen.getByRole('button', { name: /Save config/ });
-    expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toBeDisabled();
     await user.click(save);
     expect(setMcpConfig).not.toHaveBeenCalled();
 

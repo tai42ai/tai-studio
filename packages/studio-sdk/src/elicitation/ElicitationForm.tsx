@@ -80,7 +80,7 @@ export function ElicitationForm({
         <Button
           variant="primary"
           onClick={submit}
-          aria-disabled={!readiness.ready}
+          disabled={!readiness.ready}
           pending={busy}
           pendingLabel="Submitting"
         >

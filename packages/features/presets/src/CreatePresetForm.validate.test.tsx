@@ -5,6 +5,7 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
+import { pressHeld } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -46,7 +47,8 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
       'versioning is not configured: set TAI_DATABASE_DEFAULT_PG_PASSWORD',
     );
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Validate' })).toBeDisabled();
+    await pressHeld(screen.getByRole('button', { name: 'Validate' }));
+    expect(validatePreset).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Create preset' })).toBeDisabled();
   });
 
@@ -71,6 +73,20 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
       fixed_kwargs: {},
     });
     expect(await screen.findByText('Draft binds cleanly')).toBeInTheDocument();
+  });
+
+  it('validate — keeps the focus on Validate while the dry run runs, and sends it once', async () => {
+    const user = userEvent.setup({ delay: null });
+    const validatePreset = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { client: baseClient({ validatePreset }) },
+    );
+    await fillNameAndBase(user);
+    const validate = screen.getByRole('button', { name: 'Validate' });
+    await user.click(validate);
+    await pressHeld(validate);
+    expect(validatePreset).toHaveBeenCalledTimes(1);
   });
 
   it('validate — invalid verdict: a rejected draft is a verdict, never an error state', async () => {

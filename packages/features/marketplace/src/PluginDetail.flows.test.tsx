@@ -7,6 +7,7 @@ import {
   cancelDialog,
   failureWithRoll,
   heldWrite,
+  pressHeld,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -221,7 +222,7 @@ describe('PluginDetail — install flow', () => {
 
     // The actions-card Install button is disabled. `hidden: true` reaches it: while the
     // confirm dialog is open, Radix marks the page background aria-hidden, so the plain
-    // accessibility-tree query would skip the (disabled) button behind the dialog.
+    // accessibility-tree query would skip the button behind the dialog.
     const outerInstall = screen
       .getAllByRole('button', { name: 'Install', hidden: true })
       .find((button) => !dialog.contains(button));
@@ -263,8 +264,9 @@ describe('PluginDetail — install flow', () => {
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
 
-    // The confirm button can no longer re-fire the certain-to-refuse install.
-    expect(within(dialog).getByRole('button', { name: 'Install' })).toBeDisabled();
+    // The confirm button can no longer re-fire the certain-to-refuse install, and keeps the focus.
+    await pressHeld(within(dialog).getByRole('button', { name: 'Install' }));
+    expect(installMarketplacePlugin).toHaveBeenCalledTimes(1);
   });
 
   it('holds the confirm button while the install is pending', async () => {
@@ -777,6 +779,21 @@ describe('PluginDetail — an action that ends after its dialog was cancelled', 
       expect(screen.queryByText(line)).not.toBeInTheDocument();
     },
   );
+
+  it.each([
+    ['Install', 'installMarketplacePlugin', () => []],
+    ['Update', 'updateMarketplacePlugin', updatable],
+  ])('keeps the focus on %s once the store says it is off', async (name, route, rows) => {
+    const write = heldWrite();
+    const { opener } = await cancelAction(name, { [route]: write.write }, rows());
+    expect(opener).toHaveFocus();
+
+    await write.refuse(
+      new ApiError('the store is not configured', 501, 'marketplace-not-configured'),
+    );
+    await pressHeld(opener);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 
   it('says an unconfigured store as the off note alone', async () => {
     const uninstall = heldWrite();

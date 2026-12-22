@@ -1,7 +1,11 @@
 import type { ApiClient, SettingsSchema } from '@tai42/api-client';
 import type { SettingsTabProps } from '@tai42/studio-sdk';
-import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
-import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
+import { loadPlugin, setPluginHostState } from '@tai42/studio-sdk/host';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  pluginHostStateAt,
+} from '@tai42/studio-sdk/testing';
 import { refocusWindow, reportHeading } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,11 +36,6 @@ function stubClient(methods: StubMethods): ApiClient {
 }
 
 const emptySchema = (): Promise<SettingsSchema> => Promise.resolve({ groups: [] });
-
-/** The load-pass state the page reads via `usePluginContributions`. */
-function hostState(status: PluginLoaderState['status']): PluginLoaderState {
-  return { status, loaded: [], plugins: [], errors: {}, registryError: null };
-}
 
 // The registry and the host-state store are module singletons; reset both after
 // every case so a seeded plugin tab never leaks into another test.
@@ -401,7 +400,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -422,7 +421,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('loading'));
+    setPluginHostState(pluginHostStateAt('loading'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -457,7 +456,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage search={{}} />, {
@@ -506,7 +505,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -538,7 +537,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -572,7 +571,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -598,7 +597,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     // React logs a handled boundary error to console.error; silence that one line.
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);

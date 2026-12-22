@@ -283,8 +283,7 @@ describe('ActionDialog input not ready', () => {
     const entry = await screen.findByRole('textbox', { name: 'Image URL or stored file' });
     await user.type(entry, 'ftp://example.com/a.png{Enter}');
     const run = screen.getByRole('button', { name: 'Run action' });
-    expect(run).toHaveAttribute('aria-disabled', 'true');
-    expect(run).not.toHaveAttribute('disabled');
+    expect(run).toBeDisabled();
     await user.click(run);
     expect(invokeMemberAction).not.toHaveBeenCalled();
 

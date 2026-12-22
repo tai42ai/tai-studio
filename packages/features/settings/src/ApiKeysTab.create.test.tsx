@@ -3,7 +3,14 @@
 // without its inter-key delay, and correctness stays gated by real assertions and
 // awaited signals.
 import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
-import { goBack, heldWrite, refocusWindow, standOn, unheldLineEnds } from '@tai42/test-support';
+import {
+  goBack,
+  heldWrite,
+  pressHeld,
+  refocusWindow,
+  standOn,
+  unheldLineEnds,
+} from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -290,6 +297,22 @@ describe('ApiKeysTab — create key', () => {
     expect(body.condition).toBe('.policy.limit > 0');
     expect(body.sample_context).toMatchObject({ sub: 'anon', scopes: [] });
     expect(Object.keys(body).sort()).toEqual(['condition', 'sample_context']);
+  });
+
+  it('keeps the focus on Test condition while the Test runs, and sends it once', async () => {
+    const user = userEvent.setup({ delay: null });
+    const validateCondition = vi.fn(() => new Promise<never>(() => undefined));
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ validateCondition }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    await user.type(screen.getByRole('textbox', { name: 'Condition' }), '.policy.limit > 0');
+    const test = screen.getByRole('button', { name: 'Test condition' });
+    await user.click(test);
+    await pressHeld(test);
+    expect(validateCondition).toHaveBeenCalledTimes(1);
   });
 
   it('the Test button badges a denied sample when the guard returns result false', async () => {

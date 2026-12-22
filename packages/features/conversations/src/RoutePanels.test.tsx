@@ -7,8 +7,12 @@
  * the host's real `loadPlugin`, as a plugin bundle registers it.
  */
 import type { RoutePanelProps } from '@tai42/studio-sdk';
-import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
-import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
+import { loadPlugin, setPluginHostState } from '@tai42/studio-sdk/host';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  pluginHostStateAt,
+} from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
@@ -23,10 +27,6 @@ import {
   scopedProjection,
   type StubApiClient,
 } from './test-utils';
-
-function hostState(status: PluginLoaderState['status']): PluginLoaderState {
-  return { status, loaded: [], plugins: [], errors: {}, registryError: null };
-}
 
 function SyntheticPanel({ pluginId, route }: RoutePanelProps): ReactNode {
   return (
@@ -94,7 +94,7 @@ afterEach(() => {
 describe('RoutePanels', () => {
   it('renders the panel contributed for the route channel, in a region named by its title', async () => {
     await registerPanel();
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: fullProjection(),
@@ -115,7 +115,7 @@ describe('RoutePanels', () => {
   for (const { name, route } of hidden) {
     it(`renders nothing for ${name}`, async () => {
       await registerPanel();
-      setPluginHostState(hostState('ready'));
+      setPluginHostState(pluginHostStateAt('ready'));
       const { queryClient } = renderWithProviders(<RoutePanels route="relay" />, {
         client: clientWith([route]),
         projection: fullProjection(),
@@ -129,7 +129,7 @@ describe('RoutePanels', () => {
 
   it('renders nothing while the plugin pass is not ready', async () => {
     await registerPanel();
-    setPluginHostState(hostState('loading'));
+    setPluginHostState(pluginHostStateAt('loading'));
     const { queryClient } = renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: fullProjection(),
@@ -142,7 +142,7 @@ describe('RoutePanels', () => {
 
   it('renders nothing for a caller whose projection misses the panel capability', async () => {
     await registerPanel(SyntheticPanel, { routes: ['/api/synthetic/gates'] });
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     const { queryClient } = renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: scopedProjection({ routes: [{ path: '/api/other', methods: ['GET'] }] }),
@@ -155,7 +155,7 @@ describe('RoutePanels', () => {
 
   it('renders the panel for a scoped caller that reaches its capability', async () => {
     await registerPanel(SyntheticPanel, { routes: ['/api/synthetic/gates'] });
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: scopedProjection({
@@ -166,7 +166,7 @@ describe('RoutePanels', () => {
   });
 
   it('starts empty on another route of its channel, whatever was typed on the one before', async () => {
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     await registerPanel(TypingPanel);
     const { rerender } = renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute, { ...syntheticRoute, route_name: 'alerts' }]),
@@ -181,7 +181,7 @@ describe('RoutePanels', () => {
 
   it('contains a throwing panel in the error card named by its title', async () => {
     await registerPanel(ThrowingPanel);
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
@@ -195,7 +195,7 @@ describe('RoutePanels', () => {
     { on: "another plugin's channel", door: 'channel:second' },
   ])('leaves a panel that threw behind on another route of $on', async ({ door }) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     await registerPanel((props) => {
       if (props.route.route_name === 'relay') throw new Error('panel blew up');
       return <SyntheticPanel {...props} />;
@@ -223,7 +223,7 @@ describe('RoutePanels', () => {
 
   it("keeps the panel over a failed re-read of the catalogue, said on the screen's line", async () => {
     await registerPanel();
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     renderWithProviders(<RoutePanels route="relay" />, {
       client: {
         listConversationRoutes: vi
@@ -242,7 +242,7 @@ describe('RoutePanels', () => {
   });
 
   it('surfaces the route catalogue failure as an error card with a retry', async () => {
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     renderWithProviders(<RoutePanels route="relay" />, {
       client: { listConversationRoutes: vi.fn().mockRejectedValue(new Error('catalogue down')) },
       projection: fullProjection(),

@@ -303,7 +303,7 @@ describe('SecretRefField', () => {
       render(<StoringHost onPaste={onPaste} />);
       await user.type(screen.getByLabelText('API key'), PLAINTEXT);
       const useSecret = screen.getByRole('button', { name: 'Use secret' });
-      expect(useSecret).not.toHaveAttribute('aria-disabled');
+      expect(useSecret).toBeEnabled();
       useSecret.focus();
       await user.keyboard('{Enter}');
       expect(screen.getByText(STORING)).toBeInTheDocument();

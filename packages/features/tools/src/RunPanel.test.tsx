@@ -15,7 +15,11 @@
 import { ApiError, ApiSchemaError, toolRunList, toolRunRecord } from '@tai42/api-client';
 import { NavigationProvider, type ToolPanelProps } from '@tai42/studio-sdk';
 import { loadPlugin, setPluginHostState } from '@tai42/studio-sdk/host';
-import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  pluginHostStateAt,
+} from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -26,7 +30,6 @@ import { RUN_TIMEOUT_MS } from './run';
 import { AutoFormRunPanel, RunPanel } from './RunPanel';
 import {
   fullProjection,
-  passAt,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
@@ -56,7 +59,7 @@ const REQUIRED_NAME_SCHEMA = {
 const EMPTY_OBJECT_SCHEMA = { type: 'object', properties: {}, required: [] } as const;
 
 beforeEach(() => {
-  setPluginHostState(passAt('ready'));
+  setPluginHostState(pluginHostStateAt('ready'));
 });
 
 afterEach(() => {
@@ -618,7 +621,7 @@ describe('RunPanel — the plugin load pass', () => {
   }
 
   it('draws no form while the pass runs, and the panel once it ends', async () => {
-    setPluginHostState(passAt('loading'));
+    setPluginHostState(pluginHostStateAt('loading'));
     await renderWithSchemaRead();
 
     expect(screen.queryByTestId('schema-form')).toBeNull();
@@ -632,7 +635,7 @@ describe('RunPanel — the plugin load pass', () => {
         },
         NO_HOST_INPUTS,
       );
-      setPluginHostState(passAt('ready'));
+      setPluginHostState(pluginHostStateAt('ready'));
     });
 
     expect(screen.getByText('Custom panel for echo')).toBeInTheDocument();
@@ -640,20 +643,20 @@ describe('RunPanel — the plugin load pass', () => {
   });
 
   it('draws the form once the pass ends with no panel for the tool', async () => {
-    setPluginHostState(passAt('loading'));
+    setPluginHostState(pluginHostStateAt('loading'));
     await renderWithSchemaRead();
 
     expect(screen.queryByTestId('schema-form')).toBeNull();
 
     act(() => {
-      setPluginHostState(passAt('ready'));
+      setPluginHostState(pluginHostStateAt('ready'));
     });
 
     expect(screen.getByTestId('schema-form')).toBeInTheDocument();
   });
 
   it('draws no form before a pass is decided', async () => {
-    setPluginHostState(passAt('idle'));
+    setPluginHostState(pluginHostStateAt('idle'));
     await renderWithSchemaRead();
 
     expect(screen.queryByTestId('schema-form')).toBeNull();

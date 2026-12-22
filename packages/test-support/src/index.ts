@@ -83,6 +83,21 @@ export async function cancelDialog(dialog: HTMLElement): Promise<void> {
 }
 
 /**
+ * Waits for a button to be held, by its own act running or by that act's answer, and presses it
+ * again: it takes no press, and it is still where the keyboard is. The caller asserts that
+ * nothing went again.
+ */
+export async function pressHeld(button: HTMLElement): Promise<void> {
+  await waitFor(() => {
+    expect(button.matches('[aria-disabled="true"]')).toBe(true);
+  });
+  // jsdom leaves the focus on a natively disabled control, where a browser drops it.
+  expect(button.matches(':disabled')).toBe(false);
+  expect(document.activeElement).toBe(button);
+  fireEvent.click(button);
+}
+
+/**
  * The window loses and regains focus, so every stale read re-reads. The focus it sets holds
  * until the test ends, which hands it back to the document's own.
  */

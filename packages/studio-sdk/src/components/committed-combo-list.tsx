@@ -54,8 +54,7 @@ function CommittedComboRow({
           // reading "Editing" named "Edit", and a voice-control user naming a control
           // they cannot see.
           aria-label={`${editing === index ? 'Editing' : 'Edit'} extension set ${names.join('+')}`}
-          disabled={disabled}
-          aria-disabled={editing === index}
+          disabled={disabled === true || editing === index}
           onClick={() => {
             onEdit(index);
           }}

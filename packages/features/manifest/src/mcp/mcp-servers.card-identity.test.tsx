@@ -102,10 +102,7 @@ describe('McpServersSection — what is typed in a card stays with its server', 
       expect(screen.queryByText('Save changes before adding a secret')).toBeNull();
     });
     expect(secretBox(0)).toHaveValue('');
-    expect(card(0).getByRole('button', { name: 'Use secret' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(card(0).getByRole('button', { name: 'Use secret' })).toBeDisabled();
     expect(setMcpSecretEnv).not.toHaveBeenCalled();
   });
 

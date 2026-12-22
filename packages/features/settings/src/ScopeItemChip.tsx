@@ -73,7 +73,7 @@ export function ScopeItemChip({
 }: {
   readonly data: ChipData;
   readonly interactive: boolean;
-  /** When present, renders the inline remove control, held while not `interactive`. */
+  /** When present, renders the inline remove control, disabled while not `interactive`. */
   readonly onRemove?: (data: ChipData) => void;
   readonly removeLabel?: string;
 }): ReactNode {
@@ -113,7 +113,7 @@ export function ScopeItemChip({
           type="button"
           style={removeStyle}
           aria-label={removeLabel ?? `Remove ${data.url}`}
-          aria-disabled={!interactive}
+          disabled={!interactive}
           onClick={() => {
             onRemove(data);
           }}

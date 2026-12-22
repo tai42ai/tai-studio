@@ -57,10 +57,10 @@ describe('ExtensionComboBuilder', () => {
     render(<Controlled />);
 
     const add = screen.getByRole('button', { name: 'Add extension set' });
-    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(add).toBeDisabled();
 
     await user.click(screen.getByRole('checkbox', { name: 'marka' }));
-    expect(add).not.toHaveAttribute('aria-disabled');
+    expect(add).toBeEnabled();
   });
 
   it('adds a plain-name combo in member order and clears the draft (regression)', async () => {
@@ -104,10 +104,7 @@ describe('ExtensionComboBuilder', () => {
     await user.click(screen.getByRole('checkbox', { name: 'marka' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('This extension set is already added.');
-    expect(screen.getByRole('button', { name: 'Add extension set' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Add extension set' })).toBeDisabled();
   });
 
   it('removes a committed combo from the value', async () => {
@@ -237,24 +234,24 @@ describe('ExtensionComboBuilder', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'label_ext' }));
     expect(screen.getByRole('group', { name: 'label_ext settings' })).toBeInTheDocument();
-    expect(add()).toHaveAttribute('aria-disabled', 'true');
+    expect(add()).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: /^Label/ }), 'alpha');
-    expect(add()).not.toHaveAttribute('aria-disabled');
+    expect(add()).toBeEnabled();
 
     await user.click(screen.getByRole('checkbox', { name: 'shape_ext' }));
-    expect(add()).toHaveAttribute('aria-disabled', 'true');
+    expect(add()).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Shape JSON' }), {
       target: { value: '{ broken' },
     });
-    expect(add()).toHaveAttribute('aria-disabled', 'true');
+    expect(add()).toBeDisabled();
     fireEvent.change(screen.getByRole('textbox', { name: 'Shape JSON' }), {
       target: { value: '{"type":"string"}' },
     });
-    expect(add()).not.toHaveAttribute('aria-disabled');
+    expect(add()).toBeEnabled();
 
     // Unticking a configurable extension drops its form from the gate.
     await user.click(screen.getByRole('checkbox', { name: 'shape_ext' }));
-    expect(add()).not.toHaveAttribute('aria-disabled');
+    expect(add()).toBeEnabled();
   });
 
   it('re-seeds every configurable element when a combo is edited', async () => {
@@ -316,7 +313,7 @@ describe('ExtensionComboBuilder', () => {
     expect(screen.queryByRole('textbox', { name: /^Label/ })).toBeNull();
     expect(screen.getByText('Env reference EXT_TOKEN, kept as written.')).toBeInTheDocument();
     const update = screen.getByRole('button', { name: 'Update extension set' });
-    expect(update).not.toHaveAttribute('aria-disabled');
+    expect(update).toBeEnabled();
     await user.click(update);
 
     expect(screen.getByTestId('combos')).toHaveTextContent(JSON.stringify([[served]]));
@@ -497,11 +494,11 @@ describe('ExtensionComboBuilder — a settings field not ready', () => {
     );
     await user.click(screen.getByRole('checkbox', { name: 'files_ext' }));
     const add = screen.getByRole('button', { name: 'Add extension set' });
-    expect(add).not.toHaveAttribute('aria-disabled');
+    expect(add).toBeEnabled();
 
     const entry = await refuseTypedEntry(user);
-    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(add).toBeDisabled();
     await user.clear(entry);
-    expect(add).not.toHaveAttribute('aria-disabled');
+    expect(add).toBeEnabled();
   });
 });

@@ -305,7 +305,10 @@ describe('a route change under the open pane', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
-    expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Loading…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     rerender(<ConversationsPage search={{ route: 'account' }} />);
 

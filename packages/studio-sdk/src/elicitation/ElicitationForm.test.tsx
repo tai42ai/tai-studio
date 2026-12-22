@@ -110,8 +110,7 @@ describe('ElicitationForm', () => {
     );
     const entry = await refuseTypedEntry(user);
     const submit = screen.getByRole('button', { name: 'Submit' });
-    expect(submit).toHaveAttribute('aria-disabled', 'true');
-    expect(submit).not.toHaveAttribute('disabled');
+    expect(submit).toBeDisabled();
     await user.click(submit);
     expect(onSubmit).not.toHaveBeenCalled();
 

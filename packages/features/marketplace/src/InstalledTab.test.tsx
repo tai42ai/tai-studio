@@ -17,6 +17,7 @@ import { flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/test
 import {
   failureWithRoll,
   heldWrite,
+  pressHeld,
   refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
@@ -458,9 +459,8 @@ describe('InstalledTab — upgrade all', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Upgrade all' })).toBeDisabled();
-    });
+    await pressHeld(screen.getByRole('button', { name: 'Upgrade all' }));
+    expect(client.upgradeAllMarketplacePlugins).toHaveBeenCalledTimes(1);
     // The installed list stays — the 200-empty reads are untouched.
     expect(screen.getByRole('table')).toBeInTheDocument();
   });

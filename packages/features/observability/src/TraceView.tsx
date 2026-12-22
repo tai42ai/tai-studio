@@ -187,16 +187,20 @@ function Loaded({
                 onExport(false);
               }}
               disabled={exporting !== null}
+              pending={exporting === 'recorded'}
+              pendingLabel="Exporting"
             >
-              {exporting === 'recorded' ? 'Exporting…' : 'Export trace'}
+              Export trace
             </Button>
             <Button
               onClick={() => {
                 onExport(true);
               }}
               disabled={exporting !== null}
+              pending={exporting === 'resolved'}
+              pendingLabel="Exporting"
             >
-              {exporting === 'resolved' ? 'Exporting…' : 'Download resolved'}
+              Download resolved
             </Button>
           </div>
         </div>

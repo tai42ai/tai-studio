@@ -19,7 +19,6 @@ import {
   SystemKindsProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import type { PluginLoaderState } from '@tai42/studio-sdk/host';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
@@ -97,11 +96,6 @@ export function renderWithProviders(
   );
 
   return { ...result, navigate, queryClient };
-}
-
-/** The plugin load pass's state at `status`, with no plugin loaded and no failure. */
-export function passAt(status: PluginLoaderState['status']): PluginLoaderState {
-  return { status, loaded: [], plugins: [], errors: {}, registryError: null };
 }
 
 /** A total (admin) projection: every surface reachable. */

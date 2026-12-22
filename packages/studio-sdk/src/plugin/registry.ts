@@ -6,6 +6,7 @@
  * the SAME instance every host caller — the shell and the feature panels — sees. The
  * plugin surface (`@tai42/studio-sdk`) does not include it, so a plugin cannot reach it.
  */
+import { awaitUnlessAborted } from '../await-unless-aborted';
 import { CORE_HOLDER_KINDS } from '../components/holder-kinds';
 import type {
   HolderLinkContribution,
@@ -219,31 +220,6 @@ function commitStaged(staged: StagedContributions): void {
   for (const navEntry of staged.navEntries) navEntries.push(navEntry);
   for (const [channel, panel] of staged.routePanels) routePanels.set(channel, panel);
   for (const [kind, link] of staged.holderLinks) holderLinks.set(kind, link);
-}
-
-/**
- * Await `promise` until `signal` aborts: settles with the promise, or rejects with the
- * signal's reason where the abort comes first. The abort cancels nothing: the promise
- * runs on detached, and nothing after the await runs for it.
- */
-export async function awaitUnlessAborted<T>(
-  promise: Promise<T>,
-  signal: AbortSignal | undefined,
-): Promise<T> {
-  if (signal === undefined) return promise;
-  let onAbort: () => void = () => undefined;
-  const aborted = new Promise<never>((_resolve, reject) => {
-    onAbort = () => {
-      reject(signal.reason as Error);
-    };
-    if (signal.aborted) onAbort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-  });
-  try {
-    return await Promise.race([promise, aborted]);
-  } finally {
-    signal.removeEventListener('abort', onAbort);
-  }
 }
 
 /**

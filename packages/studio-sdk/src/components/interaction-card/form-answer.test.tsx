@@ -747,8 +747,7 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
       const said = screen.getAllByRole('status').filter((r) => r.textContent === 'Checking…');
       expect(said).toHaveLength(1);
       const back = screen.getByRole('button', { name: 'Back' });
-      expect(back).toHaveAttribute('aria-disabled', 'true');
-      expect(back).not.toHaveAttribute('disabled');
+      expect(back).toBeDisabled();
       await user.click(back);
       expect(screen.getByLabelText('more')).toBeInTheDocument();
       next.focus();
@@ -780,8 +779,7 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
       await user.click(screen.getByRole('button', { name: 'Next' }));
       await user.type(screen.getByLabelText('more'), 'x');
       const next = screen.getByRole('button', { name: 'Next' });
-      expect(next).toHaveAttribute('aria-disabled', 'true');
-      expect(next).not.toHaveAttribute('disabled');
+      expect(next).toBeDisabled();
       await user.click(next);
       expect(react).toHaveBeenCalledTimes(1);
       expect(next).toHaveAccessibleName('Next');
@@ -2700,8 +2698,7 @@ describe('Form answer — a field not ready', () => {
     );
     const entry = await refuseTypedEntry(user);
     const submit = screen.getByRole('button', { name: 'Submit' });
-    expect(submit).toHaveAttribute('aria-disabled', 'true');
-    expect(submit).not.toHaveAttribute('disabled');
+    expect(submit).toBeDisabled();
     await user.click(submit);
     expect(answer).not.toHaveBeenCalled();
 

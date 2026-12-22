@@ -325,7 +325,7 @@ describe('MarketplacePage — recency, sort selection, and cleared facets', () =
 });
 
 describe('MarketplacePage — load-more pending label', () => {
-  it('shows a disabled Loading label while the next page is in flight', async () => {
+  it('shows a held Loading label while the next page is in flight', async () => {
     const user = userEvent.setup();
     const searchMarketplace = vi.fn((query?: MarketplaceSearchQuery) =>
       query?.page === 2
@@ -340,9 +340,9 @@ describe('MarketplacePage — load-more pending label', () => {
     renderWithProviders(<MarketplacePage search={{}} />, { client });
 
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
-    // While page 2 is unresolved the control flips to a disabled pending label.
+    // While page 2 is unresolved the control flips to a held pending label.
     const loading = await screen.findByRole('button', { name: 'Loading…' });
-    expect(loading).toBeDisabled();
+    expect(loading).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

@@ -158,9 +158,10 @@ export function SaveVersionDialog({
           <Button
             type="button"
             onClick={draft.runValidate}
-            disabled={!canValidate || validate.isPending}
+            disabled={!canValidate}
+            pending={validate.isPending}
+            pendingLabel="Validating draft"
           >
-            {validate.isPending ? <Spinner label="Validating draft" /> : null}
             Validate
           </Button>
           <Button

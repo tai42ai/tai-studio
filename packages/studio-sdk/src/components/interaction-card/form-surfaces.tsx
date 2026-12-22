@@ -72,7 +72,7 @@ export function SinglePageForm({
       <FormSendOptions options={options} />
       <div>
         {/* The terminal button carries the caller's `wording.form.submit`, else "Submit". */}
-        <AnswerButton held={busy} pending={submitting} onPress={onSubmit}>
+        <AnswerButton disabled={busy} pending={submitting} onPress={onSubmit}>
           {submitLabel ?? 'Submit'}
         </AnswerButton>
       </div>
@@ -176,7 +176,7 @@ export function SteppedForm({
       <div style={stepNavStyle}>
         <div>
           {step > 0 ? (
-            <Button type="button" variant="secondary" aria-disabled={busy} onClick={onBack}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={onBack}>
               {backLabel ?? 'Back'}
             </Button>
           ) : null}
@@ -185,7 +185,7 @@ export function SteppedForm({
           {/* The page's primary button carries the caller's `button_label`, else the
               surface's own word. One element through every step, so it keeps focus. */}
           <AnswerButton
-            held={busy}
+            disabled={busy}
             pending={submitting || checking}
             pendingLabel={checking ? 'Checking' : 'Submitting'}
             onPress={isLast ? onSubmit : onNext}

@@ -174,7 +174,7 @@ function ToolAddRow({
           type="button"
           variant="secondary"
           onClick={add}
-          aria-disabled={token === '' || duplicate}
+          disabled={token === '' || duplicate}
         >
           Add to {legend.toLowerCase()}
         </Button>

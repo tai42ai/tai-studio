@@ -7,6 +7,7 @@
 import { ApiError, apiRoutes, type StateDetached, type StateDetail } from '@tai42/api-client';
 import {
   failureWithRoll,
+  pressHeld,
   refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
@@ -866,7 +867,7 @@ describe('TemplatesTab detach holder preview', () => {
     summary: "preset 'welcome' version 1",
   };
 
-  it('lists what still uses the attachment and holds Detach disabled', async () => {
+  it('lists what still uses the attachment and holds Detach', async () => {
     const user = userEvent.setup({ delay: null });
     const getStateTemplateReferees = vi.fn().mockResolvedValue({ holders: [presetHolder] });
     renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
@@ -955,7 +956,8 @@ describe('TemplatesTab detach holder preview', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Detach' }));
     const dialog = await screen.findByRole('dialog');
-    await clickWhenInteractable(user, within(dialog).getByRole('button', { name: 'Detach' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Detach' });
+    await clickWhenInteractable(user, confirm);
 
     expect(
       await within(dialog).findByText(
@@ -965,7 +967,8 @@ describe('TemplatesTab detach holder preview', () => {
     expect(
       within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
+    await pressHeld(confirm);
+    expect(detachStateTemplate).toHaveBeenCalledTimes(1);
   });
 });
 

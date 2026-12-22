@@ -171,7 +171,7 @@ export function RoleGrantEditor({
           <Button
             type="button"
             variant="primary"
-            aria-disabled={!dirty}
+            disabled={!dirty}
             onClick={() => {
               lineEnds.opened();
               save.mutate(draft);

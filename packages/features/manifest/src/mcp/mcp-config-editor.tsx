@@ -252,15 +252,14 @@ function McpConfigEditor(props: {
             type="button"
             variant="primary"
             onClick={draft.onSave}
-            disabled={draft.secretStoreBlockedReason !== undefined}
-            aria-disabled={!readiness.ready}
+            disabled={draft.secretStoreBlockedReason !== undefined || !readiness.ready}
             pending={save.isPending}
             pendingLabel="Saving config"
           >
             Save config
           </Button>
-          {/* What the disabled Save is waiting on, in words next to it: a disabled button
-              holds no focus and a bare spinner names nothing. */}
+          {/* What the disabled Save is waiting on, in words next to it: a bare spinner
+              names nothing. */}
           {draft.secretEnvPending ? (
             <div role="status" className="tai-row">
               <Spinner label="" />

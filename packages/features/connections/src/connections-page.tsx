@@ -20,7 +20,8 @@
  * The last finished act's line stands on the view the person is on when it lands, or the
  * one the ending moves them to, until the person leaves that view, dismisses it, or
  * finishes another act — a connection made, before the share its flow may owe, and an install
- * gone through among them; a refusal names its act and the connection's service; a share or
+ * gone through among them; a refusal names its act and what it was made on, or, where the
+ * store is off, says only what is not configured; a share or
  * unshare that goes through leaves none; an act the server refused leaves its failure, an
  * install, or a server's add or removal, whose reload did not reach every worker its report,
  * and a sign-in that ended without a connection its notice, unless the dialog that started it

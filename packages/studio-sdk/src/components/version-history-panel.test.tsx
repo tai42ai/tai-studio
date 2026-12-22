@@ -1,8 +1,9 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithRefusalReaders } from '../test-listing-refusals';
+import { pressHeld } from '../test-press-held';
 import { deferred, flushResizeObservers, setElementOverflow } from '../testing';
 import { type VersionHistoryEntry, VersionHistoryPanel } from './version-history-panel';
 
@@ -147,6 +148,28 @@ describe('VersionHistoryPanel', () => {
       rollback.resolve(undefined);
       await Promise.resolve();
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the focus on Roll back once its version is the current one', async () => {
+    const user = userEvent.setup();
+    const panel = (versions: VersionHistoryEntry[]) => (
+      <VersionHistoryPanel
+        versions={versions}
+        record="preset paris"
+        onRollback={() => Promise.resolve()}
+        lineEnds={unheld}
+      />
+    );
+    const { rerender } = render(panel(VERSIONS));
+    const rollBack = screen.getByRole('button', { name: 'Roll back to version 1' });
+    await user.click(rollBack);
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    await waitFor(() => {
+      expect(rollBack).toHaveFocus();
+    });
+    rerender(panel(VERSIONS.map((entry) => ({ ...entry, is_current: entry.version === 1 }))));
+    await pressHeld(user, rollBack);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

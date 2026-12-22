@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError, type BackupImportReport } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { pressHeld, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -135,6 +135,20 @@ describe('BackupTab', () => {
     expect(createObjectURL).toHaveBeenCalled();
     expect(anchor?.getAttribute('href')).toBe('blob:mock');
     expect(anchor?.download).toMatch(/^tai-backup-.*\.json$/);
+  });
+
+  it('keeps the focus on Export backup while the export runs, and asks for it once', async () => {
+    const user = userEvent.setup();
+    const exportBackup = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
+      client: baseStub({ exportBackup }),
+      projection: fullProjection(),
+    });
+    await screen.findByRole('checkbox', { name: 'manifest' });
+    const button = screen.getByRole('button', { name: 'Export backup' });
+    await user.click(button);
+    await pressHeld(button);
+    expect(exportBackup).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the download and names each section the export dropped with its message', async () => {

@@ -592,8 +592,7 @@ describe('the editor of an existing agent', () => {
     const save = await enabledSave('Save as v3');
     const entry = await screen.findByRole('textbox', { name: 'Image URL or stored file' });
     await user.type(entry, 'ftp://example.com/a.png{Enter}');
-    expect(save).toHaveAttribute('aria-disabled', 'true');
-    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toBeDisabled();
     await user.click(save);
     const form = save.closest('form');
     if (form === null) throw new Error('no form');

@@ -14,6 +14,7 @@ import { setPluginHostState } from '@tai42/studio-sdk/host';
 import {
   __resetContributions,
   __resetPluginHostState,
+  pluginHostStateAt,
   StaticToolDisplayNamesProvider,
 } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
@@ -24,7 +25,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   fullProjection,
-  passAt,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
@@ -32,7 +32,7 @@ import {
 import { ToolsPage } from './ToolsPage';
 
 beforeEach(() => {
-  setPluginHostState(passAt('ready'));
+  setPluginHostState(pluginHostStateAt('ready'));
 });
 
 afterEach(() => {

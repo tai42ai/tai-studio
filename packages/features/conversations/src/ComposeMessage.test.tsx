@@ -73,9 +73,9 @@ describe('ComposeMessage', () => {
     const sendConversationThreadMessage = vi.fn();
     renderCompose({ sendConversationThreadMessage });
 
-    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: 'Message' }), '   ');
-    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(sendConversationThreadMessage).not.toHaveBeenCalled();
   });

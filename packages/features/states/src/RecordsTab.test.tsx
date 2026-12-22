@@ -5,6 +5,7 @@
  * encoded on their first colon.
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
+import { pressHeld } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -358,6 +359,16 @@ describe('RecordsTab — check records against the schema', () => {
     expect(await screen.findByTestId('check-summary')).toHaveTextContent(
       '80 checked — 1 do not fit',
     );
+  });
+
+  it('keeps the focus on Check records while the check runs, and starts it once', async () => {
+    const user = userEvent.setup({ delay: null });
+    const checkStateRecords = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    const check = await screen.findByRole('button', { name: 'Check records' });
+    await user.click(check);
+    await pressHeld(check);
+    expect(checkStateRecords).toHaveBeenCalledTimes(1);
   });
 
   it('picks the kind to check from the select', async () => {

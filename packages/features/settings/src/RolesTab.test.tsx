@@ -498,10 +498,7 @@ describe('RolesTab', () => {
     });
     // ...and it is not dirty (the baseline moved with it), so Save takes no press — the
     // stale pre-rollback map can never be re-PUT over the restored one.
-    expect(screen.getByRole('button', { name: 'Save grants' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Save grants' })).toBeDisabled();
   });
 
   it('re-seeds from its OWN save without detaching the operator from Save grants', async () => {

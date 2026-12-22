@@ -271,7 +271,7 @@ function SecretEditorBody({
       <Button
         type="button"
         variant="primary"
-        aria-disabled={draftSecret === '' || pasteBlocked}
+        disabled={draftSecret === '' || pasteBlocked}
         onClick={onCommitPaste}
       >
         Use secret

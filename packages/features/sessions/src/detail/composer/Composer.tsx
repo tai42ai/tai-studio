@@ -94,7 +94,7 @@ export function Composer({
   const send = (): void => {
     if (blocked || sending) return;
     setSending(true);
-    // "Send" is disabled once the text clears, which would drop the focus it holds.
+    // The next message is typed here; "Send" takes no press once the text clears.
     textRef.current?.focus();
     input.mutate();
   };

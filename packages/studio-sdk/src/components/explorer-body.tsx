@@ -81,8 +81,8 @@ function ExplorerPager({
             label: `${String(size)} per page`,
           }))}
         />
-        {/* aria-disabled, never the disabled attribute: a button removed from
-            the tab order at the bound drops focus to the body (WCAG 2.4.3). */}
+        {/* aria-disabled, never the disabled attribute: a button at its bound
+            stays in the tab order. */}
         <Button
           variant="ghost"
           aria-label="Previous page"

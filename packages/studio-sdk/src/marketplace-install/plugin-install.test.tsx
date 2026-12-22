@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { listingRefusal } from '../test-listing-refusals';
+import { pressHeld } from '../test-press-held';
 import { PluginInstallDialog, PluginInstallPanel } from './plugin-install';
 import {
   installReceipt,
@@ -325,6 +326,7 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
 
   it('shows the store-off note for a refused install and blocks a retry', async () => {
     const user = userEvent.setup();
+    const installMarketplacePlugin = vi.fn().mockRejectedValue(storeOffError());
     renderWithApi(
       <PluginInstallPanel
         refValue="acme/relay"
@@ -335,14 +337,16 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
       />,
       {
         previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview([])),
-        installMarketplacePlugin: vi.fn().mockRejectedValue(storeOffError()),
+        installMarketplacePlugin,
       },
     );
     await screen.findByText(/pip-install/);
     await user.click(screen.getByRole('button', { name: 'Install' }));
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled();
+    const install = screen.getByRole('button', { name: 'Install' });
+    await pressHeld(user, install);
+    expect(installMarketplacePlugin).toHaveBeenCalledTimes(1);
   });
 });
 

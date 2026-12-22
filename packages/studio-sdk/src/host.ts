@@ -5,6 +5,7 @@
  * carries no way to forge, wipe, or enumerate the registry. Only the host bundle
  * imports this. See README.md, Entry points and the trust boundary.
  */
+export { awaitUnlessAborted } from './await-unless-aborted';
 export type { PluginSearch } from './navigation/types';
 export { contributionCovered } from './plugin/coverage';
 export type {
@@ -19,7 +20,7 @@ export {
   usePluginContributions,
 } from './plugin/host-state';
 export type { PluginLoadInputs } from './plugin/registry';
-export { awaitUnlessAborted, getContributions, loadPlugin } from './plugin/registry';
+export { getContributions, loadPlugin } from './plugin/registry';
 export type {
   ChannelConversationRoute,
   HolderLinkContribution,

@@ -5,7 +5,7 @@
  * side; and a 409 renders verbatim.
  */
 import { toolsListKey } from '@tai42/studio-sdk';
-import { refocusWindow } from '@tai42/test-support';
+import { pressHeld, refocusWindow } from '@tai42/test-support';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -447,6 +447,19 @@ describe('SaveVersionDialog', () => {
       output_map: null,
     });
     expect(await screen.findByText('Draft binds cleanly')).toBeInTheDocument();
+  });
+
+  it('validate — keeps the focus on Validate while the dry run runs, and sends it once', async () => {
+    const user = userEvent.setup({ delay: null });
+    const validatePreset = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      { client: client({ validatePreset }) },
+    );
+    const validate = await screen.findByRole('button', { name: 'Validate' });
+    await user.click(validate);
+    await pressHeld(validate);
+    expect(validatePreset).toHaveBeenCalledTimes(1);
   });
 
   it('flags a seeded stale combo (unknown name) with ZERO edits and blocks submit', async () => {

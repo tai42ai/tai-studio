@@ -372,7 +372,7 @@ function DeclarationSave({
           type="button"
           variant="primary"
           onClick={onSave}
-          aria-disabled={!ready}
+          disabled={!ready}
           pending={pending}
           pendingLabel="Saving"
         >

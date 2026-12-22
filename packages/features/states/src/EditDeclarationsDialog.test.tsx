@@ -4,6 +4,7 @@
  * template's close input and retries with it.
  */
 import { ApiError, type StateAttachment, type StateTemplateListItem } from '@tai42/api-client';
+import { pressHeld } from '@tai42/test-support';
 import { useQuery } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
@@ -291,6 +292,18 @@ describe('EditDeclarationsDialog', () => {
       declarations: { tag: 'a' },
       options: { close: { code: 0 } },
     });
+  });
+
+  it('hands the focus from a field to the held Save button when Enter starts the save', async () => {
+    const user = userEvent.setup({ delay: null });
+    const patch = vi.fn(() => new Promise<never>(() => undefined));
+    openDialog(patch);
+    await user.click(await screen.findByLabelText('Tag'));
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    await user.keyboard('{Enter}');
+    await pressHeld(save);
+    await user.keyboard('{Enter}');
+    expect(patch).toHaveBeenCalledTimes(1);
   });
 
   it('takes no edit while a save is in flight, so its refusal answers the values shown', async () => {

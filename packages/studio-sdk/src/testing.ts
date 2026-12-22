@@ -1,7 +1,11 @@
+import type { PluginLoaderState } from './plugin/host-state';
+
 /** Test-only registry reset, used to clear module-level state between cases; never shipped to the browser. */
 export { __resetContributions } from './plugin/registry';
 /** Test-only plugin host-state reset, cleared between cases beside the registry reset. */
 export { __resetPluginHostState } from './plugin/host-state';
+/** What `pluginHostStateAt` returns. */
+export type { LoadedPlugin, PluginLoaderState } from './plugin/host-state';
 /** Test-only injector: serves a fixed tool display-name map without a live fetch. */
 export type {
   ToolDisplayNamesContextValue,
@@ -10,6 +14,11 @@ export type {
 export { StaticToolDisplayNamesProvider } from './hooks/useToolDisplayNames';
 /** The destructive-not-text rule over one source text, for a host's own source gate. */
 export { destructiveColorOffences } from './token-rules';
+
+/** The plugin load pass's state at `status`, with no plugin loaded and no failure. */
+export function pluginHostStateAt(status: PluginLoaderState['status']): PluginLoaderState {
+  return { status, loaded: [], plugins: [], errors: {}, registryError: null };
+}
 
 /**
  * Every `ResizeObserver` the stub has handed out and not yet had disconnected,

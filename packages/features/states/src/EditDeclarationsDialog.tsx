@@ -19,7 +19,7 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { type CloseInput, closeInputErrors, seedCloseInput } from './closeInput';
 import { OrphanCloseFields } from './OrphanCloseFields';
@@ -65,6 +65,7 @@ export function EditDeclarationsDialog({
   const input = closeInput ?? { value: {}, unfillable: null };
   const errors = closeInputErrors(inputSchema, input.value);
   const closeReady = input.unfillable === null && Object.keys(errors).length === 0;
+  const fieldsRef = useRef<HTMLFieldSetElement>(null);
 
   const onDeclarationsChange = (next: unknown): void => {
     setValue(next);
@@ -81,7 +82,15 @@ export function EditDeclarationsDialog({
     },
   });
 
+  // A browser drops the focus from a field its fieldset disables; Save is held and keeps it.
+  const focusSaveFromFields = (): void => {
+    const fields = fieldsRef.current;
+    if (fields?.contains(document.activeElement) !== true) return;
+    fields.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+  };
+
   const onSubmit = async (): Promise<void> => {
+    focusSaveFromFields();
     onAttempt();
     const body: StateAttachmentBody = {
       declarations: (value ?? {}) as Record<string, unknown>,
@@ -114,6 +123,7 @@ export function EditDeclarationsDialog({
       failureShownInBody={(error) => reconcileOrphans(error) !== null}
     >
       <fieldset
+        ref={fieldsRef}
         className="tai-stack"
         disabled={editMutation.isPending}
         style={{ border: 'none', margin: 0, padding: 0, minWidth: 0 }}
