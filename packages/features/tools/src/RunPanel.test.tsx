@@ -301,6 +301,26 @@ describe('AutoFormRunPanel — validation + run', () => {
     expect(await screen.findByRole('button', { name: /bg-new/ })).toBeInTheDocument();
   });
 
+  it.each([
+    ['invites a caller who may start one', [TOOL_RUNS_ROUTE], 1],
+    ['invites no caller who may only run in the foreground', [RUN_TOOL_ROUTE], 0],
+    ['invites no caller who may not run the tool', [], 0],
+  ])('an empty list of background runs %s', async (_name, routes, invitations) => {
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
+      client: { listToolRuns: vi.fn().mockResolvedValue([]) },
+      projection: scopedProjection({ routes }),
+    });
+    expect(await screen.findByText('No background runs yet')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryAllByText('Run this tool in the background to see its runs here.'),
+      ).toHaveLength(invitations);
+      expect(screen.queryAllByRole('button', { name: 'Run in background' })).toHaveLength(
+        invitations,
+      );
+    });
+  });
+
   it('lists a background run submitted while the first read of the recent runs is in flight', async () => {
     const user = userEvent.setup();
     const running = { run_id: 'bg-new', tool_name: 'echo', status: 'running', started_at: 't' };

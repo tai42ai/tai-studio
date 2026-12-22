@@ -234,7 +234,9 @@ export function MapperZones(props: MapperZonesProps): ReactNode {
       {chips.realScopeIds.length === 0 && pendingScopes.length === 0 ? (
         <EmptyState
           title="No scopes"
-          description="Create a scope, then drag routes onto it to map them."
+          description={
+            readOnly ? undefined : 'Create a scope, then drag routes onto it to map them.'
+          }
         />
       ) : null}
 

@@ -17,6 +17,7 @@ import {
   SHARED_ADMIN_LINE_ROWS,
   SHARED_EMPTY,
   YOURS_EMPTY,
+  YOURS_EMPTY_CONNECT,
 } from './connection-rows';
 import { NO_SERVICE_CARRIES, VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
@@ -198,6 +199,46 @@ describe('the three parts', () => {
     expect(await screen.findByText(SERVICES_EMPTY)).toBeInTheDocument();
     expect(await screen.findByText(YOURS_EMPTY)).toBeInTheDocument();
     expect(screen.getByText(SHARED_EMPTY)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a session that may connect one', false, 1, 'Connect a service above.'],
+    ['an administrator with one installed', true, 1, 'Connect a service above.'],
+    ['an administrator with none installed', true, 0, null],
+  ] as const)(
+    'invites to connect a service only where one is offered: %s',
+    async (_name, admin, installed, invitation) => {
+      renderPage(
+        {
+          listConnectors: vi
+            .fn()
+            .mockResolvedValue(connectorsAnswer(installed === 1 ? [connector()] : [])),
+        },
+        { admin },
+      );
+      const text = [
+        'You have no private connections.',
+        ...(invitation === null ? [] : [invitation]),
+      ];
+      expect(await within(part('Your connections')).findByText(text.join(' '))).toBeInTheDocument();
+      expect(screen.queryAllByRole('button', { name: 'Connect Acme Files' })).toHaveLength(
+        installed,
+      );
+    },
+  );
+
+  it('invites a session that may only read connections to connect none', async () => {
+    renderWithProviders(<ConnectionsPage search={{}} />, {
+      client: makeClient({
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      }),
+      projection: scopedProjection({ routes: READ_ONLY_ROUTES }),
+    });
+    expect(await within(part('Services')).findByText('Acme Files')).toBeInTheDocument();
+    expect(
+      await within(part('Your connections')).findByText('You have no private connections.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect Acme Files' })).not.toBeInTheDocument();
   });
 
   it('shows an administrator the line under Shared connections in both states', async () => {
@@ -408,7 +449,7 @@ describe("the owner's shared connection", () => {
     fireEvent.click(await within(shared).findByRole('button', { name: 'Actions for Acme Files' }));
     const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
     expect(items).toEqual(['Reconnect', 'Disconnect', 'Unshare']);
-    expect(within(part('Your connections')).getByText(YOURS_EMPTY)).toBeInTheDocument();
+    expect(within(part('Your connections')).getByText(YOURS_EMPTY_CONNECT)).toBeInTheDocument();
   });
 
   it('offers its owner no Unshare once they are no administrator', async () => {
@@ -1165,7 +1206,9 @@ describe('the connect page', () => {
     await waitFor(() => {
       expect(shareConnection).toHaveBeenCalledWith('c-new');
     });
-    expect(await within(part('Your connections')).findByText(YOURS_EMPTY)).toBeInTheDocument();
+    expect(
+      await within(part('Your connections')).findByText(YOURS_EMPTY_CONNECT),
+    ).toBeInTheDocument();
     await act(async () => {
       await Promise.resolve();
     });
@@ -1231,7 +1274,7 @@ describe('a sign-in no page awaits', () => {
     await release();
     const yours = within(part('Your connections'));
     expect(yours.getByRole('link', { name: 'Acme Files' })).toBeInTheDocument();
-    expect(screen.queryByText(YOURS_EMPTY)).not.toBeInTheDocument();
+    expect(yours.queryByText(/^You have no private connections/)).not.toBeInTheDocument();
     expect(listConnections).toHaveBeenCalledTimes(2);
   });
 

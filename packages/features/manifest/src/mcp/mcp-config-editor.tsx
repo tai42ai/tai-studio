@@ -23,6 +23,7 @@ import {
   mcpEnvRefsKey,
   mcpExtensionsKey,
   mcpStatusKey,
+  OutsideAccessNote,
   preservedManifestKey,
   Skeleton,
   Spinner,
@@ -222,6 +223,7 @@ function McpConfigEditor(props: {
             secretStoreBlockedReason={draft.secretStoreBlockedReason}
             installedItems={props.installedItems}
             refsByTitle={props.refsByTitle}
+            canSave={draft.canSave}
             onPasteSecret={draft.onPasteSecret}
           />
         </FormReadyScope>
@@ -273,7 +275,9 @@ function McpConfigEditor(props: {
             ) : null}
           </span>
         </div>
-      ) : null}
+      ) : (
+        <OutsideAccessNote>Saving this config is outside your access.</OutsideAccessNote>
+      )}
       {/* Each write the save made reports its own fleet outcome, one that landed before a
           later write failed among them. */}
       {save.replies.map((reply) => (

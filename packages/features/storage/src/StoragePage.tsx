@@ -23,6 +23,7 @@ import {
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  OutsideAccessNote,
   PageHeader,
   type PageProps,
   type RefreshableRead,
@@ -113,6 +114,7 @@ function StorageBody({
           <ResourceBrowser
             door={list}
             deleteDoor={doors.deleteDir}
+            canUpload={doors.upload !== null}
             selected={selected}
             committedQuery={search.q ?? ''}
             onIdsLoaded={onIdsLoaded}
@@ -242,6 +244,9 @@ function PresentStorage({
   return (
     <>
       <StorageHeader doors={doors} existingIds={existingIds} lineEnds={lineEnds} />
+      {doors.list !== null && doors.upload === null ? (
+        <OutsideAccessNote>Uploading is outside your access.</OutsideAccessNote>
+      ) : null}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="storage" reads={[infoRead]}>
         <StorageBody

@@ -22,6 +22,7 @@ import {
   FeatureDisabled,
   type FoldersChanged,
   openTargetProps,
+  OutsideAccessNote,
   type RouteSearch,
   ScrollRegion,
   Skeleton,
@@ -125,6 +126,7 @@ function PresetsListBody({
   metaQuery,
   versioningOffMessage,
   overlayByTool,
+  canCreate,
   search,
   onFoldersChanged,
   lineEnds,
@@ -133,6 +135,8 @@ function PresetsListBody({
   readonly metaQuery: UseQueryResult<ToolMetaOverlay>;
   readonly versioningOffMessage: string | null;
   readonly overlayByTool: ReadonlyMap<string, OverlayDetail>;
+  /** Whether the list's header offers Create preset. */
+  readonly canCreate: boolean;
   readonly search: RouteSearch<'presets'>;
   readonly onFoldersChanged: FoldersChanged;
   readonly lineEnds: WriteLineEnds;
@@ -194,6 +198,7 @@ function PresetsListBody({
           <PresetExplorer
             presets={active}
             hasConflicted={conflicted.length > 0}
+            canCreate={canCreate}
             overlay={metaQuery.data}
             overlayByTool={overlayByTool}
             search={search}
@@ -313,16 +318,9 @@ export function PresetsList({
 
       {/* Off for everyone wins over the caller's own access line. */}
       {!versioningOff && !canCreate ? (
-        <p
-          role="status"
-          style={{
-            margin: 0,
-            color: 'var(--tai-color-text-muted)',
-            fontSize: 'var(--tai-text-sm)',
-          }}
-        >
+        <OutsideAccessNote>
           Creating presets is outside your access — presets are shown read-only.
-        </p>
+        </OutsideAccessNote>
       ) : null}
 
       <PresetsListBody
@@ -330,6 +328,7 @@ export function PresetsList({
         metaQuery={metaQuery}
         versioningOffMessage={versioningOffMessage}
         overlayByTool={overlayByTool}
+        canCreate={canCreate}
         search={search}
         onFoldersChanged={onFoldersChanged}
         lineEnds={lineEnds}

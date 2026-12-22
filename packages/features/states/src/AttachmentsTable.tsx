@@ -161,7 +161,11 @@ export function AttachmentsTable({
       {state.attachments.length === 0 ? (
         <EmptyState
           title="No templates attached"
-          description="Attach a template to add its structure, template jq and declarations to this state."
+          description={
+            canAttach
+              ? 'Attach a template to add its structure, template jq and declarations to this state.'
+              : undefined
+          }
           action={attachButton}
         />
       ) : (

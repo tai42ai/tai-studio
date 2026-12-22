@@ -18,6 +18,7 @@ import {
   Button,
   Card,
   EmptyState,
+  OutsideAccessNote,
   ownSessionRowsQuery,
   ownsRecord,
   RecordShareDialog,
@@ -191,7 +192,7 @@ export function RoutesTable({
     body = (
       <EmptyState
         title="No conversation routes"
-        description="A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it. Create one to start monitoring conversations."
+        description={`A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it.${canWrite ? ' Create one to start monitoring conversations.' : ''}`}
       />
     );
   } else {
@@ -251,7 +252,14 @@ export function RoutesTable({
             </Button>
           ) : null}
         </div>
-        {body}
+        <div className="tai-stack tai-stack-3">
+          {canWrite ? null : (
+            <OutsideAccessNote>
+              Creating a conversation route is outside your access.
+            </OutsideAccessNote>
+          )}
+          {body}
+        </div>
       </Card>
       <OpenRouteDialog dialogs={dialogs} line={line} />
     </div>

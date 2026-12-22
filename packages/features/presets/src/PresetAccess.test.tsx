@@ -27,6 +27,8 @@ import {
 
 const READ_ONLY_LINE =
   'Saving a new version is outside your access — this preset is shown read-only.';
+const CREATE_INVITATION =
+  'Create a preset to bind a base tool with fixed kwargs into a new named tool.';
 const CREATE_LINE = 'Creating presets is outside your access — presets are shown read-only.';
 
 /** A non-admin projection reaching exactly `routes`. */
@@ -89,6 +91,22 @@ describe('PresetsList access', () => {
     });
     expect(await screen.findByRole('button', { name: 'Create preset' })).toBeInTheDocument();
     expect(screen.queryByText(CREATE_LINE)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['invites a caller who may create one', ['GET', 'POST'], 1],
+    ['invites no caller who may not', ['GET'], 0],
+  ] as const)('an empty list %s', async (_name, methods, invitations) => {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
+      client: { ...listClient(), listPresets: vi.fn().mockResolvedValue([]) },
+      projection: scoped([{ path: '/api/presets', methods: [...methods] }]),
+    });
+    expect(await screen.findByText('No presets yet')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryAllByText(CREATE_INVITATION)).toHaveLength(invitations);
+      expect(screen.queryAllByRole('button', { name: 'Create preset' })).toHaveLength(invitations);
+      expect(screen.queryAllByText(CREATE_LINE)).toHaveLength(1 - invitations);
+    });
   });
 });
 

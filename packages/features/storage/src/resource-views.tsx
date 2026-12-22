@@ -17,7 +17,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { deriveFolders, parentPrefix } from './folders';
-import { basename, EMPTY_STATES, SEARCH_LABEL, STORAGE_VIEW_SURFACE } from './storage-view';
+import { basename, emptyStatesOf, SEARCH_LABEL, STORAGE_VIEW_SURFACE } from './storage-view';
 
 /** The resource table's column; folder rows span the table. */
 const RESOURCE_COLUMN: ExplorerColumn = { key: 'resource', header: 'Resource' };
@@ -73,6 +73,7 @@ export function ResourceExplorer({
   onQueryChange,
   onOpen,
   onDeleteDir,
+  canUpload,
 }: {
   readonly ids: readonly string[];
   /** The stored files' rows by id, on the storage door; the templates door has none. */
@@ -85,6 +86,8 @@ export function ResourceExplorer({
   readonly onQueryChange: (q: string) => void;
   readonly onOpen: (id: string) => void;
   readonly onDeleteDir: ((dir: string) => void) | null;
+  /** Whether the page offers Upload. */
+  readonly canUpload: boolean;
 }): ReactNode {
   const { state } = useCapabilities();
   const ownFolderIds =
@@ -176,7 +179,7 @@ export function ResourceExplorer({
         placeholder: 'Substring of the resource id',
       }}
       renderFolderActions={renderFolderActions}
-      emptyStates={EMPTY_STATES}
+      emptyStates={emptyStatesOf(canUpload)}
     />
   );
 }

@@ -277,7 +277,10 @@ export function RolesTab({ readOnly, lineEnds }: RolesTabProps): ReactNode {
         </div>
 
         {roles.length === 0 ? (
-          <EmptyState title="No roles" description="Create a role to grant per-feature access." />
+          <EmptyState
+            title="No roles"
+            description={readOnly ? undefined : 'Create a role to grant per-feature access.'}
+          />
         ) : (
           <div style={layoutStyle}>
             <div style={roleListStyle} role="listbox" aria-label="Roles">

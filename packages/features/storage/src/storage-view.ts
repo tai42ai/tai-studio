@@ -13,10 +13,11 @@ export const STORAGE_VIEW_SURFACE = 'studio-storage';
 /** The filter box's accessible name; the commit listener keys the search input on it. */
 export const SEARCH_LABEL = 'Filter resources';
 
-export const EMPTY_STATES: ExplorerEmptyStates = {
+/** The explorer's empty states; an empty store invites to upload where Upload is offered. */
+export const emptyStatesOf = (canUpload: boolean): ExplorerEmptyStates => ({
   empty: {
     title: 'No resources',
-    description: 'The storage provider holds no objects yet. Upload one to get started.',
+    description: `The storage provider holds no objects yet.${canUpload ? ' Upload one to get started.' : ''}`,
   },
   emptyFolder: {
     title: 'This directory is empty',
@@ -26,7 +27,7 @@ export const EMPTY_STATES: ExplorerEmptyStates = {
     title: 'No matching resources',
     description: 'No id contains the filter text.',
   },
-};
+});
 
 /** The final `/`-separated segment of an id — the download filename and card name. */
 export function basename(id: string): string {

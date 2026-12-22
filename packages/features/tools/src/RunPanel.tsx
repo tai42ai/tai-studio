@@ -201,7 +201,11 @@ export function AutoFormRunPanel({
 
       <RunOutcome run={run} />
 
-      <BackgroundRuns toolName={toolName} activeRunId={run.activeRunId} />
+      <BackgroundRuns
+        toolName={toolName}
+        activeRunId={run.activeRunId}
+        canStart={run.showBackgroundButton}
+      />
     </div>
   );
 }

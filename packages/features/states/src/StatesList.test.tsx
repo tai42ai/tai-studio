@@ -517,6 +517,7 @@ describe('StatesList access', () => {
   });
 
   const DECLARE_NOTE = 'Declaring a state is outside your access.';
+  const DECLARE_INVITATION = 'Declare a state to give every door one document per subject.';
 
   it('offers Declare state, in the header and the empty state, to a caller who may write one', async () => {
     renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
@@ -527,6 +528,7 @@ describe('StatesList access', () => {
     await waitFor(() => {
       expect(screen.getAllByRole('button', { name: 'Declare state' })).toHaveLength(2);
     });
+    expect(screen.getByText(DECLARE_INVITATION)).toBeInTheDocument();
     expect(screen.queryByText(DECLARE_NOTE)).not.toBeInTheDocument();
   });
 
@@ -538,6 +540,7 @@ describe('StatesList access', () => {
     expect(await screen.findByRole('button', { name: 'Upload' })).toBeInTheDocument();
     expect(await screen.findByText('No states declared')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Declare state' })).not.toBeInTheDocument();
+    expect(screen.queryByText(DECLARE_INVITATION)).not.toBeInTheDocument();
     expect(screen.getByText(DECLARE_NOTE)).toBeInTheDocument();
   });
 });

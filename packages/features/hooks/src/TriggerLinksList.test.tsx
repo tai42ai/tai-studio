@@ -16,6 +16,7 @@ import {
   clickWhenInteractable,
   fullProjection,
   renderWithProviders,
+  scopedProjection,
   type StubApiClient,
   triggerLink,
 } from './test-utils';
@@ -297,5 +298,43 @@ describe('TriggerLinksList — low-emphasis row destructive control', () => {
     const rowRevoke = await screen.findByRole('button', { name: 'Revoke trigger link link-a' });
     expect(rowRevoke).toHaveClass('tai-btn-ghost');
     expect(rowRevoke).not.toHaveClass('tai-btn-danger');
+  });
+});
+
+describe('TriggerLinksList — the create grant', () => {
+  const INVITATION =
+    'Create a trigger link to fire a hook topic from a scannable QR or shared URL.';
+  const CREATE_LINE = 'Creating a trigger link is outside your access.';
+
+  function renderLinks(items: ReturnType<typeof triggerLink>[], mayCreate: boolean) {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client: { listTriggerLinks: vi.fn().mockResolvedValue({ items, total: items.length }) },
+      projection: scopedProjection({
+        routes: [
+          { path: '/api/hooks/trigger-links', methods: mayCreate ? ['GET', 'POST'] : ['GET'] },
+        ],
+      }),
+    });
+  }
+
+  it('an empty list invites a caller who may create one', async () => {
+    renderLinks([], true);
+    expect(await screen.findByText('No trigger links')).toBeInTheDocument();
+    expect(screen.getByText(INVITATION)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create trigger link' })).toBeInTheDocument();
+    expect(screen.queryByText(CREATE_LINE)).not.toBeInTheDocument();
+  });
+
+  it('an empty list invites no caller who may not, and says why', async () => {
+    renderLinks([], false);
+    expect(await screen.findByText('No trigger links')).toBeInTheDocument();
+    expect(screen.queryByText(INVITATION)).not.toBeInTheDocument();
+    expect(screen.getByText(CREATE_LINE)).toBeInTheDocument();
+  });
+
+  it('says creating is outside the access over a list with links too', async () => {
+    renderLinks([triggerLink()], false);
+    expect(await screen.findByText('wall-poster')).toBeInTheDocument();
+    expect(screen.getByText(CREATE_LINE)).toBeInTheDocument();
   });
 });

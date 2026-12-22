@@ -31,6 +31,7 @@ const liesUnder = (id: string, dir: string): boolean => id.startsWith(`${dir}/`)
 export function ResourceBrowser({
   door,
   deleteDoor,
+  canUpload,
   selected,
   committedQuery,
   onIdsLoaded,
@@ -39,6 +40,8 @@ export function ResourceBrowser({
   readonly door: StorageDoor;
   /** The door a folder's delete goes through; `null` where none is offered. */
   readonly deleteDoor: StorageDoor | null;
+  /** Whether the page offers Upload. */
+  readonly canUpload: boolean;
   readonly selected: string | undefined;
   /** The committed `?q=` value from the URL (`''` when the param is absent). */
   readonly committedQuery: string;
@@ -120,6 +123,7 @@ export function ResourceBrowser({
     body = (
       <ResourceExplorer
         ids={ids}
+        canUpload={canUpload}
         fileRows={door === 'storage' ? fileRows : undefined}
         selected={selected}
         preserveQuery={preserveQuery}

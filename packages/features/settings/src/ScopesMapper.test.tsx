@@ -222,6 +222,22 @@ describe('ScopesMapper rendering', () => {
     expect(screen.queryByRole('button', { name: 'Remove URL /a' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Unpin /health' })).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['invites to create one', false, 1],
+    ['invites to nothing where the mapper is read-only', true, 0],
+  ])('a mapper with no scope %s', async (_name, readOnly, invitations) => {
+    renderWithProviders(
+      <ScopesMapper lineEnds={unheldLineEnds} scopes={{}} readOnly={readOnly} publicId="public" />,
+      { client: mapperStub() },
+    );
+    expect(await screen.findByText('No scopes')).toBeInTheDocument();
+    expect(
+      screen.queryAllByText('Create a scope, then drag routes onto it to map them.'),
+    ).toHaveLength(invitations);
+    expect(screen.queryAllByRole('button', { name: 'Add scope' })).toHaveLength(invitations);
+  });
+
   it('draws the chip remove control with the contrast-safe border, never the decorative one', async () => {
     // `tokens.css`: the decorative border sits below 3:1 and may never be a
     // control's only boundary. Derived over the whole rendered mapper.

@@ -8,7 +8,8 @@
  * hide the whole revocation surface).
  *
  * Create gates on the caller's capability for the collection `POST`; a link's own acts are
- * its row's. A `read`-only grantee sees the list without controls that would 403 on submit.
+ * its row's. A `read`-only grantee sees the list without controls that would 403 on submit,
+ * and a line in place of Create.
  */
 import { apiRoutes, type TriggerLinkRecord } from '@tai42/api-client';
 import {
@@ -17,6 +18,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  OutsideAccessNote,
   ScrollRegion,
   Skeleton,
   Table,
@@ -128,7 +130,11 @@ export function TriggerLinksList({
     body = (
       <EmptyState
         title="No trigger links"
-        description="Create a trigger link to fire a hook topic from a scannable QR or shared URL."
+        description={
+          canCreate
+            ? 'Create a trigger link to fire a hook topic from a scannable QR or shared URL.'
+            : undefined
+        }
       />
     );
   } else {
@@ -182,7 +188,12 @@ export function TriggerLinksList({
           </Button>
         ) : null}
       </div>
-      {body}
+      <div className="tai-stack tai-stack-3">
+        {canCreate ? null : (
+          <OutsideAccessNote>Creating a trigger link is outside your access.</OutsideAccessNote>
+        )}
+        {body}
+      </div>
       <OpenTriggerLinkDialog dialogs={dialogs} lineEnds={lineEnds} />
     </Card>
   );

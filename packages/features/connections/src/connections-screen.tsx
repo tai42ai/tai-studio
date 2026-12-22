@@ -3,6 +3,7 @@
  * the one dialog their actions, the header's "Add MCP server" and the connect page open,
  * and the lines a finished act leaves.
  */
+import type { ConnectorView } from '@tai42/api-client';
 import {
   ErrorState,
   FailedRefreshBoundary,
@@ -24,6 +25,7 @@ import {
   SHARED_ADMIN_LINE_ROWS,
   SHARED_EMPTY,
   YOURS_EMPTY,
+  YOURS_EMPTY_CONNECT,
 } from './connection-rows';
 import { connectionWordsOf } from './connection-words';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
@@ -124,6 +126,8 @@ export function ConnectionsScreen({
   const { yours, shared } = partitionConnections(
     reads.connections.status === 'ready' ? reads.connections.data : [],
   );
+  const mayConnect = (connector: ConnectorView): boolean =>
+    mayOffer(capabilities, connectSubjectOf(connector, yours));
   const wordsOf = connectionWordsOf(reads.signInKinds);
   const offers = useRowOffers({
     carriage: carriageOf(reads.connectors),
@@ -165,7 +169,7 @@ export function ConnectionsScreen({
         ) : null}
         <ServicesPanel
           reads={reads}
-          mayConnect={(connector) => mayOffer(capabilities, connectSubjectOf(connector, yours))}
+          mayConnect={mayConnect}
           onConnect={(connector) => {
             openDialog({
               kind: 'connect',
@@ -185,7 +189,7 @@ export function ConnectionsScreen({
           connectors={connectors}
           wordsOf={wordsOf}
           offerOf={offers.yours}
-          empty={YOURS_EMPTY}
+          empty={[...connectors.values()].some(mayConnect) ? YOURS_EMPTY_CONNECT : YOURS_EMPTY}
         />
         <ConnectionsPart
           title="Shared connections"

@@ -20,6 +20,7 @@ import {
   ConfirmDialog,
   EmptyState,
   errorMessage,
+  OutsideAccessNote,
   ScrollRegion,
   Skeleton,
   Table,
@@ -205,7 +206,7 @@ export function ConfigsTable({
     body = (
       <EmptyState
         title="No per-target configs"
-        description="A config sets a target's first-contact greeting and whether it links a participant across channels. Create one to override the defaults for an agent or tool."
+        description={`A config sets a target's first-contact greeting and whether it links a participant across channels.${canWrite ? ' Create one to override the defaults for an agent or tool.' : ''}`}
       />
     );
   } else {
@@ -262,12 +263,19 @@ export function ConfigsTable({
             </Button>
           ) : null}
         </div>
-        {highlightMissing ? (
-          <p role="status" style={{ margin: '0 0 var(--tai-space-3)' }}>
-            {`No config named '${highlight}'.`}
-          </p>
-        ) : null}
-        {body}
+        <div className="tai-stack tai-stack-3">
+          {canWrite ? null : (
+            <OutsideAccessNote>
+              Creating a per-target config is outside your access.
+            </OutsideAccessNote>
+          )}
+          {highlightMissing ? (
+            <p role="status" style={{ margin: 0 }}>
+              {`No config named '${highlight}'.`}
+            </p>
+          ) : null}
+          {body}
+        </div>
       </Card>
       <OpenConfigDialog dialogs={dialogs} line={line} />
     </div>

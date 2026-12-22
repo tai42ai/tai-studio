@@ -236,6 +236,20 @@ describe('RolesTab', () => {
     expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 
+  it.each([
+    ['invites to create one', false, 1],
+    ['invites to nothing where the tab is read-only', true, 0],
+  ])('an empty list of roles %s', async (_name, readOnly, invitations) => {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={readOnly} />, {
+      client: baseStub([]),
+    });
+    expect(await screen.findByText('No roles')).toBeInTheDocument();
+    expect(screen.queryAllByText('Create a role to grant per-feature access.')).toHaveLength(
+      invitations,
+    );
+    expect(screen.queryAllByRole('button', { name: 'Create role' })).toHaveLength(invitations);
+  });
+
   it('renders one tri-state selector per grantable group, none for a group no level governs', async () => {
     const user = userEvent.setup();
     renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {

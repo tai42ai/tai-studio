@@ -1331,6 +1331,32 @@ describe('TemplatesTab access', () => {
     }
   });
 
+  const ATTACH_INVITATION =
+    'Attach a template to add its structure, template jq and declarations to this state.';
+  const UPLOAD_INVITATION =
+    'Upload a template document to give states a declared structure, template jq and declarations.';
+
+  it.each([
+    ['attach', apiRoutes.put_api_states_name_attachments_template, ATTACH_INVITATION],
+    ['upload', apiRoutes.put_api_state_templates_name, UPLOAD_INVITATION],
+  ] as const)(
+    'empty tables invite a caller who may only %s to that alone',
+    async (_act, route, invitation) => {
+      renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+        client: client({ listStateTemplates: vi.fn().mockResolvedValue([]) }),
+        projection: grantedProjection(route),
+      });
+      expect(await screen.findByText(invitation)).toBeInTheDocument();
+      expect(await screen.findByText('No templates yet')).toBeInTheDocument();
+      expect(screen.getByText('No templates attached')).toBeInTheDocument();
+      for (const other of [ATTACH_INVITATION, UPLOAD_INVITATION].filter(
+        (text) => text !== invitation,
+      )) {
+        expect(screen.queryByText(other)).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('a state with no attachments offers no attach without the grant', async () => {
     renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client(),

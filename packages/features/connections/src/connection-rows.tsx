@@ -33,7 +33,9 @@ import { ReadFailure } from './services-panel';
 import { StateBadge } from './state-badge';
 import type { ReadState } from './use-connections-reads';
 
-export const YOURS_EMPTY = 'You have no private connections. Connect a service above.';
+export const YOURS_EMPTY = 'You have no private connections.';
+/** {@link YOURS_EMPTY} where a service card offers its Connect. */
+export const YOURS_EMPTY_CONNECT = `${YOURS_EMPTY} Connect a service above.`;
 export const SHARED_EMPTY = 'No shared connections.';
 export const SHARED_ADMIN_LINE_EMPTY =
   "Share one of your connections to make it the deployment's fallback.";

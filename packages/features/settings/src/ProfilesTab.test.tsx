@@ -269,6 +269,42 @@ describe('ProfilesTab — list', () => {
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
   });
 
+  const INVITATION = 'Create a profile to capture a named set of environment values.';
+  const MANAGE_LINE =
+    'Managing settings profiles is outside your access — it needs an administrator.';
+  const listOnly = scopedProjection({
+    routes: [{ path: '/api/config/profiles', methods: ['GET'] }],
+  });
+
+  it.each([
+    ['an administrator', fullProjection(), false, true, false],
+    ['an administrator of a read-only deployment', fullProjection(), true, false, false],
+    ['a list-only session', listOnly, false, false, true],
+  ])(
+    'an empty list invites only who may create a profile: %s',
+    async (_name, projection, readOnly, invited, outside) => {
+      renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={readOnly} />, {
+        client: stubClient({ listSettingsProfiles: vi.fn(() => Promise.resolve([])) }),
+        projection,
+      });
+      expect(await screen.findByText('No profiles')).toBeInTheDocument();
+      expect(screen.queryAllByText(INVITATION)).toHaveLength(invited ? 1 : 0);
+      expect(screen.queryAllByRole('button', { name: 'New profile' })).toHaveLength(
+        invited ? 1 : 0,
+      );
+      expect(screen.queryAllByText(MANAGE_LINE)).toHaveLength(outside ? 1 : 0);
+    },
+  );
+
+  it('says managing is outside the access over a list with profiles too', async () => {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({}),
+      projection: listOnly,
+    });
+    expect(await screen.findByText('prod')).toBeInTheDocument();
+    expect(screen.getByText(MANAGE_LINE)).toBeInTheDocument();
+  });
+
   it('lists exactly the profiles the server serves, in name order', async () => {
     renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({

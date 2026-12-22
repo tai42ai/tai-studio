@@ -3,7 +3,7 @@
  * catalogue, and the rows themselves, including the api-door row that carries no
  * channel identity.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiError, type ConversationRouteView, type MeProjection } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -331,5 +331,47 @@ describe('RoutesTable — write gating (projection ⊆ gate)', () => {
     expect(await screen.findByRole('button', { name: 'Edit route chat' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create route' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete route chat' })).toBeInTheDocument();
+  });
+});
+
+describe('RoutesTable — the create grant', () => {
+  const FIRST =
+    'A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it.';
+  const INVITATION = 'Create one to start monitoring conversations.';
+  const CREATE_LINE = 'Creating a conversation route is outside your access.';
+
+  function renderAs(projection: MeProjection, items: ConversationRouteView[] = []) {
+    renderWithProviders(
+      <PageWriteEnds>
+        {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+      </PageWriteEnds>,
+      {
+        client: {
+          listConversationRoutes: vi.fn().mockResolvedValue({ items, total: items.length }),
+        },
+        projection,
+      },
+    );
+  }
+
+  it('an empty table invites a caller who may create one', async () => {
+    renderAs(fullProjection());
+    expect(await screen.findByText('No conversation routes')).toBeInTheDocument();
+    expect(await screen.findByText(`${FIRST} ${INVITATION}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create route' })).toBeInTheDocument();
+    expect(screen.queryByText(CREATE_LINE)).not.toBeInTheDocument();
+  });
+
+  it('an empty table invites no caller who may not, and says why', async () => {
+    renderAs(scopedProjection());
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
+    expect(await screen.findByText('No conversation routes')).toBeInTheDocument();
+    expect(screen.getByText(FIRST)).toBeInTheDocument();
+  });
+
+  it('says creating is outside the access over a table with rows too', async () => {
+    renderAs(scopedProjection(), [makeRoute()]);
+    expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
   });
 });

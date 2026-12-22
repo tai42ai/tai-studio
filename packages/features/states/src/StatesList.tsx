@@ -91,7 +91,11 @@ export function StatesList({
         <Card>
           <EmptyState
             title="No states declared"
-            description="Declare a state to give every door one document per subject."
+            description={
+              canPutState
+                ? 'Declare a state to give every door one document per subject.'
+                : undefined
+            }
             action={
               canPutState ? (
                 <Button type="button" variant="primary" onClick={openDeclare}>

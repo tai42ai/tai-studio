@@ -3,7 +3,7 @@
  * loud failure, the 403/404 capability boundaries, the empty state, the rows, and
  * create / edit / delete behind the confirm — mirroring the route table's coverage.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiError, type MeProjection, type TargetConversationConfig } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -432,5 +432,45 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
       expect(await screen.findByText("No config named 'agent:gone'.")).toBeInTheDocument();
       expect(document.querySelector('tr[aria-current]')).toBeNull();
     });
+  });
+});
+
+describe('ConfigsTable — the create grant', () => {
+  const FIRST =
+    "A config sets a target's first-contact greeting and whether it links a participant across channels.";
+  const INVITATION = 'Create one to override the defaults for an agent or tool.';
+  const CREATE_LINE = 'Creating a per-target config is outside your access.';
+
+  function renderAs(projection: MeProjection, items: TargetConversationConfig[] = []) {
+    renderWithProviders(
+      <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+      {
+        client: {
+          listConversationConfigs: vi.fn().mockResolvedValue({ items, total: items.length }),
+        },
+        projection,
+      },
+    );
+  }
+
+  it('an empty table invites a caller who may create one', async () => {
+    renderAs(fullProjection());
+    expect(await screen.findByText('No per-target configs')).toBeInTheDocument();
+    expect(await screen.findByText(`${FIRST} ${INVITATION}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create config' })).toBeInTheDocument();
+    expect(screen.queryByText(CREATE_LINE)).not.toBeInTheDocument();
+  });
+
+  it('an empty table invites no caller who may not, and says why', async () => {
+    renderAs(scopedProjection());
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
+    expect(await screen.findByText('No per-target configs')).toBeInTheDocument();
+    expect(screen.getByText(FIRST)).toBeInTheDocument();
+  });
+
+  it('says creating is outside the access over a table with rows too', async () => {
+    renderAs(scopedProjection(), [makeConfig()]);
+    expect(await screen.findByTestId('conversation-configs-table')).toBeInTheDocument();
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
   });
 });

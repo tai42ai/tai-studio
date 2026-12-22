@@ -4,8 +4,10 @@
  * (`storageInfo.surfaces`). The storage doors win where both reach; the templates
  * doors serve a caller holding only the templates grant.
  *
- * Each door reads the grant of its own route, a templated route by its template. The
- * server stays the authority: a refusal shows as a loud error.
+ * Each write reads the grant of its own route, a templated route by its template. Opening
+ * and downloading a file read the list's grant: the projection decides a templated route on
+ * one sample path, so it holds neither route for a key fenced to one folder, whose files the
+ * server does serve. The server stays the authority: a refusal shows as a loud error.
  */
 import { apiRoutes, type StorageInfo } from '@tai42/api-client';
 import { coversWrite, useCapabilities } from '@tai42/studio-sdk';
@@ -41,16 +43,12 @@ export function useStorageDoors(surfaces: StorageInfo['surfaces']): StorageDoors
   const pick = (onStorage: boolean, onTemplates: boolean): StorageDoor | null =>
     onStorage ? 'storage' : onTemplates ? 'templates' : null;
 
+  const listsStorage = reaches('storage', apiRoutes.get_api_storage_resources);
+
   return {
-    list: pick(
-      reaches('storage', apiRoutes.get_api_storage_resources),
-      reaches('templates', apiRoutes.get_api_templates),
-    ),
-    entry: pick(
-      reaches('storage', apiRoutes.get_api_storage_entries_resource_id),
-      reaches('templates', apiRoutes.post_api_template),
-    ),
-    download: reaches('storage', apiRoutes.get_api_storage_resources_resource_id_content),
+    list: pick(listsStorage, reaches('templates', apiRoutes.get_api_templates)),
+    entry: pick(listsStorage, reaches('templates', apiRoutes.post_api_template)),
+    download: listsStorage,
     upload: pick(
       reaches('storage', apiRoutes.post_api_storage_resources),
       reaches('templates', apiRoutes.post_api_upload_template),

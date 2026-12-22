@@ -35,6 +35,7 @@ export function EntryList({
   secretStoreBlockedReason,
   installedItems,
   refsByTitle,
+  canSave,
   onPasteSecret,
 }: {
   readonly schema: JsonSchema;
@@ -50,6 +51,8 @@ export function EntryList({
   readonly installedItems: InstalledItems;
   // title → its `!ENV` marker refs, keyed off the SAVED manifest's entry titles.
   readonly refsByTitle: ReadonlyMap<string, readonly McpEnvRef[]>;
+  /** Whether the editor offers Save config. */
+  readonly canSave: boolean;
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
 }): ReactNode {
   const formSchema = stripSchemaFields(schema, STRIPPED_FIELDS);
@@ -93,7 +96,7 @@ export function EntryList({
       {servers.items.length === 0 ? (
         <EmptyState
           title="No MCP servers configured"
-          description="Add a server, fill in its details, then save."
+          description={canSave ? 'Add a server, fill in its details, then save.' : undefined}
         />
       ) : null}
       {servers.items.map(({ id, entry }, index) => {

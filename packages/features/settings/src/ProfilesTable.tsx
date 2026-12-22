@@ -2,12 +2,14 @@
  * The settings-profiles card: the header (Revert / New when writable) and the table
  * of manageable profiles, each row carrying the Diff / History read actions and the
  * Edit / Apply / Delete write actions. Every management control is gated so a
- * list-only editor sees the rows without a control whose call would 403.
+ * list-only editor sees the rows without a control whose call would 403, and a line saying
+ * who may manage them.
  */
 import {
   Button,
   Card,
   EmptyState,
+  OutsideAccessNote,
   ScrollRegion,
   Table,
   TBody,
@@ -151,37 +153,52 @@ export function ProfilesTable({
         ) : null}
       </div>
 
-      {profiles.length === 0 ? (
-        <EmptyState
-          title="No profiles"
-          description="Create a profile to capture a named set of environment values."
-        />
-      ) : (
-        <ScrollRegion label="Profiles">
-          <Table>
-            <THead>
-              <TR>
-                <TH>Name</TH>
-                <TH>Description</TH>
-                {canManage ? <TH>Actions</TH> : null}
-              </TR>
-            </THead>
-            <TBody>
-              {profiles.map((profile) => (
-                <TR key={profile.name} data-testid={`profile-row-${profile.name}`}>
-                  <TD className="tai-table-id">{profile.name}</TD>
-                  <TD>{profile.description}</TD>
-                  {canManage ? (
-                    <TD>
-                      <ProfileRowActions name={profile.name} canWrite={canWrite} {...rowHandlers} />
-                    </TD>
-                  ) : null}
+      <div className="tai-stack tai-stack-3">
+        {canManage ? null : (
+          <OutsideAccessNote>
+            Managing settings profiles is outside your access — it needs an administrator.
+          </OutsideAccessNote>
+        )}
+        {profiles.length === 0 ? (
+          <EmptyState
+            title="No profiles"
+            description={
+              canWrite
+                ? 'Create a profile to capture a named set of environment values.'
+                : undefined
+            }
+          />
+        ) : (
+          <ScrollRegion label="Profiles">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Name</TH>
+                  <TH>Description</TH>
+                  {canManage ? <TH>Actions</TH> : null}
                 </TR>
-              ))}
-            </TBody>
-          </Table>
-        </ScrollRegion>
-      )}
+              </THead>
+              <TBody>
+                {profiles.map((profile) => (
+                  <TR key={profile.name} data-testid={`profile-row-${profile.name}`}>
+                    <TD className="tai-table-id">{profile.name}</TD>
+                    <TD>{profile.description}</TD>
+                    {canManage ? (
+                      <TD>
+                        <ProfileRowActions
+                          name={profile.name}
+                          canWrite={canWrite}
+                          {...rowHandlers}
+                        />
+                      </TD>
+                    ) : null}
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </ScrollRegion>
+        )}
+      </div>
     </Card>
   );
 }

@@ -118,6 +118,7 @@ function ServerStatusTable({
 
 export function McpStatusSection({ verdicts }: { readonly verdicts: ReloadVerdicts }): ReactNode {
   const api = useApi();
+  const canSaveConfig = useCanWrite(apiRoutes.post_api_mcp_config.path, 'POST');
   const query = useQuery({
     queryKey: mcpStatusKey,
     queryFn: ({ signal }) => api.getMcpStatus(signal),
@@ -149,7 +150,7 @@ export function McpStatusSection({ verdicts }: { readonly verdicts: ReloadVerdic
         <DepartedVerdicts titles={departed} verdicts={verdicts} />
         <EmptyState
           title="No MCP servers are bound"
-          description="Add a server in the config below, then save. Servers still starting or that fail to bind appear under Unbound servers."
+          description={`${canSaveConfig ? 'Add a server in the config below, then save. ' : ''}Servers still starting or that fail to bind appear under Unbound servers.`}
         />
       </div>
     );

@@ -128,7 +128,11 @@ export function TemplateCatalog({
       ) : templates.length === 0 ? (
         <EmptyState
           title="No templates yet"
-          description="Upload a template document to give states a declared structure, template jq and declarations."
+          description={
+            canUpload
+              ? 'Upload a template document to give states a declared structure, template jq and declarations.'
+              : undefined
+          }
         />
       ) : (
         <TemplateCatalogTable templates={templates} onDelete={setDeleteName} />
