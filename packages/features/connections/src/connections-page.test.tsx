@@ -19,8 +19,7 @@ import {
   YOURS_EMPTY,
 } from './connection-rows';
 import { NO_SERVICE_CARRIES, VENDOR_GRANT_LIVE } from './connection-text';
-import type { PendingAct } from './finish-flow';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
@@ -42,6 +41,7 @@ import {
   renderRoutedPage,
   returnSignIn,
   signInFailed,
+  stashSignIn,
   theirs,
 } from './test-utils-page';
 
@@ -62,19 +62,6 @@ function keyConnector() {
       },
     ],
   });
-}
-
-/** The redirect stash of a sign-in to `connector` returning to `path`, its call naming `ask`. */
-function stashSignIn(
-  path: string,
-  connector: string,
-  ask: string | null,
-  pendingAct: PendingAct | null = null,
-): void {
-  window.sessionStorage.setItem(
-    OAUTH_REDIRECT_STORAGE_KEY,
-    JSON.stringify({ path, flow: { connector, ask, pendingAct } }),
-  );
 }
 
 /** The redirect stash of a sign-in returning to `path`, owing a share. */
@@ -766,11 +753,7 @@ describe('the connect page', () => {
     'holds its dialog while a sign-in returning to it completes, and opens it naming the ask and carrying the notice where the sign-in %s; a retry that connects leaves none of it',
     async (_name, outcome, title, message) => {
       stashSignIn('/connections?connect=acme_files&ask=ask-9', 'acme_files', 'ask-9');
-      window.history.replaceState(
-        null,
-        '',
-        `/connections?connect=acme_files&ask=ask-9&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-      );
+      returnSignIn('connect=acme_files&ask=ask-9');
       const form = keyConnector();
       const completion = deferred<unknown>();
       const startConnect = vi.fn().mockResolvedValue({
@@ -1134,11 +1117,7 @@ describe('the connect page', () => {
 
 describe('a sign-in no page awaits', () => {
   it('is completed on arrival and shows its line', async () => {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    returnSignIn();
     const completeOAuth = vi
       .fn()
       .mockResolvedValue({ ...signedIn('c1'), ask_held: 'Pick the number to bind' });
@@ -1152,11 +1131,7 @@ describe('a sign-in no page awaits', () => {
   });
 
   it('shows its line on the connection detail it returns to', async () => {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?connection=conn-1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    returnSignIn('connection=conn-1');
     const completeOAuth = vi.fn().mockResolvedValue(signedIn('conn-1'));
     renderPage(
       {
@@ -1231,11 +1206,7 @@ describe('the line a finished act leaves', () => {
   }
 
   it('of a sign-in on the list is not shown on a detail opened after it', async () => {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    returnSignIn();
     const failing = connection({ connection_id: 'conn-2', state: 'error', state_text: 'boom' });
     renderRoutedPage({
       completeOAuth: vi.fn().mockResolvedValue(signedIn('c-new')),
@@ -1338,11 +1309,7 @@ describe('the line a finished act leaves', () => {
   });
 
   it('of a reconnect on the detail is gone from the list its disconnect returns to', async () => {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?connection=conn-1&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    returnSignIn('connection=conn-1');
     renderRoutedPage(
       {
         completeOAuth: vi.fn().mockResolvedValue(signedIn('conn-1')),
@@ -1414,11 +1381,7 @@ describe('the line a finished act leaves', () => {
 
   it('of a sign-in owing a share lands on the detail the person is on when the share finishes, gone on return to the list', async () => {
     stashOwedShare('/connections', 'acme_files', null);
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    returnSignIn();
     const failing = connection({ connection_id: 'conn-2', state: 'error', state_text: 'boom' });
     const share = deferred<unknown>();
     const shareConnection = vi.fn().mockReturnValue(share.promise);
@@ -1448,11 +1411,7 @@ describe('the line a finished act leaves', () => {
   });
 
   it("of a connect page's sign-in finishing after a detail was opened leaves the person on that detail, its line there", async () => {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?connect=acme_files&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    returnSignIn('connect=acme_files');
     const other = connection({ connection_id: 'conn-2' });
     const completion = deferred<unknown>();
     const listConnections = vi.fn().mockResolvedValue(connectionsAnswer([other]));

@@ -13,7 +13,6 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import type { StartedFlow } from './oauth-callback';
 import {
   connection,
@@ -31,7 +30,7 @@ import {
   signedIn,
   trustedCallback,
 } from './test-utils';
-import { part, renderRoutedPage } from './test-utils-page';
+import { part, renderRoutedPage, returnSignIn, stashSignIn } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -564,13 +563,9 @@ describe('a sign-in returning to the page by redirect', () => {
     flow: StartedFlow,
     overrides: Parameters<typeof renderRoutedPage>[0] = {},
   ) {
-    const path = `/connections?connect=${connect}&ask=ask-9`;
-    window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, JSON.stringify({ path, flow }));
-    window.history.replaceState(
-      null,
-      '',
-      `${path}&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    const query = `connect=${connect}&ask=ask-9`;
+    stashSignIn(`/connections?${query}`, flow.connector, flow.ask, flow.pendingAct);
+    returnSignIn(query);
     return renderRoutedPage(
       {
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([files, mail])),
@@ -659,11 +654,7 @@ describe('a connect the person opened while a sign-in returning to the page stil
 
   /** The connect page of Acme Files with its returning sign-in in flight; `fail` ends that. */
   async function pageResuming(connections = [held], services = [acme]) {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?connect=acme_files&ask=ask-9&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    returnSignIn('connect=acme_files&ask=ask-9');
     const completed = deferred<unknown>();
     const answer = { ...held, ask_held: null, ask_closed: null };
     const startConnect = vi.fn().mockResolvedValue(answer);
@@ -752,13 +743,7 @@ describe('a connect the person opened while a sign-in returning to the page stil
   });
 
   it("on a third service, where the sign-in was another service's: its failure is said while the person's dialog is open, until that connect's line replaces it", async () => {
-    window.sessionStorage.setItem(
-      OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({
-        path: '/connections?connect=acme_files&ask=ask-9',
-        flow: { connector: 'acme_mail', ask: null, pendingAct: null },
-      }),
-    );
+    stashSignIn('/connections?connect=acme_files&ask=ask-9', 'acme_mail', null);
     const drive = connector({ id: 'acme_drive', display_name: 'Acme Drive', ways: keyWay });
     const { fail, search } = await pageResuming([], [acme, mail, drive]);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Drive' }));

@@ -12,7 +12,8 @@ import { useSyncExternalStore } from 'react';
 import { type Mock, vi } from 'vitest';
 
 import { ConnectionsPage } from './connections-page';
-import { OAUTH_RESUME_PARAMS } from './oauth';
+import type { PendingAct } from './finish-flow';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import {
   connection,
   fullProjection,
@@ -126,6 +127,19 @@ export function returnSignIn(query = ''): void {
     null,
     '',
     `/connections?${query === '' ? '' : `${query}&`}${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+  );
+}
+
+/** The redirect stash of a sign-in to `connector` returning to `path`, its call naming `ask`. */
+export function stashSignIn(
+  path: string,
+  connector: string,
+  ask: string | null,
+  pendingAct: PendingAct | null = null,
+): void {
+  window.sessionStorage.setItem(
+    OAUTH_REDIRECT_STORAGE_KEY,
+    JSON.stringify({ path, flow: { connector, ask, pendingAct } }),
   );
 }
 

@@ -2,10 +2,11 @@
  * The connect page: the connect dialog the route opens on the Connections screen for
  * its connector — once, when the connector is read and the caller's connections are
  * known — landed, and not being read again —, never while a redirect sign-in is still being
- * resumed or a dialog the person opened is open — carrying the notice of a sign-in that
- * returned to it; the ask its link names, read for every connect call made to its connector
- * while the page stands; and the page's end — a connection made to its connector by a call
- * that named its ask, from whichever dialog, or its own dialog left without one.
+ * resumed or a dialog the person opened is open — carrying the notice of a failed sign-in to
+ * its connector that returned to it, or to the list before it was opened, where that still
+ * stands; the ask its link names, read for every connect call made to its connector while
+ * the page stands; and the page's end — a connection made to its connector by a call that
+ * named its ask, from whichever dialog, or its own dialog left without one.
  */
 import type { useOpenDialog } from '@tai42/studio-sdk';
 import { useEffect, useRef, useState } from 'react';
@@ -37,8 +38,8 @@ export interface ConnectPage {
   /** Whether the sign-in that returned here is still running; the dialog waits for it. */
   readonly resuming: boolean;
   /**
-   * The notice of the sign-in that returned to this connect page and failed, while it stands
-   * as the view's line; the dialog opens with it.
+   * The notice of the failed sign-in to this page's connector that returned to it, or to the
+   * list before it was opened, while it stands as the view's line; the dialog opens with it.
    */
   readonly carried: OAuthNotice | null;
   /** End the connect page where the person is still on `link`; whether it ended. */

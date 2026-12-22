@@ -13,7 +13,6 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { GENERIC_WORDS } from './connection-words';
 import { EVERYONE, InstallAndConnectDialog, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
@@ -35,13 +34,7 @@ import {
   signedIn,
   trustedCallback,
 } from './test-utils';
-import {
-  renderPage,
-  renderRoutedPage,
-  returnSignIn,
-  signInFailed,
-  theirs,
-} from './test-utils-page';
+import { renderPage, returnSignIn, signInFailed, stashSignIn, theirs } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -51,18 +44,8 @@ afterEach(() => {
 
 /** Arrive back from a blocked popup's sign-in with "Everyone" chosen: the stash and the forwarded result. */
 function arriveWithPendingShare(): void {
-  window.sessionStorage.setItem(
-    OAUTH_REDIRECT_STORAGE_KEY,
-    JSON.stringify({
-      path: '/connections',
-      flow: { connector: 'acme_mail', ask: null, pendingAct: { kind: 'share' } },
-    }),
-  );
-  window.history.replaceState(
-    null,
-    '',
-    `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-  );
+  stashSignIn('/connections', 'acme_mail', null, { kind: 'share' });
+  returnSignIn();
 }
 
 describe('install and connect on the redirect path', () => {
@@ -85,18 +68,8 @@ describe('install and connect on the redirect path', () => {
   });
 
   it('makes no share where the stash carries no pending act', async () => {
-    window.sessionStorage.setItem(
-      OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({
-        path: '/connections',
-        flow: { connector: 'acme_mail', ask: null, pendingAct: null },
-      }),
-    );
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    stashSignIn('/connections', 'acme_mail', null);
+    returnSignIn();
     const shareConnection = vi.fn();
     renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')), shareConnection });
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
@@ -419,22 +392,24 @@ describe('install and connect', () => {
   });
 
   it("ends a failed sign-in's notice as its connection is made, which a refused share does not bring back", async () => {
-    returnSignIn('connect=acme_mail');
-    const { search } = renderRoutedPage(
-      installScene({
-        completeOAuth: signInFailed(),
-        startConnect: vi.fn().mockResolvedValue(made),
-        shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
-      }),
-      { connect: 'acme_mail' },
-    );
+    returnSignIn();
+    const completion = deferred<unknown>();
+    renderInstallScene({
+      completeOAuth: vi.fn().mockReturnValue(completion.promise),
+      startConnect: vi.fn().mockResolvedValue(made),
+      shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+    });
+    const dialog = await installMail();
+    await act(async () => {
+      completion.resolve({ kind: 'failed', reason: 'denied' });
+      await completion.promise;
+    });
     const notice = await screen.findByText('Sign-in failed');
-    expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
-    const dialog = await connectEveryone();
+    expect(dialog).not.toContainElement(notice);
+    await connectForEveryone(dialog);
     expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
     expect(screen.getAllByText(/share refused/)).toHaveLength(1);
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
-    expect(search()).toEqual({});
     await cancelDialog(dialog);
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
     expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
