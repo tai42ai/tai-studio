@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ActionMenu } from './action-menu';
+import { ActionMenu, type ActionMenuItem } from './action-menu';
 
 function setup() {
   const onRemove = vi.fn();
@@ -156,5 +157,57 @@ describe('ActionMenu', () => {
   it('draws nothing with no items', () => {
     const { container } = render(<ActionMenu label="Actions for Acme" items={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  describe('whose trigger leaves the page', () => {
+    const edit = { id: 'edit', label: 'Edit', onSelect: vi.fn() };
+    const menu = (items: readonly ActionMenuItem[]) => (
+      <ActionMenu label="Actions for Acme" items={items} />
+    );
+    const list = (row: ReactNode) => <ul aria-label="Accounts">{row}</ul>;
+    const openMenu = async () => {
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Actions for Acme' }));
+      expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus();
+    };
+
+    it('puts the focus of its open list on the nearest block still there, once', async () => {
+      const { rerender } = render(list(<li>{menu([edit])}</li>));
+      await openMenu();
+      const accounts = screen.getByRole('list', { name: 'Accounts' });
+      const landed = vi.fn();
+      accounts.addEventListener('focus', landed);
+      rerender(list(null));
+      await waitFor(() => {
+        expect(accounts).toHaveFocus();
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(accounts).toHaveFocus();
+      expect(landed).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts it on the row when only the items are gone', async () => {
+      const { rerender } = render(list(<li>{menu([edit])}</li>));
+      await openMenu();
+      rerender(list(<li>{menu([])}</li>));
+      await waitFor(() => {
+        expect(screen.getByRole('listitem')).toHaveFocus();
+      });
+    });
+
+    it('leaves the focus where the page has put it', async () => {
+      const page = (row: ReactNode) => (
+        <>
+          <input aria-label="Name" />
+          {list(row)}
+        </>
+      );
+      const { rerender } = render(page(<li>{menu([edit])}</li>));
+      await openMenu();
+      rerender(page(null));
+      const field = screen.getByRole('textbox', { name: 'Name' });
+      field.focus();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(field).toHaveFocus();
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -621,5 +621,24 @@ describe('SearchableSelect', () => {
     expect(described).toHaveAccessibleName('Alpha');
     expect(described).toHaveAccessibleDescription('Sends a greeting');
     expect(screen.getByRole('option', { name: /^Gamma$/ })).toHaveAccessibleName('Gamma');
+  });
+
+  it('leaving the page with its popup open, puts the focus on the nearest block still there', async () => {
+    const list = (shown: boolean) => (
+      <ul aria-label="Accounts">
+        {shown ? (
+          <li>
+            <Controlled />
+          </li>
+        ) : null}
+      </ul>
+    );
+    const { rerender } = render(list(true));
+    await userEvent.setup().click(trigger());
+    expect(search()).toHaveFocus();
+    rerender(list(false));
+    await waitFor(() => {
+      expect(screen.getByRole('list', { name: 'Accounts' })).toHaveFocus();
+    });
   });
 });

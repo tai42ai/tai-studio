@@ -356,9 +356,9 @@ export function refusePress(event: MouseEvent<HTMLButtonElement>): void {
 
 /**
  * The action form of `Button` with no variant, painted by the caller's `className` alone: an act
- * that looks like a link wears `tai-link tai-link-button`. A button that leaves the page while it
- * holds the focus gives it to the nearest element around it that is still there, unless the page
- * itself places it.
+ * that looks like a link wears `tai-link tai-link-button`. A button that leaves the page while it,
+ * or the list or dialog it opened, holds the focus gives it to the nearest element around it that
+ * is still there, unless the page itself places it.
  */
 export function ActionButton({
   pending,

@@ -10,9 +10,11 @@
  * system's `ChevronDownIcon`, decorative behind the trigger's own name.
  */
 import * as RadixSelect from '@radix-ui/react-select';
+import { useRef } from 'react';
 
 import { SELECT_TRIGGER_CLASS } from './control-styles';
 import { useFieldControl } from './field';
+import { useFocusReturnOnLeave } from './focus-return';
 import { CheckIcon, ChevronDownIcon } from './icons';
 
 export interface SelectOption {
@@ -101,6 +103,8 @@ export function Select(props: SelectArgs) {
     'aria-label': ariaLabel,
     'aria-describedby': ownDescribedBy,
   } = props;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useFocusReturnOnLeave(triggerRef);
   const field = useFieldControl();
   const describedBy = [ownDescribedBy, field['aria-describedby']].filter(
     (id): id is string => id !== undefined,
@@ -122,6 +126,7 @@ export function Select(props: SelectArgs) {
       name={name}
     >
       <RadixSelect.Trigger
+        ref={triggerRef}
         id={field.id}
         className={SELECT_TRIGGER_CLASS}
         // A trigger claiming the field's id is named by that field's `<label
