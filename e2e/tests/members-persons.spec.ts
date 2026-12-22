@@ -91,6 +91,8 @@ async function serveDirectory(page: Page, directory: Directory): Promise<void> {
 
 async function openMembers(page: Page, directory: Directory): Promise<Locator> {
   await serveDirectory(page, directory);
+  // The page draws its rows once the action catalog is read too.
+  await stubRead(page, '/api/auth/member-actions', { data: { actions: [] } });
   await stubRead(page, '/api/auth/roles', {
     data: [
       { name: 'viewer', description: 'Read-only.', allow_all: false, grants: {} },

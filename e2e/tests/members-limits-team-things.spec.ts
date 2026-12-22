@@ -63,6 +63,8 @@ const TEAM_THINGS = '/api/ownership/team-things';
 
 async function openMembers(page: Page, members: readonly unknown[] = [MEMBER]): Promise<void> {
   await stubRead(page, '/api/auth/members', { data: { members, invites: [] } });
+  // The page draws its rows once the action catalog is read too.
+  await stubRead(page, '/api/auth/member-actions', { data: { actions: [] } });
   await loginViaUi(page);
   await page.goto('/members');
 }

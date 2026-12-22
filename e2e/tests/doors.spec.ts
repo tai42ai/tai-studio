@@ -44,7 +44,7 @@ test("the Doors group lists the Doors page, then the registry's pages no other g
 
   await expect(group.getByRole('link', { name: 'Doors', exact: true })).toBeVisible();
   // The core's doors place these pages, each once, in the registry's order.
-  for (const label of ['Conversations', 'Scheduling', 'Served endpoints', 'Hooks']) {
+  for (const label of ['Conversations', 'Scheduling', 'Hooks', 'Served endpoints']) {
     await expect(group.getByRole('link', { name: label, exact: true })).toHaveCount(1);
   }
   const links = await group.locator('a.tai-nav-link').allTextContents();
@@ -52,8 +52,8 @@ test("the Doors group lists the Doors page, then the registry's pages no other g
     'Doors',
     'Conversations',
     'Scheduling',
-    'Served endpoints',
     'Hooks',
+    'Served endpoints',
   ]);
   // A page the Capabilities and Activity groups list is never repeated here.
   await expect(group.getByRole('link', { name: 'Tools', exact: true })).toHaveCount(0);
