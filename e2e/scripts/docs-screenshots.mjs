@@ -12,9 +12,10 @@
  * Every image is a REAL capture of the REAL running Studio. Viewport is pinned at
  * 1440x900 and each page is captured in BOTH light and dark themes. The Studio's
  * `useTheme` seeds its initial theme from `prefers-color-scheme`, so the browser
- * context's `colorScheme` selects the theme with no UI clicks. A frame that writes the
- * running backend's stores undoes its write after its shot (`teardown`), except the web
- * words two frames store alike, so both themes draw the same rows.
+ * context's `colorScheme` selects the theme with no UI clicks. A frame that creates a
+ * record on the running backend deletes it after its shot (`teardown`); the web words
+ * stay, stored alike by the two frames that show them. The runs that tool calls record
+ * stay too, so the Dashboard counts more of them in the second theme.
  *
  * PAGE SET — the core Studio screens, each populated by the docs-demo backend. Each
  * `wait` selector asserts POPULATED content (a real row, card, chart, or result),
