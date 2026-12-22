@@ -48,13 +48,10 @@ import { ConnectionsScreen, type ListActEnds } from './connections-screen';
 import { useFinishFlow } from './finish-flow';
 import { type OAuthNotice, useOAuthRedirectResume } from './oauth';
 import type { ConnectRefusal } from './use-connect-flow';
-import type { ConnectLink } from './use-connect-page';
+import { type ConnectLink, sameLink } from './use-connect-page';
 import type { ConnectionAct, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
 import { usePageLine } from './use-page-line';
-
-const sameLink = (now: ConnectLink, named: ConnectLink): boolean =>
-  now.connector === named.connector && now.ask === named.ask;
 
 export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode {
   const reads = useConnectionsReads();

@@ -25,6 +25,10 @@ export interface ConnectLink {
   readonly ask: string | null;
 }
 
+/** Whether both name one connect page, or neither names any. */
+export const sameLink = (now: ConnectLink | null, named: ConnectLink | null): boolean =>
+  now?.connector === named?.connector && now?.ask === named?.ask;
+
 /** The connect page the route names, as the screen opens its dialog. */
 export interface ConnectPage {
   /** The connector the route names; `null` off the connect page. */
@@ -84,21 +88,21 @@ export function useConnectPage({
    */
   readonly close: (closed: ScreenDialog) => void;
 } {
-  // Whether the dialog has opened on the connect page the route names now — another connect
-  // page on the same mount starts with none — and the last dialog a connect page opened.
+  const link: ConnectLink | null =
+    pageConnector === null ? null : { connector: pageConnector, ask };
+  // Whether the dialog has opened on the connect page the route names now — another link on
+  // the same mount starts with none — and the last dialog a connect page opened.
   const [page, setPage] = useState<{
-    readonly connector: string | null;
+    readonly link: ConnectLink | null;
     readonly opened: boolean;
     readonly own: ConnectDialog | null;
-  }>({ connector: pageConnector, opened: false, own: null });
-  if (page.connector !== pageConnector) {
-    setPage({ connector: pageConnector, opened: false, own: page.own });
+  }>({ link, opened: false, own: null });
+  if (!sameLink(page.link, link)) {
+    setPage({ link, opened: false, own: page.own });
   }
 
   // The page's dialog as the last open set it, for `connected`, which a dialog already left calls.
   const ownRef = useRef<ConnectDialog | null>(null);
-  const link: ConnectLink | null =
-    pageConnector === null ? null : { connector: pageConnector, ask };
 
   const carriage = pageConnector === null ? null : carriageOf(reads.connectors)(pageConnector);
   const connectorsSettled = reads.connectors.status !== 'loading';
@@ -123,7 +127,7 @@ export function useConnectPage({
       subject: connectSubjectOf(connector, yours),
       settled: carried,
     };
-    setPage({ connector: pageConnector, opened: true, own });
+    setPage((now) => ({ ...now, opened: true, own }));
     ownRef.current = own;
     openDialog(own);
     if (carried !== null) onCarriedTaken();
@@ -131,7 +135,6 @@ export function useConnectPage({
     dialogAwaited,
     resuming,
     held,
-    pageConnector,
     connector,
     connectionsKnown,
     reads.connections,

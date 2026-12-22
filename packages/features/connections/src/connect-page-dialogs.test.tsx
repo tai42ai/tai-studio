@@ -483,6 +483,42 @@ describe('a connect dialog opened on the list', () => {
 });
 
 describe("the page's own dialog", () => {
+  it('of a link naming another ask for the same connector is a new one, which the answer to the former ask leaves standing with its page', async () => {
+    const connect = deferred<unknown>();
+    const startConnect = vi.fn().mockReturnValue(connect.promise);
+    const { visit, search } = renderRoutedPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector({ ways: keyWay })])),
+        startConnect,
+      },
+      { connect: 'acme_files', ask: 'ask-1' },
+    );
+    const former = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.change(within(former).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(former).getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+        connector_id: 'acme_files',
+        fields: { key: 'k' },
+        ask: 'ask-1',
+      });
+    });
+
+    visit({ connect: 'acme_files', ask: 'ask-2' });
+    await readsDelivered();
+    expect(former).not.toBeInTheDocument();
+    const own = screen.getByRole('dialog', { name: 'Connect Acme Files' });
+    expect(within(own).getByLabelText('Key *')).toHaveValue('');
+
+    await act(async () => {
+      connect.resolve({ ...connection({ way: 'key' }), ask_held: null, ask_closed: null });
+      await connect.promise;
+    });
+    await readsDelivered();
+    expect(own).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-2' });
+  });
+
   it('signs in by popup with the ask of the link and ends the page at its callback', async () => {
     const popup = makeFakePopup();
     const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
