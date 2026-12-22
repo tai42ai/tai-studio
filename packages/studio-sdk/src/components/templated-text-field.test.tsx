@@ -121,7 +121,7 @@ describe('TemplatedTextField', () => {
     expect(
       screen.getByRole('group', { name: 'Condition render parameters' }),
     ).toHaveAccessibleDescription(
-      String.raw`A value such as 8, true or [1, 2] is saved as that; quotes keep it as text: "8". Inside the quotes, write \" for a quote, \\ for a backslash and \n for a line break.`,
+      String.raw`A value such as 8, true or [1, 2] is read as that; quotes keep it as text: "8". Inside the quotes, write \" for a quote, \\ for a backslash and \n for a line break.`,
     );
   });
 
