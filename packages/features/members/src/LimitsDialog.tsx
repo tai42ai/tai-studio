@@ -57,7 +57,7 @@ const REACH_ROW = {
   environment_reach: {
     label: 'Environment',
     description:
-      "Base image only: agents this person saves from now on run their kind's base image as it is, with no packages and no image of their own",
+      "Base image only: agents this person saves or opens from now on run their kind's base image as it is, with no packages and no image of their own",
     options: reachOptions<EnvironmentReach>(ENVIRONMENT_LABEL),
   },
 } as const;

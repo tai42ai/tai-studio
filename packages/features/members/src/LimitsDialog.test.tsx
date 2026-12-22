@@ -281,7 +281,7 @@ describe('LimitsDialog', () => {
     );
     expect(
       within(dialog).getByText(
-        "Base image only: agents this person saves from now on run their kind's base image as it is, with no packages and no image of their own",
+        "Base image only: agents this person saves or opens from now on run their kind's base image as it is, with no packages and no image of their own",
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Disk class' })).toHaveAttribute(
