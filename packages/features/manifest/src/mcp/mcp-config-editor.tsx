@@ -252,7 +252,8 @@ function McpConfigEditor(props: {
             type="button"
             variant="primary"
             onClick={draft.onSave}
-            disabled={draft.secretStoreBlockedReason !== undefined || !readiness.ready}
+            disabled={draft.secretStoreBlockedReason !== undefined}
+            aria-disabled={!readiness.ready}
             pending={save.isPending}
             pendingLabel="Saving config"
           >

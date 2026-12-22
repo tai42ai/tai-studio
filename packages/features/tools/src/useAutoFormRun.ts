@@ -74,11 +74,13 @@ export interface AutoFormRun {
   readonly run: UseMutationResult<RunAnswer, Error, Record<string, unknown>>;
   readonly background: UseMutationResult<{ run_id: string }, Error, Record<string, unknown>>;
   readonly activeRunId: string | undefined;
-  /** Whether the Run door may start now: the gate allows it and the form's value is
-   *  whole (no field holds an upload in flight or failed, or a typed entry it refused). */
-  readonly syncStartable: boolean;
-  /** Whether the background door may start now, read as {@link syncStartable} is. */
-  readonly backgroundStartable: boolean;
+  /** Whether the Run door's gate allows a run. */
+  readonly canRunSync: boolean;
+  /** Whether the background door's gate allows a run. */
+  readonly canRunBackground: boolean;
+  /** Whether the form's value is whole: no field holds an upload in flight or failed, or a
+   *  typed entry it refused. Neither door starts a run until it is. */
+  readonly valueWhole: boolean;
   /** The hold the form's readiness scope carries. */
   readonly readyHold: HoldFormReady;
   readonly noRunDoor: boolean;
@@ -120,8 +122,7 @@ export function useAutoFormRun({
   const canRunBackground = useCanWrite(TOOL_RUNS_ROUTE, 'POST');
   const ready = state.status === 'ready';
   const noRunDoor = ready && !canRunSync && !canRunBackground;
-  const syncStartable = canRunSync && readiness.ready;
-  const backgroundStartable = canRunBackground && readiness.ready;
+  const valueWhole = readiness.ready;
 
   const run = useMutation({
     mutationFn: (kwargs: Record<string, unknown>) =>
@@ -149,7 +150,7 @@ export function useAutoFormRun({
     event.preventDefault();
     // Guard the door too, not only the button: a form submit (Enter) must not fire a
     // run the gate denies, or one whose value is not whole yet.
-    if (!syncStartable) return;
+    if (!canRunSync || !valueWhole) return;
     const kwargs = validateKwargs(schema, value, setErrors);
     const subjectOk = stampRunSubject(subject, runSubjectRef);
     if (kwargs === null || !subjectOk) return;
@@ -176,8 +177,9 @@ export function useAutoFormRun({
     run,
     background,
     activeRunId,
-    syncStartable,
-    backgroundStartable,
+    canRunSync,
+    canRunBackground,
+    valueWhole,
     readyHold: readiness.hold,
     noRunDoor,
     showSyncButton: !(ready && !canRunSync),

@@ -173,7 +173,7 @@ export function ActionDialog({
           type="button"
           variant={descriptor.destructive ? 'danger' : 'primary'}
           onClick={submit}
-          disabled={!readiness.ready}
+          aria-disabled={!readiness.ready}
           pending={mutation.isPending}
           pendingLabel="Working"
         >

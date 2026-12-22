@@ -183,6 +183,7 @@ export function MediaField({
     }
     const [file] = files;
     if (file === undefined) return;
+    setUploadError(undefined);
     newestRead.start(file.name, readMediaFile(file, media, maxBytes), {
       done: ({ value: encoded, previewUrl }) => {
         setUploadError(undefined);

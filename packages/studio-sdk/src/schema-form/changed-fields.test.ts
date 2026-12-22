@@ -23,6 +23,14 @@ describe('withFieldsOf', () => {
     expect(withFieldsOf({ a: 1, b: 2 }, { b: 2 }, ['a'])).toEqual({ b: 2 });
   });
 
+  it('keeps a held field in its place and puts a new one last', () => {
+    const held = { one: 1, two: 2, three: 3 };
+    const next = { zero: 0, three: 3, two: 5 };
+    expect(JSON.stringify(withFieldsOf(held, next, ['two', 'zero']))).toBe(
+      '{"one":1,"two":5,"three":3,"zero":0}',
+    );
+  });
+
   it('reads a value that is not an object as empty', () => {
     expect(withFieldsOf(null, { a: 1 }, ['a'])).toEqual({ a: 1 });
     expect(withFieldsOf({ a: 1, b: 2 }, 'x', ['a'])).toEqual({ b: 2 });

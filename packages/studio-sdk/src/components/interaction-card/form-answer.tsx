@@ -7,10 +7,10 @@ import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 
 import { isRecord } from '../../guards';
-import { changedTopLevelKeys, withFieldsOf } from '../../schema-form/changed-fields';
 import { firstPageWithError } from '../../schema-form/error-pages';
 import { FormReadyScope, useFormReadiness } from '../../schema-form/form-readiness';
-import { schemaWithSendOptions, withFoldedUpdate } from '../../schema-form/offered-choices';
+import { schemaWithSendOptions } from '../../schema-form/offered-choices';
+import { useOpenFormValue } from '../../schema-form/open-form-value';
 import { fieldNamesOf } from '../../schema-form/page-elements';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import { validateAgainstSchema } from '../../schema-form/validate';
@@ -115,7 +115,8 @@ function SchemaFormAnswer({
   // re-optioned property's enum set to this send's values. Prefilled `values` seed the
   // initial value on top.
   const effectiveSchema = useMemo(() => schemaWithSendOptions(schema, options), [schema, options]);
-  const [value, setValue] = useState<unknown>(() => initialFormValue(effectiveSchema, values));
+  const formValue = useOpenFormValue(schema, () => initialFormValue(effectiveSchema, values));
+  const { value } = formValue;
   const [validationErrors, setValidationErrors] = useState<SchemaFormErrors>({});
   // Per-field messages a reaction returned (kept apart from the client validation bag so a
   // reaction that returns no errors clears its own prior ones without wiping a live
@@ -127,7 +128,7 @@ function SchemaFormAnswer({
 
   const applyUpdate = (update: FormUpdate): void => {
     if (Object.keys(update.values).length > 0 || Object.keys(update.options).length > 0) {
-      setValue((current: unknown) => withFoldedUpdate(schema, current, update));
+      formValue.update(update);
     }
     if (Object.keys(update.options).length > 0) {
       setOptions((current) => ({ ...current, ...update.options }));
@@ -157,24 +158,12 @@ function SchemaFormAnswer({
     showErrors: setValidationErrors,
   });
 
-  const fireFieldReaction = (next: unknown): void => {
-    const changed = changedTopLevelKeys(value, next);
+  const handleChange = (next: unknown, names?: readonly string[]): void => {
+    const { value: held, changed } = formValue.change(next, names);
     const triggered = changed.find((key) => reactions.field_changed.includes(key));
     if (triggered !== undefined) {
-      void fireReaction({ kind: 'field_changed', field: triggered }, next);
+      void fireReaction({ kind: 'field_changed', field: triggered }, held);
     }
-  };
-
-  const handleChange = (next: unknown): void => {
-    setValue(next);
-    fireFieldReaction(next);
-  };
-
-  /** A change of one of a page's forms: it writes its own fields alone, so two forms that
-   * change before one render both keep theirs. */
-  const handleStretchChange = (next: unknown, names: readonly string[]): void => {
-    setValue((current: unknown) => withFieldsOf(current, next, names));
-    fireFieldReaction(next);
   };
 
   /** Validate the whole answer against `answerSchema`; on errors show them (turning a
@@ -260,7 +249,7 @@ function SchemaFormAnswer({
         busy={busy}
         submitting={submitting}
         checking={checking}
-        onChange={handleStretchChange}
+        onChange={handleChange}
         onBack={back}
         onNext={() => void advance(currentPage)}
         onSubmit={() => void submit()}

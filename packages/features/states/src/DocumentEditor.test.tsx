@@ -32,7 +32,8 @@ describe('DocumentEditor', () => {
     const entry = screen.getByRole('textbox', { name: 'Image URL or stored file' });
     await user.type(entry, 'ftp://example.com/a.png{Enter}');
     const save = screen.getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toHaveAttribute('disabled');
     await user.click(save);
     expect(onSave).not.toHaveBeenCalled();
 

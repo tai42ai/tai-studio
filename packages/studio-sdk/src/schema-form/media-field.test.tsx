@@ -197,6 +197,37 @@ describe('the file field while a file is read', () => {
     );
   });
 
+  it.each([
+    [
+      'two files dropped together',
+      () => {
+        dropFiles('a.png', 'b.png');
+        return Promise.resolve(0);
+      },
+    ],
+    [
+      'a failed read',
+      async () => {
+        dropFile('a.png');
+        await failRead(0, 'the disk is gone');
+        return 1;
+      },
+    ],
+  ])('takes the error of %s away once the next read starts', async (_, raiseError) => {
+    render(<Host />);
+    const input = screen.getByLabelText('Avatar');
+    const described = input.getAttribute('aria-describedby');
+    const nextRead = await raiseError();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription(screen.getByRole('alert').textContent);
+
+    dropFile('next.png');
+    expect(HeldFileReader.started).toHaveLength(nextRead + 1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    expect(input.getAttribute('aria-describedby')).toBe(described);
+  });
+
   it('ends the read under way when two files are dropped together', async () => {
     render(<Host />);
     dropFile('a.png');

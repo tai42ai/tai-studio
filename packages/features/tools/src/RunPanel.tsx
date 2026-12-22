@@ -78,7 +78,8 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
         <Button
           type="submit"
           variant="primary"
-          disabled={!run.syncStartable}
+          disabled={!run.canRunSync}
+          aria-disabled={!run.valueWhole}
           pending={run.run.isPending}
           pendingLabel="Running"
         >
@@ -90,7 +91,8 @@ function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
           type="button"
           variant="secondary"
           onClick={run.onRunInBackground}
-          disabled={!run.backgroundStartable}
+          disabled={!run.canRunBackground}
+          aria-disabled={!run.valueWhole}
           pending={run.background.isPending}
           pendingLabel="Submitting"
         >

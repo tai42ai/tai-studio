@@ -5,7 +5,7 @@
  */
 import type { ApiClient } from '@tai42/api-client';
 import { act, fireEvent, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AutoFormRunPanel } from './RunPanel';
@@ -100,9 +100,20 @@ const entryInput = (): HTMLElement =>
 
 async function runDoorsOpen(): Promise<void> {
   await vi.waitFor(() => {
-    expect(runButton()).toBeEnabled();
-    expect(backgroundButton()).toBeEnabled();
+    for (const button of [runButton(), backgroundButton()]) {
+      expect(button).toBeEnabled();
+      expect(button).not.toHaveAttribute('aria-disabled');
+    }
   });
+}
+
+/** Both buttons are held, not disabled, and pressed; the caller checks that nothing ran. */
+async function pressHeldRunDoors(user: UserEvent): Promise<void> {
+  for (const button of [runButton(), backgroundButton()]) {
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).not.toHaveAttribute('disabled');
+    await user.click(button);
+  }
 }
 
 describe('AutoFormRunPanel — an attachments field', () => {
@@ -145,16 +156,15 @@ describe('AutoFormRunPanel — an attachments field', () => {
     await runDoorsOpen();
 
     await user.upload(fileInput, [png('a.png')]);
-    expect(runButton()).toBeDisabled();
-    expect(backgroundButton()).toBeDisabled();
+    await pressHeldRunDoors(user);
     await user.type(screen.getByRole('textbox', { name: 'Text' }), 'hello{Enter}');
     expect(runTool).not.toHaveBeenCalled();
 
     await at(0).refuse(new Error('too large'));
-    expect(runButton()).toBeDisabled();
-    expect(backgroundButton()).toBeDisabled();
+    await pressHeldRunDoors(user);
     await user.type(screen.getByRole('textbox', { name: 'Text' }), '{Enter}');
     expect(runTool).not.toHaveBeenCalled();
+    expect(submitToolRun).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Remove a.png' }));
     await runDoorsOpen();
@@ -175,8 +185,7 @@ describe('AutoFormRunPanel — an attachments field', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       "Type an image's http or https link or its data: URI, or a stored file's id.",
     );
-    expect(runButton()).toBeDisabled();
-    expect(backgroundButton()).toBeDisabled();
+    await pressHeldRunDoors(user);
     await user.type(screen.getByRole('textbox', { name: 'Text' }), 'hi{Enter}');
     expect(runTool).not.toHaveBeenCalled();
     expect(submitToolRun).not.toHaveBeenCalled();

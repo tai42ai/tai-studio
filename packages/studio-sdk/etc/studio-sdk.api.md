@@ -1826,6 +1826,12 @@ export interface FormReadiness {
 export const FormReadyScope: Provider<HoldFormReady>;
 
 // @public
+export interface FormValueChange {
+    readonly changed: readonly string[];
+    readonly value: unknown;
+}
+
+// @public
 export interface FormValueUpdate {
     // (undocumented)
     readonly options: FormChoiceLists;
@@ -2603,6 +2609,13 @@ export type NumberInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type
 export interface NumericColumnProps {
     // (undocumented)
     readonly numeric?: boolean;
+}
+
+// @public
+export interface OpenFormValue {
+    readonly change: (next: unknown, names?: readonly string[]) => FormValueChange;
+    readonly update: (update: FormValueUpdate) => void;
+    readonly value: unknown;
 }
 
 // @public (undocumented)
@@ -5240,6 +5253,9 @@ export function useOpenDialog<D extends object>(): {
 };
 
 // @public
+export function useOpenFormValue(schema: JsonSchema, initial: () => unknown): OpenFormValue;
+
+// @public
 export function useOverflowRegion(ref: Ref<HTMLElement> | undefined, label: string, axis?: OverflowAxis): OverflowRegionAttributes;
 
 // @public
@@ -5408,9 +5424,6 @@ export interface VisibleWhen {
     // (undocumented)
     readonly notEmpty?: boolean;
 }
-
-// @public
-export function withFieldsOf(value: unknown, next: unknown, names: readonly string[]): Record<string, unknown>;
 
 // @public
 export function withFoldedUpdate(schema: JsonSchema, value: unknown, update: FormValueUpdate): Record<string, unknown>;

@@ -25,6 +25,15 @@ export const answerStackStyle: CSSProperties = {
   gap: 'var(--tai-space-3)',
 };
 
+/** A form's fields as one group, drawn with nothing of the browser's own fieldset. */
+export const heldFieldsStyle: CSSProperties = {
+  ...answerStackStyle,
+  minWidth: 0,
+  margin: 0,
+  border: 0,
+  padding: 0,
+};
+
 export const buttonRowStyle: CSSProperties = {
   display: 'flex',
   gap: 'var(--tai-space-2)',

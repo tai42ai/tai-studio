@@ -19,6 +19,7 @@ import {
   contextHeadingStyle,
   contextListStyle,
   formContextStyle,
+  heldFieldsStyle,
   optionFieldStyle,
   optionRowStyle,
   optionValuesStyle,
@@ -59,17 +60,19 @@ export function SinglePageForm({
   return (
     <div style={answerStackStyle}>
       <ReactionErrorNotice failure={reactionError} label={updateFailedLabel} />
-      <SchemaForm
-        schema={schema}
-        value={value}
-        onChange={onChange}
-        errors={errors}
-        fieldWording={fieldWording}
-      />
+      <fieldset style={heldFieldsStyle} disabled={submitting}>
+        <SchemaForm
+          schema={schema}
+          value={value}
+          onChange={onChange}
+          errors={errors}
+          fieldWording={fieldWording}
+        />
+      </fieldset>
       <FormSendOptions options={options} />
       <div>
         {/* The terminal button carries the caller's `wording.form.submit`, else "Submit". */}
-        <AnswerButton disabled={busy} pending={submitting} onPress={onSubmit}>
+        <AnswerButton held={busy} pending={submitting} onPress={onSubmit}>
           {submitLabel ?? 'Submit'}
         </AnswerButton>
       </div>
@@ -144,34 +147,36 @@ export function SteppedForm({
     <div style={answerStackStyle}>
       <FormStepStatus pages={pages} step={step} label={stepProgressLabel} />
       <ReactionErrorNotice failure={reactionError} label={updateFailedLabel} />
-      {pageStretches(currentPage, schema).map((stretch, index) =>
-        stretch.kind === 'fields' ? (
-          <SchemaForm
-            key={`fields-${String(index)}`}
-            schema={fieldsInputSchema(drawnSchema, stretch.names)}
-            value={value}
-            onChange={(next) => {
-              onChange(next, stretch.names);
-            }}
-            errors={errors}
-            fieldWording={fieldWording}
-          />
-        ) : (
-          <DisplayBlocks
-            key={`display-${String(index)}`}
-            blocks={stretch.blocks}
-            reactionDisplay={reactionDisplay}
-          />
-        ),
-      )}
-      {currentPage.kind === 'review' ? (
-        <ReviewReadback schema={schema} value={objectValue} fieldWording={fieldWording} />
-      ) : null}
+      <fieldset style={heldFieldsStyle} disabled={submitting || checking}>
+        {pageStretches(currentPage, schema).map((stretch, index) =>
+          stretch.kind === 'fields' ? (
+            <SchemaForm
+              key={`fields-${String(index)}`}
+              schema={fieldsInputSchema(drawnSchema, stretch.names)}
+              value={value}
+              onChange={(next) => {
+                onChange(next, stretch.names);
+              }}
+              errors={errors}
+              fieldWording={fieldWording}
+            />
+          ) : (
+            <DisplayBlocks
+              key={`display-${String(index)}`}
+              blocks={stretch.blocks}
+              reactionDisplay={reactionDisplay}
+            />
+          ),
+        )}
+        {currentPage.kind === 'review' ? (
+          <ReviewReadback schema={schema} value={objectValue} fieldWording={fieldWording} />
+        ) : null}
+      </fieldset>
       <FormSendOptions options={options} />
       <div style={stepNavStyle}>
         <div>
           {step > 0 ? (
-            <Button type="button" variant="secondary" disabled={busy} onClick={onBack}>
+            <Button type="button" variant="secondary" aria-disabled={busy} onClick={onBack}>
               {backLabel ?? 'Back'}
             </Button>
           ) : null}
@@ -180,7 +185,7 @@ export function SteppedForm({
           {/* The page's primary button carries the caller's `button_label`, else the
               surface's own word. One element through every step, so it keeps focus. */}
           <AnswerButton
-            disabled={busy}
+            held={busy}
             pending={submitting || checking}
             pendingLabel={checking ? 'Checking' : 'Submitting'}
             onPress={isLast ? onSubmit : onNext}

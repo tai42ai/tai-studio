@@ -746,7 +746,12 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
       expect(next).not.toHaveAttribute('disabled');
       const said = screen.getAllByRole('status').filter((r) => r.textContent === 'Checking…');
       expect(said).toHaveLength(1);
-      expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+      const back = screen.getByRole('button', { name: 'Back' });
+      expect(back).toHaveAttribute('aria-disabled', 'true');
+      expect(back).not.toHaveAttribute('disabled');
+      await user.click(back);
+      expect(screen.getByLabelText('more')).toBeInTheDocument();
+      next.focus();
       await user.keyboard('{Enter}');
       await user.click(next);
       expect(react).toHaveBeenCalledTimes(1);
@@ -770,10 +775,16 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
 
     it("keeps Next's own word while a field's reaction runs", async () => {
       const user = userEvent.setup();
-      renderCard(stepped, { react: vi.fn(() => new Promise<never>(() => undefined)) });
+      const react = vi.fn(() => new Promise<never>(() => undefined));
+      renderCard(stepped, { react });
       await user.click(screen.getByRole('button', { name: 'Next' }));
       await user.type(screen.getByLabelText('more'), 'x');
-      expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+      const next = screen.getByRole('button', { name: 'Next' });
+      expect(next).toHaveAttribute('aria-disabled', 'true');
+      expect(next).not.toHaveAttribute('disabled');
+      await user.click(next);
+      expect(react).toHaveBeenCalledTimes(1);
+      expect(next).toHaveAccessibleName('Next');
     });
   });
 
@@ -2436,6 +2447,241 @@ describe('Form answer — a page drawn as several forms', () => {
   });
 });
 
+describe('Form answer — changes and reactions that land before one render', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      file: { type: 'string', contentEncoding: 'base64', contentMediaType: 'text/plain' },
+      note: { type: 'string' },
+      count: { type: 'string' },
+    },
+  };
+  const field = (name: string) => ({ kind: 'field' as const, name });
+  const heading = { kind: 'heading' as const, text: 'And a note' };
+
+  /** Every continuation of a promise that has settled. */
+  async function settled(): Promise<void> {
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+  }
+
+  it.each([
+    ['one surface', undefined],
+    [
+      'a page drawn as several forms',
+      [{ title: 'File', elements: [field('file'), heading, field('note'), field('count')] }],
+    ],
+  ])('on %s, sends the reaction of a note the file read just before it', async (_, pages) => {
+    const user = userEvent.setup();
+    const answer = vi.fn().mockResolvedValue(undefined);
+    const react = vi.fn((_id: string, _event: unknown, values: unknown) =>
+      Promise.resolve<FormUpdate>({
+        values: { count: `Files: ${String(Object.hasOwn(values as object, 'file') ? 1 : 0)}` },
+        options: {},
+        errors: {},
+        display: {},
+      }),
+    );
+    const started: { result: string | null; onload: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        result: string | null = null;
+        onload: (() => void) | null = null;
+        readAsDataURL(): void {
+          started.push(this);
+        }
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    renderCard(
+      question({
+        interaction_id: 'q-form-together',
+        answer_format: 'form',
+        format_payload: { schema },
+        pages,
+        reactions: { field_changed: ['file', 'note'] },
+      }),
+      { answer, react },
+    );
+    fireEvent.drop(screen.getByText(/^Drag & drop a file here/), {
+      dataTransfer: { files: [new File(['hi'], 'a.txt', { type: 'text/plain' })] },
+    });
+    const [reader] = started;
+    if (reader === undefined) throw new Error('The read has not started.');
+    await act(async () => {
+      reader.result = 'data:text/plain;base64,aGk=';
+      reader.onload?.();
+      await settled();
+      fireEvent.change(screen.getByLabelText('note'), { target: { value: 'x' } });
+    });
+
+    expect(react).toHaveBeenLastCalledWith(
+      'q-form-together',
+      { kind: 'field_changed', field: 'note' },
+      expect.objectContaining({ file: 'aGk=', note: 'x' }),
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText('count')).toHaveValue('Files: 1');
+    });
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(answer).toHaveBeenCalledWith('q-form-together', {
+        answer: { file: 'aGk=', note: 'x', count: 'Files: 1' },
+      });
+    });
+  });
+
+  it.each([
+    ['one surface', undefined],
+    ['a page', [{ title: 'Note', elements: [field('more'), field('note'), field('count')] }]],
+  ])('on %s, keeps a value a reaction filled just before a key', async (_, pages) => {
+    const user = userEvent.setup();
+    const answer = vi.fn().mockResolvedValue(undefined);
+    const reaction = deferred<FormUpdate>();
+    renderCard(
+      question({
+        interaction_id: 'q-form-filled',
+        answer_format: 'form',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: {
+              more: { type: 'string' },
+              note: { type: 'string' },
+              count: { type: 'string' },
+            },
+          },
+        },
+        pages,
+        reactions: { field_changed: ['more'] },
+      }),
+      { answer, react: vi.fn(() => reaction.promise) },
+    );
+    fireEvent.change(screen.getByLabelText('more'), { target: { value: 'm' } });
+    await act(async () => {
+      reaction.resolve({ values: { count: 'one' }, options: {}, errors: {}, display: {} });
+      await settled();
+      fireEvent.change(screen.getByLabelText('note'), { target: { value: 'x' } });
+    });
+    expect(screen.getByLabelText('count')).toHaveValue('one');
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(answer).toHaveBeenCalledWith('q-form-filled', {
+        answer: { more: 'm', note: 'x', count: 'one' },
+      });
+    });
+  });
+});
+
+describe('Form answer — its fields while a press runs', () => {
+  const schema = {
+    type: 'object',
+    properties: { note: { type: 'string' }, more: { type: 'string' } },
+  };
+  const notePage = { title: 'Note', elements: [{ kind: 'field' as const, name: 'note' }] };
+  const morePage = { title: 'More', elements: [{ kind: 'field' as const, name: 'more' }] };
+  const refusal: FormUpdate = {
+    values: {},
+    options: {},
+    errors: { note: 'the note is not allowed' },
+    display: {},
+  };
+  const accepted: FormUpdate = { ...refusal, errors: {} };
+
+  it.each([
+    ['one surface', undefined],
+    ['a last page', [notePage]],
+  ])(
+    'on %s, take no edit from the press to the answer, and are free after a refusal',
+    async (_, pages) => {
+      const user = userEvent.setup();
+      const reactions = [deferred<FormUpdate>(), deferred<FormUpdate>()] as const;
+      const react = vi
+        .fn()
+        .mockReturnValueOnce(reactions[0].promise)
+        .mockReturnValueOnce(reactions[1].promise);
+      const sent = deferred<{ interaction_id: string; status: string }>();
+      const answer = vi.fn(() => sent.promise);
+      renderCard(
+        question({
+          interaction_id: 'q-form-held',
+          answer_format: 'form',
+          format_payload: { schema },
+          pages,
+          reactions: { submitted: true },
+        }),
+        { react, answer },
+      );
+      const note = screen.getByLabelText('note');
+      const submit = screen.getByRole('button', { name: 'Submit' });
+      await user.type(note, 'x');
+      await user.click(submit);
+      expect(note).toBeDisabled();
+      await user.type(note, 'y');
+      expect(note).toHaveValue('x');
+
+      reactions[0].resolve(refusal);
+      expect(await screen.findByText('the note is not allowed')).toBeInTheDocument();
+      expect(note).toBeEnabled();
+
+      await user.type(note, 'z');
+      await user.click(submit);
+      reactions[1].resolve(accepted);
+      await waitFor(() => {
+        expect(answer).toHaveBeenCalledWith('q-form-held', { answer: { note: 'xz' } });
+      });
+      expect(note).toBeDisabled();
+      sent.reject(new Error('the door is shut'));
+      await waitFor(() => {
+        expect(note).toBeEnabled();
+      });
+    },
+  );
+
+  it("take no edit while their page's reaction runs, and are free after its refusal", async () => {
+    const user = userEvent.setup();
+    const reaction = deferred<FormUpdate>();
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: { schema },
+        pages: [notePage, morePage],
+        reactions: { page_advanced: ['Note'] },
+      }),
+      { react: vi.fn(() => reaction.promise) },
+    );
+    const note = screen.getByLabelText('note');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(note).toBeDisabled();
+    reaction.resolve(refusal);
+    expect(await screen.findByText('the note is not allowed')).toBeInTheDocument();
+    expect(note).toBeEnabled();
+  });
+
+  it.each([
+    ['one surface', undefined],
+    ['a page', [notePage]],
+  ])("on %s, take edits while a field's reaction runs", async (_, pages) => {
+    const user = userEvent.setup();
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: { schema },
+        pages,
+        reactions: { field_changed: ['note'] },
+      }),
+      { react: vi.fn(() => new Promise<never>(() => undefined)) },
+    );
+    const note = screen.getByLabelText('note');
+    await user.type(note, 'xy');
+    expect(note).toBeEnabled();
+    expect(note).toHaveValue('xy');
+  });
+});
+
 describe('Form answer — a field not ready', () => {
   it('holds the Submit while a field of the form is not ready', async () => {
     const user = userEvent.setup();
@@ -2451,7 +2697,8 @@ describe('Form answer — a field not ready', () => {
     );
     const entry = await refuseTypedEntry(user);
     const submit = screen.getByRole('button', { name: 'Submit' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).not.toHaveAttribute('disabled');
     await user.click(submit);
     expect(answer).not.toHaveBeenCalled();
 
