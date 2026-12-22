@@ -544,11 +544,12 @@ esac
 # timeout: the question persists to the interactions store and the run parks there.
 #
 # The question carries display-only media so the inbox shot shows the media gallery
-# honestly: one HERMETIC inline `data:image/png` item (a tiny 1×1 PNG — renders under
-# the CSP with zero network, so the shot never depends on a third-party image host)
-# with a caption, plus one https `link` item exercising the second media kind.
+# honestly: one HERMETIC inline `data:image/png` item (a 508×318 drawing of a page in plain
+# shapes, the gallery's full image height — the deployment stores it and serves it itself, so
+# the shot never depends on a third-party image host) with a caption, plus one https `link`
+# item exercising the second media kind.
 DEMO_QUESTION="Approve the staging deploy to production?"
-DEMO_MEDIA_IMAGE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+DEMO_MEDIA_IMAGE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfwAAAE+BAMAAACaXL+fAAAAGFBMVEXk6O5WYHCOmKj3+PqzvMnM09xyiKbDzt3qP+8wAAABoUlEQVR42u3bwRWDIBBAQVtIC7ZgC7ZgC7aQ9tMAGoNKcHf+0QOPOQGKwyt1Az4+Pj4+Pj4+Pn4q/rQRPj7+3xsL1TzHx8fHx7fw4SfnO/Hh4+Pj4+Pj4+Pjx+NLkiRJkiRJiteUInx8fHx8fHx8fHx8fHx8/Pa9bwofHx8ff49/1yVSfHx8fHx8fHx8/HP8tRA+Pn78Ay8+Pj4+Pj5+PP4WEx8f/zx/vi58fHx8fAsfPj4+Pj5+kf8rE7+XbQ8+Pj4+voUPHx8fHx8fHx8fH78n/volfHx8/NafORr8yoSPj4+Pj4+Pj48fnh85fHx8fHx8fHx8fHx8fPxcfEmSJEmSFK+rXyf0Ph4+Pj4+Pj4+Pj5+Tv5SXXm6/Y6Hj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+P/yy+m134+Pj4+Pj4+Bn44+GOTbff8fDx8fHx8fHt+vDx8fHx8fPw54r2ptvvePj4+Pj4Fj58fHx8fHx8fHx8fHx8/Hh8SZIkSZIkPb0ldfj4+Pj4+Pj4+Pj4+Pj4+Pj4+GH6APog3D20AyjRAAAAAElFTkSuQmCC"
 DEMO_MEDIA_LINK="https://tai42.ai/concepts/interactions"
 ask_body="$(QUESTION="${DEMO_QUESTION}" \
   MEDIA_IMAGE="${DEMO_MEDIA_IMAGE}" MEDIA_LINK="${DEMO_MEDIA_LINK}" python3 -c '
