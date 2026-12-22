@@ -19,10 +19,13 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import type { StorageDoor, StorageDoors } from './use-storage-doors';
+
 /**
- * The stored file's ownership: none on a door that holds no stored files; unknown while
- * its row is unread, where the read failed and where it holds no row of the file;
- * otherwise its row and whether the caller owns it.
+ * The stored file's ownership as the list door tells it: `none` on the templates door,
+ * which serves the same stored files but names no owner; `unknown` while the file's row is
+ * unread, where the read failed and where it holds no row of the file; otherwise its row
+ * and whether the caller owns it.
  */
 export type StoredFileOwnership =
   | { readonly kind: 'none' }
@@ -41,6 +44,20 @@ export function useStoredFileOwnership(id: string, onStorageDoor: boolean): Stor
   if (!onStorageDoor) return { kind: 'none' };
   if (row.data === undefined || row.data === null) return { kind: 'unknown' };
   return { kind: 'known', row: row.data, owned: ownsRecord(state, row.data.owner) };
+}
+
+/**
+ * The row "Share…" acts on and the door Delete goes through, each `null` where the act is not
+ * offered. A stored file is shared and deleted by its owner alone: neither while its ownership
+ * is unknown; on the templates door, which names no owner, only the delete.
+ */
+export function storedFileActs(
+  ownership: StoredFileOwnership,
+  doors: StorageDoors,
+): { readonly shareRow: StoredFileRow | null; readonly deleteDoor: StorageDoor | null } {
+  if (ownership.kind === 'none') return { shareRow: null, deleteDoor: doors.deleteDoor };
+  if (ownership.kind === 'unknown' || !ownership.owned) return { shareRow: null, deleteDoor: null };
+  return { shareRow: doors.share ? ownership.row : null, deleteDoor: doors.deleteDoor };
 }
 
 function StoredFileShareDialog({

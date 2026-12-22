@@ -23,12 +23,13 @@
  * arbitrary names / tool names / error text, so every cell renders server strings as
  * ESCAPED text through the DS components (React escapes them) — never an HTML sink.
  */
-import { ApiError, type ScheduleListRow } from '@tai42/api-client';
+import { ApiError, apiRoutes, type ScheduleListRow } from '@tai42/api-client';
 import {
   AppLink,
   Badge,
   Button,
   Card,
+  coversOwnerAct,
   Dialog,
   EmptyState,
   errorMessage,
@@ -210,7 +211,6 @@ function ScheduleRow({
   item,
   session,
   highlighted,
-  owned,
   onShare,
   onDelete,
 }: {
@@ -218,11 +218,16 @@ function ScheduleRow({
   /** The session target read against the caller's sessions, on a row the caller owns; else `null`. */
   readonly session: SessionTargetView | null;
   readonly highlighted: boolean;
-  /** The caller owns the schedule: its share and delete are offered. */
-  readonly owned: boolean;
   readonly onShare: (item: ScheduleListRow) => void;
   readonly onDelete: (name: string) => void;
 }): ReactNode {
+  const { state } = useCapabilities();
+  const canShare = coversOwnerAct(
+    state,
+    item.owner,
+    apiRoutes.post_api_schedules_schedule_name_share,
+  );
+  const canDelete = coversOwnerAct(state, item.owner, apiRoutes.delete_api_schedules_schedule_name);
   const rowRef = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
     if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' });
@@ -248,8 +253,8 @@ function ScheduleRow({
         <RecordTarget record={item} session={session} />
       </TD>
       <TD>
-        {owned ? (
-          <span className="tai-row">
+        <span className="tai-row">
+          {canShare ? (
             <Button
               aria-label={`Share schedule ${item.name}`}
               onClick={() => {
@@ -258,6 +263,8 @@ function ScheduleRow({
             >
               Share…
             </Button>
+          ) : null}
+          {canDelete ? (
             <Button
               variant="ghost"
               aria-label={`Delete schedule ${item.name}`}
@@ -267,8 +274,8 @@ function ScheduleRow({
             >
               Delete
             </Button>
-          </span>
-        ) : null}
+          ) : null}
+        </span>
       </TD>
     </TR>
   );
@@ -322,7 +329,6 @@ function ScheduleTable({
                 item={item}
                 session={sessionTargets.targetOf(item)}
                 highlighted={item.name === highlight}
-                owned={owned(item)}
                 onShare={(schedule) => {
                   open({ kind: 'share', schedule });
                 }}

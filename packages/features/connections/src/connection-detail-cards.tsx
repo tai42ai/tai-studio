@@ -62,9 +62,13 @@ export function ConnectionSummaryCard({
   );
 }
 
-/** The sub-service toggles and their Save. Rendered only where the connector offers sub-services. */
+/**
+ * The sub-service toggles and their Save, or, where the save is not reached, the toggles
+ * read-only under a line. Rendered only where the connector offers sub-services.
+ */
 export function SubServicesCard({
   choices,
+  canSave,
   effectiveEnabled,
   busy,
   savePending,
@@ -72,6 +76,7 @@ export function SubServicesCard({
   onSave,
 }: {
   readonly choices: readonly SubServiceChoice[];
+  readonly canSave: boolean;
   readonly effectiveEnabled: ReadonlySet<string>;
   readonly busy: boolean;
   readonly savePending: boolean;
@@ -88,7 +93,7 @@ export function SubServicesCard({
               key={choice.id}
               label={choice.label}
               checked={effectiveEnabled.has(choice.id)}
-              disabled={busy}
+              disabled={busy || !canSave}
               onCheckedChange={(checked) => {
                 onToggle(choice.id, checked);
               }}
@@ -97,15 +102,21 @@ export function SubServicesCard({
         </div>
       </fieldset>
       <div style={{ marginTop: 'var(--tai-space-3)' }}>
-        <Button
-          variant="primary"
-          disabled={busy}
-          onClick={onSave}
-          pending={savePending}
-          pendingLabel="Saving"
-        >
-          Save sub-services
-        </Button>
+        {canSave ? (
+          <Button
+            variant="primary"
+            disabled={busy}
+            onClick={onSave}
+            pending={savePending}
+            pendingLabel="Saving"
+          >
+            Save sub-services
+          </Button>
+        ) : (
+          <p role="status" className="tai-muted" style={{ margin: 0 }}>
+            Saving sub-services is outside your access — they are shown read-only.
+          </p>
+        )}
       </div>
     </Card>
   );

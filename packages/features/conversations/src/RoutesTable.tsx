@@ -168,7 +168,6 @@ export function RoutesTable({
   const sessionTargets = useSessionTargets(owned, sessions);
 
   const canWrite = useCanWrite(apiRoutes.post_api_conversations_route_name.path, 'POST');
-  const canDelete = useCanWrite(apiRoutes.delete_api_conversations_route_name.path, 'DELETE');
 
   const dialogs = useOpenDialog<RouteDialog>();
   const open = (next: RouteDialog): void => {
@@ -218,9 +217,6 @@ export function RoutesTable({
                   key={route.route_name}
                   route={route}
                   session={sessionTargets.targetOf(route)}
-                  owned={owned(route)}
-                  canWrite={canWrite}
-                  canDelete={canDelete}
                   onEdit={() => {
                     open({ kind: 'edit', route });
                   }}

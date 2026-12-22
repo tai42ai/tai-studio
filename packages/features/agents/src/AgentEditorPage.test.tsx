@@ -10,6 +10,7 @@ import {
   type AgentTemplateVersion,
   ApiConflictError,
   ApiError,
+  type MeProjection,
 } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { cancelDialog, heldWrite, refocusWindow, settleReads } from '@tai42/test-support';
@@ -26,6 +27,7 @@ import {
   kind,
   renderWithProviders,
   sandbox,
+  scopedProjection,
   stubClient,
   template,
 } from './test-utils';
@@ -1782,6 +1784,49 @@ describe('the editor of an agent shared with the session', () => {
     expect(await enabledSave('Save as v3')).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Share…' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+  });
+});
+
+describe("the editor of the owner's agent, by the role's grants", () => {
+  const READ: MeProjection['routes'] = [
+    { path: '/api/agents', methods: ['GET'] },
+    { path: '/api/agents/{name}', methods: ['GET'] },
+    { path: '/api/agents/{name}/versions', methods: ['GET'] },
+  ];
+  const openWriter = (routes: MeProjection['routes']) =>
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        listAgentVersions: () => Promise.resolve([version(1, false), version(2, true)]),
+      }),
+      { projection: scopedProjection({ routes }) },
+    );
+
+  it('a role that only reads agents offers no act, and says saving is outside the access', async () => {
+    openWriter(READ);
+    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toBeDisabled();
+    expect(screen.getByTestId('agent-read-only')).toHaveTextContent(
+      'Saving this agent is outside your access — it is shown read-only.',
+    );
+    expect(await screen.findAllByTestId('agent-version')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Save as/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Roll back to v1…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('a role that writes agents offers every act, with no line', async () => {
+    openWriter([
+      { path: '/api/agents/{name}', methods: ['GET', 'DELETE'] },
+      { path: '/api/agents/{name}/versions', methods: ['GET', 'POST'] },
+      { path: '/api/agents/{name}/rollback', methods: ['POST'] },
+      { path: '/api/agents/{name}/share', methods: ['POST'] },
+    ]);
+    expect(await screen.findByRole('button', { name: /^Save as/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Roll back to v1…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-read-only')).toBeNull();
   });
 });
 

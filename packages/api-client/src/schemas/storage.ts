@@ -31,5 +31,5 @@ export const storageResourceStored = openapi.resourceStored;
 /** `DELETE /api/storage/resources/{id}` — the removed object's id. */
 export const storageResourceDeleted = openapi.resourceDeleted;
 
-/** `DELETE /api/storage/dirs/{path}` — the removed directory subtree. */
+/** `DELETE /api/storage/dirs/{path}` — the directory whose files the caller owns were removed. */
 export const storageDirDeleted = openapi.dirDeleted;

@@ -13,6 +13,7 @@ import {
   fullProjection,
   hook,
   renderWithProviders,
+  scopedProjection,
   triggerLink,
 } from './test-utils';
 import { TriggerLinksList } from './TriggerLinksList';
@@ -47,6 +48,15 @@ describe('HooksList — ownership', () => {
     expect(within(theirs).getByText('Shared with 1')).toBeInTheDocument();
     expect(within(theirs).getByText('Disabled')).toBeInTheDocument();
     expect(within(theirs).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offers an owner whose role only reads hooks no act', async () => {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
+      client: { listHooks: hookListing(hook({ name: 'mine' })) },
+      projection: accountSessionProjection({ routes: [{ path: '/api/hooks', methods: ['GET'] }] }),
+    });
+
+    expect(within(await rowOf('mine')).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shares a hook with everyone, then reloads the hooks', async () => {
@@ -118,6 +128,21 @@ describe('TriggerLinksList — ownership', () => {
     expect(within(theirs).getByText('Shared')).toBeInTheDocument();
     expect(within(theirs).getByText('Disabled')).toBeInTheDocument();
     expect(within(theirs).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offers an owner whose role only reads trigger links no act', async () => {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client: {
+        listTriggerLinks: vi
+          .fn()
+          .mockResolvedValue({ items: [triggerLink({ name: 'mine' })], total: 1 }),
+      },
+      projection: scopedProjection({
+        routes: [{ path: '/api/hooks/trigger-links', methods: ['GET'] }],
+      }),
+    });
+
+    expect(within(await rowOf('mine')).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shares a trigger link with everyone through its share door', async () => {

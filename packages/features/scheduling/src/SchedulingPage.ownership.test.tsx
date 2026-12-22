@@ -76,6 +76,15 @@ describe('SchedulingPage — ownership', () => {
     expect(within(await rowOf('theirs')).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('offers an owner whose role only reads schedules neither act', async () => {
+    renderPage(
+      { listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'mine' })]) },
+      accountSessionProjection({ routes: [{ path: '/api/schedules', methods: ['GET'] }] }),
+    );
+
+    expect(within(await rowOf('mine')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shares a schedule with everyone, then reloads the list', async () => {
     const user = userEvent.setup();
     const shareSchedule = vi.fn().mockResolvedValue({});

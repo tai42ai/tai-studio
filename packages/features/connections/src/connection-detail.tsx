@@ -1,6 +1,6 @@
 /**
  * The connection detail view: the record (no secret is present) and, for its owner,
- * the sub-services and the acts on it.
+ * the sub-services and the acts on it, each where their access reaches it.
  */
 import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
 import {

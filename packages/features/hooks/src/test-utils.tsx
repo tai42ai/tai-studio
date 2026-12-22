@@ -13,13 +13,14 @@
  *
  * Every unit renders under the Hooks screen's line of a failed re-read, as in the shell.
  */
-import type {
-  ApiClient,
-  HookParams,
-  MeProjection,
-  TokensPayload,
-  ToolTagEntry,
-  TriggerLinkRecord,
+import {
+  type ApiClient,
+  apiRoutes,
+  type HookParams,
+  type MeProjection,
+  type TokensPayload,
+  type ToolTagEntry,
+  type TriggerLinkRecord,
 } from '@tai42/api-client';
 import {
   ApiProvider,
@@ -218,26 +219,35 @@ export function scopedProjection(overrides: Partial<MeProjection> = {}): MeProje
   return { ...baseProjection, ...overrides };
 }
 
+/** The routes of a role that edits, shares and deletes hooks. */
+const HOOK_WRITE_ROUTES: MeProjection['routes'] = [
+  { path: apiRoutes.post_api_hooks.path, methods: ['GET', 'POST'] },
+  { path: apiRoutes.delete_api_hooks_name.path, methods: ['DELETE'] },
+  { path: apiRoutes.post_api_hooks_name_share.path, methods: ['POST'] },
+];
+
 const ALICE = { user_id: 'alice', display_name: 'Alice', kind: 'human' } as const;
 
-/** A non-admin key session: the api key `alice-key`, owned by the account `alice`. */
+/** A non-admin key session that writes hooks: the api key `alice-key`, owned by the account `alice`. */
 export function keySessionProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     user_id: 'alice-key',
     owner_user_id: 'alice',
     principal: ALICE,
+    routes: HOOK_WRITE_ROUTES,
     ...overrides,
   };
 }
 
-/** A non-admin account session: the account `alice` itself, which the key picker cannot offer. */
+/** A non-admin account session that writes hooks: the account `alice` itself, which the key picker cannot offer. */
 export function accountSessionProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     user_id: 'alice',
     owner_user_id: null,
     principal: ALICE,
+    routes: HOOK_WRITE_ROUTES,
     ...overrides,
   };
 }

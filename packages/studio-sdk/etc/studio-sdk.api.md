@@ -907,6 +907,12 @@ export const CopyIcon: IconComponent;
 export function coversAnyRoute(projection: MeProjection, prefixes: readonly string[]): boolean;
 
 // @public
+export function coversOwnerAct(state: CapabilityState, owner: string, act: {
+    readonly path: string;
+    readonly method: string;
+}): boolean;
+
+// @public
 export function coversRoute(projection: MeProjection, path: string, method: string): boolean;
 
 // @public

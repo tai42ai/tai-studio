@@ -5,7 +5,7 @@
  * target for the page's master/detail focus management (WCAG 2.4.3).
  */
 import type { PresetDetail } from '@tai42/api-client';
-import { Badge, OwnershipBadges, ownsRecord, useCapabilities } from '@tai42/studio-sdk';
+import { Badge, OwnershipBadges } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 
 import { PresetDetailActions } from './PresetDetailActions';
@@ -47,7 +47,6 @@ export function PresetDetailHeader({
   readonly onShare: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
-  const { state } = useCapabilities();
   return (
     <header style={headerStyle}>
       <h2 ref={headingRef} tabIndex={-1} style={headingStyle}>
@@ -58,7 +57,7 @@ export function PresetDetailHeader({
       <PresetDetailActions
         presetName={preset.name}
         conflicted={preset.conflicted}
-        owned={ownsRecord(state, preset.owner)}
+        owner={preset.owner}
         metaReady={metaReady}
         onNewVersion={onNewVersion}
         onEditDetails={onEditDetails}

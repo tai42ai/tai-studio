@@ -19,6 +19,7 @@ import {
   YOURS_EMPTY,
 } from './connection-rows';
 import { NO_SERVICE_CARRIES, VENDOR_GRANT_LIVE } from './connection-text';
+import { ConnectionsPage } from './connections-page';
 import { OAUTH_REDIRECT_STORAGE_KEY } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
@@ -29,8 +30,12 @@ import {
   type FakePopup,
   firstAnswerHeld,
   follows,
+  makeClient,
   makeFakePopup,
   postMessageFrom,
+  READ_ONLY_ROUTES,
+  renderWithProviders,
+  scopedProjection,
   signedIn,
   trustedCallback,
   twoWayConnector,
@@ -404,6 +409,48 @@ describe("the owner's shared connection", () => {
     const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
     expect(items).toEqual(['Reconnect', 'Disconnect', 'Unshare']);
     expect(within(part('Your connections')).getByText(YOURS_EMPTY)).toBeInTheDocument();
+  });
+
+  it('offers its owner no Unshare once they are no administrator', async () => {
+    renderPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi
+          .fn()
+          .mockResolvedValue(connectionsAnswer([connection({ visibility: 'shared' })])),
+      },
+      { admin: false },
+    );
+    fireEvent.click(
+      await within(part('Shared connections')).findByRole('button', {
+        name: 'Actions for Acme Files',
+      }),
+    );
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Reconnect', 'Disconnect']);
+  });
+
+  it('draws no menu for an owner whose role only reads connections', async () => {
+    renderWithProviders(<ConnectionsPage search={{}} />, {
+      client: makeClient({
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi
+          .fn()
+          .mockResolvedValue(
+            connectionsAnswer([
+              connection(),
+              connection({ connection_id: 'shared-1', visibility: 'shared' }),
+            ]),
+          ),
+      }),
+      projection: scopedProjection({ routes: READ_ONLY_ROUTES }),
+    });
+    for (const title of ['Your connections', 'Shared connections'] as const) {
+      expect(
+        await within(part(title)).findByRole('link', { name: 'Acme Files' }),
+      ).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: /Actions for/ })).not.toBeInTheDocument();
   });
 
   it('is read-only for everyone but its owner', async () => {

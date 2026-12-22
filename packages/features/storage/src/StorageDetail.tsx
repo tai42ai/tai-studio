@@ -36,7 +36,11 @@ import { storageEntryKey } from './keys';
 import { RenderPreview } from './RenderPreview';
 import { DeleteResourceDialog } from './storage-dialogs';
 import { basename } from './storage-view';
-import { StoredFileShareAction, useStoredFileOwnership } from './stored-file-ownership';
+import {
+  storedFileActs,
+  StoredFileShareAction,
+  useStoredFileOwnership,
+} from './stored-file-ownership';
 import type { StorageDoors } from './use-storage-doors';
 
 type Entry = StoredEntry | TemplateEntry;
@@ -183,11 +187,7 @@ export function StorageDetail({
       downloadBlob(blob, basename(id));
     },
   });
-  // A stored file is deleted by its owner alone: no delete while its ownership is unknown.
-  const deleteDoor =
-    ownership.kind === 'none' || (ownership.kind === 'known' && ownership.owned)
-      ? doors.deleteDoor
-      : null;
+  const { shareRow, deleteDoor } = storedFileActs(ownership, doors);
 
   return (
     <Card>
@@ -224,9 +224,7 @@ export function StorageDetail({
                 Download
               </Button>
             ) : null}
-            {ownership.kind === 'known' && ownership.owned ? (
-              <StoredFileShareAction row={ownership.row} ends={lineEnds} />
-            ) : null}
+            {shareRow !== null ? <StoredFileShareAction row={shareRow} ends={lineEnds} /> : null}
             {deleteDoor !== null ? (
               <Button
                 variant="ghost"

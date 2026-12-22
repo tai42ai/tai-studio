@@ -282,3 +282,15 @@ export function ownsRecord(state: CapabilityState, owner: string): boolean {
   if (!projection.access_control_enabled) return true;
   return actingPrincipal(projection) === owner;
 }
+
+/**
+ * Whether an owner's `act` on a record `owner` owns may be offered: the session acts as that
+ * owner ({@link ownsRecord}) and its access reaches the act's route ({@link coversWrite}).
+ */
+export function coversOwnerAct(
+  state: CapabilityState,
+  owner: string,
+  act: { readonly path: string; readonly method: string },
+): boolean {
+  return ownsRecord(state, owner) && coversWrite(state, act.path, act.method);
+}

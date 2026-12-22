@@ -405,7 +405,7 @@ describe('StoragePage', () => {
     expect(resourceDelete).toHaveClass('tai-btn-ghost');
     expect(resourceDelete).not.toHaveClass('tai-btn-danger');
 
-    const dirDelete = screen.getByRole('button', { name: 'Delete directory reports' });
+    const dirDelete = screen.getByRole('button', { name: 'Delete your files under reports' });
     expect(dirDelete).toHaveClass('tai-btn-ghost');
     expect(dirDelete).not.toHaveClass('tai-btn-danger');
   });
@@ -428,9 +428,12 @@ describe('StoragePage', () => {
 
     await screen.findByRole('table');
     // The delete-directory action rides the `reports` folder row for its own prefix.
-    await user.click(screen.getByRole('button', { name: 'Delete directory reports' }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Delete directory' }));
+    await user.click(screen.getByRole('button', { name: 'Delete your files under reports' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete your files' });
+    expect(dialog).toHaveTextContent(
+      "Delete your files under reports? Other people's files there stay. This cannot be undone.",
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Delete your files' }));
 
     await waitFor(() => {
       expect(delDir).toHaveBeenCalledWith('reports');
@@ -453,9 +456,9 @@ describe('StoragePage', () => {
     renderWithProviders(<StoragePage search={{}} />, { client });
 
     await screen.findByRole('table');
-    await user.click(screen.getByRole('button', { name: 'Delete directory reports' }));
+    await user.click(screen.getByRole('button', { name: 'Delete your files under reports' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Delete directory' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete your files' }));
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
   });
@@ -553,7 +556,7 @@ describe('StoragePage — a write that ends after its dialog was cancelled', () 
     const remove = heldWrite();
     const { user, navigate } = openPage({ deleteStorageDir: remove.write }, { id: 'notes/c.txt' });
     await user.click(await screen.findByRole('button', { name: 'All resources' }));
-    await confirm(user, 'Delete directory notes', 'Delete directory');
+    await confirm(user, 'Delete your files under notes', 'Delete your files');
     await user.click(screen.getByRole('link', { name: 'Open b.txt' }));
     await screen.findByRole('heading', { level: 2, name: 'b.txt' });
     navigate.mockClear();
@@ -565,8 +568,8 @@ describe('StoragePage — a write that ends after its dialog was cancelled', () 
   it('leaves the directory confirm opened since where a directory delete lands', async () => {
     const remove = heldWrite();
     const { user } = openPage({ deleteStorageDir: remove.write });
-    await confirm(user, 'Delete directory notes', 'Delete directory');
-    await user.click(screen.getByRole('button', { name: 'Delete directory notes' }));
+    await confirm(user, 'Delete your files under notes', 'Delete your files');
+    await user.click(screen.getByRole('button', { name: 'Delete your files under notes' }));
 
     await remove.land({ dir: 'notes', deleted: true });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -587,11 +590,11 @@ describe('StoragePage — a write that ends after its dialog was cancelled', () 
   it('says a refused directory delete under the header', async () => {
     const remove = heldWrite();
     const { user } = openPage({ deleteStorageDir: remove.write });
-    await confirm(user, 'Delete directory notes', 'Delete directory');
+    await confirm(user, 'Delete your files under notes', 'Delete your files');
 
     await remove.refuse(new ApiError('the store is read-only', 409));
     expect(
-      screen.getByText('Could not delete directory notes: the store is read-only'),
+      screen.getByText('Could not delete your files under notes: the store is read-only'),
     ).toBeInTheDocument();
   });
 

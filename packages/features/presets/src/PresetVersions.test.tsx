@@ -41,7 +41,7 @@ describe('PresetVersions', () => {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), version(2, true)]),
     };
     const { container } = renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" />,
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
       {
         projection: fullProjection(),
         client,
@@ -60,10 +60,13 @@ describe('PresetVersions', () => {
     const client: StubApiClient = {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), tagged]),
     };
-    renderWithProviders(<PresetVersions lineEnds={unheldLineEnds} name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await screen.findByTestId('version-row-2');
     expect(screen.getByRole('columnheader', { name: 'Tags' })).toBeInTheDocument();
@@ -81,7 +84,7 @@ describe('PresetVersions', () => {
       setPresetVersionTags,
     };
     const { queryClient } = renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" />,
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
       {
         projection: fullProjection(),
         client,
@@ -107,7 +110,7 @@ describe('PresetVersions', () => {
       rollbackPreset,
     };
     const { queryClient } = renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" />,
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
       {
         projection: fullProjection(),
         client,

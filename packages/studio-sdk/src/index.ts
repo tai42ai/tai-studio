@@ -89,6 +89,7 @@ export {
   boundExecutionKey,
   CapabilityProvider,
   coversAnyRoute,
+  coversOwnerAct,
   coversRoute,
   coversWrite,
   isFullProjection,

@@ -14,20 +14,22 @@
  * preset's versions. Editing a tag annotation rebinds nothing (labels on an
  * immutable body), so only the versions query is invalidated — not the tool list.
  *
- * Rollback and Edit tags are offered only when the caller's access projection admits
- * their routes. A deep link's `version` marks that row; a version the history does not
+ * Rollback and Edit tags are the preset owner's alone, each offered only when the
+ * caller's access projection admits its route too; anyone else who reads the preset reads
+ * its history. A deep link's `version` marks that row; a version the history does not
  * hold is said above the table.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
   Card,
+  coversOwnerAct,
   EmptyState,
   errorMessage,
   ErrorState,
   Skeleton,
   toolsListKey,
   useApi,
-  useCanWrite,
+  useCapabilities,
   useRegisterRefreshableRead,
   type VersionHistoryEntry,
   VersionHistoryPanel,
@@ -40,10 +42,13 @@ import { presetDetailKey, presetsListKey, presetVersionsKey } from './keys';
 
 export function PresetVersions({
   name,
+  owner,
   version,
   lineEnds,
 }: {
   readonly name: string;
+  /** The preset's owner. */
+  readonly owner: string;
   /** The version a deep link points at, if any. */
   readonly version?: number;
   /** The page's line of a write refused once its dialog is gone. */
@@ -51,8 +56,13 @@ export function PresetVersions({
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const canRollback = useCanWrite(apiRoutes.post_api_presets_name_rollback.path);
-  const canEditTags = useCanWrite(apiRoutes.put_api_presets_name_versions_version_tags.path, 'PUT');
+  const { state } = useCapabilities();
+  const canRollback = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_rollback);
+  const canEditTags = coversOwnerAct(
+    state,
+    owner,
+    apiRoutes.put_api_presets_name_versions_version_tags,
+  );
 
   const versionsQuery = useQuery({
     queryKey: presetVersionsKey(name),

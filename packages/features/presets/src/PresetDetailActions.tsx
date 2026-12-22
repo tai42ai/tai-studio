@@ -11,13 +11,13 @@
  * version"; the secondary controls hide without a line.
  */
 import { apiRoutes } from '@tai42/api-client';
-import { Button, useCanWrite, useToolMetaWriteAccess } from '@tai42/studio-sdk';
+import { Button, coversOwnerAct, useCapabilities, useToolMetaWriteAccess } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 export function PresetDetailActions({
   presetName,
   conflicted,
-  owned,
+  owner,
   metaReady,
   onNewVersion,
   onEditDetails,
@@ -27,8 +27,8 @@ export function PresetDetailActions({
 }: {
   readonly presetName: string;
   readonly conflicted: boolean;
-  /** The caller owns the preset: its new version, rename, share and delete are offered. */
-  readonly owned: boolean;
+  /** The preset's owner. */
+  readonly owner: string;
   readonly metaReady: boolean;
   readonly onNewVersion: () => void;
   readonly onEditDetails: () => void;
@@ -36,10 +36,12 @@ export function PresetDetailActions({
   readonly onShare: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
-  const canSaveVersion = useCanWrite(apiRoutes.post_api_presets_name_versions.path) && owned;
+  const { state } = useCapabilities();
+  const canSaveVersion = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_versions);
   const { editTool: canEditDetails } = useToolMetaWriteAccess();
-  const canRename = useCanWrite(apiRoutes.post_api_presets_name_rename.path) && owned;
-  const canDelete = useCanWrite(apiRoutes.delete_api_presets_name.path, 'DELETE') && owned;
+  const canRename = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_rename);
+  const canShare = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_share);
+  const canDelete = coversOwnerAct(state, owner, apiRoutes.delete_api_presets_name);
   return (
     <div
       style={{
@@ -83,7 +85,7 @@ export function PresetDetailActions({
           Rename
         </Button>
       )}
-      {conflicted || !owned ? null : (
+      {conflicted || !canShare ? null : (
         <Button type="button" aria-label={`Share preset ${presetName}`} onClick={onShare}>
           Share…
         </Button>

@@ -299,7 +299,7 @@ describe('RoutesTable — CRUD', () => {
 });
 
 describe('RoutesTable — write gating (projection ⊆ gate)', () => {
-  it('withdraws create, edit and delete for a read-only projection', async () => {
+  it('withdraws create, edit, share and delete for a read-only projection', async () => {
     // A scoped, non-admin projection reaches no route write door, so every control that
     // could only 403 on submit is withdrawn — the read table itself stays visible.
     renderWithProviders(
@@ -319,6 +319,7 @@ describe('RoutesTable — write gating (projection ⊆ gate)', () => {
     // …but no write affordance is offered.
     expect(screen.queryByRole('button', { name: 'Create route' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit route chat' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Share route chat' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete route chat' })).not.toBeInTheDocument();
   });
 

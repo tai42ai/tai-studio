@@ -527,7 +527,8 @@ what could not be read and why. A control inside a form follows the picker rules
 instead.
 
 **No grant.** What the caller's access does not reach is not drawn. A write
-control is hidden through `useCanWrite`, never shown disabled, and in its place,
+control is hidden through `useCanWrite` (an act that is a record's owner's alone,
+through `coversOwnerAct`), never shown disabled, and in its place,
 where the reader would look for it, a muted `role="status"` line says what is out
 of reach and, where the screen knows it, the access it needs ("Running this tool
 is outside your access — it is shown read-only."). A whole region the caller

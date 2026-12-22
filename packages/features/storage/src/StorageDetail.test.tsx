@@ -374,7 +374,7 @@ describe('Storage detail: doors by projection and surfaces', () => {
     expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
   });
 
-  it('file rows carry no action buttons; a folder row carries its Delete directory', async () => {
+  it('file rows carry no action buttons; a folder row carries its Delete', async () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
@@ -388,7 +388,9 @@ describe('Storage detail: doors by projection and surfaces', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByRole('link', { name: 'Open a.txt' })).toBeInTheDocument();
     expect(within(table).queryByRole('button', { name: /a\.txt/ })).not.toBeInTheDocument();
-    expect(within(table).getByRole('button', { name: 'Delete directory jq' })).toBeInTheDocument();
+    expect(
+      within(table).getByRole('button', { name: 'Delete your files under jq' }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -655,9 +657,9 @@ describe('Storage detail: upload and held deletes', () => {
       { id: null },
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete directory jq' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete your files under jq' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Delete directory' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete your files' }));
 
     expect(await within(dialog).findByText(headline)).toBeInTheDocument();
     expect(within(dialog).getByRole('list', { name: 'Holders of jq' })).toBeInTheDocument();

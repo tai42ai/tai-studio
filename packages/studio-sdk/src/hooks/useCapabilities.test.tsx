@@ -10,6 +10,7 @@ import {
   boundExecutionKey,
   CapabilityProvider,
   coversAnyRoute,
+  coversOwnerAct,
   coversRoute,
   coversWrite,
   executionKeyBindingOf,
@@ -569,5 +570,35 @@ describe('ownsRecord', () => {
     expect(ownsRecord(ready({ user_id: 'key-1', owner_user_id: 'alice' }), 'key-1')).toBe(false);
     expect(ownsRecord(ready({ user_id: 'alice' }), 'alice')).toBe(true);
     expect(ownsRecord(ready({ user_id: 'bob', admin: true }), 'alice')).toBe(false);
+  });
+});
+
+// -- coversOwnerAct ------------------------------------------------------------
+
+describe('coversOwnerAct', () => {
+  const act = { path: '/api/records/{name}', method: 'DELETE' };
+  const granted = [{ path: act.path, methods: ['GET', 'DELETE'] }];
+  const ready = (overrides: Partial<MeProjection>) =>
+    ({
+      status: 'ready',
+      projection: projection({ admin: false, user_id: 'alice', ...overrides }),
+    }) as const;
+
+  it("admits the record's owner whose grant reaches the act", () => {
+    expect(coversOwnerAct(ready({ routes: granted }), 'alice', act)).toBe(true);
+  });
+
+  it('refuses the owner whose grant reaches the path by another method alone', () => {
+    const read = [{ path: act.path, methods: ['GET'] }];
+    expect(coversOwnerAct(ready({ routes: read }), 'alice', act)).toBe(false);
+  });
+
+  it('refuses anyone else, whatever they are granted', () => {
+    expect(coversOwnerAct(ready({ routes: granted }), 'bob', act)).toBe(false);
+    expect(coversOwnerAct(ready({ admin: true }), 'bob', act)).toBe(false);
+  });
+
+  it('refuses until the session is ready', () => {
+    expect(coversOwnerAct({ status: 'loading' }, 'alice', act)).toBe(false);
   });
 });

@@ -7,9 +7,8 @@
  * any failed request → an always-visible `ErrorState` (a swallowed list error would
  * hide the whole revocation surface).
  *
- * Each mutating control gates on the caller's capability for its own route: create on
- * the collection `POST`, revoke on the templated `DELETE /api/hooks/trigger-links/{name}`.
- * A `read`-only grantee sees the list without controls that would 403 on submit.
+ * Create gates on the caller's capability for the collection `POST`; a link's own acts are
+ * its row's. A `read`-only grantee sees the list without controls that would 403 on submit.
  */
 import { apiRoutes, type TriggerLinkRecord } from '@tai42/api-client';
 import {
@@ -18,7 +17,6 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  ownsRecord,
   ScrollRegion,
   Skeleton,
   Table,
@@ -28,7 +26,6 @@ import {
   TR,
   useApi,
   useCanWrite,
-  useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
   type WriteLineEnds,
@@ -42,9 +39,8 @@ import { triggerLinksListKey } from './keys';
 import { RevokeTriggerLinkDialog } from './RevokeTriggerLinkDialog';
 import { TriggerLinkRow } from './TriggerLinkRow';
 
-/** The routes the create and the revoke controls gate on (see the header). */
+/** The route the create control gates on (see the header). */
 const CREATE_ROUTE = apiRoutes.post_api_hooks_trigger_links;
-const REVOKE_ROUTE = apiRoutes.delete_api_hooks_trigger_links_name;
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -104,14 +100,12 @@ export function TriggerLinksList({
 }): ReactNode {
   const api = useApi();
   const canCreate = useCanWrite(CREATE_ROUTE.path, CREATE_ROUTE.method);
-  const canRevoke = useCanWrite(REVOKE_ROUTE.path, REVOKE_ROUTE.method);
 
   const dialogs = useOpenDialog<TriggerLinkDialog>();
   const open = (next: TriggerLinkDialog): void => {
     lineEnds.opened();
     dialogs.open(next);
   };
-  const { state } = useCapabilities();
 
   const query = useQuery({
     queryKey: triggerLinksListKey(),
@@ -159,8 +153,6 @@ export function TriggerLinksList({
               <TriggerLinkRow
                 key={record.name}
                 record={record}
-                canRevoke={canRevoke}
-                owned={ownsRecord(state, record.owner)}
                 onShare={(shared) => {
                   open({ kind: 'share', link: shared });
                 }}

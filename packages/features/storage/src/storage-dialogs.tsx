@@ -97,9 +97,9 @@ export function DeleteResourceDialog({
 }
 
 /**
- * The delete-directory confirm for one folder prefix: a danger confirm that removes
- * the whole subtree and invalidates the list and every object's detail. A rejected delete
- * renders the server message verbatim.
+ * The delete-directory confirm for one folder prefix: a danger confirm that removes the caller's
+ * own files under it, other people's staying, and invalidates the list and every object's
+ * detail. A rejected delete renders the server message verbatim.
  */
 export function DeleteDirDialog({
   dir,
@@ -129,15 +129,15 @@ export function DeleteDirDialog({
       onDeleted();
     },
     onError: (error) => {
-      onFailed({ error, scope: 'delete directory', about: `delete directory ${dir}` });
+      onFailed({ error, scope: 'delete your files', about: `delete your files under ${dir}` });
     },
   });
 
   return (
     <ConfirmDialog
-      title="Delete directory"
-      confirmLabel="Delete directory"
-      pendingLabel="Deleting directory"
+      title="Delete your files"
+      confirmLabel="Delete your files"
+      pendingLabel="Deleting your files"
       onConfirm={() => {
         remove.mutate();
       }}
@@ -145,8 +145,8 @@ export function DeleteDirDialog({
       isPending={remove.isPending}
     >
       <p style={{ margin: 0 }}>
-        Delete <strong style={monoStyle}>{dir}</strong> and everything under it? This cannot be
-        undone.
+        Delete your files under <strong style={monoStyle}>{dir}</strong>? Other people&apos;s files
+        there stay. This cannot be undone.
       </p>
       {remove.isError ? (
         <DeleteRefusal error={remove.error} subject={dir} onNavigate={onClose} />

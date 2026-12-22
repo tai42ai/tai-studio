@@ -24,7 +24,9 @@ import {
   makeClient,
   makeFakePopup,
   postMessageFrom,
+  READ_ONLY_ROUTES,
   renderWithProviders,
+  scopedProjection,
   signedIn,
   trustedCallback,
 } from './test-utils';
@@ -913,6 +915,29 @@ describe('the connection detail', () => {
       expect(screen.queryByRole('group', { name: 'Sub-services' })).not.toBeInTheDocument();
     },
   );
+
+  it('offers an owner whose role only reads connections no act, the sub-services read-only', async () => {
+    renderWithProviders(<ConnectionsPage search={{ connection: 'conn-1' }} />, {
+      client: makeClient({
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        getConnection: vi.fn().mockResolvedValue(connection()),
+      }),
+      projection: scopedProjection({ routes: READ_ONLY_ROUTES }),
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Acme Files' }),
+    ).toBeInTheDocument();
+    const subServices = await screen.findByRole('group', { name: 'Sub-services' });
+    for (const toggle of within(subServices).getAllByRole('checkbox')) {
+      expect(toggle).toBeDisabled();
+    }
+    expect(
+      screen.getByText('Saving sub-services is outside your access — they are shown read-only.'),
+    ).toBeInTheDocument();
+    for (const name of ['Reconnect', 'Disconnect', 'Save sub-services']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
 
   it("offers the owner's acts to a key with no principal row acting for its owner", async () => {
     renderWithProviders(<ConnectionsPage search={{ connection: 'conn-1' }} />, {

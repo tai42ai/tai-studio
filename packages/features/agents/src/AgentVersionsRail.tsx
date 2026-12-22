@@ -1,7 +1,7 @@
 /**
  * The editor rail's *Versions*: the template's versions, newest first, each with its tag
- * badges and the active one marked; for the template's owner every other row offers
- * "Roll back to…" behind a confirm. A rollback makes that version the active one.
+ * badges and the active one marked; for the template's owner, where their access reaches it,
+ * every other row offers "Roll back to…" behind a confirm. A rollback makes that version the active one.
  */
 import type { AgentTemplateVersion } from '@tai42/api-client';
 import {
@@ -19,7 +19,7 @@ import type { ReactNode } from 'react';
 export interface AgentVersionsRailProps {
   readonly name: string;
   readonly versions: readonly AgentTemplateVersion[];
-  /** The session owns the template, so the rows offer the rollback. */
+  /** The rows offer the rollback: the session owns the template and its access reaches it. */
   readonly canRollBack: boolean;
   /**
    * Called once a rollback has landed, so the editor reads the active version again; `stayed`

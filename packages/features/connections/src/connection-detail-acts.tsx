@@ -3,8 +3,20 @@
  * connect dialog over the record (offered once the Services read says an installed service
  * carries its connector), and Disconnect behind its confirmation.
  */
-import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
-import { type ActEnd, Button, type RefreshableRead, useOpenDialog } from '@tai42/studio-sdk';
+import {
+  apiRoutes,
+  type ConnectionView,
+  type ConnectorView,
+  type DisconnectResult,
+} from '@tai42/api-client';
+import {
+  type ActEnd,
+  Button,
+  coversOwnerAct,
+  type RefreshableRead,
+  useCapabilities,
+  useOpenDialog,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { ConnectDialog } from './connect-dialog';
@@ -45,11 +57,22 @@ export function ConnectionDetailActs({
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly kind: 'reconnect' | 'disconnect' }>();
   const { dialog } = dialogs;
+  const { state } = useCapabilities();
+  const canReconnect = coversOwnerAct(
+    state,
+    connection.owner,
+    apiRoutes.post_api_connections_connection_id_reconnect,
+  );
+  const canDisconnect = coversOwnerAct(
+    state,
+    connection.owner,
+    apiRoutes.delete_api_connections_connection_id,
+  );
 
   return (
     <>
       <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-        {connector !== null ? (
+        {connector !== null && canReconnect ? (
           <Button
             onClick={() => {
               dialogs.open({ kind: 'reconnect' });
@@ -58,14 +81,16 @@ export function ConnectionDetailActs({
             {words.reconnect.act}
           </Button>
         ) : null}
-        <Button
-          variant="danger"
-          onClick={() => {
-            dialogs.open({ kind: 'disconnect' });
-          }}
-        >
-          {words.disconnect.act}
-        </Button>
+        {canDisconnect ? (
+          <Button
+            variant="danger"
+            onClick={() => {
+              dialogs.open({ kind: 'disconnect' });
+            }}
+          >
+            {words.disconnect.act}
+          </Button>
+        ) : null}
       </div>
       {dialog?.kind === 'reconnect' && connector !== null ? (
         <ConnectDialog

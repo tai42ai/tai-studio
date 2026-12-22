@@ -12,7 +12,7 @@
  * Every unit renders under the Scheduling screen's line of a failed re-read, as in the shell.
  */
 import type { ApiClient, MeProjection, ScheduleListRow, ToolTagEntry } from '@tai42/api-client';
-import { createApiClient, servedConstants } from '@tai42/api-client';
+import { apiRoutes, createApiClient, servedConstants } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
@@ -184,6 +184,12 @@ export async function clickWhenInteractable(
   await user.click(element);
 }
 
+/** The routes of a role that shares and deletes schedules. */
+const SCHEDULE_WRITE_ROUTES: MeProjection['routes'] = [
+  { path: apiRoutes.delete_api_schedules_schedule_name.path, methods: ['DELETE'] },
+  { path: apiRoutes.post_api_schedules_schedule_name_share.path, methods: ['POST'] },
+];
+
 /** A key session's projection with access control on (`owner_user_id` set, that owner as `principal`). */
 export function keySessionProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
@@ -194,7 +200,7 @@ export function keySessionProjection(overrides: Partial<MeProjection> = {}): MeP
     admin: false,
     public_resource_id: 'public',
     scopes: [],
-    routes: [],
+    routes: SCHEDULE_WRITE_ROUTES,
     route_patterns: [],
     sub_mcp: [],
     tools: [],

@@ -40,6 +40,7 @@ const EDITOR_ROUTES: MeProjection['routes'] = [
   { path: apiRoutes.post_api_presets_name_versions.path, methods: ['GET', 'POST'] },
   { path: apiRoutes.post_api_presets_name_rename.path, methods: ['POST'] },
   { path: apiRoutes.delete_api_presets_name.path, methods: ['GET', 'DELETE'] },
+  { path: apiRoutes.post_api_presets_name_share.path, methods: ['POST'] },
   { path: apiRoutes.post_api_presets_name_rollback.path, methods: ['POST'] },
   { path: apiRoutes.put_api_presets_name_versions_version_tags.path, methods: ['PUT'] },
 ];
@@ -104,6 +105,7 @@ describe('PresetDetail access', () => {
       'New version',
       'Edit details for paris_weather',
       'Rename preset paris_weather',
+      'Share preset paris_weather',
       'Delete preset paris_weather',
       'Roll back to version 2',
       'Edit tags for version 2',
@@ -122,6 +124,7 @@ describe('PresetDetail access', () => {
       screen.getByRole('button', { name: 'Edit details for paris_weather' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Rename preset paris_weather' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share preset paris_weather' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete preset paris_weather' })).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: 'Roll back to version 2' }),
@@ -285,10 +288,51 @@ describe('the stored-preset fault view', () => {
   });
 });
 
+describe('PresetDetail version history, by owner and grant', () => {
+  const HISTORY_ACTS = ['Roll back to version 2', 'Edit tags for version 2'];
+
+  it.each([
+    ['an editor', scoped(EDITOR_ROUTES)],
+    ['an administrator', fullProjection()],
+  ])("%s reads another person's preset's history with neither act", async (_, projection) => {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
+      client: detailClient({
+        getPreset: vi.fn().mockResolvedValue({ ...detail, owner: 'u-other', shared_with: '*' }),
+      }),
+      projection,
+    });
+    expect(await screen.findByRole('button', { name: 'View version 2' })).toBeInTheDocument();
+    for (const name of HISTORY_ACTS) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it('the owner with the grants is offered both acts', async () => {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
+      client: detailClient(),
+      projection: scoped(EDITOR_ROUTES),
+    });
+    for (const name of HISTORY_ACTS) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+
+  it('the owner without the grants reads the history with neither act', async () => {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
+      client: detailClient(),
+      projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
+    });
+    expect(await screen.findByRole('button', { name: 'View version 2' })).toBeInTheDocument();
+    for (const name of HISTORY_ACTS) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
+});
+
 describe('PresetVersions deep link', () => {
   it('marks the linked version row', async () => {
     renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" version={2} />,
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" version={2} />,
       {
         client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
         projection: fullProjection(),
@@ -301,7 +345,7 @@ describe('PresetVersions deep link', () => {
 
   it('says so when the linked version is not in the history', async () => {
     renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" version={9} />,
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" version={9} />,
       {
         client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
         projection: fullProjection(),

@@ -37,8 +37,11 @@ export interface AgentEditorFormProps {
   /** The copy the form opens on, as the page reads it now. */
   readonly initial: AgentDraft;
   readonly isNew: boolean;
-  /** The session may only read the template: every control disabled, no footer. */
-  readonly readOnly: boolean;
+  /**
+   * Why the session may only read the template, said above the form: every control disabled,
+   * no footer. `null` where it may save.
+   */
+  readonly readOnlyLine: string | null;
   /** The newest version the template has; `0` for a new agent. */
   readonly newestVersion: number;
   /** The page reopened the form after the person dropped its draft; it opens with focus on Save. */
@@ -116,7 +119,7 @@ function EditorFooter({
 export function AgentEditorForm({
   initial,
   isNew,
-  readOnly,
+  readOnlyLine,
   newestVersion,
   reopened = false,
   lineEnds,
@@ -166,6 +169,7 @@ export function AgentEditorForm({
     control.scrollIntoView({ block: 'center' });
     control.focus({ preventScroll: true });
   }, [refusal]);
+  const readOnly = readOnlyLine !== null;
   const disabled = save.isPending || readOnly;
   // A kind setting holding work its value does not carry yet (an upload) holds the save.
   const readiness = useFormReadiness();
@@ -193,8 +197,8 @@ export function AgentEditorForm({
         }}
       >
         {readOnly ? (
-          <p className="tai-muted" data-testid="agent-read-only">
-            Shared with you. Only its owner can change this agent.
+          <p role="status" className="tai-muted" data-testid="agent-read-only">
+            {readOnlyLine}
           </p>
         ) : null}
         <FormReadyScope value={readiness.hold}>

@@ -1,7 +1,8 @@
 /**
  * The stored files' ownership: each file row's visibility and Disabled badges, the
  * detail's badges, the owner's Share… and Delete (another person's file offers
- * neither), and the share it sends.
+ * neither), the Delete of a directory holding a file of the caller, and the share it
+ * sends.
  */
 import { ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
@@ -10,7 +11,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StoragePage } from './StoragePage';
-import { fullProjection, renderWithProviders, storedFile, type StubApiClient } from './test-utils';
+import {
+  fullProjection,
+  renderWithProviders,
+  scopedProjection,
+  storedFile,
+  type StubApiClient,
+} from './test-utils';
 
 const INFO = {
   present: true,
@@ -72,6 +79,48 @@ describe('Storage — ownership', () => {
     expect(
       within(theirs).queryByRole('button', { name: 'Delete theirs.md' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers Delete on a directory holding a file of the caller, at any depth, and on no other', async () => {
+    renderStorage({
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [
+          storedFile('mixed/deep/mine.md'),
+          storedFile('mixed/theirs.md', { owner: 'u-other', shared_with: '*' }),
+          storedFile('theirs/a.md', { owner: 'u-other', shared_with: '*' }),
+        ],
+      }),
+    });
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('theirs')).toBeInTheDocument();
+    expect(
+      within(table).getByRole('button', { name: 'Delete your files under mixed' }),
+    ).toBeInTheDocument();
+    expect(
+      within(table).queryByRole('button', { name: 'Delete your files under theirs' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers an owner whose role only reads storage neither Share… nor Delete, on a file or a directory', async () => {
+    renderWithProviders(<StoragePage search={{ id: 'docs/mine.md' }} />, {
+      client: {
+        getStorageInfo: vi.fn().mockResolvedValue(INFO),
+        listStorageResources: vi
+          .fn()
+          .mockResolvedValue({ resources: [storedFile('docs/mine.md')] }),
+        readStorageResource: vi.fn().mockResolvedValue(entry('docs/mine.md')),
+      },
+      projection: scopedProjection([['GET', '/api/storage/resources']]),
+    });
+
+    const mine = await screen.findByRole('region', { name: 'docs/mine.md' });
+    expect(
+      await within(mine).findByRole('button', { name: 'Download docs/mine.md' }),
+    ).toBeInTheDocument();
+    expect(await within(mine).findByText('Private')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Share / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument();
   });
 
   it("offers no Delete while the stored files' read is unanswered", async () => {

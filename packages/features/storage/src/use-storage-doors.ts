@@ -22,6 +22,8 @@ export interface StorageDoors {
   readonly download: boolean;
   readonly upload: StorageDoor | null;
   readonly deleteDoor: StorageDoor | null;
+  /** Whether a stored file's share reaches its door, on the storage doors alone. */
+  readonly share: boolean;
   readonly render: boolean;
   readonly clearCache: boolean;
   /** Whether the deployment mounts the templates doors. */
@@ -46,6 +48,7 @@ export function useStorageDoors(surfaces: StorageInfo['surfaces']): StorageDoors
     download: storageRead,
     upload: pick(storageWrite, templates && reaches('/api/upload-template', 'POST')),
     deleteDoor: pick(storageWrite, templates && reaches('/api/delete-template', 'POST')),
+    share: storageWrite,
     render: templates && reaches('/api/render-template', 'POST'),
     clearCache: templates && reaches('/api/clear-templates-cache', 'POST'),
     templatesMounted: templates,

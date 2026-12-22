@@ -1,6 +1,6 @@
 /** The Storage list's ExplorerView wiring: each file row opens the object's detail
  * (`?id=`), carries no actions and, for a stored file, its visibility; a folder row
- * carries its delete-directory action. */
+ * carries its delete-directory action, which deletes the caller's own files under it. */
 import type { StoredFileRow } from '@tai42/api-client';
 import {
   AppLink,
@@ -10,7 +10,9 @@ import {
   ExplorerView,
   type Folder,
   OwnershipBadges,
+  ownsRecord,
   TD,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -58,7 +60,8 @@ function ResourceLink({
 
 /** The resource id list explored through the shared {@link ExplorerView}: path-shaped
  * ids fold into virtual folders, and a folder carries the delete-directory action for
- * its own prefix when the caller reaches a delete door. */
+ * its own prefix when the caller reaches a delete door and owns a file under it. The
+ * templates door names no owner, so there every folder carries it. */
 export function ResourceExplorer({
   ids,
   fileRows,
@@ -83,6 +86,18 @@ export function ResourceExplorer({
   readonly onOpen: (id: string) => void;
   readonly onDeleteDir: ((dir: string) => void) | null;
 }): ReactNode {
+  const { state } = useCapabilities();
+  const ownFolderIds =
+    fileRows === undefined
+      ? null
+      : new Set(
+          deriveFolders(
+            [...fileRows.values()]
+              .filter((row) => ownsRecord(state, row.owner))
+              .map((row) => row.id),
+          ).map((folder) => folder.id),
+        );
+
   const renderRow = (id: string): ReactNode => (
     <>
       <TD className="tai-table-id" style={{ overflowWrap: 'anywhere' }}>
@@ -124,17 +139,18 @@ export function ResourceExplorer({
   const renderFolderActions =
     onDeleteDir === null
       ? undefined
-      : (folder: Folder): ReactNode => (
-          <Button
-            variant="ghost"
-            aria-label={`Delete directory ${folder.id}`}
-            onClick={() => {
-              onDeleteDir(folder.id);
-            }}
-          >
-            Delete
-          </Button>
-        );
+      : (folder: Folder): ReactNode =>
+          ownFolderIds !== null && !ownFolderIds.has(folder.id) ? null : (
+            <Button
+              variant="ghost"
+              aria-label={`Delete your files under ${folder.id}`}
+              onClick={() => {
+                onDeleteDir(folder.id);
+              }}
+            >
+              Delete
+            </Button>
+          );
 
   return (
     <ExplorerView<string>
