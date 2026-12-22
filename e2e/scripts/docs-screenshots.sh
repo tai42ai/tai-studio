@@ -57,7 +57,8 @@
 #                    token; any other stack stops the run at setup. Unset, it builds and
 #                    boots the docs-demo stack as described above.
 #   SKIP_SPA_BUILD   set to 1 to reuse an existing apps/studio/dist (fast reruns)
-#   KEEP_UP          set to 1 to leave the skeleton running after capture (debug)
+#   KEEP_UP          set to 1 to leave the skeleton and its sessions' computes running
+#                    after capture (debug)
 #   ONLY             comma-separated frame names to capture just those screens (e.g.
 #                    ONLY=states-list,states-record); unset captures every screen. The
 #                    full seed always runs — ONLY narrows only the capture shot list.
@@ -254,9 +255,31 @@ if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
   # --- 4. Boot the docs-demo skeleton -----------------------------------------
   log "booting docs-demo skeleton (manifest: ${MANIFEST_PATH})"
   BOOT_LOG="$(mktemp "${TMPDIR:-/tmp}/docs-shots-boot.XXXXXX")"
+  # The sandbox root is this run's own: teardown ends every compute under it.
+  SANDBOX_FAKE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/docs-shots-sandbox.XXXXXX")"
+  export SANDBOX_FAKE_ROOT
   # Boot in its own process group so teardown reaps the whole group in one kill.
   spawn_group bash "${E2E_DIR}/boot/boot.sh" >"${BOOT_LOG}" 2>&1 </dev/null
   BOOT_PID="${SPAWNED_PID}"
+
+  # A session's compute outlives the server that started it. A boot that failed before its
+  # server made one left the root empty, and its interpreter may lack the fixtures.
+  end_sandbox_computes() {
+    if [[ -n "$(ls -A "${SANDBOX_FAKE_ROOT}")" ]]; then
+      log "ending the sandbox computes under ${SANDBOX_FAKE_ROOT}"
+      "${MONOREPO_DIR}/.venv/bin/python" - "${SANDBOX_FAKE_ROOT}" <<'PY' || die "the sandbox computes under ${SANDBOX_FAKE_ROOT} were not ended cleanly"
+import asyncio
+import sys
+from pathlib import Path
+
+from tai42_e2e_fixtures.sandbox_compute_processes import end_processes_under
+
+leaks = asyncio.run(end_processes_under(Path(sys.argv[1]).resolve()))
+sys.exit("\n".join(leak.describe_leak() for leak in leaks) or None)
+PY
+    fi
+    rm -rf "${SANDBOX_FAKE_ROOT}"
+  }
 
   teardown() {
     # The registry fixture is reaped even under KEEP_UP — it is capture-only scaffolding,
@@ -269,6 +292,10 @@ if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
     # Job control made BOOT_PID a process-group leader; kill the whole group.
     kill -- -"${BOOT_PID}" 2>/dev/null || true
     pkill -f "tai serve .*--port ${STUDIO_PORT}" 2>/dev/null || true
+    # The status is the kill's own; the wait is for the server's end, after which nothing
+    # starts a compute.
+    wait "${BOOT_PID}" 2>/dev/null || true
+    end_sandbox_computes
   }
   trap teardown EXIT
 
