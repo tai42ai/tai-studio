@@ -150,7 +150,7 @@
        labels in both themes. A badge label is a `-text` member over its own
        tint, and that tint can sit on a row that is tinted too (a hovered or
        highlighted row, a diff row), so the values are set to clear 4.5:1 there:
-       `badge-contrast.test.tsx` computes every such stack in both themes. */
+       `row-ground-contrast.test.tsx` computes every such stack in both themes. */
     --tai-color-ok-text: #065f46;
     --tai-dark-color-ok-text: #34d399;
     --tai-color-err-text: #b91c1c;

@@ -330,6 +330,12 @@
     border-radius: var(--tai-radius-sm);
   }
 
+  /* On the accent tint of a hovered or selected table row the accent falls below 4.5:1.
+     `:where()` adds no weight, so a link's own states keep their ink. */
+  :where(.tai-table tbody tr:hover, .tai-table tbody tr[data-selected='true']) .tai-link {
+    color: var(--tai-color-accent-on-tint);
+  }
+
   .tai-link:hover {
     color: var(--tai-color-accent-hover);
   }

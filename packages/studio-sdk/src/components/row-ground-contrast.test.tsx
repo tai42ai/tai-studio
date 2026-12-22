@@ -1,20 +1,24 @@
 /**
- * A badge's label clears the 4.5:1 body-text floor on every row ground it is drawn
- * over, in both themes, computed from the token values so it can never drift into
- * a comment.
+ * A badge's label and a `.tai-link` clear the 4.5:1 body-text floor on the row grounds
+ * named here, in both themes, computed from the token values so it can never drift
+ * into a comment.
  *
  * A badge paints a TRANSLUCENT tint, so what its label is read against is the tint
- * composited over whatever row sits under it, and the row may be tinted itself:
+ * composited over whatever row sits under it, and the row may be tinted itself. A
+ * badge is checked over:
  *
- *  - a table row at rest shows the page or panel ground through it;
- *  - a hovered row, and a row a screen marks as highlighted, take the accent tint;
- *  - a JSON diff row takes its kind's semantic tint and carries the badge naming
+ *  - a table row at rest, which shows the page or panel ground through it;
+ *  - a hovered row, and a row a screen marks as highlighted, which take the accent tint;
+ *  - a JSON diff row, which takes its kind's semantic tint and carries the badge naming
  *    that kind.
  *
+ * A link is checked over a row at rest, a hovered row, and a selected row, whose cells
+ * take the accent tint over the row's own, hovered or not.
+ *
  * Each of those is checked over the three grounds a table is laid on (the page,
- * the surface and a raised panel such as a card or a dialog). The badge pairs and
- * the hover ground are read from the sheet, and the diff rows from a rendered
- * `JsonDiff`, so a change to either is held to the same floor.
+ * the surface and a raised panel such as a card or a dialog). The badge and link inks
+ * and the hovered and selected grounds are read from the sheet, and the diff rows from
+ * a rendered `JsonDiff`, so a change to either is held to the same floor.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -30,7 +34,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const tokenSheet = withoutComments(readFileSync(resolve(here, 'tokens.css'), 'utf8'));
 const sheet = readRules(readFileSync(resolve(here, 'components.css'), 'utf8'));
 
-/** The WCAG floor for a badge label: 11 px normal-weight text is body text. */
+/** The WCAG floor for a badge label and a link: both are body text. */
 const FLOOR = 4.5;
 
 type Theme = 'light' | 'dark';
@@ -135,6 +139,49 @@ function hoverGround(): string {
   return value.value;
 }
 
+/** The selector of a selected table row's cells. */
+const SELECTED_CELLS = ".tai-table tbody tr[data-selected='true'] > td";
+
+/** The tint a selected row lays over its cells. */
+function selectedTint(): string {
+  const layers = declared(SELECTED_CELLS, 'background-image') ?? '';
+  const [from, to] = [...layers.matchAll(/var\(--tai-color-[\w-]+\)/g)].map(([value]) => value);
+  if (from === undefined || from !== to) throw new Error('no single tint on a selected row');
+  return from;
+}
+
+/** The rows whose links the sheet gives another ink than a resting link's. */
+const TINTED_ROWS = ['.tai-table tbody tr:hover', ".tai-table tbody tr[data-selected='true']"];
+
+/** The ink of a link at rest, or in a tinted row. */
+function linkInk(tinted: boolean): string {
+  const selector = tinted ? `:where(${TINTED_ROWS.join(', ')}) .tai-link` : '.tai-link';
+  const value = declared(selector, 'color');
+  if (value === undefined) throw new Error(`${selector} declares no color`);
+  return value;
+}
+
+interface LinkCase {
+  readonly theme: Theme;
+  readonly ground: string;
+  readonly row: string;
+  readonly tints: readonly string[];
+  readonly ink: string;
+}
+
+function linkCases(): LinkCase[] {
+  const [hover, selected] = [hoverGround(), selectedTint()];
+  const rows = [
+    { row: 'resting', tints: [], ink: linkInk(false) },
+    { row: 'hovered', tints: [hover], ink: linkInk(true) },
+    { row: 'selected', tints: [selected], ink: linkInk(true) },
+    { row: 'hovered selected', tints: [hover, selected], ink: linkInk(true) },
+  ];
+  return THEMES.flatMap((theme) =>
+    GROUNDS.flatMap((ground) => rows.map((row) => ({ theme, ground, ...row }))),
+  );
+}
+
 /** Every JSON diff row a rendered `JsonDiff` draws: its row class and its badge's classes. */
 function diffRows(): { row: string; badge: string }[] {
   const { container, unmount } = render(
@@ -205,6 +252,17 @@ describe('badge label contrast over every row ground', () => {
       const fill = over(resolveColour(background, theme), row);
       const label = over(resolveColour(color, theme), fill);
       expect(contrast(label, fill)).toBeGreaterThanOrEqual(FLOOR);
+    },
+  );
+});
+
+describe('link contrast over every row ground', () => {
+  it.each(linkCases())(
+    '$theme, $ground, $row row: a link clears the floor',
+    ({ theme, ground, tints, ink }) => {
+      const base = resolveColour(authored(ground, theme), theme);
+      const row = tints.reduce((under, tint) => over(resolveColour(tint, theme), under), base);
+      expect(contrast(over(resolveColour(ink, theme), row), row)).toBeGreaterThanOrEqual(FLOOR);
     },
   );
 });
