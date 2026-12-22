@@ -19,7 +19,7 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { type CloseInput, closeInputErrors, seedCloseInput } from './closeInput';
 import { OrphanCloseFields } from './OrphanCloseFields';
@@ -65,11 +65,8 @@ export function EditDeclarationsDialog({
   const input = closeInput ?? { value: {}, unfillable: null };
   const errors = closeInputErrors(inputSchema, input.value);
   const closeReady = input.unfillable === null && Object.keys(errors).length === 0;
-  // A disabled fieldset does not stop a file drop or a file still being read.
-  const latestValue = useRef(value);
 
   const onDeclarationsChange = (next: unknown): void => {
-    latestValue.current = next;
     setValue(next);
     // The list answers the values it was refused for; other values may leave out others.
     setOrphans(null);
@@ -96,12 +93,6 @@ export function EditDeclarationsDialog({
     } catch (error) {
       const found = reconcileOrphans(error);
       if (found !== null) {
-        if (latestValue.current !== value) {
-          throw new Error(
-            'The save was refused, and the declarations changed while it ran. Save again.',
-            { cause: error },
-          );
-        }
         setOrphans(found);
         setCloseInput((current) => current ?? seedCloseInput(attachment.template, inputSchema));
       }

@@ -81,10 +81,10 @@ function ancestorChain(element: HTMLElement): HTMLElement[] {
  *
  * @returns whether the focus actually landed.
  */
-export function focusAsFallback(element: HTMLElement): boolean {
+export function focusAsFallback(element: HTMLElement, options?: FocusOptions): boolean {
   const borrowed = !element.hasAttribute('tabindex');
   if (borrowed) element.setAttribute('tabindex', '-1');
-  element.focus();
+  element.focus(options);
   if (element.ownerDocument.activeElement !== element) {
     if (borrowed) element.removeAttribute('tabindex');
     return false;
@@ -112,13 +112,15 @@ function returnFocusToChain(
 ): void {
   if (activeElement !== null && activeElement !== body) return;
   for (const element of chain) {
-    if (element.isConnected && focusAsFallback(element)) return;
+    if (element.isConnected && focusAsFallback(element, { preventScroll: true })) return;
   }
 }
 
 /**
  * When `root` leaves the document with focus inside it, the reader is put back at its
- * nearest ancestor still in the document, unless the page itself placed the focus.
+ * nearest ancestor still in the document, unless the page itself placed the focus. The
+ * landing does not scroll the page, and a place the page takes only when nothing holds the
+ * focus comes after it.
  *
  * The cleanup runs before React detaches anything, so which ancestors leave too is
  * known only once the commit is done: the landing waits for the microtask after it.

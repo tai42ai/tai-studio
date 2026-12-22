@@ -100,7 +100,7 @@ export interface MapperZonesProps {
   readonly pendingScopes: readonly string[];
   readonly interactive: boolean;
   readonly readOnly: boolean;
-  readonly onAssign: (body: AddUrlToScopeBody) => void;
+  readonly onAssign: (body: AddUrlToScopeBody, onSettled: () => void) => void;
   /** An add-route submit began, before the row's own checks. */
   readonly onSubmitStart: () => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
@@ -142,9 +142,13 @@ function RealScopeZone({
       chips={zoneChips}
       interactive={interactive}
       emptyNote="Drag a route here to map it."
-      onRemoveChip={(data) => {
-        onRemoveScopeChip(data, urls.length <= 1);
-      }}
+      onRemoveChip={
+        readOnly
+          ? undefined
+          : (data) => {
+              onRemoveScopeChip(data, urls.length <= 1);
+            }
+      }
       removeLabelOf={(data) => `Remove URL ${data.url}`}
       headerAction={
         readOnly ? null : (

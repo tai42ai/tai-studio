@@ -3,19 +3,17 @@
  * line while the read loads, and the server's text with Retry where its first read fails.
  */
 import type { MeLimits } from '@tai42/api-client';
-import { ActionButton, errorMessage, Skeleton, useFocusReturnOnLeave } from '@tai42/studio-sdk';
+import { ActionButton, errorMessage, Skeleton } from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 interface LimitsLineProps {
   readonly limits: UseQueryResult<MeLimits>;
 }
 
 function FailedLimits({ limits }: LimitsLineProps): ReactNode {
-  const root = useRef<HTMLDivElement>(null);
-  useFocusReturnOnLeave(root);
   return (
-    <div ref={root} role="alert" className="tai-row">
+    <div role="alert" className="tai-row">
       <span>{errorMessage(limits.error)}</span>
       <ActionButton
         type="button"

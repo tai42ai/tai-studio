@@ -8,7 +8,7 @@
  * unassigned bucket also render their HTTP methods as a secondary label.
  */
 import { useDraggable } from '@dnd-kit/core';
-import { CloseIcon } from '@tai42/studio-sdk';
+import { ActionButton, CloseIcon } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
 /** Where a chip currently lives — its origin zone. */
@@ -73,7 +73,7 @@ export function ScopeItemChip({
 }: {
   readonly data: ChipData;
   readonly interactive: boolean;
-  /** When present (and `interactive`), renders the inline remove control. */
+  /** When present, renders the inline remove control, held while not `interactive`. */
   readonly onRemove?: (data: ChipData) => void;
   readonly removeLabel?: string;
 }): ReactNode {
@@ -97,7 +97,7 @@ export function ScopeItemChip({
 
   return (
     <span className="tai-chip tai-chip-static" style={chipStyle}>
-      <button
+      <ActionButton
         ref={setNodeRef}
         type="button"
         style={dragStyle}
@@ -107,18 +107,19 @@ export function ScopeItemChip({
       >
         <span>{data.url}</span>
         {kindLabel === '' ? null : <span style={methodsStyle}>{kindLabel}</span>}
-      </button>
-      {interactive && onRemove !== undefined ? (
-        <button
+      </ActionButton>
+      {onRemove !== undefined ? (
+        <ActionButton
           type="button"
           style={removeStyle}
           aria-label={removeLabel ?? `Remove ${data.url}`}
+          aria-disabled={!interactive}
           onClick={() => {
             onRemove(data);
           }}
         >
           <CloseIcon />
-        </button>
+        </ActionButton>
       ) : null}
     </span>
   );

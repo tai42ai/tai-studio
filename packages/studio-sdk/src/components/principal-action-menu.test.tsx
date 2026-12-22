@@ -102,6 +102,36 @@ describe('PrincipalActionMenu', () => {
     expect(screen.queryByRole('dialog', { name: 'Rename Robot' })).toBeNull();
   });
 
+  it('keeps the focus in the name field when Enter renames, and renames once', async () => {
+    const user = userEvent.setup();
+    let refuse: (error: Error) => void = () => undefined;
+    const updatePrincipal = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
+    renderMenu({ updatePrincipal });
+    await choose('Rename…');
+    const name = screen.getByLabelText('Display name');
+    await user.clear(name);
+    await user.type(name, 'Helper{Enter}');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    });
+    expect(name).not.toHaveAttribute('disabled');
+    expect(name).toHaveAttribute('readonly');
+    expect(name).toHaveFocus();
+    await user.keyboard('x{Enter}');
+    expect(name).toHaveValue('Helper');
+    expect(updatePrincipal).toHaveBeenCalledTimes(1);
+
+    refuse(refusal('name taken', 409));
+    expect(await screen.findByText('name taken')).toBeInTheDocument();
+    expect(name).not.toHaveAttribute('readonly');
+    expect(name).toHaveFocus();
+  });
+
   it('asks once before disabling, with the line for another principal', async () => {
     const { api } = renderMenu();
     await choose('Disable');

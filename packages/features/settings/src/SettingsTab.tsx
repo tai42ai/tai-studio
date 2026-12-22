@@ -180,7 +180,7 @@ export function SettingsTab({ readOnly, lineEnds }: SettingsTabProps): ReactNode
           <Button
             type="button"
             variant="primary"
-            disabled={!hasEdits}
+            aria-disabled={!hasEdits}
             onClick={() => {
               lineEnds.opened();
               mutation.mutate(pending);

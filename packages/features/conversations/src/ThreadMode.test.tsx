@@ -4,9 +4,10 @@
  * the loud failure of both the read and the flip — a read-only session sees the
  * refusal, never a hidden control.
  */
-import { ApiError } from '@tai42/api-client';
+import { type ApiClient, ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -134,4 +135,37 @@ describe('ThreadMode', () => {
       screen.getByRole('checkbox', { name: 'Agent replies automatically' }),
     ).toBeInTheDocument();
   });
+
+  it.each(['lands', 'is refused'])(
+    'keeps the focus on the box while the flip runs and after it %s, and flips once',
+    async (end) => {
+      const user = userEvent.setup();
+      const flip = deferred<Awaited<ReturnType<ApiClient['setConversationThreadMode']>>>();
+      const setConversationThreadMode = vi.fn(() => flip.promise);
+      renderMode({
+        getConversationThreadMode: vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' }),
+        setConversationThreadMode,
+      });
+      const box = await screen.findByRole('checkbox', { name: 'Agent replies automatically' });
+      box.focus();
+      await user.keyboard(' ');
+      await waitFor(() => {
+        expect(box).toHaveAttribute('aria-disabled', 'true');
+      });
+      expect(box).not.toHaveAttribute('disabled');
+      expect(box).toHaveFocus();
+      await user.keyboard(' ');
+      expect(setConversationThreadMode).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        if (end === 'lands') flip.resolve({ mode: 'manual', source: 'thread' });
+        else flip.reject(new ApiError('flip denied', 403));
+        await flip.promise.catch(() => undefined);
+      });
+      await waitFor(() => {
+        expect(box).not.toHaveAttribute('aria-disabled');
+      });
+      expect(box).toHaveFocus();
+    },
+  );
 });

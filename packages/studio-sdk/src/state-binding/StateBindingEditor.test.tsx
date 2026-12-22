@@ -148,6 +148,19 @@ describe('StateBindingEditor', () => {
     expect(screen.getByText('No state bound')).toBeInTheDocument();
   });
 
+  it('keeps the focus in the page as each attached state is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Attach a state' }));
+    await user.click(screen.getByRole('button', { name: 'Attach a state' }));
+    for (const left of [1, 0]) {
+      screen.getAllByRole('button', { name: 'Remove state (unset)' }).at(-1)?.focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryAllByRole('button', { name: 'Remove state (unset)' })).toHaveLength(left);
+      expect(document.body).not.toHaveFocus();
+    }
+  });
+
   it('edits the input injections of an attach', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

@@ -275,4 +275,17 @@ describe('InjectionList', () => {
     expect(saves.at(-1)).toEqual([{ ...WITH_PARAMS, params: null }]);
     expect(screen.queryByRole('textbox', { name: 'Injection params 1' })).not.toBeInTheDocument();
   });
+
+  it('keeps the focus in the page as each input is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Add input' }));
+    await user.click(screen.getByRole('button', { name: 'Add input' }));
+    for (const name of ['Remove input 2', 'Remove input 1']) {
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    }
+  });
 });

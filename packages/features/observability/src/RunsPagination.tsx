@@ -4,7 +4,7 @@
  * error so each retries the right fetch). The keyboard focus stays at the end of the
  * rows where the control pressed leaves the page.
  */
-import { errorMessage, LeavingButton } from '@tai42/studio-sdk';
+import { Button, errorMessage } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 export interface RunsPaginationProps {
@@ -21,9 +21,14 @@ function LoadMore({
 }: Pick<RunsPaginationProps, 'isFetchingNextPage' | 'onFetchNext'>): ReactNode {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--tai-space-3)' }}>
-      <LeavingButton onClick={onFetchNext} pending={isFetchingNextPage} pendingLabel="Loading">
+      <Button
+        type="button"
+        onClick={onFetchNext}
+        pending={isFetchingNextPage}
+        pendingLabel="Loading"
+      >
         Load more
-      </LeavingButton>
+      </Button>
     </div>
   );
 }
@@ -47,7 +52,9 @@ function FailedLoadMore({
       <span style={{ color: 'var(--tai-color-err-text)' }}>
         Could not load more runs: {errorMessage(error)}
       </span>
-      <LeavingButton onClick={onFetchNext}>Retry</LeavingButton>
+      <Button type="button" onClick={onFetchNext}>
+        Retry
+      </Button>
     </div>
   );
 }

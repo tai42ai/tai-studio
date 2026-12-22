@@ -253,7 +253,10 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     // rewriting and strand its key: the door is shut, with the reason on the field.
     await user.type(screen.getByLabelText('API_KEY'), 'second-PLAINTEXT');
     expect(screen.getByText('Storing the previous secret')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Use secret' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Use secret' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     commitPaste();
     await waitFor(() => {
@@ -420,7 +423,7 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
 
       await user.type(screen.getByLabelText('API_KEY'), 'plaintext');
       const useSecret = screen.getByRole('button', { name: 'Use secret' });
-      expect(useSecret).toBeEnabled();
+      expect(useSecret).not.toHaveAttribute('aria-disabled');
       await user.click(useSecret);
 
       await waitFor(() => {
@@ -459,7 +462,10 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save config/ })).toBeDisabled();
     await user.type(screen.getByLabelText('API_KEY'), 'plaintext');
-    expect(screen.getByRole('button', { name: 'Use secret' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Use secret' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('leaves the doors open when a paste after a confirmed one is refused by the reload gate', async () => {
@@ -525,7 +531,10 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save config/ })).toBeDisabled();
     await user.type(screen.getByLabelText('API_KEY'), 'plaintext');
-    expect(screen.getByRole('button', { name: 'Use secret' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Use secret' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('shows the first line and the holders of a combined op refused for a held unpick', async () => {
@@ -605,7 +614,7 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     await user.type(screen.getByLabelText('API_KEY'), 'plaintext');
 
     const useSecret = screen.getByRole('button', { name: 'Use secret' });
-    expect(useSecret).toBeDisabled();
+    expect(useSecret).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Save changes before adding a secret')).toBeInTheDocument();
     await user.click(useSecret);
     expect(setMcpSecretEnv).not.toHaveBeenCalled();
@@ -639,7 +648,7 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     await user.type(screen.getByLabelText('Secret value'), 'plaintext');
 
     const useSecret = screen.getByRole('button', { name: 'Use secret' });
-    expect(useSecret).toBeDisabled();
+    expect(useSecret).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Name this variable before adding a secret')).toBeInTheDocument();
     await user.click(useSecret);
     expect(setMcpSecretEnv).not.toHaveBeenCalled();

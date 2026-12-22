@@ -149,7 +149,7 @@ function RenameDialog({
           <TextInput
             value={name}
             autoComplete="off"
-            disabled={isPending}
+            readOnly={isPending}
             onChange={(event) => {
               setName(event.target.value);
             }}

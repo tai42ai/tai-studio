@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import type { ComponentProps, ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { EditDeclarationsDialog } from './EditDeclarationsDialog';
 import { clickWhenInteractable, renderWithFullAccess, type StubApiClient } from './test-utils';
@@ -23,8 +23,6 @@ const CLOSE_INPUT_MESSAGE =
 
 const NOT_AN_OBJECT_MESSAGE =
   'The close input must be an object. Fill it in to close these records.';
-const CHANGED_MESSAGE =
-  'The save was refused, and the declarations changed while it ran. Save again.';
 
 const FIRST = { subject: 't-001', kind: 'thread', id: 'n1', label: 'First open note' };
 const SECOND = { subject: 't-002', kind: 'thread', id: 'n2', label: 'Second open note' };
@@ -317,7 +315,7 @@ describe('EditDeclarationsDialog', () => {
     expect(tag).toBeEnabled();
   });
 
-  it('lists no records when a dropped file changed the declarations while the save ran', async () => {
+  it('takes no file dropped while the save runs, and lists the records of its refusal', async () => {
     const user = userEvent.setup({ delay: null });
     let refuse: (error: unknown) => void = () => undefined;
     const patch = vi.fn().mockReturnValueOnce(
@@ -340,19 +338,16 @@ describe('EditDeclarationsDialog', () => {
     await waitFor(() => {
       expect(patch).toHaveBeenCalledTimes(1);
     });
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+    onTestFinished(() => {
+      read.mockRestore();
+    });
     fireEvent.drop(screen.getByText(/^Drag & drop a file here/), {
       dataTransfer: { files: [new File(['x'], 'x.txt', { type: 'text/plain' })] },
     });
-    await screen.findByText(/x\.txt/);
     refuse(orphanRefusal(FIRST));
-    expect(await screen.findByText(CHANGED_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: HEADING })).not.toBeInTheDocument();
-    patch.mockResolvedValueOnce({});
-    await submit(user, 'Save changes');
-    await waitFor(() => {
-      expect(patch).toHaveBeenCalledTimes(2);
-    });
-    expect(patch.mock.calls[1]?.[2]).not.toHaveProperty('options');
+    await screen.findByRole('region', { name: HEADING });
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('replaces the list whole when records share subject, kind and id', async () => {

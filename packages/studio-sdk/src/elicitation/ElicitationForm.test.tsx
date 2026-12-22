@@ -63,17 +63,31 @@ describe('ElicitationForm', () => {
     expect(within(actions as HTMLElement).getByRole('button', { name: 'Cancel' })).toBeVisible();
   });
 
-  it('disables both actions while an answer is in flight', () => {
-    render(
+  it('keeps the focus on Submit while an answer is in flight, and submits once', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const form = (busy: boolean) => (
       <ElicitationForm
         message="Where to?"
         schema={schema}
-        onSubmit={vi.fn()}
+        onSubmit={onSubmit}
         onCancel={vi.fn()}
-        busy
-      />,
+        busy={busy}
+      />
     );
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    const { rerender } = render(form(false));
+    await user.type(screen.getByRole('textbox', { name: 'City' }), 'London');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    submit.focus();
+    await user.keyboard('{Enter}');
+    rerender(form(true));
+
+    expect(submit).not.toHaveAttribute('disabled');
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveAccessibleName('Submitting…');
+    expect(submit).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 

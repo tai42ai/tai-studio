@@ -16,6 +16,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useFieldControl } from './field';
+import { ActionButton } from './primitives';
 
 export interface CompletionInputProps {
   readonly value: string;
@@ -134,7 +135,7 @@ export function CompletionInput({
         >
           {suggestions.map((suggestion) => (
             <li key={suggestion} role="presentation">
-              <button
+              <ActionButton
                 type="button"
                 role="option"
                 aria-selected={false}
@@ -144,7 +145,7 @@ export function CompletionInput({
                 }}
               >
                 {suggestion}
-              </button>
+              </ActionButton>
             </li>
           ))}
         </ul>

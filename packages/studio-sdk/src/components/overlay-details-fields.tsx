@@ -35,6 +35,10 @@ export interface OverlayDetails {
 export interface OverlayDetailsFieldsProps {
   readonly value: OverlayDetails;
   readonly onChange: (next: OverlayDetails) => void;
+  /**
+   * The write these fields feed is in flight: the tags are disabled, and the name is read-only, so
+   * an `Enter` in it that sent the caller's form leaves the focus there.
+   */
   readonly disabled?: boolean;
   /**
    * The tool's real name, shown as the display-name input's placeholder so an empty
@@ -76,7 +80,7 @@ export function OverlayDetailsFields({
             onChange({ ...value, displayName: event.target.value });
           }}
           placeholder={namePlaceholder}
-          disabled={disabled}
+          readOnly={disabled}
         />
       </Field>
       <Field label="Tags" description="Your own labels for grouping and filtering." group>

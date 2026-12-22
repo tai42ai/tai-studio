@@ -812,22 +812,24 @@
      larger hit target, so hovering the label is hovering the control and moves
      the box with it; the label's own ink is already the strongest body ink there
      is, so there is nothing above it for the label itself to move to. */
-  .tai-checkbox:hover:not(:disabled),
+  .tai-checkbox:hover:not(:disabled):not([aria-disabled='true']),
   .tai-radio:hover:not(:disabled),
-  .tai-choice:hover > .tai-checkbox:not(:disabled),
+  .tai-choice:hover > .tai-checkbox:not(:disabled):not([aria-disabled='true']),
   .tai-choice:hover > .tai-radio:not(:disabled) {
     border-color: var(--tai-color-text);
   }
 
   /* A checked box keeps its accent GROUND and moves to the hover member of the
      ramp instead. `:not()` carries its argument's specificity, so the rule above
-     sits at (0,3,0) / (0,4,0) and would otherwise repaint the checked boundary
-     the plain text colour while the fill stayed accent; these selectors match
-     its arithmetic and come after it. */
-  .tai-checkbox[data-state='checked']:hover:not(:disabled),
-  .tai-checkbox[data-state='indeterminate']:hover:not(:disabled),
-  .tai-choice:hover > .tai-checkbox[data-state='checked']:not(:disabled),
-  .tai-choice:hover > .tai-checkbox[data-state='indeterminate']:not(:disabled) {
+     sits at (0,4,0) / (0,5,0) for a checkbox and would otherwise repaint the
+     checked boundary the plain text colour while the fill stayed accent; these
+     selectors match its arithmetic and come after it. */
+  .tai-checkbox[data-state='checked']:hover:not(:disabled):not([aria-disabled='true']),
+  .tai-checkbox[data-state='indeterminate']:hover:not(:disabled):not([aria-disabled='true']),
+  .tai-choice:hover
+    > .tai-checkbox[data-state='checked']:not(:disabled):not([aria-disabled='true']),
+  .tai-choice:hover
+    > .tai-checkbox[data-state='indeterminate']:not(:disabled):not([aria-disabled='true']) {
     background: var(--tai-color-accent-hover);
     border-color: var(--tai-color-accent-hover);
   }
@@ -847,6 +849,7 @@
      every other control uses rather than a hidden one. `.tai-radio-indicator`
      paints its own background and is unaffected. */
   .tai-checkbox:disabled,
+  .tai-checkbox[aria-disabled='true'],
   .tai-radio:disabled {
     background: var(--tai-color-surface-disabled);
     color: var(--tai-color-text-disabled);

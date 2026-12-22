@@ -242,6 +242,49 @@ describe('McpServersSection — the include/exclude lists are checked against th
     });
   });
 
+  it.each([
+    ['Included', 'Add to included tools'],
+    ['Excluded', 'Add to excluded tools'],
+  ])('keeps the focus on the add button of the %s list once it has added', async (list, act) => {
+    const user = userEvent.setup();
+    renderWithProviders(<McpServersSection />, {
+      client: editorClient({ title: 'srv' }, [{ name: 'a' }]),
+    });
+    await screen.findByTestId('mcp-entry-0');
+    await user.click(await screen.findByRole('combobox', { name: `${list} tools: choose a tool` }));
+    await user.click(await screen.findByRole('option', { name: 'a' }));
+    const add = screen.getByRole('button', { name: act });
+    add.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('button', { name: 'Remove a' })).toBeInTheDocument();
+    expect(add).toHaveFocus();
+    expect(add).not.toHaveAttribute('disabled');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('button', { name: 'Remove a' })).toHaveLength(1);
+  });
+
+  it('moves the focus to the next tool as one is removed, then to the last, and keeps it in the page', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<McpServersSection />, {
+      client: editorClient({ title: 'srv', exclude: ['a', 'b', 'c'] }, [
+        { name: 'a' },
+        { name: 'b' },
+        { name: 'c' },
+      ]),
+    });
+    await screen.findByRole('button', { name: 'Remove a' });
+    screen.getByRole('button', { name: 'Remove b' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove c' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove a' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('button', { name: 'Remove a' })).toBeNull();
+    expect(document.body).not.toHaveFocus();
+  });
+
   it('offers every advertised tool to include, found by its description too', async () => {
     const user = userEvent.setup();
     renderWithProviders(<McpServersSection />, {

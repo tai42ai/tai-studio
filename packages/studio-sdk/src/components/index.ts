@@ -124,8 +124,6 @@ export type { JsonDiffProps, JsonDiffRow } from './json-diff';
 export { diffJson, JsonDiff } from './json-diff';
 export type { JsonTreeProps } from './json-tree';
 export { JsonTree } from './json-tree';
-export type { LeavingButtonProps } from './leaving-button';
-export { LeavingButton } from './leaving-button';
 export type { HeadingLevel, MarkdownBlock, MarkdownProps } from './markdown';
 export { Markdown, parseMarkdown } from './markdown';
 export type { McpListingRefusalProps, McpListingRefusalReason } from './mcp-listing-refusal';

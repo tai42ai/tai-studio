@@ -21,6 +21,7 @@ import { useRef, useState } from 'react';
 
 import { manifestKey } from '../keys';
 import { parseEntries } from './mcp-config-parse';
+import { type DraftEntries, useDraftEntries } from './mcp-draft-entries';
 import { resolveManifestPointer } from './mcp-env-markers';
 
 export type ConfigView = 'form' | 'json';
@@ -208,8 +209,9 @@ export function useMcpSaveMutation() {
 
 export interface ConfigDraft {
   readonly view: ConfigView;
+  readonly servers: DraftEntries;
+  /** The entries of `servers`, as a save sends them. */
   readonly entries: unknown[];
-  readonly setEntries: (entries: unknown[]) => void;
   readonly text: string;
   readonly setText: (text: string) => void;
   readonly parseError: string | undefined;
@@ -225,7 +227,7 @@ export interface ConfigDraft {
 }
 
 /**
- * The two-view working-list draft. The FORM view drives `entries`; the JSON view
+ * The two-view working-list draft. The FORM view drives `servers`; the JSON view
  * drives `text`; a view switch converts one into the other so neither goes stale. A
  * server-side move (a save that normalizes the config, or a background refetch) is
  * ADOPTED only when it is safe — the draft carries no unsaved edits, or already equals
@@ -237,7 +239,8 @@ export function useConfigDraftState(
 ): ConfigDraft {
   const baseline = JSON.stringify(initialEntries);
   const [view, setView] = useState<ConfigView>('form');
-  const [entries, setEntries] = useState<unknown[]>(() => [...initialEntries]);
+  const servers = useDraftEntries(initialEntries);
+  const entries = servers.items.map((item) => item.entry);
   const [text, setText] = useState(() => JSON.stringify(initialEntries, null, 2));
   const [parseError, setParseError] = useState<string | undefined>(undefined);
   const [confirmTarget, setConfirmTarget] = useState<ConfigView | null>(null);
@@ -252,11 +255,14 @@ export function useConfigDraftState(
     return 'error' in parsed ? `error:${text}` : JSON.stringify(parsed.entries);
   })();
 
-  const loadServerVersion = (): void => {
-    setEntries([...initialEntries]);
+  const seedText = (): void => {
     setText(JSON.stringify(initialEntries, null, 2));
     setParseError(undefined);
     setConflict(false);
+  };
+  const loadServerVersion = (): void => {
+    servers.replace(initialEntries);
+    seedText();
   };
 
   // The buffers are re-seeded when the server config MOVES during render (React's
@@ -268,8 +274,10 @@ export function useConfigDraftState(
   if (seededFrom !== baseline) {
     const adopt = draftSignature === seededFrom || draftSignature === baseline;
     setSeededFrom(baseline);
-    if (adopt) loadServerVersion();
-    else setConflict(true);
+    if (adopt) {
+      servers.follow(initialEntries);
+      seedText();
+    } else setConflict(true);
   }
 
   const dirty = draftSignature !== baseline;
@@ -289,7 +297,7 @@ export function useConfigDraftState(
       setParseError(parsed.error);
       return;
     }
-    setEntries(parsed.entries);
+    servers.replace(parsed.entries);
     setParseError(undefined);
     setView('form');
   };
@@ -305,8 +313,8 @@ export function useConfigDraftState(
 
   return {
     view,
+    servers,
     entries,
-    setEntries,
     text,
     setText,
     parseError,

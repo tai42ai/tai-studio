@@ -17,6 +17,7 @@ import { useId } from 'react';
 
 import { useFieldControl } from './field';
 import { CheckIcon, MinusIcon } from './icons';
+import { refusePress } from './primitives';
 
 export interface CheckboxProps {
   /**
@@ -29,6 +30,11 @@ export interface CheckboxProps {
   readonly defaultChecked?: boolean;
   readonly onCheckedChange?: (checked: boolean) => void;
   readonly disabled?: boolean;
+  /**
+   * A box the caller holds, as while the write its press started runs: it takes no press and keeps
+   * the focus, where `disabled` would drop it to the page.
+   */
+  readonly 'aria-disabled'?: boolean;
   readonly label?: string;
   /**
    * Accessible name for a checkbox with no visible `label` (e.g. a table cell).
@@ -51,6 +57,7 @@ export function Checkbox({
   defaultChecked,
   onCheckedChange,
   disabled,
+  'aria-disabled': held,
   label,
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedBy,
@@ -80,6 +87,8 @@ export function Checkbox({
         onCheckedChange?.(next === true);
       }}
       disabled={disabled}
+      aria-disabled={held === true ? true : undefined}
+      onClick={held === true ? refusePress : undefined}
       name={name}
       value={value}
     >

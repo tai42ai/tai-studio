@@ -28,12 +28,13 @@ import {
   THead,
   TR,
   useApi,
+  useFocusReturnOnLeave,
   useOpenDialog,
   useRegisterRefreshableRead,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { formatAge } from './formatAge';
 import { type PendingSavesFilter, statePendingSavesKey, STATES_KEY_ROOT } from './keys';
@@ -329,6 +330,9 @@ function PendingSaveRow({
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  // A Retry that leaves gives the focus to its cell, which leaves later with the row.
+  const root = useRef<HTMLTableRowElement>(null);
+  useFocusReturnOnLeave(root);
   const [line, setLine] = useState<{ readonly ok: boolean; readonly text: string } | null>(null);
 
   const refresh = async (): Promise<void> => {
@@ -351,7 +355,7 @@ function PendingSaveRow({
   const calls = row.calls.map((call) => call.target).join(', ');
   return (
     <>
-      <TR>
+      <TR ref={root}>
         <TD style={MONO}>{row.id}</TD>
         <TD>
           <Badge variant={badge.variant}>{badge.label}</Badge>

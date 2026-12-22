@@ -55,6 +55,7 @@ function FailedResetRow({
   route,
   failure,
   running,
+  retrying,
   onRetry,
   onRecovered,
   onFailedAgain,
@@ -62,6 +63,8 @@ function FailedResetRow({
   readonly route: string;
   readonly failure: ResetFailure;
   readonly running: boolean;
+  /** This row's own Retry is in flight. */
+  readonly retrying: boolean;
   readonly onRetry: () => void;
   /** The forced close forgot the thread. */
   readonly onRecovered: () => void;
@@ -72,10 +75,21 @@ function FailedResetRow({
   const { dialog } = dialogs;
   return (
     <div className="tai-row">
-      <span style={{ color: 'var(--tai-color-err-text)' }}>
+      {/* Inserted again when a retry ends, so the same refusal twice is announced twice. */}
+      <span
+        key={retrying ? 'retrying' : 'refused'}
+        role={retrying ? undefined : 'alert'}
+        style={{ color: 'var(--tai-color-err-text)' }}
+      >
         Thread {failure.threadId}: {errorMessage(failure.error)}
       </span>
-      <Button onClick={onRetry} disabled={running}>
+      <Button
+        type="button"
+        onClick={onRetry}
+        disabled={running}
+        pending={retrying}
+        pendingLabel="Retrying"
+      >
         Retry
       </Button>
       {isCloseRefusal(failure.error) ? (
@@ -241,6 +255,7 @@ export function BulkThreadReset({
 
   const [confirming, setConfirming] = useState(false);
   const [running, setRunning] = useState(false);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   const { result } = ends;
 
   const open = (): void => {
@@ -281,6 +296,7 @@ export function BulkThreadReset({
   const retry = (threadId: string): void => {
     void (async () => {
       setRunning(true);
+      setRetryingId(threadId);
       try {
         await api.deleteConversationThread(route, threadId);
         recovered(threadId);
@@ -288,6 +304,7 @@ export function BulkThreadReset({
         ends.failedAgain(route, threadId, 'reset', error);
       } finally {
         setRunning(false);
+        setRetryingId(null);
       }
     })();
   };
@@ -303,12 +320,8 @@ export function BulkThreadReset({
       ) : null}
 
       {result !== null ? (
-        <div
-          role={result.failures.length > 0 ? 'alert' : 'status'}
-          className="tai-stack tai-stack-3"
-          data-testid="conversation-bulk-reset-result"
-        >
-          <p style={{ margin: 0 }}>
+        <div className="tai-stack tai-stack-3" data-testid="conversation-bulk-reset-result">
+          <p role={result.failures.length > 0 ? 'alert' : 'status'} style={{ margin: 0 }}>
             {result.summary.succeeded > 0
               ? `${String(result.summary.succeeded)} thread${plural(result.summary.succeeded)} reset.`
               : null}
@@ -322,6 +335,7 @@ export function BulkThreadReset({
               route={route}
               failure={failure}
               running={running}
+              retrying={retryingId === failure.threadId}
               onRetry={() => {
                 retry(failure.threadId);
               }}

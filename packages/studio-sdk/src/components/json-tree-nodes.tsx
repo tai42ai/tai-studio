@@ -17,6 +17,7 @@ import {
   sliceEntries,
 } from './json-tree-model';
 import { primitiveClass, primitiveText } from './json-value-format';
+import { ActionButton } from './primitives';
 
 /** A copy control's resting face; whichever is exposed is also its accessible name. */
 export const COPY_LABEL = 'Copy';
@@ -174,7 +175,7 @@ function NodeChildren({
         />
       ))}
       {remaining > 0 ? (
-        <button
+        <ActionButton
           type="button"
           className="tai-btn tai-btn-ghost"
           style={showMoreStyle}
@@ -183,7 +184,7 @@ function NodeChildren({
           }}
         >
           Show {String(Math.min(remaining, pageSize))} more
-        </button>
+        </ActionButton>
       ) : null}
     </div>
   );

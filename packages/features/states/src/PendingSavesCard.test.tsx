@@ -424,4 +424,34 @@ describe('PendingSavesCard', () => {
     );
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
+
+  it('keeps the focus in the list when a save retried by keyboard is queued, then leaves', async () => {
+    const user = userEvent.setup();
+    const other = save({ id: '18' });
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce(page([save(), other]))
+      .mockResolvedValueOnce(page([save({ status: 'pending' }), other]))
+      .mockResolvedValue(page([other]));
+    const { queryClient } = renderWithProviders(<PendingSavesCard writeEnds={unheldWriteEnds} />, {
+      client: client({
+        listPendingSaves: list,
+        retryPendingSave: vi
+          .fn()
+          .mockResolvedValue({ id: '17', status: 'pending', last_error: null }),
+      }),
+    });
+    const row = (await screen.findByRole('cell', { name: '17' })).closest('tr') as HTMLElement;
+    within(row).getByRole('button', { name: 'Retry' }).focus();
+    await user.keyboard('{Enter}');
+    await within(row).findByText('Pending');
+    expect(row).toContainElement(document.activeElement as HTMLElement);
+
+    await queryClient.invalidateQueries();
+    await waitFor(() => {
+      expect(row).not.toBeInTheDocument();
+    });
+    expect(document.body).not.toHaveFocus();
+    expect(screen.getByRole('table')).toContainElement(document.activeElement as HTMLElement);
+  });
 });

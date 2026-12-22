@@ -57,10 +57,10 @@ describe('ExtensionComboBuilder', () => {
     render(<Controlled />);
 
     const add = screen.getByRole('button', { name: 'Add extension set' });
-    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute('aria-disabled', 'true');
 
     await user.click(screen.getByRole('checkbox', { name: 'marka' }));
-    expect(add).toBeEnabled();
+    expect(add).not.toHaveAttribute('aria-disabled');
   });
 
   it('adds a plain-name combo in member order and clears the draft (regression)', async () => {
@@ -73,8 +73,28 @@ describe('ExtensionComboBuilder', () => {
 
     // Committed as bare-name elements (no config), in selection order; draft resets.
     expect(screen.getByTestId('combos')).toHaveTextContent('[["markb","marka"]]');
-    expect(screen.getByRole('button', { name: 'Add extension set' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add extension set' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByRole('checkbox', { name: 'marka' })).not.toBeChecked();
+  });
+
+  it('keeps the focus on Add once the add has cleared the draft, and takes no second press', async () => {
+    const user = userEvent.setup();
+    render(<Controlled />);
+
+    await user.click(screen.getByRole('checkbox', { name: 'marka' }));
+    const add = screen.getByRole('button', { name: 'Add extension set' });
+    add.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('combos')).toHaveTextContent('[["marka"]]');
+    expect(add).toHaveFocus();
+    expect(add).not.toHaveAttribute('disabled');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('combos')).toHaveTextContent('[["marka"]]');
   });
 
   it('blocks a duplicate combo already in the value (by name sequence)', async () => {
@@ -84,7 +104,10 @@ describe('ExtensionComboBuilder', () => {
     await user.click(screen.getByRole('checkbox', { name: 'marka' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('This extension set is already added.');
-    expect(screen.getByRole('button', { name: 'Add extension set' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add extension set' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('removes a committed combo from the value', async () => {
@@ -94,6 +117,39 @@ describe('ExtensionComboBuilder', () => {
     await user.click(screen.getByRole('button', { name: 'Remove extension set marka' }));
 
     expect(screen.getByTestId('combos')).toHaveTextContent('[["backendx"]]');
+  });
+
+  it('keeps the focus on Edit while it edits its set, and takes no second press', async () => {
+    const user = userEvent.setup();
+    render(<Controlled initial={[['marka'], ['backendx']]} />);
+    const edit = screen.getByRole('button', { name: 'Edit extension set marka' });
+    edit.focus();
+    await user.keyboard('{Enter}');
+
+    expect(edit).toHaveAccessibleName('Editing extension set marka');
+    expect(edit).toHaveFocus();
+    expect(edit).not.toHaveAttribute('disabled');
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('checkbox', { name: 'markb' }));
+    edit.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('checkbox', { name: 'markb' })).toBeChecked();
+  });
+
+  it('keeps the focus in the page as an edit is cancelled and each set is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Controlled initial={[['marka'], ['backendx']]} />);
+    await user.click(screen.getByRole('button', { name: 'Edit extension set marka' }));
+    for (const name of [
+      'Cancel edit',
+      'Remove extension set backendx',
+      'Remove extension set marka',
+    ]) {
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    }
   });
 
   it('renders each committed combo as ordered name badges', () => {
@@ -181,24 +237,24 @@ describe('ExtensionComboBuilder', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'label_ext' }));
     expect(screen.getByRole('group', { name: 'label_ext settings' })).toBeInTheDocument();
-    expect(add()).toBeDisabled();
+    expect(add()).toHaveAttribute('aria-disabled', 'true');
     await user.type(screen.getByRole('textbox', { name: /^Label/ }), 'alpha');
-    expect(add()).toBeEnabled();
+    expect(add()).not.toHaveAttribute('aria-disabled');
 
     await user.click(screen.getByRole('checkbox', { name: 'shape_ext' }));
-    expect(add()).toBeDisabled();
+    expect(add()).toHaveAttribute('aria-disabled', 'true');
     fireEvent.change(screen.getByRole('textbox', { name: 'Shape JSON' }), {
       target: { value: '{ broken' },
     });
-    expect(add()).toBeDisabled();
+    expect(add()).toHaveAttribute('aria-disabled', 'true');
     fireEvent.change(screen.getByRole('textbox', { name: 'Shape JSON' }), {
       target: { value: '{"type":"string"}' },
     });
-    expect(add()).toBeEnabled();
+    expect(add()).not.toHaveAttribute('aria-disabled');
 
     // Unticking a configurable extension drops its form from the gate.
     await user.click(screen.getByRole('checkbox', { name: 'shape_ext' }));
-    expect(add()).toBeEnabled();
+    expect(add()).not.toHaveAttribute('aria-disabled');
   });
 
   it('re-seeds every configurable element when a combo is edited', async () => {
@@ -260,7 +316,7 @@ describe('ExtensionComboBuilder', () => {
     expect(screen.queryByRole('textbox', { name: /^Label/ })).toBeNull();
     expect(screen.getByText('Env reference EXT_TOKEN, kept as written.')).toBeInTheDocument();
     const update = screen.getByRole('button', { name: 'Update extension set' });
-    expect(update).toBeEnabled();
+    expect(update).not.toHaveAttribute('aria-disabled');
     await user.click(update);
 
     expect(screen.getByTestId('combos')).toHaveTextContent(JSON.stringify([[served]]));
@@ -441,11 +497,11 @@ describe('ExtensionComboBuilder — a settings field not ready', () => {
     );
     await user.click(screen.getByRole('checkbox', { name: 'files_ext' }));
     const add = screen.getByRole('button', { name: 'Add extension set' });
-    expect(add).toBeEnabled();
+    expect(add).not.toHaveAttribute('aria-disabled');
 
     const entry = await refuseTypedEntry(user);
-    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute('aria-disabled', 'true');
     await user.clear(entry);
-    expect(add).toBeEnabled();
+    expect(add).not.toHaveAttribute('aria-disabled');
   });
 });

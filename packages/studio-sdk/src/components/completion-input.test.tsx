@@ -149,4 +149,15 @@ describe('CompletionInput', () => {
     // the list is positioned.
     expect(listbox).toHaveClass('tai-select-content');
   });
+
+  it('keeps the focus in the page once a suggestion is chosen by keyboard', async () => {
+    const user = userEvent.setup();
+    render(<Harness fetchCompletions={vi.fn().mockResolvedValue(['alpha'])} />);
+    await user.type(screen.getByRole('combobox'), 'a');
+    (await screen.findByRole('option', { name: 'alpha' })).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('combobox')).toHaveValue('alpha');
+    expect(screen.queryByRole('option', { name: 'alpha' })).toBeNull();
+    expect(document.body).not.toHaveFocus();
+  });
 });

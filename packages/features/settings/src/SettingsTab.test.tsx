@@ -171,6 +171,45 @@ describe('SettingsTab', () => {
     });
   });
 
+  describe('the focus after a press on "Save"', () => {
+    async function press(answer: ApiClient['setEnvConfig']) {
+      const user = userEvent.setup();
+      const setEnvConfig = vi.fn(answer);
+      renderWithProviders(<SettingsTab readOnly={false} />, {
+        client: stubClient({
+          getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+          setEnvConfig,
+        }),
+      });
+      await user.type(await screen.findByLabelText('port'), '1');
+      const save = screen.getByRole('button', { name: 'Save' });
+      save.focus();
+      await user.keyboard('{Enter}');
+      return { user, save, setEnvConfig };
+    }
+
+    it('stays on the button on a success, which takes no press with no edit left', async () => {
+      const { user, save, setEnvConfig } = await press(saved);
+      await waitFor(() => {
+        expect(save).toHaveTextContent(/^Save$/);
+      });
+      expect(screen.getByLabelText('port')).toHaveValue(100);
+      expect(save).toHaveFocus();
+      expect(save).not.toHaveAttribute('disabled');
+      expect(save).toHaveAttribute('aria-disabled', 'true');
+      await user.keyboard('{Enter}');
+      expect(setEnvConfig).toHaveBeenCalledOnce();
+    });
+
+    it('stays on the button on a refusal, free to press again', async () => {
+      const { save } = await press(() => Promise.reject(new ApiError('refused', 409)));
+      expect(await screen.findByText('refused')).toBeInTheDocument();
+      expect(save).toHaveFocus();
+      expect(save).toBeEnabled();
+      expect(save).not.toHaveAttribute('aria-disabled');
+    });
+  });
+
   it('reports the recycle roll a save ran', async () => {
     const user = userEvent.setup();
     const client = stubClient({
@@ -489,7 +528,7 @@ describe('SettingsTab — fields the deployment sets', () => {
     await user.type(host, 'x');
     await user.type(screen.getByLabelText('token'), 'x');
     await user.click(screen.getByRole('checkbox', { name: 'verbose' }));
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
 
     const port = screen.getByLabelText('port');
     await user.clear(port);

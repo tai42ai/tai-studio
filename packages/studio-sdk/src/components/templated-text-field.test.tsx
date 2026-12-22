@@ -94,6 +94,20 @@ describe('TemplatedTextField', () => {
     expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { tier: 'pro' } });
   });
 
+  it('keeps the focus in the page as each render parameter is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Harness onEmit={vi.fn()} initial={{ content: '.x', kwargs: { a: '1', b: '2' } }} />);
+    for (const name of [
+      'Remove Condition render parameters 2',
+      'Remove Condition render parameters 1',
+    ]) {
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    }
+  });
+
   it('shows the template list error with a retry, not a broken picker', async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();

@@ -141,6 +141,7 @@ export function AgentEditorSections({
       />
       {schema === null ? null : (
         <AgentKindSettingsSection
+          key={draft.kind}
           schema={schema}
           value={draft.kindSettings}
           onChange={(kindSettings) => {

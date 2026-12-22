@@ -24,12 +24,14 @@ export function AddRouteRow({
   readonly disabled: boolean;
   /** A submit began, before the row's own checks. */
   readonly onSubmitStart: () => void;
-  readonly onAdd: (body: AddUrlToScopeBody) => void;
+  readonly onAdd: (body: AddUrlToScopeBody, onSettled: () => void) => void;
 }): ReactNode {
   const [url, setUrl] = useState('');
   const [usePattern, setUsePattern] = useState(false);
   const [pattern, setPattern] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** This row's own add is in flight; `disabled` covers every write of the mapper. */
+  const [adding, setAdding] = useState(false);
 
   const submit = (): void => {
     onSubmitStart();
@@ -42,7 +44,10 @@ export function AddRouteRow({
       usePattern && pattern.trim().length > 0
         ? { scope_id: scopeId, url: trimmed, pattern: pattern.trim() }
         : { scope_id: scopeId, url: trimmed };
-    onAdd(body);
+    setAdding(true);
+    onAdd(body, () => {
+      setAdding(false);
+    });
     setUrl('');
     setPattern('');
     setUsePattern(false);
@@ -83,7 +88,14 @@ export function AddRouteRow({
           />
         </Field>
       ) : null}
-      <Button type="button" variant="primary" disabled={disabled} onClick={submit}>
+      <Button
+        type="button"
+        variant="primary"
+        disabled={disabled}
+        pending={adding}
+        pendingLabel="Saving"
+        onClick={submit}
+      >
         Add route
       </Button>
     </div>

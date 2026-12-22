@@ -13,7 +13,7 @@
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
@@ -64,6 +64,20 @@ function ListHost({ removes }: { removes: boolean }) {
       ) : null}
     </div>
   );
+}
+
+/** Records every `focus` call and its options; the focus still moves. */
+function spyOnFocus() {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  onTestFinished(() => {
+    focus.mockRestore();
+  });
+  return focus;
+}
+
+/** The arguments of each `focus` call made on `element`. */
+function focusCallsOn(focus: ReturnType<typeof spyOnFocus>, element: HTMLElement): unknown[] {
+  return focus.mock.calls.filter((_, call) => focus.mock.contexts[call] === element);
 }
 
 /** Everything focus could have landed on, for a failure message worth reading. */
@@ -156,6 +170,19 @@ describe('modal focus return without a trigger', () => {
     // The list was never focusable on its own; it is lent a tabindex for as
     // long as it holds the focus.
     expect(list).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('moves no scroll position as it lands on the list a removed opener sat in', async () => {
+    const user = userEvent.setup();
+    render(<ListHost removes />);
+    const list = screen.getByTestId('list');
+    const focus = spyOnFocus();
+    await user.click(screen.getByRole('button', { name: 'Delete scope' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(list).toHaveFocus();
+    });
+    expect(focusCallsOn(focus, list)).toEqual([[{ preventScroll: true }]]);
   });
 
   it('hands the borrowed tabindex back when the fallback loses focus', async () => {
@@ -447,6 +474,21 @@ describe('focus return of a block that leaves', () => {
     await waitFor(() => {
       expect(screen.getByRole('region', { name: 'content' })).toHaveFocus();
     });
+  });
+
+  it('moves no scroll position as it lands', async () => {
+    const host = (shown: boolean) => (
+      <section aria-label="content">{shown ? <LeavingBlock /> : null}</section>
+    );
+    const { rerender } = render(host(true));
+    const section = screen.getByRole('region', { name: 'content' });
+    screen.getByRole('button', { name: 'Clear' }).focus();
+    const focus = spyOnFocus();
+    rerender(host(false));
+    await waitFor(() => {
+      expect(section).toHaveFocus();
+    });
+    expect(focusCallsOn(focus, section)).toEqual([[{ preventScroll: true }]]);
   });
 
   it('passes over an ancestor that leaves with the block', async () => {

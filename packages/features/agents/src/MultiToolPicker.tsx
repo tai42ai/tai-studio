@@ -1,5 +1,11 @@
 import type { ToolListQuery } from '@tai42/studio-sdk';
-import { Button, CloseIcon, ToolPicker, toolSearchShown } from '@tai42/studio-sdk';
+import {
+  Button,
+  CloseIcon,
+  ToolPicker,
+  toolSearchShown,
+  useFocusAfterRemove,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 /**
@@ -42,11 +48,12 @@ export function MultiToolPicker({
   readonly idPrefix: string;
   readonly addLabel?: string;
 }): ReactNode {
+  const focus = useFocusAfterRemove(value.map((_, position) => position));
   return (
     <div className="tai-stack-2" data-testid={idPrefix}>
       {value.length > 0 ? (
         <div className="tai-row">
-          {value.map((name) => {
+          {value.map((name, position) => {
             // Compact surface: a chip shows the BARE display name when one maps the
             // tool (in the label font, like the human names on the tools list), else
             // the raw name in monospace. The remove control keys off the raw name.
@@ -56,10 +63,12 @@ export function MultiToolPicker({
               <span key={name} className="tai-chip tai-chip-static">
                 <span className={mapped ? undefined : 'tai-mono'}>{mapped ? display : name}</span>
                 <Button
+                  ref={focus.removeRef(position)}
                   type="button"
                   aria-label={`Remove tool ${name}`}
                   disabled={disabled}
                   onClick={() => {
+                    focus.removed(position);
                     onChange(value.filter((n) => n !== name));
                   }}
                 >

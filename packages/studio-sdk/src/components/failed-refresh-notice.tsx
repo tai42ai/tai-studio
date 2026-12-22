@@ -14,13 +14,11 @@ import {
   useContext,
   useEffect,
   useId,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 
 import { errorMessage } from '../errors';
-import { useFocusReturnOnLeave } from './focus-return';
 import { Button } from './primitives';
 
 /** The flags of a read the boundary says; a TanStack query result satisfies it. */
@@ -85,11 +83,9 @@ function FailedRefreshRow({
   readonly noun: string;
   readonly failed: readonly RefreshableRead[];
 }): ReactNode {
-  const root = useRef<HTMLDivElement>(null);
-  useFocusReturnOnLeave(root);
   const texts = [...new Set(failed.map((read) => errorMessage(read.error)))];
   return (
-    <div ref={root} role="alert" className="tai-row">
+    <div role="alert" className="tai-row">
       <span className="tai-status tai-status-err">
         Could not refresh {noun}: {texts.join('; ')}
       </span>

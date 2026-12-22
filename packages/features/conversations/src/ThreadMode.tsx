@@ -80,7 +80,7 @@ export function ThreadMode({
         <Checkbox
           label="Agent replies automatically"
           checked={mode.data.mode === 'agent'}
-          disabled={mutation.isPending}
+          aria-disabled={mutation.isPending}
           onCheckedChange={(next) => {
             line.started();
             mutation.mutate(next ? 'agent' : 'manual');

@@ -13,9 +13,11 @@
 import { type ReactNode, useMemo } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
+import { useFocusAfterRemove } from '../hooks/useFocusAfterRemove';
 import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { CloseIcon } from './icons';
 import type { ListReadFlags } from './named-list-picker';
+import { ActionButton } from './primitives';
 import { ErrorState } from './primitives';
 import { SearchableSelect } from './searchable-select';
 import { TagsInput } from './tags';
@@ -56,25 +58,28 @@ function ChosenChips({
   readonly onChange: (next: string[]) => void;
   readonly disabled: boolean;
 }): ReactNode {
+  const focus = useFocusAfterRemove(value.map((_, position) => position));
   if (value.length === 0) return null;
   return (
     <div className="tai-row" role="list" aria-label="People to share with">
-      {value.map((id) => {
+      {value.map((id, position) => {
         const name = nameById.get(id);
         return (
           <span key={id} role="listitem" className="tai-chip tai-chip-static">
             <span className={name === undefined ? 'tai-mono' : undefined}>{name ?? id}</span>
-            <button
+            <ActionButton
+              ref={focus.removeRef(position)}
               type="button"
               className="tai-icon-btn"
               aria-label={`Remove ${name ?? id}`}
               disabled={disabled}
               onClick={() => {
+                focus.removed(position);
                 onChange(value.filter((other) => other !== id));
               }}
             >
               <CloseIcon />
-            </button>
+            </ActionButton>
           </span>
         );
       })}

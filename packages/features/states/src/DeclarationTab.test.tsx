@@ -8,6 +8,7 @@ import { ApiError, type StateDetail } from '@tai42/api-client';
 import { unheldLineEnds } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DeclarationTab, DeclareStateDialog } from './DeclarationTab';
@@ -120,6 +121,67 @@ describe('DeclarationTab', () => {
     await waitFor(() => {
       expect(putState).toHaveBeenCalled();
     });
+  });
+
+  it('keeps the focus on Save once a landed save leaves nothing changed, and takes no second press', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putState = vi.fn().mockResolvedValue(saved());
+    const client = withStorage({
+      getStateStats: vi.fn().mockResolvedValue({ records: 0 }),
+      putState,
+    });
+    const Tab = (): ReactNode => {
+      const [state, setState] = useState(detail());
+      return (
+        <>
+          <DeclarationTab state={state} />
+          <button
+            type="button"
+            onClick={() => {
+              setState(detail({ retention_days: 30 }));
+            }}
+          >
+            Read again
+          </button>
+        </>
+      );
+    };
+    renderWithProviders(<Tab />, { client, projection: fullProjection() });
+    await user.type(await screen.findByLabelText('Retention (days)'), '30');
+    const save = screen.getByRole('button', { name: 'Save' });
+    save.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(putState).toHaveBeenCalledOnce();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Read again' }));
+
+    await waitFor(() => {
+      expect(save).toHaveTextContent(/^Save$/);
+    });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).toHaveFocus();
+    expect(save).not.toHaveAttribute('disabled');
+    await user.keyboard('{Enter}');
+    expect(putState).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the focus on Save, free to press again, after a refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putState = vi.fn().mockRejectedValue(new ApiError('refused', 409));
+    renderWithProviders(<DeclarationTab state={detail()} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
+      projection: fullProjection(),
+    });
+    await user.type(await screen.findByLabelText('Retention (days)'), '30');
+    const save = screen.getByRole('button', { name: 'Save' });
+    save.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('refused')).toBeInTheDocument();
+    expect(save).toHaveFocus();
+    expect(save).toBeEnabled();
+    expect(save).not.toHaveAttribute('aria-disabled');
   });
 
   it('a refused schema change over existing records surfaces the server message', async () => {

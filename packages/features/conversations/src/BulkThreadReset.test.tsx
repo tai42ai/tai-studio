@@ -172,7 +172,11 @@ describe('ThreadList — multi-select bulk reset', () => {
 
     // The failure is loud: a per-thread row with its reason and a Retry.
     const result = await screen.findByTestId('conversation-bulk-reset-result');
-    expect(result).toHaveAttribute('role', 'alert');
+    expect(
+      within(result)
+        .getAllByRole('alert')
+        .map((alert) => alert.textContent),
+    ).toEqual(['2 threads reset. 1 thread could not be reset:', `Thread chat/+3: ${IN_FLIGHT}`]);
     expect(result).toHaveTextContent('2 threads reset.');
     expect(result).toHaveTextContent('1 thread could not be reset:');
     expect(result).toHaveTextContent(`Thread chat/+3: ${IN_FLIGHT}`);
@@ -230,6 +234,97 @@ describe('ThreadList — multi-select bulk reset', () => {
         name: 'Retry',
       }),
     ).toBeNull();
+  });
+
+  it('keeps the focus on the pressed Retry while it runs, and retries once', async () => {
+    const api = server(closeRefused);
+    const user = userEvent.setup();
+    renderList(api.client);
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+
+    const run = deferred<never>();
+    api.delete.mockReturnValue(run.promise);
+    const before = api.delete.mock.calls.length;
+    retry.focus();
+    await user.keyboard('{Enter}');
+    expect(api.delete).toHaveBeenCalledTimes(before + 1);
+
+    expect(retry).not.toHaveAttribute('disabled');
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveAccessibleName('Retrying…');
+    expect(retry).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(api.delete).toHaveBeenCalledTimes(before + 1);
+    expect(screen.getByRole('button', { name: 'Close thread chat/+3 with force' })).toBeDisabled();
+
+    await act(async () => {
+      run.reject(inFlight());
+      await run.promise.catch(() => undefined);
+    });
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBe(retry);
+    expect(retry).toHaveFocus();
+  });
+
+  it('says a retry once at its press, and the same refusal again when it ends', async () => {
+    const api = server();
+    api.delete.mockRejectedValue(inFlight());
+    const user = userEvent.setup();
+    renderList(api.client);
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+    const result = await screen.findByTestId('conversation-bulk-reset-result');
+    const alerts = within(result).getAllByRole('alert');
+    const texts = alerts.map((alert) => alert.textContent);
+    const [summary, pressed, ...others] = alerts;
+    expect(others).toHaveLength(2);
+
+    const run = deferred<never>();
+    api.delete.mockReturnValue(run.promise);
+    const [retry] = within(result).getAllByRole('button', { name: 'Retry' });
+    if (retry === undefined) throw new Error('no Retry');
+    await user.click(retry);
+    expect(within(result).getAllByRole('alert')).toEqual([summary, ...others]);
+    expect([summary, ...others].map((alert) => alert?.textContent)).toEqual([
+      texts[0],
+      texts[2],
+      texts[3],
+    ]);
+    expect(
+      within(result)
+        .getAllByRole('status')
+        .filter((region) => region.textContent === 'Retrying…'),
+    ).toHaveLength(1);
+
+    await act(async () => {
+      run.reject(inFlight());
+      await run.promise.catch(() => undefined);
+    });
+    const again = within(result).getAllByRole('alert');
+    expect(again.map((alert) => alert.textContent)).toEqual(texts);
+    expect(again[1]).not.toBe(pressed);
+  });
+
+  it('puts the focus on the result when the retried row leaves with its Retry', async () => {
+    const api = server();
+    const user = userEvent.setup();
+    renderList(api.client);
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 3 threads' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    api.release();
+    retry.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(retry).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('conversation-bulk-reset-result')).toHaveFocus();
+    });
   });
 
   it("offers a refused close's thread Close with force, its line verbatim, which deletes it with force", async () => {

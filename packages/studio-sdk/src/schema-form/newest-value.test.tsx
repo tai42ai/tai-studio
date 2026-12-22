@@ -1,7 +1,7 @@
 /**
  * A field's newest value and the rows it derives from it: a change emitted before
- * the next render is what the next change reads, an echo of the field's own value
- * keeps its rows, and a value another owner set rebuilds them.
+ * the next render is what the next change reads, a value equal to the field's own keeps
+ * its rows, and a value another owner set is matched against them.
  */
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
@@ -43,6 +43,22 @@ describe('useNewestValue', () => {
     rerender({ value: ['theirs'], onChange });
     expect(result.current.foreign).toBe(true);
     expect(result.current.read()).toEqual(['theirs']);
+  });
+
+  it.each([
+    ['an equal copy', ['mine', { a: 1 }], ['mine', { a: 1 }]],
+    ['a copy without its undefined member', { a: 1, b: undefined }, { a: 1 }],
+  ])('takes %s of what the field emitted as its own', (_name, emitted, copy) => {
+    const onChange = vi.fn();
+    const initialProps: ValueProps = { value: 'first', onChange };
+    const { result, rerender } = renderHook(
+      ({ value, onChange: change }: ValueProps) => useNewestValue(value, change),
+      { initialProps },
+    );
+    result.current.emit(emitted);
+    rerender({ value: copy, onChange });
+    expect(result.current.foreign).toBe(false);
+    expect(result.current.read()).toBe(copy);
   });
 
   it('emits through the newest onChange', () => {
@@ -104,6 +120,38 @@ describe('useNewestRows', () => {
       value: ['x', 'y', 'z'],
       rows: ['row:x', 'row:y', 'row:z'],
     });
+  });
+
+  it('keeps its rows when the parent hands back an equal copy', () => {
+    const onChange = vi.fn();
+    const initialProps: ValueProps = { value: ['a'], onChange };
+    const { result, rerender } = renderHook(
+      ({ value, onChange: change }: ValueProps) => useNewestRows(value, change, rowsOf),
+      { initialProps },
+    );
+    const { rows } = result.current;
+    rerender({ value: ['a'], onChange });
+    expect(result.current.rows).toBe(rows);
+  });
+
+  it('hands the rows it holds to the match against a value another owner set', () => {
+    const match = vi.fn((value: unknown, held: string[] | undefined) => [
+      ...(held ?? []),
+      ...rowsOf(value),
+    ]);
+    const onChange = vi.fn();
+    const initialProps: ValueProps = { value: ['a'], onChange };
+    const { result, rerender } = renderHook(
+      ({ value, onChange: change }: ValueProps) => useNewestRows(value, change, match),
+      { initialProps },
+    );
+    expect(match).toHaveBeenLastCalledWith(['a'], undefined);
+    act(() => {
+      result.current.commit(['kept'], ['a']);
+    });
+    rerender({ value: ['x'], onChange });
+    expect(match).toHaveBeenLastCalledWith(['x'], ['kept']);
+    expect(result.current.rows).toEqual(['kept', 'row:x']);
   });
 
   it('lands two commits made before one render', () => {

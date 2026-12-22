@@ -1,7 +1,7 @@
 import { type ApiClient, ApiError, type PersonLimits } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -393,5 +393,37 @@ describe('LimitsDialog', () => {
     await userEvent.setup().keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(client.setLimits).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['spinbutton', 'Agents'],
+    ['spinbutton', 'Longest session days'],
+    ['spinbutton', 'Longest session hours'],
+    ['textbox', 'Disk class'],
+  ])('keeps the focus in the %s "%s" while Enter saves, and saves once', async (role, name) => {
+    const save = deferred<never>();
+    const setLimits = vi.fn(() => save.promise);
+    renderDialog({ setLimits });
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    const field = await within(dialog).findByRole(role, { name });
+    await user.clear(field);
+    await user.type(field, '7{Enter}');
+    expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeVisible();
+
+    expect(field).not.toHaveAttribute('disabled');
+    expect(field).toHaveAttribute('readonly');
+    expect(field).toHaveFocus();
+    await user.keyboard('8{Enter}');
+    expect(field).toHaveDisplayValue('7');
+    expect(setLimits).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      save.reject(new ApiError('limits refused', 400));
+      await save.promise.catch(() => undefined);
+    });
+    expect(await within(dialog).findByText('limits refused')).toBeInTheDocument();
+    expect(field).not.toHaveAttribute('readonly');
+    expect(field).toHaveFocus();
   });
 });

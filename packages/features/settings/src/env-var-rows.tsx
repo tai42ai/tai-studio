@@ -6,8 +6,15 @@
  * deployment-lock predicate — are injected
  * as props/callbacks; none is branched inside this module.
  */
-import { Badge, Button, Checkbox, RevealInput, TextInput } from '@tai42/studio-sdk';
-import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  RevealInput,
+  TextInput,
+  useFocusAfterRemove,
+} from '@tai42/studio-sdk';
+import { type CSSProperties, type ReactNode, type Ref, useId, useRef, useState } from 'react';
 
 import { DeploymentRowNote, DeploymentSetBadge } from './deployment-lock';
 import { SECRET_MARKS_ENV_VAR } from './settings-secrets';
@@ -171,12 +178,14 @@ function EnvVarRowItem({
   onValueChange,
   onRemove,
   onToggleSecret,
+  removeRef,
 }: {
   readonly row: EnvVarRow;
   readonly index: number;
   readonly secret: boolean;
   readonly owned: boolean;
   readonly deploymentSet: boolean;
+  readonly removeRef: Ref<HTMLButtonElement>;
 } & Pick<
   EnvVarRowsProps,
   'readOnly' | 'secretIdPrefix' | 'onKeyChange' | 'onValueChange' | 'onRemove' | 'onToggleSecret'
@@ -251,6 +260,7 @@ function EnvVarRowItem({
       ) : null}
       {readOnly ? null : (
         <Button
+          ref={removeRef}
           type="button"
           variant="ghost"
           aria-label={removeLabel(row.key, index)}
@@ -278,6 +288,7 @@ export function EnvVarRows({
   onRemove,
   onToggleSecret,
 }: EnvVarRowsProps): ReactNode {
+  const focus = useFocusAfterRemove(rows.map((_, position) => position));
   return (
     <ul style={listStyle}>
       {rows.map((row, index) => (
@@ -292,8 +303,12 @@ export function EnvVarRows({
           deploymentSet={row.seededKey !== null && isDeploymentSet(row.seededKey)}
           onKeyChange={onKeyChange}
           onValueChange={onValueChange}
-          onRemove={onRemove}
+          onRemove={(id) => {
+            focus.removed(index);
+            onRemove(id);
+          }}
           onToggleSecret={onToggleSecret}
+          removeRef={focus.removeRef(index)}
         />
       ))}
     </ul>

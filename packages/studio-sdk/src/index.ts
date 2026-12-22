@@ -99,6 +99,8 @@ export {
 } from './hooks/useCapabilities';
 export type { DetailFocus } from './hooks/useDetailFocus';
 export { useDetailFocus } from './hooks/useDetailFocus';
+export type { FocusAfterRemove } from './hooks/useFocusAfterRemove';
+export { useFocusAfterRemove } from './hooks/useFocusAfterRemove';
 export { useFollowCopy } from './hooks/useFollowCopy';
 export { useLandedOn } from './hooks/useLandedOn';
 export { useLeaveWhereStillOn } from './hooks/useLeaveWhereStillOn';

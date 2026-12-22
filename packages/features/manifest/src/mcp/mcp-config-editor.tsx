@@ -212,7 +212,7 @@ function McpConfigEditor(props: {
         <FormReadyScope value={readiness.hold}>
           <EntryList
             schema={props.schema}
-            entries={draft.entries}
+            servers={draft.servers}
             status={props.status}
             extensions={props.extensions}
             extensionsError={props.extensionsError}
@@ -223,7 +223,6 @@ function McpConfigEditor(props: {
             installedItems={props.installedItems}
             refsByTitle={props.refsByTitle}
             onPasteSecret={draft.onPasteSecret}
-            onChange={draft.setEntries}
           />
         </FormReadyScope>
       ) : (
@@ -253,28 +252,25 @@ function McpConfigEditor(props: {
             type="button"
             variant="primary"
             onClick={draft.onSave}
-            disabled={
-              save.isPending || draft.secretStoreBlockedReason !== undefined || !readiness.ready
-            }
+            disabled={draft.secretStoreBlockedReason !== undefined || !readiness.ready}
+            pending={save.isPending}
+            pendingLabel="Saving config"
           >
             Save config
           </Button>
           {/* What the disabled Save is waiting on, in words next to it: a disabled button
               holds no focus and a bare spinner names nothing. */}
-          {save.isPending ? (
-            <div role="status" className="tai-row">
-              <Spinner label="" />
-              <span>Saving config…</span>
-            </div>
-          ) : draft.secretEnvPending ? (
+          {draft.secretEnvPending ? (
             <div role="status" className="tai-row">
               <Spinner label="" />
               <span>Storing secret…</span>
             </div>
           ) : null}
-          {save.isSuccess ? (
-            <Badge variant="success">Saved ({String(save.data.env_keys)} env keys)</Badge>
-          ) : null}
+          <span role="status">
+            {save.isSuccess ? (
+              <Badge variant="success">Saved ({String(save.data.env_keys)} env keys)</Badge>
+            ) : null}
+          </span>
         </div>
       ) : null}
       {/* Each write the save made reports its own fleet outcome, one that landed before a

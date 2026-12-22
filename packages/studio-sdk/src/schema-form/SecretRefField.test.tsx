@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -248,5 +248,110 @@ describe('SecretRefField', () => {
     // The reveal collapsed: neither key name is shown until it is revealed again.
     expect(screen.queryByText('OPENAI_API_KEY')).toBeNull();
     expect(screen.queryByText('ANTHROPIC_API_KEY')).toBeNull();
+  });
+
+  describe('the focus over its acts', () => {
+    const STORING = 'Storing the previous secret';
+    const root = () => screen.getByTestId('secret-ref');
+
+    /** A host that stores the paste itself: the value stays as it was until `end`. */
+    function StoringHost({ onPaste }: { readonly onPaste: () => void }) {
+      const [value, setValue] = useState<SecretRef | undefined>();
+      const [storing, setStoring] = useState(false);
+      return (
+        <>
+          <SecretRefField
+            label="API key"
+            value={value}
+            availableKeys={[]}
+            pasteDisabledReason={storing ? STORING : undefined}
+            onChange={() => {
+              onPaste();
+              setStoring(true);
+            }}
+          />
+          <button
+            type="button"
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClick={() => {
+              setStoring(false);
+              setValue({ source: 'key', key: 'K' });
+            }}
+          >
+            land
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClick={() => {
+              setStoring(false);
+            }}
+          >
+            refuse
+          </button>
+        </>
+      );
+    }
+
+    async function pressUseSecret() {
+      const user = userEvent.setup();
+      const onPaste = vi.fn();
+      render(<StoringHost onPaste={onPaste} />);
+      await user.type(screen.getByLabelText('API key'), PLAINTEXT);
+      const useSecret = screen.getByRole('button', { name: 'Use secret' });
+      expect(useSecret).not.toHaveAttribute('aria-disabled');
+      useSecret.focus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByText(STORING)).toBeInTheDocument();
+      expect(useSecret).not.toHaveAttribute('disabled');
+      expect(useSecret).toHaveAttribute('aria-disabled', 'true');
+      expect(useSecret).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(onPaste).toHaveBeenCalledTimes(1);
+      return { user, useSecret };
+    }
+
+    it('stays on "Use secret" while the host stores it and after a refusal', async () => {
+      const { user, useSecret } = await pressUseSecret();
+      await user.click(screen.getByRole('button', { name: 'refuse' }));
+      expect(screen.queryByText(STORING)).toBeNull();
+      expect(useSecret).not.toHaveAttribute('disabled');
+      expect(useSecret).toHaveFocus();
+    });
+
+    it('goes to the field when the secret lands', async () => {
+      const { user } = await pressUseSecret();
+      await user.click(screen.getByRole('button', { name: 'land' }));
+      await waitFor(() => {
+        expect(root()).toHaveFocus();
+      });
+    });
+
+    it('goes to the field when "Change reference" opens the editor', async () => {
+      const user = userEvent.setup();
+      render(
+        <Harness availableKeys={['K']} keyPickingAvailable initial={{ source: 'key', key: 'K' }} />,
+      );
+      screen.getByRole('button', { name: 'Change reference' }).focus();
+      await user.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(root()).toHaveFocus();
+      });
+    });
+
+    it('goes to the field when a key is picked', async () => {
+      const user = userEvent.setup();
+      render(<Harness availableKeys={['K']} keyPickingAvailable initialMode="key" />);
+      await user.click(screen.getByRole('combobox', { name: 'API key' }));
+      await user.click(await screen.findByRole('option', { name: 'K' }));
+      expect(screen.getByRole('button', { name: 'Change reference' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(root()).toHaveFocus();
+      });
+    });
   });
 });

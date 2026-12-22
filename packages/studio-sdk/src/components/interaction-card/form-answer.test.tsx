@@ -1,5 +1,5 @@
 import type { DisplayBlock, FormUpdate } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -469,6 +469,47 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
     expect(await screen.findByLabelText('seats')).toHaveValue(3);
     expect(screen.getByTestId('form-slot-total')).toHaveTextContent('$30');
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('keeps the text and focus of a list item while a reaction hands the list back', async () => {
+    const react = vi.fn((_id: string, _event: unknown, values: unknown) =>
+      Promise.resolve({
+        values: { tags: [...(values as { tags: string[] }).tags] },
+        options: {},
+        errors: {},
+        display: {},
+      }),
+    );
+    renderCard(
+      question({
+        interaction_id: 'q-react-list',
+        answer_format: 'form',
+        question: 'Name the tags',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: { tags: { type: 'array', items: { type: 'string' } } },
+          },
+        },
+        data: { values: { tags: ['', 'y'] } },
+        reactions: { field_changed: ['tags'] },
+      }),
+      { react },
+    );
+    const user = userEvent.setup();
+    const item = screen.getByRole('textbox', { name: /^Item 1/ });
+    await user.click(item);
+    for (const [index, key] of ['a', 'b', 'c'].entries()) {
+      await user.keyboard(key);
+      await waitFor(() => {
+        expect(react).toHaveBeenCalledTimes(index + 1);
+      });
+      await act(async () => {
+        await react.mock.results[index]?.value;
+      });
+    }
+    expect(item).toHaveValue('abc');
+    expect(item).toHaveFocus();
   });
 
   it('clears a required field a reaction nulls: the control empties and submit shows its required sentence', async () => {

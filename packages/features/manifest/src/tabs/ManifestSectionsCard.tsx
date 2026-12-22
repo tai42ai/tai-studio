@@ -235,7 +235,9 @@ function EntrySectionEditor({
         >
           Add {addLabel} entries
         </Button>
-        {addMutation.isSuccess ? <Badge variant="success">Added</Badge> : null}
+        <span role="status">
+          {addMutation.isSuccess ? <Badge variant="success">Added</Badge> : null}
+        </span>
       </div>
       {addMutation.isError ? <WriteFailure error={addMutation.error} scope={addWrite} /> : null}
       {addMutation.isSuccess ? (
@@ -318,7 +320,7 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
         <Button
           type="button"
           variant="primary"
-          disabled={trimmed === '' || edit.isPending}
+          aria-disabled={trimmed === '' || edit.isPending}
           onClick={() => {
             run('add');
           }}
@@ -330,7 +332,7 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
         <Button
           type="button"
           variant="secondary"
-          disabled={trimmed === '' || edit.isPending}
+          aria-disabled={trimmed === '' || edit.isPending}
           onClick={() => {
             run('remove');
           }}
@@ -339,7 +341,9 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
         >
           Remove name
         </Button>
-        {edit.isSuccess ? <Badge variant="success">Updated</Badge> : null}
+        <span role="status">
+          {edit.isSuccess ? <Badge variant="success">Updated</Badge> : null}
+        </span>
       </div>
       {edit.isError ? <WriteFailure error={edit.error} scope={API_TOOLS_WRITE} /> : null}
       {edit.isSuccess ? (

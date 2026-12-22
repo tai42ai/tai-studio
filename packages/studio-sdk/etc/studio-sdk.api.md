@@ -49,7 +49,7 @@ import { ProviderProps } from 'react';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RecycleRoll } from '@tai42/api-client';
-import type { Ref } from 'react';
+import { Ref } from 'react';
 import { RefCallback } from 'react';
 import { ReferenceHolder } from '@tai42/api-client';
 import { RefObject } from 'react';
@@ -733,6 +733,7 @@ export function Checkbox(input: CheckboxProps): JSX.Element;
 // @public (undocumented)
 export interface CheckboxProps {
     readonly 'aria-describedby'?: string;
+    readonly 'aria-disabled'?: boolean;
     readonly 'aria-label'?: string;
     readonly checked?: boolean | 'indeterminate';
     // (undocumented)
@@ -1663,6 +1664,13 @@ export interface FleetReportProps {
 
 export { FleetReportSummary }
 
+// @public (undocumented)
+export interface FocusAfterRemove {
+    readonly addRef: RefObject<HTMLButtonElement | null>;
+    readonly removed: (position: number) => void;
+    readonly removeRef: (id: number) => Ref<HTMLButtonElement>;
+}
+
 // @public
 export interface Folder {
     // (undocumented)
@@ -2218,12 +2226,6 @@ export interface LayoutElementProps {
 }
 
 // @public
-export function LeavingButton(props: LeavingButtonProps): ReactNode;
-
-// @public (undocumented)
-export type LeavingButtonProps = Omit<ButtonProps, 'ref' | 'type'>;
-
-// @public
 export interface LinkButtonProps extends ButtonVariantProps, AnchorHTMLAttributes<HTMLAnchorElement> {
     // (undocumented)
     readonly href: string;
@@ -2648,7 +2650,6 @@ export function OverlayDetailsFields(input: OverlayDetailsFieldsProps): ReactNod
 
 // @public (undocumented)
 export interface OverlayDetailsFieldsProps {
-    // (undocumented)
     readonly disabled?: boolean;
     readonly namePlaceholder?: string;
     readonly nativeTags?: readonly string[];
@@ -5183,6 +5184,9 @@ export function useFieldControl(): FieldControlProps;
 
 // @public
 export function useFillViewport(): void;
+
+// @public
+export function useFocusAfterRemove(rowIds: readonly number[]): FocusAfterRemove;
 
 // @public
 export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void;

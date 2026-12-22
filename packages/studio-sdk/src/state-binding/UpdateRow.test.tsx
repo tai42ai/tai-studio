@@ -394,4 +394,17 @@ describe('UpdateList', () => {
     await user.click(screen.getByRole('button', { name: 'Remove update 1' }));
     expect(screen.queryByTestId('update-row-0')).not.toBeInTheDocument();
   });
+
+  it('keeps the focus in the page as each update is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    for (const name of ['Remove update 2', 'Remove update 1']) {
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    }
+  });
 });

@@ -19,6 +19,7 @@
  * normalized string, because the raw input and the URL the browser resolves are
  * not the same URL. See `normalizeHref`.
  */
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
@@ -271,7 +272,7 @@ export interface ButtonVariantProps {
  * only. The discriminant `Button` narrows on lives on `ButtonActionProps`.
  */
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
-  /** A consumer ref for the `<button>`; the prop spread forwards it. */
+  /** A consumer ref for the `<button>`. */
   readonly ref?: Ref<HTMLButtonElement>;
   /**
    * The write this button started is in flight: the button keeps focus and takes no press
@@ -279,7 +280,8 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
    * alone, and says it once in its status region.
    *
    * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus, where
-   * `disabled` would drop it to the page; `pending` is this with its in-flight word.
+   * `disabled` would drop it to the page. A button whose own act can leave it nothing to press
+   * takes it for that reason too. `pending` is this with its in-flight word.
    */
   readonly pending?: boolean;
   /**
@@ -348,13 +350,15 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
  * A press on a held button, one whose write is in flight included: cancelling the click also
  * cancels the form submission it would start, `Enter` in the form's fields included.
  */
-function refusePress(event: MouseEvent<HTMLButtonElement>): void {
+export function refusePress(event: MouseEvent<HTMLButtonElement>): void {
   event.preventDefault();
 }
 
 /**
  * The action form of `Button` with no variant, painted by the caller's `className` alone: an act
- * that looks like a link wears `tai-link tai-link-button`.
+ * that looks like a link wears `tai-link tai-link-button`. A button that leaves the page while it
+ * holds the focus gives it to the nearest element around it that is still there, unless the page
+ * itself places it.
  */
 export function ActionButton({
   pending,
@@ -363,8 +367,12 @@ export function ActionButton({
   onClick,
   'aria-disabled': ariaDisabled,
   children,
+  ref,
   ...rest
 }: Omit<ButtonProps, 'variant'>): ReactNode {
+  const root = useRef<HTMLButtonElement>(null);
+  const setRoot = useComposedRefs(ref, root);
+  useFocusReturnOnLeave(root);
   const label = inFlightLabel(pending, pendingLabel, children);
   const inFlight = pending === true;
   const held = inFlight || ariaDisabled === true || ariaDisabled === 'true';
@@ -372,6 +380,7 @@ export function ActionButton({
     <>
       <button
         {...rest}
+        ref={setRoot}
         disabled={inFlight ? undefined : disabled}
         aria-disabled={held ? true : undefined}
         onClick={held ? refusePress : onClick}
@@ -533,15 +542,8 @@ export interface ErrorStateProps extends SurfaceProps {
 }
 
 export function ErrorState({ message, onRetry, className, style }: ErrorStateProps) {
-  const root = useRef<HTMLDivElement>(null);
-  useFocusReturnOnLeave(root);
   return (
-    <div
-      ref={root}
-      role="alert"
-      className={surfaceClass('tai-error-state', className)}
-      style={style}
-    >
+    <div role="alert" className={surfaceClass('tai-error-state', className)} style={style}>
       {/* The icon carries the state alongside the color, never the color alone,
           and it is the ERROR mark: the crossed circle. The warning triangle is
           the warn surfaces' mark and would state a second severity here. */}

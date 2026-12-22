@@ -22,6 +22,7 @@
 import { type ReactNode } from 'react';
 
 import { isRecord } from '../guards';
+import { jsonEqual } from '../json-equal';
 import { Badge } from './badge';
 import { JsonTree } from './json-tree';
 import { Table, TBody, TD, TH, THead, TR } from './table';
@@ -35,22 +36,6 @@ export interface JsonDiffRow {
   readonly before?: unknown;
   /** The value on the RIGHT side — set for `added` and `changed` rows. */
   readonly after?: unknown;
-}
-
-/** Structural deep-equality over JSON values (arrays compared position-wise). */
-function deepEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => deepEqual(item, b[index]));
-  }
-  if (isRecord(a) && isRecord(b)) {
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-    for (const key of keys) {
-      if (!deepEqual(a[key], b[key])) return false;
-    }
-    return true;
-  }
-  return false;
 }
 
 function childPath(path: string, key: string): string {
@@ -81,7 +66,7 @@ function collect(path: string, before: unknown, after: unknown, rows: JsonDiffRo
     }
     return;
   }
-  if (!deepEqual(before, after)) {
+  if (!jsonEqual(before, after)) {
     rows.push({ path, kind: 'changed', before, after });
   }
 }

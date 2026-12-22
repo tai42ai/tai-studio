@@ -218,12 +218,17 @@ export function AttachTemplateDialog({
       </Field>
       {selected !== undefined && Object.keys(paramSchema).length > 0 ? (
         <Field label="Parameters" group>
-          <SchemaForm schema={paramSchema} value={params} onChange={setParams} />
+          <SchemaForm key={template} schema={paramSchema} value={params} onChange={setParams} />
         </Field>
       ) : null}
       {selected !== undefined && declaresAnything(declSchema) ? (
         <Field label="Declarations" group>
-          <SchemaForm schema={declSchema} value={declarations} onChange={setDeclarations} />
+          <SchemaForm
+            key={template}
+            schema={declSchema}
+            value={declarations}
+            onChange={setDeclarations}
+          />
         </Field>
       ) : null}
       <MigrationProgramSection migration={migration} input="document" />

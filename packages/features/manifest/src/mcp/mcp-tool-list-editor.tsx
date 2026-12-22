@@ -11,9 +11,10 @@ import {
   ErrorState,
   ExtensionPicker,
   ToolPicker,
+  useFocusAfterRemove,
   useToolDisplayNames,
 } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useState } from 'react';
 
 import { baseToolOf } from './mcp-config-parse';
@@ -41,9 +42,11 @@ function ToolChip({
   token,
   unadvertised,
   onRemove,
+  removeRef,
 }: {
   readonly token: string;
   readonly unadvertised: boolean;
+  readonly removeRef: Ref<HTMLButtonElement>;
   readonly onRemove: () => void;
 }): ReactNode {
   return (
@@ -52,6 +55,7 @@ function ToolChip({
         {unadvertised ? `${token} (not advertised)` : token}
       </Badge>
       <Button
+        ref={removeRef}
         type="button"
         variant="secondary"
         aria-label={`Remove ${token}`}
@@ -170,7 +174,7 @@ function ToolAddRow({
           type="button"
           variant="secondary"
           onClick={add}
-          disabled={token === '' || duplicate}
+          aria-disabled={token === '' || duplicate}
         >
           Add to {legend.toLowerCase()}
         </Button>
@@ -214,6 +218,7 @@ export function ToolListEditor({
   readonly idPrefix: string;
   readonly onChange: (next: string[]) => void;
 }): ReactNode {
+  const focus = useFocusAfterRemove(values.map((_, position) => position));
   const remove = (target: string): void => {
     onChange(values.filter((value) => value !== target));
   };
@@ -239,14 +244,16 @@ export function ToolListEditor({
 
       {values.length > 0 ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--tai-space-2)' }}>
-          {values.map((value) => (
+          {values.map((value, position) => (
             <ToolChip
               key={value}
               token={value}
               unadvertised={unadvertised.includes(value)}
               onRemove={() => {
+                focus.removed(position);
                 remove(value);
               }}
+              removeRef={focus.removeRef(position)}
             />
           ))}
         </div>

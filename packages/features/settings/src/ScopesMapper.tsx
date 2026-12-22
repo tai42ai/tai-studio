@@ -89,7 +89,7 @@ function useMapperActions(
   readonly anyPending: boolean;
   readonly mutationError: Error | null;
   readonly clearVerdict: () => void;
-  readonly assign: (body: AddUrlToScopeBody) => void;
+  readonly assign: (body: AddUrlToScopeBody, onSettled: () => void) => void;
   readonly onDragEnd: (event: DragEndEvent) => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
 } {
@@ -150,8 +150,8 @@ function useMapperActions(
 
   const anyPending = assignMutation.isPending || removeUrlMutation.isPending;
   const mutationError = assignMutation.error ?? removeUrlMutation.error ?? null;
-  const assign = (body: AddUrlToScopeBody): void => {
-    assignMutation.mutate(body);
+  const assign = (body: AddUrlToScopeBody, onSettled: () => void): void => {
+    assignMutation.mutate(body, { onSettled });
   };
 
   return { anyPending, mutationError, clearVerdict, assign, onDragEnd, onRemoveScopeChip };

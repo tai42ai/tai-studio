@@ -496,9 +496,12 @@ describe('RolesTab', () => {
       const tools = within(screen.getByRole('group', { name: 'tools' })).getByRole('radiogroup');
       expect(within(tools).getByRole('radio', { name: 'read' })).toBeChecked();
     });
-    // ...and it is not dirty (the baseline moved with it), so Save is disabled — the
+    // ...and it is not dirty (the baseline moved with it), so Save takes no press — the
     // stale pre-rollback map can never be re-PUT over the restored one.
-    expect(screen.getByRole('button', { name: 'Save grants' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save grants' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('re-seeds from its OWN save without detaching the operator from Save grants', async () => {
@@ -521,7 +524,8 @@ describe('RolesTab', () => {
     const tools = within(screen.getByRole('group', { name: 'tools' })).getByRole('radiogroup');
     await user.click(within(tools).getByRole('radio', { name: 'read' }));
     const save = screen.getByRole('button', { name: 'Save grants' });
-    await user.click(save);
+    save.focus();
+    await user.keyboard('{Enter}');
 
     // The refetched baseline moved with the save, so the editor reads clean again.
     await waitFor(() => {
@@ -535,6 +539,29 @@ describe('RolesTab', () => {
     // The very button the operator pressed is still the one on screen, still focused.
     expect(screen.getByRole('button', { name: 'Save grants' })).toBe(save);
     expect(save).toHaveFocus();
+    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(updateRole).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the focus on Save grants, free to press again, after a refusal', async () => {
+    const user = userEvent.setup();
+    const updateRole = vi.fn(() => Promise.reject(new ApiError('refused', 409)));
+    renderWithProviders(<RolesTab readOnly={false} />, {
+      client: baseStub([role({ grants: { tools: 'write' } })], { updateRole }),
+    });
+    await selectRole(user, 'editor');
+    const tools = within(screen.getByRole('group', { name: 'tools' })).getByRole('radiogroup');
+    await user.click(within(tools).getByRole('radio', { name: 'read' }));
+    const save = screen.getByRole('button', { name: 'Save grants' });
+    save.focus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('refused')).toBeInTheDocument();
+    expect(save).toHaveFocus();
+    expect(save).toBeEnabled();
+    expect(save).not.toHaveAttribute('aria-disabled');
   });
 
   it('draws every role control with the contrast-safe border, never the decorative one', async () => {

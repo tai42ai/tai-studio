@@ -6,7 +6,7 @@
  * mismatched type LOUDLY — never silently truncated or accepted.
  */
 import type { ReactNode } from 'react';
-import { useContext, useId, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 
 import { Badge } from '../components/badge';
 import { Field, type FieldControlProps, useFieldControl } from '../components/field';
@@ -15,6 +15,7 @@ import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
 import { MaxUploadBytesContext } from './context';
 import type { MediaUpload } from './field-model';
+import { useFormReadyHold } from './form-readiness';
 import { decodedByteSize, effectiveMaxBytes, overCapMessage } from './media';
 
 /**
@@ -45,7 +46,8 @@ function withUploadError(
  * The drag-drop surface + file input. Split out so its `useFieldControl` call
  * runs INSIDE the enclosing {@link Field}, wiring the input's id/aria to the
  * field label (a hook at {@link MediaField}'s top level would read the outer,
- * label-less context instead).
+ * label-less context instead). It takes no file while its input is disabled, by the
+ * input's own `disabled` or by a disabled fieldset around it.
  */
 function UploadDropZone({
   accept,
@@ -58,6 +60,8 @@ function UploadDropZone({
   onFile: (file: File | undefined) => void;
 }): ReactNode {
   const field = withUploadError(useFieldControl(), uploadErrorId);
+  const input = useRef<HTMLInputElement>(null);
+  const held = (): boolean => input.current?.matches(':disabled') === true;
   return (
     <div
       className="tai-card tai-stack tai-stack-2"
@@ -67,14 +71,16 @@ function UploadDropZone({
       style={{ borderStyle: 'dashed', borderColor: 'var(--tai-color-control-border)' }}
       onDragOver={(event) => {
         event.preventDefault();
+        event.dataTransfer.dropEffect = held() ? 'none' : 'copy';
       }}
       onDrop={(event) => {
         event.preventDefault();
-        onFile(event.dataTransfer.files[0]);
+        if (!held()) onFile(event.dataTransfer.files[0]);
       }}
     >
       <input
         {...field}
+        ref={input}
         type="file"
         accept={accept}
         onChange={(event) => {
@@ -86,6 +92,47 @@ function UploadDropZone({
       <span className="tai-field-hint">Drag &amp; drop a file here, or choose one above.</span>
     </div>
   );
+}
+
+interface NewestRead {
+  /** Runs `settle` once `work` ends, unless a later `start` or `drop`, or the field leaving, came first. */
+  readonly start: <T>(
+    work: Promise<T>,
+    settle: { readonly done: (result: T) => void; readonly failed: (reason: unknown) => void },
+  ) => void;
+  /** Ends the read under way: what it brings changes nothing. */
+  readonly drop: () => void;
+}
+
+/** The read of the newest chosen file. It holds the enclosing form not ready until it ends. */
+function useNewestRead(): NewestRead {
+  const newest = useRef(0);
+  const [reading, setReading] = useState(false);
+  useFormReadyHold(!reading);
+  useEffect(
+    () => () => {
+      newest.current += 1;
+    },
+    [],
+  );
+  return {
+    start: (work, { done, failed }) => {
+      const own = ++newest.current;
+      const whenNewest =
+        <A,>(settle: (outcome: A) => void) =>
+        (outcome: A): void => {
+          if (newest.current !== own) return;
+          setReading(false);
+          settle(outcome);
+        };
+      setReading(true);
+      void work.then(whenNewest(done), whenNewest(failed));
+    },
+    drop: () => {
+      newest.current += 1;
+      setReading(false);
+    },
+  };
 }
 
 /**
@@ -116,22 +163,25 @@ export function MediaField({
   const [uploadError, setUploadError] = useState<string | undefined>(undefined);
   const [attached, setAttached] = useState<AttachedMedia | undefined>(undefined);
 
+  const newestRead = useNewestRead();
+
   const accept = (file: File | undefined): void => {
     if (file === undefined) return;
-    void readMediaFile(file, media, maxBytes).then(
-      ({ value: encoded, previewUrl }) => {
+    newestRead.start(readMediaFile(file, media, maxBytes), {
+      done: ({ value: encoded, previewUrl }) => {
         setUploadError(undefined);
         setAttached({ name: file.name, previewUrl, value: encoded });
         onChange(encoded);
       },
-      (reason: unknown) => {
+      failed: (reason) => {
         // Reject loudly; keep any previously accepted value untouched.
         setUploadError(reason instanceof Error ? reason.message : String(reason));
       },
-    );
+    });
   };
 
   const clear = (): void => {
+    newestRead.drop();
     setUploadError(undefined);
     setAttached(undefined);
     onChange('');
@@ -168,6 +218,7 @@ export function MediaField({
         uploadErrorId={uploadError === undefined ? undefined : uploadErrorId}
         onReject={setUploadError}
         onAccept={(next) => {
+          newestRead.drop();
           setUploadError(undefined);
           setAttached(undefined);
           onChange(next);

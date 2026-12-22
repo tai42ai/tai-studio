@@ -130,6 +130,10 @@ export function Select(props: SelectArgs) {
         aria-label={field.id === undefined ? ariaLabel : undefined}
         aria-describedby={describedBy.length > 0 ? describedBy.join(' ') : undefined}
         aria-invalid={field['aria-invalid']}
+        // Radix opens on pointerdown and does not see a disabled fieldset around it.
+        onPointerDown={(event) => {
+          if (event.currentTarget.matches(':disabled')) event.preventDefault();
+        }}
       >
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon aria-hidden="true">

@@ -22,11 +22,15 @@ pnpm add @tai42/studio-sdk
 - `@tai42/studio-sdk` — the plugin API, design system, hooks, and the
   schema-driven `SchemaForm`. It exports **no jq**: the visual jq editor is the
   separately published `@tai42/jq-studio`, which consumers import directly (see
-  [Expression fields](#expression-fields)).
+  [Expression fields](#expression-fields)). One form edits one record: its fields
+  hold work the value does not carry yet, so a host that shows another record in
+  the same place gives the form a `key` naming that record.
 - `@tai42/studio-sdk/host` — the host-only plugin registry.
 - `@tai42/studio-sdk/schema-form` — a form-only `SchemaForm` entry for bundling
   consumers that want the form without the barrel. It imports no CSS by design —
-  a subpath consumer loads `tokens.css` and `components.css` explicitly.
+  a subpath consumer loads `tokens.css` and `components.css` explicitly. A list of
+  attachments draws the attach control under an `ApiProvider` and a plain list of
+  its items without one.
 - `@tai42/studio-sdk/testing` — test-only helpers: a registry reset,
   `installJsdomStubs()`, which fills the browser APIs jsdom omits, and
   `destructiveColorOffences()`, the destructive-emphasis rule below.

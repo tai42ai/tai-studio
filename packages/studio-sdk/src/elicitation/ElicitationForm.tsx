@@ -29,7 +29,7 @@ export interface ElicitationFormProps {
   readonly onSubmit: (answer: unknown) => void;
   /** Optional cancel affordance (UI only; not an MCP decline). */
   readonly onCancel?: () => void;
-  /** Disables submission while an answer is in flight. */
+  /** An answer is in flight: the form takes no second one. */
   readonly busy?: boolean;
   readonly submitLabel?: string;
 }
@@ -77,7 +77,13 @@ export function ElicitationForm({
         />
       </FormReadyScope>
       <div className="tai-row">
-        <Button variant="primary" onClick={submit} disabled={busy || !readiness.ready}>
+        <Button
+          variant="primary"
+          onClick={submit}
+          disabled={!readiness.ready}
+          pending={busy}
+          pendingLabel="Submitting"
+        >
           {submitLabel}
         </Button>
         {onCancel && (

@@ -4,9 +4,9 @@
  * the server's text, with Retry. A preset the list does not hold still shows by its name.
  */
 import {
+  Button,
   errorMessage,
   Field,
-  LeavingButton,
   presetsListKey,
   SearchableSelect,
   useApi,
@@ -49,7 +49,9 @@ export function PresetFilterField({ value, onValueChange }: PresetFilterFieldPro
         />
       </Field>
       {presets.isLoadingError ? (
-        <LeavingButton onClick={() => void presets.refetch()}>Retry</LeavingButton>
+        <Button type="button" onClick={() => void presets.refetch()}>
+          Retry
+        </Button>
       ) : null}
     </>
   );

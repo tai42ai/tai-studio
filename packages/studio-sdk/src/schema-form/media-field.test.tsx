@@ -1,0 +1,195 @@
+/** The file field: what it takes and when, and where the focus stands once its file is removed. */
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import { FormReadyScope, useFormReadiness } from './form-readiness';
+import { SchemaForm } from './SchemaForm';
+import type { JsonSchema } from './types';
+
+const SCHEMA: JsonSchema = {
+  type: 'object',
+  properties: {
+    avatar: { type: 'string', title: 'Avatar', format: 'data-url', contentMediaType: 'image/*' },
+  },
+};
+
+const FIRST_READ = 'data:image/png;base64,Zmlyc3Q=';
+const SECOND_READ = 'data:image/png;base64,c2Vjb25k';
+
+function Host({
+  initial = {},
+  held = false,
+  shown = true,
+  onEmit,
+}: {
+  readonly initial?: unknown;
+  readonly held?: boolean;
+  readonly shown?: boolean;
+  readonly onEmit?: (value: unknown) => void;
+}) {
+  const [value, setValue] = useState<unknown>(initial);
+  const { ready, hold } = useFormReadiness();
+  return (
+    <FormReadyScope value={hold}>
+      <fieldset disabled={held}>
+        {shown ? (
+          <SchemaForm
+            schema={SCHEMA}
+            value={value}
+            onChange={(next) => {
+              onEmit?.(next);
+              setValue(next);
+            }}
+          />
+        ) : null}
+      </fieldset>
+      <output data-testid="value">{JSON.stringify(value)}</output>
+      <output data-testid="ready">{String(ready)}</output>
+    </FormReadyScope>
+  );
+}
+
+/** A `FileReader` whose read ends when the test says so. */
+class HeldFileReader {
+  static started: HeldFileReader[] = [];
+  result: string | null = null;
+  error: Error | null = null;
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  readAsDataURL(): void {
+    HeldFileReader.started.push(this);
+  }
+}
+
+function startedRead(index: number): HeldFileReader {
+  const reader = HeldFileReader.started[index];
+  if (reader === undefined) throw new Error(`Read ${String(index)} has not started.`);
+  return reader;
+}
+
+async function endRead(index: number, result: string): Promise<void> {
+  const reader = startedRead(index);
+  await act(async () => {
+    reader.result = result;
+    reader.onload?.();
+    await Promise.resolve();
+  });
+}
+
+async function failRead(index: number, message: string): Promise<void> {
+  const reader = startedRead(index);
+  await act(async () => {
+    reader.error = new Error(message);
+    reader.onerror?.();
+    await Promise.resolve();
+  });
+}
+
+const image = (name: string) => new File(['x'], name, { type: 'image/png' });
+const dropZone = () => screen.getByText(/^Drag & drop a file here/);
+const dropFile = (name: string) =>
+  fireEvent.drop(dropZone(), { dataTransfer: { files: [image(name)] } });
+const emitted = () => screen.getByTestId('value').textContent;
+const ready = () => screen.getByTestId('ready').textContent;
+
+/** The effect the field gives a file dragged over it, and whether the browser's own is off. */
+function dragOver(): { readonly dropEffect: string; readonly prevented: boolean } {
+  const dataTransfer = { dropEffect: 'none', files: [] };
+  const goesOn = fireEvent.dragOver(dropZone(), { dataTransfer });
+  return { dropEffect: dataTransfer.dropEffect, prevented: !goesOn };
+}
+
+describe('the file field while a file is read', () => {
+  beforeEach(() => {
+    HeldFileReader.started = [];
+    vi.stubGlobal('FileReader', HeldFileReader);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+  });
+
+  it('takes no drop in a disabled fieldset, and takes one once it is enabled', async () => {
+    const { rerender } = render(<Host held />);
+    expect(dropFile('a.png')).toBe(false);
+    expect(HeldFileReader.started).toHaveLength(0);
+    expect(dragOver()).toEqual({ dropEffect: 'none', prevented: true });
+
+    rerender(<Host />);
+    expect(dragOver()).toEqual({ dropEffect: 'copy', prevented: true });
+    expect(dropFile('a.png')).toBe(false);
+    await endRead(0, FIRST_READ);
+    expect(emitted()).toBe(JSON.stringify({ avatar: FIRST_READ }));
+  });
+
+  it('holds its form not ready from the choice to the end of the read', async () => {
+    render(<Host />);
+    expect(ready()).toBe('true');
+    dropFile('a.png');
+    expect(ready()).toBe('false');
+    await endRead(0, FIRST_READ);
+    expect(ready()).toBe('true');
+    expect(emitted()).toBe(JSON.stringify({ avatar: FIRST_READ }));
+  });
+
+  it('holds its form not ready until a read fails, then says why', async () => {
+    render(<Host />);
+    dropFile('a.png');
+    expect(ready()).toBe('false');
+    await failRead(0, 'the disk is gone');
+    expect(ready()).toBe('true');
+    expect(screen.getByText('the disk is gone')).toBeInTheDocument();
+  });
+
+  it('keeps the newest of two files when the first read ends last', async () => {
+    render(<Host />);
+    dropFile('first.png');
+    dropFile('second.png');
+    await endRead(1, SECOND_READ);
+    await endRead(0, FIRST_READ);
+    expect(emitted()).toBe(JSON.stringify({ avatar: SECOND_READ }));
+    expect(screen.getByRole('img', { name: 'second.png' })).toBeInTheDocument();
+  });
+
+  it('writes nothing from a read that Remove came after', async () => {
+    const user = userEvent.setup();
+    render(<Host initial={{ avatar: SECOND_READ }} />);
+    dropFile('a.png');
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(ready()).toBe('true');
+    const afterRemove = emitted();
+    await endRead(0, FIRST_READ);
+    expect(emitted()).toBe(afterRemove);
+  });
+
+  it('writes nothing from a read that an accepted paste came after', async () => {
+    render(<Host />);
+    dropFile('a.png');
+    fireEvent.change(screen.getByLabelText('Or paste a value'), { target: { value: 'pasted' } });
+    expect(ready()).toBe('true');
+    await failRead(0, 'the disk is gone');
+    expect(emitted()).toBe(JSON.stringify({ avatar: 'pasted' }));
+    expect(screen.queryByText('the disk is gone')).toBeNull();
+  });
+
+  it('writes nothing once the field has left', async () => {
+    const onEmit = vi.fn();
+    const { rerender } = render(<Host onEmit={onEmit} />);
+    dropFile('a.png');
+    rerender(<Host onEmit={onEmit} shown={false} />);
+    await endRead(0, FIRST_READ);
+    expect(onEmit).not.toHaveBeenCalled();
+    expect(ready()).toBe('true');
+  });
+});
+
+it('keeps the focus in the page once the file is removed', async () => {
+  const user = userEvent.setup();
+  render(<Host initial={{ avatar: FIRST_READ }} />);
+  screen.getByRole('button', { name: 'Remove' }).focus();
+  await user.keyboard('{Enter}');
+  expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  expect(document.body).not.toHaveFocus();
+});

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -216,5 +216,20 @@ describe('Select', () => {
     expect(screen.getByRole('combobox')).toBe(trigger);
     expect(trigger).toHaveTextContent('Two');
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('takes no press in a disabled fieldset, and opens again once it is enabled', () => {
+    const form = (held: boolean) => (
+      <fieldset disabled={held}>
+        <Select options={OPTIONS} />
+      </fieldset>
+    );
+    const { rerender } = render(form(true));
+    fireEvent.pointerDown(screen.getByRole('combobox'), { button: 0, pointerType: 'mouse' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    rerender(form(false));
+    fireEvent.pointerDown(screen.getByRole('combobox'), { button: 0, pointerType: 'mouse' });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
   });
 });

@@ -17,7 +17,7 @@ import {
   SchemaForm,
   SecretRefField,
 } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { asRecord, stringArray } from './mcp-config-parse';
 import { isEnvEntry } from './mcp-env-markers';
@@ -287,6 +287,7 @@ export function EditableEntryCard({
   onPasteSecret,
   onChange,
   onRemove,
+  removeRef,
 }: {
   readonly entry: unknown;
   readonly index: number;
@@ -302,6 +303,7 @@ export function EditableEntryCard({
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
   readonly onChange: (next: unknown) => void;
   readonly onRemove: () => void;
+  readonly removeRef: Ref<HTMLButtonElement>;
 }): ReactNode {
   const record = asRecord(entry);
   const serverTools = useServerTools(
@@ -339,6 +341,7 @@ export function EditableEntryCard({
       >
         <span style={{ fontWeight: 600 }}>Server {String(index + 1)}</span>
         <Button
+          ref={removeRef}
           type="button"
           variant="ghost"
           aria-label={`Remove server ${String(index + 1)}`}

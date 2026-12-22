@@ -75,7 +75,7 @@ export function MethodView({
         </div>
       ))}
       <div style={{ marginTop: 'var(--tai-space-4)' }}>
-        <Button type="submit" variant="primary" disabled={submitting}>
+        <Button type="submit" variant="primary" pending={submitting} pendingLabel="Signing in">
           {method.title}
         </Button>
       </div>
@@ -148,8 +148,8 @@ export function LoginNotices({
 /**
  * The permanent API-key paste fallback. It is the whole screen when no methods are
  * declared, and an opt-in "Use an API key instead" affordance otherwise. The key is
- * full-privilege; `onSubmit` verifies and signs in, and the submit control is
- * disabled while that verification is in flight.
+ * full-privilege; `onSubmit` verifies and signs in, and the submit control takes no
+ * press while that verification is in flight.
  */
 export function KeyPasteForm({
   hasMethods,
@@ -166,7 +166,7 @@ export function KeyPasteForm({
   onKeyChange: (value: string) => void;
   onOpen: () => void;
   onSubmit: () => void;
-  /** Whether the pasted key is being verified; disables the submit control. */
+  /** Whether the pasted key is being verified; the submit control takes no press. */
   submitting?: boolean;
 }): ReactNode {
   return (
@@ -205,7 +205,13 @@ export function KeyPasteForm({
             />
           </Field>
           <div style={{ marginTop: 'var(--tai-space-4)' }}>
-            <Button type="submit" variant="primary" disabled={submitting || keyValue.trim() === ''}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={keyValue.trim() === ''}
+              pending={submitting}
+              pendingLabel="Signing in"
+            >
               Sign in
             </Button>
           </div>

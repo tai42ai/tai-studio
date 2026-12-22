@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type PrincipalListQuery, PrincipalPicker } from './principal-picker';
@@ -102,5 +103,22 @@ describe('PrincipalPicker', () => {
       <PrincipalPicker query={query({ data: [] })} value={['u-gone']} onChange={vi.fn()} />,
     );
     expect(screen.getByRole('listitem')).toHaveTextContent('u-gone');
+  });
+
+  it('moves the focus to the next person as one is removed, then to the last, and keeps it in the page', async () => {
+    const user = userEvent.setup();
+    function Host() {
+      const [chosen, setChosen] = useState(['u-alice', 'u-bob', 'u-carol']);
+      return <PrincipalPicker query={query({ data: [] })} value={chosen} onChange={setChosen} />;
+    }
+    renderInRefreshBoundary(<Host />);
+    screen.getByRole('button', { name: 'Remove u-bob' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove u-carol' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove u-alice' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('button', { name: 'Remove u-alice' })).toBeNull();
+    expect(document.body).not.toHaveFocus();
   });
 });
