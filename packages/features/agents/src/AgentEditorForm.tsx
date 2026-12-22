@@ -58,6 +58,7 @@ function EditorFooter({
   newestVersion,
   saving,
   canSave,
+  held,
   refusal,
   onSave,
   onReload,
@@ -66,6 +67,8 @@ function EditorFooter({
   readonly newestVersion: number;
   readonly saving: boolean;
   readonly canSave: boolean;
+  /** A field of the form holds work its value does not carry yet. */
+  readonly held: boolean;
   readonly refusal: SaveRefusal | null;
   readonly onSave: () => void;
   readonly onReload: (() => void) | undefined;
@@ -80,6 +83,7 @@ function EditorFooter({
           type="button"
           variant="primary"
           disabled={!canSave}
+          aria-disabled={held}
           pending={saving}
           pendingLabel="Saving"
           onClick={onSave}
@@ -165,9 +169,9 @@ export function AgentEditorForm({
   const disabled = save.isPending || readOnly;
   // A kind setting holding work its value does not carry yet (an upload) holds the save.
   const readiness = useFormReadiness();
-  const canSave = !disabled && draft.kind !== '' && save.ready && readiness.ready;
+  const canSave = !disabled && draft.kind !== '' && save.ready;
   const saveDraft = (): void => {
-    if (canSave) save.save(draft);
+    if (canSave && readiness.ready) save.save(draft);
   };
   const change = (patch: Partial<AgentDraft>): void => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -210,6 +214,7 @@ export function AgentEditorForm({
             newestVersion={newestVersion}
             saving={save.isPending}
             canSave={canSave}
+            held={!readiness.ready}
             refusal={refusal}
             onSave={saveDraft}
             onReload={

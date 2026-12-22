@@ -282,7 +282,10 @@ export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HT
    * alone, and says it once in its status region.
    *
    * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus;
-   * `pending` is this with its in-flight word.
+   * `pending` is this with its in-flight word. A caller holds a button so while a field of
+   * the form is not ready (a reaction, a file being read, an upload, a link the field refuses):
+   * it stays in the Tab order and turns on once the field is. A button off until the person acts
+   * (nothing to send, no choice made, an invalid form) is `disabled`.
    *
    * A button that has the focus when `disabled` turns it off keeps it, held the same way, while
    * the focus sits on it; without the focus, turned off so or left since, it is natively disabled.

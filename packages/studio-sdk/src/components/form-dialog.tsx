@@ -10,9 +10,9 @@
  *
  * The caller owns mount/unmount: mount only while active, and any close gesture
  * (Cancel, Escape, overlay) calls `onClose`. `submitDisabled` blocks submission by
- * click AND by Enter: a disabled default button is not an implicit-submission target, and
- * one still holding the focus cancels the submission it would start. A field of the form
- * holding work its value does not carry yet (an upload) blocks it the same way.
+ * click AND by Enter — a disabled default button is not an implicit-submission target.
+ * So does a field of the form holding work its value does not carry yet (an upload): the
+ * button is then held, keeping the focus, and cancels the submission it would start.
  */
 import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 
@@ -98,7 +98,6 @@ export function DialogForm({
   const [isPending, setIsPending] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
   const readiness = useFormReadiness();
-  const blocked = submitDisabled || !readiness.ready;
   // Guards the post-await branches once a close or the caller has unmounted the form.
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -113,7 +112,7 @@ export function DialogForm({
     event.preventDefault();
     // Also covers a programmatic `requestSubmit` and a second Enter mid-flight, so the
     // action fires at most once per run.
-    if (isPending || blocked) return;
+    if (isPending || submitDisabled || !readiness.ready) return;
     setSubmitError(null);
     setIsPending(true);
     // `Promise.resolve().then(onSubmit)` routes a synchronous throw into the rejection
@@ -147,7 +146,8 @@ export function DialogForm({
         <Button
           type="submit"
           variant={submitVariant}
-          disabled={blocked}
+          disabled={submitDisabled}
+          aria-disabled={!readiness.ready}
           pending={isPending}
           pendingLabel={pendingLabel}
         >

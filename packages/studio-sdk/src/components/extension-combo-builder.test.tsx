@@ -494,11 +494,11 @@ describe('ExtensionComboBuilder — a settings field not ready', () => {
     );
     await user.click(screen.getByRole('checkbox', { name: 'files_ext' }));
     const add = screen.getByRole('button', { name: 'Add extension set' });
-    expect(add).toBeEnabled();
+    expect(add).not.toHaveAttribute('aria-disabled');
 
     const entry = await refuseTypedEntry(user);
-    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute('aria-disabled', 'true');
     await user.clear(entry);
-    expect(add).toBeEnabled();
+    expect(add).not.toHaveAttribute('aria-disabled');
   });
 });
