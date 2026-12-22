@@ -1,5 +1,5 @@
 import type { StateUpdate } from '@tai42/api-client';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -393,6 +393,31 @@ describe('UpdateList', () => {
     await user.click(screen.getByRole('button', { name: 'Add update' }));
     await user.click(screen.getByRole('button', { name: 'Remove update 1' }));
     expect(screen.queryByTestId('update-row-0')).not.toBeInTheDocument();
+  });
+
+  it('keeps the text of each update left when a middle one is removed', async () => {
+    const user = userEvent.setup();
+    const saves: (readonly StateUpdate[])[] = [];
+    const stored = ['one', 'two', 'three'].map((name) => ({
+      ...TEMPLATE_UPDATE,
+      template_jq: 'note',
+      adapter: { content: `{ total: (.${name}) }` },
+      op_id: { content: `.op_${name}` },
+    }));
+    render(<StoredList stored={stored} onLatest={(next) => saves.push(next)} />);
+    await user.click(screen.getByRole('button', { name: 'Remove update 2' }));
+    expect(screen.getByRole('button', { name: 'Remove update 2' })).toHaveFocus();
+
+    const left = within(screen.getByTestId('update-row-1'));
+    expect(left.getByRole('textbox', { name: 'Op id' })).toHaveValue('.op_three');
+    const path = left.getByRole('textbox', { name: 'Field path' });
+    expect(path).toHaveValue('three');
+    await user.type(path, 'x');
+    expect(path).toHaveFocus();
+    expect(saves.at(-1)).toEqual([
+      stored[0],
+      { ...stored[2], adapter: { content: '{ total: (.threex) }' } },
+    ]);
   });
 
   it('keeps the focus in the page as each update is removed, the last one too', async () => {

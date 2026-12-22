@@ -4168,6 +4168,7 @@ export interface StateAttachRowProps {
     // (undocumented)
     readonly onRemove: () => void;
     readonly outcomeOnlyOnTurn: boolean;
+    readonly removeRef?: Ref<HTMLButtonElement>;
     // (undocumented)
     readonly sources?: BindingSourceSchemas;
     // (undocumented)

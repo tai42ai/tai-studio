@@ -229,6 +229,7 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
     setSubjectTarget('');
     setSubjectKind('');
     setSubjectKeyExpr(null);
+    setStateBinding(null);
     clearVerdict();
     setFormResetToken((token) => token + 1);
   };

@@ -14,6 +14,7 @@ import { type ReactNode, useMemo } from 'react';
 
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/primitives';
 import { errorMessage } from '../errors';
+import { useListRows } from '../schema-form/list-rows';
 import { blankAttachBase, type StateAttachBase, type StateBindingBase } from './binding-value';
 import type { TemplateCallNaming, TemplateJqTarget } from './catalog';
 import { type BindingOpeningRead, retryOf } from './opening-read';
@@ -24,7 +25,6 @@ import type {
   BindingTemplateOption,
   TemplatedTextCatalog,
 } from './types';
-import { useListChanges } from './use-list-changes';
 
 /** What the editor shows on every kind of door: the catalogs and the door's run context. */
 export interface StateBindingEditorBaseProps {
@@ -165,7 +165,7 @@ function AttachList<A extends StateAttachBase>({
   readonly injectionsOf?: (attach: A, onChange: (attach: A) => void) => AttachInjections;
   readonly emptyDescription: string;
 }): ReactNode {
-  const changeStates = useListChanges(states, (next) => {
+  const list = useListRows(states, (next) => {
     onChange(next.length === 0 ? null : { states: [...next] });
   });
   const { statesCatalog, templatesCatalog, sources, inherited, outcomeOnlyOnTurn } = editor;
@@ -192,10 +192,11 @@ function AttachList<A extends StateAttachBase>({
           description={emptyDescription}
           action={
             <Button
+              ref={list.addRef}
               type="button"
               variant="primary"
               onClick={() => {
-                changeStates(() => [blank()]);
+                list.add(blank());
               }}
             >
               Attach a state
@@ -204,11 +205,9 @@ function AttachList<A extends StateAttachBase>({
         />
       ) : (
         <>
-          {states.map((attach, index) => {
+          {list.rows.map(({ id, item: attach }) => {
             const setAttach = (next: A): void => {
-              changeStates((all) =>
-                all.map((current, position) => (position === index ? next : current)),
-              );
+              list.set(id, next);
             };
             const inheritedAttach =
               attach.state === ''
@@ -216,8 +215,8 @@ function AttachList<A extends StateAttachBase>({
                 : inherited?.states.find((entry) => entry.state === attach.state);
             return (
               <StateAttachRow
-                // Positional identity within a save; a state name may be blank while picking.
-                key={index}
+                key={id}
+                removeRef={list.removeRef(id)}
                 attach={attach}
                 statesCatalog={statesCatalog}
                 templatesCatalog={templatesCatalog}
@@ -238,17 +237,18 @@ function AttachList<A extends StateAttachBase>({
                 }}
                 injections={injectionsOf?.(attach, setAttach)}
                 onRemove={() => {
-                  changeStates((all) => all.filter((_, position) => position !== index));
+                  list.remove(id);
                 }}
               />
             );
           })}
           <div>
             <Button
+              ref={list.addRef}
               type="button"
               variant="ghost"
               onClick={() => {
-                changeStates((all) => [...all, blank()]);
+                list.add(blank());
               }}
             >
               Attach a state

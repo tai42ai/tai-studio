@@ -10,7 +10,7 @@
  * updates applied. An optional op-id expression carries idempotency.
  */
 import type { StateUpdate } from '@tai42/api-client';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 
 import { Badge } from '../components/badge';
 import { Field } from '../components/field';
@@ -18,12 +18,12 @@ import { CloseIcon } from '../components/icons';
 import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import { TemplatedTextField } from '../components/templated-text-field';
+import { useListRows } from '../schema-form/list-rows';
 import { AdapterMapping, platformInputAdapterHelp, type PlatformSetInput } from './AdapterMapping';
 import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
 import type { BindingSourceSchemas, TemplatedTextCatalog } from './types';
-import { useListChanges } from './use-list-changes';
 
 const CUSTOM = '__custom__';
 
@@ -183,6 +183,7 @@ function UpdateRowEditor({
   templates,
   onChange,
   onRemove,
+  removeRef,
 }: {
   readonly update: StateUpdate;
   readonly index: number;
@@ -193,6 +194,7 @@ function UpdateRowEditor({
   readonly templates?: TemplatedTextCatalog;
   readonly onChange: (update: StateUpdate) => void;
   readonly onRemove: () => void;
+  readonly removeRef: Ref<HTMLButtonElement>;
 }): ReactNode {
   const isCustom = update.jq !== null;
   const resolved =
@@ -223,6 +225,7 @@ function UpdateRowEditor({
         <UpdateSourceSelect update={update} index={index} updateJq={updateJq} onChange={onChange} />
         {writes !== null ? <Badge variant="neutral">{`writes: ${writes}`}</Badge> : null}
         <Button
+          ref={removeRef}
           type="button"
           variant="ghost"
           aria-label={`Remove update ${String(index + 1)}`}
@@ -329,22 +332,22 @@ export function UpdateList({
   suggestions,
   templates,
 }: UpdateListProps): ReactNode {
-  const changeUpdates = useListChanges(updates, onChange);
+  const list = useListRows(updates, onChange);
   const add = (): void => {
     const first = updateJq[0];
     const next: StateUpdate =
       first !== undefined
         ? { template_jq: first.ref, jq: null, adapter: null, op_id: null, on: 'result' }
         : { template_jq: null, jq: { content: '' }, adapter: null, op_id: null, on: 'result' };
-    changeUpdates((all) => [...all, next]);
+    list.add(next);
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-      {updates.map((update, index) => (
+      {list.rows.map(({ id, item: update }, index) => (
         <UpdateRowEditor
-          // Rows are positional; the index is their stable identity within a save.
-          key={index}
+          key={id}
+          removeRef={list.removeRef(id)}
           update={update}
           index={index}
           updateJq={updateJq}
@@ -353,17 +356,15 @@ export function UpdateList({
           suggestions={suggestions}
           templates={templates}
           onChange={(next) => {
-            changeUpdates((all) =>
-              all.map((current, position) => (position === index ? next : current)),
-            );
+            list.set(id, next);
           }}
           onRemove={() => {
-            changeUpdates((all) => all.filter((_, position) => position !== index));
+            list.remove(id);
           }}
         />
       ))}
       <div>
-        <Button type="button" variant="ghost" onClick={add}>
+        <Button ref={list.addRef} type="button" variant="ghost" onClick={add}>
           Add update
         </Button>
       </div>

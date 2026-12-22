@@ -661,6 +661,48 @@ describe('RegisterHookForm — inherited advisory + binding serialization', () =
   });
 });
 
+describe('RegisterHookForm — after a successful register', () => {
+  it('registers the next hook without the binding of the one before it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'greet' });
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listStates: vi.fn().mockResolvedValue([]),
+      listStateTemplates: vi.fn().mockResolvedValue([]),
+      registerHook,
+    };
+    renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
+    const register = async (name: string): Promise<void> => {
+      await user.type(await screen.findByLabelText('Name'), name);
+      await user.type(screen.getByLabelText('Topic'), 'events.created');
+      await pickTool(user, 'notify');
+      await pickExecutionKey(user);
+      await user.click(screen.getByRole('button', { name: 'Register' }));
+    };
+
+    await user.click(screen.getByText('Bind state (optional)'));
+    await user.click(await screen.findByRole('button', { name: 'Attach a state' }));
+    await register('greet');
+    await waitFor(() => {
+      expect(screen.getByLabelText('Name')).toHaveValue('');
+    });
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({
+      state_binding: { states: [{ state: '' }] },
+    });
+    expect(screen.queryByRole('button', { name: /^Remove state/ })).toBeNull();
+
+    await register('farewell');
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledTimes(2);
+    });
+    expect(registerHook.mock.calls[1]?.[0]).toMatchObject({
+      name: 'farewell',
+      state_binding: null,
+    });
+  });
+});
+
 describe('RegisterHookForm — execution-key binding', () => {
   const forbiddenKeys = (): Promise<never> => Promise.reject(new ApiError('forbidden', 403));
 

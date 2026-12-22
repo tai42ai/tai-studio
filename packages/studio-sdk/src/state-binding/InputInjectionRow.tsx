@@ -6,13 +6,14 @@
  * over the record, placed under the `into` run-input field.
  */
 import type { StateInjection, TemplatedText } from '@tai42/api-client';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Field } from '../components/field';
 import { CloseIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
 import { Select } from '../components/select';
+import { useListRows } from '../schema-form/list-rows';
 import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
@@ -66,6 +67,7 @@ function InjectionRow({
   templates,
   onChange,
   onRemove,
+  removeRef,
 }: {
   readonly injection: StateInjection;
   readonly index: number;
@@ -74,6 +76,7 @@ function InjectionRow({
   readonly templates?: TemplatedTextCatalog;
   readonly onChange: (injection: StateInjection) => void;
   readonly onRemove: () => void;
+  readonly removeRef: Ref<HTMLButtonElement>;
 }): ReactNode {
   const isCustom = injection.jq !== null;
   const selectValue = isCustom ? CUSTOM : (injection.template_jq ?? '');
@@ -168,6 +171,7 @@ function InjectionRow({
         />
       </Field>
       <Button
+        ref={removeRef}
         type="button"
         variant="ghost"
         aria-label={`Remove input ${String(index + 1)}`}
@@ -194,36 +198,37 @@ export function InjectionList({
   suggestions,
   templates,
 }: InjectionListProps): ReactNode {
+  const list = useListRows(injections, onChange);
   const add = (): void => {
     const first = inputJq[0];
     const next: StateInjection =
       first !== undefined
         ? { template_jq: first.ref, jq: null, params: paramsFor(first, null), into: '' }
         : { template_jq: null, jq: { content: '' }, params: null, into: '' };
-    onChange([...injections, next]);
+    list.add(next);
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-      {injections.map((injection, index) => (
+      {list.rows.map(({ id, item: injection }, index) => (
         <InjectionRow
-          // Rows are positional; the index is their stable identity within a save.
-          key={index}
+          key={id}
+          removeRef={list.removeRef(id)}
           injection={injection}
           index={index}
           inputJq={inputJq}
           suggestions={suggestions}
           templates={templates}
           onChange={(next) => {
-            onChange(injections.map((current, position) => (position === index ? next : current)));
+            list.set(id, next);
           }}
           onRemove={() => {
-            onChange(injections.filter((_, position) => position !== index));
+            list.remove(id);
           }}
         />
       ))}
       <div>
-        <Button type="button" variant="ghost" onClick={add}>
+        <Button ref={list.addRef} type="button" variant="ghost" onClick={add}>
           Add input
         </Button>
       </div>

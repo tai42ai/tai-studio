@@ -336,10 +336,10 @@ function boundState(state: string, updates: StateUpdate[]): StateBindingBase['st
   return { state, templates: ['tally'], subject_expr: null, scope_expr: null, updates };
 }
 
-/** Opens the editor on `stored` and gives each update's adapter as last reported. */
-function adaptersAfterOpening(stored: StateBindingBase): (string | null | undefined)[] {
+/** Opens the editor on `stored`; the host keeps each report, and `templates` can change. */
+function openStored(stored: StateBindingBase, opening: BindingTemplateOption[]) {
   const onChange = vi.fn<(value: StateBindingBase | null) => void>();
-  function StoredHarness() {
+  function StoredHarness({ templates }: { readonly templates: BindingTemplateOption[] }) {
     const [value, setValue] = useState<StateBindingBase | null>(stored);
     return (
       <StateBindingEditor
@@ -347,7 +347,7 @@ function adaptersAfterOpening(stored: StateBindingBase): (string | null | undefi
         outcomeOnlyOnTurn
         value={value}
         statesCatalog={STATES}
-        templatesCatalog={GROWN_TEMPLATES}
+        templatesCatalog={templates}
         onChange={(next) => {
           setValue(next);
           onChange(next);
@@ -355,9 +355,22 @@ function adaptersAfterOpening(stored: StateBindingBase): (string | null | undefi
       />
     );
   }
-  render(<StoredHarness />);
-  const states = onChange.mock.lastCall?.[0]?.states ?? [];
+  const view = render(<StoredHarness templates={opening} />);
+  return {
+    reported: () => onChange.mock.lastCall?.[0]?.states ?? [],
+    changeTemplates: (templates: BindingTemplateOption[]) => {
+      view.rerender(<StoredHarness templates={templates} />);
+    },
+  };
+}
+
+function adaptersOf(states: StateBindingBase['states']): (string | null | undefined)[] {
   return states.flatMap((entry) => entry.updates.map((update) => update.adapter?.content));
+}
+
+/** Opens the editor on `stored` and gives each update's adapter as last reported. */
+function adaptersAfterOpening(stored: StateBindingBase): (string | null | undefined)[] {
+  return adaptersOf(openStored(stored, GROWN_TEMPLATES).reported());
 }
 
 describe('StateBindingEditor when several updates report as it opens', () => {
@@ -380,5 +393,46 @@ describe('StateBindingEditor when several updates report as it opens', () => {
         ],
       }),
     ).toEqual([fitted, fitted]);
+  });
+});
+
+describe('StateBindingEditor while it is open', () => {
+  it('stores an input the template gains in every update that lacks it', () => {
+    const before = GROWN_TEMPLATES.map((template) => ({
+      ...template,
+      templateJq: template.templateJq.map((entry) => ({ ...entry, params: ['total'] })),
+    }));
+    const editor = openStored(
+      { states: [boundState('counters', [storedUpdate('add'), storedUpdate('subtract')])] },
+      before,
+    );
+    expect(editor.reported()).toEqual([]);
+    editor.changeTemplates(GROWN_TEMPLATES);
+    expect(screen.getAllByTestId('adapter-row-unit')).toHaveLength(2);
+    const fitted = '{ total: (.total), unit: (.) }';
+    expect(adaptersOf(editor.reported())).toEqual([fitted, fitted]);
+  });
+
+  it('keeps the text of the state left when the first is removed', async () => {
+    const user = userEvent.setup();
+    const bound = (state: string) => ({
+      ...boundState(state, [
+        { ...storedUpdate('add'), adapter: { content: `{ total: (.${state}), unit: (.) }` } },
+      ]),
+      subject_expr: { content: `.key_${state}` },
+    });
+    const editor = openStored({ states: [bound('counters'), bound('notes')] }, GROWN_TEMPLATES);
+    await user.click(screen.getByRole('button', { name: 'Remove state counters' }));
+    expect(screen.getByRole('button', { name: 'Remove state notes' })).toHaveFocus();
+
+    const left = within(screen.getByTestId('state-attach-notes'));
+    const total = within(left.getByTestId('adapter-row-total'));
+    expect(total.getByRole('textbox', { name: 'Field path' })).toHaveValue('notes');
+    const subject = left.getByRole('textbox', { name: 'Subject' });
+    expect(subject).toHaveValue('.key_notes');
+    await user.type(subject, 'x');
+    expect(editor.reported()).toEqual([
+      { ...bound('notes'), subject_expr: { content: '.key_notesx' } },
+    ]);
   });
 });

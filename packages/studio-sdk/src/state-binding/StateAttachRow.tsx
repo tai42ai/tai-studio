@@ -4,7 +4,7 @@
  * and scope expressions, the input injections when the door offers them, and the updates.
  */
 import type { StateInjection, TemplatedText } from '@tai42/api-client';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, type Ref, useMemo } from 'react';
 
 import { Checkbox } from '../components/checkbox';
 import { CodeBlock } from '../components/code-block';
@@ -74,6 +74,8 @@ export interface StateAttachRowProps {
   readonly attach: StateAttachBase;
   readonly onChange: (attach: StateAttachBase) => void;
   readonly onRemove: () => void;
+  /** The ref of the card's remove button. */
+  readonly removeRef?: Ref<HTMLButtonElement>;
   /** The attach's input injections, on a door that offers them; absent, the card has no
    *  Inputs list. */
   readonly injections?: AttachInjections;
@@ -101,6 +103,7 @@ export function StateAttachRow({
   attach,
   onChange,
   onRemove,
+  removeRef,
   injections,
   statesCatalog,
   templatesCatalog,
@@ -176,6 +179,7 @@ export function StateAttachRow({
           onChange({ ...attach, state: next, templates: [] });
         }}
         onRemove={onRemove}
+        removeRef={removeRef}
       />
 
       {inherited !== undefined && attach.state !== '' ? (
@@ -212,11 +216,13 @@ function AttachStateHeader({
   statesCatalog,
   onSelectState,
   onRemove,
+  removeRef,
 }: {
   readonly state: string;
   readonly statesCatalog: readonly BindingStateOption[];
   readonly onSelectState: (next: string) => void;
   readonly onRemove: () => void;
+  readonly removeRef: Ref<HTMLButtonElement> | undefined;
 }): ReactNode {
   return (
     <div
@@ -237,6 +243,7 @@ function AttachStateHeader({
         />
       </Field>
       <Button
+        ref={removeRef}
         type="button"
         variant="ghost"
         aria-label={`Remove state ${state === '' ? '(unset)' : state}`}
