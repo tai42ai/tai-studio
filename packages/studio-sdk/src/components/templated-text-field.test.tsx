@@ -105,6 +105,7 @@ describe('TemplatedTextField', () => {
     const name = screen.getByLabelText('Condition render parameters key 1');
     expect(name).toBeInvalid();
     expect(name).toHaveAccessibleDescription(/^Parameter 1 has no name, so it is not used/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Parameter 1 has no name/);
     await user.type(name, 'a');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add parameter' }));
@@ -112,6 +113,74 @@ describe('TemplatedTextField', () => {
     expect(name).toHaveAccessibleDescription(
       /^Parameter 1 is not used: a later one is also named "a"/,
     );
+  });
+
+  it('takes two names that differ only by a space around them for the same name', async () => {
+    const user = userEvent.setup();
+    const onEmit = vi.fn();
+    render(<Harness onEmit={onEmit} initial={{ content: '.x', kwargs: { a: '1', b: '2' } }} />);
+    const second = screen.getByLabelText('Condition render parameters key 2');
+    await user.clear(second);
+    await user.type(second, 'a ');
+    expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { a: '2' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Parameter 1 is not used/);
+  });
+
+  describe('named parameters without a source', () => {
+    const parameters = () => screen.getByRole('group', { name: 'Condition render parameters' });
+
+    it('are said to be left out while an optional inline text is empty', async () => {
+      const user = userEvent.setup();
+      const onEmit = vi.fn();
+      render(<Harness onEmit={onEmit} initial={{ content: 'a', kwargs: { k: 'v' } }} />);
+      const editor = screen.getByRole('textbox', { name: 'Condition' });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await user.clear(editor);
+      expect(onEmit).toHaveBeenLastCalledWith(null);
+      const words =
+        'These parameters are left out: there is no inline text for them. Write it or remove them.';
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
+      expect(parameters()).toHaveAccessibleDescription(words);
+      await user.type(editor, 'b');
+      expect(onEmit).toHaveBeenLastCalledWith({ content: 'b', kwargs: { k: 'v' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(parameters()).not.toHaveAccessibleDescription();
+      await user.clear(editor);
+      await user.click(screen.getByRole('button', { name: /^Remove Condition render/ }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('are said to be left out while no stored template is picked', async () => {
+      const user = userEvent.setup();
+      const onEmit = vi.fn();
+      render(
+        <Harness
+          onEmit={onEmit}
+          templates={[{ id: 'tmpl_a' }]}
+          initial={{ content: 'a', kwargs: { k: 'v' } }}
+        />,
+      );
+      await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+      expect(onEmit).toHaveBeenLastCalledWith(null);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'These parameters are left out: no template is picked for them. Pick one or remove them.',
+      );
+      await user.click(screen.getByRole('combobox', { name: 'Condition' }));
+      await user.click(await screen.findByRole('option', { name: 'tmpl_a' }));
+      expect(onEmit).toHaveBeenLastCalledWith({ id: 'tmpl_a', kwargs: { k: 'v' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('stay in a required field, which says nothing of them', async () => {
+      const user = userEvent.setup();
+      const onEmit = vi.fn();
+      render(<Harness onEmit={onEmit} required initial={{ content: 'a', kwargs: { k: 'v' } }} />);
+      await user.clear(screen.getByRole('textbox', { name: 'Condition' }));
+      expect(onEmit).toHaveBeenLastCalledWith({ content: '', kwargs: { k: 'v' } });
+      await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+      expect(onEmit).toHaveBeenLastCalledWith({ id: '', kwargs: { k: 'v' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 
   it('offers render parameters for a stored source alone where an inline one takes none', async () => {

@@ -1,9 +1,10 @@
 /**
  * The `policy_data` key/value model for the policy section: the authored-fields
- * contract, the row round-trip helpers, and the pure field computation that turns
+ * contract, the seeding of its rows, and the pure field computation that turns
  * the section's edit state into the create/edit request's policy fields.
  */
 import type { TemplatedText } from '@tai42/api-client';
+import { type KeyValueRow, keyValueRowsToObject } from '@tai42/studio-sdk';
 
 /**
  * The subset of the create/edit body the policy section owns. An ABSENT field is not
@@ -22,41 +23,13 @@ export interface PolicySeed {
   readonly condition?: TemplatedText | null;
 }
 
-/** One `policy_data` editor row. */
-export interface PolicyRow {
-  readonly key: string;
-  readonly value: string;
-}
-
 /** A non-null, non-array object — the shape a stored `policy_data` takes. */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** Parse a cell value as JSON when it can be (numbers/bools/objects), else keep the string. */
-export function parseCellValue(raw: string): unknown {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) return '';
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return raw;
-  }
-}
-
-/** Collapse the editor rows into a JSON object, dropping rows with a blank key. */
-export function rowsToObject(rows: readonly PolicyRow[]): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const row of rows) {
-    const key = row.key.trim();
-    if (key.length === 0) continue;
-    out[key] = parseCellValue(row.value);
-  }
-  return out;
-}
-
 /** Seed editor rows from a stored JSON object (stringifying non-string values). */
-export function objectToRows(value: unknown): PolicyRow[] {
+export function objectToRows(value: unknown): KeyValueRow[] {
   if (!isPlainObject(value)) return [];
   return Object.entries(value).map(([key, raw]) => ({
     key,
@@ -75,7 +48,7 @@ export function computePolicyFields(input: {
   readonly policyDataCleared: boolean;
   readonly policyDataEdited: boolean;
   readonly seededPolicyDataValue: Record<string, unknown> | undefined;
-  readonly policyRows: readonly PolicyRow[];
+  readonly policyRows: readonly KeyValueRow[];
   readonly conditionCleared: boolean;
   readonly conditionEdited: boolean;
   readonly condition: TemplatedText | null;
@@ -85,7 +58,7 @@ export function computePolicyFields(input: {
   if (input.policyDataCleared) {
     out.policy_data = null;
   } else if (input.policyDataEdited) {
-    const policyData = rowsToObject(input.policyRows);
+    const policyData = keyValueRowsToObject(input.policyRows);
     if (Object.keys(policyData).length > 0) out.policy_data = policyData;
   } else if (input.seededPolicyDataValue !== undefined) {
     // Pristine editor in edit mode: re-emit the stored object VERBATIM so a save

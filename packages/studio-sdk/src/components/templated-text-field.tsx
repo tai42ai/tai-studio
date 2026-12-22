@@ -28,11 +28,11 @@ import type { TemplatedText } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
 import { Field } from './field';
+import { type KeyValueRow, objectToKeyValueRows } from './key-value-rows';
 import {
   initialMode,
-  type KwargRow,
   type Mode,
-  objectToRows,
+  sourcelessOmission,
   templatedValueFrom,
 } from './templated-text-kwargs';
 import { KwargsEditor, ReadOnlyKwargs } from './templated-text-kwargs-editor';
@@ -144,13 +144,15 @@ export function TemplatedTextField({
   const [mode, setMode] = useState<Mode>(() => initialMode(value));
   const [inlineDraft, setInlineDraft] = useState(() => value?.content ?? '');
   const [storedDraft, setStoredDraft] = useState(() => value?.id ?? '');
-  const [kwargsRows, setKwargsRows] = useState<KwargRow[]>(() => objectToRows(value?.kwargs));
+  const [kwargsRows, setKwargsRows] = useState<KeyValueRow[]>(() =>
+    objectToKeyValueRows(value?.kwargs),
+  );
 
   const emit = (
     nextMode: Mode,
     nextInline: string,
     nextStored: string,
-    nextKwargs: readonly KwargRow[],
+    nextKwargs: readonly KeyValueRow[],
   ): void => {
     onChange(templatedValueFrom(nextMode, nextInline, nextStored, nextKwargs, required));
   };
@@ -170,7 +172,7 @@ export function TemplatedTextField({
     emit('stored', inlineDraft, next, kwargsRows);
   };
 
-  const changeKwargs = (next: KwargRow[]): void => {
+  const changeKwargs = (next: KeyValueRow[]): void => {
     setKwargsRows(next);
     emit(mode, inlineDraft, storedDraft, next);
   };
@@ -218,7 +220,13 @@ export function TemplatedTextField({
       {showsReadOnlyStored ? (
         <ReadOnlyKwargs label={label} rows={kwargsRows} />
       ) : mode === 'stored' || inlineTakesKwargs ? (
-        <KwargsEditor label={label} rows={kwargsRows} disabled={disabled} onChange={changeKwargs} />
+        <KwargsEditor
+          label={label}
+          rows={kwargsRows}
+          omission={sourcelessOmission(value, mode, kwargsRows)}
+          disabled={disabled}
+          onChange={changeKwargs}
+        />
       ) : null}
     </Field>
   );

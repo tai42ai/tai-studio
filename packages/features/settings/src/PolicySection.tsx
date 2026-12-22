@@ -24,6 +24,7 @@
  */
 import type { TemplatedText } from '@tai42/api-client';
 import {
+  type KeyValueRow,
   templatedTextCatalog,
   TemplatedTextField,
   templatedTextReads,
@@ -41,7 +42,6 @@ import {
   isPlainObject,
   objectToRows,
   type PolicyFields,
-  type PolicyRow,
   type PolicySeed,
 } from './policy-data';
 
@@ -155,7 +155,9 @@ export function PolicySection({
 }): ReactNode {
   const api = useApi();
 
-  const [policyRows, setPolicyRows] = useState<PolicyRow[]>(() => objectToRows(seed?.policy_data));
+  const [policyRows, setPolicyRows] = useState<KeyValueRow[]>(() =>
+    objectToRows(seed?.policy_data),
+  );
   const [condition, setCondition] = useState<TemplatedText | null>(() => seed?.condition ?? null);
   // Explicit-clear latches: set by the edit-mode affordances so the section emits
   // an explicit `null` (a delete) instead of merely omitting an emptied field. Any

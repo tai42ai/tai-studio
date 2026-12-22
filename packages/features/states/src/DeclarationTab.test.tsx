@@ -425,6 +425,33 @@ describe('DeclarationTab', () => {
     expect(screen.queryByRole('button', { name: 'Add render parameters' })).not.toBeInTheDocument();
   });
 
+  it('shows no resolved schema beside a schema written in place', async () => {
+    renderWriter(DECLARED.schema);
+    expect(await screen.findByLabelText('Base schema JSON')).toBeEnabled();
+    expect(screen.queryByRole('group', { name: 'Resolved schema' })).not.toBeInTheDocument();
+  });
+
+  it('opens a declaration without a base schema on an empty box', async () => {
+    renderWriter({});
+    expect(await screen.findByLabelText('Base schema JSON')).toHaveValue('');
+  });
+
+  it('takes the text written in the place of a stored template as the schema itself', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putState = renderWriter({ id: 'profile-schema', kwargs: { locale: 'en' } });
+    await user.click(await screen.findByRole('radio', { name: 'Inline text' }));
+    const box = screen.getByRole('textbox', { name: 'Base schema JSON' });
+    fireEvent.change(box, { target: { value: '{ "type": ' } });
+    expect(box).toBeInvalid();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(box, { target: { value: JSON.stringify(DECLARED.schema) } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(putState).toHaveBeenCalled();
+    });
+    expect((putState.mock.calls[0]?.[1] as { schema: unknown }).schema).toEqual(DECLARED.schema);
+  });
+
   it('keeps text that does not parse, and its message, through a look at the stored source', async () => {
     const user = userEvent.setup({ delay: null });
     renderWriter(DECLARED.schema);
@@ -490,11 +517,16 @@ describe('DeclarationTab', () => {
     const putState = renderWriter({ content, kwargs: { fields: 'colour' } });
     const box = await screen.findByRole('textbox', { name: 'Base schema' });
     expect(box).toHaveValue(content);
+    expect(box).toHaveAccessibleDescription(
+      'Template text. Rendered with its parameters, it must give the schema as JSON.',
+    );
     expect(screen.getByRole('group', { name: 'Resolved schema' })).toBeInTheDocument();
     await user.clear(box);
     await user.type(box, ' ');
     expect(screen.getByLabelText('Base schema render parameters key 1')).toHaveValue('fields');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^These parameters are left out/);
     fireEvent.change(box, { target: { value: `${content}\n` } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(putState).toHaveBeenCalled();

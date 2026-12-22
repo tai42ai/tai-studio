@@ -2228,6 +2228,21 @@ export interface JsonTreeProps {
     readonly openPaths?: readonly (readonly string[])[];
 }
 
+// @public
+export interface KeyValueRow {
+    // (undocumented)
+    readonly key: string;
+    readonly original?: unknown;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public
+export function keyValueRowOmission(rows: readonly KeyValueRow[], index: number, noun: string): string | undefined;
+
+// @public
+export function keyValueRowsToObject(rows: readonly KeyValueRow[]): Record<string, unknown>;
+
 export { KindStatus }
 
 // @public

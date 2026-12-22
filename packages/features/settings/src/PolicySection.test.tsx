@@ -1,6 +1,6 @@
 /**
- * Tests for {@link PolicySection}'s jq-condition field after its migration to
- * {@link JqField}, the drop-in control imported straight from @tai42/jq-studio: the inline
+ * Tests for {@link PolicySection}: what its policy data rows say, and its jq-condition field
+ * on {@link JqField}, the drop-in control imported straight from @tai42/jq-studio: the inline
  * condition still round-trips its value, the visual-editor door is now ALWAYS present
  * (the editor is a direct dependency, not a plugin-registered extension), and the
  * shape + serverValidate the field is wired with carry an honest JqAuthContext shape
@@ -131,5 +131,30 @@ describe('PolicySection — jq condition field', () => {
       compiles: false,
       message: 'bad jq',
     });
+  });
+});
+
+describe('PolicySection — policy data', () => {
+  it('tells the person of each row it leaves out of the policy data', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithProviders(
+      <PolicySection
+        idPrefix="p"
+        seed={{ policy_data: { limit: 5, region: 'north' } }}
+        onChange={onChange}
+        onConditionTestFailedChange={vi.fn()}
+      />,
+      { client: stubClient({}) },
+    );
+    const second = screen.getByLabelText('Policy data key 2');
+    await user.clear(second);
+    expect(onChange).toHaveBeenLastCalledWith({ policy_data: { limit: 5 } });
+    expect(second).toHaveAccessibleDescription(/ Value 2 has no name, so it is not used/);
+    await user.type(second, 'limit');
+    expect(onChange).toHaveBeenLastCalledWith({ policy_data: { limit: 'north' } });
+    expect(screen.getByLabelText('Policy data key 1')).toHaveAccessibleDescription(
+      / Value 1 is not used: a later one is also named "limit"/,
+    );
   });
 });

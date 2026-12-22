@@ -206,29 +206,31 @@ export function DeclareStateDialog({
       onSubmit={submit}
       onClose={onClose}
     >
-      <Field
-        label="Name"
-        error={
-          name !== '' && !nameValid ? 'Lowercase letters, digits, `_` and `-` only.' : undefined
-        }
-      >
-        <TextInput
-          value={name}
-          placeholder="e.g. profile"
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
-        />
-      </Field>
-      <Field label="Description">
-        <TextInput
-          value={draft.description}
-          onChange={(event) => {
-            setDraft((d) => ({ ...d, description: event.target.value }));
-          }}
-        />
-      </Field>
-      <DeclarationEditorBody draft={draft} onDraft={setDraft} />
+      <div className="tai-stack">
+        <Field
+          label="Name"
+          error={
+            name !== '' && !nameValid ? 'Lowercase letters, digits, `_` and `-` only.' : undefined
+          }
+        >
+          <TextInput
+            value={name}
+            placeholder="e.g. profile"
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+          />
+        </Field>
+        <Field label="Description">
+          <TextInput
+            value={draft.description}
+            onChange={(event) => {
+              setDraft((d) => ({ ...d, description: event.target.value }));
+            }}
+          />
+        </Field>
+        <DeclarationEditorBody draft={draft} onDraft={setDraft} />
+      </div>
     </FormDialog>
   );
 }

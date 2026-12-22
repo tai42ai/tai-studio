@@ -3,7 +3,7 @@
  * sub-service toggle card. Both are stateless — the view owns the data and the acts.
  */
 import type { ConnectionView } from '@tai42/api-client';
-import { Button, Card, Checkbox, formatTimestamp } from '@tai42/studio-sdk';
+import { Button, Card, Checkbox, formatTimestamp, OutsideAccessNote } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import type { ConnectionWords } from './connection-words';
@@ -123,9 +123,9 @@ export function SubServicesCard({
             Save sub-services
           </Button>
         ) : (
-          <p role="status" className="tai-muted" style={{ margin: 0 }}>
+          <OutsideAccessNote>
             Saving sub-services is outside your access — they are shown read-only.
-          </p>
+          </OutsideAccessNote>
         )}
       </div>
     </Card>
