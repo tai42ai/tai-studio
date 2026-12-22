@@ -33,6 +33,7 @@ import {
   featureDisabledMessage,
   isFeatureDisabled,
   JsonTree,
+  ScrollRegion,
   Skeleton,
   Table,
   Tabs,
@@ -186,22 +187,24 @@ function TemplateTab({ document }: { readonly document: StateTemplateDocument })
       {regimes.length > 0 ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Write policies</h3>
-          <Table>
-            <THead>
-              <TR>
-                <TH>Path</TH>
-                <TH>Regime</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {regimes.map((rule, index) => (
-                <TR key={`${regimePath(rule)}:${String(index)}`}>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{regimePath(rule)}</TD>
-                  <TD>{rule.regime}</TD>
+          <ScrollRegion label="Write policies">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Path</TH>
+                  <TH>Regime</TH>
                 </TR>
-              ))}
-            </TBody>
-          </Table>
+              </THead>
+              <TBody>
+                {regimes.map((rule, index) => (
+                  <TR key={`${regimePath(rule)}:${String(index)}`}>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{regimePath(rule)}</TD>
+                    <TD>{rule.regime}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </ScrollRegion>
         </section>
       ) : null}
 
@@ -231,28 +234,30 @@ function TemplateTab({ document }: { readonly document: StateTemplateDocument })
       {parameterEntries.length > 0 ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Parameters</h3>
-          <Table>
-            <THead>
-              <TR>
-                <TH>Name</TH>
-                <TH>Schema</TH>
-                <TH>Default</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {parameterEntries.map(([name, parameter]) => (
-                <TR key={name}>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                    {JSON.stringify(parameter.schema)}
-                  </TD>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                    {parameterDefault(parameter)}
-                  </TD>
+          <ScrollRegion label="Parameters">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Name</TH>
+                  <TH>Schema</TH>
+                  <TH>Default</TH>
                 </TR>
-              ))}
-            </TBody>
-          </Table>
+              </THead>
+              <TBody>
+                {parameterEntries.map(([name, parameter]) => (
+                  <TR key={name}>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                      {JSON.stringify(parameter.schema)}
+                    </TD>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                      {parameterDefault(parameter)}
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </ScrollRegion>
         </section>
       ) : null}
 

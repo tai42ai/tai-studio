@@ -16,6 +16,7 @@ import { RecordPage } from './RecordPage';
 import {
   clickWhenInteractable,
   expectCancelHeld,
+  expectInScrollRegion,
   heldWrite,
   renderWithProviders,
   type StubApiClient,
@@ -672,6 +673,21 @@ describe('RecordPage', () => {
       { client: client({ listStateWrites: vi.fn().mockRejectedValue(new Error('writes down')) }) },
     );
     expect(await screen.findByText('writes down')).toBeInTheDocument();
+  });
+
+  it('the Writes table scrolls in its own named region', async () => {
+    renderWithProviders(
+      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      {
+        client: client({
+          listStateWrites: vi.fn().mockResolvedValue({
+            items: [writeRow(1, '2026-01-01T00:00:00Z', [['tone']])],
+            next_cursor: null,
+          }),
+        }),
+      },
+    );
+    expectInScrollRegion(await screen.findByRole('table'), 'Writes');
   });
 
   it('the Writes card pages with Load more', async () => {

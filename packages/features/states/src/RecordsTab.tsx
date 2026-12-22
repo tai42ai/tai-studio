@@ -17,6 +17,7 @@ import {
   featureDisabledMessage,
   Field,
   isFeatureDisabled,
+  ScrollRegion,
   SearchableSelect,
   Select,
   Skeleton,
@@ -283,41 +284,43 @@ function SubjectsBrowser({
           <EmptyState title="No subjects" description="No record exists for this kind yet." />
         ) : (
           <>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Key</TH>
-                  <TH>Target</TH>
-                  <TH>Updated</TH>
-                  <TH>Actions</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {merged.map((item) => (
-                  <TR
-                    key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.key}`}
-                  >
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
-                    <TD>
-                      {item.subject.target_kind} {item.subject.target_name}
-                    </TD>
-                    <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-                      {formatWhen(item.updated_at)}
-                    </TD>
-                    <TD>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          onOpen(item.subject);
-                        }}
-                      >
-                        Open
-                      </Button>
-                    </TD>
+            <ScrollRegion label="Subjects">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Key</TH>
+                    <TH>Target</TH>
+                    <TH>Updated</TH>
+                    <TH>Actions</TH>
                   </TR>
-                ))}
-              </TBody>
-            </Table>
+                </THead>
+                <TBody>
+                  {merged.map((item) => (
+                    <TR
+                      key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.key}`}
+                    >
+                      <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
+                      <TD>
+                        {item.subject.target_kind} {item.subject.target_name}
+                      </TD>
+                      <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+                        {formatWhen(item.updated_at)}
+                      </TD>
+                      <TD>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            onOpen(item.subject);
+                          }}
+                        >
+                          Open
+                        </Button>
+                      </TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </ScrollRegion>
             {page?.next_cursor != null ? (
               <div>
                 <Button
@@ -424,43 +427,45 @@ function RecordSearch({
         ) : (
           <>
             <HeldSubjectsLine held={search.data.held} />
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Kind</TH>
-                  <TH>Key</TH>
-                  <TH>Target</TH>
-                  <TH>Updated</TH>
-                  <TH>Actions</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {search.data.matches.map((item) => (
-                  <TR
-                    key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
-                  >
-                    <TD>{item.subject.kind}</TD>
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
-                    <TD>
-                      {item.subject.target_kind} {item.subject.target_name}
-                    </TD>
-                    <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-                      {formatWhen(item.updated_at)}
-                    </TD>
-                    <TD>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          onOpen(item.subject);
-                        }}
-                      >
-                        Open
-                      </Button>
-                    </TD>
+            <ScrollRegion label="Matching records">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Kind</TH>
+                    <TH>Key</TH>
+                    <TH>Target</TH>
+                    <TH>Updated</TH>
+                    <TH>Actions</TH>
                   </TR>
-                ))}
-              </TBody>
-            </Table>
+                </THead>
+                <TBody>
+                  {search.data.matches.map((item) => (
+                    <TR
+                      key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
+                    >
+                      <TD>{item.subject.kind}</TD>
+                      <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
+                      <TD>
+                        {item.subject.target_kind} {item.subject.target_name}
+                      </TD>
+                      <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+                        {formatWhen(item.updated_at)}
+                      </TD>
+                      <TD>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            onOpen(item.subject);
+                          }}
+                        >
+                          Open
+                        </Button>
+                      </TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </ScrollRegion>
           </>
         )}
       </div>

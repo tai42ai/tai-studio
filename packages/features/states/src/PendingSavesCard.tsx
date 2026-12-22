@@ -17,6 +17,7 @@ import {
   errorMessage,
   ErrorState,
   RunIdCell,
+  ScrollRegion,
   Skeleton,
   Spinner,
   Table,
@@ -219,26 +220,28 @@ function PendingSavesTable({
     return <p style={MUTED}>{empty}</p>;
   }
   return (
-    <Table>
-      <THead>
-        <TR>
-          <TH>Save</TH>
-          <TH>Status</TH>
-          <TH>Subjects</TH>
-          <TH>Calls</TH>
-          <TH>Run</TH>
-          <TH>Age</TH>
-          <TH>Attempts</TH>
-          <TH>Last error</TH>
-          <TH>Actions</TH>
-        </TR>
-      </THead>
-      <TBody>
-        {rows.map((row) => (
-          <PendingSaveRow key={row.id} row={row} writeEnds={writeEnds} />
-        ))}
-      </TBody>
-    </Table>
+    <ScrollRegion label="Pending saves">
+      <Table>
+        <THead>
+          <TR>
+            <TH>Save</TH>
+            <TH>Status</TH>
+            <TH>Subjects</TH>
+            <TH>Calls</TH>
+            <TH>Run</TH>
+            <TH>Age</TH>
+            <TH>Attempts</TH>
+            <TH>Last error</TH>
+            <TH>Actions</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {rows.map((row) => (
+            <PendingSaveRow key={row.id} row={row} writeEnds={writeEnds} />
+          ))}
+        </TBody>
+      </Table>
+    </ScrollRegion>
   );
 }
 

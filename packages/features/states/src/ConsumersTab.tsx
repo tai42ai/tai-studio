@@ -19,6 +19,7 @@ import {
   isFeatureDisabled,
   type RouteSearch,
   type RouteToken,
+  ScrollRegion,
   Skeleton,
   Table,
   TBody,
@@ -114,42 +115,44 @@ export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactN
           description="No consumer reads or writes this state yet."
         />
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>Kind</TH>
-              <TH>Name</TH>
-              <TH>Detail</TH>
-              <TH>Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {bound.map((row, index) => (
-              <TR key={`${row.kind}:${row.name ?? ''}:${index.toString()}`}>
-                <TD>
-                  <Badge variant="neutral">{row.kind}</Badge>
-                </TD>
-                <TD>{row.name ?? '—'}</TD>
-                <TD>{row.detail ?? '—'}</TD>
-                <TD>
-                  {canOpen(row) ? (
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        openLink(row);
-                      }}
-                      aria-label={`Open ${row.kind} ${row.name ?? ''}`.trim()}
-                    >
-                      Open
-                    </Button>
-                  ) : (
-                    '—'
-                  )}
-                </TD>
+        <ScrollRegion label="Consumers">
+          <Table>
+            <THead>
+              <TR>
+                <TH>Kind</TH>
+                <TH>Name</TH>
+                <TH>Detail</TH>
+                <TH>Actions</TH>
               </TR>
-            ))}
-          </TBody>
-        </Table>
+            </THead>
+            <TBody>
+              {bound.map((row, index) => (
+                <TR key={`${row.kind}:${row.name ?? ''}:${index.toString()}`}>
+                  <TD>
+                    <Badge variant="neutral">{row.kind}</Badge>
+                  </TD>
+                  <TD>{row.name ?? '—'}</TD>
+                  <TD>{row.detail ?? '—'}</TD>
+                  <TD>
+                    {canOpen(row) ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          openLink(row);
+                        }}
+                        aria-label={`Open ${row.kind} ${row.name ?? ''}`.trim()}
+                      >
+                        Open
+                      </Button>
+                    ) : (
+                      '—'
+                    )}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </ScrollRegion>
       )}
     </div>
   );

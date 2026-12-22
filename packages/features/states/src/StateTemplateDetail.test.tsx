@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StateTemplateDetail } from './StateTemplateDetail';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { expectInScrollRegion, renderWithProviders, type StubApiClient } from './test-utils';
 
 function doc(overrides: Partial<StateTemplateDocument> = {}): StateTemplateDocument {
   return {
@@ -81,6 +81,15 @@ describe('StateTemplateDetail', () => {
     expect(floorRow?.textContent).toContain('—');
     expect(floorRow?.textContent).not.toContain('null');
     expect(screen.getByTestId('template-trace')).toHaveTextContent('Trace writes: Off');
+  });
+
+  it('scrolls each table of the Template tab in its own named region', async () => {
+    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const regime = await screen.findByRole('columnheader', { name: 'Regime' });
+    expectInScrollRegion(regime.closest('table') as HTMLElement, 'Write policies');
+    const schema = screen.getByRole('columnheader', { name: 'Schema' });
+    expectInScrollRegion(schema.closest('table') as HTMLElement, 'Parameters');
   });
 
   it('joins a nested regime path and shows traced writes', async () => {

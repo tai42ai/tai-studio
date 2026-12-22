@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PENDING_SAVES_CARD_ID } from './PendingSavesCard';
 import { RecordsTab } from './RecordsTab';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { expectInScrollRegion, renderWithProviders, type StubApiClient } from './test-utils';
 
 const state = {
   name: 'profile',
@@ -100,6 +100,33 @@ describe('RecordsTab', () => {
       subject: 'person:p-1',
       target: 'agent:assistant',
     });
+  });
+
+  it('scrolls each table in its own named region', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<RecordsTab state={state} />, {
+      client: client({
+        searchStateRecords: vi
+          .fn()
+          .mockResolvedValue({ matches: [subjectRow], next_cursor: null, held: [] }),
+        checkStateRecords: vi.fn().mockResolvedValue({
+          checked: 1,
+          items: [{ ...subjectRow, reasons: [{ path: '$.age', message: 'is required' }] }],
+          next_cursor: null,
+          held: [],
+        }),
+      }),
+    });
+    expectInScrollRegion(await screen.findByRole('table'), 'Subjects');
+
+    await user.type(screen.getByLabelText('Filters (JSON)'), '{{}');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    const kind = await screen.findByRole('columnheader', { name: 'Kind' });
+    expectInScrollRegion(kind.closest('table') as HTMLElement, 'Matching records');
+
+    await user.click(screen.getByRole('button', { name: 'Check records' }));
+    const reasons = await screen.findByRole('columnheader', { name: 'Reasons' });
+    expectInScrollRegion(reasons.closest('table') as HTMLElement, 'Records that do not fit');
   });
 
   it('the subjects browser pages with Load more', async () => {

@@ -10,7 +10,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PendingSavesCard } from './PendingSavesCard';
-import { clickWhenInteractable, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  clickWhenInteractable,
+  expectInScrollRegion,
+  renderWithProviders,
+  type StubApiClient,
+} from './test-utils';
 
 const subject = { target_kind: 'agent', target_name: 'assistant', kind: 'thread', key: 't-1' };
 
@@ -177,6 +182,11 @@ describe('PendingSavesCard', () => {
     expect(cells.getByText(/3 minutes ago/)).toBeInTheDocument();
     expect(cells.getByText('2')).toBeInTheDocument();
     expect(cells.getByText(/^ValueValidationError: x+…$/)).toBeInTheDocument();
+  });
+
+  it('scrolls the table in its own named region', async () => {
+    renderWithProviders(<PendingSavesCard writeEnds={unheldWriteEnds} />, { client: client() });
+    expectInScrollRegion(await screen.findByRole('table'), 'Pending saves');
   });
 
   it('opens on all outstanding saves when none failed, with a badge per status', async () => {
