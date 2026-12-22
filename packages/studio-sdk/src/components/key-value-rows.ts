@@ -7,13 +7,6 @@
 export interface KeyValueRow {
   readonly key: string;
   readonly value: string;
-  /**
-   * The stored value this row was seeded from, kept so an UNTOUCHED row re-emits it
-   * BYTE-FOR-BYTE: the row form cannot tell a stored string `"7"` from the number `7`,
-   * so re-parsing an untouched row would silently coerce the stored type. `undefined`
-   * for a row the author added.
-   */
-  readonly original?: unknown;
   /** The stored name this row was seeded from; `undefined` for a row the author added. */
   readonly originalKey?: string;
 }
@@ -28,11 +21,6 @@ function rowName(row: KeyValueRow): string | undefined {
   return typed === '' ? undefined : typed;
 }
 
-/** The row's canonical string form, matched against `value` to detect an untouched row. */
-function stringifyRowValue(raw: unknown): string {
-  return typeof raw === 'string' ? raw : JSON.stringify(raw);
-}
-
 /** Parse a cell as JSON when it can be (numbers/bools/objects), else keep the string. */
 function parseCellValue(raw: string): unknown {
   const trimmed = raw.trim();
@@ -45,6 +33,17 @@ function parseCellValue(raw: string): unknown {
 }
 
 /**
+ * The cell text that {@link parseCellValue} reads back as `stored`: text stands as it is, and in
+ * JSON quotes where it would be read as another value or holds a line break, which a one-line
+ * input drops.
+ */
+function cellText(stored: unknown): string {
+  return typeof stored === 'string' && parseCellValue(stored) === stored && !/[\r\n]/.test(stored)
+    ? stored
+    : JSON.stringify(stored);
+}
+
+/**
  * Collapse the rows into an object: a typed key is trimmed and dropped when blank, a stored one
  * nobody edited stays as stored, and the last of a repeated key stands.
  * {@link keyValueRowOmission} says on its row why one is left out.
@@ -54,12 +53,7 @@ export function keyValueRowsToObject(rows: readonly KeyValueRow[]): Record<strin
   for (const row of rows) {
     const key = rowName(row);
     if (key === undefined) continue;
-    // An untouched seeded row re-emits its stored value verbatim (no JSON-type coerce);
-    // an edited or added row is parsed from the cell text.
-    out[key] =
-      row.original !== undefined && stringifyRowValue(row.original) === row.value
-        ? row.original
-        : parseCellValue(row.value);
+    out[key] = parseCellValue(row.value);
   }
   return out;
 }
@@ -88,13 +82,12 @@ export function keyValueRowOmission(
     : undefined;
 }
 
-/** Seed rows from a stored object (stringifying non-string values). */
+/** Seed rows from a stored object, each value as the text that is read back as that value. */
 export function objectToKeyValueRows(stored: Record<string, unknown> | undefined): KeyValueRow[] {
   if (stored === undefined) return [];
   return Object.entries(stored).map(([key, raw]) => ({
     key,
-    value: stringifyRowValue(raw),
-    original: raw,
+    value: cellText(raw),
     originalKey: key,
   }));
 }

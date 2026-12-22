@@ -2232,7 +2232,6 @@ export interface JsonTreeProps {
 export interface KeyValueRow {
     // (undocumented)
     readonly key: string;
-    readonly original?: unknown;
     readonly originalKey?: string;
     // (undocumented)
     readonly value: string;

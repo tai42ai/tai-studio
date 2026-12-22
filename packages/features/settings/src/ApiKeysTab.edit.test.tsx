@@ -377,6 +377,19 @@ describe('ApiKeysTab — edit key', () => {
     return { user, saved };
   }
 
+  it('shows a stored text that reads as a number in quotes, and keeps it text when edited', async () => {
+    const { user, saved } = await openMinted({ level: '7', limit: 7 });
+    const level = screen.getByLabelText('Policy data value 1');
+    expect(level).toHaveValue('"7"');
+    expect(screen.getByLabelText('Policy data value 2')).toHaveValue('7');
+    await user.type(level, '8', { initialSelectionStart: 1, initialSelectionEnd: 2 });
+    expect(level).toHaveValue('"8"');
+    expect(await saved()).toEqual({
+      description: 'Alice key',
+      policy_data: { level: '8', limit: 7 },
+    });
+  });
+
   it('sends the name of a policy_data row nobody edited as it is stored, blank or spaced', async () => {
     const { user, saved } = await openMinted({ ' a': 1, a: 2, '': 3, b: 'x' });
     await user.type(screen.getByLabelText('Policy data value 4'), 'y');
