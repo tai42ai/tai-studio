@@ -15,8 +15,6 @@ import { needs } from '@tai42/e2e-playwright-target';
 import { seedCredential } from './helpers';
 import { actingAsSession, stubSession } from './session-stubs';
 
-const OWNER = 'p-e2e';
-
 /** The principal every served file is owned by, and the session acts as. */
 const OWNER = 'studio-e2e';
 
