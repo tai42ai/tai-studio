@@ -1463,6 +1463,8 @@
   .tai-scroll-region {
     overflow-x: auto;
     max-width: 100%;
+    /* A focused control brought into view keeps its ring clear of the edge. */
+    scroll-padding-inline: var(--tai-space-2);
   }
 
   /* -- Surfaces: dialog, drawer, tooltip --------------------------------------- */
@@ -1625,6 +1627,7 @@
     box-sizing: border-box;
     padding: var(--tai-space-4);
     overflow-x: auto;
+    scroll-padding-inline: var(--tai-space-2);
     background: var(--tai-color-code-bg);
     border: 1px solid var(--tai-color-border);
     border-radius: var(--tai-radius-md);

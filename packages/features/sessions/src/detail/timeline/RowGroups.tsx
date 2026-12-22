@@ -4,6 +4,7 @@
  * out those near the part in view. Once drawn, every row is in the document, for the tab order and
  * for a search of the page.
  */
+import { Skeleton } from '@tai42/studio-sdk';
 import { type CSSProperties, memo, type ReactNode } from 'react';
 
 import type { TimelineRow } from '../fold';
@@ -104,7 +105,7 @@ export function RowGroups(props: RowGroupsProps): ReactNode {
         {...props}
       />
     ) : (
-      <div key={group} style={{ blockSize: GROUP_HEIGHT }} />
+      <Skeleton key={group} height={GROUP_HEIGHT} />
     ),
   );
 }

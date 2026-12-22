@@ -769,6 +769,15 @@ describe('component sheet contract', () => {
       expect(declaredValues('.tai-select-content', 'padding')).toEqual([]);
     });
 
+    it('leaves the ring room where a box scrolls sideways to a focused control', () => {
+      const outline = ringRule?.body.match(/outline:\s*([\d.]+)px/)?.[1];
+      const offset = ringRule?.body.match(/outline-offset:\s*([\d.]+)px/)?.[1];
+      for (const className of ['.tai-scroll-region', '.tai-code-block']) {
+        const [padding] = declaredValues(className, 'scroll-padding-inline');
+        expect(lengthPx(padding ?? '')).toBeGreaterThan(Number(outline) + Number(offset));
+      }
+    });
+
     it('keeps one code surface under its two names', () => {
       // `.tai-prose pre` re-declared eight of `.tai-code-block`'s declarations
       // and had already diverged: a `tab-size` of 8 against 2 rendered the same

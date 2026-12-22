@@ -100,6 +100,18 @@ function attachRef(ref: Ref<HTMLElement> | undefined, element: HTMLElement): () 
   };
 }
 
+/**
+ * Brings a control of the box that the keyboard focused wholly into view: a
+ * browser scrolls to a focused control none of which shows, and leaves one the
+ * box's edge cuts as it is. A button a pointer presses stays under it.
+ */
+function showFocusedWhole({ target, currentTarget }: FocusEvent): void {
+  if (!(target instanceof Element) || target === currentTarget) return;
+  if (target.matches(':focus-visible')) {
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
 /** The attribute set a scrolling box wears; every value is absent while it fits. */
 export interface OverflowRegionAttributes {
   /** Attach to the scrolling element; it is what the measurement follows. */
@@ -180,12 +192,14 @@ export function useOverflowRegion(
         measure();
       };
       box.addEventListener('blur', releaseHeldStop);
+      if (axis === 'horizontal') box.addEventListener('focusin', showFocusedWhole);
 
       return () => {
         for (const target of observed) releaseResizeTarget(target, measure);
         observed = [];
         releaseContentTarget(box, observeAll);
         box.removeEventListener('blur', releaseHeldStop);
+        box.removeEventListener('focusin', showFocusedWhole);
         detachConsumer();
       };
     },
