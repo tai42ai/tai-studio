@@ -125,7 +125,12 @@ export { diffJson, JsonDiff } from './json-diff';
 export type { JsonTreeProps } from './json-tree';
 export { JsonTree } from './json-tree';
 export type { KeyValueRow } from './key-value-rows';
-export { keyValueRowOmission, keyValueRowsToObject, objectToKeyValueRows } from './key-value-rows';
+export {
+  KEY_VALUE_HINT,
+  keyValueRowOmission,
+  keyValueRowsToObject,
+  objectToKeyValueRows,
+} from './key-value-rows';
 export type { HeadingLevel, MarkdownBlock, MarkdownProps } from './markdown';
 export { Markdown, parseMarkdown } from './markdown';
 export type { McpListingRefusalProps, McpListingRefusalReason } from './mcp-listing-refusal';

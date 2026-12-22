@@ -2229,6 +2229,9 @@ export interface JsonTreeProps {
 }
 
 // @public
+export const KEY_VALUE_HINT: string;
+
+// @public
 export interface KeyValueRow {
     // (undocumented)
     readonly key: string;

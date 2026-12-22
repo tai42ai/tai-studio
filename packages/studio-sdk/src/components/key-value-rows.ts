@@ -11,6 +11,11 @@ export interface KeyValueRow {
   readonly originalKey?: string;
 }
 
+/** What a typed value is saved as, and how one is kept as text, for the editor of the rows to say. */
+export const KEY_VALUE_HINT =
+  'A value such as 8, true or [1, 2] is saved as that; quotes keep it as text: "8". ' +
+  String.raw`Inside the quotes, write \" for a quote, \\ for a backslash and \n for a line break.`;
+
 /**
  * The name the row goes by in the object: a stored name nobody edited as it is stored, a typed
  * one trimmed, and `undefined` for a typed one that is blank.

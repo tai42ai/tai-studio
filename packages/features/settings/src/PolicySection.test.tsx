@@ -11,6 +11,7 @@
  * and {@link liveSampleInput} — the real objects/providers the field receives.
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
+import { KEY_VALUE_HINT } from '@tai42/studio-sdk';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -171,7 +172,7 @@ describe('PolicySection — policy data', () => {
     await user.type(screen.getByLabelText('Policy data key 1'), 'level');
     const value = screen.getByLabelText('Policy data value 1');
     expect(value).toHaveAccessibleDescription(
-      /A value such as 8, true or \[1, 2\] is saved as that; quotes keep it as text: "8"\.$/,
+      `Optional. Values the condition can read as .policy.<key>. ${KEY_VALUE_HINT}`,
     );
     for (const [typed, sent] of [
       ['8', 8],
@@ -179,6 +180,7 @@ describe('PolicySection — policy data', () => {
       ['[1, 2]', [1, 2]],
       ['"8"', '8'],
       ['"true"', 'true'],
+      [String.raw`"a \"b\" \\ c\nd"`, 'a "b" \\ c\nd'],
     ] as const) {
       await user.clear(value);
       await user.click(value);

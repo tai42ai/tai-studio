@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { KEY_VALUE_HINT } from './key-value-rows';
 import { TemplatedTextField, templatedTextSummary } from './templated-text-field';
 
 function Harness({
@@ -115,6 +116,15 @@ describe('TemplatedTextField', () => {
     );
   });
 
+  it('says beside the render parameters how a value is kept as text', () => {
+    render(<Harness onEmit={vi.fn()} initial={{ content: '.x', kwargs: { a: '1' } }} />);
+    expect(
+      screen.getByRole('group', { name: 'Condition render parameters' }),
+    ).toHaveAccessibleDescription(
+      String.raw`A value such as 8, true or [1, 2] is saved as that; quotes keep it as text: "8". Inside the quotes, write \" for a quote, \\ for a backslash and \n for a line break.`,
+    );
+  });
+
   it('keeps the name of a parameter nobody edited as it is stored, and trims a typed one', async () => {
     const user = userEvent.setup();
     const onEmit = vi.fn();
@@ -162,11 +172,11 @@ describe('TemplatedTextField', () => {
       const words =
         'These parameters are left out: there is no inline text for them. Write it or remove them.';
       expect(screen.getByRole('alert')).toHaveTextContent(words);
-      expect(parameters()).toHaveAccessibleDescription(words);
+      expect(parameters()).toHaveAccessibleDescription(`${KEY_VALUE_HINT} ${words}`);
       await user.type(editor, 'b');
       expect(onEmit).toHaveBeenLastCalledWith({ content: 'b', kwargs: { k: 'v' } });
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(parameters()).not.toHaveAccessibleDescription();
+      expect(parameters()).toHaveAccessibleDescription(KEY_VALUE_HINT);
       await user.clear(editor);
       await user.click(screen.getByRole('button', { name: /^Remove Condition render/ }));
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();

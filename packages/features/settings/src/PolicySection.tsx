@@ -26,6 +26,7 @@
  */
 import type { TemplatedText } from '@tai42/api-client';
 import {
+  KEY_VALUE_HINT,
   type KeyValueRow,
   objectToKeyValueRows,
   templatedTextCatalog,
@@ -47,8 +48,7 @@ import {
   type PolicySeed,
 } from './policy-data';
 
-export const POLICY_DATA_HINT =
-  'Optional. Values the condition can read as .policy.<key>. A value such as 8, true or [1, 2] is saved as that; quotes keep it as text: "8".';
+export const POLICY_DATA_HINT = `Optional. Values the condition can read as .policy.<key>. ${KEY_VALUE_HINT}`;
 
 export const CONDITION_HINT =
   'Optional. A jq rule run on every request with the key; the request is allowed only when it returns true.';

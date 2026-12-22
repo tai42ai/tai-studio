@@ -7,7 +7,7 @@ import { type ReactNode, useId, useState } from 'react';
 
 import { CloseIcon } from './icons';
 import { TextInput } from './inputs';
-import { type KeyValueRow, keyValueRowOmission } from './key-value-rows';
+import { KEY_VALUE_HINT, type KeyValueRow, keyValueRowOmission } from './key-value-rows';
 import { Button } from './primitives';
 
 /** The add/remove kwargs editor, revealed on demand and open when kwargs already exist. */
@@ -28,6 +28,7 @@ export function KwargsEditor({
   const [open, setOpen] = useState(rows.length > 0);
   const groupLabel = `${label} render parameters`;
   const idPrefix = useId();
+  const hintId = `${idPrefix}-hint`;
   const groupOmissionId = `${idPrefix}-group`;
 
   if (!open) {
@@ -55,12 +56,15 @@ export function KwargsEditor({
     <div
       role="group"
       aria-label={groupLabel}
-      aria-describedby={groupOmission !== undefined ? groupOmissionId : undefined}
+      aria-describedby={groupOmission !== undefined ? `${hintId} ${groupOmissionId}` : hintId}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}
     >
       <span style={{ fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}>
         Render parameters
       </span>
+      <p id={hintId} className="tai-field-hint" style={{ margin: 0 }}>
+        {KEY_VALUE_HINT}
+      </p>
       {rows.map((row, index) => {
         const omission = keyValueRowOmission(rows, index, 'Parameter');
         const omissionId = `${idPrefix}-${String(index)}`;
