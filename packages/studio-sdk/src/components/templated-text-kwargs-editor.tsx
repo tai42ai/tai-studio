@@ -3,12 +3,12 @@
  * (`KwargsEditor`) for editable values, and the read-only listing
  * (`ReadOnlyKwargs`) shown beside a read-only stored id.
  */
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { CloseIcon } from './icons';
 import { TextInput } from './inputs';
 import { Button } from './primitives';
-import type { KwargRow } from './templated-text-kwargs';
+import { type KwargRow, rowOmission } from './templated-text-kwargs';
 
 /** The add/remove kwargs editor, revealed on demand and open when kwargs already exist. */
 export function KwargsEditor({
@@ -24,6 +24,7 @@ export function KwargsEditor({
 }): ReactNode {
   const [open, setOpen] = useState(rows.length > 0);
   const groupLabel = `${label} render parameters`;
+  const idPrefix = useId();
 
   if (!open) {
     // Wrapped so the ghost button keeps its content width and stays left-aligned
@@ -55,48 +56,58 @@ export function KwargsEditor({
       <span style={{ fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}>
         Render parameters
       </span>
-      {rows.map((row, index) => (
-        <div
-          key={index}
-          style={{ display: 'flex', gap: 'var(--tai-space-2)', alignItems: 'center' }}
-        >
-          <TextInput
-            aria-label={`${groupLabel} key ${String(index + 1)}`}
-            placeholder="name"
-            value={row.key}
-            autoComplete="off"
-            disabled={disabled}
-            onChange={(event) => {
-              const next = [...rows];
-              next[index] = { ...row, key: event.target.value };
-              onChange(next);
-            }}
-          />
-          <TextInput
-            aria-label={`${groupLabel} value ${String(index + 1)}`}
-            placeholder="value"
-            value={row.value}
-            autoComplete="off"
-            disabled={disabled}
-            onChange={(event) => {
-              const next = [...rows];
-              next[index] = { ...row, value: event.target.value };
-              onChange(next);
-            }}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={`Remove ${groupLabel} ${String(index + 1)}`}
-            disabled={disabled}
-            onClick={() => {
-              onChange(rows.filter((_, position) => position !== index));
-            }}
-          >
-            <CloseIcon aria-hidden="true" />
-          </Button>
-        </div>
-      ))}
+      {rows.map((row, index) => {
+        const omission = rowOmission(rows, index);
+        const omissionId = `${idPrefix}-${String(index)}`;
+        return (
+          <div key={index}>
+            <div style={{ display: 'flex', gap: 'var(--tai-space-2)', alignItems: 'center' }}>
+              <TextInput
+                aria-label={`${groupLabel} key ${String(index + 1)}`}
+                aria-invalid={omission !== undefined || undefined}
+                aria-describedby={omission !== undefined ? omissionId : undefined}
+                placeholder="name"
+                value={row.key}
+                autoComplete="off"
+                disabled={disabled}
+                onChange={(event) => {
+                  const next = [...rows];
+                  next[index] = { ...row, key: event.target.value };
+                  onChange(next);
+                }}
+              />
+              <TextInput
+                aria-label={`${groupLabel} value ${String(index + 1)}`}
+                placeholder="value"
+                value={row.value}
+                autoComplete="off"
+                disabled={disabled}
+                onChange={(event) => {
+                  const next = [...rows];
+                  next[index] = { ...row, value: event.target.value };
+                  onChange(next);
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={`Remove ${groupLabel} ${String(index + 1)}`}
+                disabled={disabled}
+                onClick={() => {
+                  onChange(rows.filter((_, position) => position !== index));
+                }}
+              >
+                <CloseIcon aria-hidden="true" />
+              </Button>
+            </div>
+            {omission !== undefined ? (
+              <p id={omissionId} role="alert" className="tai-field-error" style={{ margin: 0 }}>
+                {omission}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
       <div>
         <Button
           type="button"

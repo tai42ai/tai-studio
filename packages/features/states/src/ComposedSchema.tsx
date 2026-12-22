@@ -1,7 +1,6 @@
 /**
  * What the platform composes onto a state's base schema, read-only for every caller: the
- * schema a stored template reference resolves to, and the subtrees the attached templates
- * contribute.
+ * schema a templated base resolves to, and the subtrees the attached templates contribute.
  */
 import { Badge, Field, JsonTree } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -12,7 +11,7 @@ export function ResolvedSchema({
   readonly schema: Record<string, unknown>;
 }): ReactNode {
   return (
-    <Field label="Resolved schema" description="Resolved from the stored template." group>
+    <Field label="Resolved schema" description="Resolved from the template." group>
       <JsonTree data={schema} label="Resolved schema" />
     </Field>
   );

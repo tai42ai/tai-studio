@@ -36,7 +36,10 @@ export function parseCellValue(raw: string): unknown {
   }
 }
 
-/** Collapse the kwargs rows into an object, dropping rows with a blank key. */
+/**
+ * Collapse the kwargs rows into an object, the last of a repeated key standing and a blank key
+ * dropped; {@link rowOmission} says so on the row.
+ */
 export function rowsToObject(rows: readonly KwargRow[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const row of rows) {
@@ -50,6 +53,24 @@ export function rowsToObject(rows: readonly KwargRow[]): Record<string, unknown>
         : parseCellValue(row.value);
   }
   return out;
+}
+
+/**
+ * Why the row at `index` is left out of what the field emits, or `undefined` for a row that is
+ * emitted and for a blank one, which holds nothing to lose.
+ */
+export function rowOmission(rows: readonly KwargRow[], index: number): string | undefined {
+  const row = rows[index];
+  if (row === undefined) return undefined;
+  const key = row.key.trim();
+  if (key === '') {
+    return row.value.trim() === ''
+      ? undefined
+      : 'This parameter has no name, so it is not saved. Name it or remove it.';
+  }
+  return rows.slice(index + 1).some((later) => later.key.trim() === key)
+    ? `A later parameter is also named "${key}", so this one is not saved. Rename or remove it.`
+    : undefined;
 }
 
 /** Seed rows from a stored kwargs object (stringifying non-string values). */

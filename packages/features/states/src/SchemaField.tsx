@@ -1,86 +1,53 @@
 /**
  * `SchemaField` — the ONE control that authors a state's base JSON schema, which the
  * platform serves as the `TemplatedText | dict` union: an inline schema document, or a
- * stored template reference (an `id` + render `kwargs`) whose rendered value is the schema.
+ * template (a stored `id` or inline `content`, + render `kwargs`) whose rendered value is the
+ * schema.
  *
- * It composes the shared {@link TemplatedTextField} — the same authored-body control every
- * other templated field uses — so the mode toggle, the stored-template picker, the
- * storage-absent / picker-loading / picker-error / unresolved-id states, both themes and the
- * keyboard model come from that control unchanged. Its inline body is the shared
- * {@link SchemaEditor}: a validated JSON editor whose parsed object is the union's inline arm.
+ * It composes the shared {@link TemplatedTextField}, so the source toggle, the stored-template
+ * picker with its loading, error and storage-absent states, and the render parameters are that
+ * control's. The served value says what the inline source holds:
+ *  - a template text (`content`) → that text and its render parameters, whatever the text looks
+ *    like: the platform renders it, so even one that is valid JSON is not the schema itself.
+ *  - a schema dict, or nothing yet → the {@link SchemaEditor}'s JSON, stored verbatim and never
+ *    rendered, so it takes no render parameters.
  *
- * The two union arms map exactly to the two sources:
- *  - inline  → the editor's parsed schema DICT, stored verbatim (the platform serves an inline
- *    dict back unchanged, so a literal schema is never rendered as a template). Render
- *    parameters are a stored-template concept and do not apply to a literal schema.
- *  - stored  → a `{ id, kwargs }` templated-text value the platform renders to the schema.
- *
- * The editor drives its own text; validity flows up through `onChange` so the caller gates
- * its save on it (never a silently disabled control). An empty editor is an unset schema.
+ * Validity flows up through `onChange`, so the caller gates its save on it beside the editor's
+ * own message. An empty inline source is an unset schema.
  */
 import { schemas, type TemplatedText } from '@tai42/api-client';
 import {
+  Field,
+  lintSchemaText,
   SchemaEditor,
-  type SchemaEditorChange,
   type TemplatedTextCatalog,
   TemplatedTextField,
+  Textarea,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useState } from 'react';
 
 /** The served base-schema value: an inline JSON-schema dict or a templated-text reference. */
 export type SchemaUnion = TemplatedText | Record<string, unknown>;
 
 /** What {@link SchemaField} reports up on every edit: the union value and its validity. */
 export interface SchemaFieldChange {
-  /** The union value, or `null` when the schema is unset (an empty inline editor). */
+  /** The union value, or `null` when the schema is unset (an empty inline source). */
   readonly schema: SchemaUnion | null;
   /** False while the inline editor holds unparseable text — the caller blocks its save. */
   readonly valid: boolean;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
- * The stored templated-text reference a value carries, or `null` for an inline schema. A
- * value parses as templated-text (the strict `content` XOR `id` shape) exactly when it is
- * the reference arm — a JSON Schema carries `type`/`properties`/etc. and never matches — so
- * this mirrors the platform's own `TemplatedText | dict` union resolution.
+ * The template a value carries, a stored `id` or inline `content`, or `null` for a schema
+ * dict. A value parses as templated-text (the strict `content` XOR `id` shape) exactly when it
+ * is that arm — a JSON Schema carries `type`/`properties`/etc. and never matches — so this
+ * mirrors the platform's own `TemplatedText | dict` union resolution.
  */
-export function storedSchemaRef(value: SchemaUnion | null | undefined): TemplatedText | null {
+export function schemaTemplate(value: SchemaUnion | null | undefined): TemplatedText | null {
   if (value === null || value === undefined) return null;
   const parsed = schemas.templatedText.safeParse(value);
-  return parsed.success && parsed.data.id !== undefined ? parsed.data : null;
+  return parsed.success ? parsed.data : null;
 }
-
-/**
- * The inline schema dict a value seeds the editor with: the value itself when it is a plain
- * schema dict, or the parsed object of an inline-`content` templated value; `null` for a
- * stored reference (there is no inline text to edit) or an empty value.
- */
-function inlineDict(value: SchemaUnion | null): Record<string, unknown> | null {
-  if (value === null) return null;
-  const parsed = schemas.templatedText.safeParse(value);
-  if (parsed.success) {
-    if (parsed.data.content === undefined) return null;
-    try {
-      const object: unknown = JSON.parse(parsed.data.content);
-      return isPlainObject(object) ? object : null;
-    } catch {
-      return null;
-    }
-  }
-  return isPlainObject(value) && Object.keys(value).length > 0 ? value : null;
-}
-
-/**
- * A non-empty placeholder handed to the inline source when the editor holds unparseable
- * text, so the control stays in its inline source (rather than reading as an unset value) and
- * reports the editor's `valid: false` up. The placeholder itself is never read — the recorded
- * editor result is the value — so its content is immaterial beyond being non-blank.
- */
-const INLINE_INVALID = '{';
 
 export interface SchemaFieldProps {
   readonly label: string;
@@ -98,57 +65,61 @@ export function SchemaField({
   onChange,
   catalog,
 }: SchemaFieldProps): ReactNode {
-  const inlineSeed = inlineDict(value);
-  // The latest inline-editor result, seeded from the value's inline arm. The control emits
-  // the inline SOURCE (content present) on every inline edit; the value it carries is this
-  // recorded schema, so the object and its validity survive an unparseable intermediate edit.
-  const inline = useRef<SchemaFieldChange>({ schema: inlineSeed, valid: true });
-
-  const controlValue = storedSchemaRef(value);
+  const template = schemaTemplate(value);
+  // Fixed by the served value: the draft names no inline form while a stored template is picked.
+  const [holdsTemplateText] = useState(template?.content !== undefined);
 
   return (
     <TemplatedTextField
       label={label}
       description={description}
-      value={controlValue}
+      value={value === null ? null : (template ?? { content: JSON.stringify(value, null, 2) })}
       templates={catalog.templates}
       templatesLoading={catalog.loading}
       templatesError={catalog.error}
       onTemplatesRetry={catalog.onRetry}
+      inlineTakesKwargs={holdsTemplateText}
       storageAbsent={catalog.storageAbsent}
       storagePresenceLoading={catalog.storagePresenceLoading}
       onChange={(next) => {
-        if (next === null) {
-          onChange({ schema: null, valid: true });
-          return;
-        }
-        if (next.id !== undefined) {
+        if (next?.content === undefined || holdsTemplateText) {
           onChange({ schema: next, valid: true });
           return;
         }
-        onChange(inline.current);
+        const { schema, valid } = lintSchemaText(next.content, false);
+        onChange({ schema, valid });
       }}
       // The control's group header already draws the field label + description, so the inline
-      // editor's own heading is hidden (`hideLabel`) — the field reads label → description →
-      // editor. The label stays the editor's accessible name, visually hidden, never removed.
-      renderInline={({ label: inlineLabel, onChange: onInline, hideLabel }) => (
-        <SchemaEditor
-          value={inlineSeed}
-          requireTitle={false}
-          label={inlineLabel}
-          hideLabel={hideLabel}
-          onChange={(change: SchemaEditorChange) => {
-            inline.current = { schema: change.schema, valid: change.valid };
-            onInline(
-              change.valid
-                ? change.schema !== null
-                  ? JSON.stringify(change.schema, null, 2)
-                  : ''
-                : INLINE_INVALID,
-            );
-          }}
-        />
-      )}
+      // editor's own heading is hidden (`hideLabel`) and stays its accessible name.
+      renderInline={({ label: inlineLabel, value: text, onChange: onInline, hideLabel }) =>
+        holdsTemplateText ? (
+          <Field
+            label={inlineLabel}
+            hideLabel={hideLabel}
+            description="Template text. Rendered with its parameters, it must give the schema as JSON."
+          >
+            <Textarea
+              value={text}
+              rows={10}
+              className="tai-textarea-mono"
+              spellCheck={false}
+              onChange={(event) => {
+                onInline(event.target.value);
+              }}
+            />
+          </Field>
+        ) : (
+          <SchemaEditor
+            value={text}
+            requireTitle={false}
+            label={inlineLabel}
+            hideLabel={hideLabel}
+            onChange={(change) => {
+              onInline(change.text);
+            }}
+          />
+        )
+      }
     />
   );
 }

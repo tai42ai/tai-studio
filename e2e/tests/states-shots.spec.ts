@@ -464,7 +464,7 @@ const FRAMES: readonly Frame[] = [
         consumers: 0,
       });
     },
-    ready: (page) => page.getByText('Resolved from the stored template.'),
+    ready: (page) => page.getByText('Resolved from the template.'),
   },
   {
     // The state-template detail whose fragment schema is a stored template reference: the
@@ -489,7 +489,7 @@ const FRAMES: readonly Frame[] = [
         jq: null,
       });
     },
-    ready: (page) => page.getByText('The schema is rendered from this stored template.'),
+    ready: (page) => page.getByText('The schema is rendered from this template.'),
   },
   {
     // The Declaration tab after a narrowing save the server refused: the refusal above the

@@ -63,8 +63,8 @@ export function ConnectionSummaryCard({
 }
 
 /**
- * The sub-service toggles and their Save, or, where the save is not reached, the toggles
- * read-only under a line. Rendered only where the connector offers sub-services.
+ * The sub-service toggles and their Save, or, where the save is not reached, each sub-service
+ * as on or off over a line. Rendered only where the connector offers sub-services.
  */
 export function SubServicesCard({
   choices,
@@ -87,19 +87,29 @@ export function SubServicesCard({
     <Card>
       <fieldset style={{ border: 'none', margin: 0, padding: 0 }}>
         <legend style={{ fontSize: 'var(--tai-text-sm)', fontWeight: 600 }}>Sub-services</legend>
-        <div className="tai-stack tai-stack-2" style={{ marginTop: 'var(--tai-space-2)' }}>
-          {choices.map((choice) => (
-            <Checkbox
-              key={choice.id}
-              label={choice.label}
-              checked={effectiveEnabled.has(choice.id)}
-              disabled={busy || !canSave}
-              onCheckedChange={(checked) => {
-                onToggle(choice.id, checked);
-              }}
-            />
-          ))}
-        </div>
+        {canSave ? (
+          <div className="tai-stack tai-stack-2" style={{ marginTop: 'var(--tai-space-2)' }}>
+            {choices.map((choice) => (
+              <Checkbox
+                key={choice.id}
+                label={choice.label}
+                checked={effectiveEnabled.has(choice.id)}
+                disabled={busy}
+                onCheckedChange={(checked) => {
+                  onToggle(choice.id, checked);
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          <dl className="tai-stack tai-stack-2" style={{ margin: 'var(--tai-space-2) 0 0' }}>
+            {choices.map((choice) => (
+              <DetailRow key={choice.id} label={choice.label}>
+                {effectiveEnabled.has(choice.id) ? 'On' : 'Off'}
+              </DetailRow>
+            ))}
+          </dl>
+        )}
       </fieldset>
       <div style={{ marginTop: 'var(--tai-space-3)' }}>
         {canSave ? (

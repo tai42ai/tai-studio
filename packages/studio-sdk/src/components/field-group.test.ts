@@ -296,10 +296,14 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
     'RevealInput for a secret field, TextInput otherwise — both are the SDK TextInput, which claims the control id; no marker needed.',
   'packages/features/hooks/src/VerifierSelectField.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
+  'packages/features/manifest/src/mcp/mcp-entry-cards.tsx':
+    'The referenced key as code, or nothing, then OutsideAccessNote — no control, and the Field is marked group; the editable branch is SecretRefField, outside this Field.',
   'packages/features/sessions/src/AgentField.tsx':
     'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready SearchableSelect stands in a Field of its own.',
   'packages/features/sessions/src/VersionField.tsx':
     'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready Select stands in a Field of its own.',
+  'packages/features/states/src/DeclarationReadout.tsx':
+    'The subject kinds, the default kind and the retention as plain text — no control, and each Field is marked group; the schema stands in a Field of its own around BaseSchema.',
   'packages/studio-sdk/src/components/interaction-card/select-answer.tsx':
     'RadioGroup at or below RADIO_MAX_OPTIONS, Select above — group is branch-conditional.',
   'packages/studio-sdk/src/components/named-list-picker.tsx':

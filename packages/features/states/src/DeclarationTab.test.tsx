@@ -120,6 +120,7 @@ describe('DeclareStateDialog', () => {
 const DECLARED = detail({
   schema: { type: 'object', properties: { nickname: { type: 'string' } } },
   subject_kinds: ['person', 'team'],
+  default_subject_kind: 'team',
   retention_days: 30,
 });
 
@@ -264,15 +265,19 @@ describe('DeclarationTab', () => {
     });
   });
 
-  it('shows the attached subtrees read-only and gates on a 501', async () => {
+  it.each([
+    { who: 'with', admin: true, stands: 'Migration program · none' },
+    { who: 'without', admin: false, stands: 'Saving a declaration is outside your access.' },
+  ])('shows the attached subtrees to a caller $who the write', async ({ admin, stands }) => {
     const withAttachment = detail({
       attachments: [{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }],
     });
     renderWithProviders(<DeclarationTab state={withAttachment} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+      projection: fullProjection({ admin }),
     });
-    expect(await screen.findByText('Attached subtrees')).toBeInTheDocument();
-    expect(screen.getAllByText('notes').length).toBeGreaterThan(0);
+    await screen.findByText(stands);
+    expect(screen.getByRole('group', { name: 'Attached subtrees' })).toHaveTextContent('notes');
   });
 
   it('a 501 on the stats read shows FeatureDisabled', async () => {
@@ -312,11 +317,13 @@ describe('DeclarationTab', () => {
     });
     renderWithProviders(<DeclarationTab state={state} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+      projection: fullProjection(),
     });
+    await screen.findByRole('button', { name: 'Save' });
     // The stored reference is shown (once storage presence resolves), and the platform-resolved
     // effective schema is rendered read-only beneath it under the resolution caption.
     expect(await screen.findByText('profile-schema')).toBeInTheDocument();
-    expect(screen.getByText('Resolved from the stored template.')).toBeInTheDocument();
+    expect(screen.getByText('Resolved from the template.')).toBeInTheDocument();
     expect(screen.getByText('Resolved schema')).toBeInTheDocument();
   });
 
@@ -333,8 +340,9 @@ describe('DeclarationTab', () => {
     expect(schema).toHaveTextContent('"string"');
     expect(within(schema).getByRole('button', { name: 'Copy' })).toBeEnabled();
     expect(screen.getByRole('group', { name: 'Subject kinds' })).toHaveTextContent('person, team');
-    expect(screen.getByRole('group', { name: 'Default subject kind' })).toHaveTextContent('person');
+    expect(screen.getByRole('group', { name: 'Default subject kind' })).toHaveTextContent('team');
     expect(screen.getByRole('group', { name: 'Retention' })).toHaveTextContent('30 days');
+    expect(screen.queryByText('Resolved schema')).not.toBeInTheDocument();
     for (const role of ['textbox', 'combobox', 'spinbutton', 'radio']) {
       expect(screen.queryByRole(role)).not.toBeInTheDocument();
     }
@@ -350,6 +358,161 @@ describe('DeclarationTab', () => {
     expect(screen.getByRole('group', { name: 'Retention' })).toHaveTextContent(
       'Records are kept forever.',
     );
+  });
+
+  /** The Declaration tab of a writer whose deployment holds one stored template, `other`. */
+  function renderWriter(schema: unknown, putState = vi.fn().mockResolvedValue(saved())) {
+    renderWithProviders(<DeclarationTab state={detail({ schema })} writeEnds={unheldLineEnds} />, {
+      client: withStorage(
+        { getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState },
+        true,
+        ['other', 'profile-schema'],
+      ),
+      projection: fullProjection(),
+    });
+    return putState;
+  }
+
+  async function lookAtStoredAndBack(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(await screen.findByRole('radio', { name: 'Stored template' }));
+    await user.click(screen.getByRole('radio', { name: 'Inline text' }));
+  }
+
+  it.each([
+    { form: 'a schema', schema: DECLARED.schema, name: 'Base schema JSON', box: /nickname/ },
+    {
+      form: 'a template text',
+      schema: { content: '{{ base }}', kwargs: { n: '7' } },
+      name: 'Base schema',
+      box: /^\{\{ base \}\}$/,
+    },
+  ])('keeps $form through a look at the stored source', async (given) => {
+    const user = userEvent.setup({ delay: null });
+    const putState = renderWriter(given.schema);
+    await lookAtStoredAndBack(user);
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: given.name });
+    expect(box.value).toMatch(given.box);
+    await user.type(screen.getByLabelText('Retention (days)'), '30');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(putState).toHaveBeenCalled();
+    });
+    expect((putState.mock.calls[0]?.[1] as { schema: unknown }).schema).toEqual(given.schema);
+  });
+
+  it('saves a render parameter added to a template text', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putState = renderWriter({ content: '{{ base }}' });
+    await user.click(await screen.findByRole('button', { name: 'Add render parameters' }));
+    await user.type(screen.getByLabelText('Base schema render parameters key 1'), 'k');
+    await user.type(screen.getByLabelText('Base schema render parameters value 1'), '7');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(putState).toHaveBeenCalled();
+    });
+    expect((putState.mock.calls[0]?.[1] as { schema: unknown }).schema).toEqual({
+      content: '{{ base }}',
+      kwargs: { k: 7 },
+    });
+  });
+
+  it('offers render parameters for a stored source and none for a schema written in place', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWriter(DECLARED.schema);
+    await user.click(await screen.findByRole('radio', { name: 'Stored template' }));
+    expect(screen.getByRole('button', { name: 'Add render parameters' })).toBeEnabled();
+    await user.click(screen.getByRole('radio', { name: 'Inline text' }));
+    expect(screen.queryByRole('button', { name: 'Add render parameters' })).not.toBeInTheDocument();
+  });
+
+  it('keeps text that does not parse, and its message, through a look at the stored source', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWriter(DECLARED.schema);
+    await screen.findByRole('radio', { name: 'Stored template' });
+    const typed = '{ "type": "object", ';
+    fireEvent.change(screen.getByLabelText('Base schema JSON'), { target: { value: typed } });
+    await lookAtStoredAndBack(user);
+    expect(screen.getByLabelText('Base schema JSON')).toHaveValue(typed);
+    expect(screen.getByLabelText('Base schema JSON')).toBeInvalid();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('shows the resolved schema of the saved template alone', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWriter({ id: 'profile-schema' });
+    await screen.findByRole('radio', { name: 'Stored template' });
+    expect(await screen.findByRole('group', { name: 'Resolved schema' })).toBeInTheDocument();
+    const pick = async (name: string): Promise<void> => {
+      await user.click(await screen.findByRole('combobox', { name: 'Base schema' }));
+      await user.click(await screen.findByRole('option', { name }));
+    };
+    await pick('other');
+    expect(screen.queryByRole('group', { name: 'Resolved schema' })).not.toBeInTheDocument();
+    await pick('profile-schema');
+    expect(screen.getByRole('group', { name: 'Resolved schema' })).toBeInTheDocument();
+  });
+
+  it('names a retention of one day in the singular', async () => {
+    renderWithProviders(
+      <DeclarationTab state={detail({ retention_days: 1 })} writeEnds={unheldLineEnds} />,
+      {
+        client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+        projection: fullProjection({ admin: false }),
+      },
+    );
+    expect(await screen.findByRole('group', { name: 'Retention' })).toHaveTextContent(/1 day$/);
+  });
+
+  const TEMPLATE_TEXT = '{"type":"object","properties":{{ fields | tojson }}}';
+  const TEXT_STATE = detail({
+    schema: { content: TEMPLATE_TEXT, kwargs: { fields: { nickname: { type: 'string' } } } },
+    effective_schema: { type: 'object', properties: { nickname: { type: 'string' } } },
+  });
+
+  it('shows a caller without the write a template text and the schema it resolves to', async () => {
+    renderWithProviders(<DeclarationTab state={TEXT_STATE} writeEnds={unheldLineEnds} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+      projection: fullProjection({ admin: false }),
+    });
+    await screen.findByText('Saving a declaration is outside your access.');
+    const base = screen.getByRole('group', { name: 'Base schema' });
+    expect(within(base).getByText('Template text')).toBeInTheDocument();
+    expect(within(base).getByText(TEMPLATE_TEXT)).toBeInTheDocument();
+    expect(within(base).getByText('fields')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Resolved schema' })).toHaveTextContent('nickname');
+  });
+
+  it.each([
+    { text: 'is no JSON before it is rendered', content: TEMPLATE_TEXT },
+    { text: 'is JSON as it stands', content: '{"properties":{"{{ fields }}":{}}}' },
+  ])('edits a template text that $text as the template it is', async ({ content }) => {
+    const user = userEvent.setup({ delay: null });
+    const putState = renderWriter({ content, kwargs: { fields: 'colour' } });
+    const box = await screen.findByRole('textbox', { name: 'Base schema' });
+    expect(box).toHaveValue(content);
+    expect(screen.getByRole('group', { name: 'Resolved schema' })).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, ' ');
+    expect(screen.getByLabelText('Base schema render parameters key 1')).toHaveValue('fields');
+    fireEvent.change(box, { target: { value: `${content}\n` } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(putState).toHaveBeenCalled();
+    });
+    expect((putState.mock.calls[0]?.[1] as { schema: unknown }).schema).toEqual({
+      content: `${content}\n`,
+      kwargs: { fields: 'colour' },
+    });
+  });
+
+  it('says a subject kind is needed once the last one is removed', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWriter(DECLARED.schema);
+    const needed = 'A state serves at least one subject family: add its kind.';
+    await screen.findByRole('button', { name: 'Save' });
+    expect(screen.queryByText(needed)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove tag person' }));
+    expect(screen.getByText(needed)).toBeInTheDocument();
   });
 
   it('keeps the resolved schema of a stored reference usable to a caller without the write', async () => {

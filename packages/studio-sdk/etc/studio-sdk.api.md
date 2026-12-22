@@ -3652,7 +3652,7 @@ export interface SchemaEditorProps {
     readonly label?: string;
     readonly onChange: (change: SchemaEditorChange) => void;
     readonly requireTitle: boolean;
-    readonly value: Record<string, unknown> | null;
+    readonly value: Record<string, unknown> | string | null;
 }
 
 // @public
@@ -4814,6 +4814,7 @@ export interface TemplatedTextFieldProps {
     // (undocumented)
     readonly disabled?: boolean;
     readonly error?: string;
+    readonly inlineTakesKwargs?: boolean;
     readonly label: string;
     // (undocumented)
     readonly onChange: (value: TemplatedText | null) => void;

@@ -94,6 +94,39 @@ describe('TemplatedTextField', () => {
     expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { tier: 'pro' } });
   });
 
+  it('says on its row that a parameter without a name, or with a repeated one, is not saved', async () => {
+    const user = userEvent.setup();
+    const onEmit = vi.fn();
+    render(<Harness onEmit={onEmit} initial={{ content: '.x' }} />);
+    await user.click(screen.getByRole('button', { name: 'Add render parameters' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Condition render parameters value 1'), 'typed');
+    expect(onEmit).toHaveBeenLastCalledWith({ content: '.x' });
+    const name = screen.getByLabelText('Condition render parameters key 1');
+    expect(name).toBeInvalid();
+    expect(name).toHaveAccessibleDescription(/has no name, so it is not saved/);
+    await user.type(name, 'a');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add parameter' }));
+    await user.type(screen.getByLabelText('Condition render parameters key 2'), 'a');
+    expect(name).toHaveAccessibleDescription(/also named "a", so this one is not saved/);
+  });
+
+  it('offers render parameters for a stored source alone where an inline one takes none', async () => {
+    const user = userEvent.setup();
+    render(
+      <TemplatedTextField
+        label="Condition"
+        value={{ content: '.x' }}
+        inlineTakesKwargs={false}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add render parameters' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+    expect(screen.getByRole('button', { name: 'Add render parameters' })).toBeEnabled();
+  });
+
   it('keeps the focus in the page as each render parameter is removed, the last one too', async () => {
     const user = userEvent.setup();
     render(<Harness onEmit={vi.fn()} initial={{ content: '.x', kwargs: { a: '1', b: '2' } }} />);

@@ -1,8 +1,9 @@
 /**
  * A connection's sub-services, for its owner: the toggles saved through the
- * sub-services act, read-only where the owner's access does not reach it. A change that needs the vendor's consent returns an authorize URL
- * and re-enters the sign-in popup; a sign-in starts only while this view is open. How
- * the save and its sign-in end are the detail's lines.
+ * sub-services act, read-only where the owner's access does not reach it. A change that
+ * needs the vendor's consent returns an authorize URL and re-enters the sign-in popup; a
+ * sign-in starts only while this view is open. How the save and its sign-in end are the
+ * detail's lines.
  */
 import { type ApiClient, apiRoutes, type ConnectionView } from '@tai42/api-client';
 import { type ActEnd, coversOwnerAct, useApi, useCapabilities } from '@tai42/studio-sdk';

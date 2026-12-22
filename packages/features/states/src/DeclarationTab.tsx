@@ -2,11 +2,11 @@
  * The Declaration tab and the Declare-state create dialog. Both author a state's base
  * schema (the `TemplatedText | dict` union, through `SchemaField`), the subject kinds it
  * serves (`TagsInput`) with a default kind (`Select`), and an optional retention window.
- * When the base schema is a stored template reference, the tab also shows the
- * platform-resolved effective schema read-only beneath the field. The attached subtrees a
- * template contributes are shown read-only with a `template` badge — they are edited on
- * the Templates tab, never here (an attachment composes into the effective schema, so
- * editing the base never rewrites a template's fragment).
+ * When the base schema is a template, the tab also shows the platform-resolved effective
+ * schema read-only beneath the field. The attached subtrees a template contributes are shown
+ * read-only with a `template` badge — they are edited on the Templates tab, never here (an
+ * attachment composes into the effective schema, so editing the base never rewrites a
+ * template's fragment).
  *
  * A save is a declaration PUT. With records present the server accepts a compatible schema
  * every record fits. A schema that narrows the stored one is refused unless the save carries
@@ -50,8 +50,8 @@ import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
 import {
   SchemaField,
   type SchemaFieldChange,
+  schemaTemplate,
   type SchemaUnion,
-  storedSchemaRef,
 } from './SchemaField';
 import { subjectKindsDescription } from './subjectKinds';
 import { useMigrationProgram } from './useMigrationProgram';
@@ -85,13 +85,11 @@ function toBody(name: string, draft: DeclarationDraft): StateDeclarationBody {
 }
 
 /**
- * The draft's initial base schema from a served declaration: a stored template reference as
- * is, a non-empty inline dict as is, an empty or absent schema as the unset `null`.
+ * The draft's initial base schema from a served declaration: as is, an empty or absent schema
+ * as the unset `null`.
  */
 function initialSchema(served: StateDetail['schema']): SchemaUnion | null {
-  if (served === undefined) return null;
-  if (storedSchemaRef(served) !== null) return served;
-  return Object.keys(served).length > 0 ? served : null;
+  return served !== undefined && Object.keys(served).length > 0 ? served : null;
 }
 
 /** Whether a draft is complete enough to submit (schema valid, ≥1 kind, default in kinds). */
@@ -248,8 +246,8 @@ function DeclarationEditorBody({
   readonly attachments?: readonly AttachedSubtree[];
   /**
    * The platform-resolved `effective_schema` of the SAVED declaration, shown read-only when
-   * its base schema is a stored template reference (an `id` alone does not reveal the shape).
-   * Absent on a create, where nothing is resolved yet.
+   * its base schema is a template (which alone does not reveal the shape). Absent on a
+   * create, where nothing is resolved yet.
    */
   readonly resolvedSchema?: Record<string, unknown> | null;
   /** What the tab shows beneath the schema; a create has nothing to show there. */
@@ -267,7 +265,6 @@ function DeclarationEditorBody({
   const onSchema = (change: SchemaFieldChange): void => {
     onDraft((d) => ({ ...d, schema: change.schema, schemaValid: change.valid }));
   };
-  const storedBase = storedSchemaRef(draft.schema);
   return (
     <>
       <SchemaField
@@ -277,7 +274,9 @@ function DeclarationEditorBody({
         onChange={onSchema}
         catalog={catalog}
       />
-      {storedBase !== null && resolvedSchema !== undefined && resolvedSchema !== null ? (
+      {schemaTemplate(draft.schema) !== null &&
+      resolvedSchema !== undefined &&
+      resolvedSchema !== null ? (
         <ResolvedSchema schema={resolvedSchema} />
       ) : null}
       {belowSchema}
@@ -418,7 +417,7 @@ export function DeclarationTab({
           draft={draft}
           onDraft={setDraft}
           attachments={state.attachments}
-          resolvedSchema={state.effective_schema}
+          resolvedSchema={schemaChanged ? null : state.effective_schema}
           belowSchema={<MigrationProgramSection migration={migration} input="document" />}
         />
       ) : (

@@ -928,9 +928,17 @@ describe('the connection detail', () => {
       await screen.findByRole('heading', { level: 1, name: 'Acme Files' }),
     ).toBeInTheDocument();
     const subServices = await screen.findByRole('group', { name: 'Sub-services' });
-    for (const toggle of within(subServices).getAllByRole('checkbox')) {
-      expect(toggle).toBeDisabled();
-    }
+    expect(
+      within(subServices)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Read', 'Write']);
+    expect(
+      within(subServices)
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual(['On', 'Off']);
+    expect(within(subServices).queryByRole('checkbox')).not.toBeInTheDocument();
     expect(
       screen.getByText('Saving sub-services is outside your access — they are shown read-only.'),
     ).toBeInTheDocument();

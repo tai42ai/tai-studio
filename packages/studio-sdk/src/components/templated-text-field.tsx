@@ -102,6 +102,11 @@ export interface TemplatedTextFieldProps {
   readonly storagePresenceLoading?: boolean;
   /** Supply a custom inline-content editor (jq, rich text); defaults to a textarea. */
   readonly renderInline?: (props: TemplatedTextInlineProps) => ReactNode;
+  /**
+   * Whether an inline source takes render parameters (the default). Where it does not, their
+   * editor stands for a stored source alone.
+   */
+  readonly inlineTakesKwargs?: boolean;
   /** Help for the stored-template picker, shown under it and announced as its description. */
   readonly storedDescription?: string;
   readonly disabled?: boolean;
@@ -131,6 +136,7 @@ export function TemplatedTextField({
   storageAbsent = false,
   storagePresenceLoading = false,
   renderInline,
+  inlineTakesKwargs = true,
   storedDescription,
   disabled = false,
   placeholder,
@@ -211,9 +217,9 @@ export function TemplatedTextField({
       {source}
       {showsReadOnlyStored ? (
         <ReadOnlyKwargs label={label} rows={kwargsRows} />
-      ) : (
+      ) : mode === 'stored' || inlineTakesKwargs ? (
         <KwargsEditor label={label} rows={kwargsRows} disabled={disabled} onChange={changeKwargs} />
-      )}
+      ) : null}
     </Field>
   );
 }

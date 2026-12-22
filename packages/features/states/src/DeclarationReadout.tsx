@@ -8,14 +8,14 @@ import { Field, JsonTree } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { AttachedSubtrees, ResolvedSchema } from './ComposedSchema';
-import { storedSchemaRef } from './SchemaField';
-import { StoredSchemaReference } from './StoredSchemaReference';
+import { schemaTemplate } from './SchemaField';
 import { subjectKindsDescription } from './subjectKinds';
+import { TemplatedSchema } from './TemplatedSchema';
 
-/** The base schema: a stored reference, the inline document opened whole, or "—" when unset. */
+/** The base schema: its template, the inline document opened whole, or "—" when unset. */
 function BaseSchema({ schema }: { readonly schema: StateDetail['schema'] }): ReactNode {
-  const reference = storedSchemaRef(schema);
-  if (reference !== null) return <StoredSchemaReference reference={reference} />;
+  const template = schemaTemplate(schema);
+  if (template !== null) return <TemplatedSchema template={template} />;
   if (schema === undefined || Object.keys(schema).length === 0) return <>—</>;
   return <JsonTree data={schema} label="Base schema" defaultExpanded />;
 }
@@ -35,7 +35,7 @@ export function DeclarationReadout({ state }: { readonly state: StateDetail }): 
       >
         <BaseSchema schema={state.schema} />
       </Field>
-      {storedSchemaRef(state.schema) !== null && state.effective_schema !== null ? (
+      {schemaTemplate(state.schema) !== null && state.effective_schema !== null ? (
         <ResolvedSchema schema={state.effective_schema} />
       ) : null}
       <AttachedSubtrees attachments={state.attachments} />

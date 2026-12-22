@@ -3,23 +3,21 @@
  * document (`GET /api/state-templates/{name}`), over two tabs:
  *
  *  - Template: the fields (`schema`) as a read-only tree — or, when the fragment schema is
- *    a stored template reference, that reference read-only — the write policies
- *    (`regimes`) as a table, the read policy (`reads`) with what it allows, the
- *    check jq behind a disclosure, the parameters
- *    as a table, and whether writes are traced.
+ *    a template, that template read-only — the write policies (`regimes`) as a table, the
+ *    read policy (`reads`) with what it allows, the check jq behind a disclosure, the
+ *    parameters as a table, and whether writes are traced.
  *  - Jq: every template jq by name, purpose, description, and its declared
  *    params / writes, each with its jq behind a disclosure.
  *
  * The document is uploaded whole by `tai state-templates put`; this screen never
  * edits it.
  */
-import {
-  schemas,
-  type StateRegimeRule,
-  type StateTemplateDocument,
-  type StateTemplateParameter,
-  type TemplatedText,
-  type TemplateJq,
+import type {
+  StateRegimeRule,
+  StateTemplateDocument,
+  StateTemplateParameter,
+  TemplatedText,
+  TemplateJq,
 } from '@tai42/api-client';
 import {
   AppLink,
@@ -48,8 +46,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { stateTemplateDetailKey } from './keys';
-import { storedSchemaRef } from './SchemaField';
-import { StoredSchemaReference } from './StoredSchemaReference';
+import { schemaTemplate } from './SchemaField';
+import { TemplatedSchema } from './TemplatedSchema';
 import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 /** The check a template declares, read from `declarations.check`; `null` when absent. */
@@ -104,27 +102,22 @@ function Chips({ items }: { readonly items: readonly string[] }): ReactNode {
 }
 
 /**
- * The template's fragment schema, served as the `TemplatedText | dict` union: a stored
- * template reference (`id` + kwargs) resolved to the fragment at platform time, or an inline
- * fragment dict. A stored reference shows its id and render parameters read-only with a note
- * that the schema is rendered from that stored template (a template serves no resolved
- * schema); an inline dict shows its fields.
+ * The template's fragment schema, served as the `TemplatedText | dict` union. A templated one
+ * shows its source and render parameters read-only with a note that the schema is rendered
+ * from it (a state template serves no resolved schema); an inline dict shows its fields.
  */
 function SchemaSection({
   schema,
 }: {
   readonly schema: StateTemplateDocument['schema'];
 }): ReactNode {
-  const reference = storedSchemaRef(schema);
-  const templated = schema !== undefined && schemas.templatedText.safeParse(schema).success;
-  const inline = !templated && schema !== undefined ? schema : {};
-  const hasInline = Object.keys(inline).length > 0;
+  const template = schemaTemplate(schema);
 
-  if (reference !== null) {
+  if (template !== null) {
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Fields</h3>
-        <StoredSchemaReference reference={reference} />
+        <TemplatedSchema template={template} />
         <p
           style={{
             margin: 0,
@@ -132,16 +125,16 @@ function SchemaSection({
             color: 'var(--tai-color-text-muted)',
           }}
         >
-          The schema is rendered from this stored template.
+          The schema is rendered from this template.
         </p>
       </section>
     );
   }
-  if (!hasInline) return null;
+  if (schema === undefined || Object.keys(schema).length === 0) return null;
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
       <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Fields</h3>
-      <JsonTree data={inline} label="Fields" />
+      <JsonTree data={schema} label="Fields" />
     </section>
   );
 }

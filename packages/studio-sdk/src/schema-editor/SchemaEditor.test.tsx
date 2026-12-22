@@ -30,6 +30,12 @@ describe('SchemaEditor', () => {
     );
   });
 
+  it('seeds the textarea from a text as it stands, with its parse error', () => {
+    render(<SchemaEditor value="{ not json" onChange={vi.fn()} requireTitle={false} />);
+    expect(screen.getByLabelText('Schema JSON')).toHaveValue('{ not json');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
   it('surfaces a parse error inline and reports invalid on malformed JSON', () => {
     const onChange = vi.fn();
     render(<SchemaEditor value={null} onChange={onChange} requireTitle={false} />);
