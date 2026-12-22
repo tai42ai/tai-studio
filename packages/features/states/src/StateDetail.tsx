@@ -25,6 +25,7 @@ import {
   useApi,
   useAppNavigate,
   useCanWrite,
+  useToldOnceGone,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -40,6 +41,8 @@ import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegiste
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
 
+const DELETE = 'delete state';
+
 type StatesTab = NonNullable<RouteSearch<'states'>['tab']>;
 
 export function StateDetail({
@@ -49,7 +52,7 @@ export function StateDetail({
 }: {
   readonly name: string;
   readonly tab: StatesTab | undefined;
-  /** The page's write line, for the Templates tab's dialogs. */
+  /** The page's write line, told of a refused write once what would show it is gone. */
   readonly writeEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
@@ -66,11 +69,14 @@ export function StateDetail({
   useRegisterStatesRecordRead(query);
   const canDelete = useCanWrite(apiRoutes.delete_api_states_name.path, 'DELETE');
 
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteState(name),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: statesListKey });
-      navigate('states', {});
+    },
+    onError: (error) => {
+      tellOnceGone({ error, scope: DELETE, about: `${DELETE} ${name}` });
     },
   });
 
@@ -141,7 +147,13 @@ export function StateDetail({
               pending={deleteMutation.isPending}
               error={deleteMutation.error}
               onConfirm={() => {
-                deleteMutation.mutate();
+                writeEnds.opened();
+                deleteMutation.mutate(undefined, {
+                  // Runs only while this pane stands: a person who left it stays where they are.
+                  onSuccess: () => {
+                    navigate('states', {});
+                  },
+                });
               }}
             />
           ) : null}
@@ -167,7 +179,7 @@ export function StateDetail({
           {
             value: 'declaration',
             label: 'Declaration',
-            content: <DeclarationTab state={state} />,
+            content: <DeclarationTab state={state} writeEnds={writeEnds} />,
           },
           {
             value: 'templates',
@@ -215,7 +227,7 @@ function DeleteStateButton({
           confirmVariant="danger"
           cancelDisabled={pending}
           isPending={pending}
-          failure={{ error, scope: 'delete state' }}
+          failure={{ error, scope: DELETE }}
           onConfirm={onConfirm}
           onClose={() => {
             if (!pending) setOpen(false);

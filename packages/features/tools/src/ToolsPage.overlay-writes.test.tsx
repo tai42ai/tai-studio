@@ -11,8 +11,9 @@ import { ApiError, type ToolMetaOverlay } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
 import { heldWrite } from '@tai42/test-support';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
@@ -180,4 +181,59 @@ describe('ToolsPage — an overlay write refused after its dialog was closed', (
       expect(screen.queryByText(line)).toBeNull();
     },
   );
+});
+
+describe('ToolsPage — an extension save refused', () => {
+  const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+  const line = 'Could not save the extension sets of tool echo: the store is read-only';
+
+  async function saveExtensions() {
+    const save = heldWrite();
+    let leave!: () => void;
+    function Held(): ReactNode {
+      const [tool, setTool] = useState<string | undefined>('echo');
+      leave = () => {
+        setTool(undefined);
+      };
+      return <ToolsPage search={tool === undefined ? {} : { tool }} />;
+    }
+    renderWithProviders(<Held />, {
+      client: client({
+        getToolSchema: vi.fn().mockResolvedValue({
+          input: { type: 'object', properties: {} },
+          output: null,
+          description: null,
+        }),
+        getToolExtensions: vi.fn().mockResolvedValue({ combos: [['marka']], available: [] }),
+        listPresets: vi.fn().mockResolvedValue([]),
+        setToolExtensions: save.write,
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit extension sets' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    expect(save.write).toHaveBeenCalledTimes(1);
+    return {
+      refuse: () => save.refuse(new ApiError('the store is read-only', 409)),
+      leave: () => {
+        act(leave);
+      },
+    };
+  }
+
+  it('is said in its dialog alone while that stands', async () => {
+    const { refuse } = await saveExtensions();
+    await refuse();
+    expect(
+      within(screen.getByRole('dialog')).getByText('the store is read-only'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
+  it('is said under the header once the person left the tool', async () => {
+    const { refuse, leave } = await saveExtensions();
+    leave();
+    await refuse();
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
 });

@@ -93,6 +93,7 @@ export type { FailedReplyOutcomeProps } from './failed-reply-outcome';
 export { FailedReplyOutcome } from './failed-reply-outcome';
 export type { FieldControlProps, FieldProps } from './field';
 export { Field, useFieldControl } from './field';
+export { hasFleetOutcome } from './fleet-outcome';
 export type { FleetOutcomeReportProps } from './fleet-outcome-report';
 export { FleetOutcomeReport } from './fleet-outcome-report';
 export type { FleetReloadReportProps } from './fleet-reload-report';

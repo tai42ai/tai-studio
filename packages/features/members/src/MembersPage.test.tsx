@@ -251,6 +251,40 @@ describe('MembersPage listing', () => {
     expect(within(peopleTable).getByText('Partially disabled')).toBeInTheDocument();
   });
 
+  it('lists a member with no principal as one who cannot sign in, with its actions but no Team things…', async () => {
+    const client = stubClient({
+      listMembers: vi.fn().mockResolvedValue({
+        members: [
+          { ...member, role: null, principals: [], disabled: true, action_keys: ['remove-key'] },
+        ],
+        invites: [],
+      }),
+      listMemberActions: vi.fn().mockResolvedValue({
+        actions: [
+          {
+            key: 'remove-key',
+            label: 'Remove user',
+            provider_name: 'Alpha',
+            scope: 'member_row',
+            destructive: true,
+            input_schema: emptySchema,
+            result_schema: emptySchema,
+          },
+        ],
+      }),
+    });
+    renderPage(client);
+
+    const row = await screen.findByTestId('member-row');
+    expect(within(row).getByText('Cannot sign in')).toHaveAttribute('data-variant', 'warning');
+    expect(within(row).getByRole('cell', { name: '—' })).toBeInTheDocument();
+    expect(within(row).queryByText('Disabled')).not.toBeInTheDocument();
+    expect(within(row).queryByText('No role')).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Remove user' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Limits…' })).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'Team things…' })).not.toBeInTheDocument();
+  });
+
   it('shows a whole-page empty state when there are no members and no invites', async () => {
     const client = stubClient({});
     renderPage(client);

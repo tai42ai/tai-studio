@@ -131,8 +131,8 @@ function FilesUploadPanel({
  * The upload dialog. TEXT mode authors one resource: an id + its text content
  * (`content_text`). FILES mode picks one or more files (see {@link FilesUploadPanel}).
  * Uploading an existing id overwrites its content. It posts through the upload door
- * the caller reaches; while an upload runs, only Cancel leaves it. Server errors render
- * verbatim.
+ * the caller reaches; while an upload runs, the source and the files cannot be changed; the
+ * dialog can still be left. Server errors render verbatim.
  */
 export function UploadDialog({
   door,

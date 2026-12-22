@@ -1,10 +1,10 @@
 /**
- * A people row's administrator actions: "Limits…" and "Team things…", each opening its
- * dialog over the person, and, on a row the platform holds (no accounts provider), the
- * principal's own acts in the design system's `PrincipalActionMenu`. A saved limits write
- * shows "Limits saved" on the row for three seconds. The Team things dialog's two reads and
- * the menu's roles listing are made here, on the Studio's one query client. A write refused once
- * its dialog is gone is said on the page's line.
+ * A people row's administrator actions: "Limits…" and, for a person who holds a principal,
+ * "Team things…", each opening its dialog over the person, and, on a row the platform holds (no
+ * accounts provider), the principal's own acts in the design system's `PrincipalActionMenu`. A
+ * saved limits write shows "Limits saved" on the row for three seconds. The Team things dialog's
+ * two reads and the menu's roles listing are made here, on the Studio's one query client. A write
+ * refused once its dialog is gone is said on the page's line.
  */
 import type { MemberRow } from '@tai42/api-client';
 import {
@@ -97,7 +97,10 @@ export function PersonAdminActions({
   lineEnds,
 }: {
   readonly member: MemberRow;
-  /** A principal's own act on this row landed; `owed` is the server's text where its completion is owed. */
+  /**
+   * A principal's own act on this row landed; `owed` is the server's text where its completion
+   * is owed.
+   */
   readonly onPrincipalActLanded: (owed: string | null) => void;
   /** The page's line of a write refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
@@ -137,14 +140,16 @@ export function PersonAdminActions({
       >
         Limits…
       </Button>
-      <Button
-        type="button"
-        onClick={() => {
-          open('team-things');
-        }}
-      >
-        Team things…
-      </Button>
+      {owners.length > 0 ? (
+        <Button
+          type="button"
+          onClick={() => {
+            open('team-things');
+          }}
+        >
+          Team things…
+        </Button>
+      ) : null}
       {member.provider_name === null ? (
         <PersonPrincipalActs
           member={member}

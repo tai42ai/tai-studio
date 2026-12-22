@@ -240,6 +240,43 @@ describe('Storage detail: doors by projection and surfaces', () => {
     expect(uploadTemplate).not.toHaveBeenCalled();
   });
 
+  it('a templates-write-only upload fails a file that cannot be read, and sends the others', async () => {
+    const user = userEvent.setup();
+    const uploadTemplate = vi.fn().mockResolvedValue({});
+    renderDetail(
+      {
+        getStorageInfo: vi.fn().mockResolvedValue(info()),
+        listTemplates: vi.fn().mockResolvedValue([]),
+        uploadTemplate,
+      },
+      { id: null, projection: scopedProjection(TEMPLATES_WRITE) },
+    );
+    const gone = new File(['x'], 'gone.txt', { type: 'text/plain' });
+    const read = vi
+      .spyOn(gone, 'arrayBuffer')
+      .mockRejectedValueOnce(new DOMException('moved', 'NotFoundError'));
+
+    await user.click(await screen.findByRole('button', { name: 'Upload' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Files' }));
+    await user.upload(within(dialog).getByLabelText('Choose files'), [
+      gone,
+      new File(['hello'], 'note.txt', { type: 'text/plain' }),
+    ]);
+    const press = () => user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+    await press();
+
+    expect(await within(dialog).findByText('Could not read gone.txt')).toBeInTheDocument();
+    expect(within(dialog).getByText('Failed')).toBeInTheDocument();
+    expect(uploadTemplate.mock.calls).toEqual([['note.txt', 'hello']]);
+
+    read.mockResolvedValueOnce(new TextEncoder().encode('back').buffer);
+    await press();
+    await waitFor(() => {
+      expect(uploadTemplate).toHaveBeenLastCalledWith('gone.txt', 'back');
+    });
+  });
+
   it('a templates-read-only projection lists and shows the no-grant detail line', async () => {
     const getTemplate = vi.fn();
     renderDetail(

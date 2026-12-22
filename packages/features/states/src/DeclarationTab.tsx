@@ -11,7 +11,8 @@
  * A save is a declaration PUT. With records present the server accepts a compatible schema
  * every record fits. A schema that narrows the stored one is refused unless the save carries
  * a migration program that rewrites every record to fit it: the migration's refusals show
- * beneath the schema, with the program; any other refusal shows by Save.
+ * beneath the schema, with the program; any other refusal shows by Save, and one that lands once
+ * the tab is gone on the page's write line.
  */
 import {
   apiRoutes,
@@ -40,6 +41,8 @@ import {
   useApi,
   useCanWrite,
   useRegisterRefreshableRead,
+  useToldOnceGone,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -167,11 +170,7 @@ function RetentionField({
   );
 }
 
-/** A declare the server refused: the state it named, and how. */
-export interface DeclareFailure {
-  readonly error: unknown;
-  readonly name: string;
-}
+const DECLARE = 'declare state';
 
 export function DeclareStateDialog({
   onClose,
@@ -179,8 +178,8 @@ export function DeclareStateDialog({
   onCreated,
 }: {
   readonly onClose: () => void;
-  /** Told of every refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (failure: DeclareFailure) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onCreated: (name: string) => void;
 }): ReactNode {
   const api = useApi();
@@ -201,7 +200,7 @@ export function DeclareStateDialog({
   const declareMutation = useMutation({
     mutationFn: (body: StateDeclarationBody) => api.putState(body.name, body),
     onError: (error, body) => {
-      onFailed({ error, name: body.name });
+      onFailed({ error, scope: DECLARE, about: `${DECLARE} ${body.name}` });
     },
   });
 
@@ -216,7 +215,7 @@ export function DeclareStateDialog({
       title="Declare a state"
       submitLabel="Declare"
       pendingLabel="Declaring"
-      errorScope="declare state"
+      errorScope={DECLARE}
       submitDisabled={!ready}
       onSubmit={submit}
       onClose={onClose}
@@ -384,7 +383,14 @@ function DeclarationSave({
   );
 }
 
-export function DeclarationTab({ state }: { readonly state: StateDetail }): ReactNode {
+export function DeclarationTab({
+  state,
+  writeEnds,
+}: {
+  readonly state: StateDetail;
+  /** The page's write line, told of a refusal once this tab is gone. */
+  readonly writeEnds: WriteLineEnds;
+}): ReactNode {
   const api = useApi();
   const refresh = useSchemaChangeRefresh();
   const canSave = useCanWrite(apiRoutes.put_api_states_name.path, 'PUT');
@@ -418,11 +424,19 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
     draft.description !== state.description ||
     draft.retentionDays !== initial.retentionDays;
 
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const saveMutation = useMutation({
     mutationFn: () =>
       migration.run((body) => api.putState(state.name, toBody(state.name, draft), body)),
     onSuccess: () => {
       void refresh(state.name);
+    },
+    onError: (error) => {
+      tellOnceGone({
+        error,
+        scope: 'save declaration',
+        about: `save the declaration of ${state.name}`,
+      });
     },
   });
 
@@ -449,6 +463,7 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
         error={migration.refused === null ? saveMutation.error : null}
         saved={saveMutation.data ?? null}
         onSave={() => {
+          writeEnds.opened();
           saveMutation.mutate();
         }}
       />

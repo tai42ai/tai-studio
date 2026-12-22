@@ -16,7 +16,7 @@
  *  - when `onEditTags` is provided, a per-row "Edit tags" action opens a small
  *    dialog seeded from the row's tags; SAVE calls the callback with the NEW list
  *    and the panel awaits it with INTERNAL pending/error state, rendering a
- *    rejection's message verbatim.
+ *    rejection in it, or on the host's line once the panel is gone.
  *
  * SAFETY: `body` and tags are arbitrary server JSON, rendered through `JsonTree` /
  * `Badge` (React escapes every value) — never an HTML sink.
@@ -29,12 +29,12 @@
  */
 import { type ReactNode, useState } from 'react';
 
-import { errorMessage } from '../errors';
 import { useOpenDialog } from '../hooks/useOpenDialog';
+import { useToldOnceGone } from '../hooks/useToldOnceGone';
 import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { Dialog } from './dialog';
 import { Field } from './field';
-import { Button, Card, ErrorState } from './primitives';
+import { Button, Card } from './primitives';
 import { ScrollRegion } from './scroll-region';
 import { Table, TBody, TH, THead, TR } from './table';
 import { TagsInput } from './tags';
@@ -44,6 +44,7 @@ import {
   SelectedVersionBody,
   VersionRow,
 } from './version-history-rows';
+import { WriteFailure } from './write-failure';
 
 /** One version row — the kind-agnostic shape every consumer projects into. */
 export interface VersionHistoryEntry {
@@ -65,8 +66,8 @@ export interface VersionHistoryPanelProps {
    */
   readonly onRollback: (version: number) => Promise<void>;
   /**
-   * The host's line: a dialog's opening ends it, and a rollback refused once its confirm is
-   * no longer open stands on it.
+   * The host's line: a dialog's opening ends it, and a rollback or a tags edit refused once
+   * its dialog is gone stands on it.
    */
   readonly lineEnds: WriteLineEnds;
   /** Fired when a version is selected for viewing (optional). */
@@ -108,34 +109,43 @@ function initialSelection(versions: readonly VersionHistoryEntry[]): number | nu
 
 /**
  * The per-version tag editor dialog. Seeds a draft from the row's tags and calls
- * `onSave` on submit, awaiting it with LOCAL pending/error state: a rejection's
- * message renders verbatim and the dialog stays open; success closes it.
+ * `onSave` on submit, awaiting it with LOCAL pending/error state: a rejection renders
+ * here and the dialog stays open, or is the host's line's once this dialog is gone; success
+ * closes it.
  */
 function EditTagsDialog({
+  record,
   version,
   initialTags,
   onSave,
+  lineEnds,
   onClose,
 }: {
+  readonly record: string;
   readonly version: number;
   readonly initialTags: readonly string[];
   readonly onSave: (version: number, tags: string[]) => Promise<void>;
+  readonly lineEnds: WriteLineEnds;
   readonly onClose: () => void;
 }): ReactNode {
   const [tags, setTags] = useState<string[]>([...initialTags]);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [error, setError] = useState<unknown>(null);
+  const tellOnceGone = useToldOnceGone(lineEnds.failed);
+  const scope = `edit the tags of ${record}`;
 
   const submit = (): void => {
+    lineEnds.opened();
     setPending(true);
-    setError(undefined);
+    setError(null);
     onSave(version, tags).then(
       () => {
         onClose();
       },
       (reason: unknown) => {
-        setError(errorMessage(reason));
+        setError(reason);
         setPending(false);
+        tellOnceGone({ error: reason, scope, about: `${scope} version ${String(version)}` });
       },
     );
   };
@@ -155,7 +165,7 @@ function EditTagsDialog({
         <Field label="Tags" description="Labels on this version's immutable body.">
           <TagsInput value={tags} onChange={setTags} disabled={pending} />
         </Field>
-        {error !== undefined ? <ErrorState message={error} /> : null}
+        {error === null ? null : <WriteFailure error={error} scope={scope} />}
       </div>
       <div className="tai-dialog-actions">
         <Button
@@ -287,9 +297,11 @@ export function VersionHistoryPanel({
 
       {editingEntry !== undefined && onEditTags !== undefined ? (
         <EditTagsDialog
+          record={record}
           version={editingEntry.version}
           initialTags={editingEntry.tags ?? []}
           onSave={onEditTags}
+          lineEnds={lineEnds}
           onClose={() => {
             setEditingTags(null);
           }}

@@ -1848,6 +1848,9 @@ export function GuardedTabs(input: {
 }): ReactNode;
 
 // @public
+export function hasFleetOutcome(summary: FleetReportSummary | null, recycle: RecycleRollSectionProps['roll'] | null): boolean;
+
+// @public
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 // @public
@@ -1993,10 +1996,7 @@ export type InstallActionState = {
 export const installedMarketplacePluginsKey: readonly ["marketplace", "installed"];
 
 // @public
-export function InstallFailure(input: {
-    readonly error: unknown;
-    readonly scope: string;
-}): ReactNode;
+export function InstallFailure(input: WriteFailureProps): ReactNode;
 
 export { Interaction }
 
@@ -2671,7 +2671,7 @@ export function OwedCompletionLine(input: OwedCompletionLineProps): ReactNode;
 export interface OwedCompletionLineProps {
     // (undocumented)
     readonly onDismiss: () => void;
-    readonly text: string;
+    readonly text: string | null;
 }
 
 // @public
@@ -5302,6 +5302,9 @@ export type UseTemplatedTextCatalog = () => TemplatedTextCatalog | undefined;
 
 // @public (undocumented)
 export function useTheme(): ThemeState;
+
+// @public (undocumented)
+export function useToldOnceGone<T>(tell: (told: T) => void): (told: T) => void;
 
 // @public
 export function useToolDisplayNames(): Readonly<Record<string, string>>;

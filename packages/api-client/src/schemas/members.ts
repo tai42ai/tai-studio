@@ -35,9 +35,10 @@ export type MemberPrincipalState = z.infer<typeof memberPrincipalState>;
  * (`principals[].role` carries each one's own). `principals` carries each principal's
  * platform-joined state; `disabled` is derived True only when EVERY principal is disabled, so a
  * person with any enabled principal still reads active while the per-principal truth
- * stays visible. `handle` routes an invoke back to the producing provider and pins
- * this row; `action_keys` are the opaque catalog keys of the actions applicable to
- * it — Studio joins and echoes both, never parses them. `provider_name` is the
+ * stays visible. `principals` is empty for a member the platform holds no principal of:
+ * nobody can sign in as that member, `disabled` is true and `role` is `null`. `handle`
+ * routes an invoke back to the producing provider and pins this row; `action_keys` are the
+ * opaque catalog keys of the actions applicable to it — Studio joins and echoes both, never parses them. `provider_name` is the
  * owning accounts provider's declared display name, shown on the row so rows of
  * different providers read apart. `created_at` is an ISO-8601 instant.
  */
@@ -48,9 +49,9 @@ export type MemberRow = z.infer<typeof memberRow>;
  * One outstanding invitation an accounts provider holds, as the directory door
  * returns them (`GET /api/auth/members` → `invites[]`). `id` is the provider's
  * stable handle for the invited person; `email` is the invited address; `role` names
- * the platform role they will hold (name only, or `null` when not from a role template). An
- * invitation holds no principal, so it carries no principal state. `handle` and
- * `action_keys` are the opaque routing tokens (see {@link memberRow}).
+ * the platform role they will hold (name only, or `null` when not from a role template). It
+ * carries no principal state. `handle` and `action_keys` are the opaque routing tokens (see
+ * {@link memberRow}).
  * `provider_name` is the owning accounts provider's declared display name, shown on
  * the row so rows of different providers read apart. `created_at` and `expires_at`
  * are ISO-8601 instants.

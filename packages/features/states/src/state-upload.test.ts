@@ -6,6 +6,7 @@
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { ApiProvider } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -41,7 +42,7 @@ function fileEvent(...files: File[]): { target: { files: File[]; value: string }
 }
 
 function setup(client: Partial<ApiClient>) {
-  return { view: renderHook(() => useStateUpload(), { wrapper: wrapper(client) }) };
+  return { view: renderHook(() => useStateUpload(unheldLineEnds), { wrapper: wrapper(client) }) };
 }
 
 describe('useStateUpload — kind resolution', () => {

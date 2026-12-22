@@ -22,6 +22,7 @@ import {
   useApi,
   useOpenDialog,
   useRegisterRefreshableRead,
+  useToldOnceGone,
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
@@ -29,7 +30,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { useNestedWriteLine } from './use-nested-write-line';
-import { useToldOnceGone } from './use-told-once-gone';
 
 /** The sentinel option value that opens the inline create sub-form. */
 const CREATE_VALUE = '__create-service-principal__';
@@ -130,14 +130,12 @@ export function KeyOwnerPicker({
         }}
       />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
-      {owed === null ? null : (
-        <OwedCompletionLine
-          text={owed}
-          onDismiss={() => {
-            setOwed(null);
-          }}
-        />
-      )}
+      <OwedCompletionLine
+        text={owed}
+        onDismiss={() => {
+          setOwed(null);
+        }}
+      />
       {creating !== null ? (
         <CreatePrincipalForm
           key={creates.key}

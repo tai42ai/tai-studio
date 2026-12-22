@@ -1,9 +1,20 @@
 /**
  * The fold card: merge this subject's document into another subject of a chosen kind, behind a
- * danger confirm (a fold cannot be undone). A refused fold renders in the confirm.
+ * danger confirm (a fold cannot be undone). A refused fold renders in the confirm, and once the
+ * confirm is gone on the page's write line.
  */
 import type { StateSubjectRef } from '@tai42/api-client';
-import { Button, Card, ConfirmDialog, Field, Select, TextInput, useApi } from '@tai42/studio-sdk';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  Select,
+  TextInput,
+  useApi,
+  useToldOnceGone,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -14,15 +25,28 @@ export interface FoldCardProps {
   readonly subject: StateSubjectRef;
   readonly kinds: readonly string[];
   readonly disabled: boolean;
+  /** The page's write line, told of a refusal once this card is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
 
-export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps): ReactNode {
+const FOLD = 'fold subject';
+
+export function FoldCard({
+  stateName,
+  subject,
+  kinds,
+  disabled,
+  writeEnds,
+}: FoldCardProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState(subject.kind);
   const [key, setKey] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const target = `${kind} ${key.trim()}`;
+
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const mutation = useMutation({
     mutationFn: () =>
       api.foldStateRecord(
@@ -43,14 +67,19 @@ export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps)
       // After a fold this subject's write trail reads through to the target, fold row included.
       void queryClient.invalidateQueries({ queryKey: stateWritesKey(stateName, subject) });
     },
+    onError: (error) => {
+      tellOnceGone({
+        error,
+        scope: FOLD,
+        about: `fold ${subject.kind} ${subject.key} into ${target}`,
+      });
+    },
   });
 
   const kindOptions = (kinds.length > 0 ? kinds : [subject.kind]).map((k) => ({
     value: k,
     label: k,
   }));
-
-  const target = `${kind} ${key.trim()}`;
 
   return (
     <>
@@ -106,8 +135,9 @@ export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps)
           confirmVariant="danger"
           cancelDisabled={mutation.isPending}
           isPending={mutation.isPending}
-          failure={{ error: mutation.error, scope: 'fold subject' }}
+          failure={{ error: mutation.error, scope: FOLD }}
           onConfirm={() => {
+            writeEnds.opened();
             mutation.mutate();
           }}
           onClose={() => {

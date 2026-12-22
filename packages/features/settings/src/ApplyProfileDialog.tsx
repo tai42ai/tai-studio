@@ -188,7 +188,7 @@ export function ApplyProfileDialog({
   const refusedByDiff = diffQuery.data !== undefined && diffQuery.data.refused_keys.length > 0;
   // A destructive apply waits for a diff read that holds now: a failed re-read disables it,
   // the dialog's line above saying why.
-  const canApply = diffQuery.isSuccess && !refusedByDiff && !apply.isPending;
+  const canApply = diffQuery.isSuccess && !refusedByDiff;
 
   return (
     <Dialog
@@ -247,6 +247,8 @@ export function ApplyProfileDialog({
                 if (!canApply) return;
                 apply.mutate();
               }}
+              pending={apply.isPending}
+              pendingLabel="Applying"
             >
               Apply profile
             </Button>

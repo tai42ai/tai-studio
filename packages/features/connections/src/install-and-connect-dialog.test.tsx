@@ -486,7 +486,7 @@ describe('install and connect', () => {
 
   it("whose install the server refused after its Cancel stands under the list's header", async () => {
     await refuseInstallAfterCancel(new Error('install refused'));
-    const failure = await screen.findByText(/install refused/);
+    const failure = await screen.findByText('Could not install Acme Mail: install refused');
     expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
   });
 

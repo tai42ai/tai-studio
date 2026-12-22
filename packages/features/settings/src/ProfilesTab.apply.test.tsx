@@ -240,7 +240,7 @@ describe('ProfilesTab — diff preview', () => {
 // -- apply -------------------------------------------------------------------
 
 describe('ProfilesTab — apply', () => {
-  it('cannot be left while the apply runs, and shows its report', async () => {
+  it('cannot be left while the apply runs, its button keeping the focus, and shows its report', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const apply = heldWrite();
     renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
@@ -252,7 +252,13 @@ describe('ProfilesTab — apply', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
     await screen.findByTestId('diff-recycle');
-    await user.click(screen.getByRole('button', { name: 'Apply profile' }));
+    const button = screen.getByRole('button', { name: 'Apply profile' });
+    await user.click(button);
+    expect(button).toHaveAccessibleName('Applying…');
+    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    await user.click(button);
     expect(apply.write).toHaveBeenCalledTimes(1);
 
     await user.keyboard('{Escape}');

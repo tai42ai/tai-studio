@@ -11,6 +11,7 @@ import {
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  unheldLineEnds,
 } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -46,7 +47,9 @@ function baseClient(overrides: StubApiClient = {}): StubApiClient {
 
 describe('ToolExtensionsCard', () => {
   it('renders the current combos as badge rows', async () => {
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, { client: baseClient() });
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      client: baseClient(),
+    });
 
     expect(await screen.findByText('marka')).toBeInTheDocument();
     expect(screen.getByText('markb')).toBeInTheDocument();
@@ -55,7 +58,9 @@ describe('ToolExtensionsCard', () => {
 
   it('seeds the builder with the current combos when the dialog opens', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, { client: baseClient() });
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      client: baseClient(),
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Edit extension sets' }));
     const dialog = await screen.findByRole('dialog');
@@ -71,7 +76,7 @@ describe('ToolExtensionsCard', () => {
   it('does not flag an unknown extension name while the catalog is still loading', () => {
     // A never-resolving load keeps the card in its skeleton — the builder never
     // mounts pre-resolve, so no unknown-name note can flash.
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({
         getToolExtensions: vi.fn().mockReturnValue(new Promise<never>(() => undefined)),
       }),
@@ -83,7 +88,7 @@ describe('ToolExtensionsCard', () => {
   it('flags a stale combo (name absent from the resolved catalog) once the editor opens', async () => {
     const user = userEvent.setup();
     // `gone` was authored earlier but its plugin has since been removed.
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({
         getToolExtensions: vi.fn().mockResolvedValue({ combos: [['gone']], available }),
       }),
@@ -97,7 +102,7 @@ describe('ToolExtensionsCard', () => {
   it('saves the full combos array', async () => {
     const user = userEvent.setup();
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -117,7 +122,7 @@ describe('ToolExtensionsCard', () => {
       config: { schema: { type: 'object', title: 'Weather' } },
     };
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({
         getToolExtensions: vi.fn().mockResolvedValue({ combos: [[configElement]], available }),
         setToolExtensions,
@@ -139,7 +144,7 @@ describe('ToolExtensionsCard', () => {
   it('clears with an empty array only after the clear confirm', async () => {
     const user = userEvent.setup();
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -164,7 +169,7 @@ describe('ToolExtensionsCard', () => {
     const user = userEvent.setup();
     const refusal = 'unknown extension: marka';
     const setToolExtensions = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -187,7 +192,7 @@ describe('ToolExtensionsCard', () => {
     const message =
       "tool 'shout' extensions are also mapped by other config(s) (mcp:remote); consolidate the mapping into the providing config first";
     const setToolExtensions = vi.fn().mockRejectedValue(new ApiError(message, 409));
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -202,7 +207,7 @@ describe('ToolExtensionsCard', () => {
     const user = userEvent.setup();
     const message = "unknown extension 'nope'";
     const setToolExtensions = vi.fn().mockRejectedValue(new ApiError(message, 400));
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -215,9 +220,12 @@ describe('ToolExtensionsCard', () => {
 
   it('invalidates the three affected caches on a successful save', async () => {
     const user = userEvent.setup();
-    const { queryClient } = renderWithProviders(<ToolExtensionsCard tool="shout" />, {
-      client: baseClient(),
-    });
+    const { queryClient } = renderWithProviders(
+      <ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />,
+      {
+        client: baseClient(),
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await user.click(await screen.findByRole('button', { name: 'Edit extension sets' }));
@@ -259,7 +267,7 @@ describe('ToolExtensionsCard', () => {
         error: null,
       },
     });
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -304,7 +312,7 @@ describe('ToolExtensionsCard', () => {
         used_by: [],
       },
     ];
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ listPresets: vi.fn().mockResolvedValue(presets) }),
     });
 
@@ -326,7 +334,7 @@ describe('ToolExtensionsCard', () => {
   });
 
   it('shows a loud error state when the extensions load fails (a listed tool 404 is real)', async () => {
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({
         getToolExtensions: vi
           .fn()
@@ -344,7 +352,7 @@ describe('ToolExtensionsCard', () => {
     // info a preset tool is indistinguishable from a manifest tool, so the card would
     // otherwise offer an editor whose save the manifest route rejects.
     const listPresets = vi.fn().mockRejectedValue(new ApiError('forbidden', 403));
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ listPresets }),
     });
 
@@ -405,7 +413,7 @@ describe('ToolExtensionsCard', () => {
         recycle_stopped: { kind: 'backend', name: 'backend-2', detail: 'old life still present' },
       },
     });
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -427,7 +435,9 @@ describe('ToolExtensionsCard', () => {
 
   it('renders the flat apply-result success line after a single-process save', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, { client: baseClient() });
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      client: baseClient(),
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Edit extension sets' }));
     const dialog = await screen.findByRole('dialog');
@@ -465,7 +475,7 @@ describe('ToolExtensionsCard', () => {
         used_by: [],
       },
     ];
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ listPresets: vi.fn().mockResolvedValue(presets) }),
     });
 
@@ -478,7 +488,7 @@ describe('ToolExtensionsCard', () => {
   it('clears a pending clear-confirm when a combo is added back in the builder', async () => {
     const user = userEvent.setup();
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions }),
     });
 
@@ -505,7 +515,7 @@ describe('ToolExtensionsCard', () => {
 describe('ToolExtensionsCard — a failed save that carries a recycle roll', () => {
   it('shows the roll beside the error', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ToolExtensionsCard tool="shout" />, {
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
       client: baseClient({ setToolExtensions: vi.fn().mockRejectedValue(failureWithRoll()) }),
     });
 

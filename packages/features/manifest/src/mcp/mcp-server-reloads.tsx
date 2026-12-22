@@ -1,15 +1,19 @@
 /**
- * One MCP server's reload: the write its row's button runs, and its verdict — a refused
- * request, or a broadcast that did not converge — held by server name above both tables, so it
- * is still said where the server has left the table it was reloaded from. A new reload of the
- * server clears it.
+ * The verdicts of the MCP servers' reloads, held above both tables, and the reload one server's
+ * row runs. A verdict is a refused request or a broadcast that did not converge.
+ *
+ * A server's is held by its name. A refusal is said under its row alone; an unconverged reload
+ * also where the server has left the table it was reloaded from. A new reload of the server, a
+ * reload of every unbound server that lists it, and its deregister each end it. The reload of
+ * every unbound server has one of its own, a refused one ended by any new reload or by a
+ * deregister's opening, an unconverged one by a new reload of them all.
  */
 import {
   type FleetReportSummary,
   isFleetReportFailure,
   summarizeFleetResult,
 } from '@tai42/api-client';
-import { errorMessage, ErrorState, FleetReport, TD, TR, useApi } from '@tai42/studio-sdk';
+import { FleetReport, TD, TR, useApi, WriteFailure } from '@tai42/studio-sdk';
 import { useMutation, type UseMutationResult, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 
@@ -18,33 +22,44 @@ import { invalidateMcpStatus } from './mcp-status-refresh';
 /** The table whose row sent a reload. */
 export type McpServerTable = 'bound' | 'unbound';
 
-type ReloadVerdict = { readonly table: McpServerTable } & (
+type ReloadVerdict =
   | { readonly kind: 'refused'; readonly error: unknown }
-  | { readonly kind: 'unconverged'; readonly summary: FleetReportSummary }
-);
+  | { readonly kind: 'unconverged'; readonly summary: FleetReportSummary };
+
+type ServerReloadVerdict = ReloadVerdict & { readonly table: McpServerTable };
 
 export interface ReloadVerdicts {
-  readonly byTitle: ReadonlyMap<string, ReloadVerdict>;
-  /** Sets the server's verdict; `null` clears it. */
-  readonly set: (title: string, verdict: ReloadVerdict | null) => void;
+  readonly byTitle: ReadonlyMap<string, ServerReloadVerdict>;
+  readonly set: (title: string, verdict: ServerReloadVerdict) => void;
+  /** Ends the verdicts of the named servers. */
+  readonly forget: (titles: readonly string[]) => void;
+  /** The verdict of the reload of every unbound server. */
+  readonly all: ReloadVerdict | null;
+  readonly setAll: (verdict: ReloadVerdict | null) => void;
+  /** Ends `all` where it is a refusal. */
+  readonly endRefusedAll: () => void;
 }
 
-/** The newest reload verdict of each server that has one. */
+/** The newest reload verdict of each server that has one, and that of the reload of them all. */
 export function useReloadVerdicts(): ReloadVerdicts {
-  const [byTitle, setByTitle] = useState<ReadonlyMap<string, ReloadVerdict>>(new Map());
+  const [byTitle, setByTitle] = useState<ReadonlyMap<string, ServerReloadVerdict>>(new Map());
+  const [all, setAll] = useState<ReloadVerdict | null>(null);
   return useMemo(
     () => ({
       byTitle,
       set: (title, verdict) => {
-        setByTitle((current) => {
-          const next = new Map(current);
-          if (verdict === null) next.delete(title);
-          else next.set(title, verdict);
-          return next;
-        });
+        setByTitle((current) => new Map(current).set(title, verdict));
+      },
+      forget: (titles) => {
+        setByTitle((current) => new Map([...current].filter(([title]) => !titles.includes(title))));
+      },
+      all,
+      setAll,
+      endRefusedAll: () => {
+        setAll((current) => (current?.kind === 'refused' ? null : current));
       },
     }),
-    [byTitle],
+    [byTitle, all],
   );
 }
 
@@ -59,7 +74,8 @@ export function useServerReload(
   return useMutation({
     mutationFn: () => api.reloadMcp(title),
     onMutate: () => {
-      verdicts.set(title, null);
+      verdicts.forget([title]);
+      verdicts.endRefusedAll();
     },
     onSuccess: (result) => {
       const summary = summarizeFleetResult(result);
@@ -93,7 +109,7 @@ export function ReloadVerdictRow({
     <TR>
       <TD colSpan={colSpan}>
         {verdict.kind === 'refused' ? (
-          <ErrorState message={errorMessage(verdict.error)} />
+          <WriteFailure error={verdict.error} scope={`reload ${title}`} />
         ) : (
           <FleetReport summary={verdict.summary} action="reload" scope={`reload ${table} server`} />
         )}
@@ -102,18 +118,21 @@ export function ReloadVerdictRow({
   );
 }
 
-/** The servers with a verdict of a reload `table` sent that are no longer among its `titles`. */
+/** The servers whose reload `table` sent did not converge and that left its `titles`. */
 export function departedServers(
   verdicts: ReloadVerdicts,
   table: McpServerTable,
   titles: readonly string[],
 ): readonly string[] {
   return [...verdicts.byTitle]
-    .filter(([title, verdict]) => verdict.table === table && !titles.includes(title))
+    .filter(
+      ([title, verdict]) =>
+        verdict.kind === 'unconverged' && verdict.table === table && !titles.includes(title),
+    )
     .map(([title]) => title);
 }
 
-/** The verdicts of servers that left the table they were reloaded from, each naming its server. */
+/** The reports of servers that left the table they were reloaded from, each naming its server. */
 export function DepartedVerdicts({
   titles,
   verdicts,
@@ -123,13 +142,8 @@ export function DepartedVerdicts({
 }): ReactNode {
   return titles.map((title) => {
     const verdict = verdicts.byTitle.get(title);
-    if (verdict === undefined) return null;
-    return verdict.kind === 'refused' ? (
-      <ErrorState
-        key={title}
-        message={`Could not reload ${title}: ${errorMessage(verdict.error)}`}
-      />
-    ) : (
+    if (verdict?.kind !== 'unconverged') return null;
+    return (
       <FleetReport
         key={title}
         summary={verdict.summary}
@@ -140,7 +154,7 @@ export function DepartedVerdicts({
   });
 }
 
-/** The table's last row, carrying the verdicts of the servers that left it. */
+/** The table's last row, carrying the reports of the servers that left it. */
 export function DepartedVerdictsRow({
   titles,
   verdicts,

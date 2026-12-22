@@ -4,6 +4,7 @@ import {
   heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
+  settleReads,
 } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -956,26 +957,92 @@ describe('McpServersSection — a verdict whose server left its table', () => {
     ).toBeInTheDocument();
   });
 
-  it("names a refused reload's server where its row has left", async () => {
+  const reloadIn = async (title: string): Promise<void> => {
+    const row = (await screen.findByText(title)).closest('tr') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Reload' }));
+  };
+  const deregister = async (title: string): Promise<void> => {
+    await user.click(screen.getByRole('button', { name: `Deregister ${title}` }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Deregister' }),
+    );
+  };
+  const GONE = new Error('the server is gone');
+  const ALL_REFUSED = 'Could not reload all unbound servers: the bus is down';
+
+  it('says a refused reload under its row, and nothing where the row has left', async () => {
     const reload = heldWrite();
     const { move } = renderMoving(['bad', 'other'], [], {
       reloadMcp: reload.write,
       deregisterMcp: vi.fn().mockResolvedValue(fleetOk('deregister_mcp')),
     });
-    await user.click(
-      within((await screen.findByText('bad')).closest('tr') as HTMLElement).getByRole('button', {
-        name: 'Reload',
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Deregister bad' }));
+    await reloadIn('bad');
     move(['other'], []);
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Deregister' }),
-    );
+    await deregister('bad');
     await waitFor(() => {
       expect(screen.queryByText('bad')).toBeNull();
     });
-    await reload.refuse(new Error('the server is gone'));
-    expect(screen.getByText('Could not reload bad: the server is gone')).toBeInTheDocument();
+    await reload.refuse(GONE);
+    expect(screen.queryByText(/the server is gone/)).toBeNull();
+  });
+
+  it('drops a refused reload once a reload of all unbound servers lists its server', async () => {
+    const { move } = renderMoving(['bad', 'other'], [], {
+      reloadMcp: vi.fn().mockRejectedValue(GONE),
+      reloadFailedMcps: vi.fn().mockResolvedValue(fleetOk('reload_failed_mcps')),
+    });
+    await reloadIn('bad');
+    expect(await findVerdictAfter('bad')).toHaveTextContent('the server is gone');
+    move(['other'], ['bad']);
+    await user.click(screen.getByRole('button', { name: 'Reload all unbound' }));
+    await settleReads();
+    expect(screen.queryByText(/the server is gone/)).toBeNull();
+  });
+
+  it.each([
+    ['converged', fleetOk('deregister_mcp')],
+    ['did not converge', UNCONVERGED_RELOAD],
+  ])(
+    "drops a server's refused reload as its deregister lands, where it %s",
+    async (_end, answer) => {
+      renderMoving(['bad', 'other'], [], {
+        reloadMcp: vi.fn().mockRejectedValue(GONE),
+        deregisterMcp: vi.fn().mockResolvedValue(answer),
+      });
+      await reloadIn('bad');
+      await findVerdictAfter('bad');
+      await deregister('bad');
+      await settleReads();
+      expect(screen.queryByText(/the server is gone/)).toBeNull();
+    },
+  );
+
+  /** A refused reload of all unbound servers, said under the table. */
+  async function refusedReloadAll(over: Record<string, unknown> = {}) {
+    const page = renderMoving(['bad'], [], {
+      reloadFailedMcps: vi.fn().mockRejectedValue(new Error('the bus is down')),
+      ...over,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Reload all unbound' }));
+    expect(await screen.findByText(ALL_REFUSED)).toBeInTheDocument();
+    return page;
+  }
+
+  it("drops a refused reload of them all as the last server's own reload lands", async () => {
+    const { move } = await refusedReloadAll({
+      reloadMcp: vi.fn().mockResolvedValue(fleetOk('mcp_reload')),
+    });
+    move([], ['bad']);
+    await reloadIn('bad');
+    await waitFor(() => {
+      expect(screen.queryByText('Unbound servers')).toBeNull();
+    });
+    expect(screen.queryByText(ALL_REFUSED)).toBeNull();
+  });
+
+  it('drops a refused reload of them all as a deregister opens', async () => {
+    await refusedReloadAll();
+    await user.click(screen.getByRole('button', { name: 'Deregister bad' }));
+    expect(screen.queryByText(ALL_REFUSED)).toBeNull();
   });
 });

@@ -32,6 +32,7 @@ import {
   useApi,
   useOpenDialog,
   useRegisterRefreshableRead,
+  useToldOnceGone,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,7 +50,6 @@ import {
   invalidateMapperKeys,
 } from './scope-mapping';
 import type { ChipData } from './ScopeItemChip';
-import { useToldOnceGone } from './use-told-once-gone';
 
 const cardHeaderStyle: CSSProperties = {
   display: 'flex',

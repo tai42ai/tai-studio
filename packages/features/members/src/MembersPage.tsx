@@ -128,9 +128,10 @@ const tooltipLinesStyle: CSSProperties = {
  * A member's role from the platform-joined principals. Logins holding different roles
  * (a name and another name, or a name and none) read `Mixed roles` as a warning, with a
  * tooltip listing each login's own role and the repair; otherwise the row's one role
- * renders as {@link RoleBadge}.
+ * renders as {@link RoleBadge}. A person with no principal holds no role at all: a dash.
  */
 function MemberRoleBadge({ row }: { readonly row: MemberRow }): ReactNode {
+  if (row.principals.length === 0) return '—';
   const distinct = new Set(row.principals.map((principal) => principal.role));
   if (distinct.size <= 1) {
     return <RoleBadge role={row.role} />;
@@ -158,9 +159,13 @@ function MemberRoleBadge({ row }: { readonly row: MemberRow }): ReactNode {
  * A member's status: `disabled` is the platform-joined truth (True only when EVERY
  * principal the person holds is disabled). A person with some-but-not-all principals
  * disabled still reads active — they can still sign in — and shows that it is partially
- * disabled, so the per-principal truth is never collapsed away.
+ * disabled, so the per-principal truth is never collapsed away. A person with no principal
+ * was not disabled by anyone: they read as one who cannot sign in.
  */
 function StatusCell({ row }: { readonly row: MemberRow }): ReactNode {
+  if (row.principals.length === 0) {
+    return <Badge variant="warning">Cannot sign in</Badge>;
+  }
   if (row.disabled) {
     return <Badge variant="warning">Disabled</Badge>;
   }
@@ -303,7 +308,7 @@ function InvitesTable({
     return (
       <EmptyState
         title="No pending invitations"
-        description="Outstanding invitations appear here until they are accepted or expire."
+        description="Outstanding invitations appear here until they are accepted or cancelled."
       />
     );
   }
@@ -457,15 +462,14 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
     lineEnds.opened();
     adding.open({ kind: 'add' });
   };
-  const owedLine =
-    owed === null ? null : (
-      <OwedCompletionLine
-        text={owed}
-        onDismiss={() => {
-          setOwed(null);
-        }}
-      />
-    );
+  const owedLine = (
+    <OwedCompletionLine
+      text={owed}
+      onDismiss={() => {
+        setOwed(null);
+      }}
+    />
+  );
   let pageDescriptors: readonly MemberActionDescriptor[] | undefined;
   let body: ReactNode;
   // Both reads gate the page together: the directory carries the rows, the catalog

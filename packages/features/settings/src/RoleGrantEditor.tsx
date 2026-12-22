@@ -19,6 +19,7 @@ import {
   Field,
   RadioGroup,
   useApi,
+  useToldOnceGone,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +34,6 @@ import {
   grantsSignature,
 } from './role-grants';
 import { RouteDetail } from './RouteDetail';
-import { useToldOnceGone } from './use-told-once-gone';
 
 const subHeadingStyle: CSSProperties = {
   margin: '0 0 var(--tai-space-2)',

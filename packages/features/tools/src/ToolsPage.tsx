@@ -23,8 +23,8 @@
  *
  * Server state flows through TanStack Query: loading → `Skeleton`, empty →
  * `EmptyState`, error → a loud `ErrorState`. A tags OR overlay read failure never
- * takes down browsing — the flat list survives under a loud notice. An overlay write
- * refused once its dialog is gone is said under the page's header.
+ * takes down browsing — the flat list survives under a loud notice. An overlay or
+ * extension write refused once its dialog is gone is said under the page's header.
  *
  * LAYOUT is a design-system master/detail split. Below 1024
  * (`useBreakpoint().isSinglePane`) exactly one pane shows, driven by `data-pane`.
@@ -195,12 +195,14 @@ function ToolDetailPane({
   showBack,
   onBack,
   detailHeadingRef,
+  lineEnds,
 }: {
   readonly selected: string | undefined;
   readonly selectionAvailable: boolean;
   readonly showBack: boolean;
   readonly onBack: () => void;
   readonly detailHeadingRef: Ref<HTMLHeadingElement>;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   return (
     <Stack gap={6} className="tai-split-detail">
@@ -238,7 +240,7 @@ function ToolDetailPane({
             </Stack>
           </Card>
           <Card>
-            <ToolExtensionsCard key={selected} tool={selected} />
+            <ToolExtensionsCard key={selected} tool={selected} lineEnds={lineEnds} />
           </Card>
         </>
       )}
@@ -377,6 +379,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
             showBack={showBack}
             onBack={clearSelection}
             detailHeadingRef={detailRef}
+            lineEnds={lineEnds}
           />
         </div>
 

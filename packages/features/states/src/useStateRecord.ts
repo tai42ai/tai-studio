@@ -2,10 +2,11 @@
  * The per-subject record's server reads, mutations and editor state. The document
  * read returns `null` for "no document yet" (a first-class state), never an error.
  * A successful save or erase closes the editor or the confirm and invalidates the record + its
- * write trail (an erase records its own write row).
+ * write trail (an erase records its own write row); a refusal that lands once the page is gone is
+ * said on the page's write line.
  */
 import type { StateDetail, StateRecord, StateSubjectRef } from '@tai42/api-client';
-import { type JsonSchema, useApi } from '@tai42/studio-sdk';
+import { type JsonSchema, useApi, useToldOnceGone, type WriteLineEnds } from '@tai42/studio-sdk';
 import {
   useMutation,
   type UseMutationResult,
@@ -37,9 +38,12 @@ export interface StateRecordController {
 export function useStateRecord({
   stateName,
   subject,
+  writeEnds,
 }: {
   readonly stateName: string;
   readonly subject: StateSubjectRef;
+  /** The page's write line, told of a refusal once the record page is gone. */
+  readonly writeEnds: WriteLineEnds;
 }): StateRecordController {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -61,8 +65,21 @@ export function useStateRecord({
   // (the base schema composed with every attachment).
   const effectiveSchema = detailQuery.data?.effective_schema ?? null;
 
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
+  const refused = (act: 'save record' | 'erase record', error: unknown): void => {
+    tellOnceGone({
+      error,
+      scope: act,
+      about: `${act} ${subject.kind} ${subject.key} of ${stateName}`,
+    });
+  };
+
   const saveMutation = useMutation({
     mutationFn: (data: Record<string, unknown>) => api.putStateRecord(stateName, subject, data),
+    onMutate: writeEnds.opened,
+    onError: (error) => {
+      refused('save record', error);
+    },
     onSuccess: () => {
       setEditor({ mode: 'closed' });
       void queryClient.invalidateQueries({ queryKey: stateRecordKey(stateName, subject) });
@@ -72,6 +89,10 @@ export function useStateRecord({
 
   const eraseMutation = useMutation({
     mutationFn: () => api.deleteStateRecord(stateName, subject),
+    onMutate: writeEnds.opened,
+    onError: (error) => {
+      refused('erase record', error);
+    },
     onSuccess: () => {
       setEraseOpen(false);
       void queryClient.invalidateQueries({ queryKey: stateRecordKey(stateName, subject) });

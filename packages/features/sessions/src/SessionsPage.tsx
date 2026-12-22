@@ -112,9 +112,7 @@ function SessionsListScreen({ search, titleRef }: SessionsListScreenProps): Reac
         description={<LimitsLine limits={limits} />}
         actions={openButton}
       />
-      {opening.refusal === null ? null : (
-        <WriteFailure error={opening.refusal.error} scope="open a session" about="open a session" />
-      )}
+      {opening.refusal === null ? null : <WriteFailure {...opening.refusal} />}
       <FailedRefreshBoundary noun="sessions" reads={[sessions, limits, agents]}>
         <SessionsFilterRow filter={filter} onChange={onFilter} agents={agents} />
         <SessionsList

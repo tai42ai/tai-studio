@@ -16,6 +16,7 @@ import {
   SchemaForm,
   Skeleton,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
@@ -25,6 +26,8 @@ import { OrphanCloseFields } from './OrphanCloseFields';
 import { type OrphanRecord, reconcileOrphans } from './reconcileOrphans';
 import { closeInputSchema, declarationsSchema, declaresAnything } from './stateTemplateSchemas';
 
+const EDIT = 'edit declarations';
+
 export interface EditDeclarationsDialogProps {
   readonly stateName: string;
   readonly attachment: StateAttachment;
@@ -33,8 +36,8 @@ export interface EditDeclarationsDialogProps {
   readonly onClose: () => void;
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
-  /** Told of every refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (error: unknown) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onSaved: () => void;
 }
 
@@ -76,7 +79,9 @@ export function EditDeclarationsDialog({
   const editMutation = useMutation({
     mutationFn: (body: StateAttachmentBody) =>
       api.patchStateAttachment(stateName, attachment.template, body),
-    onError: onFailed,
+    onError: (error) => {
+      onFailed({ error, scope: EDIT, about: `${EDIT} of ${attachment.template} on ${stateName}` });
+    },
   });
 
   const onSubmit = async (): Promise<void> => {
@@ -111,7 +116,7 @@ export function EditDeclarationsDialog({
       refreshReads={[catalog]}
       submitLabel={orphans !== null ? closeLabel(orphans.length) : 'Save changes'}
       pendingLabel="Saving"
-      errorScope="edit declarations"
+      errorScope={EDIT}
       submitDisabled={catalog.data === undefined || (orphans !== null && !closeReady)}
       onSubmit={onSubmit}
       onClose={onClose}

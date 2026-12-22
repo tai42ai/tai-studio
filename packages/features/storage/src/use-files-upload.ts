@@ -5,7 +5,7 @@
  * blocks the whole batch first. `onClose` runs only when every file succeeded; a partial
  * failure keeps the failed files listed to retry, and a 401 ends the batch at its file.
  * The templates door stores text only, so on it every file must decode as UTF-8 and a
- * file that does not blocks the batch.
+ * file that does not blocks the batch. A file that cannot be read fails alone, on either door.
  */
 import { ApiUnauthorizedError } from '@tai42/api-client';
 import { errorMessage, useApi } from '@tai42/studio-sdk';
@@ -30,6 +30,29 @@ export interface FilesUpload {
   readonly submitting: boolean;
   readonly choose: (files: readonly File[]) => void;
   readonly submit: () => Promise<void>;
+}
+
+/** What a batch reads as text, by file id: the templates door's; empty on the storage door. */
+interface TextsRead {
+  readonly texts: ReadonlyMap<string, string>;
+  readonly notText: readonly string[];
+  readonly unreadable: ReadonlyMap<string, unknown>;
+}
+
+async function readTexts(door: StorageDoor, entries: readonly FileEntry[]): Promise<TextsRead> {
+  const texts = new Map<string, string>();
+  const notText: string[] = [];
+  const unreadable = new Map<string, unknown>();
+  for (const { id, file } of door === 'templates' ? entries : []) {
+    try {
+      const text = await readFileUtf8(file);
+      if (text === null) notText.push(id);
+      else texts.set(id, text);
+    } catch (error) {
+      unreadable.set(id, error);
+    }
+  }
+  return { texts, notText, unreadable };
 }
 
 export function useFilesUpload({
@@ -69,26 +92,24 @@ export function useFilesUpload({
   const submit = async (): Promise<void> => {
     if (!canSubmit) return;
     setSubmitting(true);
-    const texts = new Map<string, string>();
-    if (door === 'templates') {
-      const undecodable: string[] = [];
-      for (const entry of outstanding) {
-        const text = await readFileUtf8(entry.file);
-        if (text === null) undecodable.push(entry.id);
-        else texts.set(entry.id, text);
-      }
-      if (undecodable.length > 0) {
-        setNotText(undecodable);
-        setSubmitting(false);
-        return;
-      }
-    }
+    const read = await readTexts(door, outstanding);
     const written: string[] = [];
     const failures: UploadFailure[] = [];
+    const fail = (entryId: string, error: unknown): void => {
+      patch(entryId, { status: 'error', error: errorMessage(error) });
+      failures.push({ error, what: entryId });
+    };
+    for (const [entryId, error] of read.unreadable) fail(entryId, error);
+    if (read.notText.length > 0) {
+      setNotText(read.notText);
+      setSubmitting(false);
+      return;
+    }
     for (const entry of outstanding) {
+      if (read.unreadable.has(entry.id)) continue;
       patch(entry.id, { status: 'uploading', error: null });
       try {
-        const text = texts.get(entry.id);
+        const text = read.texts.get(entry.id);
         if (text !== undefined) {
           await api.uploadTemplate(entry.id, text);
         } else {
@@ -98,8 +119,7 @@ export function useFilesUpload({
         patch(entry.id, { status: 'done', error: null });
         written.push(entry.id);
       } catch (err) {
-        patch(entry.id, { status: 'error', error: errorMessage(err) });
-        failures.push({ error: err, what: entry.id });
+        fail(entry.id, err);
         // Every further call would meet the same dead credential.
         if (err instanceof ApiUnauthorizedError) break;
       }

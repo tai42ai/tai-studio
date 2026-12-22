@@ -67,7 +67,12 @@ export function readFileBase64(file: File): Promise<string> {
  * failure rejects loudly.
  */
 export async function readFileUtf8(file: File): Promise<string | null> {
-  const bytes = await file.arrayBuffer();
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch (error) {
+    throw new Error(`Could not read ${file.name}`, { cause: error });
+  }
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch (error) {

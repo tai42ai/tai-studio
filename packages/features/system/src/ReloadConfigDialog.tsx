@@ -15,6 +15,11 @@ import { fleetWorkersKey } from './keys';
 
 const SCOPE = 'reload';
 
+/** The reload as its refusal names it, from the workers it was sent for. */
+function reloadOf(targets: readonly string[] | null): string {
+  return `reload the config of ${targets === null ? 'every worker' : targets.join(', ')}`;
+}
+
 export interface ReloadConfigDialogProps {
   readonly targets: string[] | null;
   readonly onReloaded: (result: FleetReloadResult, sentTargets: string[] | null) => void;
@@ -37,8 +42,8 @@ export function ReloadConfigDialog({
       void queryClient.invalidateQueries({ queryKey: fleetWorkersKey });
       onReloaded(result, sentTargets);
     },
-    onError: (error) => {
-      onFailed({ error, scope: SCOPE, about: 'reload the worker config' });
+    onError: (error, sentTargets) => {
+      onFailed({ error, scope: SCOPE, about: reloadOf(sentTargets) });
     },
   });
 

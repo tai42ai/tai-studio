@@ -25,8 +25,6 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  errorMessage,
-  ErrorState,
   Field,
   FleetReport,
   Stack,
@@ -56,6 +54,9 @@ function useInvalidateCatalog(): () => Promise<void> {
     await queryClient.invalidateQueries({ queryKey: toolMetaKey });
   };
 }
+
+/** The reload of one tool, as its report and its failure name it. */
+const reloadOf = (tool: ToolAdminArgs): string => `reload tool ${tool.name}`;
 
 /** The removal of one tool, as its report and its failure name it. */
 const removalOf = (tool: ToolAdminArgs): string => `remove tool ${tool.name}`;
@@ -200,11 +201,21 @@ export function ToolAdminCard(): ReactNode {
           ) : null}
           {reload.isSuccess ? <Badge variant="success">Reloaded</Badge> : null}
         </div>
-        {reload.isError ? <ErrorState message={errorMessage(reload.error)} /> : null}
+        {reload.isError ? (
+          <WriteFailure
+            error={reload.error}
+            scope={reloadOf(reload.variables)}
+            about={reloadOf(reload.variables)}
+          />
+        ) : null}
         {/* Each op broadcasts a registry change to the fleet; surface any failed
             propagation honestly (nothing on a converged / lone-worker op). */}
         {reload.isSuccess ? (
-          <FleetReport summary={summarizeFleetResult(reload.data)} action="reload" scope="reload" />
+          <FleetReport
+            summary={summarizeFleetResult(reload.data)}
+            action="reload"
+            scope={reloadOf(reload.variables)}
+          />
         ) : null}
         {removal === null ? null : <FleetReport {...removal} action="remove" />}
         {refusalLine === null ? null : <WriteFailure {...refusalLine} />}

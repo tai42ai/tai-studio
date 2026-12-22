@@ -1098,7 +1098,7 @@ describe('SystemPage — a reload that ends after its confirm was cancelled', ()
     const { user, opener } = await cancelReload(reload.write);
 
     await reload.refuse(new ApiError('the bus is down', 502));
-    const line = 'Could not reload the worker config: the bus is down';
+    const line = 'Could not reload the config of every worker: the bus is down';
     expect(screen.getByText(line)).toBeInTheDocument();
     await user.click(opener);
     expect(screen.queryByText(line)).not.toBeInTheDocument();
@@ -1117,7 +1117,45 @@ describe('SystemPage — a reload that ends after its confirm was cancelled', ()
     await second.land(converged('w1'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(
-      screen.getByText('Could not reload the worker config: the bus is down'),
+      screen.getByText('Could not reload the config of every worker: the bus is down'),
+    ).toBeInTheDocument();
+  });
+
+  it('names the workers a refused reload was sent for, whatever is selected since', async () => {
+    const first = heldWrite();
+    const second = heldWrite();
+    renderWithProviders(<SystemPage search={{}} />, {
+      client: stubClient({
+        getBackendInfo: vi.fn().mockResolvedValue(PRESENT_BACKEND),
+        listFleetWorkers: vi.fn().mockResolvedValue(fleet('w1', 'w2', 'w3')),
+        reloadFleetConfig: vi
+          .fn()
+          .mockImplementationOnce(first.write)
+          .mockImplementationOnce(second.write),
+      }),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const toggle = async (name: string): Promise<void> => {
+      await user.click(await screen.findByRole('checkbox', { name: `Select ${name}` }));
+    };
+    const reloadSelected = async (): Promise<void> => {
+      await user.click(screen.getByRole('button', { name: /^Reload config/ }));
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Reload config' }),
+      );
+    };
+    await toggle('w1');
+    await toggle('w3');
+    await reloadSelected();
+    await cancelDialog(screen.getByRole('dialog'));
+    await toggle('w1');
+    await toggle('w3');
+    await toggle('w2');
+    await reloadSelected();
+    await second.land(converged('w2'));
+    await first.refuse(new ApiError('the bus is down', 502));
+    expect(
+      screen.getByText('Could not reload the config of w1, w3: the bus is down'),
     ).toBeInTheDocument();
   });
 });

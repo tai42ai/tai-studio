@@ -242,6 +242,8 @@ function PendingSavesTable({
   );
 }
 
+const DISCARD = 'discard pending save';
+
 /** The confirm a save's row holds open. */
 interface DiscardDialog {
   readonly kind: 'discard';
@@ -270,14 +272,11 @@ function DiscardPendingSave({
       dialogs.close(from);
       await onDiscarded();
     },
-    onError: (failure, from) => {
-      dialogs.failureOfDialogAct(from, (error: unknown) => {
-        writeEnds.failed({
-          scope: 'discard pending save',
-          about: `discard pending save ${row.id}`,
-          error,
-        });
-      })(failure);
+    onError: (error, from) => {
+      dialogs.failureOfDialogAct(
+        from,
+        writeEnds.failed,
+      )({ error, scope: DISCARD, about: `${DISCARD} ${row.id}` });
     },
   });
   return (
@@ -301,7 +300,7 @@ function DiscardPendingSave({
           pendingLabel="Discarding"
           confirmVariant="danger"
           isPending={discard.isPending}
-          failure={{ error: discard.error, scope: 'discard pending save' }}
+          failure={{ error: discard.error, scope: DISCARD }}
           onConfirm={() => {
             discard.mutate(dialog);
           }}

@@ -1,7 +1,8 @@
 /**
  * `CreatePrincipalDialog` — a dialog over the one {@link CreatePrincipalForm}: its title, the
- * line under it and the kind its opener fixes. A landed create is handed back, or the server's text
- * of one that did not finish, for its opener to close it; a refused one is shown in it and told to its opener, which says it once the dialog is gone.
+ * line under it and the kind its opener fixes. A landed create is handed back, or the server's
+ * text of one that did not finish, for its opener to close it; a refused one is shown in it and
+ * told to its opener, which says it once the dialog is gone.
  */
 import type { Principal } from '@tai42/api-client';
 import type { ReactNode } from 'react';

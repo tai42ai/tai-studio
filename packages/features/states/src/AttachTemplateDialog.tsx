@@ -16,6 +16,7 @@ import {
   SchemaForm,
   Select,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -57,11 +58,7 @@ function seedAttachment(
   }
 }
 
-/** An attach the server refused: the template it sent, and how. */
-export interface AttachFailure {
-  readonly error: unknown;
-  readonly template: string;
-}
+const ATTACH = 'attach template';
 
 export interface AttachTemplateDialogProps {
   readonly stateName: string;
@@ -72,8 +69,8 @@ export interface AttachTemplateDialogProps {
   readonly onClose: () => void;
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
-  /** Told of every refusal, for the page's seat once the dialog is gone. */
-  readonly onFailed: (failure: AttachFailure) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onAttached: (attached: StateAttached) => void;
 }
 
@@ -153,7 +150,7 @@ export function AttachTemplateDialog({
     mutationFn: (sent: { readonly template: string; readonly body: StateAttachBody }) =>
       api.attachStateTemplate(stateName, sent.template, sent.body),
     onError: (error, sent) => {
-      onFailed({ error, template: sent.template });
+      onFailed({ error, scope: ATTACH, about: `${ATTACH} ${sent.template} to ${stateName}` });
     },
   });
 
@@ -180,7 +177,7 @@ export function AttachTemplateDialog({
       refreshReads={[catalog]}
       submitLabel="Attach"
       pendingLabel="Attaching"
-      errorScope="attach template"
+      errorScope={ATTACH}
       submitDisabled={template === ''}
       onSubmit={onSubmit}
       onClose={onClose}

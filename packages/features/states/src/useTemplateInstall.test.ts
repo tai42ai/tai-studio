@@ -5,6 +5,7 @@
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { ApiProvider } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -17,8 +18,8 @@ import { useTemplateUpload } from './useTemplateUpload';
 const TEMPLATE = JSON.stringify({ kind: 'state-template', name: 'notes', schema: {} });
 
 const doors = [
-  { door: 'states list', useDoor: () => useStateUpload() },
-  { door: 'template catalog', useDoor: () => useTemplateUpload() },
+  { door: 'states list', useDoor: () => useStateUpload(unheldLineEnds) },
+  { door: 'template catalog', useDoor: () => useTemplateUpload(unheldLineEnds) },
 ];
 
 function renderDoor(useDoor: (typeof doors)[number]['useDoor'], over: Partial<ApiClient> = {}) {
@@ -82,7 +83,9 @@ describe('a state upload from the states list', () => {
     ['refused', vi.fn().mockRejectedValue(new ApiError('narrowing over records', 409))],
     ['saved', vi.fn().mockResolvedValue({ name: 'profile' })],
   ])('drops the last replace answer when it is %s', async (_case, putState) => {
-    const { result, upload, replace } = renderDoor(() => useStateUpload(), { putState });
+    const { result, upload, replace } = renderDoor(() => useStateUpload(unheldLineEnds), {
+      putState,
+    });
     await replace();
     expect(result.current.installed).not.toBeNull();
     await upload(STATE);
@@ -91,7 +94,7 @@ describe('a state upload from the states list', () => {
   });
 
   it('refreshes every view of the state it declares', async () => {
-    const { queryClient, upload } = renderDoor(() => useStateUpload(), {
+    const { queryClient, upload } = renderDoor(() => useStateUpload(unheldLineEnds), {
       putState: vi.fn().mockResolvedValue({ name: 'profile' }),
     });
     const notRefreshed = seedSchemaViews(queryClient, 'profile');

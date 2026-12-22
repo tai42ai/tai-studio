@@ -24,6 +24,7 @@ import {
   TR,
   UnplugIcon,
   useCanWrite,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
@@ -37,6 +38,8 @@ export interface AttachmentsTableProps {
   /** Runs as each detach starts, before its answer. */
   readonly onDetachAttempt: () => void;
   readonly onDetached: (detached: StateDetached) => void;
+  /** The page's write line, told of a refusal once the detach's dialog is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
 
 /** The attachment rows, each with its Edit-declarations and Detach actions. */
@@ -128,6 +131,7 @@ export function AttachmentsTable({
   onEdit,
   onDetachAttempt,
   onDetached,
+  writeEnds,
 }: AttachmentsTableProps): ReactNode {
   const [detach, setDetach] = useState<string | null>(null);
   const canAttach = useCanWrite(apiRoutes.put_api_states_name_attachments_template.path, 'PUT');
@@ -174,6 +178,7 @@ export function AttachmentsTable({
             setDetach(null);
           }}
           onAttempt={onDetachAttempt}
+          writeEnds={writeEnds}
           onDetached={(detached) => {
             setDetach(null);
             onDetached(detached);

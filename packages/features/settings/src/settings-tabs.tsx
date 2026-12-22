@@ -67,8 +67,9 @@ export function coreTabVisible(state: CapabilityState, prefixes: readonly string
  * requirement, sorted by (pluginId, title), each wrapped in an {@link ErrorBoundary}
  * and carrying a collision-proof `plugin:{pluginId}:{id}` value. The effective
  * read-only flows to the core tabs other than API keys, which gates its writes on the
- * caller's mint grant. What a tab's write must still say once the tab is gone is the page's:
- * its line, its owed text and its backup import; a plugin tab's contract is `{ pluginId }`.
+ * caller's mint grant. What a write must still say once its tab is gone is the page's: its line
+ * and its owed text; so is the backup import, whose dialog is the page's too; a plugin tab's
+ * contract is `{ pluginId }`.
  */
 export function buildSettingsTabs(input: {
   readonly readOnly: boolean;

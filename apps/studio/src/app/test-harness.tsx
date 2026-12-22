@@ -9,13 +9,17 @@
  * live interactions, so an empty stream keeps them from needing an SSE mock.
  */
 import { type ApiClient, createApiClient, type MeProjection } from '@tai42/api-client';
-import { createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
+import {
+  createBrowserHistory,
+  createMemoryHistory,
+  type RouterHistory,
+} from '@tanstack/react-router';
 import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { type SetupServer, setupServer } from 'msw/node';
 import { StrictMode } from 'react';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, onTestFinished } from 'vitest';
 
 import { createStudio, type Studio, type StudioDeps } from './create-studio';
 import type { ImportModule, LoadStylesheet } from './plugin-loader';
@@ -194,6 +198,19 @@ export function renderStudio(options: HarnessOptions = {}): HarnessResult {
   const result = render(app);
   return { ...result, studio };
 }
+
+/** The shell on the last of `entries` in the browser's own history, the earlier ones behind Back. */
+export function renderInBrowser(...entries: string[]): HarnessResult {
+  for (const entry of entries) window.history.pushState({}, '', entry);
+  const history = createBrowserHistory();
+  onTestFinished(() => {
+    history.destroy();
+  });
+  return renderStudio({ history, sessionKey: 'k-browser' });
+}
+
+/** Where the browser stands. */
+export const address = (): string => window.location.pathname + window.location.search;
 
 /** Sign in with an API key on the login screen. */
 export async function signIn(key: string): Promise<void> {

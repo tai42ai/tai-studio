@@ -27,6 +27,7 @@ import {
   Skeleton,
   useRegisterRefreshableRead,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -161,8 +162,15 @@ function EditExtensionsDialog({
   );
 }
 
-export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNode {
-  const ext = useToolExtensions(tool);
+export function ToolExtensionsCard({
+  tool,
+  lineEnds,
+}: {
+  readonly tool: string;
+  /** The page's line, told of a save refused once this card is gone. */
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  const ext = useToolExtensions(tool, lineEnds);
   const { extensionsQuery, presetsQuery, save } = ext;
   useRegisterRefreshableRead(extensionsQuery);
   useRegisterRefreshableRead(presetsQuery);

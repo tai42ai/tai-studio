@@ -12,4 +12,9 @@ describe('OwedCompletionLine', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it('draws nothing where nothing is owed', () => {
+    const { container } = render(<OwedCompletionLine text={null} onDismiss={vi.fn()} />);
+    expect(container).toBeEmptyDOMElement();
+  });
 });

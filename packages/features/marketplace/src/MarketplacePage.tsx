@@ -2,11 +2,11 @@
  * The marketplace shell page. It owns the tab (browse / installed) and the
  * drill-in `plugin` search param: when a plugin is selected the detail view
  * replaces the browse chrome. It holds what outlives a tab or a plugin's view: the
- * upgrade-all run, and the line of an action refused once its dialog was gone. Browse is a text search + facet chips (kind,
- * category, tags) + a sort control over a server-paged ("Load more") set of
- * listings, shown as a card grid or a table by the shared list/card switch, whose
- * choice persists per tab. Every filter lives in the URL; the page number
- * does not (the infinite query owns it).
+ * upgrade-all run, and the line of an action refused once its dialog was gone. Browse is
+ * a text search + facet chips (kind, category, tags) + a sort control over a server-paged
+ * ("Load more") set of listings, shown as a card grid or a table by the shared list/card switch,
+ * whose choice persists per tab. Every filter lives in the URL; the page number does not (the
+ * infinite query owns it).
  */
 import {
   Button,

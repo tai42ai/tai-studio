@@ -6,7 +6,8 @@
  * table reads its pages again from the same cursors, so its rows are the view's. An act's
  * refusal is shown under the table, naming its record, and told to the host too, which says it
  * once the dialog is gone; the server's text where a transfer landed and the owner's notice did
- * not stands there until it is dismissed or a newer one replaces it. Nothing of a record's content is read.
+ * not stands there, once the table is read again, until it is dismissed or a newer one replaces
+ * it. Nothing of a record's content is read.
  *
  * It is PRESENTATIONAL over its two reads: the host makes the view's pages
  * (`teamThingsQuery`) and the directory the transfer's picker shows (`membersQuery`) on its
@@ -141,19 +142,28 @@ export function TeamThingsDialog({
   const [owed, setOwed] = useState<string | null>(null);
 
   const runAct = async ({ act: which, row }: ActiveAct, to: string): Promise<void> => {
+    let completion: string | null = null;
     try {
       if (which === 'transfer') await api.transferTeamThing(row.kind, row.name, { to });
       else if (which === 'disable') await api.disableTeamThing(row.kind, row.name);
       else await api.enableTeamThing(row.kind, row.name);
     } catch (error) {
-      if (which === 'transfer' && api.isCompletionOwedError(error)) setOwed(errorMessage(error));
-      else {
+      if (which === 'transfer' && api.isCompletionOwedError(error)) {
+        completion = errorMessage(error);
+      } else {
         const refusal = { error, scope: VIEW_SCOPE, about: `${which} ${row.name} (${row.kind})` };
         ends.failed(refusal);
         onFailed(refusal);
       }
     }
-    void view.refetch();
+    const reread = view.refetch();
+    if (completion === null) return;
+    const text = completion;
+    // Said once the re-read has settled, so beside the rows as they stand after the act.
+    const say = (): void => {
+      setOwed(text);
+    };
+    void reread.then(say, say);
   };
 
   let body: ReactNode;
@@ -204,14 +214,12 @@ export function TeamThingsDialog({
         <ErrorState message={errorMessage(view.error)} onRetry={() => void view.fetchNextPage()} />
       ) : null}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
-      {owed === null ? null : (
-        <OwedCompletionLine
-          text={owed}
-          onDismiss={() => {
-            setOwed(null);
-          }}
-        />
-      )}
+      <OwedCompletionLine
+        text={owed}
+        onDismiss={() => {
+          setOwed(null);
+        }}
+      />
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
           Close

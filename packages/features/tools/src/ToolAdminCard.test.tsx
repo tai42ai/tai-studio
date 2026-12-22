@@ -124,14 +124,14 @@ describe('ToolAdminCard', () => {
     await user.type(screen.getByLabelText('Name'), 'echo');
     await user.click(screen.getByRole('button', { name: 'Reload tool' }));
     const heading = (scope: string) => reportHeading(`1 worker did not converge — ${scope}`);
-    await screen.findByText(heading('reload'));
+    await screen.findByText(heading('reload tool echo'));
 
     await user.click(screen.getByRole('button', { name: 'Remove tool' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Remove tool' }));
 
     expect(await screen.findByText(heading('remove tool echo'))).toBeVisible();
-    expect(screen.getByText(heading('reload'))).toBeVisible();
+    expect(screen.getByText(heading('reload tool echo'))).toBeVisible();
   });
 
   it('disables both actions until kind AND name are filled', async () => {
@@ -261,6 +261,36 @@ describe('ToolAdminCard — a remove that ends after its confirm was cancelled',
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(
       screen.getByText(reportHeading('1 worker did not converge — remove tool echo')),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('ToolAdminCard — a reload names the tool it was sent for', () => {
+  async function reloadEcho() {
+    const reload = heldWrite();
+    renderWithProviders(<ToolAdminCard />, {
+      client: { reloadTool: reload.write },
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.type(await screen.findByLabelText('Kind'), 'example_tool');
+    await user.type(screen.getByLabelText('Name'), 'echo');
+    await user.click(screen.getByRole('button', { name: 'Reload tool' }));
+    await user.type(screen.getByLabelText('Name'), '-two');
+    return reload;
+  }
+
+  it('in its refusal', async () => {
+    const reload = await reloadEcho();
+    await reload.refuse(new Error('unknown kind'));
+    expect(screen.getByText('Could not reload tool echo: unknown kind')).toBeInTheDocument();
+  });
+
+  it('in its report', async () => {
+    const reload = await reloadEcho();
+    await reload.land(unconverged('reload_tool'));
+    expect(
+      screen.getByText(reportHeading('1 worker did not converge — reload tool echo')),
     ).toBeInTheDocument();
   });
 });

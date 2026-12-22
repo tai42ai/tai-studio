@@ -6,6 +6,7 @@
  * on the first colon, URL-decoded).
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -92,7 +93,12 @@ describe('subject-param codec', () => {
 describe('RecordPage', () => {
   it('a malformed link prompts a repair', async () => {
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam={undefined} targetParam={undefined} />,
+      <RecordPage
+        stateName="profile"
+        subjectParam={undefined}
+        targetParam={undefined}
+        writeEnds={unheldLineEnds}
+      />,
       { client: client() },
     );
     expect(await screen.findByText('This record link is incomplete')).toBeInTheDocument();
@@ -102,7 +108,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const putStateRecord = vi.fn().mockResolvedValue(record({ tone: 'calm' }));
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           // No document yet reads as null (a 200 `{data: null}`), not a 404.
@@ -125,7 +136,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const putStateRecord = vi.fn().mockResolvedValue(record({ tone: 'cool' }));
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ putStateRecord }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -142,7 +158,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const deleteStateRecord = vi.fn().mockResolvedValue({ erased: true });
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ deleteStateRecord }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Erase' }));
@@ -162,7 +183,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const held = heldWrite();
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ deleteStateRecord: held.write }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Erase' }));
@@ -183,7 +209,12 @@ describe('RecordPage', () => {
       .mockResolvedValueOnce(record({ tone: 'warm' }))
       .mockResolvedValue(null);
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           getStateRecord,
@@ -216,7 +247,12 @@ describe('RecordPage', () => {
         ),
       );
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           listStateWrites,
@@ -242,7 +278,12 @@ describe('RecordPage', () => {
     const canonical = { ...subject, key: 'p-2' };
     const deleteStateRecord = vi.fn().mockResolvedValue({ erased: true });
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           getStateRecord: vi.fn().mockResolvedValue({
@@ -279,7 +320,12 @@ describe('RecordPage', () => {
       .mockResolvedValueOnce({ items: [saveRow], next_cursor: null })
       .mockResolvedValue({ items: [foldRow], next_cursor: null });
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           listStateWrites,
@@ -299,7 +345,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const foldStateRecord = vi.fn().mockResolvedValue(record({ tone: 'warm' }));
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ foldStateRecord }) },
     );
     await screen.findByText('Fold into');
@@ -338,7 +389,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const held = heldWrite();
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ foldStateRecord: held.write }) },
     );
     await screen.findByText('Fold into');
@@ -351,7 +407,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const foldStateRecord = vi.fn().mockResolvedValue(record({ tone: 'warm' }));
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ foldStateRecord }) },
     );
     await screen.findByText('Fold into');
@@ -368,7 +429,12 @@ describe('RecordPage', () => {
 
   it('the Writes card renders the audit trail', async () => {
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           listStateWrites: vi.fn().mockResolvedValue({
@@ -404,7 +470,12 @@ describe('RecordPage', () => {
 
   it('a 501 shows FeatureDisabled', async () => {
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           getStateRecord: vi.fn().mockRejectedValue(new ApiError('no store', 501)),
@@ -416,7 +487,12 @@ describe('RecordPage', () => {
 
   it('a failed declaration read renders ErrorState, never the raw JSON editor', async () => {
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ getState: vi.fn().mockRejectedValue(new Error('state read failed')) }) },
     );
     expect(await screen.findByText('state read failed')).toBeInTheDocument();
@@ -427,7 +503,12 @@ describe('RecordPage', () => {
 
   it('a 501 on the declaration read shows FeatureDisabled', async () => {
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ getState: vi.fn().mockRejectedValue(new ApiError('no store', 501)) }) },
     );
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
@@ -441,7 +522,12 @@ describe('RecordPage', () => {
       effective_schema: { type: 'object', properties: { tone: { type: 'string' } } },
     } as unknown as StateDetail;
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ getState: vi.fn().mockResolvedValue(representable), putStateRecord }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -457,7 +543,12 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const putStateRecord = vi.fn();
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ putStateRecord }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -474,7 +565,12 @@ describe('RecordPage', () => {
     const refusal = 'tone must be a string';
     const putStateRecord = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ putStateRecord }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -498,7 +594,12 @@ describe('RecordPage', () => {
     const refusal = 'tone must be a string';
     const putStateRecord = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ putStateRecord }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -519,7 +620,12 @@ describe('RecordPage', () => {
   it('a refused fold renders in the confirm', async () => {
     const user = userEvent.setup({ delay: null });
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           foldStateRecord: vi.fn().mockRejectedValue(new Error('cannot fold onto self')),
@@ -544,7 +650,12 @@ describe('RecordPage', () => {
       folded_from: [{ target_kind: 'agent', target_name: 'assistant', kind: 'person', key: 'p-0' }],
     };
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ getStateRecord: vi.fn().mockResolvedValue(folded) }) },
     );
     expect(await screen.findByText(/Folded from 1 other/)).toBeInTheDocument();
@@ -552,7 +663,12 @@ describe('RecordPage', () => {
 
   it('a writes read error surfaces loudly', async () => {
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ listStateWrites: vi.fn().mockRejectedValue(new Error('writes down')) }) },
     );
     expect(await screen.findByText('writes down')).toBeInTheDocument();
@@ -580,7 +696,12 @@ describe('RecordPage', () => {
       .mockResolvedValueOnce({ items: [entry(1)], next_cursor: 'c2' })
       .mockResolvedValueOnce({ items: [entry(2)], next_cursor: null });
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ listStateWrites }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
@@ -602,7 +723,12 @@ describe('RecordPage', () => {
         next_cursor: null,
       });
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       { client: client({ listStateWrites }) },
     );
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
@@ -617,7 +743,12 @@ describe('RecordPage', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       renderWithProviders(
-        <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+        <RecordPage
+          stateName="profile"
+          subjectParam="person:p-1"
+          targetParam="agent:assistant"
+          writeEnds={unheldLineEnds}
+        />,
         {
           client: client({
             listStateWrites: vi.fn().mockResolvedValue({

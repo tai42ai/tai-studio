@@ -1,13 +1,13 @@
 /**
- * A page's line of the writes its dialogs start: a refusal that ends after its dialog is gone
- * stands on the view the person is on when it lands, and the next dialog's opening ends it.
+ * A page's line of the writes its dialogs and forms start: a refusal that lands once what sent
+ * the write is gone stands on the view the person is on then, and the next act's start ends it.
  */
 import { useMemo } from 'react';
 
 import type { WriteFailureProps } from '../components/write-failure';
 import { useLandedOn } from './useLandedOn';
 
-/** A page's ends of a write dialog it hosts: its opening, and a refusal's line for its seat. */
+/** A page's ends of a write it hosts: a dialog's opening or a write's start, and a refusal. */
 export interface WriteLineEnds {
   readonly opened: () => void;
   readonly failed: (line: Required<WriteFailureProps>) => void;

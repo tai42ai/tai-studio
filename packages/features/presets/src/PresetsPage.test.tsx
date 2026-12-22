@@ -10,7 +10,7 @@
 import { ApiError, type MeProjection, type PresetRecord } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { cancelDialog, heldWrite } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -387,5 +387,37 @@ describe('PresetsPage — a write that ends after its dialog was cancelled', () 
 
     await remove.land({ name: 'broken', deleted: true });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('PresetsPage — a tags edit refused after its preset was left', () => {
+  it("shows the refusal under the page's header", async () => {
+    const edit = heldWrite();
+    const { navigate } = renderPresetsHarness(
+      {
+        ...detailClient(['paris', 'rome']),
+        listPresetVersions: vi
+          .fn()
+          .mockResolvedValue([
+            { version: 1, body: record('paris'), tags: [], created_at: 't1', is_current: true },
+          ]),
+        setPresetVersionTags: edit.write,
+      },
+      { preset: 'paris' },
+      fullProjection(),
+    );
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Edit tags for version 1' }));
+    await user.click(screen.getByRole('button', { name: 'Save tags' }));
+    expect(edit.write).toHaveBeenCalledTimes(1);
+    act(() => {
+      navigate('presets', { preset: 'rome' });
+    });
+    await edit.refuse(new ApiError('the store is away', 503));
+    expect(
+      await screen.findByText(
+        'Could not edit the tags of preset paris version 1: the store is away',
+      ),
+    ).toBeInTheDocument();
   });
 });

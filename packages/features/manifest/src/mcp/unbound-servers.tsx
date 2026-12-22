@@ -189,27 +189,26 @@ function UnboundServersTable({
   );
 }
 
-/** The verdict of the last reload-all: its refusal, or what its workers reported. */
+const RELOAD_ALL = 'reload all unbound';
+
+/** The verdict of the last reload-all: its refusal, said only over the rows it was to reload,
+ *  or what its workers reported. */
 function ReloadAllVerdict({
-  error,
-  report,
+  verdict,
+  hasRows,
 }: {
-  readonly error: Error | null;
-  readonly report: ReturnType<typeof summarizeFleetResult> | null;
+  readonly verdict: ReloadVerdicts['all'];
+  readonly hasRows: boolean;
 }): ReactNode {
+  if (verdict === null || (verdict.kind === 'refused' && !hasRows)) return null;
   return (
-    <>
-      {error !== null ? (
-        <div style={verdictStyle}>
-          <ErrorState message={errorMessage(error)} />
-        </div>
-      ) : null}
-      {report !== null ? (
-        <div style={verdictStyle}>
-          <FleetReport summary={report} action="reload" scope="reload all unbound" />
-        </div>
-      ) : null}
-    </>
+    <div style={verdictStyle}>
+      {verdict.kind === 'refused' ? (
+        <WriteFailure error={verdict.error} scope={RELOAD_ALL} about={`${RELOAD_ALL} servers`} />
+      ) : (
+        <FleetReport summary={verdict.summary} action="reload" scope={RELOAD_ALL} />
+      )}
+    </div>
   );
 }
 
@@ -261,8 +260,19 @@ export function UnboundServersSection({
   });
 
   const reloadAll = useMutation({
-    mutationFn: () => api.reloadFailedMcps(),
-    onSuccess: () => invalidateMcpStatus(queryClient),
+    mutationFn: (_titles: readonly string[]) => api.reloadFailedMcps(),
+    onMutate: (titles) => {
+      verdicts.forget(titles);
+      verdicts.setAll(null);
+    },
+    onSuccess: (result) => {
+      const summary = summarizeFleetResult(result);
+      if (isFleetReportFailure(summary)) verdicts.setAll({ kind: 'unconverged', summary });
+      return invalidateMcpStatus(queryClient);
+    },
+    onError: (error) => {
+      verdicts.setAll({ kind: 'refused', error });
+    },
   });
 
   useRegisterRefreshableRead(query);
@@ -272,23 +282,16 @@ export function UnboundServersSection({
   }
 
   const unbound = failedMcpsFromReport(query.data);
-  const departed = departedServers(
-    verdicts,
-    'unbound',
-    unbound.map((entry) => entry.title),
-  );
-  const reloadAllReport =
-    reloadAll.data === undefined ? null : summarizeFleetResult(reloadAll.data);
+  const titles = unbound.map((entry) => entry.title);
+  const departed = departedServers(verdicts, 'unbound', titles);
   const leftToSay =
-    shortfall !== null ||
-    departed.length > 0 ||
-    reloadAll.isError ||
-    isFleetReportFailure(reloadAllReport);
+    shortfall !== null || departed.length > 0 || verdicts.all?.kind === 'unconverged';
   const hasRows = unbound.length > 0;
   if (!hasRows && !leftToSay && dialog === null) return null;
 
   const openDeregister = (title: string): void => {
     setShortfall(null);
+    verdicts.endRefusedAll();
     dialogs.open({ title });
   };
 
@@ -308,7 +311,7 @@ export function UnboundServersSection({
           <Button
             type="button"
             onClick={() => {
-              reloadAll.mutate();
+              reloadAll.mutate(titles);
             }}
             pending={reloadAll.isPending}
             pendingLabel="Reloading all unbound servers"
@@ -327,7 +330,7 @@ export function UnboundServersSection({
       ) : (
         <DepartedVerdicts titles={departed} verdicts={verdicts} />
       )}
-      <ReloadAllVerdict error={reloadAll.error} report={reloadAllReport} />
+      <ReloadAllVerdict verdict={verdicts.all} hasRows={hasRows} />
       <ShortfallNotice shortfall={shortfall} />
       {dialog !== null ? (
         <DeregisterConfirmDialog
@@ -336,6 +339,9 @@ export function UnboundServersSection({
           onFellShort={dialogs.failureOfDialogAct(dialog, (fell: DeregisterShortfall) => {
             setShortfall({ ...fell, title: dialog.title });
           })}
+          onLanded={() => {
+            verdicts.forget([dialog.title]);
+          }}
           onClose={() => {
             dialogs.close(dialog);
           }}

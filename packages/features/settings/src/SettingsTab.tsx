@@ -6,8 +6,8 @@
  *
  * Edits accumulate into a pending `Record<env_var, string>`; Save posts the whole
  * pending map through the env merge door (`setEnvConfig`), and the save reports its fleet
- * outcome; one refused once the tab is gone is said on the page's line. The store is env strings, so every edited value is serialised the way
- * pydantic-settings re-parses it.
+ * outcome; one refused once the tab is gone is said on the page's line. The store is env
+ * strings, so every edited value is serialised the way pydantic-settings re-parses it.
  *
  * <Spinner> while loading; a failed opening read — a rejected request or a zod mismatch —
  * walls with <ErrorState>; a failed re-read is said above the screen's content, the edits
@@ -24,6 +24,7 @@ import {
   Spinner,
   useApi,
   useRegisterRefreshableRead,
+  useToldOnceGone,
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
@@ -32,7 +33,6 @@ import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { SettingsField } from './SettingsField';
-import { useToldOnceGone } from './use-told-once-gone';
 
 const listStyle: CSSProperties = {
   display: 'flex',

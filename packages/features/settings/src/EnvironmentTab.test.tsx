@@ -2,6 +2,7 @@ import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client
 import { GuardedTabs } from '@tai42/studio-sdk';
 import {
   failureWithRoll,
+  heldWrite,
   refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
@@ -241,7 +242,7 @@ describe('EnvironmentTab reads', () => {
     });
   });
 
-  it('holds Save while the re-read after a save is in flight, so a Remove made once it lands is posted', async () => {
+  it('holds Save, the focus kept, while the re-read after a save is in flight, so a Remove made once it lands is posted', async () => {
     let stored: Record<string, string> = { FOO: 'bar' };
     let release: (() => void) | undefined;
     let held = false;
@@ -279,12 +280,36 @@ describe('EnvironmentTab reads', () => {
     await waitFor(() => {
       expect(release).toBeDefined();
     });
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    const save = await screen.findByRole('button', { name: 'Save' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toHaveFocus();
+    await user.click(save);
+    expect(setEnvConfig).toHaveBeenCalledTimes(1);
     act(() => {
       release?.();
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+      expect(save).not.toHaveAttribute('aria-disabled');
+    });
+    expect(save).toHaveFocus();
+
+    // A re-read this button did not start disables it.
+    held = true;
+    release = undefined;
+    refocusWindow();
+    await waitFor(() => {
+      expect(release).toBeDefined();
+    });
+    await waitFor(() => {
+      expect(save).toBeDisabled();
+    });
+    expect(save).not.toHaveAttribute('aria-disabled');
+    act(() => {
+      release?.();
+    });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
     });
     await user.click(screen.getByRole('button', { name: 'Remove variable NEWKEY' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -321,6 +346,27 @@ describe('EnvironmentTab reads', () => {
       expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     });
     expect(getEnvConfig.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('keeps the focus on Save while it runs, and takes no second press', async () => {
+    const save = heldWrite();
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig: vi.fn(() => Promise.resolve(envFixture())),
+        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+        setEnvConfig: save.write,
+      }),
+    });
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Save' });
+    await user.click(button);
+    expect(button).toHaveAccessibleName('Applying…');
+    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    await user.click(button);
+    await user.keyboard('{Enter}');
+    expect(save.write).toHaveBeenCalledTimes(1);
   });
 
   it('walls a failed opening read with its own text and Retry', async () => {

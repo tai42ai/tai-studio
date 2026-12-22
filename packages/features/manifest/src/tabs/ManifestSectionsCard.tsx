@@ -17,7 +17,7 @@
  * Each section renders only for a caller whose projection can reach its door.
  */
 import type { ApiClient } from '@tai42/api-client';
-import { apiRoutes, isFleetReportFailure, summarizeFleetFanout } from '@tai42/api-client';
+import { apiRoutes, summarizeFleetFanout } from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -25,6 +25,7 @@ import {
   ConfirmDialog,
   Field,
   FleetOutcomeReport,
+  hasFleetOutcome,
   Select,
   Stack,
   Textarea,
@@ -100,16 +101,6 @@ interface RemovalReport {
   readonly result: ApplyFanout;
 }
 
-/** Whether a removal's reply holds what `FleetOutcomeReport` shows. */
-function hasReport(result: ApplyFanout): boolean {
-  const summary = summarizeFleetFanout(result);
-  return (
-    isFleetReportFailure(summary) ||
-    (summary !== null && summary.awaiting.length > 0) ||
-    result.recycle !== null
-  );
-}
-
 /** One section's remove-by-title control, its confirm, the last removal with something to
  *  report, and the refusal of one whose dialog was gone. */
 function EntryRemoval({
@@ -166,7 +157,9 @@ function EntryRemoval({
           title={dialog.title}
           remove={remove}
           onRemoved={(result) => {
-            if (hasReport(result)) setReport({ scope: removalOf(noun, dialog.title), result });
+            if (hasFleetOutcome(summarizeFleetFanout(result), result.recycle)) {
+              setReport({ scope: removalOf(noun, dialog.title), result });
+            }
             // A title typed since the dialog was left is another removal's.
             if (dialogs.close(dialog)) setDraft('');
           }}

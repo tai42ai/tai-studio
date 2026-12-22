@@ -2828,7 +2828,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "Delete a state with its records, attachments and aliases; refused while a consumer binds it."
+    "description": "Delete a state with its records, attachments and aliases.\n\nRefused while a consumer binds it or a save on it, other than a parked one, is not applied."
   },
   "delete_state_template": {
     "input": {
@@ -5206,7 +5206,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "Delete every record past its state's ``retention_days`` horizon.\n\nReturns the per-state deleted counts and the saves held by a failed save or by a\nreply's outcome whose records it kept."
+    "description": "Delete every record past its state's ``retention_days`` horizon.\n\nA record that a save not yet applied writes is kept; a parked save keeps none. Returns\nthe per-state deleted counts and the saves found held by a failed save or by a reply's\noutcome before the delete, except one the asking turn itself holds."
   },
   "put_profile": {
     "input": {

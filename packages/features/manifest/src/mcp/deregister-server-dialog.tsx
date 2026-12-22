@@ -21,11 +21,14 @@ export type DeregisterShortfall =
 export function DeregisterConfirmDialog({
   target,
   onFellShort,
+  onLanded,
   onClose,
 }: {
   readonly target: string;
   /** Told each shortfall, for the section's seat once the dialog is gone. */
   readonly onFellShort: (shortfall: DeregisterShortfall) => void;
+  /** Told once the server accepted the deregister, whether or not the fleet converged on it. */
+  readonly onLanded: () => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -34,6 +37,7 @@ export function DeregisterConfirmDialog({
   const deregister = useMutation({
     mutationFn: () => api.deregisterMcp(target),
     onSuccess: async (result) => {
+      onLanded();
       await invalidateMcpStatus(queryClient);
       const summary = summarizeFleetResult(result);
       if (!isFleetReportFailure(summary)) {

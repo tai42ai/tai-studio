@@ -31,6 +31,12 @@ export interface ConnectionActFailure {
   readonly error: unknown;
 }
 
+/** An install the server refused: the listing it named, and how. */
+export interface InstallRefusal {
+  readonly name: string;
+  readonly error: unknown;
+}
+
 /** The ends of the acts a view runs on its listed connections. */
 export interface ConnectionActEnds {
   readonly share: ActEnd<void, ConnectionActFailure>;
@@ -39,7 +45,7 @@ export interface ConnectionActEnds {
   /** A sign-in that ended without a connection. */
   readonly signIn: ActFailure<OAuthNotice>;
   /** An install the server refused; one that goes through carries on in its dialog. */
-  readonly install: ActFailure<unknown>;
+  readonly install: ActFailure<InstallRefusal>;
 }
 
 /**

@@ -25,7 +25,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { type DeclareFailure, DeclareStateDialog } from './DeclarationTab';
+import { DeclareStateDialog } from './DeclarationTab';
 import { statesListKey } from './keys';
 import { TemplateSavedLine } from './MigrationSavedLine';
 import { useStateUpload } from './state-upload';
@@ -38,7 +38,7 @@ export function StatesList({
   writeEnds,
 }: {
   readonly selected: string | undefined;
-  /** The page's write line: a declare refused after its dialog is gone says so there. */
+  /** The page's write line, told of a refused write once what would show it is gone. */
   readonly writeEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
@@ -61,7 +61,7 @@ export function StatesList({
   // Upload takes a state or a state template, so the write of either one offers it.
   const canPutTemplate = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
   const canUpload = canPutState || canPutTemplate;
-  const upload = useStateUpload();
+  const upload = useStateUpload(writeEnds);
   const { pendingReplace } = upload;
 
   return (
@@ -113,9 +113,7 @@ export function StatesList({
           onClose={() => {
             dialogs.close(dialog);
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, ({ error, name }: DeclareFailure) => {
-            writeEnds.failed({ scope: 'declare state', about: `declare state '${name}'`, error });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
           onCreated={(name) => {
             // A person who left the dialog before the answer stays where they are.
             if (dialogs.close(dialog)) navigate('states', { state: name });
@@ -130,6 +128,7 @@ export function StatesList({
             upload.setPendingReplace(null);
           }}
           onReplace={(jq, migration) => upload.replaceTemplate(pendingReplace, jq, migration)}
+          writeEnds={writeEnds}
         />
       ) : null}
     </div>

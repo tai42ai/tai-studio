@@ -1,10 +1,10 @@
 /** What the reload an install or an uninstall ran leaves to say. */
 import {
   type FleetReportSummary,
-  isFleetReportFailure,
   type MarketplaceInstallResult,
   summarizeFleetFanout,
 } from '@tai42/api-client';
+import { hasFleetOutcome } from '@tai42/studio-sdk';
 
 type Reload = MarketplaceInstallResult['reload'];
 
@@ -18,7 +18,7 @@ export function reloadOutcome(reload: Reload): ReloadOutcome {
   const summary = summarizeFleetFanout(reload);
   return {
     summary,
-    settled: !isFleetReportFailure(summary) && reload.awaiting_respawn.length === 0,
+    settled: !hasFleetOutcome(summary, null),
   };
 }
 

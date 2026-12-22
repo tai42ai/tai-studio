@@ -17,12 +17,16 @@ import {
   stateTemplateRefereesKey,
   useApi,
   useCapabilities,
+  useToldOnceGone,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 
 import { MigrationProgramSection } from './MigrationProgramSection';
 import { useMigrationProgram } from './useMigrationProgram';
+
+const DETACH = 'detach template';
 
 const DETACH_PREVIEW_ROUTE = apiRoutes.get_api_states_name_attachments_template_referees.path;
 
@@ -67,6 +71,8 @@ export interface DetachTemplateDialogProps {
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
   readonly onDetached: (detached: StateDetached) => void;
+  /** The page's write line, told of a refusal once this dialog is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
 
 export function DetachTemplateDialog({
@@ -75,15 +81,18 @@ export function DetachTemplateDialog({
   onClose,
   onAttempt,
   onDetached,
+  writeEnds,
 }: DetachTemplateDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const migration = useMigrationProgram();
   const { preview, read: previewRead } = useDetachHolders(stateName, template);
 
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const detachMutation = useMutation({
     mutationFn: () => migration.run((body) => api.detachStateTemplate(stateName, template, body)),
-    onError: () => {
+    onError: (error) => {
+      tellOnceGone({ error, scope: DETACH, about: `${DETACH} ${template} from ${stateName}` });
       // The preview went stale (a holder appeared after it); the next open reads afresh.
       void queryClient.invalidateQueries({
         queryKey: stateTemplateRefereesKey(stateName, template),
@@ -115,10 +124,11 @@ export function DetachTemplateDialog({
       confirmVariant="danger"
       cancelDisabled={detachMutation.isPending}
       isPending={detachMutation.isPending}
-      failure={{ error: detachError, scope: 'detach template' }}
+      failure={{ error: detachError, scope: DETACH }}
       confirmDisabled={hasHolders}
       onConfirm={() => {
         onAttempt();
+        writeEnds.opened();
         detachMutation.mutate();
       }}
       onClose={() => {

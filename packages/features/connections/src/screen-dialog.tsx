@@ -23,7 +23,7 @@ import type { OAuthNotice } from './oauth';
 import { RemoveServerDialog } from './remove-server-dialog';
 import { connectorIdOf, serviceNameOf } from './services';
 import type { ConnectSubject } from './use-connect-flow';
-import type { ConnectionActFailure } from './use-connection-acts';
+import type { ConnectionActFailure, InstallRefusal } from './use-connection-acts';
 import type { ServerActEnds } from './use-server-act';
 
 export type ScreenDialog =
@@ -73,7 +73,7 @@ export function ScreenDialogView({
     readonly share: ActEnd<void, ConnectionActFailure>;
     readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
     readonly signIn: ActFailure<OAuthNotice>;
-    readonly install: ActFailure<unknown>;
+    readonly install: ActFailure<InstallRefusal>;
     readonly server: ServerActEnds;
   };
   /**

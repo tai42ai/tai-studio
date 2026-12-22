@@ -1,6 +1,6 @@
 /**
- * The backup import the settings page holds for its Backup tab: its run, its refusal and its
- * report, which can carry API keys shown only there, outlive the tab.
+ * The backup import the settings page holds: its dialog shows the run and the API keys it
+ * minted, the Backup tab its refusal and its report, which outlive a tab switch.
  */
 import type { BackupImportReport } from '@tai42/api-client';
 import { useApi } from '@tai42/studio-sdk';

@@ -46,16 +46,16 @@ import {
   useFollowCopy,
   useRegisterDirty,
   useRegisterRefreshableRead,
+  useToldOnceGone,
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { type EnvVarRow, EnvVarRows, useEnvVarRows } from './env-var-rows';
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { ownedSecretMap, SECRET_MARKS_ENV_VAR } from './settings-secrets';
-import { useToldOnceGone } from './use-told-once-gone';
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -140,18 +140,29 @@ function assembleEnvSave(input: {
 function EnvSaveFooter({
   readOnly,
   disabled,
+  rereading,
   pending,
   onSave,
 }: {
   readonly readOnly: boolean;
   readonly disabled: boolean;
+  /** The re-read this button's save started is in flight: held, the focus kept. */
+  readonly rereading: boolean;
   readonly pending: boolean;
   readonly onSave: () => void;
 }): ReactNode {
   if (readOnly) return null;
   return (
     <div style={footerStyle}>
-      <Button type="button" variant="primary" disabled={disabled} onClick={onSave}>
+      <Button
+        type="button"
+        variant="primary"
+        disabled={disabled}
+        aria-disabled={rereading}
+        onClick={onSave}
+        pending={pending}
+        pendingLabel="Applying"
+      >
         Save
       </Button>
       {pending ? (
@@ -162,6 +173,25 @@ function EnvSaveFooter({
       ) : null}
     </div>
   );
+}
+
+/**
+ * The re-read a save starts: in flight from `started` until no read runs. The cache is asked too:
+ * it holds the new read before `reads` is rendered with it.
+ */
+function useSavedReread(reads: readonly UseQueryResult[]) {
+  const queryClient = useQueryClient();
+  const [begun, setBegun] = useState(false);
+  const env = queryClient.getQueryState(envConfigKey);
+  const inFlight =
+    begun && [...reads, env].some((read) => read !== undefined && read.fetchStatus !== 'idle');
+  if (begun && !inFlight) setBegun(false);
+  return {
+    inFlight,
+    started: () => {
+      setBegun(true);
+    },
+  };
 }
 
 interface EditorProps {
@@ -205,11 +235,13 @@ function EnvironmentEditor({
     },
   );
 
+  const savedReread = useSavedReread(reads);
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (body: EnvSave) => api.setEnvConfig(body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: envConfigKey });
+      savedReread.started();
     },
     onError: (error) => {
       failedOnceGone({ error, scope: 'environment', about: 'save the environment' });
@@ -317,7 +349,8 @@ function EnvironmentEditor({
 
       <EnvSaveFooter
         readOnly={readOnly}
-        disabled={!isValid || mutation.isPending || copyUnsettled}
+        disabled={!isValid || (copyUnsettled && !savedReread.inFlight)}
+        rereading={savedReread.inFlight}
         pending={mutation.isPending}
         onSave={onSave}
       />

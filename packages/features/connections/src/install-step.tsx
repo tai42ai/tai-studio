@@ -25,6 +25,7 @@ import { type ReactNode, useState } from 'react';
 import { ConnectorWait } from './connector-wait';
 import { connectorIdOf } from './services';
 import { listingName } from './services-panel';
+import type { InstallRefusal } from './use-connection-acts';
 
 export function InstallStep({
   listing,
@@ -36,7 +37,7 @@ export function InstallStep({
   /** The installed listing's connector, once this Studio lists it, and the reload its install ran. */
   readonly onReady: (connector: ConnectorView, reload: MarketplaceInstallResult['reload']) => void;
   /** The install's refusal, whatever became of this step; the step shows it itself while mounted. */
-  readonly onFailed: (error: unknown) => void;
+  readonly onFailed: (refusal: InstallRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -72,7 +73,9 @@ export function InstallStep({
           setInstalled(result);
           void queryClient.invalidateQueries();
         }}
-        onFailed={onFailed}
+        onFailed={(error) => {
+          onFailed({ name, error });
+        }}
         onDismiss={onClose}
       />
     );

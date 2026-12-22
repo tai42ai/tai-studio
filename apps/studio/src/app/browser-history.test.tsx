@@ -2,37 +2,15 @@
  * The shell over a real browser history, which joins the updates of one tick into one entry:
  * each navigation a page makes is still its own step of Back.
  */
-import { createBrowserHistory } from '@tanstack/react-router';
+import { goBack } from '@tai42/test-support';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { installServer, renderStudio, server } from './test-harness';
+import { address, installServer, renderInBrowser, server } from './test-harness';
 
 installServer();
-
-/** The shell on the last of `entries`, the earlier ones behind Back. */
-function renderInBrowser(...entries: string[]) {
-  for (const entry of entries) window.history.pushState({}, '', entry);
-  const history = createBrowserHistory();
-  onTestFinished(() => {
-    history.destroy();
-  });
-  return renderStudio({ history, sessionKey: 'k-browser' });
-}
-
-const address = (): string => window.location.pathname + window.location.search;
-
-async function goBack(): Promise<void> {
-  await act(async () => {
-    const moved = new Promise((resolve) => {
-      window.addEventListener('popstate', resolve, { once: true });
-    });
-    window.history.back();
-    await moved;
-  });
-}
 
 describe('Back from a session opened by an address that names its agent', () => {
   const version = {

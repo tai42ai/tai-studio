@@ -442,7 +442,9 @@ describe('the open', () => {
     await waitFor(() => {
       expect(onFailed).toHaveBeenCalled();
     });
-    expect(onFailed.mock.calls[0]?.[0]).toBe(refusal);
+    expect(onFailed.mock.calls[0]).toEqual([
+      { error: refusal, scope: 'open a session', about: 'open a session with writer' },
+    ]);
   });
 
   it('shows the refusal also where its host throws on being told', async () => {

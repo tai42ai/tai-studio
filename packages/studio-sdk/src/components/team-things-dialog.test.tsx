@@ -319,6 +319,46 @@ describe('TeamThingsDialog', () => {
     expect(screen.queryByText(text)).toBeNull();
   });
 
+  it.each([
+    [
+      'lands',
+      (read: { resolve: (value: undefined) => void }) => {
+        read.resolve(undefined);
+      },
+    ],
+    [
+      'fails',
+      (read: { reject: (reason: unknown) => void }) => {
+        read.reject(new Error('view down'));
+      },
+    ],
+  ])(
+    'says what a transfer still owes once the re-read %s, its confirm closed before',
+    async (_end, settle) => {
+      const text = "digest is Ada's now; its former owner is not yet told";
+      const reread = deferred<undefined>();
+      renderDialog(
+        { transferTeamThing: vi.fn().mockRejectedValue(completionOwed(text)) },
+        viewRead([{ items: [PRIVATE, DISABLED], next: null }], { refetch: () => reread.promise }),
+      );
+      await openRowAct('digest', 'Transfer…');
+      const press = screen.getByRole('button', { name: 'Transfer' });
+      await waitFor(() => {
+        expect(press).toBeEnabled();
+      });
+      await userEvent.setup().click(press);
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Transfer' })).toBeNull();
+      });
+      expect(screen.queryByText(text)).toBeNull();
+      await act(async () => {
+        settle(reread);
+        await Promise.resolve();
+      });
+      expect(screen.getByText(text)).toBeInTheDocument();
+    },
+  );
+
   it("holds each act's in-flight state in its own confirm, and names the record of a refusal", async () => {
     const user = userEvent.setup();
     const late = deferred<never>();

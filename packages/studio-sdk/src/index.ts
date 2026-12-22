@@ -119,6 +119,7 @@ export {
 } from './hooks/useSystemKinds';
 export type { Theme, ThemePreference, ThemeState } from './hooks/useTheme';
 export { ThemeProvider, useTheme } from './hooks/useTheme';
+export { useToldOnceGone } from './hooks/useToldOnceGone';
 export type {
   ToolDisplayNamesContextValue,
   ToolDisplayNamesState,

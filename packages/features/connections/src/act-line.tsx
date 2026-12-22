@@ -104,16 +104,15 @@ export function ActLineNotice({
     case 'not-connected':
       return <Notice notice={line.notice} onDismiss={onDismiss} scope={OAUTH_WRITE} />;
     case 'write-failed': {
-      if (line.scope === 'install') return <InstallFailure error={line.error} scope="install" />;
+      const about = line.about === undefined ? {} : { about: line.about };
+      if (line.scope === 'install') {
+        return <InstallFailure error={line.error} scope="install" {...about} />;
+      }
       const refusal = readConnectorRefusal(line.error);
       return refusal !== null ? (
         <ConnectorRefusalNotice refusal={refusal} />
       ) : (
-        <WriteFailure
-          error={line.error}
-          scope={line.scope}
-          {...(line.about === undefined ? {} : { about: line.about })}
-        />
+        <WriteFailure error={line.error} scope={line.scope} {...about} />
       );
     }
     case 'server-act':

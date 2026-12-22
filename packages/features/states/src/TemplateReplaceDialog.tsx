@@ -3,10 +3,11 @@
  * what happens to the template's jq file: an uploaded one replaces it; with none uploaded the
  * stored one is kept unless the operator ticks `Remove its jq file`. A document that narrows an
  * attached state's schema over stored records takes a migration program. Owns the in-dialog
- * busy/error state so a failed replace renders in place rather than closing.
+ * busy/error state so a failed replace renders in place rather than closing; one that fails once
+ * the dialog is gone is said on the page's write line.
  */
 import type { StateMigrationBody } from '@tai42/api-client';
-import { ConfirmDialog } from '@tai42/studio-sdk';
+import { ConfirmDialog, useToldOnceGone, type WriteLineEnds } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
 import { MigrationProgramSection } from './MigrationProgramSection';
@@ -22,7 +23,11 @@ export interface TemplateReplaceDialogProps {
     jq: string | null | undefined,
     migration: StateMigrationBody | undefined,
   ) => Promise<void>;
+  /** The page's write line, told of a refusal once this dialog is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
+
+const REPLACE = 'replace template';
 
 const MONO = { fontFamily: 'var(--tai-font-mono)' } as const;
 
@@ -69,8 +74,10 @@ export function TemplateReplaceDialog({
   pending,
   onClose,
   onReplace,
+  writeEnds,
 }: TemplateReplaceDialogProps): ReactNode {
   const migration = useMigrationProgram();
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [removeJq, setRemoveJq] = useState(false);
@@ -84,8 +91,9 @@ export function TemplateReplaceDialog({
       confirmVariant="danger"
       cancelDisabled={busy}
       isPending={busy}
-      failure={{ error: migration.refused === null ? error : null, scope: 'replace template' }}
+      failure={{ error: migration.refused === null ? error : null, scope: REPLACE }}
       onConfirm={() => {
+        writeEnds.opened();
         setBusy(true);
         setError(null);
         migration
@@ -93,6 +101,7 @@ export function TemplateReplaceDialog({
           .catch((err: unknown) => {
             setError(err);
             setBusy(false);
+            tellOnceGone({ error: err, scope: REPLACE, about: `${REPLACE} ${pending.name}` });
           });
       }}
       onClose={() => {

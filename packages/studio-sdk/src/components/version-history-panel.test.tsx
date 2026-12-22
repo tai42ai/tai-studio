@@ -209,6 +209,60 @@ describe('VersionHistoryPanel', () => {
     ]);
   });
 
+  describe('a refused tags edit', () => {
+    async function saveTags() {
+      const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+      const edit = deferred<undefined>();
+      const { unmount } = renderWithRefusalReaders(
+        <VersionHistoryPanel
+          versions={THREE}
+          record="preset paris"
+          onRollback={vi.fn()}
+          onEditTags={() => edit.promise}
+          lineEnds={lineEnds}
+        />,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Edit tags for version 1' }));
+      lineEnds.opened.mockClear();
+      await user.click(screen.getByRole('button', { name: 'Save tags' }));
+      expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+      const refused = new Error('the store is away');
+      return {
+        lineEnds,
+        unmount,
+        refused,
+        refuse: () =>
+          act(async () => {
+            edit.reject(refused);
+            await Promise.resolve();
+          }),
+      };
+    }
+
+    it('is said in its dialog alone while that stands', async () => {
+      const { lineEnds, refuse } = await saveTags();
+      await refuse();
+      expect(within(screen.getByRole('dialog')).getByText('the store is away')).toBeInTheDocument();
+      expect(lineEnds.failed).not.toHaveBeenCalled();
+    });
+
+    it("is the page's line's once the panel is gone", async () => {
+      const { lineEnds, refuse, refused, unmount } = await saveTags();
+      unmount();
+      await refuse();
+      expect(lineEnds.failed.mock.calls).toEqual([
+        [
+          {
+            error: refused,
+            scope: 'edit the tags of preset paris',
+            about: 'edit the tags of preset paris version 1',
+          },
+        ],
+      ]);
+    });
+  });
+
   it("ends the page's line where any of its dialogs opens", async () => {
     const user = userEvent.setup();
     const lineEnds = { opened: vi.fn(), failed: vi.fn() };
@@ -349,7 +403,7 @@ describe('VersionHistoryPanel', () => {
     const user = userEvent.setup();
     const onEditTags = vi.fn().mockRejectedValue(new Error('preset has no version 1'));
     const tagged = taggedPair(['stable']).slice(0, 1);
-    render(
+    renderWithRefusalReaders(
       <VersionHistoryPanel
         record="preset paris"
         lineEnds={unheld}

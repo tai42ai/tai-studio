@@ -124,8 +124,8 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     disconnect: disconnectOn(null),
     signIn: { onFailed: notConnected },
     install: {
-      onFailed: (error) => {
-        line.land({ kind: 'write-failed', scope: 'install', error });
+      onFailed: ({ name, error }) => {
+        line.land({ kind: 'write-failed', scope: 'install', about: `install ${name}`, error });
       },
     },
     server: {

@@ -3,27 +3,14 @@
  * neither a step inside the page nor one to another page drops the dialog the secret is shown in.
  */
 import { goBack } from '@tai42/test-support';
-import { createBrowserHistory } from '@tanstack/react-router';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { FULL_PROJECTION, installServer, renderStudio, server } from './test-harness';
+import { address, FULL_PROJECTION, installServer, renderInBrowser, server } from './test-harness';
 
 installServer();
-
-/** The shell on `entry`, with `before` behind Back. */
-function renderInBrowser(before: string, entry: string): void {
-  for (const address of [before, entry]) window.history.pushState({}, '', address);
-  const history = createBrowserHistory();
-  onTestFinished(() => {
-    history.destroy();
-  });
-  renderStudio({ history, sessionKey: 'k-browser' });
-}
-
-const address = (): string => window.location.pathname + window.location.search;
 
 /** An answer the test lets go of. */
 function gate(): { readonly open: () => void; readonly opened: Promise<void> } {
@@ -61,6 +48,31 @@ async function expectKept(
   await waitFor(() => {
     expect(address()).toBe(before);
   });
+}
+
+/** The settings page's reads, the ones no test here needs refused. */
+function settingsReads() {
+  const admin = { user_id: 'u-admin', kind: 'human', display_name: 'Admin' };
+  return [
+    http.get('*/api/plugins', () => HttpResponse.json({ data: [] })),
+    http.get('*/api/config/mode', () =>
+      HttpResponse.json({ data: { config_mode: 'file', read_only: true } }),
+    ),
+    http.get('*/api/auth/me', () =>
+      HttpResponse.json({ data: { ...FULL_PROJECTION, principal: admin } }),
+    ),
+    http.get('*/api/sub-mcp', () => HttpResponse.json({ data: {} })),
+    http.get('*/api/storage', () => HttpResponse.json({ error: 'off' }, { status: 500 })),
+    http.get('*/api/config/*', () => HttpResponse.json({ error: 'off' }, { status: 500 })),
+    http.get('*/api/auth/capabilities', () =>
+      HttpResponse.json({ data: { mintable: true, providers: [] } }),
+    ),
+    http.get('*/api/auth/tokens-payload', () => HttpResponse.json({ data: [] })),
+    http.get('*/api/auth/principals', () => HttpResponse.json({ data: [] })),
+    http.get('*/api/auth/scopes', () => HttpResponse.json({ data: { '/a': 'admin' } })),
+    http.get('*/api/auth/routes', () => HttpResponse.json({ data: [] })),
+    http.get('*/api/auth/public-routes', () => HttpResponse.json({ data: [] })),
+  ];
 }
 
 describe('Back while a one-time secret is on its way', () => {
@@ -117,28 +129,10 @@ describe('Back while a one-time secret is on its way', () => {
   });
 
   it('keeps the API key form over a step to another page', async () => {
-    const admin = { user_id: 'u-admin', kind: 'human', display_name: 'Admin' };
     const answer = gate();
     let sent = false;
     server.use(
-      http.get('*/api/plugins', () => HttpResponse.json({ data: [] })),
-      http.get('*/api/config/mode', () =>
-        HttpResponse.json({ data: { config_mode: 'file', read_only: true } }),
-      ),
-      http.get('*/api/auth/me', () =>
-        HttpResponse.json({ data: { ...FULL_PROJECTION, principal: admin } }),
-      ),
-      http.get('*/api/sub-mcp', () => HttpResponse.json({ data: {} })),
-      http.get('*/api/storage', () => HttpResponse.json({ error: 'off' }, { status: 500 })),
-      http.get('*/api/config/*', () => HttpResponse.json({ error: 'off' }, { status: 500 })),
-      http.get('*/api/auth/capabilities', () =>
-        HttpResponse.json({ data: { mintable: true, providers: [] } }),
-      ),
-      http.get('*/api/auth/tokens-payload', () => HttpResponse.json({ data: [] })),
-      http.get('*/api/auth/principals', () => HttpResponse.json({ data: [] })),
-      http.get('*/api/auth/scopes', () => HttpResponse.json({ data: { '/a': 'admin' } })),
-      http.get('*/api/auth/routes', () => HttpResponse.json({ data: [] })),
-      http.get('*/api/auth/public-routes', () => HttpResponse.json({ data: [] })),
+      ...settingsReads(),
       http.post('*/api/auth/api-keys', async () => {
         sent = true;
         await answer.opened;
@@ -157,5 +151,69 @@ describe('Back while a one-time secret is on its way', () => {
     });
 
     await expectKept('sk-once', address(), '/conversations', answer.open);
+  });
+
+  it('keeps a backup import over a step to another page', async () => {
+    const answer = gate();
+    let sent = false;
+    const report = {
+      ok: true,
+      sections: {
+        access_control: {
+          created: 1,
+          updated: 0,
+          skipped: 0,
+          errors: [],
+          details: {
+            skipped_existing: 0,
+            new_api_keys: [
+              { user_id: 'svc-alpha', description: 'Relay key', api_key: 'sk-restored' },
+            ],
+          },
+          fanout: null,
+          recycle: null,
+          span_release_error: null,
+          roll_deferred: false,
+          roll_deferred_to: null,
+          awaiting_respawn: [],
+        },
+      },
+    };
+    server.use(
+      http.get('*/api/config/mode', () =>
+        HttpResponse.json({ data: { config_mode: 'file', read_only: false } }),
+      ),
+      http.get('*/api/backup/sections', () =>
+        HttpResponse.json({ data: [{ name: 'access_control', secret: true }] }),
+      ),
+      http.post('*/api/backup/import', async () => {
+        sent = true;
+        await answer.opened;
+        return HttpResponse.json({ data: report });
+      }),
+      ...settingsReads(),
+    );
+    renderInBrowser('/conversations', '/settings');
+    await user.click(await screen.findByRole('tab', { name: 'Backup' }));
+    await user.upload(
+      await screen.findByLabelText('Backup file'),
+      new File(
+        [
+          JSON.stringify({
+            version: 1,
+            created_at: '2026-07-05T00:00:00Z',
+            sections: { access_control: {} },
+          }),
+        ],
+        'backup.json',
+        { type: 'application/json' },
+      ),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Import selected' }));
+    await waitFor(() => {
+      expect(sent).toBe(true);
+    });
+
+    await expectKept('sk-restored', address(), '/conversations', answer.open);
   });
 });

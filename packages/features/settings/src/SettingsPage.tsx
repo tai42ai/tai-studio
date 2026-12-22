@@ -21,7 +21,8 @@
  * read of the mode walls the page; a failed re-read of it is said above the content. The page
  * holds under its header what a write says once the dialog or form that sent it is gone, since
  * switching tabs unmounts a tab: one line for a refusal, one for the completion a landed act
- * still owes. It holds the backup import too.
+ * still owes. It holds the backup import too, whose dialog stands beside the content: a restore
+ * can change what the caller may see, and the tabs with it.
  *
  * The route carries no search parameters, so the props are unused; the typed
  * signature keeps this page interchangeable with every other feature the shell mounts.
@@ -47,6 +48,7 @@ import { usePluginContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
+import { BackupImportDialog } from './BackupImportDialog';
 import { configModeKey } from './keys';
 import { ReloadConfigButton } from './ReloadConfigButton';
 import {
@@ -162,17 +164,16 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
     <Stack>
       <PageHeader eyebrow="Administration" title="Settings" id="settings-heading" />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
-      {owed === null ? null : (
-        <OwedCompletionLine
-          text={owed}
-          onDismiss={() => {
-            setOwed(null);
-          }}
-        />
-      )}
+      <OwedCompletionLine
+        text={owed}
+        onDismiss={() => {
+          setOwed(null);
+        }}
+      />
       <FailedRefreshBoundary noun="settings" reads={[modeQuery]}>
         {body}
       </FailedRefreshBoundary>
+      <BackupImportDialog backupImport={backupImport} />
     </Stack>
   );
 }

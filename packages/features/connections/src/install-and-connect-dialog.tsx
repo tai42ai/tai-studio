@@ -44,7 +44,7 @@ import type { OAuthNotice } from './oauth';
 import { reloadOutcome, unsettledReload } from './reload-outcome';
 import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
-import type { ConnectionActFailure } from './use-connection-acts';
+import type { ConnectionActFailure, InstallRefusal } from './use-connection-acts';
 
 export const WHO_LABEL = 'Who uses it';
 export const ONLY_ME = 'Only me';
@@ -199,7 +199,7 @@ export function InstallAndConnectDialog({
   /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
   readonly onNotConnected: (notice: OAuthNotice) => void;
   /** The install's refusal; this dialog shows it itself while it is open. */
-  readonly onInstallFailed: (error: unknown) => void;
+  readonly onInstallFailed: (refusal: InstallRefusal) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();

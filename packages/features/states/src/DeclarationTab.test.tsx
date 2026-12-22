@@ -5,6 +5,7 @@
  * records it rewrote or which record it failed on. Any other refusal shows by Save.
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -110,7 +111,7 @@ describe('DeclarationTab', () => {
   it('a change on an empty state saves through the declaration PUT', async () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn().mockResolvedValue(saved());
-    renderWithProviders(<DeclarationTab state={detail()} />, {
+    renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
       projection: fullProjection(),
     });
@@ -128,7 +129,7 @@ describe('DeclarationTab', () => {
       .mockRejectedValue(
         new ApiError('state "profile" has records; cannot remove or change a declared field', 409),
       );
-    renderWithProviders(<DeclarationTab state={detail()} />, {
+    renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 3 }), putState }),
       projection: fullProjection(),
     });
@@ -152,7 +153,7 @@ describe('DeclarationTab', () => {
   it('a subject change over existing records saves through the declaration PUT', async () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn().mockResolvedValue(saved());
-    renderWithProviders(<DeclarationTab state={detail()} />, {
+    renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 3 }), putState }),
       projection: fullProjection(),
     });
@@ -167,7 +168,7 @@ describe('DeclarationTab', () => {
     const withAttachment = detail({
       attachments: [{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }],
     });
-    renderWithProviders(<DeclarationTab state={withAttachment} />, {
+    renderWithProviders(<DeclarationTab state={withAttachment} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
     });
     expect(await screen.findByText('Attached subtrees')).toBeInTheDocument();
@@ -175,7 +176,7 @@ describe('DeclarationTab', () => {
   });
 
   it('a 501 on the stats read shows FeatureDisabled', async () => {
-    renderWithProviders(<DeclarationTab state={detail()} />, {
+    renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
       client: { getStateStats: vi.fn().mockRejectedValue(new ApiError('no store', 501)) },
     });
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
@@ -188,7 +189,7 @@ describe('DeclarationTab', () => {
       schema: { id: 'profile-schema' },
       effective_schema: { type: 'object', properties: { nickname: { type: 'string' } } },
     });
-    renderWithProviders(<DeclarationTab state={state} />, {
+    renderWithProviders(<DeclarationTab state={state} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
       projection: fullProjection(),
     });
@@ -209,7 +210,7 @@ describe('DeclarationTab', () => {
       schema: { id: 'profile-schema' },
       effective_schema: { type: 'object', properties: { nickname: { type: 'string' } } },
     });
-    renderWithProviders(<DeclarationTab state={state} />, {
+    renderWithProviders(<DeclarationTab state={state} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
     });
     // The stored reference is shown (once storage presence resolves), and the platform-resolved
@@ -224,7 +225,7 @@ describe('DeclarationTab migration program', () => {
   const NARROWED_SCHEMA = '{"type":"object","properties":{}}';
 
   function renderTab(putState: StubApiClient['putState']) {
-    return renderWithProviders(<DeclarationTab state={detail()} />, {
+    return renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 2 }), putState }),
       projection: fullProjection(),
     });
@@ -348,7 +349,7 @@ describe('DeclarationTab migration program', () => {
   });
 
   it('offers neither Save nor a program to a caller without the write', async () => {
-    renderWithProviders(<DeclarationTab state={detail()} />, {
+    renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 2 }) }),
       projection: fullProjection({ admin: false }),
     });
