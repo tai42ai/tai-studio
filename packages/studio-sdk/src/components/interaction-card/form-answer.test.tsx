@@ -1,4 +1,4 @@
-import type { DisplayBlock, FormUpdate } from '@tai42/api-client';
+import type { DisplayBlock, FormUpdate, ReactionEvent } from '@tai42/api-client';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -2473,13 +2473,16 @@ describe('Form answer — changes and reactions that land before one render', ()
   ])('on %s, sends the reaction of a note the file read just before it', async (_, pages) => {
     const user = userEvent.setup();
     const answer = vi.fn().mockResolvedValue(undefined);
-    const react = vi.fn((_id: string, _event: unknown, values: unknown) =>
-      Promise.resolve<FormUpdate>({
-        values: { count: `Files: ${String(Object.hasOwn(values as object, 'file') ? 1 : 0)}` },
-        options: {},
-        errors: {},
-        display: {},
-      }),
+    // The file's reaction is still on its way when the note changes.
+    const react = vi.fn((_id: string, event: ReactionEvent, values: unknown) =>
+      event.kind === 'field_changed' && event.field === 'file'
+        ? new Promise<FormUpdate>(() => undefined)
+        : Promise.resolve<FormUpdate>({
+            values: { count: `Files: ${String(Object.hasOwn(values as object, 'file') ? 1 : 0)}` },
+            options: {},
+            errors: {},
+            display: {},
+          }),
     );
     const started: { result: string | null; onload: (() => void) | null }[] = [];
     vi.stubGlobal(
