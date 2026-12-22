@@ -19,7 +19,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { needs, test } from '../needs';
-import { API_KEY, EXECUTION_KEY_ID, seedCredential } from './helpers';
+import { API_KEY, EXECUTION_KEY_ID, horizontalOverflow, seedCredential } from './helpers';
 
 needs();
 
@@ -124,10 +124,7 @@ test.describe('at 320 px', () => {
     await page.goto('/login');
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 
-    const overflow = await page.evaluate(() => {
-      const root = document.documentElement;
-      return root.scrollWidth - root.clientWidth;
-    });
+    const overflow = await horizontalOverflow(page);
     expect(overflow, 'the document overflows horizontally at 320 px').toBeLessThanOrEqual(0);
   });
 });
@@ -146,10 +143,7 @@ for (const width of [320, 390] as const) {
       await page.goto('/observability');
       await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
-      const overflow = await page.evaluate(() => {
-        const root = document.documentElement;
-        return root.scrollWidth - root.clientWidth;
-      });
+      const overflow = await horizontalOverflow(page);
       expect(
         overflow,
         `the shell overflows horizontally at ${String(width)} px`,

@@ -17,7 +17,7 @@
 import { expect } from '@playwright/test';
 
 import { needs, test } from '../needs';
-import { seedCredential } from './helpers';
+import { horizontalOverflow, seedCredential } from './helpers';
 import {
   METRICS,
   METRICS_PATH,
@@ -135,10 +135,7 @@ for (const width of [320, 390] as const) {
       });
       expect(escapes, 'a by-model row runs past its list').toEqual([]);
 
-      const overflow = await page.evaluate(() => {
-        const root = document.documentElement;
-        return root.scrollWidth - root.clientWidth;
-      });
+      const overflow = await horizontalOverflow(page);
       expect(
         overflow,
         `the dashboard overflows horizontally at ${String(width)} px`,

@@ -4,7 +4,8 @@
  * seedable fixture).
  *
  * Legs: connect and reconnect through the ways' chooser (the way sent) and with no
- * chooser for a connector of one way; share — plain, replacing the deployment's shared
+ * chooser for a connector of one way; the table scrolling in its own region at 320 px, its
+ * row menu whole and pressed there; share — plain, replacing the deployment's shared
  * one of a `one` connector through its dialog, a `many` connector's with no dialog —;
  * the owner's shared connection listed once, under Shared connections, with its
  * owner's menu, and its reconnect keeping it shared; the Connect of a service whose one
@@ -26,7 +27,7 @@ import {
   SERVER_ADDRESS,
   SERVER_NAME,
 } from './added-server-stubs';
-import { seedCredential, TWO_WAY_CONNECTOR } from './helpers';
+import { horizontalOverflow, seedCredential, TWO_WAY_CONNECTOR } from './helpers';
 import { stubSession } from './session-stubs';
 
 needs();
@@ -194,6 +195,36 @@ test.describe('connect and reconnect', () => {
     await dialog.getByLabel('Token *').fill('fresh');
     await dialog.getByRole('button', { name: 'Reconnect', exact: true }).click();
     await expect.poll(() => sent).toEqual([{ way: 'token', fields: { token: 'fresh' } }]);
+  });
+});
+
+test.describe('at 320 px', () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+
+  test('scrolls the table in its own region, its row menu uncut', async ({ page }) => {
+    await stubScene(page, { connections: [record(), THEIRS] });
+    await page.goto('/connections');
+    const region = page
+      .locator('.tai-scroll-region')
+      .filter({ has: page.getByRole('table', { name: 'Your connections' }) });
+    await expect(region).toBeVisible();
+    expect(
+      await region.evaluate((box) => box.scrollWidth - box.clientWidth),
+      'the connections table does not overflow its region',
+    ).toBeGreaterThan(0);
+    expect(
+      await horizontalOverflow(page),
+      'the connections table pushed the document sideways',
+    ).toBeLessThanOrEqual(0);
+
+    await region.getByRole('button', { name: 'Actions for Acme files' }).click();
+    const items = page.getByRole('menuitem');
+    await expect(items).toHaveText(['Reconnect', 'Disconnect', 'Share with everyone']);
+    for (const item of await items.all()) await expect(item).toBeInViewport({ ratio: 1 });
+    await items.last().click();
+    await expect(
+      page.getByRole('dialog', { name: 'Replace the shared connection?' }),
+    ).toBeVisible();
   });
 });
 

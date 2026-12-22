@@ -531,6 +531,14 @@ describe('component sheet contract', () => {
       .filter((className) => !(className in DECORATIVE_BOUNDARY))
       .sort();
 
+    /** Every surface the sheet lifts off the page with an elevation shadow. */
+    const ELEVATED = bareClasses().filter((className) =>
+      declaredValues(className, 'box-shadow').some(
+        (value) =>
+          value.includes('var(--tai-shadow-overlay)') || value.includes('var(--tai-shadow-lift)'),
+      ),
+    );
+
     /**
      * The FLOATING surfaces with nothing between them and the page: they paint
      * `surface-raised`, which in light IS `bg` (both #ffffff, 1.000:1), so the
@@ -538,37 +546,27 @@ describe('component sheet contract', () => {
      * and `.tai-drawer` are out via {@link DECORATIVE_BOUNDARY} — a scrim covers
      * the page behind them, and it outranks a one-pixel edge.
      *
-     * Derived from the sheet's own elevation token rather than named: with only
+     * Derived from the sheet's own elevation tokens rather than named: with only
      * the interactive derivation in place, the tooltip and the select popover
      * drew their single edge from a tier `tokens.css` publishes as decorative and
      * nothing anywhere noticed.
      */
-    const FLOATING_SURFACES = bareClasses()
-      .filter((className) =>
-        declaredValues(className, 'box-shadow').some((value) =>
-          value.includes('var(--tai-shadow-overlay)'),
-        ),
-      )
-      .filter((className) => !(className in DECORATIVE_BOUNDARY))
-      .sort();
+    const FLOATING_SURFACES = ELEVATED.filter(
+      (className) => !(className in DECORATIVE_BOUNDARY),
+    ).sort();
 
     it('derives the floating set from the sheet, both halves of it', () => {
       // Every surface the sheet elevates is judged: the two with a scrim by the
       // decorative-boundary list, the rest by the rule below.
-      const elevated = bareClasses().filter((className) =>
-        declaredValues(className, 'box-shadow').some((value) =>
-          value.includes('var(--tai-shadow-overlay)'),
-        ),
-      );
-      expect(elevated.length).toBeGreaterThanOrEqual(4);
+      expect(ELEVATED.length).toBeGreaterThanOrEqual(4);
       expect(FLOATING_SURFACES.length).toBeGreaterThanOrEqual(2);
-      for (const className of ['.tai-tooltip', '.tai-select-content']) {
+      for (const className of ['.tai-tooltip', '.tai-select-content', '.tai-action-menu-list']) {
         expect([className, FLOATING_SURFACES.includes(className)]).toEqual([className, true]);
       }
       for (const className of ['.tai-dialog', '.tai-drawer']) {
         expect([
           className,
-          elevated.includes(className),
+          ELEVATED.includes(className),
           FLOATING_SURFACES.includes(className),
         ]).toEqual([className, true, false]);
       }

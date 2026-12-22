@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -61,12 +61,57 @@ describe('ActionMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('closes on a press outside', async () => {
+  it('closes on Tab back to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<input aria-label="Name" />);
+    setup();
+    const trigger = screen.getByRole('button', { name: 'Actions for Acme' });
+    await user.click(trigger);
+    await user.tab();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("runs an item's action with focus already back on the trigger", async () => {
+    const user = userEvent.setup();
+    let focused: Element | null = null;
+    const { onEdit } = setup();
+    onEdit.mockImplementation(() => {
+      focused = document.activeElement;
+    });
+    const trigger = screen.getByRole('button', { name: 'Actions for Acme' });
+    await user.click(trigger);
+    await user.keyboard('{Enter}');
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(focused).toBe(trigger);
+  });
+
+  it('leaves focus where the action it runs puts it', async () => {
+    const user = userEvent.setup();
+    render(<input aria-label="Name" />);
+    const { onEdit } = setup();
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    onEdit.mockImplementation(() => {
+      field.focus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Actions for Acme' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(field).toHaveFocus();
+  });
+
+  it('closes on a press outside, leaving focus off the trigger', async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole('button', { name: 'Actions for Acme' }));
+    const trigger = screen.getByRole('button', { name: 'Actions for Acme' });
+    await user.click(trigger);
     await user.click(document.body);
     expect(screen.queryByRole('menu')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(trigger).not.toHaveFocus();
   });
 
   it("in flight, its trigger carries the Button's pending state and opens nothing", async () => {

@@ -2615,22 +2615,14 @@
     display: none;
   }
 
-  /* -- ActionMenu: an overflow menu stacked in flow under its trigger. -- */
-  .tai-action-menu {
-    position: relative;
-    display: inline-block;
-  }
-
+  /* -- ActionMenu: an overflow menu drawn in a portal beside its trigger. -- */
   .tai-action-menu-list {
-    position: absolute;
-    inset-inline-end: 0;
-    top: calc(100% + var(--tai-space-1));
-    z-index: var(--tai-z-dropdown);
+    z-index: var(--tai-z-popover);
     display: flex;
     flex-direction: column;
     min-width: 10rem;
     padding: var(--tai-space-1);
-    border: 1px solid var(--tai-color-border);
+    border: 1px solid var(--tai-color-control-border);
     border-radius: var(--tai-radius-md);
     background: var(--tai-color-surface-raised);
     box-shadow: var(--tai-shadow-lift);

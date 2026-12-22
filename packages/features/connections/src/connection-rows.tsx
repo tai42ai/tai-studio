@@ -14,6 +14,7 @@ import {
   type ActionMenuItem,
   AppLink,
   EmptyState,
+  ScrollRegion,
   Skeleton,
   Table,
   TBody,
@@ -68,62 +69,64 @@ function ConnectionsTable({
   readonly offerOf: (connection: ConnectionView) => RowOffer;
 }): ReactNode {
   return (
-    <Table aria-label={label}>
-      <THead>
-        <TR>
-          <TH>Service</TH>
-          <TH>Account</TH>
-          <TH>State</TH>
-          <TH numeric>Sub-services</TH>
-          <TH>
-            <span className="tai-visually-hidden">Actions</span>
-          </TH>
-        </TR>
-      </THead>
-      <TBody>
-        {connections.map((connection) => {
-          const service = serviceNameOf(connection, connectors);
-          const way = wayLabelOf(connection, connectors);
-          const offer = offerOf(connection);
-          return (
-            <TR key={connection.connection_id}>
-              <TD>
-                <AppLink to="connections" search={{ connection: connection.connection_id }}>
-                  {service}
-                </AppLink>
-                {way !== null ? (
-                  <span style={{ color: 'var(--tai-color-text-muted)' }}>{` · ${way}`}</span>
-                ) : null}
-              </TD>
-              <TD>{connection.account_identity ?? '—'}</TD>
-              <TD>
-                <div className="tai-stack tai-stack-1">
-                  <StateBadge
-                    connection={connection}
-                    words={wordsOf(connection.connector_id)}
-                    showVendorLine={offer.vendorLine}
-                  />
-                  {offer.uncarried ? (
-                    <span className="tai-status tai-status-warn">{NO_SERVICE_CARRIES}</span>
+    <ScrollRegion label={label}>
+      <Table aria-label={label}>
+        <THead>
+          <TR>
+            <TH>Service</TH>
+            <TH>Account</TH>
+            <TH>State</TH>
+            <TH numeric>Sub-services</TH>
+            <TH>
+              <span className="tai-visually-hidden">Actions</span>
+            </TH>
+          </TR>
+        </THead>
+        <TBody>
+          {connections.map((connection) => {
+            const service = serviceNameOf(connection, connectors);
+            const way = wayLabelOf(connection, connectors);
+            const offer = offerOf(connection);
+            return (
+              <TR key={connection.connection_id}>
+                <TD>
+                  <AppLink to="connections" search={{ connection: connection.connection_id }}>
+                    {service}
+                  </AppLink>
+                  {way !== null ? (
+                    <span style={{ color: 'var(--tai-color-text-muted)' }}>{` · ${way}`}</span>
                   ) : null}
-                </div>
-              </TD>
-              <TD numeric>{connection.enabled_sub_services.length}</TD>
-              <TD>
-                {offer.items.length > 0 ? (
-                  <ActionMenu
-                    label={`Actions for ${service}`}
-                    items={offer.items}
-                    pending={offer.pending}
-                    pendingLabel={offer.pendingLabel ?? undefined}
-                  />
-                ) : null}
-              </TD>
-            </TR>
-          );
-        })}
-      </TBody>
-    </Table>
+                </TD>
+                <TD>{connection.account_identity ?? '—'}</TD>
+                <TD>
+                  <div className="tai-stack tai-stack-1">
+                    <StateBadge
+                      connection={connection}
+                      words={wordsOf(connection.connector_id)}
+                      showVendorLine={offer.vendorLine}
+                    />
+                    {offer.uncarried ? (
+                      <span className="tai-status tai-status-warn">{NO_SERVICE_CARRIES}</span>
+                    ) : null}
+                  </div>
+                </TD>
+                <TD numeric>{connection.enabled_sub_services.length}</TD>
+                <TD>
+                  {offer.items.length > 0 ? (
+                    <ActionMenu
+                      label={`Actions for ${service}`}
+                      items={offer.items}
+                      pending={offer.pending}
+                      pendingLabel={offer.pendingLabel ?? undefined}
+                    />
+                  ) : null}
+                </TD>
+              </TR>
+            );
+          })}
+        </TBody>
+      </Table>
+    </ScrollRegion>
   );
 }
 
