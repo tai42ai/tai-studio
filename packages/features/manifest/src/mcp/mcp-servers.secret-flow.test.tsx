@@ -382,6 +382,11 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
       shown: 'refused: dangling !ENV reference',
     },
     {
+      refusal: 'an access taken away while the page is open (403)',
+      error: new ApiError('this role may not write the configuration', 403),
+      shown: 'this role may not write the configuration',
+    },
+    {
       refusal: 'a held unpick (409)',
       error: new ApiError(heldUnpick, 409, undefined, undefined, {
         detail: heldUnpick,

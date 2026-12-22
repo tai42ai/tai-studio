@@ -11,7 +11,10 @@ import {
   MCP_SCHEMA,
   reload,
   renderWithProviders,
+  SECRET_SCHEMA,
   status,
+  withEnvBlank,
+  withEnvMarker,
 } from './test-utils-mcp-servers';
 
 const CONFLICT = /changed on the server while you had unsaved edits/;
@@ -118,6 +121,58 @@ describe("the editor's own save is no conflict", () => {
     await type('C');
     await land('srvAB');
     expect(title()).toHaveValue('srvABC');
+    expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
+  });
+
+  it.each([500, 502])('where it landed but was answered %i', async (answer) => {
+    const { save, title, type, serve } = await sendA();
+    await save.refuse(new ApiError('Internal Server Error', answer));
+    await type('Z');
+    await serve('srvA');
+    expect(title()).toHaveValue('srvAZ');
+    expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
+  });
+
+  it('where it landed but was answered 500 after more was typed', async () => {
+    const { save, title, type, serve } = await sendA();
+    await type('Z');
+    await save.refuse(new ApiError('Internal Server Error', 500));
+    await serve('srvA');
+    expect(title()).toHaveValue('srvAZ');
+    expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
+  });
+
+  it('where its manifest write landed and the delete of a generated key was then refused', async () => {
+    const user = userEvent.setup({ delay: null });
+    const sent = [{ title: 'srv', config: { env: {} } }];
+    const read = vi.fn().mockResolvedValueOnce(withEnvBlank).mockResolvedValue(withEnvMarker);
+    const setMcpConfig = vi.fn().mockResolvedValue(reload(0));
+    renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi.fn().mockResolvedValue(status()),
+        getManifestPreserved: read,
+        getMcpConfigSchema: vi.fn().mockResolvedValue(SECRET_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+        getEnvConfig: vi.fn().mockResolvedValue({ env: {}, secret_keys: [], deployment_keys: [] }),
+        setMcpSecretEnv: vi.fn().mockResolvedValue(reload(1)),
+        setMcpConfig,
+        setEnvConfig: vi.fn().mockRejectedValue(new ApiError('delete refused', 400)),
+      },
+    });
+    await user.type(await screen.findByLabelText('API_KEY'), 'plaintext');
+    await user.click(screen.getByRole('button', { name: 'Use secret' }));
+    await screen.findByRole('button', { name: 'Change reference' });
+    await user.click(screen.getByRole('button', { name: 'Remove entry 1' }));
+    await user.click(screen.getByRole('button', { name: 'Save config' }));
+    expect(await screen.findByText(/delete refused/)).toBeInTheDocument();
+    expect(setMcpConfig).toHaveBeenCalledExactlyOnceWith(sent);
+
+    const title = screen.getByLabelText('Title');
+    await user.type(title, 'Z');
+    read.mockResolvedValue({ ...withEnvBlank, mcp: sent });
+    refocusWindow();
+    await settleReads();
+    expect(title).toHaveValue('srvZ');
     expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
   });
 });

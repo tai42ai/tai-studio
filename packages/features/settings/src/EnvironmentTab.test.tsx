@@ -328,6 +328,34 @@ describe('EnvironmentTab reads', () => {
     });
   });
 
+  it('holds Save while the settings schema is read again', async () => {
+    const reread = deferred<SettingsSchema>();
+    const getSettingsSchema = vi
+      .fn(() => Promise.resolve(schemaFixture()))
+      .mockResolvedValueOnce(schemaFixture())
+      .mockReturnValueOnce(reread.promise);
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig: vi.fn(() => Promise.resolve(envFixture())),
+        getSettingsSchema,
+      }),
+    });
+    await screen.findByLabelText('Value of variable TAI_PORT');
+    refocusWindow();
+    await settleReads();
+    expect(getSettingsSchema).toHaveBeenCalledTimes(2);
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+
+    await act(async () => {
+      reread.resolve(schemaFixture());
+      await reread.promise;
+    });
+    await waitFor(() => {
+      expect(save).not.toHaveAttribute('aria-disabled');
+    });
+  });
+
   it('holds Save while a re-read is paused offline, until it lands back online', async () => {
     const getEnvConfig = vi.fn(() => Promise.resolve(envFixture()));
     renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
@@ -967,8 +995,7 @@ describe('EnvironmentTab — the rows while a save runs', () => {
     return { user, save, getEnvConfig, button };
   }
 
-  const READING_BACK =
-    'Saved. The variables can be edited once they are read back from the server.';
+  const READING_BACK = 'The variables can be edited once they are read back from the server.';
   const storedAfterSave = { ...envFixture(), env: { ...envFixture().env, TAI_PORT: '80001' } };
 
   function rowControls(): HTMLElement[] {
@@ -1008,13 +1035,59 @@ describe('EnvironmentTab — the rows while a save runs', () => {
     expect(screen.queryByText(READING_BACK)).not.toBeInTheDocument();
   });
 
-  it('are free again after a refusal, the edit kept', async () => {
-    const { save, button } = await pressSave();
+  it.each([400, 403, 409])(
+    'are free at once after a refusal (%i), the edit kept',
+    async (status) => {
+      const { save, getEnvConfig, button } = await pressSave();
+      for (const control of rowControls()) expect(control).toBeDisabled();
+      await save.refuse(new ApiError('refused', status));
+      for (const control of rowControls()) expect(control).toBeEnabled();
+      expect(screen.queryByText(READING_BACK)).not.toBeInTheDocument();
+      expect(getEnvConfig).toHaveBeenCalledOnce();
+      expect(screen.getByLabelText('Value of variable TAI_PORT')).toHaveValue('80001');
+      expect(button).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ['its reload failed (500)', new ApiError('Internal Server Error', 500)],
+    ['a gateway answered (502)', new ApiError('bad gateway', 502)],
+  ])('are held after a stored save %s, until it is read back', async (_answer, failure) => {
+    const { user, save, getEnvConfig, button } = await pressSave();
+    const reread = deferred<EnvConfig>();
+    getEnvConfig.mockResolvedValue(storedAfterSave);
+    getEnvConfig.mockReturnValueOnce(reread.promise);
+    await save.refuse(failure);
     for (const control of rowControls()) expect(control).toBeDisabled();
-    await save.refuse(new ApiError('refused', 409));
-    for (const control of rowControls()) expect(control).toBeEnabled();
-    expect(screen.getByLabelText('Value of variable TAI_PORT')).toHaveValue('80001');
+    expect(screen.getByText(READING_BACK)).toHaveAttribute('role', 'status');
+    expect(screen.getByText(failure.message)).toBeInTheDocument();
     expect(button).toHaveFocus();
+
+    await act(async () => {
+      reread.resolve(storedAfterSave);
+      await reread.promise;
+    });
+    await waitFor(() => {
+      for (const control of rowControls()) expect(control).toBeEnabled();
+    });
+    expect(screen.queryByText(READING_BACK)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Value of variable TAI_PORT'), '9');
+    refocusWindow();
+    await settleReads();
+    expect(getEnvConfig).toHaveBeenCalledTimes(3);
+    expect(screen.getByLabelText('Value of variable TAI_PORT')).toHaveValue('800019');
+    expect(screen.getByText(failure.message)).toBeInTheDocument();
+  });
+
+  it('are free with the edit kept, once a failed save is read back as not stored', async () => {
+    const { save, getEnvConfig } = await pressSave();
+    await save.refuse(new ApiError('Internal Server Error', 500));
+    await waitFor(() => {
+      for (const control of rowControls()) expect(control).toBeEnabled();
+    });
+    expect(getEnvConfig).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('Value of variable TAI_PORT')).toHaveValue('80001');
+    expect(screen.queryByText(READING_BACK)).not.toBeInTheDocument();
   });
 
   it('stay held over a re-read that failed, until Retry reads them back', async () => {

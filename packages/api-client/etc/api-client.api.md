@@ -13776,6 +13776,9 @@ export function isMcpStarting(record: {
 }): boolean;
 
 // @public
+export const isRefusedBeforeWriting: (error: unknown) => boolean;
+
+// @public
 export function isSafeApiPath(path: string): boolean;
 
 // @public

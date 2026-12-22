@@ -94,6 +94,7 @@ export type {
   VendorAppBody,
 } from './client';
 export { createApiClient, isSafeApiPath } from './client';
+export { isRefusedBeforeWriting } from './config-write-refusal';
 export {
   ApiConflictError,
   ApiError,

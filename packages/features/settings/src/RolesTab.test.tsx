@@ -617,6 +617,59 @@ describe('RolesTab', () => {
     });
   });
 
+  it('puts a saved role in place of itself alone in the list', async () => {
+    const user = userEvent.setup();
+    const listRoles = vi
+      .fn(() => new Promise<RoleBody[]>(() => undefined))
+      .mockResolvedValueOnce([
+        role({ grants: { tools: 'write' } }),
+        role({ name: 'reviewer', grants: { tools: 'none' } }),
+      ]);
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([], {
+        listRoles,
+        updateRole: vi.fn().mockResolvedValue(role({ grants: { tools: 'read' } })),
+      }),
+    });
+    await selectRole(user, 'editor');
+    const toolsLevel = (name: string): HTMLElement =>
+      within(screen.getByRole('group', { name: 'tools' })).getByRole('radio', { name });
+    await user.click(toolsLevel('read'));
+    await user.click(screen.getByRole('button', { name: 'Save grants' }));
+    await waitFor(() => {
+      expect(listRoles).toHaveBeenCalledTimes(2);
+    });
+    await settleReads();
+
+    await selectRole(user, 'reviewer');
+    expect(toolsLevel('none')).toBeChecked();
+    await selectRole(user, 'editor');
+    expect(toolsLevel('read')).toBeChecked();
+  });
+
+  it('holds the levels while a save runs', async () => {
+    const user = userEvent.setup();
+    const write = heldWrite();
+    const stored = role({ grants: { tools: 'read' } });
+    const listRoles = vi
+      .fn(() => Promise.resolve([stored]))
+      .mockResolvedValueOnce([role({ grants: { tools: 'write' } })]);
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([], { listRoles, updateRole: write.write }),
+    });
+    await selectRole(user, 'editor');
+    const levels = (): HTMLElement[] =>
+      within(screen.getByRole('group', { name: 'tools' })).getAllByRole('radio');
+    await user.click(
+      within(screen.getByRole('group', { name: 'tools' })).getByRole('radio', { name: 'read' }),
+    );
+    for (const level of levels()) expect(level).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save grants' }));
+    for (const level of levels()) expect(level).toBeDisabled();
+    await write.land(stored);
+    for (const level of levels()) expect(level).toBeEnabled();
+  });
+
   it('keeps the focus on Save grants, free to press again, after a refusal', async () => {
     const user = userEvent.setup();
     const write = heldWrite();

@@ -30,10 +30,11 @@
  * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
  * of a read on screen is said above the screen's content, the draft kept. Save waits while
  * the copy is being read again, its re-read is paused offline, or its last re-read failed.
- * The rows are held while a save runs and until the variables it left are read back.
+ * The rows are held while a save runs and until the variables it left are read back; a save
+ * refused before it wrote frees them at once.
  * Read-only config mode disables every control.
  */
-import { summarizeFleetFanout } from '@tai42/api-client';
+import { isRefusedBeforeWriting, summarizeFleetFanout } from '@tai42/api-client';
 import {
   Button,
   Card,
@@ -153,7 +154,7 @@ function EnvSaveFooter({
   /** The copy the rows were read from is not settled: the button is held, its focus kept. */
   readonly copyUnsettled: boolean;
   readonly pending: boolean;
-  /** A save landed and the variables it left are not read back yet. */
+  /** A save landed, or may have, and the variables it left are not read back yet. */
   readonly awaitingCopy: boolean;
   readonly onSave: () => void;
 }): ReactNode {
@@ -178,7 +179,7 @@ function EnvSaveFooter({
         </span>
       ) : awaitingCopy ? (
         <span role="status" style={pendingStyle}>
-          Saved. The variables can be edited once they are read back from the server.
+          The variables can be edited once they are read back from the server.
         </span>
       ) : null}
     </div>
@@ -233,14 +234,17 @@ function EnvironmentEditor({
   // save left out of date: this is the time that copy was read.
   const [outdatedAt, setOutdatedAt] = useState<number | null>(null);
   const awaitingCopy = outdatedAt !== null && envRead.dataUpdatedAt <= outdatedAt;
+  const holdRowsUntilReadBack = (): void => {
+    setOutdatedAt(queryClient.getQueryState(envConfigKey)?.dataUpdatedAt ?? null);
+    void queryClient.invalidateQueries({ queryKey: envConfigKey });
+  };
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (body: EnvSave) => api.setEnvConfig(body),
-    onSuccess: () => {
-      setOutdatedAt(queryClient.getQueryState(envConfigKey)?.dataUpdatedAt ?? null);
-      void queryClient.invalidateQueries({ queryKey: envConfigKey });
-    },
+    onSuccess: holdRowsUntilReadBack,
     onError: (error) => {
+      // The write may stand although its answer is a failure.
+      if (!isRefusedBeforeWriting(error)) holdRowsUntilReadBack();
       failedOnceGone({ error, scope: 'environment', about: 'save the environment' });
     },
   });

@@ -3,11 +3,15 @@
  * (form ⇄ JSON), the combined secret-paste op, the manifest save with its
  * session-generated orphan-key sweep, and the composed hook the editor consumes.
  */
-import { type ApiClient, ApiError, apiRoutes, type ReloadConfigResult } from '@tai42/api-client';
+import {
+  ApiError,
+  apiRoutes,
+  isRefusedBeforeWriting,
+  type ReloadConfigResult,
+} from '@tai42/api-client';
 import {
   collectEnvRefs,
   envConfigKey,
-  mcpListingRefusalOf,
   mcpStatusKey,
   parseEnvMarker,
   preservedManifestKey,
@@ -39,26 +43,6 @@ const DEFAULT_RETRY_SECONDS = 2;
  */
 const isUnavailable = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 503;
-
-/**
- * Whether `error` is a refusal the studio can tell came from the combined secret op before it
- * wrote: a `503` carrying the server's own mark (the reload gate, a leaving worker, a server
- * listing still starting or not loaded), a request it cannot apply (`400`), or a tool selection
- * still held (`409`). Any other failure — an unmarked `503` or a `502` among them, which a gateway
- * in front of the server can answer after the server wrote — is treated as one whose write may
- * stand.
- */
-const isRefusedBeforeWriting = (
-  api: Pick<
-    ApiClient,
-    'isReloadingError' | 'isWorkerLeavingError' | 'isMcpStartingError' | 'isMcpNotLoadedError'
-  >,
-  error: unknown,
-): boolean =>
-  api.isReloadingError(error) ||
-  api.isWorkerLeavingError(error) ||
-  mcpListingRefusalOf(api, error) !== null ||
-  (error instanceof ApiError && (error.status === 400 || error.status === 409));
 
 export interface SecretPaste {
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
@@ -128,7 +112,7 @@ export function useSecretPasteMutation(
   // The reply is held from the moment the op answers, so a failure with no reply is the op's
   // own; a failure after it (the confirmation read) leaves a stored secret unconfirmed.
   const refusedBeforeWriting =
-    secretEnv.isError && reply === null && isRefusedBeforeWriting(api, secretEnv.error);
+    secretEnv.isError && reply === null && isRefusedBeforeWriting(secretEnv.error);
   const secretStoreBlockedReason = secretEnv.isPending
     ? 'Storing the previous secret'
     : secretEnv.isError && !refusedBeforeWriting
@@ -377,8 +361,8 @@ export function useMcpConfigDraft({
   const sessionGeneratedKeysRef = useRef<Set<string>>(new Set());
   const paste = useSecretPasteMutation(sessionGeneratedKeysRef);
   const save = useMcpSaveMutation();
-  // A refused save moved nothing; one that failed after its manifest write did.
-  const refused = save.isError && save.replies.length === 0;
+  // Only a manifest write refused before it wrote moved nothing.
+  const refused = save.isError && save.replies.length === 0 && isRefusedBeforeWriting(save.error);
   const draft = useConfigDraftState(initialEntries, refused ? undefined : save.variables?.mcp);
 
   useRegisterDirty(draft.dirty);
