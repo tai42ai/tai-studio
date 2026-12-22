@@ -8,7 +8,7 @@
  * Provider order (outermost→inner): ThemeProvider ▸ AuthProvider ▸
  * QueryClientProvider ▸ ApiProvider ▸ CapabilityProvider ▸ SystemKindsProvider ▸
  * ToolDisplayNamesProvider ▸ ShellNavigationProvider ▸ JqPrimitivesProvider ▸
- * ExpressionFieldContext ▸ RouterProvider.
+ * ExpressionFieldContext ▸ TemplatedTextCatalogContext ▸ RouterProvider.
  */
 import type { ApiClient, ApiConfig } from '@tai42/api-client';
 import { type AuthState, type NavigationContextValue } from '@tai42/studio-sdk';

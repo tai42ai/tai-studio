@@ -35,7 +35,8 @@ export interface LoadedPlugin {
 export interface PluginLoaderState {
   /**
    * `idle` while no pass stands: before the first, and after one that loaded nothing
-   * was forgotten; `loading` while it runs, `ready` once done.
+   * was forgotten; `loading` while it runs, `ready` once done. `ready` is reached under
+   * every projection: a pass the projection cannot make is settled empty.
    */
   readonly status: 'idle' | 'loading' | 'ready';
   /** Names of plugins whose bundle imported and registered successfully. */

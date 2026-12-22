@@ -10,23 +10,34 @@
  */
 import { ApiError, type MeProjection, type ToolTagEntry } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
-import { __resetContributions, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
+import { setPluginHostState } from '@tai42/studio-sdk/host';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  StaticToolDisplayNamesProvider,
+} from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   fullProjection,
+  passAt,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
 } from './test-utils';
 import { ToolsPage } from './ToolsPage';
 
+beforeEach(() => {
+  setPluginHostState(passAt('ready'));
+});
+
 afterEach(() => {
   __resetContributions();
+  __resetPluginHostState();
   vi.unstubAllGlobals();
   // The explorer persists its list/card choice per surface in localStorage; clear it
   // so each test starts in the default list view.

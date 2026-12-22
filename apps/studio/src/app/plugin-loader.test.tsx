@@ -4,17 +4,19 @@
  * bundle with no `register` export, and a `register` that throws each render a LOUD
  * error card; a 401 during the registry fetch is a login redirect, never an error
  * card; and a cold deep link to a plugin page resolves through the gate (no 404 on
- * first paint). A pass that has loaded nothing belongs to the sign-in it started under.
+ * first paint). A pass that has loaded nothing belongs to the sign-in it started under,
+ * and a pass the projection cannot make is settled empty.
  */
 import { ApiUnauthorizedError } from '@tai42/api-client';
 import { type PluginContext, STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
-import { getContributions } from '@tai42/studio-sdk/host';
+import { getContributions, getPluginHostState } from '@tai42/studio-sdk/host';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createPluginLoader } from './plugin-loader';
 import { FULL_PROJECTION, installServer, renderStudio, server, signIn } from './test-harness';
 
 installServer();
@@ -801,5 +803,92 @@ describe('a load pass across sign-ins', () => {
 
     expect(await screen.findByText('acme dashboard')).toBeInTheDocument();
     expect(registryKeys).toEqual(['old-key']);
+  });
+});
+
+describe('a pass the projection cannot make', () => {
+  function makeLoader() {
+    const listStudioPlugins = vi.fn().mockResolvedValue([manifest()]);
+    const loader = createPluginLoader({
+      api: { listStudioPlugins },
+      importModule: () => pluginModule(),
+      loadStylesheet: () => Promise.resolve(() => undefined),
+    });
+    return { loader, listStudioPlugins };
+  }
+
+  it('is settled ready and empty, with no registry read', () => {
+    const { loader, listStudioPlugins } = makeLoader();
+
+    loader.settleWithoutPass();
+
+    expect(getPluginHostState()).toEqual({
+      status: 'ready',
+      loaded: [],
+      plugins: [],
+      errors: {},
+      registryError: null,
+    });
+    expect(listStudioPlugins).not.toHaveBeenCalled();
+  });
+
+  it('still reads the registry when a door asks', async () => {
+    const { loader, listStudioPlugins } = makeLoader();
+    loader.settleWithoutPass();
+
+    await loader.ensureLoaded();
+
+    expect(listStudioPlugins).toHaveBeenCalledTimes(1);
+    expect(getPluginHostState()).toMatchObject({ status: 'ready', loaded: ['acme'] });
+  });
+
+  it('changes nothing during a pass or after it', async () => {
+    const { loader } = makeLoader();
+    const pass = loader.ensureLoaded();
+
+    loader.settleWithoutPass();
+    expect(getPluginHostState().status).toBe('loading');
+
+    await pass;
+    loader.settleWithoutPass();
+    expect(getPluginHostState()).toMatchObject({ status: 'ready', loaded: ['acme'] });
+  });
+
+  it('is forgotten when its sign-in ends', () => {
+    const { loader } = makeLoader();
+    loader.settleWithoutPass();
+
+    loader.forgetUnloadedPass();
+
+    expect(getPluginHostState().status).toBe('idle');
+  });
+
+  it('is settled by the shell under a projection without the registry route', async () => {
+    const registryRead = vi.fn();
+    server.use(
+      http.get('*/api/auth/me', () =>
+        HttpResponse.json({
+          data: {
+            ...FULL_PROJECTION,
+            admin: false,
+            scopes: ['tools'],
+            routes: [{ path: '/api/tools', methods: ['GET'] }],
+          },
+        }),
+      ),
+      http.get('*/api/plugins', () => {
+        registryRead();
+        return HttpResponse.json({ data: [manifest()] });
+      }),
+      http.get('*/api/tools', () => HttpResponse.json({ data: [] })),
+      http.get('*/api/tools/tags', () => HttpResponse.json({ data: [] })),
+    );
+
+    renderStudio({ ...AUTH, initialPath: '/tools' });
+
+    await waitFor(() => {
+      expect(getPluginHostState().status).toBe('ready');
+    });
+    expect(registryRead).not.toHaveBeenCalled();
   });
 });

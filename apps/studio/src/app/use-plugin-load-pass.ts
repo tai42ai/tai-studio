@@ -1,7 +1,7 @@
 /**
  * The Studio-plugin load pass, as the shell consumes it: it kicks off the eager
- * post-login load (gated on the capability projection — a scoped session that cannot
- * reach the registry route skips it, absence not error) and derives the
+ * post-login load (gated on the capability projection — for a scoped session that cannot
+ * reach the registry route the pass is settled empty, absence not error) and derives the
  * capability-filtered visible nav entries + their provenance versions from the loader
  * store. Core nav never waits on the pass.
  */
@@ -58,16 +58,15 @@ export function usePluginLoadPass(
     // errors surface on `/plugins/*`, and a 401 of a live key ends the sign-in and the
     // pass is forgotten. The pass is gated on the capability projection: a full
     // projection always loads; a scoped session loads only when it can reach the
-    // registry route, else it skips with no plugin nav and no error card (absence is
-    // the correct rendering of "not yours"). On `failed`/`loading` it defers.
+    // registry route, else the pass is settled empty: no plugin nav and no error card
+    // (absence is the correct rendering of "not yours"), and every reader that waits
+    // for `ready` goes on. On `failed`/`loading` it defers.
     if (state.status !== 'ready') return;
     const projection = state.projection;
     if (isFullProjection(projection) || coversAnyRoute(projection, [PLUGIN_REGISTRY_ROUTE])) {
       void loader.ensureLoaded();
     } else {
-      console.info(
-        'Studio plugins are outside this session’s capabilities; skipping the load pass.',
-      );
+      loader.settleWithoutPass();
     }
   }, [loader, state]);
 
