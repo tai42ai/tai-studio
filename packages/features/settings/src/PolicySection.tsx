@@ -5,7 +5,8 @@
  *
  *  - `policy_data` — a key/value editor whose rows round-trip into a JSON object
  *    surfaced under `.policy.*` in the jq context. A value that parses as JSON
- *    (number/bool/object) is stored as that value; otherwise it is a string.
+ *    (number/bool/object) is stored as that value; otherwise it is a string. The
+ *    claims the server owns are no rows.
  *  - `condition` — an authored templated-text value edited through the shared
  *    {@link TemplatedTextField}: inline jq content OR a stored template id, with
  *    render kwargs, exactly one source. The INLINE editor ({@link ConditionInlineEditor})
@@ -39,9 +40,15 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import { ConditionInlineEditor } from './ConditionInlineEditor';
 import { InlineConfirm } from './InlineConfirm';
 import { KeyValueEditor } from './KeyValueEditor';
-import { computePolicyFields, type PolicyFields, type PolicySeed } from './policy-data';
+import {
+  computePolicyFields,
+  editablePolicyData,
+  type PolicyFields,
+  type PolicySeed,
+} from './policy-data';
 
-export const POLICY_DATA_HINT = 'Optional. Values the condition can read as .policy.<key>.';
+export const POLICY_DATA_HINT =
+  'Optional. Values the condition can read as .policy.<key>. A value such as 8, true or [1, 2] is saved as that; quotes keep it as text: "8".';
 
 export const CONDITION_HINT =
   'Optional. A jq rule run on every request with the key; the request is allowed only when it returns true.';
@@ -171,7 +178,7 @@ export function PolicySection({
   const api = useApi();
 
   const [policyRows, setPolicyRows] = useState<KeyValueRow[]>(() =>
-    objectToKeyValueRows(seed?.policy_data ?? undefined),
+    objectToKeyValueRows(editablePolicyData(seed?.policy_data)),
   );
   const [condition, setCondition] = useState<TemplatedText | null>(() => seed?.condition ?? null);
   // Explicit-clear latches: set by the edit-mode affordances so the section emits
@@ -190,7 +197,7 @@ export function PolicySection({
   // The affordances only make sense when the seed carries something to remove — i.e.
   // EDIT mode with a saved value. In CREATE mode (no seed) there is nothing to clear.
   const seededCondition = seed?.condition != null;
-  const seededPolicyData = Object.keys(seed?.policy_data ?? {}).length > 0;
+  const seededPolicyData = Object.keys(editablePolicyData(seed?.policy_data)).length > 0;
 
   // The stored templates the id picker offers — gated on a storage backend being
   // present (a storage-free deployment is supported).

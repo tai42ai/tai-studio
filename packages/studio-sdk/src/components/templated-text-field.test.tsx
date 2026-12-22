@@ -115,6 +115,28 @@ describe('TemplatedTextField', () => {
     );
   });
 
+  it('keeps the name of a parameter nobody edited as it is stored, and trims a typed one', async () => {
+    const user = userEvent.setup();
+    const onEmit = vi.fn();
+    render(
+      <Harness
+        onEmit={onEmit}
+        initial={{ content: '.x', kwargs: { ' a': 1, a: 2, '': 3, b: 'x' } }}
+      />,
+    );
+    await user.type(screen.getByLabelText('Condition render parameters value 4'), 'y');
+    expect(onEmit).toHaveBeenLastCalledWith({
+      content: '.x',
+      kwargs: { ' a': 1, a: 2, '': 3, b: 'xy' },
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Condition render parameters key 1'), ' ');
+    expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { a: 2, '': 3, b: 'xy' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Parameter 1 is not used: a later one is also named "a". Rename or remove it.',
+    );
+  });
+
   it('takes two names that differ only by a space around them for the same name', async () => {
     const user = userEvent.setup();
     const onEmit = vi.fn();

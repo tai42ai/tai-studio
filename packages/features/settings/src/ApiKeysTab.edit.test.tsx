@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiKeysTab } from './ApiKeysTab';
+import { POLICY_DATA_KEPT } from './PolicySection';
 import { clickWhenInteractable, fullProjection, renderWithProviders } from './test-utils';
 
 function tokens(): TokensPayload {
@@ -340,6 +341,76 @@ describe('ApiKeysTab — edit key', () => {
         policy_data: { level: '7', team: 'xy' },
       });
     });
+  });
+
+  /** Opens the edit dialog of a minted key whose `policy_data` holds the server's claims and `own`. */
+  async function openMinted(own: Record<string, unknown>) {
+    const user = userEvent.setup({ delay: null });
+    const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
+    const minted: TokensPayload = [
+      {
+        principal: { user_id: 'root', kind: 'human', display_name: 'Root' },
+        orphaned: false,
+        user_id: 'alice',
+        description: 'Alice key',
+        scopes: ['admin'],
+        policy_data: {
+          ...own,
+          key_fingerprint: '0f8b4c1d2e3a4b5c8d9e0f1a2b3c4d5e',
+          owner_user_id: 'root',
+          disabled: false,
+        },
+        condition: null,
+      },
+    ];
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(minted)) }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit key alice' }));
+    const saved = async (): Promise<unknown> => {
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(editApiKey).toHaveBeenCalledOnce();
+      });
+      return editApiKey.mock.calls[0]?.[1];
+    };
+    return { user, saved };
+  }
+
+  it('sends the name of a policy_data row nobody edited as it is stored, blank or spaced', async () => {
+    const { user, saved } = await openMinted({ ' a': 1, a: 2, '': 3, b: 'x' });
+    await user.type(screen.getByLabelText('Policy data value 4'), 'y');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await saved()).toEqual({
+      description: 'Alice key',
+      policy_data: { ' a': 1, a: 2, '': 3, b: 'xy' },
+    });
+  });
+
+  it("shows and sends a minted key's own policy values, never the claims the server owns", async () => {
+    const { user, saved } = await openMinted({ level: 5, team: 'x' });
+    expect(
+      screen.getAllByLabelText(/^Policy data key/).map((key) => (key as HTMLInputElement).value),
+    ).toEqual(['level', 'team']);
+    await user.click(screen.getByRole('button', { name: 'Remove Policy data row 2' }));
+    expect(screen.queryByText(POLICY_DATA_KEPT)).not.toBeInTheDocument();
+    expect(await saved()).toEqual({ description: 'Alice key', policy_data: { level: 5 } });
+  });
+
+  it("says a minted key's policy data is kept once its last own row is removed", async () => {
+    const { user, saved } = await openMinted({ level: 5 });
+    await user.click(screen.getByRole('button', { name: 'Remove Policy data row 1' }));
+    expect(screen.getByText(POLICY_DATA_KEPT)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear policy data' })).toBeInTheDocument();
+    expect(await saved()).toEqual({ description: 'Alice key' });
+  });
+
+  it('offers a minted key with no policy value of its own nothing to clear or keep', async () => {
+    const { user } = await openMinted({});
+    expect(screen.queryByLabelText(/^Policy data key/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add Policy data row' }));
+    expect(screen.queryByText(POLICY_DATA_KEPT)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear policy data' })).not.toBeInTheDocument();
   });
 
   it('omits an untouched stored-template condition on a description-only save', async () => {

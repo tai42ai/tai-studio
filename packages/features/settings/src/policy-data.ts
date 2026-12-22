@@ -1,9 +1,10 @@
 /**
  * The `policy_data` key/value model for the policy section: the authored-fields
- * contract, and the pure field computation that turns the section's edit state
- * into the create/edit request's policy fields.
+ * contract, the values of a stored `policy_data` a person edits, and the pure field
+ * computation that turns the section's edit state into the create/edit request's
+ * policy fields.
  */
-import type { TemplatedText } from '@tai42/api-client';
+import { serverOwnedPolicyClaims, type TemplatedText } from '@tai42/api-client';
 import { type KeyValueRow, keyValueRowsToObject } from '@tai42/studio-sdk';
 
 /**
@@ -26,6 +27,15 @@ export interface PolicySeed {
 /** A non-null, non-array object — the shape a stored `policy_data` takes. */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+const SERVER_OWNED: ReadonlySet<string> = new Set(serverOwnedPolicyClaims);
+
+/** The stored values a person owns: every one but the claims the server keeps by itself. */
+export function editablePolicyData(stored: PolicySeed['policy_data']): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(stored ?? {}).filter(([name]) => !SERVER_OWNED.has(name)),
+  );
 }
 
 /**

@@ -18282,6 +18282,8 @@ declare namespace schemas {
         jsonValue,
         tokensPayload,
         TokensPayload,
+        serverOwnedPolicyClaims,
+        ServerOwnedPolicyClaim,
         createdApiKey,
         editApiKeyResult,
         revokeApiKeyResult,
@@ -26392,6 +26394,12 @@ const serverDateTime: z.ZodObject<{
     local: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
     system: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
 }, z.core.$loose>;
+
+// @public (undocumented)
+export type ServerOwnedPolicyClaim = (typeof serverOwnedPolicyClaims)[number];
+
+// @public
+export const serverOwnedPolicyClaims: readonly ["key_fingerprint", "owner_user_id", "disabled"];
 
 // @public (undocumented)
 export type Session = z.infer<typeof session>;

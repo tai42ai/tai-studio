@@ -372,6 +372,7 @@ export type {
   ScheduleListRow,
   ScheduleRecord,
   ServedConstants,
+  ServerOwnedPolicyClaim,
   Session,
   SessionClose,
   SessionCompute,
@@ -471,7 +472,13 @@ export type {
   WriteEntry,
   WritesPage,
 } from './schemas';
-export { runAnswer, servedConstants, servedDocumentsJson, servedVectors } from './schemas';
+export {
+  runAnswer,
+  servedConstants,
+  servedDocumentsJson,
+  servedVectors,
+  serverOwnedPolicyClaims,
+} from './schemas';
 export * as schemas from './schemas';
 export type { ParsedSessionEvent, SessionEvent, SessionEventOf } from './sessions';
 export { parseSessionFrame, sessionEvent } from './sessions';

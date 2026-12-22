@@ -14,6 +14,18 @@ export interface KeyValueRow {
    * for a row the author added.
    */
   readonly original?: unknown;
+  /** The stored name this row was seeded from; `undefined` for a row the author added. */
+  readonly originalKey?: string;
+}
+
+/**
+ * The name the row goes by in the object: a stored name nobody edited as it is stored, a typed
+ * one trimmed, and `undefined` for a typed one that is blank.
+ */
+function rowName(row: KeyValueRow): string | undefined {
+  if (row.key === row.originalKey) return row.key;
+  const typed = row.key.trim();
+  return typed === '' ? undefined : typed;
 }
 
 /** The row's canonical string form, matched against `value` to detect an untouched row. */
@@ -33,14 +45,15 @@ function parseCellValue(raw: string): unknown {
 }
 
 /**
- * Collapse the rows into an object, the last of a repeated key standing and a blank key
- * dropped; {@link keyValueRowOmission} says so on the row.
+ * Collapse the rows into an object: a typed key is trimmed and dropped when blank, a stored one
+ * nobody edited stays as stored, and the last of a repeated key stands.
+ * {@link keyValueRowOmission} says on its row why one is left out.
  */
 export function keyValueRowsToObject(rows: readonly KeyValueRow[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const row of rows) {
-    const key = row.key.trim();
-    if (key.length === 0) continue;
+    const key = rowName(row);
+    if (key === undefined) continue;
     // An untouched seeded row re-emits its stored value verbatim (no JSON-type coerce);
     // an edited or added row is parsed from the cell text.
     out[key] =
@@ -63,14 +76,14 @@ export function keyValueRowOmission(
 ): string | undefined {
   const row = rows[index];
   if (row === undefined) return undefined;
-  const key = row.key.trim();
+  const key = rowName(row);
   const named = `${noun} ${String(index + 1)}`;
-  if (key === '') {
+  if (key === undefined) {
     return row.value.trim() === ''
       ? undefined
       : `${named} has no name, so it is not used. Name it or remove it.`;
   }
-  return rows.slice(index + 1).some((later) => later.key.trim() === key)
+  return rows.slice(index + 1).some((later) => rowName(later) === key)
     ? `${named} is not used: a later one is also named "${key}". Rename or remove it.`
     : undefined;
 }
@@ -82,5 +95,6 @@ export function objectToKeyValueRows(stored: Record<string, unknown> | undefined
     key,
     value: stringifyRowValue(raw),
     original: raw,
+    originalKey: key,
   }));
 }

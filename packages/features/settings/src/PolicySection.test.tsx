@@ -159,6 +159,33 @@ describe('PolicySection — policy data', () => {
       / Value 1 is not used: a later one is also named "limit"/,
     );
   });
+
+  it('says in its hint that quotes keep a value as text, and sends each as it says', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithProviders(
+      <PolicySection idPrefix="p" onChange={onChange} onConditionTestFailedChange={vi.fn()} />,
+      { client: stubClient({}) },
+    );
+    await user.click(screen.getByRole('button', { name: 'Add Policy data row' }));
+    await user.type(screen.getByLabelText('Policy data key 1'), 'level');
+    const value = screen.getByLabelText('Policy data value 1');
+    expect(value).toHaveAccessibleDescription(
+      /A value such as 8, true or \[1, 2\] is saved as that; quotes keep it as text: "8"\.$/,
+    );
+    for (const [typed, sent] of [
+      ['8', 8],
+      ['true', true],
+      ['[1, 2]', [1, 2]],
+      ['"8"', '8'],
+      ['"true"', 'true'],
+    ] as const) {
+      await user.clear(value);
+      await user.click(value);
+      await user.paste(typed);
+      expect(onChange).toHaveBeenLastCalledWith({ policy_data: { level: sent } });
+    }
+  });
 });
 
 describe('PolicySection — a saved value an edit leaves nothing to send for', () => {
