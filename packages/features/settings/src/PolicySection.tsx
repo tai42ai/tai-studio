@@ -13,7 +13,8 @@
  *    NON-BLOCKING Save warning (via `onConditionTestFailedChange`).
  *
  * Emptying an input is NEVER a delete: the edit PUT is PATCH-style, so an absent
- * field preserves its stored value. An UNTOUCHED condition is OMITTED; to actually
+ * field preserves its stored value. An UNTOUCHED field is OMITTED, and an edit that
+ * leaves nothing to send says that the saved value is kept; to actually
  * remove a saved value, the EDIT dialog surfaces two explicit affordances, each
  * behind a small inline confirm — "Remove condition" (`condition: null`) and
  * "Clear policy data" (`policy_data: null`). Both appear ONLY when the seed carries
@@ -25,6 +26,7 @@
 import type { TemplatedText } from '@tai42/api-client';
 import {
   type KeyValueRow,
+  objectToKeyValueRows,
   templatedTextCatalog,
   TemplatedTextField,
   templatedTextReads,
@@ -37,18 +39,18 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import { ConditionInlineEditor } from './ConditionInlineEditor';
 import { InlineConfirm } from './InlineConfirm';
 import { KeyValueEditor } from './KeyValueEditor';
-import {
-  computePolicyFields,
-  isPlainObject,
-  objectToRows,
-  type PolicyFields,
-  type PolicySeed,
-} from './policy-data';
+import { computePolicyFields, type PolicyFields, type PolicySeed } from './policy-data';
 
 export const POLICY_DATA_HINT = 'Optional. Values the condition can read as .policy.<key>.';
 
 export const CONDITION_HINT =
   'Optional. A jq rule run on every request with the key; the request is allowed only when it returns true.';
+
+export const POLICY_DATA_KEPT =
+  'The saved policy data is kept. To remove it, use “Clear policy data”.';
+
+export const CONDITION_KEPT =
+  'The saved condition is kept as it is. To remove it, use “Remove condition”.';
 
 const sectionStyle: CSSProperties = {
   display: 'flex',
@@ -67,6 +69,15 @@ const headingStyle: CSSProperties = {
   marginBottom: 'var(--tai-space-1)',
 };
 
+/** Says under an edited field with nothing to send that the save keeps the key's saved value. */
+function SavedValueKept({ children }: { readonly children: string }): ReactNode {
+  return (
+    <p role="status" className="tai-field-hint" style={{ margin: 'var(--tai-space-1) 0' }}>
+      {children}
+    </p>
+  );
+}
+
 /** The authored condition field: the templated-text control (inline jq or stored
  * template) plus the edit-mode "Remove condition" affordance. */
 function PolicyConditionField({
@@ -76,6 +87,7 @@ function PolicyConditionField({
   resetToken,
   templates,
   showRemove,
+  savedKept,
   onChange,
   onTestFailedChange,
   onRemove,
@@ -86,6 +98,8 @@ function PolicyConditionField({
   readonly resetToken: number;
   readonly templates: ReturnType<typeof templatedTextCatalog>;
   readonly showRemove: boolean;
+  /** Whether the field was edited to nothing while the key holds a saved condition. */
+  readonly savedKept: boolean;
   readonly onChange: (next: TemplatedText | null) => void;
   readonly onTestFailedChange: (failed: boolean) => void;
   readonly onRemove: () => void;
@@ -118,6 +132,7 @@ function PolicyConditionField({
             />
           )}
         />
+        {savedKept ? <SavedValueKept>{CONDITION_KEPT}</SavedValueKept> : null}
       </div>
 
       {showRemove ? (
@@ -156,7 +171,7 @@ export function PolicySection({
   const api = useApi();
 
   const [policyRows, setPolicyRows] = useState<KeyValueRow[]>(() =>
-    objectToRows(seed?.policy_data),
+    objectToKeyValueRows(seed?.policy_data ?? undefined),
   );
   const [condition, setCondition] = useState<TemplatedText | null>(() => seed?.condition ?? null);
   // Explicit-clear latches: set by the edit-mode affordances so the section emits
@@ -166,20 +181,16 @@ export function PolicySection({
   const [policyDataCleared, setPolicyDataCleared] = useState(false);
   // Bumped by "Remove condition" to remount the seeded-once control on a fresh value.
   const [conditionResetToken, setConditionResetToken] = useState(0);
-  // Whether the user has actually authored these editors this session. An UNTOUCHED
-  // field re-emits the stored value BYTE-FOR-BYTE, so re-serializing it is avoided.
+  // Whether the user has actually authored these editors this session: an UNTOUCHED
+  // field is omitted.
   const [policyDataEdited, setPolicyDataEdited] = useState(false);
   const [conditionEdited, setConditionEdited] = useState(false);
   const [conditionTestFailed, setConditionTestFailed] = useState(false);
-  const [seededPolicyDataValue] = useState<Record<string, unknown> | undefined>(() => {
-    const value = seed?.policy_data;
-    return isPlainObject(value) && Object.keys(value).length > 0 ? value : undefined;
-  });
 
   // The affordances only make sense when the seed carries something to remove — i.e.
   // EDIT mode with a saved value. In CREATE mode (no seed) there is nothing to clear.
   const seededCondition = seed?.condition != null;
-  const seededPolicyData = objectToRows(seed?.policy_data).length > 0;
+  const seededPolicyData = Object.keys(seed?.policy_data ?? {}).length > 0;
 
   // The stored templates the id picker offers — gated on a storage backend being
   // present (a storage-free deployment is supported).
@@ -192,22 +203,16 @@ export function PolicySection({
       computePolicyFields({
         policyDataCleared,
         policyDataEdited,
-        seededPolicyDataValue,
         policyRows,
         conditionCleared,
         conditionEdited,
         condition,
       }),
-    [
-      policyDataCleared,
-      policyDataEdited,
-      seededPolicyDataValue,
-      policyRows,
-      conditionCleared,
-      conditionEdited,
-      condition,
-    ],
+    [policyDataCleared, policyDataEdited, policyRows, conditionCleared, conditionEdited, condition],
   );
+
+  const policyDataKept = seededPolicyData && policyDataEdited && fields.policy_data === undefined;
+  const conditionKept = seededCondition && conditionEdited && fields.condition === undefined;
 
   useEffect(() => {
     onChange(fields);
@@ -237,6 +242,7 @@ export function PolicySection({
             setPolicyDataCleared(false);
           }}
         />
+        {policyDataKept ? <SavedValueKept>{POLICY_DATA_KEPT}</SavedValueKept> : null}
         {seededPolicyData && !policyDataCleared ? (
           <InlineConfirm
             triggerLabel="Clear policy data"
@@ -259,6 +265,7 @@ export function PolicySection({
         resetToken={conditionResetToken}
         templates={templatedTextTemplates}
         showRemove={seededCondition && !conditionCleared}
+        savedKept={conditionKept}
         onChange={(next) => {
           setCondition(next);
           setConditionEdited(true);

@@ -288,13 +288,10 @@ describe('ApiKeysTab — edit key', () => {
     expect(body).not.toHaveProperty('policy_data');
   });
 
-  it('re-emits untouched string-valued policy_data VERBATIM (no JSON-type coercion)', async () => {
+  it('omits untouched policy_data, so the save keeps what is stored', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    // A stored STRING that LOOKS like a JSON literal — the row editor cannot tell it
-    // from the number 7, so re-serializing an untouched editor would coerce it and
-    // silently change the enforced `.policy.*` value (and append a phantom version).
-    const stringSeed: TokensPayload = [
+    const policySeed: TokensPayload = [
       {
         principal: null,
         orphaned: false,
@@ -306,7 +303,7 @@ describe('ApiKeysTab — edit key', () => {
       },
     ];
     renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
-      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(stringSeed)) }),
+      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(policySeed)) }),
     });
 
     await screen.findByText('alice');
@@ -321,7 +318,28 @@ describe('ApiKeysTab — edit key', () => {
       expect(editApiKey).toHaveBeenCalled();
     });
     const body = editApiKey.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(body.policy_data).toEqual({ limit: '7' });
+    expect(body).not.toHaveProperty('policy_data');
+  });
+
+  it('keeps the stored value of a policy_data row when only another row is edited', async () => {
+    const user = userEvent.setup({ delay: null });
+    const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
+    const seed = seededTokens().map((key) => ({ ...key, policy_data: { level: '7', team: 'x' } }));
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
+    await user.type(screen.getByLabelText('Policy data value 2'), 'y');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(editApiKey).toHaveBeenCalledWith('alice', {
+        description: 'Alice key',
+        policy_data: { level: '7', team: 'xy' },
+      });
+    });
   });
 
   it('omits an untouched stored-template condition on a description-only save', async () => {
@@ -362,7 +380,7 @@ describe('ApiKeysTab — edit key', () => {
     expect(body).not.toHaveProperty('condition');
   });
 
-  it('re-emits an untouched inline condition VERBATIM (no whitespace normalization)', async () => {
+  it('omits an untouched inline condition (no whitespace normalization)', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
     // A stored condition carrying surrounding whitespace: a pristine save (only the

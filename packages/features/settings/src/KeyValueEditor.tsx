@@ -24,6 +24,9 @@ const rowStyle: CSSProperties = {
   alignItems: 'center',
 };
 
+// The inputs give way, so the button's word stays on one line.
+const removeStyle: CSSProperties = { flexShrink: 0 };
+
 export function KeyValueEditor({
   label,
   description,
@@ -85,6 +88,7 @@ export function KeyValueEditor({
               />
               <Button
                 type="button"
+                style={removeStyle}
                 aria-label={`Remove ${label} row ${String(index + 1)}`}
                 disabled={disabled}
                 onClick={() => {

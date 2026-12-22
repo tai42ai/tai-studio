@@ -1,5 +1,6 @@
 /**
- * Tests for {@link PolicySection}: what its policy data rows say, and its jq-condition field
+ * Tests for {@link PolicySection}: what its policy data rows say, what an edit that leaves
+ * nothing to send says of the saved value, and its jq-condition field
  * on {@link JqField}, the drop-in control imported straight from @tai42/jq-studio: the inline
  * condition still round-trips its value, the visual-editor door is now ALWAYS present
  * (the editor is a direct dependency, not a plugin-registered extension), and the
@@ -15,7 +16,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CONDITION_SHAPE, liveSampleInput, makeConditionServerValidate } from './policy-condition';
-import { PolicySection } from './PolicySection';
+import type { PolicySeed } from './policy-data';
+import { CONDITION_KEPT, POLICY_DATA_KEPT, PolicySection } from './PolicySection';
 import { renderWithProviders } from './test-utils';
 
 function stubClient(methods: Partial<Record<keyof ApiClient, unknown>>): ApiClient {
@@ -156,5 +158,73 @@ describe('PolicySection — policy data', () => {
     expect(screen.getByLabelText('Policy data key 1')).toHaveAccessibleDescription(
       / Value 1 is not used: a later one is also named "limit"/,
     );
+  });
+});
+
+describe('PolicySection — a saved value an edit leaves nothing to send for', () => {
+  function renderSection(seed?: PolicySeed): ReturnType<typeof vi.fn> {
+    const onChange = vi.fn();
+    renderWithProviders(
+      <PolicySection
+        idPrefix="p"
+        seed={seed}
+        onChange={onChange}
+        onConditionTestFailedChange={vi.fn()}
+      />,
+      { client: stubClient({ listTemplates: () => Promise.resolve(['ac_tier']) }) },
+    );
+    return onChange;
+  }
+
+  it('says once that the saved policy data is kept, for an unnamed and for a removed last row', async () => {
+    const user = userEvent.setup();
+    const onChange = renderSection({ policy_data: { limit: 5 } });
+    expect(screen.queryByText(POLICY_DATA_KEPT)).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Policy data key 1'));
+    expect(onChange).toHaveBeenLastCalledWith({});
+    expect(screen.getByText(POLICY_DATA_KEPT)).toHaveRole('status');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Value 1 has no name/);
+
+    await user.click(screen.getByRole('button', { name: 'Remove Policy data row 1' }));
+    expect(screen.getByText(POLICY_DATA_KEPT)).toHaveRole('status');
+
+    await user.click(screen.getByRole('button', { name: 'Clear policy data' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, clear policy data' }));
+    expect(onChange).toHaveBeenLastCalledWith({ policy_data: null });
+    expect(screen.queryByText(POLICY_DATA_KEPT)).not.toBeInTheDocument();
+  });
+
+  it('says once that the saved condition is kept, for an emptied text and for an unpicked template', async () => {
+    const user = userEvent.setup();
+    const onChange = renderSection({ condition: { content: '.a', kwargs: { min: 1 } } });
+    expect(screen.queryByText(CONDITION_KEPT)).not.toBeInTheDocument();
+
+    await user.clear(screen.getByRole('textbox', { name: 'Condition' }));
+    expect(onChange).toHaveBeenLastCalledWith({});
+    expect(screen.getByText(CONDITION_KEPT)).toHaveRole('status');
+
+    await user.type(screen.getByRole('textbox', { name: 'Condition' }), '.b');
+    expect(screen.queryByText(CONDITION_KEPT)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+    expect(onChange).toHaveBeenLastCalledWith({});
+    expect(screen.getByText(CONDITION_KEPT)).toHaveRole('status');
+
+    await user.click(screen.getByRole('button', { name: 'Remove condition' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, remove condition' }));
+    expect(onChange).toHaveBeenLastCalledWith({ condition: null });
+    expect(screen.queryByText(CONDITION_KEPT)).not.toBeInTheDocument();
+  });
+
+  it('says nothing of a saved value where the key holds none', async () => {
+    const user = userEvent.setup();
+    renderSection();
+    await user.click(screen.getByRole('button', { name: 'Add Policy data row' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Policy data row 1' }));
+    const condition = screen.getByRole('textbox', { name: 'Condition' });
+    await user.type(condition, '.a');
+    await user.clear(condition);
+    expect(screen.queryByText(POLICY_DATA_KEPT)).not.toBeInTheDocument();
+    expect(screen.queryByText(CONDITION_KEPT)).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,7 @@
-/** Where the focus stands as the rows are removed, and what a row left out of the object says. */
+/**
+ * Where the focus stands as the rows are removed, what a row left out of the object says, and
+ * that the remove button keeps its width beside the inputs.
+ */
 import type { KeyValueRow } from '@tai42/studio-sdk';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -44,4 +47,11 @@ it('says on its row that a value without a name, or with a repeated one, is not 
   expect(first).toBeValid();
   await user.click(screen.getByRole('button', { name: 'Add Limits row' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('keeps the width of the remove button beside the inputs', () => {
+  render(<Host />);
+  expect(screen.getByRole('button', { name: 'Remove Limits row 1' })).toHaveStyle({
+    flexShrink: 0,
+  });
 });

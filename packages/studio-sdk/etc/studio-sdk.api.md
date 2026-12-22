@@ -2635,6 +2635,9 @@ export interface NumericColumnProps {
 }
 
 // @public
+export function objectToKeyValueRows(stored: Record<string, unknown> | undefined): KeyValueRow[];
+
+// @public
 export interface OpenFormValue {
     readonly change: (next: unknown, names?: readonly string[]) => FormValueChange;
     readonly update: (update: FormValueUpdate) => void;
