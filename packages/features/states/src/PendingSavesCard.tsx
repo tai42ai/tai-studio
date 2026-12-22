@@ -1,14 +1,14 @@
 /**
  * Pending saves — the writes and deferred calls runs saved before their reply that have not
  * applied yet. A failed save holds its subjects (every read and run on them is refused) until an
- * operator retries it, after repairing its cause, or discards it; a save held for its turn's reply
- * (awaiting the reply's outcome, or parked with its turn) waits to apply and can be discarded. The
- * card lists the saves newest first under one tab per server filter (opening on the failed ones
- * when there are any), refreshes every 10 s, offers Retry on a failed row and Discard on a failed
- * or held row. A discard refused after its confirm is gone is said on the page's write line, which
- * outlives the row.
+ * operator retries it, after repairing its cause, or discards it; a save held for its turn's
+ * reply (awaiting the reply's outcome, or parked with its turn) waits to apply and can be
+ * discarded. The card lists the saves newest first under one tab per server filter (opening on
+ * the failed ones when there are any), refreshes every 10 s, offers Retry on a failed row and
+ * Discard on a failed or held row, each where the caller's grant reaches its route. A discard
+ * refused after its confirm is gone is said on the page's write line, which outlives the row.
  */
-import type { PendingSave, PendingSaveRetried } from '@tai42/api-client';
+import { apiRoutes, type PendingSave, type PendingSaveRetried } from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -28,6 +28,7 @@ import {
   THead,
   TR,
   useApi,
+  useCanWrite,
   useFocusReturnOnLeave,
   useOpenDialog,
   useRegisterRefreshableRead,
@@ -350,6 +351,8 @@ function PendingSaveRow({
     },
   });
 
+  const canRetry = useCanWrite(apiRoutes.post_api_state_pending_saves_id_retry.path);
+  const canDiscard = useCanWrite(apiRoutes.delete_api_state_pending_saves_id.path, 'DELETE');
   const badge = STATUS_BADGE[row.status];
   const [first, ...more] = row.subjects;
   const calls = row.calls.map((call) => call.target).join(', ');
@@ -378,7 +381,7 @@ function PendingSaveRow({
         <TD>
           {DISCARDABLE.has(row.status) ? (
             <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-              {row.status === 'failed' ? (
+              {canRetry && row.status === 'failed' ? (
                 <Button
                   type="button"
                   variant="secondary"
@@ -392,7 +395,9 @@ function PendingSaveRow({
                   Retry
                 </Button>
               ) : null}
-              <DiscardPendingSave row={row} writeEnds={writeEnds} onDiscarded={refresh} />
+              {canDiscard ? (
+                <DiscardPendingSave row={row} writeEnds={writeEnds} onDiscarded={refresh} />
+              ) : null}
             </div>
           ) : null}
         </TD>

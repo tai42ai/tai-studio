@@ -1,7 +1,7 @@
 import type { AnswerFormat, ApiClient } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answeringControlOf } from './interaction-card';
 import { MALFORMED, question, renderCard, type SentQuestion, XSS } from './test-question-card';
@@ -305,6 +305,69 @@ describe('InteractionCard — "Cancel question"', () => {
   it('is not drawn where the page supplies no cancel', () => {
     renderCard(question({}));
     expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+});
+
+describe('InteractionCard — a session that may not answer', () => {
+  afterEach(() => {
+    globalThis.sessionStorage.clear();
+  });
+
+  const OUTSIDE = 'Answering this question is outside your access.';
+
+  it.each<[AnswerFormat, SentQuestion]>([
+    ['text', {}],
+    ['free', {}],
+    ['confirm', {}],
+    ['select', { format_payload: { options: ['red', 'green'] } }],
+    [
+      'form',
+      {
+        format_payload: { schema: { type: 'object', properties: { day: { type: 'string' } } } },
+      },
+    ],
+  ])('%s: a line stands for the controls; the ask stays whole', async (format, sent) => {
+    renderCard(
+      question({
+        question: 'Which one?',
+        answer_format: format,
+        payload: { colour: 'blue' },
+        channel: 'relay',
+        media: [{ kind: 'link', url: 'https://example.com/plan', caption: 'The plan' }],
+        wording: MALFORMED,
+        ...sent,
+      }),
+      { mayAnswer: false },
+    );
+    const card = screen.getByTestId('interaction-card');
+    expect(await within(card).findByText(OUTSIDE)).toHaveAttribute('role', 'status');
+    expect(card.querySelector('input, textarea, select')).toBeNull();
+    expect(within(card).getAllByRole('button')).toEqual([
+      within(card).getByRole('button', { name: 'Copy code' }),
+    ]);
+    expect(answeringControlOf(card)).toBeUndefined();
+    expect(screen.queryByTestId('malformed-payload')).not.toBeInTheDocument();
+    expect(within(card).getByText('Which one?')).toBeInTheDocument();
+    expect(within(card).getByText('via relay')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /The plan/ })).toBeInTheDocument();
+  });
+
+  it('external: its link, and its wait for a server callback, stay as they are', () => {
+    const external = question({
+      answer_format: 'external',
+      format_payload: { url: 'https://example.com/sign' },
+    });
+    const { update } = renderCard(external, { mayAnswer: false });
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.com/sign');
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
+    update({ ...external, server_verified: true });
+    expect(screen.getByTestId('verified-callback-pending')).toBeInTheDocument();
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
+  });
+
+  it('keeps "Cancel question" where the page supplies it', () => {
+    renderCard(question({}), { mayAnswer: false, onCancel: vi.fn() });
+    expect(screen.getByRole('button', { name: 'Cancel question' })).toBeInTheDocument();
   });
 });
 

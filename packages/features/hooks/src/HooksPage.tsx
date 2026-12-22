@@ -5,7 +5,7 @@
  * form. A deep link's `hook` clears the topic filter and marks that hook's row.
  *
  * All server state flows through TanStack Query with loud loading / empty /
- * error surfaces owned by {@link HooksList} and {@link RegisterHookForm}.
+ * error surfaces owned by {@link HooksList} and {@link RegisterHookCard}.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
@@ -25,8 +25,8 @@ import {
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { HooksList } from './HooksList';
-import { RegisterHookForm } from './RegisterHookForm';
-import { TopicVerifierForm } from './TopicVerifierForm';
+import { RegisterHookCard } from './RegisterHookCard';
+import { TopicVerifierCard } from './TopicVerifierCard';
 import { TriggerLinksList } from './TriggerLinksList';
 
 /** The trigger-links CRUD read/write surface, matched by prefix for section
@@ -72,8 +72,8 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
 
         <HooksList topic={topic} highlight={linkedHook} lineEnds={lineEnds} />
         {triggerLinksVisible ? <TriggerLinksList lineEnds={lineEnds} /> : null}
-        <TopicVerifierForm />
-        <RegisterHookForm />
+        <TopicVerifierCard />
+        <RegisterHookCard />
       </FailedRefreshBoundary>
     </Stack>
   );

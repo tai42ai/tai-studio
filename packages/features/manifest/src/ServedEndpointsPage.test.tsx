@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ServedEndpointsPage } from './ServedEndpointsPage';
-import { renderWithProviders } from './test-utils';
+import { fullProjection, renderWithProviders } from './test-utils';
 
 const TOOLS = ['echo', 'sum'];
 
@@ -24,7 +24,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({}),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(screen.getByRole('heading', { name: 'Served endpoints' })).toBeInTheDocument();
     // The page still owns the sub-MCP listing + create surfaces.
@@ -36,7 +39,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({ alpha: served('sse') }),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('alpha')).toBeInTheDocument();
     // Every table is inside a `ScrollRegion`: a bare table on a 320 px page
@@ -59,7 +65,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({}),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('No sub-MCP servers')).toBeInTheDocument();
   });
@@ -69,7 +78,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockRejectedValue(new Error('list boom')),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('list boom')).toBeInTheDocument();
   });
@@ -79,7 +91,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockRejectedValue(new Error('list boom')),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(
       await screen.findByText(
@@ -98,7 +113,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.type(screen.getByRole('textbox', { name: 'Slug' }), 'beta');
@@ -120,7 +138,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.type(screen.getByRole('textbox', { name: 'Slug' }), 'beta');
@@ -143,7 +164,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.type(screen.getByRole('textbox', { name: 'Slug' }), 'alpha');
@@ -171,7 +195,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
@@ -190,7 +217,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     const slug = screen.getByRole('textbox', { name: 'Slug' });
@@ -215,7 +245,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       deleteSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByText('alpha');
     await user.click(screen.getByRole('button', { name: 'Delete' }));
@@ -232,7 +265,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({}),
       listTools: vi.fn().mockRejectedValue(new Error('tools boom')),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('tools boom')).toBeInTheDocument();
   });
@@ -242,7 +278,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({ alpha: served('sse') }),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByText('alpha');
     // The row Delete opens a confirm dialog; it stays low-emphasis in the table, with the

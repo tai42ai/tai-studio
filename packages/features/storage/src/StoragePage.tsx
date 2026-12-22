@@ -112,7 +112,7 @@ function StorageBody({
         <div className="tai-split-list" ref={listRef}>
           <ResourceBrowser
             door={list}
-            deleteDoor={doors.deleteDoor}
+            deleteDoor={doors.deleteDir}
             selected={selected}
             committedQuery={search.q ?? ''}
             onIdsLoaded={onIdsLoaded}

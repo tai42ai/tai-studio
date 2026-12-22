@@ -3,13 +3,13 @@
  * the one dialog their actions, the header's "Add MCP server" and the connect page open,
  * and the lines a finished act leaves.
  */
-import { apiRoutes } from '@tai42/api-client';
 import {
   ErrorState,
   FailedRefreshBoundary,
+  OutsideAccessNote,
   PageHeader,
   Stack,
-  useCanWrite,
+  useCapabilities,
   useOpenDialog,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -27,9 +27,20 @@ import {
 } from './connection-rows';
 import { connectionWordsOf } from './connection-words';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
-import { carriageOf, connectorsById, connectSubjectOf, partitionConnections } from './services';
+import {
+  carriageOf,
+  connectorsById,
+  connectSubjectOf,
+  mayOffer,
+  partitionConnections,
+} from './services';
 import { ServicesPanel } from './services-panel';
-import { type ConnectPage, notInstalledLine, useConnectPage } from './use-connect-page';
+import {
+  type ConnectPage,
+  notInstalledLine,
+  outsideAccessLine,
+  useConnectPage,
+} from './use-connect-page';
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
@@ -94,7 +105,7 @@ export function ConnectionsScreen({
   readonly ends: ListActEnds;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
-  const canConnect = useCanWrite(apiRoutes.post_api_connections_start.path);
+  const { state: capabilities } = useCapabilities();
   const acts = useRowActs(ends);
   const dialogs = useOpenDialog<ScreenDialog>();
   const { dialog, open: openDialog } = dialogs;
@@ -149,9 +160,12 @@ export function ConnectionsScreen({
         {page.notInstalled !== null ? (
           <ErrorState message={notInstalledLine(page.notInstalled)} />
         ) : null}
+        {page.refused !== null ? (
+          <OutsideAccessNote>{outsideAccessLine(page.refused)}</OutsideAccessNote>
+        ) : null}
         <ServicesPanel
           reads={reads}
-          canConnect={canConnect}
+          mayConnect={(connector) => mayOffer(capabilities, connectSubjectOf(connector, yours))}
           onConnect={(connector) => {
             openDialog({
               kind: 'connect',

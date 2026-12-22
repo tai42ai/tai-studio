@@ -15,6 +15,7 @@ import type { StreamInteraction } from '../../hooks/interactions-stream';
 import { Badge } from '../badge';
 import { CodeBlock } from '../code-block';
 import { useFocusReturnOnLeave } from '../focus-return';
+import { OutsideAccessNote } from '../outside-access-note';
 import { Button, Card, ErrorState } from '../primitives';
 import { ConfirmAnswer } from './confirm-answer';
 import { ExternalLinkCard } from './external-link-card';
@@ -98,6 +99,11 @@ function Ask({ interaction }: { readonly interaction: StreamInteraction }): Reac
 
 export interface InteractionCardProps {
   readonly interaction: StreamInteraction;
+  /**
+   * Whether the session may answer. Where it may not, a line stands for the answer's controls;
+   * an `external` question, which sends nothing through the answer route, is drawn the same.
+   */
+  readonly mayAnswer: boolean;
   /** Send the answer: a format's value, or a person's typed text. */
   readonly onSubmit: (body: InteractionAnswerBody) => void;
   /** A submit began on this card, before the answer's own checks. */
@@ -126,6 +132,7 @@ export interface InteractionCardProps {
  */
 export function InteractionCard({
   interaction,
+  mayAnswer,
   onSubmit,
   onSubmitStart,
   onCancel,
@@ -164,6 +171,7 @@ export function InteractionCard({
         ) : (
           <OpenQuestion
             interaction={interaction}
+            mayAnswer={mayAnswer}
             onSubmit={onSubmit}
             onSubmitStart={onSubmitStart}
             onCancel={onCancel}
@@ -186,7 +194,8 @@ const ANSWERING_CONTROL = [
 
 /**
  * The control that answers the card's open question: the first of its answer's controls, or
- * its link; none where the question is answered, resolved by a callback or has no control.
+ * its link; none where the question is answered, resolved by a callback or has no control, or
+ * where the session may not answer it.
  */
 export function answeringControlOf(card: HTMLElement): HTMLElement | undefined {
   const answer = card.querySelector('[data-answer-control]');
@@ -194,20 +203,27 @@ export function answeringControlOf(card: HTMLElement): HTMLElement | undefined {
 }
 
 /**
- * What an open question adds to its card: the notice of a malformed wording, the control, and
- * the withdraw action. It leaves as the answer lands, and returns the focus it holds to the card.
+ * What an open question adds to its card: the control, under the notice of a malformed wording,
+ * or the line of a session that may not answer; and the withdraw action. It leaves as the answer lands, and returns the focus it holds to the card.
  */
-function OpenQuestion({ onCancel, ...control }: InteractionCardProps): ReactNode {
+function OpenQuestion({ mayAnswer, onCancel, ...control }: InteractionCardProps): ReactNode {
   const rootRef = useRef<HTMLDivElement>(null);
   useFocusReturnOnLeave(rootRef);
+  const { interaction } = control;
   return (
     <div ref={rootRef} style={cardBodyStyle}>
-      {control.interaction.wording?.malformed === true ? (
-        <MalformedPayload message="This question's wording is malformed: the default words are shown." />
-      ) : null}
-      <div data-answer-control="" style={answerControlStyle}>
-        <AnswerControl {...control} />
-      </div>
+      {mayAnswer || interaction.answer_format === 'external' ? (
+        <>
+          {interaction.wording?.malformed === true ? (
+            <MalformedPayload message="This question's wording is malformed: the default words are shown." />
+          ) : null}
+          <div data-answer-control="" style={answerControlStyle}>
+            <AnswerControl {...control} />
+          </div>
+        </>
+      ) : (
+        <OutsideAccessNote>Answering this question is outside your access.</OutsideAccessNote>
+      )}
       {onCancel !== undefined ? (
         <div style={cancelRowStyle}>
           <Button
@@ -235,7 +251,7 @@ function AnswerControl({
   onSubmitStart,
   pending,
   failure,
-}: Omit<InteractionCardProps, 'onCancel'>): ReactNode {
+}: Omit<InteractionCardProps, 'mayAnswer' | 'onCancel'>): ReactNode {
   if (interaction.answer_format === 'free') {
     return (
       <FreeAnswer

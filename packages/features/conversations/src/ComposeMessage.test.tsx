@@ -1,8 +1,7 @@
 /**
  * Tests for the compose box: the send that POSTs the typed text, the clear +
  * transcript invalidation on success, the empty-input guard, the pending disable,
- * and the loud send failure that keeps the typed text — a read-only session sees
- * the refusal, never a hidden control.
+ * and the loud send failure that keeps the typed text, for a session that may send.
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
@@ -11,7 +10,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ComposeMessage } from './ComposeMessage';
 import { conversationTranscriptPrefix } from './keys';
-import { PageWriteEnds, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  fullProjection,
+  PageWriteEnds,
+  renderWithProviders,
+  type StubApiClient,
+} from './test-utils';
 
 type Sent = Awaited<ReturnType<ApiClient['sendConversationThreadMessage']>>;
 
@@ -20,7 +24,7 @@ function renderCompose(client: StubApiClient) {
     <PageWriteEnds route="chat" thread="svc-chat/u1">
       {(ends) => <ComposeMessage route="chat" threadId="svc-chat/u1" line={ends.line} />}
     </PageWriteEnds>,
-    { client },
+    { client, projection: fullProjection() },
   );
 }
 
@@ -33,7 +37,7 @@ describe('ComposeMessage', () => {
     const { queryClient } = renderCompose({ sendConversationThreadMessage });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-    const box = screen.getByRole('textbox', { name: 'Message' });
+    const box = await screen.findByRole('textbox', { name: 'Message' });
     await user.type(box, 'On it.');
     await user.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -58,7 +62,7 @@ describe('ComposeMessage', () => {
       .mockResolvedValue({ message_id: 'm9', thread_id: 'svc-chat/u1' });
     renderCompose({ sendConversationThreadMessage });
 
-    await user.type(screen.getByRole('textbox', { name: 'Message' }), '  hi  ');
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), '  hi  ');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => {
       expect(sendConversationThreadMessage).toHaveBeenCalledWith('chat', {
@@ -73,7 +77,7 @@ describe('ComposeMessage', () => {
     const sendConversationThreadMessage = vi.fn();
     renderCompose({ sendConversationThreadMessage });
 
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Send' })).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: 'Message' }), '   ');
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Send' }));
@@ -87,7 +91,7 @@ describe('ComposeMessage', () => {
       .mockRejectedValue(new ApiError('send denied', 403));
     renderCompose({ sendConversationThreadMessage });
 
-    const box = screen.getByRole('textbox', { name: 'Message' });
+    const box = await screen.findByRole('textbox', { name: 'Message' });
     await user.type(box, 'On it.');
     await user.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -100,7 +104,7 @@ describe('ComposeMessage', () => {
       const user = userEvent.setup();
       const sendConversationThreadMessage = vi.fn(send);
       renderCompose({ sendConversationThreadMessage });
-      const box = screen.getByRole('textbox', { name: 'Message' });
+      const box = await screen.findByRole('textbox', { name: 'Message' });
       await user.type(box, 'On it.');
       const button = screen.getByRole('button', { name: 'Send' });
       button.focus();

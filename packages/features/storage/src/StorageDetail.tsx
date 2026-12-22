@@ -20,6 +20,7 @@ import {
   featureDisabledMessage,
   formatBytes,
   isFeatureDisabled,
+  OutsideAccessNote,
   OwnershipBadges,
   Skeleton,
   useApi,
@@ -88,9 +89,9 @@ function EntryBody({
         doors.render ? (
           <RenderPreview templateId={entry.id} blocked={schemaError !== null} />
         ) : doors.templatesMounted ? (
-          <p role="status" className="tai-muted" style={{ margin: 0 }}>
+          <OutsideAccessNote>
             Render preview is outside your access — it needs the templates write grant.
-          </p>
+          </OutsideAccessNote>
         ) : null
       ) : null}
     </>
@@ -126,9 +127,9 @@ function EntryRead({
   });
   if (door === null) {
     return (
-      <p role="status" className="tai-muted" style={{ margin: 0 }}>
+      <OutsideAccessNote>
         Opening a stored object needs the storage read grant or the templates write grant.
-      </p>
+      </OutsideAccessNote>
     );
   }
   if (entry.isPending) return <Skeleton height={160} />;
@@ -210,7 +211,7 @@ export function StorageDetail({
           </span>
         )}
         <EntryRead id={id} doors={doors} filter={filter} />
-        {doors.download || deleteDoor !== null ? (
+        {doors.download || shareRow !== null || deleteDoor !== null ? (
           <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
             {doors.download ? (
               <Button

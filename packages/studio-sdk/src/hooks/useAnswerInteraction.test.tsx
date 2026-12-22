@@ -1,28 +1,53 @@
-import type { ApiClient } from '@tai42/api-client';
+import type { ApiClient, MeProjection } from '@tai42/api-client';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { FULL_PROJECTION, projectionReaching, writeSession } from './test-write-session';
 import { useAnswerInteraction } from './useAnswerInteraction';
-import { ApiProvider } from './useApi';
 
 type Answer = ApiClient['answerInteraction'];
+
+const ANSWER = { method: 'POST', path: '/api/interactions/{interaction_id}/answer' };
 
 const landed: Answer = () => Promise.resolve({} as Awaited<ReturnType<Answer>>);
 
 const refusal = (status: number, message: string): Error =>
   Object.assign(new Error(message), { name: 'ApiError', status });
 
-function renderAnswer(answer: Answer) {
+function renderAnswer(answer: Answer, projection: MeProjection = FULL_PROJECTION) {
   const answerInteraction = vi.fn(answer);
-  const client = { answerInteraction } as unknown as ApiClient;
   const { result } = renderHook(() => useAnswerInteraction('i-1'), {
-    wrapper: ({ children }: { readonly children: ReactNode }) => (
-      <ApiProvider value={client}>{children}</ApiProvider>
-    ),
+    wrapper: writeSession({ answerInteraction }, { projection }),
   });
   return { result, answerInteraction };
 }
+
+describe('useAnswerInteraction — whether the answer may be sent', () => {
+  it('may, for a session admitting the answer route alone', async () => {
+    const { result } = renderAnswer(landed, projectionReaching(ANSWER));
+    expect(result.current.mayAnswer).toBe(false);
+    await waitFor(() => {
+      expect(result.current.mayAnswer).toBe(true);
+    });
+  });
+
+  it('may not, for a session that only reads the questions', async () => {
+    const { result } = renderAnswer(
+      landed,
+      projectionReaching(
+        { method: 'GET', path: '/api/interactions' },
+        {
+          method: 'GET',
+          path: ANSWER.path,
+        },
+      ),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.mayAnswer).toBe(false);
+  });
+});
 
 describe('useAnswerInteraction', () => {
   it.each([

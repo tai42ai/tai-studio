@@ -7,6 +7,7 @@ import {
   ErrorState,
   HolderList,
   useApi,
+  useCapabilities,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -97,9 +98,10 @@ export function DeleteResourceDialog({
 }
 
 /**
- * The delete-directory confirm for one folder prefix: a danger confirm that removes the caller's
- * own files under it, other people's staying, and invalidates the list and every object's
- * detail. A rejected delete renders the server message verbatim.
+ * The delete-directory confirm for one folder prefix: a danger confirm that removes the files
+ * under it and invalidates the list and every object's detail. With access control on the
+ * server removes the caller's own files alone, other people's staying; with it off it removes
+ * every file there. The question says which. A rejected delete renders the server message verbatim.
  */
 export function DeleteDirDialog({
   dir,
@@ -116,6 +118,8 @@ export function DeleteDirDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
+  const { state } = useCapabilities();
+  const everyFile = state.status === 'ready' && !state.projection.access_control_enabled;
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: async (): Promise<void> => {
@@ -129,15 +133,15 @@ export function DeleteDirDialog({
       onDeleted();
     },
     onError: (error) => {
-      onFailed({ error, scope: 'delete your files', about: `delete your files under ${dir}` });
+      onFailed({ error, scope: 'delete files', about: `delete the files under ${dir}` });
     },
   });
 
   return (
     <ConfirmDialog
-      title="Delete your files"
-      confirmLabel="Delete your files"
-      pendingLabel="Deleting your files"
+      title="Delete files"
+      confirmLabel="Delete files"
+      pendingLabel="Deleting files"
       onConfirm={() => {
         remove.mutate();
       }}
@@ -145,8 +149,9 @@ export function DeleteDirDialog({
       isPending={remove.isPending}
     >
       <p style={{ margin: 0 }}>
-        Delete your files under <strong style={monoStyle}>{dir}</strong>? Other people&apos;s files
-        there stay. This cannot be undone.
+        {everyFile ? 'Delete every file under ' : 'Delete your files under '}
+        <strong style={monoStyle}>{dir}</strong>?
+        {everyFile ? '' : " Other people's files there stay."} This cannot be undone.
       </p>
       {remove.isError ? (
         <DeleteRefusal error={remove.error} subject={dir} onNavigate={onClose} />

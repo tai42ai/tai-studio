@@ -596,8 +596,11 @@ describe('the questions', () => {
       .mockResolvedValue(openConnection(asked('a')));
     renderWithProviders(<SessionsPage search={{ session: 'ses-1' }} />, {
       client: { ...api, ...inbox.client },
+      projection: { ...sessionsProjection(), admin: true },
     });
-    const answer = within(await screen.findByTestId('interaction-card')).getByRole('textbox');
+    const answer = await within(await screen.findByTestId('interaction-card')).findByRole(
+      'textbox',
+    );
     await userEvent.setup().type(answer, 'half');
     drop.reject(new Error('the network went'));
     await waitFor(() => {

@@ -14,6 +14,7 @@ import {
   accountSessionProjection,
   apiKey,
   clickWhenInteractable,
+  fullProjection,
   hook,
   keySessionProjection,
   renderWithProviders,
@@ -151,7 +152,7 @@ describe('HooksList — low-emphasis row destructive controls', () => {
     };
     renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
-      projection: accountSessionProjection(),
+      projection: fullProjection({ user_id: 'alice' }),
     });
 
     // Routine destructive controls in a persistent table/list stay low-emphasis; the

@@ -1,15 +1,14 @@
 /**
- * Scheduling page. Lists the backend's schedules (`listSchedules`, typed
- * `ScheduleListRow` rows) in a table — Name, Schedule, Status, Target — with an add
- * dialog, a refresh action and, on a row the caller owns, "Share…" and a
- * delete-with-confirm flow. The Status reads the schedule's `paused` as Active ·
- * Paused beside its visibility and, while disabled, Disabled; pausing is the schedule
- * tools' act, not this page's. A row carrying the
- * backend's last scheduling failure shows a warning `Error` badge whose tooltip names it. The server clock (`getServerDateTime`) is shown so
- * operators can reason about cron timing. A deep link's `schedule` marks that row, or
- * says above the table that no schedule has the name. Each row names its target as every
- * list does (`RecordTarget`), a session target read against the caller's sessions on the
- * rows the caller owns.
+ * Scheduling page. Lists the backend's schedules (`listSchedules`, typed `ScheduleListRow`
+ * rows) in a table — Name, Schedule, Status, Target — with an add dialog where the caller may
+ * add one, a refresh action and, on a row the caller owns, "Share…" and a delete-with-confirm
+ * flow. The Status reads the schedule's `paused` as Active · Paused beside its visibility and,
+ * while disabled, Disabled; pausing is the schedule tools' act, not this page's. A row carrying
+ * the backend's last scheduling failure shows a warning `Error` badge whose tooltip names it.
+ * The server clock (`getServerDateTime`) is shown so operators can reason about cron timing. A
+ * deep link's `schedule` marks that row, or says above the table that no schedule has the name.
+ * Each row names its target as every list does (`RecordTarget`), a session target read against
+ * the caller's sessions on the rows the caller owns.
  *
  * Two independent honesty states:
  *  - the LIST is served by a backend plugin; when none is installed the endpoint
@@ -35,6 +34,7 @@ import {
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  OutsideAccessNote,
   OwnershipBadges,
   ownSessionRowsQuery,
   ownsRecord,
@@ -54,6 +54,7 @@ import {
   Tooltip,
   TR,
   useApi,
+  useCanWrite,
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
@@ -62,12 +63,15 @@ import {
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
 import { ScheduleShareDialog } from './ScheduleShareDialog';
+
+const ADD_INVITE =
+  'Add a schedule to reach a tool, an agent or a session on an interval or a cron expression.';
 
 /** Render an opaque JSON scalar as text; objects/arrays fall back to compact JSON. */
 function display(value: unknown): string {
@@ -364,11 +368,68 @@ function ScheduleTable({
   );
 }
 
+/** The list as its read stands: loading, no backend, failed, empty, or the table. */
+function SchedulesBody({
+  query,
+  noBackend,
+  canAdd,
+  highlight,
+  lineEnds,
+}: {
+  readonly query: UseQueryResult<ScheduleListRow[]>;
+  readonly noBackend: boolean;
+  /** Whether the empty list invites to add a schedule. */
+  readonly canAdd: boolean;
+  readonly highlight: string | undefined;
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  if (query.isPending) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
+        <Skeleton height={32} />
+        <Skeleton height={32} />
+        <Skeleton height={32} />
+      </div>
+    );
+  }
+  if (noBackend) {
+    return (
+      <Card>
+        <EmptyState
+          title="Scheduling needs a backend plugin"
+          description="No installed backend exposes scheduling tools. Install a scheduling backend plugin to create and manage schedules."
+          action={
+            <AppLink
+              to="marketplace"
+              search={{ kind: 'backend' }}
+              className="tai-btn tai-btn-secondary"
+            >
+              Browse marketplace
+            </AppLink>
+          }
+        />
+      </Card>
+    );
+  }
+  if (query.isLoadingError) {
+    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+  }
+  if (query.data.length === 0) {
+    return (
+      <Card>
+        <EmptyState title="No schedules yet" description={canAdd ? ADD_INVITE : undefined} />
+      </Card>
+    );
+  }
+  return <ScheduleTable schedules={query.data} highlight={highlight} lineEnds={lineEnds} />;
+}
+
 export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
   const api = useApi();
   const query = useQuery({ queryKey: schedulesKey, queryFn: () => api.listSchedules() });
   const adding = useOpenDialog<{ readonly kind: 'add' }>();
   const { dialog: addDialog } = adding;
+  const canAdd = useCanWrite(apiRoutes.post_api_schedules.path);
   const linkedSchedule = search.schedule;
   const linkedMissing =
     linkedSchedule !== undefined &&
@@ -390,18 +451,25 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
               {query.isFetching ? <Spinner label="Refreshing" /> : null}
               Refresh
             </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                lineEnds.opened();
-                adding.open({ kind: 'add' });
-              }}
-            >
-              Add schedule
-            </Button>
+            {canAdd ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  lineEnds.opened();
+                  adding.open({ kind: 'add' });
+                }}
+              >
+                Add schedule
+              </Button>
+            ) : null}
           </>
         }
       />
+      {canAdd ? null : (
+        <OutsideAccessNote>
+          Adding a schedule is outside your access — it needs write access to schedules.
+        </OutsideAccessNote>
+      )}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary
         noun="scheduling"
@@ -421,40 +489,13 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
           </p>
         ) : null}
 
-        {query.isPending ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-            <Skeleton height={32} />
-            <Skeleton height={32} />
-            <Skeleton height={32} />
-          </div>
-        ) : noBackend ? (
-          <Card>
-            <EmptyState
-              title="Scheduling needs a backend plugin"
-              description="No installed backend exposes scheduling tools. Install a scheduling backend plugin to create and manage schedules."
-              action={
-                <AppLink
-                  to="marketplace"
-                  search={{ kind: 'backend' }}
-                  className="tai-btn tai-btn-secondary"
-                >
-                  Browse marketplace
-                </AppLink>
-              }
-            />
-          </Card>
-        ) : query.isLoadingError ? (
-          <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-        ) : query.data.length === 0 ? (
-          <Card>
-            <EmptyState
-              title="No schedules yet"
-              description="Add a schedule to reach a tool, an agent or a session on an interval or a cron expression."
-            />
-          </Card>
-        ) : (
-          <ScheduleTable schedules={query.data} highlight={linkedSchedule} lineEnds={lineEnds} />
-        )}
+        <SchedulesBody
+          query={query}
+          noBackend={noBackend}
+          canAdd={canAdd}
+          highlight={linkedSchedule}
+          lineEnds={lineEnds}
+        />
 
         {addDialog !== null ? (
           <AddScheduleDialog

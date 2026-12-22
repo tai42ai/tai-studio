@@ -1,8 +1,7 @@
 /**
  * Tests for the thread reply-mode control: the read that sets the checkbox, the
  * flip that PUTs the new mode and invalidates the read, the pending disable, and
- * the loud failure of both the read and the flip — a read-only session sees the
- * refusal, never a hidden control.
+ * the loud failure of both the read and the flip, for a session that may set the mode.
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
@@ -12,7 +11,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { conversationThreadModeKey } from './keys';
-import { PageWriteEnds, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  fullProjection,
+  PageWriteEnds,
+  renderWithProviders,
+  type StubApiClient,
+} from './test-utils';
 import { ThreadMode } from './ThreadMode';
 
 function renderMode(client: StubApiClient) {
@@ -20,7 +24,7 @@ function renderMode(client: StubApiClient) {
     <PageWriteEnds route="chat" thread="svc-chat/u1">
       {(ends) => <ThreadMode route="chat" threadId="svc-chat/u1" line={ends.line} />}
     </PageWriteEnds>,
-    { client },
+    { client, projection: fullProjection() },
   );
 }
 

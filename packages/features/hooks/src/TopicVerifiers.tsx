@@ -1,6 +1,6 @@
 /**
  * Display of the per-topic verifier bindings the `/api/hooks` response carries, with
- * a per-topic UNBIND control. Each row shows the topic and the verifier bound to it;
+ * a per-topic UNBIND control where the caller may unbind. Each row shows the topic and the verifier bound to it;
  * the config's KEYS are listed (they never hold secret values, only a `secret_env`
  * name), never its values. Renders nothing when no topic has a bound verifier.
  *
@@ -8,11 +8,13 @@
  * topic's ingress is OPEN/unauthenticated) that calls `api.deleteTopicVerifier`;
  * success invalidates the whole hooks list. A 404 surfaces loudly — never swallowed.
  */
+import { apiRoutes } from '@tai42/api-client';
 import {
   Badge,
   Button,
   ConfirmDialog,
   useApi,
+  useCanWrite,
   useOpenDialog,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
@@ -82,6 +84,7 @@ export function TopicVerifiers({
   const dialogs = useOpenDialog<{ readonly topic: string }>();
   const { dialog } = dialogs;
 
+  const canUnbind = useCanWrite(apiRoutes.delete_api_hooks_topics_topic_verifier.path, 'DELETE');
   const entries = Object.entries(verifiers);
   if (entries.length === 0) return null;
   return (
@@ -118,16 +121,18 @@ export function TopicVerifiers({
                 config: {configKeys.join(', ')}
               </span>
             ) : null}
-            <Button
-              variant="ghost"
-              aria-label={`Unbind verifier from ${topic}`}
-              onClick={() => {
-                lineEnds.opened();
-                dialogs.open({ topic });
-              }}
-            >
-              Unbind
-            </Button>
+            {canUnbind ? (
+              <Button
+                variant="ghost"
+                aria-label={`Unbind verifier from ${topic}`}
+                onClick={() => {
+                  lineEnds.opened();
+                  dialogs.open({ topic });
+                }}
+              >
+                Unbind
+              </Button>
+            ) : null}
           </div>
         );
       })}

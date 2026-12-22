@@ -143,13 +143,14 @@ function ListingCard({
 
 export function ServicesPanel({
   reads,
-  canConnect,
+  mayConnect,
   onConnect,
   offersOf,
   onInstall,
 }: {
   readonly reads: ConnectionsReads;
-  readonly canConnect: boolean;
+  /** Whether a service's Connect may be offered: what it opens, a connect or a reconnect. */
+  readonly mayConnect: (connector: ConnectorView) => boolean;
   readonly onConnect: (connector: ConnectorView) => void;
   /** What each service's card offers in its menu. */
   readonly offersOf: (connector: ConnectorView) => readonly ActionMenuItem[];
@@ -181,7 +182,7 @@ export function ServicesPanel({
             key={connector.id}
             connector={connector}
             words={wordsOf(connector.id)}
-            canConnect={canConnect}
+            canConnect={mayConnect(connector)}
             onConnect={onConnect}
             offers={offersOf(connector)}
           />

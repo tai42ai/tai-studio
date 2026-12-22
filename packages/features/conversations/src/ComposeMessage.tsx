@@ -4,12 +4,22 @@
  * mutations, grafted onto the otherwise read-only monitor.
  *
  * On success the input clears and the transcript read is invalidated, so the tail
- * shows the sent message at once rather than on its next poll. A send failure
- * surfaces LOUDLY and the typed text is kept — a read-only session may not send, and the
- * refusal shows under the control while the person is on this thread and on the page's
- * line once they are not.
+ * shows the sent message at once rather than on its next poll. The box is drawn where the
+ * caller's grant reaches the send, and a line stands in its place otherwise. A send failure
+ * surfaces LOUDLY and the typed text is kept: the refusal shows under the control while the
+ * person is on this thread and on the page's line once they are not.
  */
-import { Button, Card, Field, Textarea, useApi, WriteFailure } from '@tai42/studio-sdk';
+import { apiRoutes } from '@tai42/api-client';
+import {
+  Button,
+  Card,
+  Field,
+  OutsideAccessNote,
+  Textarea,
+  useApi,
+  useCanWrite,
+  WriteFailure,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, type SyntheticEvent, useState } from 'react';
 
@@ -35,6 +45,7 @@ export function ComposeMessage({
   const api = useApi();
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
+  const canSend = useCanWrite(apiRoutes.post_api_conversations_route_name_thread_messages.path);
 
   const mutation = useMutation({
     mutationFn: (message: string) =>
@@ -63,6 +74,10 @@ export function ComposeMessage({
     line.started();
     mutation.mutate(trimmed);
   };
+
+  if (!canSend) {
+    return <OutsideAccessNote>Sending a message is outside your access.</OutsideAccessNote>;
+  }
 
   return (
     <Card>

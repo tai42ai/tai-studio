@@ -1,6 +1,6 @@
 /** The Storage list's ExplorerView wiring: each file row opens the object's detail
  * (`?id=`), carries no actions and, for a stored file, its visibility; a folder row
- * carries its delete-directory action, which deletes the caller's own files under it. */
+ * carries its delete-directory action. */
 import type { StoredFileRow } from '@tai42/api-client';
 import {
   AppLink,
@@ -143,7 +143,7 @@ export function ResourceExplorer({
           ownFolderIds !== null && !ownFolderIds.has(folder.id) ? null : (
             <Button
               variant="ghost"
-              aria-label={`Delete your files under ${folder.id}`}
+              aria-label={`Delete files under ${folder.id}`}
               onClick={() => {
                 onDeleteDir(folder.id);
               }}

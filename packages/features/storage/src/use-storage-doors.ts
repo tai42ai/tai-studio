@@ -4,12 +4,10 @@
  * (`storageInfo.surfaces`). The storage doors win where both reach; the templates
  * doors serve a caller holding only the templates grant.
  *
- * Every dynamic storage route (`/api/storage/entries/{id}`, `…/content`, the deletes)
- * is never a concrete route for a non-admin projection, so each is read through the
- * list or upload route that carries the same tag and action. The server stays the
- * authority: a refusal shows as a loud error.
+ * Each door reads the grant of its own route, a templated route by its template. The
+ * server stays the authority: a refusal shows as a loud error.
  */
-import type { StorageInfo } from '@tai42/api-client';
+import { apiRoutes, type StorageInfo } from '@tai42/api-client';
 import { coversWrite, useCapabilities } from '@tai42/studio-sdk';
 
 export type StorageDoor = 'storage' | 'templates';
@@ -21,7 +19,10 @@ export interface StorageDoors {
   readonly entry: StorageDoor | null;
   readonly download: boolean;
   readonly upload: StorageDoor | null;
-  readonly deleteDoor: StorageDoor | null;
+  /** The door one file's delete goes through. */
+  readonly deleteFile: StorageDoor | null;
+  /** The door a folder's delete goes through. */
+  readonly deleteDir: StorageDoor | null;
   /** Whether a stored file's share reaches its door, on the storage doors alone. */
   readonly share: boolean;
   readonly render: boolean;
@@ -32,25 +33,39 @@ export interface StorageDoors {
 
 export function useStorageDoors(surfaces: StorageInfo['surfaces']): StorageDoors {
   const state = useCapabilities().state;
-  const reaches = (path: string, method: string): boolean => coversWrite(state, path, method);
-  const storage = surfaces.includes('storage');
-  const templates = surfaces.includes('templates');
-
-  const storageRead = storage && reaches('/api/storage/resources', 'GET');
-  const storageWrite = storage && reaches('/api/storage/resources', 'POST');
+  const reaches = (
+    surface: StorageDoor,
+    route: { readonly path: string; readonly method: string },
+  ): boolean => surfaces.includes(surface) && coversWrite(state, route.path, route.method);
 
   const pick = (onStorage: boolean, onTemplates: boolean): StorageDoor | null =>
     onStorage ? 'storage' : onTemplates ? 'templates' : null;
 
   return {
-    list: pick(storageRead, templates && reaches('/api/templates', 'GET')),
-    entry: pick(storageRead, templates && reaches('/api/template', 'POST')),
-    download: storageRead,
-    upload: pick(storageWrite, templates && reaches('/api/upload-template', 'POST')),
-    deleteDoor: pick(storageWrite, templates && reaches('/api/delete-template', 'POST')),
-    share: storageWrite,
-    render: templates && reaches('/api/render-template', 'POST'),
-    clearCache: templates && reaches('/api/clear-templates-cache', 'POST'),
-    templatesMounted: templates,
+    list: pick(
+      reaches('storage', apiRoutes.get_api_storage_resources),
+      reaches('templates', apiRoutes.get_api_templates),
+    ),
+    entry: pick(
+      reaches('storage', apiRoutes.get_api_storage_entries_resource_id),
+      reaches('templates', apiRoutes.post_api_template),
+    ),
+    download: reaches('storage', apiRoutes.get_api_storage_resources_resource_id_content),
+    upload: pick(
+      reaches('storage', apiRoutes.post_api_storage_resources),
+      reaches('templates', apiRoutes.post_api_upload_template),
+    ),
+    deleteFile: pick(
+      reaches('storage', apiRoutes.delete_api_storage_resources_resource_id),
+      reaches('templates', apiRoutes.post_api_delete_template),
+    ),
+    deleteDir: pick(
+      reaches('storage', apiRoutes.delete_api_storage_dirs_dir_path),
+      reaches('templates', apiRoutes.post_api_delete_template_dir),
+    ),
+    share: reaches('storage', apiRoutes.post_api_storage_resources_resource_id_share),
+    render: reaches('templates', apiRoutes.post_api_render_template),
+    clearCache: reaches('templates', apiRoutes.post_api_clear_templates_cache),
+    templatesMounted: surfaces.includes('templates'),
   };
 }

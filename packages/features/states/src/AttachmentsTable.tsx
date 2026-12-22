@@ -16,6 +16,7 @@ import {
   Button,
   EditIcon,
   EmptyState,
+  OutsideAccessNote,
   ScrollRegion,
   Table,
   TBody,
@@ -30,7 +31,6 @@ import {
 import { type ReactNode, useState } from 'react';
 
 import { DetachTemplateDialog } from './DetachTemplateDialog';
-import { OutsideAccessNote } from './OutsideAccessNote';
 
 export interface AttachmentsTableProps {
   readonly state: StateDetail;

@@ -32,6 +32,7 @@ import {
   isFeatureDisabled,
   JsonTree,
   NumberInput,
+  OutsideAccessNote,
   Select,
   Skeleton,
   TagsInput,
@@ -50,7 +51,6 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { stateStatsKey } from './keys';
 import { MigrationProgramSection } from './MigrationProgramSection';
 import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
-import { OutsideAccessNote } from './OutsideAccessNote';
 import {
   SchemaField,
   type SchemaFieldChange,

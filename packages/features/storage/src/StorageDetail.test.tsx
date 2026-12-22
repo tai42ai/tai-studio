@@ -61,7 +61,12 @@ const TEMPLATES_WRITE: readonly (readonly [string, string])[] = [
 
 const STORAGE_ONLY: readonly (readonly [string, string])[] = [
   ['GET', '/api/storage/resources'],
+  ['GET', '/api/storage/entries/{resource_id:path}'],
+  ['GET', '/api/storage/resources/{resource_id:path}/content'],
   ['POST', '/api/storage/resources'],
+  ['POST', '/api/storage/resources/{resource_id:path}/share'],
+  ['DELETE', '/api/storage/resources/{resource_id:path}'],
+  ['DELETE', '/api/storage/dirs/{dir_path:path}'],
 ];
 
 /** The 501 message a deployment without the files extra answers. */
@@ -389,7 +394,7 @@ describe('Storage detail: doors by projection and surfaces', () => {
     expect(within(table).getByRole('link', { name: 'Open a.txt' })).toBeInTheDocument();
     expect(within(table).queryByRole('button', { name: /a\.txt/ })).not.toBeInTheDocument();
     expect(
-      within(table).getByRole('button', { name: 'Delete your files under jq' }),
+      within(table).getByRole('button', { name: 'Delete files under jq' }),
     ).toBeInTheDocument();
   });
 });
@@ -657,9 +662,9 @@ describe('Storage detail: upload and held deletes', () => {
       { id: null },
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete your files under jq' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete files under jq' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Delete your files' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete files' }));
 
     expect(await within(dialog).findByText(headline)).toBeInTheDocument();
     expect(within(dialog).getByRole('list', { name: 'Holders of jq' })).toBeInTheDocument();

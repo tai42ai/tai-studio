@@ -1,5 +1,6 @@
 /**
- * The answer write of one pending question, as a plain state machine through `useApi`: the body
+ * The answer write of one pending question, as a plain state machine through `useApi`, and whether
+ * the session's access reaches it: the body
  * carries a format's value as `answer` or a person's typed text as `answer_text`, and a refusal
  * is the server's own text. A landed answer leaves the hook idle: the question's own stream says
  * it was answered.
@@ -9,8 +10,11 @@ import { useCallback, useState } from 'react';
 
 import { errorMessage } from '../errors';
 import { useApi } from './useApi';
+import { useCanWrite } from './useCapabilities';
 
 export interface AnswerInteraction {
+  /** Whether the session's access reaches the answer; `false` until its access is known. */
+  readonly mayAnswer: boolean;
   readonly pending: boolean;
   /** The last send's refusal; `null` when it landed, or none was made since `reset`. */
   readonly failure: string | null;
@@ -26,6 +30,7 @@ const PENDING: AnswerState = { pending: true, failure: null };
 
 export function useAnswerInteraction(interactionId: string): AnswerInteraction {
   const api = useApi();
+  const mayAnswer = useCanWrite('/api/interactions/{interaction_id}/answer', 'POST');
   const [state, setState] = useState(IDLE);
 
   const submit = useCallback(
@@ -49,5 +54,5 @@ export function useAnswerInteraction(interactionId: string): AnswerInteraction {
     setState(IDLE);
   }, []);
 
-  return { ...state, submit, reset };
+  return { ...state, mayAnswer, submit, reset };
 }

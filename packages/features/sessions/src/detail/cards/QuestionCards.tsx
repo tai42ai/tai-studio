@@ -10,6 +10,7 @@ import {
   InteractionCard,
   type StreamInteraction,
   useAnswerInteraction,
+  useCapabilities,
   useFocusReturnOnLeave,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
@@ -27,15 +28,18 @@ function QuestionCard({
 }): ReactNode {
   const askId = interaction.interaction_id;
   const answer = useAnswerInteraction(askId);
+  // What answers the question is drawn only once the session's access is known.
+  const accessKnown = useCapabilities().state.status !== 'loading';
   const root = useRef<HTMLDivElement>(null);
   useFocusReturnOnLeave(root);
   useLayoutEffect(() => {
-    if (root.current !== null) report(askId, root.current);
-  }, [report, askId]);
+    if (accessKnown && root.current !== null) report(askId, root.current);
+  }, [report, askId, accessKnown]);
   return (
     <div ref={root}>
       <InteractionCard
         interaction={interaction}
+        mayAnswer={answer.mayAnswer}
         pending={answer.pending}
         failure={answer.failure}
         onSubmit={answer.submit}

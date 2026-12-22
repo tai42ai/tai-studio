@@ -131,6 +131,7 @@ export { McpListingRefusal, mcpListingRefusalOf } from './mcp-listing-refusal';
 export type { ListReadFlags } from './named-list-picker';
 export type { OpenTargetOptions, OpenTargetProps } from './open-target';
 export { openTargetProps } from './open-target';
+export { OutsideAccessNote } from './outside-access-note';
 export type { OverlayDetails, OverlayDetailsFieldsProps } from './overlay-details-fields';
 export { OverlayDetailsFields, overlayDetailsPatch } from './overlay-details-fields';
 export type { OwedCompletionLineProps } from './owed-completion-line';

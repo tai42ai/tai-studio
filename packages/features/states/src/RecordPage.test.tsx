@@ -18,7 +18,7 @@ import {
   expectCancelHeld,
   expectInScrollRegion,
   heldWrite,
-  renderWithProviders,
+  renderWithFullAccess,
   type StubApiClient,
 } from './test-utils';
 
@@ -93,7 +93,7 @@ describe('subject-param codec', () => {
 
 describe('RecordPage', () => {
   it('a malformed link prompts a repair', async () => {
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam={undefined}
@@ -108,7 +108,7 @@ describe('RecordPage', () => {
   it('a missing document creates one through the form (no blind PUT {})', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateRecord = vi.fn().mockResolvedValue(record({ tone: 'calm' }));
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -136,7 +136,7 @@ describe('RecordPage', () => {
   it('an existing document edits and saves', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateRecord = vi.fn().mockResolvedValue(record({ tone: 'cool' }));
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -158,7 +158,7 @@ describe('RecordPage', () => {
   it('Erase deletes the record behind a danger confirm', async () => {
     const user = userEvent.setup({ delay: null });
     const deleteStateRecord = vi.fn().mockResolvedValue({ erased: true });
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -183,7 +183,7 @@ describe('RecordPage', () => {
   it('holds Cancel while an erase runs', async () => {
     const user = userEvent.setup({ delay: null });
     const held = heldWrite();
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -209,7 +209,7 @@ describe('RecordPage', () => {
       .fn()
       .mockResolvedValueOnce(record({ tone: 'warm' }))
       .mockResolvedValue(null);
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -247,7 +247,7 @@ describe('RecordPage', () => {
             : { items: erased ? [newer, older] : [older], next_cursor: null },
         ),
       );
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -278,7 +278,7 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const canonical = { ...subject, key: 'p-2' };
     const deleteStateRecord = vi.fn().mockResolvedValue({ erased: true });
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -320,7 +320,7 @@ describe('RecordPage', () => {
       .fn()
       .mockResolvedValueOnce({ items: [saveRow], next_cursor: null })
       .mockResolvedValue({ items: [foldRow], next_cursor: null });
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -345,7 +345,7 @@ describe('RecordPage', () => {
   it('Fold merges this subject into another behind a danger confirm', async () => {
     const user = userEvent.setup({ delay: null });
     const foldStateRecord = vi.fn().mockResolvedValue(record({ tone: 'warm' }));
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -389,7 +389,7 @@ describe('RecordPage', () => {
   it('holds Cancel while a fold runs', async () => {
     const user = userEvent.setup({ delay: null });
     const held = heldWrite();
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -407,7 +407,7 @@ describe('RecordPage', () => {
   it('cancelling the fold confirm sends nothing', async () => {
     const user = userEvent.setup({ delay: null });
     const foldStateRecord = vi.fn().mockResolvedValue(record({ tone: 'warm' }));
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -429,7 +429,7 @@ describe('RecordPage', () => {
   });
 
   it('the Writes card renders the audit trail', async () => {
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -470,7 +470,7 @@ describe('RecordPage', () => {
   });
 
   it('a 501 shows FeatureDisabled', async () => {
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -487,7 +487,7 @@ describe('RecordPage', () => {
   });
 
   it('a failed declaration read renders ErrorState, never the raw JSON editor', async () => {
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -503,7 +503,7 @@ describe('RecordPage', () => {
   });
 
   it('a 501 on the declaration read shows FeatureDisabled', async () => {
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -522,7 +522,7 @@ describe('RecordPage', () => {
       ...detail(),
       effective_schema: { type: 'object', properties: { tone: { type: 'string' } } },
     } as unknown as StateDetail;
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -543,7 +543,7 @@ describe('RecordPage', () => {
   it('a malformed JSON document blocks the save with a loud inline error', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateRecord = vi.fn();
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -565,7 +565,7 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'tone must be a string';
     const putStateRecord = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -594,7 +594,7 @@ describe('RecordPage', () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'tone must be a string';
     const putStateRecord = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -620,7 +620,7 @@ describe('RecordPage', () => {
 
   it('a refused fold renders in the confirm', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -650,7 +650,7 @@ describe('RecordPage', () => {
       canonical_subject: subject,
       folded_from: [{ target_kind: 'agent', target_name: 'assistant', kind: 'person', key: 'p-0' }],
     };
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -663,7 +663,7 @@ describe('RecordPage', () => {
   });
 
   it('a writes read error surfaces loudly', async () => {
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -676,7 +676,7 @@ describe('RecordPage', () => {
   });
 
   it('the Writes table scrolls in its own named region', async () => {
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -716,7 +716,7 @@ describe('RecordPage', () => {
       .fn()
       .mockResolvedValueOnce({ items: [entry(1)], next_cursor: 'c2' })
       .mockResolvedValueOnce({ items: [entry(2)], next_cursor: null });
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -743,7 +743,7 @@ describe('RecordPage', () => {
         items: [writeRow(0, '2026-01-01T00:00:00Z', [[]])],
         next_cursor: null,
       });
-    renderWithProviders(
+    renderWithFullAccess(
       <RecordPage
         stateName="profile"
         subjectParam="person:p-1"
@@ -763,7 +763,7 @@ describe('RecordPage', () => {
   it('rows sharing a seq render without a duplicate-key error', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      renderWithProviders(
+      renderWithFullAccess(
         <RecordPage
           stateName="profile"
           subjectParam="person:p-1"

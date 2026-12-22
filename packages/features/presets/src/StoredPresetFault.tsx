@@ -7,16 +7,17 @@
  * The delete is drawn only once the access projection is known: on a ready projection
  * that admits the delete route the danger button opens the delete confirm; on a ready
  * projection that does not, a muted status line says so in the button's place; while
- * the projection is loading or failed, neither is drawn.
+ * the projection is loading or failed, neither is drawn. The error names no owner, so a person
+ * the preset is shared with is offered the delete and the server refuses it.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
   Button,
   errorMessage,
   ErrorState,
+  OutsideAccessNote,
   useAppNavigate,
   useCanWrite,
-  useCapabilities,
   useLeaveWhereStillOn,
   useOpenDialog,
   type WriteLineEnds,
@@ -42,7 +43,6 @@ export function StoredPresetFault({
   /** The page's line of a refusal that lands once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
-  const { state } = useCapabilities();
   const canDelete = useCanWrite(apiRoutes.delete_api_presets_name.path, 'DELETE');
   const queryClient = useQueryClient();
   const navigate = useAppNavigate();
@@ -68,18 +68,11 @@ export function StoredPresetFault({
             {`Delete preset '${name}'`}
           </Button>
         </div>
-      ) : state.status === 'ready' ? (
-        <p
-          role="status"
-          style={{
-            margin: 0,
-            color: 'var(--tai-color-text-muted)',
-            fontSize: 'var(--tai-text-sm)',
-          }}
-        >
+      ) : (
+        <OutsideAccessNote>
           {`Deleting preset '${name}' is outside your access — it needs write access to presets.`}
-        </p>
-      ) : null}
+        </OutsideAccessNote>
+      )}
       {dialog !== null ? (
         <DeletePresetDialog
           key={dialogs.key}

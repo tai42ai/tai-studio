@@ -6,7 +6,7 @@
  * invalidation), the loud invalid-JSON field error, the fire-path authorization
  * choices and the server's typed bind refusals, and delete behind a confirm dialog.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiError, apiRoutes } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -23,6 +23,7 @@ import {
   openSelect,
   pickTool,
   renderWithProviders,
+  scopedProjection,
   type StubApiClient,
   triggerLink,
 } from './test-utils';
@@ -754,6 +755,16 @@ describe('HooksPage — topic verifiers', () => {
   });
 });
 
+/** A session that binds and unbinds topic verifiers, and nothing else. */
+const TOPIC_BINDER = scopedProjection({
+  routes: [
+    {
+      path: apiRoutes.put_api_hooks_topics_topic_verifier.path,
+      methods: ['PUT', 'DELETE'],
+    },
+  ],
+});
+
 describe('HooksPage — bind topic verifier', () => {
   it('feeds the verifier picker from listHookVerifiers and binds with the parsed body', async () => {
     const user = userEvent.setup({ delay: null });
@@ -770,11 +781,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -812,11 +825,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -840,7 +855,7 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     expect(await screen.findByText('No webhook verifiers registered.')).toBeInTheDocument();
@@ -857,7 +872,7 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     expect(await screen.findByText('verifiers boom')).toBeInTheDocument();
@@ -877,7 +892,7 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await screen.findByRole('button', { name: 'Bind verifier' });
@@ -901,11 +916,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -932,11 +949,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -958,10 +977,10 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
-    const form = screen.getByRole('form', { name: 'Bind topic verifier' });
+    const form = await screen.findByRole('form', { name: 'Bind topic verifier' });
     await user.type(within(form).getByLabelText('Topic'), 'events.created');
     await openSelect(user, 'Verifier');
     await user.click(await screen.findByRole('option', { name: 'shared_secret' }));
@@ -993,12 +1012,14 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await screen.findByRole('button', { name: 'Bind verifier' });
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     expect(await screen.findByText(/Replaces the current/)).toBeInTheDocument();
@@ -1013,12 +1034,12 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
-    const topic = within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
-      'Topic',
-    );
+    const topic = within(
+      await screen.findByRole('form', { name: 'Bind topic verifier' }),
+    ).getByLabelText('Topic');
     await user.type(topic, 'constructor');
 
     expect(topic).toHaveValue('constructor');
@@ -1046,7 +1067,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.click(
@@ -1081,7 +1102,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.click(
@@ -1112,7 +1133,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.click(
@@ -1148,7 +1169,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     // Topic A: open the confirm, unbind, and it fails loudly.

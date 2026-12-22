@@ -1,4 +1,4 @@
-import { type ApiClient, ApiConflictError, ApiError } from '@tai42/api-client';
+import { type ApiClient, ApiConflictError, ApiError, apiRoutes } from '@tai42/api-client';
 import { cancelDialog, heldWrite } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,6 +16,8 @@ import {
   pendingItem,
   renderInbox,
   renderWithProviders,
+  scopedProjection,
+  settle,
   type StreamChannel,
   stubClient,
 } from './test-utils';
@@ -69,6 +71,63 @@ describe('InteractionsPage — answer submission', () => {
     await user.click(screen.getByRole('button', { name: 'Yes' }));
 
     expect(await screen.findByText('Interaction already answered')).toBeInTheDocument();
+  });
+});
+
+describe("InteractionsPage — what the session's grants offer", () => {
+  const OUTSIDE = 'Answering this question is outside your access.';
+  const READ = apiRoutes.get_api_interactions;
+
+  /** The inbox holding `item`, for a session admitting `routes`. */
+  async function renderFor(
+    routes: readonly { readonly path: string; readonly method: string }[],
+    item = pendingItem('q1', { question: 'Name?' }),
+  ): Promise<void> {
+    renderWithProviders(<InteractionsPage search={{}} />, {
+      client: stubClient({
+        channel: makeChannel(),
+        listInteractions: vi.fn().mockResolvedValue(interactionsPage([item])),
+      }),
+      projection: scopedProjection({
+        routes: routes.map(({ path, method }) => ({ path, methods: [method] })),
+      }),
+    });
+    await settle();
+  }
+
+  it('a session that only reads sees the question, a line for its answer and no cancel', async () => {
+    await renderFor([READ]);
+    expect(await screen.findByText('Name?')).toBeInTheDocument();
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+
+  it('a session admitting the answer alone is offered the answer', async () => {
+    await renderFor([READ, apiRoutes.post_api_interactions_interaction_id_answer]);
+    expect(await screen.findByLabelText('Your answer')).toBeInTheDocument();
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+
+  it('a session admitting the cancel alone is offered the cancel', async () => {
+    await renderFor([READ, apiRoutes.post_api_interactions_interaction_id_cancel]);
+    expect(await screen.findByRole('button', { name: 'Cancel question' })).toBeInTheDocument();
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
+  });
+
+  it('a session that only reads keeps the link of an external question', async () => {
+    await renderFor(
+      [READ],
+      pendingItem('q1', {
+        answer_format: 'external',
+        format_payload: { url: 'https://example.com/sign' },
+      }),
+    );
+    const card = await screen.findByTestId('external-link');
+    expect(within(card).getByRole('link')).toHaveAttribute('href', 'https://example.com/sign');
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
   });
 });
 

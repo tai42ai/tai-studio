@@ -95,10 +95,10 @@ describe('Storage — ownership', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByText('theirs')).toBeInTheDocument();
     expect(
-      within(table).getByRole('button', { name: 'Delete your files under mixed' }),
+      within(table).getByRole('button', { name: 'Delete files under mixed' }),
     ).toBeInTheDocument();
     expect(
-      within(table).queryByRole('button', { name: 'Delete your files under theirs' }),
+      within(table).queryByRole('button', { name: 'Delete files under theirs' }),
     ).not.toBeInTheDocument();
   });
 
@@ -111,7 +111,11 @@ describe('Storage — ownership', () => {
           .mockResolvedValue({ resources: [storedFile('docs/mine.md')] }),
         readStorageResource: vi.fn().mockResolvedValue(entry('docs/mine.md')),
       },
-      projection: scopedProjection([['GET', '/api/storage/resources']]),
+      projection: scopedProjection([
+        ['GET', '/api/storage/resources'],
+        ['GET', '/api/storage/entries/{resource_id:path}'],
+        ['GET', '/api/storage/resources/{resource_id:path}/content'],
+      ]),
     });
 
     const mine = await screen.findByRole('region', { name: 'docs/mine.md' });

@@ -9,7 +9,7 @@
  * Server state is surfaced loudly: loading → `Skeleton`, empty → `EmptyState`, and
  * any failed request → an always-visible `ErrorState` — never a silent empty render.
  */
-import type { HookParams } from '@tai42/api-client';
+import { apiRoutes, type HookParams } from '@tai42/api-client';
 import {
   Card,
   EmptyState,
@@ -18,6 +18,7 @@ import {
   ownsRecord,
   Skeleton,
   useApi,
+  useCanWrite,
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
@@ -73,6 +74,9 @@ function OpenHookDialog({
   }
 }
 
+const REGISTER_INVITE =
+  'Register a hook below to reach a tool, an agent or a session when a topic is published.';
+
 export function HooksList({
   topic,
   highlight,
@@ -92,6 +96,7 @@ export function HooksList({
     dialogs.open(next);
   };
   const { state } = useCapabilities();
+  const canRegister = useCanWrite(apiRoutes.post_api_hooks.path);
   const owned = (hook: HookParams): boolean => ownsRecord(state, hook.owner);
 
   const trimmedTopic = topic.trim();
@@ -116,7 +121,7 @@ export function HooksList({
     body = (
       <EmptyState
         title="No hooks registered"
-        description="Register a hook below to reach a tool, an agent or a session when a topic is published."
+        description={canRegister ? REGISTER_INVITE : undefined}
       />
     );
   } else {

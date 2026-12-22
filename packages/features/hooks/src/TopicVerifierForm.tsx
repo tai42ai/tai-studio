@@ -16,15 +16,7 @@
  * inline notice of the binding it will replace. Any 4xx surfaces verbatim in a loud
  * inline `ErrorState`.
  */
-import {
-  Button,
-  Card,
-  errorMessage,
-  ErrorState,
-  Field,
-  Textarea,
-  TextInput,
-} from '@tai42/studio-sdk';
+import { Button, errorMessage, ErrorState, Field, Textarea, TextInput } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { useTopicVerifierForm } from './useTopicVerifierForm';
@@ -35,87 +27,82 @@ export function TopicVerifierForm(): ReactNode {
   const listId = 'topic-verifier-topics';
 
   return (
-    <Card>
-      <h2 style={{ margin: '0 0 var(--tai-space-4)', fontSize: 'var(--tai-text-lg)' }}>
-        Bind topic verifier
-      </h2>
-      <form
-        aria-label="Bind topic verifier"
-        onSubmit={form.onSubmit}
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
+    <form
+      aria-label="Bind topic verifier"
+      onSubmit={form.onSubmit}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
+    >
+      {form.hooksQuery.isLoadingError ? (
+        <p role="alert" style={{ margin: 0, color: 'var(--tai-color-warn-text)' }}>
+          Could not load existing hooks: {errorMessage(form.hooksQuery.error)}. Topic suggestions
+          and replace detection are unavailable; a bind will still replace any existing binding on
+          this topic.
+        </p>
+      ) : null}
+      <Field
+        label="Topic"
+        description="The webhook topic to lock. Its public ingress is OPEN until a verifier is bound."
+        error={form.submitted && form.topicMissing ? 'A topic is required.' : undefined}
       >
-        {form.hooksQuery.isLoadingError ? (
-          <p role="alert" style={{ margin: 0, color: 'var(--tai-color-warn-text)' }}>
-            Could not load existing hooks: {errorMessage(form.hooksQuery.error)}. Topic suggestions
-            and replace detection are unavailable; a bind will still replace any existing binding on
-            this topic.
-          </p>
-        ) : null}
-        <Field
-          label="Topic"
-          description="The webhook topic to lock. Its public ingress is OPEN until a verifier is bound."
-          error={form.submitted && form.topicMissing ? 'A topic is required.' : undefined}
-        >
-          <TextInput
-            value={form.topic}
-            list={listId}
-            placeholder="e.g. events.created"
-            autoComplete="off"
-            onChange={(event) => {
-              form.setTopic(event.target.value);
-            }}
-          />
-          <datalist id={listId}>
-            {form.topicSuggestions.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-        </Field>
-        {form.existingBinding !== undefined ? (
-          <p role="status" style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
-            Replaces the current <strong>{form.existingBinding.verifier}</strong> binding on this
-            topic.
-          </p>
-        ) : null}
-
-        <VerifierSelectField
-          verifiersQuery={form.verifiersQuery}
-          verifier={form.verifier}
-          setVerifier={form.setVerifier}
-          submitted={form.submitted}
-          verifierMissing={form.verifierMissing}
-          catalogEmpty={form.catalogEmpty}
+        <TextInput
+          value={form.topic}
+          list={listId}
+          placeholder="e.g. events.created"
+          autoComplete="off"
+          onChange={(event) => {
+            form.setTopic(event.target.value);
+          }}
         />
+        <datalist id={listId}>
+          {form.topicSuggestions.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+      </Field>
+      {form.existingBinding !== undefined ? (
+        <p role="status" style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
+          Replaces the current <strong>{form.existingBinding.verifier}</strong> binding on this
+          topic.
+        </p>
+      ) : null}
 
-        <Field
-          label="Config (JSON)"
-          description='A JSON object of verifier config. The shared_secret verifier takes {"header": "…", "secret_env": "…"} — secret_env is the ENV VAR NAME, never the secret value. Blank means none.'
-          error={form.configError ?? undefined}
+      <VerifierSelectField
+        verifiersQuery={form.verifiersQuery}
+        verifier={form.verifier}
+        setVerifier={form.setVerifier}
+        submitted={form.submitted}
+        verifierMissing={form.verifierMissing}
+        catalogEmpty={form.catalogEmpty}
+      />
+
+      <Field
+        label="Config (JSON)"
+        description='A JSON object of verifier config. The shared_secret verifier takes {"header": "…", "secret_env": "…"} — secret_env is the ENV VAR NAME, never the secret value. Blank means none.'
+        error={form.configError ?? undefined}
+      >
+        <Textarea
+          value={form.config}
+          rows={4}
+          spellCheck={false}
+          placeholder='{ "header": "X-Signature", "secret_env": "EVENTS_SECRET" }'
+          onChange={(event) => {
+            form.setConfig(event.target.value);
+          }}
+        />
+      </Field>
+
+      {form.mutation.isError ? <ErrorState message={errorMessage(form.mutation.error)} /> : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={form.catalogEmpty}
+          pending={form.mutation.isPending}
+          pendingLabel="Binding"
         >
-          <Textarea
-            value={form.config}
-            rows={4}
-            spellCheck={false}
-            placeholder='{ "header": "X-Signature", "secret_env": "EVENTS_SECRET" }'
-            onChange={(event) => {
-              form.setConfig(event.target.value);
-            }}
-          />
-        </Field>
-
-        {form.mutation.isError ? <ErrorState message={errorMessage(form.mutation.error)} /> : null}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={form.catalogEmpty}
-            pending={form.mutation.isPending}
-            pendingLabel="Binding"
-          >
-            Bind verifier
-          </Button>
-        </div>
-      </form>
-    </Card>
+          Bind verifier
+        </Button>
+      </div>
+    </form>
   );
 }

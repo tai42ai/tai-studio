@@ -17,7 +17,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
 import { ToolExtensionsCard } from './ToolExtensionsCard';
 
 const available: Extension[] = [
@@ -48,6 +48,7 @@ function baseClient(overrides: StubApiClient = {}): StubApiClient {
 describe('ToolExtensionsCard', () => {
   it('renders the current combos as badge rows', async () => {
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient(),
     });
 
@@ -59,6 +60,7 @@ describe('ToolExtensionsCard', () => {
   it('seeds the builder with the current combos when the dialog opens', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient(),
     });
 
@@ -77,6 +79,7 @@ describe('ToolExtensionsCard', () => {
     // A never-resolving load keeps the card in its skeleton — the builder never
     // mounts pre-resolve, so no unknown-name note can flash.
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({
         getToolExtensions: vi.fn().mockReturnValue(new Promise<never>(() => undefined)),
       }),
@@ -89,6 +92,7 @@ describe('ToolExtensionsCard', () => {
     const user = userEvent.setup();
     // `gone` was authored earlier but its plugin has since been removed.
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({
         getToolExtensions: vi.fn().mockResolvedValue({ combos: [['gone']], available }),
       }),
@@ -103,6 +107,7 @@ describe('ToolExtensionsCard', () => {
     const user = userEvent.setup();
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -123,6 +128,7 @@ describe('ToolExtensionsCard', () => {
     };
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({
         getToolExtensions: vi.fn().mockResolvedValue({ combos: [[configElement]], available }),
         setToolExtensions,
@@ -145,6 +151,7 @@ describe('ToolExtensionsCard', () => {
     const user = userEvent.setup();
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -170,6 +177,7 @@ describe('ToolExtensionsCard', () => {
     const refusal = 'unknown extension: marka';
     const setToolExtensions = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -193,6 +201,7 @@ describe('ToolExtensionsCard', () => {
       "tool 'shout' extensions are also mapped by other config(s) (mcp:remote); consolidate the mapping into the providing config first";
     const setToolExtensions = vi.fn().mockRejectedValue(new ApiError(message, 409));
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -208,6 +217,7 @@ describe('ToolExtensionsCard', () => {
     const message = "unknown extension 'nope'";
     const setToolExtensions = vi.fn().mockRejectedValue(new ApiError(message, 400));
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -224,6 +234,7 @@ describe('ToolExtensionsCard', () => {
       <ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />,
       {
         client: baseClient(),
+        projection: fullProjection(),
       },
     );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
@@ -268,6 +279,7 @@ describe('ToolExtensionsCard', () => {
       },
     });
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -313,6 +325,7 @@ describe('ToolExtensionsCard', () => {
       },
     ];
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ listPresets: vi.fn().mockResolvedValue(presets) }),
     });
 
@@ -335,6 +348,7 @@ describe('ToolExtensionsCard', () => {
 
   it('shows a loud error state when the extensions load fails (a listed tool 404 is real)', async () => {
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({
         getToolExtensions: vi
           .fn()
@@ -353,6 +367,7 @@ describe('ToolExtensionsCard', () => {
     // otherwise offer an editor whose save the manifest route rejects.
     const listPresets = vi.fn().mockRejectedValue(new ApiError('forbidden', 403));
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ listPresets }),
     });
 
@@ -414,6 +429,7 @@ describe('ToolExtensionsCard', () => {
       },
     });
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -436,6 +452,7 @@ describe('ToolExtensionsCard', () => {
   it('renders the flat apply-result success line after a single-process save', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient(),
     });
 
@@ -476,6 +493,7 @@ describe('ToolExtensionsCard', () => {
       },
     ];
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ listPresets: vi.fn().mockResolvedValue(presets) }),
     });
 
@@ -489,6 +507,7 @@ describe('ToolExtensionsCard', () => {
     const user = userEvent.setup();
     const setToolExtensions = vi.fn().mockResolvedValue(localApply);
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions }),
     });
 
@@ -516,6 +535,7 @@ describe('ToolExtensionsCard — a failed save that carries a recycle roll', () 
   it('shows the roll beside the error', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
       client: baseClient({ setToolExtensions: vi.fn().mockRejectedValue(failureWithRoll()) }),
     });
 

@@ -3,16 +3,18 @@
  * page under its header, the form in the middle and, for a template that exists, the rail with
  * its *Versions* and *Sharing*. The owner's acts — Save, Roll back, Share… and the header's
  * Delete — are offered to the template's owner once it is read, each where their access reaches
- * it; any other session reads the template only. The page waits for the reads the form opens on
- * — the template, its history and the deployment's defaults — and walls a failed opening read
- * with Retry. A re-read of them, asked for or not, that lands refreshes the rail, the sharing,
- * the next version number and an unchanged draft; a changed draft holds through it. One that
- * fails is said above the editor with Retry, the form kept on its last copy. A save re-reads the
- * template and its history before it reads as landed; a rollback or a reload drops the draft and
- * reopens the form on the copy read, waiting for it as for an opening read, with focus on Save;
- * a rollback whose confirm was cancelled reads the copy again and keeps the draft. A new agent's
- * save opens its own page unless the person has left the form, and a delete that lands closes
- * the form and returns to the explorer, unless the person has left the agent's page.
+ * it; any other session reads the template only. A new agent's form is offered where the caller
+ * may create one, and a line stands in its place otherwise. The page waits for the reads the
+ * form opens on — the template, its history and the deployment's defaults — and walls a failed
+ * opening read with Retry. A re-read of them, asked for or not, that lands refreshes the rail,
+ * the sharing, the next version number and an unchanged draft; a changed draft holds through
+ * it. One that fails is said above the editor with Retry, the form kept on its last copy. A
+ * save re-reads the template and its history before it reads as landed; a rollback or a reload
+ * drops the draft and reopens the form on the copy read, waiting for it as for an opening read,
+ * with focus on Save; a rollback whose confirm was cancelled reads the copy again and keeps the
+ * draft. A new agent's save opens its own page unless the person has left the form, and a
+ * delete that lands closes the form and returns to the explorer, unless the person has left the
+ * agent's page.
  */
 import { type AgentDefaults, apiRoutes } from '@tai42/api-client';
 import {
@@ -45,6 +47,7 @@ import { useAgentDefaults, useAgentTemplate, useAgentVersions } from './agent-re
 import { AgentEditorForm } from './AgentEditorForm';
 import { AgentSharingRail } from './AgentSharingRail';
 import { AgentVersionsRail } from './AgentVersionsRail';
+import { CreatingAgentsOutside, useCanCreateAgent } from './create-agent-access';
 import { DeleteAgentDialog } from './DeleteAgentDialog';
 import { agentsListKey, agentTemplateKey, agentVersionsKey, myLimitsKey } from './keys';
 
@@ -207,9 +210,44 @@ function ExistingAgentEditor({
   );
 }
 
+/** The new agent's page for a caller who may not create one, once their access is known. */
+function NewAgentOutside(): ReactNode {
+  const { state } = useCapabilities();
+  return state.status === 'loading' ? <EditorLoading /> : <CreatingAgentsOutside />;
+}
+
+/** The editor once the defaults its form opens on are read. */
+function EditorBody({
+  name,
+  offers,
+  defaults,
+  lineEnds,
+}: {
+  readonly name: string | null;
+  readonly offers: OwnerOffers;
+  readonly defaults: ReturnType<typeof useAgentDefaults>;
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  if (defaults.isLoadingError) {
+    return (
+      <ErrorState
+        message={`The agent defaults could not be loaded: ${errorMessage(defaults.error)}`}
+        onRetry={() => void defaults.refetch()}
+      />
+    );
+  }
+  if (defaults.data === undefined) return <EditorLoading />;
+  if (name === null) return <NewAgentEditor defaults={defaults.data} lineEnds={lineEnds} />;
+  return (
+    <ExistingAgentEditor name={name} offers={offers} defaults={defaults.data} lineEnds={lineEnds} />
+  );
+}
+
 export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPageProps): ReactNode {
   const navigate = useAppNavigate();
-  const defaults = useAgentDefaults();
+  const canCreate = useCanCreateAgent();
+  const formOffered = name !== null || canCreate;
+  const defaults = useAgentDefaults({ enabled: formOffered });
   const template = useAgentTemplate(name);
   const offers = useOwnerOffers(template.data?.owner);
   const dialogs = useOpenDialog<{ readonly name: string }>();
@@ -224,31 +262,6 @@ export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPage
     });
     navigate('agents', {}, { replace: true });
   });
-
-  let body: ReactNode;
-  if (deleted) {
-    body = null;
-  } else if (defaults.isLoadingError) {
-    body = (
-      <ErrorState
-        message={`The agent defaults could not be loaded: ${errorMessage(defaults.error)}`}
-        onRetry={() => void defaults.refetch()}
-      />
-    );
-  } else if (defaults.data === undefined) {
-    body = <EditorLoading />;
-  } else if (name === null) {
-    body = <NewAgentEditor defaults={defaults.data} lineEnds={lineEnds} />;
-  } else {
-    body = (
-      <ExistingAgentEditor
-        name={name}
-        offers={offers}
-        defaults={defaults.data}
-        lineEnds={lineEnds}
-      />
-    );
-  }
 
   return (
     <DirtyGuardBoundary>
@@ -273,7 +286,11 @@ export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPage
         />
         {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
         <FailedRefreshBoundary noun={name ?? 'the agent defaults'} reads={[defaults]}>
-          {body}
+          {deleted ? null : formOffered ? (
+            <EditorBody name={name} offers={offers} defaults={defaults} lineEnds={lineEnds} />
+          ) : (
+            <NewAgentOutside />
+          )}
         </FailedRefreshBoundary>
       </Stack>
       {dialog !== null ? (

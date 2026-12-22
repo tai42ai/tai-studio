@@ -9,6 +9,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  OutsideAccessNote,
   Skeleton,
   useApi,
   useCanWrite,
@@ -20,7 +21,6 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { stateTemplatesKey } from './keys';
 import { TemplateSavedLine } from './MigrationSavedLine';
-import { OutsideAccessNote } from './OutsideAccessNote';
 import { TemplateCatalogTable } from './TemplateCatalogTable';
 import { TemplateReplaceDialog } from './TemplateReplaceDialog';
 import { useTemplateUpload } from './useTemplateUpload';

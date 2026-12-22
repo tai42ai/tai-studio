@@ -55,9 +55,9 @@ export function storedFileActs(
   ownership: StoredFileOwnership,
   doors: StorageDoors,
 ): { readonly shareRow: StoredFileRow | null; readonly deleteDoor: StorageDoor | null } {
-  if (ownership.kind === 'none') return { shareRow: null, deleteDoor: doors.deleteDoor };
+  if (ownership.kind === 'none') return { shareRow: null, deleteDoor: doors.deleteFile };
   if (ownership.kind === 'unknown' || !ownership.owned) return { shareRow: null, deleteDoor: null };
-  return { shareRow: doors.share ? ownership.row : null, deleteDoor: doors.deleteDoor };
+  return { shareRow: doors.share ? ownership.row : null, deleteDoor: doors.deleteFile };
 }
 
 function StoredFileShareDialog({

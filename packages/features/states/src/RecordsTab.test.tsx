@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PENDING_SAVES_CARD_ID } from './PendingSavesCard';
 import { RecordsTab } from './RecordsTab';
-import { expectInScrollRegion, renderWithProviders, type StubApiClient } from './test-utils';
+import { expectInScrollRegion, renderWithFullAccess, type StubApiClient } from './test-utils';
 
 const state = {
   name: 'profile',
@@ -46,7 +46,7 @@ function client(over: Partial<StubApiClient> = {}): StubApiClient {
 describe('RecordsTab', () => {
   it('the lookup form opens a record by kind + key + target', async () => {
     const user = userEvent.setup({ delay: null });
-    const { navigate } = renderWithProviders(<RecordsTab state={state} />, { client: client() });
+    const { navigate } = renderWithFullAccess(<RecordsTab state={state} />, { client: client() });
     await user.type(await screen.findByLabelText('Key'), 'p-1');
     await user.type(screen.getByLabelText('Target name'), 'assistant');
     await user.click(screen.getByRole('button', { name: 'Lookup' }));
@@ -59,7 +59,7 @@ describe('RecordsTab', () => {
 
   it('the subjects browser lists a kind and opens a row', async () => {
     const user = userEvent.setup({ delay: null });
-    const { navigate } = renderWithProviders(<RecordsTab state={state} />, { client: client() });
+    const { navigate } = renderWithFullAccess(<RecordsTab state={state} />, { client: client() });
     // The subjects table row renders its key.
     const subjectsCard = (await screen.findByText('Subjects')).closest('div');
     expect(subjectsCard).not.toBeNull();
@@ -74,7 +74,7 @@ describe('RecordsTab', () => {
   });
 
   it('the subjects browser shows the row Updated timestamp (full ISO on title)', async () => {
-    renderWithProviders(<RecordsTab state={state} />, { client: client() });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client() });
     // The Updated cell carries the exact instant on `title` — the epoch-seconds
     // `updated_at` rendered as its UTC ISO, deterministic across locales.
     expect(await screen.findByTitle('2026-01-01T00:00:00.000Z')).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('RecordsTab', () => {
 
   it('the content search matches records and opens a hit', async () => {
     const user = userEvent.setup({ delay: null });
-    const { navigate } = renderWithProviders(<RecordsTab state={state} />, {
+    const { navigate } = renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         searchStateRecords: vi.fn().mockResolvedValue({
           matches: [subjectRow],
@@ -105,7 +105,7 @@ describe('RecordsTab', () => {
 
   it('scrolls each table in its own named region', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         searchStateRecords: vi
           .fn()
@@ -141,7 +141,7 @@ describe('RecordsTab', () => {
         next_cursor: null,
         held: [],
       });
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ listStateSubjects }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ listStateSubjects }) });
     await screen.findByText('Subjects');
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
     await waitFor(() => {
@@ -152,7 +152,7 @@ describe('RecordsTab', () => {
 
   it('a known target fills the lookup target', async () => {
     const user = userEvent.setup({ delay: null });
-    const { navigate } = renderWithProviders(<RecordsTab state={state} />, {
+    const { navigate } = renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         listConversationRoutes: vi
           .fn()
@@ -172,7 +172,7 @@ describe('RecordsTab', () => {
 
   it('searches the known targets', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         listConversationRoutes: vi.fn().mockResolvedValue({
           items: [
@@ -191,7 +191,7 @@ describe('RecordsTab', () => {
   });
 
   it('a subjects read error surfaces loudly', async () => {
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         listStateSubjects: vi.fn().mockRejectedValue(new Error('subjects down')),
       }),
@@ -201,7 +201,7 @@ describe('RecordsTab', () => {
 
   it('a content search with no hits shows the no-matches state', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<RecordsTab state={state} />, { client: client() });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client() });
     await user.type(await screen.findByLabelText('Filters (JSON)'), '{{"x":"nope"}');
     await user.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText('No matches')).toBeInTheDocument();
@@ -209,7 +209,7 @@ describe('RecordsTab', () => {
 
   it('a content search error surfaces loudly', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({ searchStateRecords: vi.fn().mockRejectedValue(new Error('search down')) }),
     });
     await user.type(await screen.findByLabelText('Filters (JSON)'), '{{"a":"x"}');
@@ -222,7 +222,7 @@ describe('RecordsTab', () => {
     const searchStateRecords = vi
       .fn()
       .mockResolvedValue({ matches: [], next_cursor: null, held: [] });
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ searchStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ searchStateRecords }) });
     // A bare scalar is not a containment object.
     await user.type(await screen.findByLabelText('Filters (JSON)'), 'warm');
     await user.click(screen.getByRole('button', { name: 'Search' }));
@@ -234,7 +234,7 @@ describe('RecordsTab', () => {
 
   it('a failed targets read surfaces inline while the free-entry target stays usable', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         listConversationRoutes: vi.fn().mockRejectedValue(new Error('targets down')),
       }),
@@ -249,7 +249,7 @@ describe('RecordsTab', () => {
   });
 
   it('a 501 from the targets read shows FeatureDisabled', async () => {
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         listConversationRoutes: vi.fn().mockRejectedValue(new ApiError('no store', 501)),
       }),
@@ -259,7 +259,7 @@ describe('RecordsTab', () => {
 
   it('a 501 from the content search shows FeatureDisabled', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         searchStateRecords: vi.fn().mockRejectedValue(new ApiError('no store', 501)),
       }),
@@ -281,7 +281,7 @@ describe('RecordsTab', () => {
     card.scrollIntoView = scrollIntoView;
     document.body.appendChild(card);
     try {
-      renderWithProviders(<RecordsTab state={state} />, {
+      renderWithFullAccess(<RecordsTab state={state} />, {
         client: client({
           listStateSubjects: vi
             .fn()
@@ -300,14 +300,14 @@ describe('RecordsTab', () => {
   });
 
   it('shows no held line when no subject is held', async () => {
-    renderWithProviders(<RecordsTab state={state} />, { client: client() });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client() });
     await screen.findByText('p-1');
     expect(screen.queryByTestId('held-subjects-line')).toBeNull();
   });
 
   it('the content search names the held subjects among its hits', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<RecordsTab state={state} />, {
+    renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({
         searchStateRecords: vi.fn().mockResolvedValue({
           matches: [subjectRow],
@@ -340,7 +340,7 @@ describe('RecordsTab — check records against the schema', () => {
       .fn()
       .mockResolvedValueOnce({ checked: 50, items: [misfit('p-7')], next_cursor: 'c2', held: [] })
       .mockResolvedValueOnce({ checked: 30, items: [], next_cursor: null, held: [] });
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
     await user.click(await screen.findByRole('button', { name: 'Check records' }));
     await waitFor(() => {
       expect(checkStateRecords).toHaveBeenCalledTimes(2);
@@ -376,7 +376,7 @@ describe('RecordsTab — check records against the schema', () => {
     const checkStateRecords = vi
       .fn()
       .mockResolvedValue({ checked: 1, items: [], next_cursor: null, held: [] });
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
     // The card's own kind select (scoped past the lookup/browse ones), then the Check button.
     const checkCard = (await screen.findByText('Check records against the schema')).closest(
       'div',
@@ -402,7 +402,7 @@ describe('RecordsTab — check records against the schema', () => {
       next_cursor: null,
       held: [],
     });
-    const { navigate } = renderWithProviders(<RecordsTab state={state} />, {
+    const { navigate } = renderWithFullAccess(<RecordsTab state={state} />, {
       client: client({ checkStateRecords }),
     });
     await user.click(await screen.findByRole('button', { name: 'Check records' }));
@@ -423,7 +423,7 @@ describe('RecordsTab — check records against the schema', () => {
     const checkStateRecords = vi
       .fn()
       .mockResolvedValue({ checked: 5, items: [], next_cursor: null, held: [] });
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
     await user.click(await screen.findByRole('button', { name: 'Check records' }));
     expect(await screen.findByText('All records fit')).toBeInTheDocument();
     expect(screen.getByTestId('check-summary')).toHaveTextContent('5 checked — 0 do not fit');
@@ -437,7 +437,7 @@ describe('RecordsTab — check records against the schema', () => {
       next_cursor: null,
       held: [{ save_id: '7', held_by: '7', subjects: [subject] }],
     });
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
     await user.click(await screen.findByRole('button', { name: 'Check records' }));
     const line = await screen.findByTestId('held-subjects-line');
     expect(line).toHaveTextContent(/^1 subject\(s\) on this state are held/);
@@ -446,7 +446,7 @@ describe('RecordsTab — check records against the schema', () => {
   it('reads a 501 as a muted not-enabled note, never an alert', async () => {
     const user = userEvent.setup({ delay: null });
     const checkStateRecords = vi.fn().mockRejectedValue(new ApiError('no store', 501));
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
     await user.click(await screen.findByRole('button', { name: 'Check records' }));
     expect(await screen.findByTestId('check-disabled')).toHaveTextContent(
       /Checking records is not enabled on this deployment/,
@@ -462,7 +462,7 @@ describe('RecordsTab — check records against the schema', () => {
       .mockResolvedValueOnce({ checked: 50, items: [misfit('p-7')], next_cursor: 'c2', held: [] })
       .mockRejectedValueOnce(new Error('page 2 down'))
       .mockResolvedValueOnce({ checked: 30, items: [misfit('p-9')], next_cursor: null, held: [] });
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
     await user.click(await screen.findByRole('button', { name: 'Check records' }));
     // The failure is loud, and the partial aggregate stays on screen (never a silent truncation).
     expect(await screen.findByText('page 2 down')).toBeInTheDocument();

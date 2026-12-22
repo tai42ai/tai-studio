@@ -1,10 +1,10 @@
 /**
- * The agents surface. Its route search picks the screen: `?agent=` the editor of one
- * template, `?create=` the editor of a new one, and otherwise the explorer of the
- * caller's templates under the page header, with the "New agent" action, the templates
- * limit line and the notice of a failed re-read. The page holds one line for a write the
- * server refused once its dialog or its form is gone, said under the header of the screen the
- * person is on when it ends.
+ * The agents surface. Its route search picks the screen: `?agent=` the editor of one template,
+ * `?create=` the editor of a new one, and otherwise the explorer of the caller's templates under
+ * the page header, with the "New agent" action where the caller may create one, the templates
+ * limit line and the notice of a failed re-read. The page holds one line for a write the server
+ * refused once its dialog or its form is gone, said under the header of the screen the person is
+ * on when it ends.
  */
 import type { MeLimits } from '@tai42/api-client';
 import {
@@ -24,6 +24,7 @@ import type { ReactNode } from 'react';
 import { useMyLimits } from './agent-reads';
 import { AgentEditorPage } from './AgentEditorPage';
 import { AgentExplorer, NewAgentButton } from './AgentExplorer';
+import { CreatingAgentsOutside, useCanCreateAgent } from './create-agent-access';
 import { useAgentCatalog } from './useAgentCatalog';
 
 /** The page header's limits line: the caller's templates against its limit. */
@@ -48,14 +49,16 @@ function AgentExplorerPage({
 }): ReactNode {
   const catalog = useAgentCatalog();
   const limits = useMyLimits();
+  const canCreate = useCanCreateAgent();
   return (
     <Stack gap={6}>
       <PageHeader
         eyebrow="Capabilities"
         title="Agents"
         description={limitsLine(limits)}
-        actions={<NewAgentButton />}
+        actions={canCreate ? <NewAgentButton /> : undefined}
       />
+      {canCreate ? null : <CreatingAgentsOutside />}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="agents" reads={[catalog.agentsQuery, catalog.metaQuery, limits]}>
         <AgentExplorer catalog={catalog} search={search} lineEnds={lineEnds} />

@@ -29,7 +29,7 @@ function Panel(): ReactNode {
   return (
     <ServicesPanel
       reads={useConnectionsReads()}
-      canConnect
+      mayConnect={() => true}
       onConnect={onConnect}
       offersOf={() => []}
       onInstall={vi.fn()}

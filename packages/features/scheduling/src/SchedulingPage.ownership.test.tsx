@@ -170,7 +170,7 @@ describe('SchedulingPage — a write that ends after its dialog was cancelled', 
   }
 
   async function addSent(user: User, sent: ReturnType<typeof heldWrite>): Promise<void> {
-    await user.click(screen.getByRole('button', { name: 'Add schedule' }));
+    await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Name'), 'sent');
     const picker = await dialog.findByRole('combobox', { name: 'Tool' });

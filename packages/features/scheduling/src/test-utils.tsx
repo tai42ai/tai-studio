@@ -184,8 +184,9 @@ export async function clickWhenInteractable(
   await user.click(element);
 }
 
-/** The routes of a role that shares and deletes schedules. */
+/** The routes of a role that adds, shares and deletes schedules. */
 const SCHEDULE_WRITE_ROUTES: MeProjection['routes'] = [
+  { path: apiRoutes.post_api_schedules.path, methods: ['POST'] },
   { path: apiRoutes.delete_api_schedules_schedule_name.path, methods: ['DELETE'] },
   { path: apiRoutes.post_api_schedules_schedule_name_share.path, methods: ['POST'] },
 ];

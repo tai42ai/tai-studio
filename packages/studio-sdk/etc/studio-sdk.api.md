@@ -271,6 +271,7 @@ export function answeringControlOf(card: HTMLElement): HTMLElement | undefined;
 // @public (undocumented)
 export interface AnswerInteraction {
     readonly failure: string | null;
+    readonly mayAnswer: boolean;
     // (undocumented)
     readonly pending: boolean;
     readonly reset: () => void;
@@ -2030,6 +2031,7 @@ export interface InteractionCardProps {
     readonly failure: string | null;
     // (undocumented)
     readonly interaction: StreamInteraction;
+    readonly mayAnswer: boolean;
     readonly onCancel?: () => void;
     readonly onSubmit: (body: InteractionAnswerBody) => void;
     readonly onSubmitStart: () => void;
@@ -2642,6 +2644,11 @@ export interface OpenTargetProps {
 
 // @public
 export function openTargetProps(input: OpenTargetOptions): OpenTargetProps;
+
+// @public (undocumented)
+export function OutsideAccessNote(input: {
+    readonly children: ReactNode;
+}): ReactNode;
 
 // @public
 export type OverflowAxis = 'horizontal' | 'vertical';

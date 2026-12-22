@@ -6,10 +6,8 @@
  * only for a caller who may write what it takes; a line stands in place of Declare state for a
  * caller who may not declare one.
  */
-import { Button, Spinner } from '@tai42/studio-sdk';
+import { Button, OutsideAccessNote, Spinner } from '@tai42/studio-sdk';
 import { type ChangeEvent, type ReactNode, useId, useRef } from 'react';
-
-import { OutsideAccessNote } from './OutsideAccessNote';
 
 export interface StatesToolbarProps {
   readonly refreshing: boolean;

@@ -10,9 +10,8 @@
  * under another kind is kept for a switch back and not sent.
  *
  * Two modes on one form. With no `initial` it is the blank create form. With an
- * `initial` hook (the per-row Edit door) it starts prefilled and saves back over it;
- * in edit mode it is chrome-free (its host `Dialog` supplies the surface) and closes
- * via `onClose` on success. A register POST is an upsert: the form watches the full
+ * `initial` hook (the per-row Edit door) it starts prefilled, saves back over it and
+ * closes via `onClose` on success. Its host supplies the surface and the heading. A register POST is an upsert: the form watches the full
  * hooks list and shows an inline replace notice the moment the typed name hits
  * another hook (never the one being edited). A failed request surfaces loudly and
  * inline: under the control of the member it names while that control is on screen,
@@ -22,7 +21,6 @@ import { type HookParams, refusedFieldFromError } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
-  Card,
   ErrorState,
   placeRefusal,
   StateBindingSection,
@@ -144,7 +142,7 @@ export function RegisterHookForm({
     mutation.mutate(result.params);
   };
 
-  const form = (
+  return (
     <form
       aria-label={editing ? 'Edit hook' : 'Register hook'}
       onSubmit={onSubmit}
@@ -203,17 +201,5 @@ export function RegisterHookForm({
         </Button>
       </div>
     </form>
-  );
-
-  // Edit mode renders chrome-free: the host `Dialog` supplies the panel and title.
-  if (editing) return form;
-
-  return (
-    <Card>
-      <h2 style={{ margin: '0 0 var(--tai-space-4)', fontSize: 'var(--tai-text-lg)' }}>
-        Register hook
-      </h2>
-      {form}
-    </Card>
   );
 }

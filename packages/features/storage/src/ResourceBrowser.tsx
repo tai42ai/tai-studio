@@ -37,6 +37,7 @@ export function ResourceBrowser({
   lineEnds,
 }: {
   readonly door: StorageDoor;
+  /** The door a folder's delete goes through; `null` where none is offered. */
   readonly deleteDoor: StorageDoor | null;
   readonly selected: string | undefined;
   /** The committed `?q=` value from the URL (`''` when the param is absent). */

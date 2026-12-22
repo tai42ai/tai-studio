@@ -43,7 +43,7 @@ describe('AgentsPage list', () => {
         agent({ name: 'triad', visibility: 'shared', shared_with: ['a', 'b', 'c'] }),
       ),
     });
-    renderWithProviders(<AgentsPage search={{}} />, client);
+    renderWithProviders(<AgentsPage search={{}} />, client, { projection: scopedProjection() });
 
     expect(await findAgentNames()).toEqual(['writer', 'relay', 'triad']);
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
