@@ -14,17 +14,17 @@
  * page's connector, makes the act its redirect stash says the flow still owes (install and
  * connect's share), and leaves the same line on the view it returned to; an owed share that
  * fails leaves its failure instead. A sign-in that ends without a connection leaves its
- * notice there instead. On the connect page the dialog it opens carries the notice, whatever
- * other act's line lands before it does, and the page shows nothing of it until that dialog
- * opens or is ruled out.
+ * notice on the view it returned to; on the connect page of its connector the dialog the page
+ * opens takes the notice where it still stands, and shows it itself.
  *
  * The last finished act's line stands on the view the person is on when it lands, or the
  * one the ending moves them to, until the person leaves that view, dismisses it, or
- * finishes another act; a refusal names its act and the connection's service; a share or unshare that
- * goes through leaves none; an act the server refused leaves its failure, an install, or a
- * server's add or removal, whose reload did not reach every worker its report, and a sign-in
- * that ended without a connection its notice, unless the dialog that started it is still open
- * and shows it; a sub-services change that needs the vendor's consent and got
+ * finishes another act — a connection made, before the share its flow may owe, and an install
+ * gone through among them; a refusal names its act and the connection's service; a share or
+ * unshare that goes through leaves none; an act the server refused leaves its failure, an
+ * install, or a server's add or removal, whose reload did not reach every worker its report,
+ * and a sign-in that ended without a connection its notice, unless the dialog that started it
+ * is still open and shows it; a sub-services change that needs the vendor's consent and got
  * no sign-in link says so; a disconnect from a record's detail returns to the list where
  * the person is still on that record.
  */
@@ -33,12 +33,13 @@ import {
   type ActEnd,
   type PageProps,
   useAppNavigate,
+  useLandedOn,
   useLeaveWhereStillOn,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 import { useCallback, useMemo } from 'react';
 
-import type { ActLine } from './act-line';
+import { type ActLine, returnedNoticeOf } from './act-line';
 import type { FlowAnswer } from './connect-outcome';
 import { ConnectionDetail } from './connection-detail';
 import { connectionNamesOf } from './connection-names';
@@ -51,7 +52,6 @@ import type { ConnectRefusal } from './use-connect-flow';
 import { type ConnectLink, sameLink } from './use-connect-page';
 import type { ConnectionAct, ConnectionActFailure } from './use-connection-acts';
 import { useConnectionsReads } from './use-connections-reads';
-import { usePageLine } from './use-page-line';
 
 export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode {
   const reads = useConnectionsReads();
@@ -72,16 +72,15 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   );
   const leaveConnectPage = useLeaveWhereStillOn(link, toListReplacing, sameLink);
   const leaveDetail = useLeaveWhereStillOn(detailId, toList);
-  const line = usePageLine(detailId, pageConnector);
+  const line = useLandedOn<string | null, ActLine>(detailId);
   const lineEnded = (): void => {
     line.land(null);
   };
   const connected = (answer: FlowAnswer, connectorId: string | null): void => {
     line.land({ kind: 'connected', answer, connectorId });
-    line.dropReturned(connectorId);
   };
   const notConnected = (notice: OAuthNotice): void => {
-    line.land({ kind: 'not-connected', notice });
+    line.land({ kind: 'not-connected', notice, connector: null });
   };
   const connectFailed = ({ subject: { mode, connector }, error }: ConnectRefusal): void => {
     const words = connectionWordsOf(reads.signInKinds)(connector.id);
@@ -132,6 +131,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     signIn: { onFailed: notConnected },
     install: {
       act: {
+        onDone: lineEnded,
         onFailed: ({ name, error }) => {
           line.land({ kind: 'write-failed', scope: 'install', about: `install ${name}`, error });
         },
@@ -149,6 +149,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
   }, failed('share'));
   const resume = useOAuthRedirectResume({
     onSuccess: (made, flow) => {
+      lineEnded();
       const answer: FlowAnswer = { ...made, ask: flow?.ask ?? null };
       leaveConnectPage(flow === null ? null : { connector: flow.connector, ask: flow.ask });
       resumed.finish(answer, flow?.connector ?? null, flow?.pendingAct ?? null);
@@ -156,7 +157,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
     onFailure: (notice, flow) => {
       // A stash that cannot be read still brought the sign-in back here: the page it returned
       // to is its.
-      line.landReturned(flow?.connector ?? pageConnector, notice);
+      line.land({ kind: 'not-connected', notice, connector: flow?.connector ?? pageConnector });
     },
   });
 
@@ -168,7 +169,7 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
       reads={reads}
       lines={{
         line: line.on,
-        onDismiss: line.dismiss,
+        onDismiss: lineEnded,
         lineEnded,
         connected,
         connectFailed,
@@ -184,13 +185,14 @@ export function ConnectionsPage({ search }: PageProps<'connections'>): ReactNode
         connector: pageConnector,
         ask: pageAsk,
         resuming: resume.resuming || resumed.pending,
-        carried: line.carried,
+        carried: returnedNoticeOf(line.on, pageConnector),
         leave: leaveConnectPage,
       }}
-      onConnected={connected}
+      onConnected={lineEnded}
+      onFinished={connected}
       line={line.on}
-      onDismissLine={line.dismiss}
-      onCarriedTaken={line.takeCarried}
+      onDismissLine={lineEnded}
+      onCarriedTaken={lineEnded}
       ends={listEnds}
     />
   );

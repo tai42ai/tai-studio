@@ -59,7 +59,7 @@ function endsOfDialog(
     connect: { onFailed: dialogs.failureOfDialogAct(dialog, ends.connect.onFailed) },
     signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
     install: {
-      act: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.act.onFailed) },
+      act: dialogs.endOfDialogAct(dialog, ends.install.act),
       reload: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.reload.onFailed) },
     },
     server: {
@@ -73,6 +73,7 @@ export function ConnectionsScreen({
   reads,
   connectPage,
   onConnected,
+  onFinished,
   line,
   onDismissLine,
   onCarriedTaken,
@@ -80,12 +81,14 @@ export function ConnectionsScreen({
 }: {
   readonly reads: ConnectionsReads;
   readonly connectPage: ConnectPage;
+  /** A connection is made, before the act its flow may still owe: the former line ends. */
+  readonly onConnected: () => void;
   /** A finished connect's answer and the connector it was made on. */
-  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
+  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
-  /** The connect page's dialog opened with the notice the page carried to it. */
+  /** The connect page's dialog opened with the notice that stood as the line. */
   readonly onCarriedTaken: () => void;
   /** How each act the list starts ended. */
   readonly ends: ListActEnds;
@@ -133,11 +136,7 @@ export function ConnectionsScreen({
           />
         }
       />
-      <ActLineNotice
-        line={page.dialogAwaited ? null : line}
-        names={connectionNamesOf(reads)}
-        onDismiss={onDismissLine}
-      />
+      <ActLineNotice line={line} names={connectionNamesOf(reads)} onDismiss={onDismissLine} />
       <FailedRefreshBoundary
         noun="connections"
         reads={[
@@ -195,10 +194,13 @@ export function ConnectionsScreen({
             yours={yours}
             shared={shared}
             ends={endsOfDialog(dialogs, dialog, ends)}
-            onConnected={page.connected}
+            onConnected={(answer, connectorId) => {
+              onConnected();
+              page.connected(answer, connectorId);
+            }}
             onFinished={(answer, connectorId) => {
               dialogs.close(dialog);
-              onConnected(answer, connectorId);
+              onFinished(answer, connectorId);
             }}
             onNeedsCredentials={(connector) => {
               addFocus.onHandOff();

@@ -27,6 +27,7 @@ const names = connectionNamesOf({
 const failedOnList: ActLine = {
   kind: 'not-connected',
   notice: { kind: 'failed', message: 'denied' },
+  connector: null,
 };
 const REFUSED = new Error('share refused');
 const writeFailedOnList: ActLine = {

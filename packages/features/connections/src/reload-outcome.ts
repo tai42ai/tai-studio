@@ -4,7 +4,7 @@ import {
   type MarketplaceInstallResult,
   summarizeFleetFanout,
 } from '@tai42/api-client';
-import { hasFleetOutcome } from '@tai42/studio-sdk';
+import { type ActEnd, type ActFailure, hasFleetOutcome } from '@tai42/studio-sdk';
 
 type Reload = MarketplaceInstallResult['reload'];
 
@@ -17,6 +17,15 @@ export interface ReloadShort {
   readonly act: ReloadingChange;
   readonly service: string;
   readonly reload: Reload;
+}
+
+/**
+ * The ends of an act whose write may run a reload: the act's own, gone through or refused with
+ * `F`, and its reload's where one ran and fell short.
+ */
+export interface ReloadingActEnds<F> {
+  readonly act: ActEnd<void, F>;
+  readonly reload: ActFailure<ReloadShort>;
 }
 
 export interface ReloadOutcome {

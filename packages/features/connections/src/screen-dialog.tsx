@@ -124,6 +124,7 @@ export function ScreenDialogView({
           onShareFailed={ends.share.onFailed}
           onConnectFailed={ends.connect.onFailed}
           onNotConnected={ends.signIn.onFailed}
+          onInstallDone={ends.install.act.onDone}
           onInstallFailed={ends.install.act.onFailed}
           onInstallReloadShort={ends.install.reload.onFailed}
           onClose={onClose}

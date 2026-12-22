@@ -702,9 +702,11 @@ describe('a connect the person opened while a sign-in returning to the page stil
     const { startConnect, fail, search } = await pageResuming([]);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
     await fail();
-    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    expect(theDialog().queryByText('Sign-in failed')).not.toBeInTheDocument();
     submitKey('Connect');
     expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
     expect(startConnect).toHaveBeenCalledExactlyOnceWith({
       connector_id: 'acme_files',
       fields: { key: 'k' },
@@ -736,32 +738,51 @@ describe('a connect the person opened while a sign-in returning to the page stil
     expect(search()).toEqual({});
   });
 
-  it("on another service leaves its line, and the page's dialog opens saying why the sign-in failed", async () => {
+  it("on another service: the page's failed sign-in stands under the person's dialog until that connect's line replaces it; the page's dialog then opens plain", async () => {
     const { fail, search } = await pageResuming([], [acme, mail]);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
     await fail();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    expect(theDialog().queryByText('Sign-in failed')).not.toBeInTheDocument();
     submitKey('Connect');
-    const own = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
-    expect(within(own).getByText('Sign-in failed')).toBeInTheDocument();
-    expect(within(own).getByText('denied')).toBeInTheDocument();
-    expect(screen.getAllByText('Sign-in failed')).toHaveLength(1);
+    expect(await screen.findByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
     expect(screen.getByText('Connected.')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
     expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
   });
 
-  it("on another service, where no service carries the page's connector, keeps the sign-in's notice under its line until its Dismiss", async () => {
+  it("on a third service, where the sign-in was another service's: its failure is said while the person's dialog is open, until that connect's line replaces it", async () => {
+    window.sessionStorage.setItem(
+      OAUTH_REDIRECT_STORAGE_KEY,
+      JSON.stringify({
+        path: '/connections?connect=acme_files&ask=ask-9',
+        flow: { connector: 'acme_mail', ask: null, pendingAct: null },
+      }),
+    );
+    const drive = connector({ id: 'acme_drive', display_name: 'Acme Drive', ways: keyWay });
+    const { fail, search } = await pageResuming([], [acme, mail, drive]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Drive' }));
+    await fail();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    expect(screen.getByText('denied')).toBeInTheDocument();
+    expect(theDialog().queryByText('Sign-in failed')).not.toBeInTheDocument();
+    submitKey('Connect');
+    expect(await screen.findByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
+    expect(screen.getByText('Connected.')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+  });
+
+  it("on another service, where no service carries the page's connector, replaces the sign-in's notice by its line, and one Dismiss ends that", async () => {
     const { fail } = await pageResuming([], [mail]);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
     await fail();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
     submitKey('Connect');
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
-    const dismiss = (): void => {
-      fireEvent.click(screen.getByRole('button', { name: 'Dismiss notice' }));
-    };
-    dismiss();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notice' }));
     expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
-    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
-    dismiss();
     expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
   });
 

@@ -10,7 +10,7 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 
 import type { OAuthNotice } from './oauth';
 import { dropConnection, refreshConnection } from './refresh-connection';
-import type { ReloadShort } from './reload-outcome';
+import type { ReloadingActEnds } from './reload-outcome';
 import type { ConnectRefusal, ConnectSubject } from './use-connect-flow';
 
 /** Whether the session is an administrator: the share act is fenced. */
@@ -39,11 +39,8 @@ export interface InstallRefusal {
   readonly error: unknown;
 }
 
-/** The ends of an install that says something: refused, or gone through with a reload that fell short. */
-export interface InstallEnds {
-  readonly act: ActFailure<InstallRefusal>;
-  readonly reload: ActFailure<ReloadShort>;
-}
+/** The ends of an install: gone through or refused, and its reload where it fell short. */
+export type InstallEnds = ReloadingActEnds<InstallRefusal>;
 
 /** The ends of the acts a view runs on its listed connections. */
 export interface ConnectionActEnds {
@@ -54,7 +51,7 @@ export interface ConnectionActEnds {
   readonly connect: ActFailure<ConnectRefusal>;
   /** A sign-in that ended without a connection. */
   readonly signIn: ActFailure<OAuthNotice>;
-  /** One that goes through whole carries on in its dialog. */
+  /** The install's ends; one that goes through carries on in its dialog. */
   readonly install: InstallEnds;
 }
 

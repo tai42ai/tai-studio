@@ -31,6 +31,7 @@ import type { InstallRefusal } from './use-connection-acts';
 export function InstallStep({
   listing,
   onReady,
+  onDone,
   onFailed,
   onReloadShort,
   onClose,
@@ -38,6 +39,8 @@ export function InstallStep({
   readonly listing: MarketplaceSearchRow;
   /** The installed listing's connector, once this Studio lists it, and the reload its install ran. */
   readonly onReady: (connector: ConnectorView, reload: MarketplaceInstallResult['reload']) => void;
+  /** The install went through, whatever became of this step. */
+  readonly onDone: () => void;
   /** The install's refusal, whatever became of this step; the step shows it itself while mounted. */
   readonly onFailed: (refusal: InstallRefusal) => void;
   /**
@@ -79,6 +82,7 @@ export function InstallStep({
         onInstalled={(result) => {
           setInstalled(result);
           void queryClient.invalidateQueries();
+          onDone();
           const short = reloadShortOf('install', name, result.reload);
           if (short !== null) onReloadShort(short);
         }}

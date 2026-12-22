@@ -182,6 +182,7 @@ export function InstallAndConnectDialog({
   onShareFailed,
   onConnectFailed,
   onNotConnected,
+  onInstallDone,
   onInstallFailed,
   onInstallReloadShort,
   onClose,
@@ -208,6 +209,8 @@ export function InstallAndConnectDialog({
   readonly onConnectFailed: (refusal: ConnectRefusal) => void;
   /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
   readonly onNotConnected: (notice: OAuthNotice) => void;
+  /** The install went through, whatever became of this dialog. */
+  readonly onInstallDone: () => void;
   /** The install's refusal; this dialog shows it itself while it is open. */
   readonly onInstallFailed: (refusal: InstallRefusal) => void;
   /** The install's reload that fell short; this dialog reports it itself while it is open. */
@@ -234,6 +237,7 @@ export function InstallAndConnectDialog({
         <InstallStep
           listing={listing}
           onReady={onReady}
+          onDone={onInstallDone}
           onFailed={onInstallFailed}
           onReloadShort={onInstallReloadShort}
           onClose={onClose}

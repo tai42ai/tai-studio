@@ -35,7 +35,13 @@ import {
   signedIn,
   trustedCallback,
 } from './test-utils';
-import { renderPage, theirs } from './test-utils-page';
+import {
+  renderPage,
+  renderRoutedPage,
+  returnSignIn,
+  signInFailed,
+  theirs,
+} from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -338,6 +344,7 @@ describe('install and connect', () => {
         onShareFailed={vi.fn()}
         onConnectFailed={vi.fn()}
         onNotConnected={vi.fn()}
+        onInstallDone={vi.fn()}
         onInstallFailed={vi.fn()}
         onInstallReloadShort={vi.fn()}
         onClose={vi.fn()}
@@ -411,6 +418,29 @@ describe('install and connect', () => {
     expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
   });
 
+  it("ends a failed sign-in's notice as its connection is made, which a refused share does not bring back", async () => {
+    returnSignIn('connect=acme_mail');
+    const { search } = renderRoutedPage(
+      installScene({
+        completeOAuth: signInFailed(),
+        startConnect: vi.fn().mockResolvedValue(made),
+        shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+      }),
+      { connect: 'acme_mail' },
+    );
+    const notice = await screen.findByText('Sign-in failed');
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
+    const dialog = await connectEveryone();
+    expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
+    expect(screen.getAllByText(/share refused/)).toHaveLength(1);
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(search()).toEqual({});
+    await cancelDialog(dialog);
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
+  });
+
   it("whose share the server refused after its Cancel stands under the list's header", async () => {
     const share = deferred<unknown>();
     const shareConnection = vi.fn().mockReturnValue(share.promise);
@@ -477,9 +507,13 @@ describe('install and connect', () => {
   /** Open Install and connect on Acme Mail, press Install, Cancel, then `end` the install. */
   async function endInstallAfterCancel(
     end: (install: ReturnType<typeof deferred<unknown>>) => void,
+    overrides: Parameters<typeof renderPage>[0] = {},
   ): Promise<void> {
     const install = deferred<unknown>();
-    renderInstallScene({ installMarketplacePlugin: vi.fn().mockReturnValue(install.promise) });
+    renderInstallScene({
+      installMarketplacePlugin: vi.fn().mockReturnValue(install.promise),
+      ...overrides,
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
     const dialog = await screen.findByRole('dialog', { name: 'Install and connect Acme Mail' });
     fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
@@ -514,6 +548,20 @@ describe('install and connect', () => {
     await endInstallAfterCancel((install) => {
       install.resolve(installReceipt());
     });
+    expect(screen.queryByText(/was installed/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('whose install went through whole after its Cancel ends the line before it and says nothing', async () => {
+    returnSignIn();
+    await endInstallAfterCancel(
+      (install) => {
+        expect(screen.getByText('denied')).toBeInTheDocument();
+        install.resolve(installReceipt());
+      },
+      { completeOAuth: signInFailed() },
+    );
+    expect(screen.queryByText('denied')).not.toBeInTheDocument();
     expect(screen.queryByText(/was installed/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

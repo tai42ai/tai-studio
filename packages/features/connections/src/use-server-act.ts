@@ -5,11 +5,15 @@
  * runs whatever became of the dialog that started it.
  */
 import type { MarketplaceInstallResult } from '@tai42/api-client';
-import type { ActEnd, ActFailure } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { refreshServers } from './refresh-connection';
-import { type ReloadingChange, type ReloadShort, reloadShortOf } from './reload-outcome';
+import {
+  type ReloadingActEnds,
+  type ReloadingChange,
+  type ReloadShort,
+  reloadShortOf,
+} from './reload-outcome';
 
 type Reload = MarketplaceInstallResult['reload'];
 
@@ -27,11 +31,8 @@ export interface ServerActRefusal {
   readonly error: unknown;
 }
 
-/** The ends of an act on a server: the act's own, and its reload's where one ran and fell short. */
-export interface ServerActEnds {
-  readonly act: ActEnd<void, ServerActRefusal>;
-  readonly reload: ActFailure<ReloadShort>;
-}
+/** The ends of an act on a server. */
+export type ServerActEnds = ReloadingActEnds<ServerActRefusal>;
 
 /**
  * Tells `ends` how the act whose `answer` is awaited ended: its act went through or was refused, and,

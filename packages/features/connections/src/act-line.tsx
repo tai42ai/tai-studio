@@ -21,9 +21,10 @@ import type { ServerAct, ServerActRefusal } from './use-server-act';
 /**
  * A finished act's line, standing on the view the person is on when it lands, or the one the
  * ending moves them to, and dropped once they leave that view. `not-connected` is a sign-in
- * that ended without a connection, its `notice` saying how; `consent-required` a sub-services
- * change that needs the vendor's consent and got no sign-in link; `write-failed` an act the
- * server refused, `error` its rejected value and `about` the act and its subject;
+ * that ended without a connection, its `notice` saying how and its `connector` the one whose
+ * connect page's dialog may still open with that notice, `null` for none; `consent-required` a
+ * sub-services change that needs the vendor's consent and got no sign-in link; `write-failed`
+ * an act the server refused, `error` its rejected value and `about` the act and its subject;
  * `server-refused` an act on a server that was refused; `reload-short` an install, or a
  * server's add or removal, whose reload did not reach every worker. `connected` and
  * `consent-required` hold what their connector's words are found by, not the words: the reads
@@ -38,7 +39,11 @@ export type ActLine =
       readonly connectorId: string | null;
     }
   | { readonly kind: 'vendor-grant-live' }
-  | { readonly kind: 'not-connected'; readonly notice: OAuthNotice }
+  | {
+      readonly kind: 'not-connected';
+      readonly notice: OAuthNotice;
+      readonly connector: string | null;
+    }
   | { readonly kind: 'consent-required'; readonly connectionId: string }
   | {
       readonly kind: 'write-failed';
@@ -48,6 +53,16 @@ export type ActLine =
     }
   | ServerActRefusal
   | ReloadShort;
+
+/** The notice `line` holds for the connect page of `connector`; `null` where it holds none for it. */
+export function returnedNoticeOf(
+  line: ActLine | null,
+  connector: string | null,
+): OAuthNotice | null {
+  return line?.kind === 'not-connected' && connector !== null && line.connector === connector
+    ? line.notice
+    : null;
+}
 
 /** Each act on a server as its failure names it after "Could not". */
 const SERVER_ACT: Record<ServerAct, (service: string) => string> = {

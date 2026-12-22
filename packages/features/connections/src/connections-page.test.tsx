@@ -36,7 +36,14 @@ import {
   trustedCallback,
   twoWayConnector,
 } from './test-utils';
-import { part, renderPage, renderRoutedPage, theirs } from './test-utils-page';
+import {
+  part,
+  renderPage,
+  renderRoutedPage,
+  returnSignIn,
+  signInFailed,
+  theirs,
+} from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -56,17 +63,6 @@ function keyConnector() {
     ],
   });
 }
-
-/** The URL a sign-in returns on, its result forwarded: on `query`'s view, or the list. */
-function returnSignIn(query = ''): void {
-  window.history.replaceState(
-    null,
-    '',
-    `/connections?${query === '' ? '' : `${query}&`}${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-  );
-}
-
-const signInFailed = () => vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' });
 
 /** The redirect stash of a sign-in to `connector` returning to `path`, its call naming `ask`. */
 function stashSignIn(
@@ -900,7 +896,7 @@ describe('the connect page', () => {
     ['the completion settles before the reads', 'reads-last'],
     ['the redirect stash cannot be read', 'stash-unreadable'],
   ] as const)(
-    'shows the failure of a sign-in returning to it inside the dialog alone, never outside it, where %s',
+    'shows the failure of a sign-in returning to it on the page until its dialog opens, then inside the dialog alone, where %s',
     async (_name, order) => {
       returnSignIn('connect=acme_files');
       const title = order === 'stash-unreadable' ? 'Something went wrong' : 'Sign-in failed';
@@ -940,9 +936,10 @@ describe('the connect page', () => {
       }
       const dialog = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
       expect(dialog).toContainElement(exposedNotice(title));
+      expect(screen.getAllByText(title)).toHaveLength(1);
       const seats = watch.stop();
-      expect(seats.length).toBeGreaterThan(0);
-      expect(seats.filter((seat) => seat !== 'dialog')).toEqual([]);
+      expect(seats).toContain('dialog');
+      expect(seats.slice(seats.indexOf('dialog'))).not.toContain('page');
     },
   );
 
@@ -1252,6 +1249,92 @@ describe('the line a finished act leaves', () => {
     );
     expect(await screen.findByText('boom')).toBeInTheDocument();
     expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
+  });
+
+  /** Opens the detail of the one connection listed, and waits until it is drawn. */
+  async function openItsDetail(): Promise<void> {
+    fireEvent.click(
+      await within(part('Your connections')).findByRole('link', { name: 'Acme Files' }),
+    );
+    expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeInTheDocument();
+  }
+
+  it('of a sign-in that failed to a connector no service carries is gone once a detail was opened: its connect page visited again does not say it', async () => {
+    returnSignIn('connect=nowhere');
+    const { visit } = renderRoutedPage(
+      {
+        completeOAuth: signInFailed(),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+        listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+        getConnection: byId(connection()),
+      },
+      { connect: 'nowhere' },
+    );
+    const notice = await waitFor(() => exposedNotice('Sign-in failed'));
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
+    await openItsDetail();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    visit({ connect: 'nowhere' });
+    expect(
+      await screen.findByText('No installed service carries the connector nowhere.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+  });
+
+  it("of a sign-in that failed on the list is gone once a detail was opened: its connector's connect page opens its dialog without it", async () => {
+    stashSignIn('/connections', 'acme_files', null);
+    returnSignIn();
+    const { visit } = renderRoutedPage({
+      completeOAuth: signInFailed(),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnections: vi.fn().mockResolvedValue(connectionsAnswer([connection()])),
+      getConnection: byId(connection()),
+    });
+    const notice = await waitFor(() => exposedNotice('Sign-in failed'));
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), notice)).toBe(true);
+    await openItsDetail();
+    visit({});
+    expect(await screen.findByRole('heading', { name: 'Connections' })).toBeInTheDocument();
+    visit({ connect: 'acme_files' });
+    expect(await screen.findByRole('dialog', { name: 'Reconnect Acme Files' })).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+  });
+
+  it('of a connect ends as a sign-in returning to the list makes its connection, before the share that sign-in owes', async () => {
+    stashOwedShare('/connections', 'acme_files', null);
+    returnSignIn();
+    const completion = deferred<unknown>();
+    const share = deferred<unknown>();
+    const shareConnection = vi.fn().mockReturnValue(share.promise);
+    const other = { ...keyConnector(), id: 'other', display_name: 'Other' };
+    renderRoutedPage({
+      completeOAuth: vi.fn().mockReturnValue(completion.promise),
+      shareConnection,
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector(), other])),
+      startConnect: vi.fn().mockResolvedValue({
+        ...connection({ connection_id: 'c-other', connector_id: 'other', way: 'key' }),
+        ask_held: null,
+        ask_closed: null,
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Other' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Other' });
+    fireEvent.change(within(dialog).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    await act(async () => {
+      completion.resolve(signedIn('c-new'));
+      await completion.promise;
+    });
+    await waitFor(() => {
+      expect(shareConnection).toHaveBeenCalledExactlyOnceWith('c-new');
+    });
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
+    await act(async () => {
+      share.resolve({ name: 'c-new', shared_with: '*', visibility: 'shared' });
+      await share.promise;
+    });
+    expect(await screen.findAllByText('Connected.')).toHaveLength(1);
   });
 
   it('of a reconnect on the detail is gone from the list its disconnect returns to', async () => {

@@ -2,11 +2,10 @@
  * The connect page: the connect dialog the route opens on the Connections screen for
  * its connector — once, when the connector is read and the caller's connections are
  * known — landed, and not being read again —, never while a redirect sign-in is still being
- * resumed or a dialog the person opened is open — carrying the notice of a sign-in that returned to it; what the page
- * shows while the dialog is awaited; the ask its link names, read for every connect call
- * made to its connector while the page stands; and the page's end — a connection made to
- * its connector by a call that named its ask, from whichever dialog, or its own dialog left
- * without one.
+ * resumed or a dialog the person opened is open — carrying the notice of a sign-in that
+ * returned to it; the ask its link names, read for every connect call made to its connector
+ * while the page stands; and the page's end — a connection made to its connector by a call
+ * that named its ask, from whichever dialog, or its own dialog left without one.
  */
 import type { useOpenDialog } from '@tai42/studio-sdk';
 import { useEffect, useRef, useState } from 'react';
@@ -37,7 +36,10 @@ export interface ConnectPage {
   readonly ask: string | null;
   /** Whether the sign-in that returned here is still running; the dialog waits for it. */
   readonly resuming: boolean;
-  /** The notice of the sign-in that returned to this connect page, until its dialog takes it. */
+  /**
+   * The notice of the sign-in that returned to this connect page and failed, while it stands
+   * as the view's line; the dialog opens with it.
+   */
   readonly carried: OAuthNotice | null;
   /** End the connect page where the person is still on `link`; whether it ended. */
   readonly leave: (link: ConnectLink | null) => boolean;
@@ -62,16 +64,9 @@ export function useConnectPage({
    * left for this one gives way.
    */
   readonly dialogs: ReturnType<typeof useOpenDialog<ScreenDialog>>;
-  /** The dialog opened carrying the page's `carried` notice. */
+  /** The dialog opened with the page's `carried` notice: the line that holds it ends. */
   readonly onCarriedTaken: () => void;
 }): {
-  /**
-   * Whether the dialog is still to open: none has, and the Services read is loading or
-   * says an installed service carries the connector; a read that settles any other way
-   * ends the wait. The page shows nothing of a sign-in's line meanwhile; the dialog
-   * carries it.
-   */
-  readonly dialogAwaited: boolean;
   /** The connector the route names where no installed service carries it; `null` otherwise. */
   readonly notInstalled: string | null;
   /** The session ask a connect call to `connectorId` carries now: the link's, on its connector. */
@@ -112,6 +107,8 @@ export function useConnectPage({
     reads.connections.status !== 'loading' &&
     !(reads.connections.status === 'ready' && reads.connections.rereading);
   const connector = carriage?.status === 'carried' ? carriage.connector : undefined;
+  // Whether the dialog is still to open: none has, and the Services read is loading or says an
+  // installed service carries the connector; a read that settles any other way ends the wait.
   const dialogAwaited =
     pageConnector !== null && !page.opened && !(connectorsSettled && connector === undefined);
   const { dialog, open: openDialog } = dialogs;
@@ -154,5 +151,5 @@ export function useConnectPage({
   const close = (closed: ScreenDialog): void => {
     if (dialogs.close(closed) && page.opened && closed === page.own) leave(link);
   };
-  return { dialogAwaited, notInstalled, askOf, connected, close };
+  return { notInstalled, askOf, connected, close };
 }
