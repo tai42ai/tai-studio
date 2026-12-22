@@ -29,6 +29,18 @@ const MEMBER = {
   action_keys: [] as string[],
 };
 
+/** The principal `p-ada` as a write on it answers. */
+function person(name: string, disabled = false) {
+  return {
+    user_id: 'p-ada',
+    kind: 'human',
+    display_name: name,
+    created_at: CREATED,
+    created_by: 'p-admin',
+    disabled,
+  };
+}
+
 function heldRow(name: string, overrides: { disabled?: boolean; role?: string } = {}) {
   const disabled = overrides.disabled ?? false;
   const role = overrides.role ?? 'viewer';
@@ -81,8 +93,8 @@ async function openMembers(page: Page, directory: Directory): Promise<Locator> {
   await serveDirectory(page, directory);
   await stubRead(page, '/api/auth/roles', {
     data: [
-      { name: 'viewer', allow_all: false, grants: {} },
-      { name: 'editor', allow_all: false, grants: {} },
+      { name: 'viewer', description: 'Read-only.', allow_all: false, grants: {} },
+      { name: 'editor', description: 'Read and write.', allow_all: false, grants: {} },
     ],
   });
   await loginViaUi(page);
@@ -121,7 +133,7 @@ test.describe('People', () => {
 
   test('Rename… sends the display name and the row reads the new name', async ({ page }) => {
     const directory: Directory = { members: [heldRow('Ada')] };
-    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: person('Ada L') });
     const people = await openMembers(page, directory);
     await chooseAct(page, 'Ada', 'Rename…');
     const dialog = page.getByRole('dialog', { name: 'Rename Ada' });
@@ -136,7 +148,7 @@ test.describe('People', () => {
 
   test('Disable asks once with its line, and the row reads Disabled', async ({ page }) => {
     const directory: Directory = { members: [heldRow('Ada')] };
-    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: person('Ada', true) });
     const people = await openMembers(page, directory);
     await chooseAct(page, 'Ada', 'Disable');
     const dialog = page.getByRole('dialog', { name: 'Disable Ada' });
@@ -155,7 +167,7 @@ test.describe('People', () => {
 
   test('Enable asks once with its line, and the row reads Active', async ({ page }) => {
     const directory: Directory = { members: [heldRow('Ada', { disabled: true })] };
-    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: person('Ada') });
     const people = await openMembers(page, directory);
     await chooseAct(page, 'Ada', 'Enable');
     const dialog = page.getByRole('dialog', { name: 'Enable Ada' });
@@ -174,7 +186,7 @@ test.describe('People', () => {
 
   test('Change role… sends the role and the row reads it', async ({ page }) => {
     const directory: Directory = { members: [heldRow('Ada')] };
-    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: {} });
+    await serveWrite(page, 'PUT', (path) => path === PRINCIPAL, { data: person('Ada') });
     const people = await openMembers(page, directory);
     await chooseAct(page, 'Ada', 'Change role…');
     const dialog = page.getByRole('dialog', { name: 'Change role of Ada' });
@@ -237,14 +249,7 @@ test.describe('Add a person', () => {
   test('creates a human through POST and shows the new row', async ({ page }) => {
     const directory: Directory = { members: [MEMBER] };
     await serveWrite(page, 'POST', (path) => path === '/api/auth/principals', {
-      data: {
-        user_id: 'p-ada',
-        kind: 'human',
-        display_name: 'Ada',
-        created_at: CREATED,
-        created_by: 'p-admin',
-        disabled: false,
-      },
+      data: person('Ada'),
     });
     const people = await openMembers(page, directory);
     await page.getByRole('button', { name: 'Add a person' }).click();

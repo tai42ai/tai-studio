@@ -173,6 +173,7 @@ test.describe(() => {
       'Environment',
       'Profiles',
       'API keys',
+      'Service principals',
       'Backup',
       'Roles',
       'Reference',
