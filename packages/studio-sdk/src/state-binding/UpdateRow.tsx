@@ -23,6 +23,7 @@ import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
 import type { BindingSourceSchemas, TemplatedTextCatalog } from './types';
+import { useListChanges } from './use-list-changes';
 
 const CUSTOM = '__custom__';
 
@@ -328,13 +329,14 @@ export function UpdateList({
   suggestions,
   templates,
 }: UpdateListProps): ReactNode {
+  const changeUpdates = useListChanges(updates, onChange);
   const add = (): void => {
     const first = updateJq[0];
     const next: StateUpdate =
       first !== undefined
         ? { template_jq: first.ref, jq: null, adapter: null, op_id: null, on: 'result' }
         : { template_jq: null, jq: { content: '' }, adapter: null, op_id: null, on: 'result' };
-    onChange([...updates, next]);
+    changeUpdates((all) => [...all, next]);
   };
 
   return (
@@ -351,10 +353,12 @@ export function UpdateList({
           suggestions={suggestions}
           templates={templates}
           onChange={(next) => {
-            onChange(updates.map((current, position) => (position === index ? next : current)));
+            changeUpdates((all) =>
+              all.map((current, position) => (position === index ? next : current)),
+            );
           }}
           onRemove={() => {
-            onChange(updates.filter((_, position) => position !== index));
+            changeUpdates((all) => all.filter((_, position) => position !== index));
           }}
         />
       ))}

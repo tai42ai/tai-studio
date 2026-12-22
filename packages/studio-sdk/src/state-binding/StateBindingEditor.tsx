@@ -24,6 +24,7 @@ import type {
   BindingTemplateOption,
   TemplatedTextCatalog,
 } from './types';
+import { useListChanges } from './use-list-changes';
 
 /** What the editor shows on every kind of door: the catalogs and the door's run context. */
 export interface StateBindingEditorBaseProps {
@@ -104,7 +105,12 @@ function attachInjections(
 export function StateBindingEditor(props: StateBindingEditorProps): ReactNode {
   if (props.loading === true) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
+      <div
+        role="status"
+        aria-label="Loading the state binding"
+        aria-busy="true"
+        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}
+      >
         <Skeleton height={32} />
         <Skeleton height={32} />
       </div>
@@ -159,9 +165,9 @@ function AttachList<A extends StateAttachBase>({
   readonly injectionsOf?: (attach: A, onChange: (attach: A) => void) => AttachInjections;
   readonly emptyDescription: string;
 }): ReactNode {
-  const setStates = (next: readonly A[]): void => {
+  const changeStates = useListChanges(states, (next) => {
     onChange(next.length === 0 ? null : { states: [...next] });
-  };
+  });
   const { statesCatalog, templatesCatalog, sources, inherited, outcomeOnlyOnTurn } = editor;
   const inheritedFailed = (editor.inheritedReads ?? []).find((read) => read.isLoadingError);
   const naming = editor.templateCallName;
@@ -189,7 +195,7 @@ function AttachList<A extends StateAttachBase>({
               type="button"
               variant="primary"
               onClick={() => {
-                setStates([blank()]);
+                changeStates(() => [blank()]);
               }}
             >
               Attach a state
@@ -200,7 +206,9 @@ function AttachList<A extends StateAttachBase>({
         <>
           {states.map((attach, index) => {
             const setAttach = (next: A): void => {
-              setStates(states.map((current, position) => (position === index ? next : current)));
+              changeStates((all) =>
+                all.map((current, position) => (position === index ? next : current)),
+              );
             };
             const inheritedAttach =
               attach.state === ''
@@ -230,7 +238,7 @@ function AttachList<A extends StateAttachBase>({
                 }}
                 injections={injectionsOf?.(attach, setAttach)}
                 onRemove={() => {
-                  setStates(states.filter((_, position) => position !== index));
+                  changeStates((all) => all.filter((_, position) => position !== index));
                 }}
               />
             );
@@ -240,7 +248,7 @@ function AttachList<A extends StateAttachBase>({
               type="button"
               variant="ghost"
               onClick={() => {
-                setStates([...states, blank()]);
+                changeStates((all) => [...all, blank()]);
               }}
             >
               Attach a state

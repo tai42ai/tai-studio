@@ -1,4 +1,4 @@
-import type { StateBinding } from '@tai42/api-client';
+import type { StateBinding, StateUpdate } from '@tai42/api-client';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -45,7 +45,7 @@ describe('StateBindingEditor', () => {
     expect(screen.getByRole('button', { name: 'Attach a state' })).toBeInTheDocument();
   });
 
-  it('renders a Skeleton while the catalog loads', () => {
+  it('says the binding is loading, over a Skeleton, while the catalog loads', () => {
     const { container } = render(
       <StateBindingEditor
         inputInjections
@@ -58,6 +58,10 @@ describe('StateBindingEditor', () => {
       />,
     );
     expect(container.querySelector('.tai-skeleton')).not.toBeNull();
+    expect(screen.getByRole('status', { name: 'Loading the state binding' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
   });
 
   it("says a failed catalog read with the server's text, and reads it again on Retry", async () => {
@@ -303,5 +307,78 @@ describe('StateBindingEditor template call naming', () => {
     );
     const value = onChange.mock.calls.at(-1)?.[0] as StateBindingBase | null;
     expect(value?.states[1]?.subject_expr).toEqual({ content: 'tjq_notes__tally__current({})' });
+  });
+});
+
+const GROWN_TEMPLATES: BindingTemplateOption[] = [
+  {
+    name: 'tally',
+    templateJq: ['add', 'subtract'].map((name) => ({
+      name,
+      purpose: 'update',
+      params: ['total', 'unit'],
+    })),
+  },
+];
+
+/** An update stored before its template jq declared `unit`. */
+function storedUpdate(templateJq: string): StateUpdate {
+  return {
+    template_jq: templateJq,
+    jq: null,
+    adapter: { content: '{ total: (.total) }' },
+    op_id: null,
+    on: 'result',
+  };
+}
+
+function boundState(state: string, updates: StateUpdate[]): StateBindingBase['states'][number] {
+  return { state, templates: ['tally'], subject_expr: null, scope_expr: null, updates };
+}
+
+/** Opens the editor on `stored` and gives each update's adapter as last reported. */
+function adaptersAfterOpening(stored: StateBindingBase): (string | null | undefined)[] {
+  const onChange = vi.fn<(value: StateBindingBase | null) => void>();
+  function StoredHarness() {
+    const [value, setValue] = useState<StateBindingBase | null>(stored);
+    return (
+      <StateBindingEditor
+        inputInjections={false}
+        outcomeOnlyOnTurn
+        value={value}
+        statesCatalog={STATES}
+        templatesCatalog={GROWN_TEMPLATES}
+        onChange={(next) => {
+          setValue(next);
+          onChange(next);
+        }}
+      />
+    );
+  }
+  render(<StoredHarness />);
+  const states = onChange.mock.lastCall?.[0]?.states ?? [];
+  return states.flatMap((entry) => entry.updates.map((update) => update.adapter?.content));
+}
+
+describe('StateBindingEditor when several updates report as it opens', () => {
+  const fitted = '{ total: (.total), unit: (.) }';
+
+  it('keeps the new input of both updates of one state', () => {
+    expect(
+      adaptersAfterOpening({
+        states: [boundState('counters', [storedUpdate('add'), storedUpdate('subtract')])],
+      }),
+    ).toEqual([fitted, fitted]);
+  });
+
+  it('keeps the new input of one update in each of two states', () => {
+    expect(
+      adaptersAfterOpening({
+        states: [
+          boundState('counters', [storedUpdate('add')]),
+          boundState('notes', [storedUpdate('add')]),
+        ],
+      }),
+    ).toEqual([fitted, fitted]);
   });
 });
