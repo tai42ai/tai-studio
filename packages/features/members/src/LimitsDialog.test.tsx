@@ -1,4 +1,5 @@
 import { type ApiClient, ApiError, type PersonLimits } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -132,6 +133,55 @@ describe('LimitsDialog', () => {
       within(dialog).getByRole('group', { name: 'Idle shutdown' }),
     ).toHaveAccessibleDescription(refusal);
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['spinbutton', 'Agents', 30, 304],
+    ['spinbutton', 'Longest session days', null, 4],
+    ['spinbutton', 'Longest session hours', null, 4],
+    ['textbox', 'Disk class', '', '4'],
+  ])(
+    'keeps the focus in the %s "%s" while Enter saves, takes no typing until a refusal',
+    async (role, name, held, typed) => {
+      const answer = deferred<PersonLimits>();
+      const { client } = renderDialog({ setLimits: vi.fn(() => answer.promise) });
+      const user = userEvent.setup();
+      const field = await screen.findByRole(role, { name });
+      await user.click(field);
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+      // jsdom leaves the focus on a natively disabled control, where a browser drops it.
+      expect(field).toBeEnabled();
+      expect(field).toHaveFocus();
+      await user.keyboard('4{Enter}');
+      expect(field).toHaveValue(held);
+      expect(client.setLimits).toHaveBeenCalledTimes(1);
+      answer.reject(new ApiError('person m-1 is not known', 404));
+      expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
+      expect(field).toHaveFocus();
+      await user.keyboard('4');
+      expect(field).toHaveValue(typed);
+    },
+  );
+
+  it('holds each "Use default" while a save runs: it keeps the focus and clears nothing', async () => {
+    const answer = deferred<PersonLimits>();
+    renderDialog({ setLimits: vi.fn(() => answer.promise) });
+    const user = userEvent.setup();
+    const agents = await screen.findByRole('spinbutton', { name: 'Agents' });
+    await user.click(agents);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    await user.tab();
+    const useDefault = screen.getByRole('button', { name: 'Use default Agents' });
+    expect(useDefault).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(agents).toHaveValue(30);
+    answer.reject(new ApiError('person m-1 is not known', 404));
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(useDefault).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(agents).toHaveValue(null);
   });
 
   it('drafts a stored limit of no whole minutes or hours into inputs whose step takes it', async () => {

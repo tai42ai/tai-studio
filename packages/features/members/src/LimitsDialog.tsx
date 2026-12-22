@@ -81,18 +81,18 @@ export interface LimitsDialogProps {
 function UseDefault({
   label,
   onClick,
-  disabled,
+  held,
 }: {
   readonly label: string;
   readonly onClick: () => void;
-  readonly disabled: boolean;
+  readonly held: boolean;
 }): ReactNode {
   return (
     <ActionButton
       type="button"
       className="tai-link tai-link-button"
       aria-label={`Use default ${label}`}
-      disabled={disabled}
+      aria-disabled={held}
       onClick={onClick}
     >
       Use default
@@ -105,7 +105,8 @@ interface RowsProps {
   readonly setDraft: (next: LimitsDraft) => void;
   readonly placeholders: Record<LimitMember, string>;
   readonly errors: Partial<Record<LimitMember, string>>;
-  readonly disabled: boolean;
+  /** A save is in flight: every row keeps its value, and the control in use the focus. */
+  readonly held: boolean;
 }
 
 /** A count takes whole numbers from 1; the idle shutdown takes any positive number of minutes. */
@@ -125,7 +126,7 @@ function CountRow({
   readonly label: string;
   readonly unit?: string;
 }): ReactNode {
-  const { draft, setDraft, placeholders, errors, disabled } = props;
+  const { draft, setDraft, placeholders, errors, held } = props;
   return (
     <Field label={label} error={errors[member]} group>
       <div className="tai-row">
@@ -135,7 +136,7 @@ function CountRow({
             step={NUMBER_RULE[member].step}
             value={draft[member]}
             placeholder={placeholders[member]}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({ ...draft, [member]: event.target.value });
             }}
@@ -144,7 +145,7 @@ function CountRow({
         {unit === undefined ? null : <span className="tai-muted">{unit}</span>}
         <UseDefault
           label={label}
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, [member]: DEFAULT_DRAFT[member] });
           }}
@@ -154,7 +155,7 @@ function CountRow({
   );
 }
 
-function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
+function LifetimeRow({ draft, setDraft, placeholders, errors, held }: RowsProps): ReactNode {
   const lifetime = draft.max_lifetime_seconds;
   return (
     <Field label="Longest session" error={errors.max_lifetime_seconds} group>
@@ -164,7 +165,7 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
             min={0}
             value={lifetime.days}
             placeholder={placeholders.max_lifetime_seconds}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({
                 ...draft,
@@ -179,7 +180,7 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
             min={0}
             step="any"
             value={lifetime.hours}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({
                 ...draft,
@@ -191,7 +192,7 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
         <span className="tai-muted">hours</span>
         <UseDefault
           label="Longest session"
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, max_lifetime_seconds: DEFAULT_DRAFT.max_lifetime_seconds });
           }}
@@ -205,7 +206,7 @@ function ReachRow({
   member,
   ...props
 }: RowsProps & { readonly member: keyof typeof REACH_ROW }): ReactNode {
-  const { draft, setDraft, placeholders, errors, disabled } = props;
+  const { draft, setDraft, placeholders, errors, held } = props;
   const { label, description, options } = REACH_ROW[member];
   return (
     <Field label={label} description={description} error={errors[member]} group>
@@ -215,7 +216,8 @@ function ReachRow({
             options={options}
             value={draft[member]}
             placeholder={placeholders[member]}
-            disabled={disabled}
+            // No save starts from here, so it holds no focus to lose.
+            disabled={held}
             onValueChange={(next) => {
               const option = options.find((candidate) => candidate.value === next);
               if (option !== undefined) setDraft({ ...draft, [member]: option.value });
@@ -224,7 +226,7 @@ function ReachRow({
         </Field>
         <UseDefault
           label={label}
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, [member]: DEFAULT_DRAFT[member] });
           }}
@@ -234,7 +236,7 @@ function ReachRow({
   );
 }
 
-function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
+function DiskClassRow({ draft, setDraft, placeholders, errors, held }: RowsProps): ReactNode {
   return (
     <Field label="Disk class" description={DISK_CLASS_LINE} error={errors.disk_class} group>
       <div className="tai-row">
@@ -242,7 +244,7 @@ function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsP
           <TextInput
             value={draft.disk_class}
             placeholder={placeholders.disk_class}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({ ...draft, disk_class: event.target.value });
             }}
@@ -250,7 +252,7 @@ function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsP
         </Field>
         <UseDefault
           label="Disk class"
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, disk_class: DEFAULT_DRAFT.disk_class });
           }}
@@ -286,7 +288,7 @@ function LimitsForm({
     setDraft,
     placeholders: defaultPlaceholders(limits),
     errors,
-    disabled: save.isPending,
+    held: save.isPending,
   };
   return (
     <form

@@ -259,7 +259,7 @@ describe('"Close with force"', () => {
       acts: new Map([[1, { state: 'refused', error: new Error('409 try later') }]]),
     });
     expect(screen.getByText('409 try later')).toHaveClass('tai-status-err');
-    expect(button()).toBeEnabled();
+    expect(button()).not.toHaveAttribute('aria-disabled');
   });
 
   it('lets a raise of the act out', () => {
@@ -667,7 +667,7 @@ describe('background work', () => {
       acts: new Map([[0, { state: 'refused', error: new Error('404 no such file') }]]),
     });
     expect(screen.getByRole('alert')).toHaveTextContent('404 no such file');
-    expect(link()).toBeEnabled();
+    expect(link()).not.toHaveAttribute('aria-disabled');
   });
 });
 
