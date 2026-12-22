@@ -1,5 +1,6 @@
 /** What each grant offers on the Storage screen: every write reads the route it sends, so a key
- * admitting one is offered that one and no other; opening and downloading read the list's grant. */
+ * admitting one is offered that one and no other; on the storage door, opening and downloading
+ * read the list's grant. */
 import { ApiError, apiRoutes } from '@tai42/api-client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

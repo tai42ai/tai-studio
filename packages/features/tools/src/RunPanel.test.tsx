@@ -56,6 +56,22 @@ const REQUIRED_NAME_SCHEMA = {
   required: ['name'],
 } as const;
 
+/** A field of each kind of control a generated form draws. */
+const EVERY_CONTROL_SCHEMA = {
+  type: 'object',
+  properties: {
+    city: { type: 'string', title: 'City' },
+    mode: { enum: ['first', 'second'], title: 'Mode' },
+    loud: { type: 'boolean', title: 'Loud' },
+    tags: { type: 'array', items: { type: 'string' }, title: 'Tags' },
+  },
+} as const;
+
+/** Every control of the generated form. */
+function formControls(): Element[] {
+  return [...screen.getByTestId('schema-form').querySelectorAll('input, textarea, select, button')];
+}
+
 const EMPTY_OBJECT_SCHEMA = { type: 'object', properties: {}, required: [] } as const;
 
 beforeEach(() => {
@@ -418,9 +434,9 @@ describe('AutoFormRunPanel — client timeout', () => {
     vi.useRealTimers();
   });
 
-  it('shows the distinct "still executing server-side" state on timeout expiry', async () => {
-    // A run that only ever settles by rejecting when its signal aborts.
-    const runTool = vi.fn(
+  /** A run that only ever settles by rejecting when its signal aborts. */
+  const neverAnswers = () =>
+    vi.fn(
       (_args: unknown, signal?: AbortSignal) =>
         new Promise<never>((_resolve, reject) => {
           signal?.addEventListener('abort', () => {
@@ -428,6 +444,42 @@ describe('AutoFormRunPanel — client timeout', () => {
           });
         }),
     );
+
+  it('names no background run in the timeout notice once background runs are answered as not configured', async () => {
+    const client: StubApiClient = {
+      runTool: neverAnswers(),
+      submitToolRun: vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError('background tool runs are not configured', 501, 'tool-runs-not-configured'),
+        ),
+      listToolRuns: vi.fn().mockResolvedValue([]),
+    };
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
+      client,
+      projection: fullProjection(),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run in background' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.queryByRole('button', { name: 'Run in background' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RUN_TIMEOUT_MS + 1);
+    });
+
+    const timeout = screen.getByTestId('tool-run-timeout');
+    expect(timeout).toHaveTextContent('cannot be retrieved once the client disconnects.');
+    expect(timeout).toHaveTextContent('Do not retry');
+    expect(timeout).not.toHaveTextContent(/background/i);
+  });
+
+  it('shows the distinct "still executing server-side" state on timeout expiry', async () => {
+    const runTool = neverAnswers();
     const client: StubApiClient = { runTool, listToolRuns: vi.fn().mockResolvedValue([]) };
     renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
       client,
@@ -461,6 +513,7 @@ describe('AutoFormRunPanel — client timeout', () => {
 
     const timeout = screen.getByTestId('tool-run-timeout');
     expect(timeout).toHaveTextContent(/still executing on the server/i);
+    expect(timeout).toHaveTextContent('use Run in background below');
     // Distinct from the generic failure surface.
     expect(screen.queryByText('Something went wrong')).toBeNull();
     // The panel is the design system's published warn surface, not a local formula:
@@ -529,6 +582,35 @@ describe('AutoFormRunPanel — run-door capability gate', () => {
     );
     expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Run in background' })).toBeNull();
+  });
+
+  it('shows a caller who reaches NEITHER run door the form disabled, with no subject to set', async () => {
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EVERY_CONTROL_SCHEMA} />, {
+      client: runClient(),
+      projection: scopedProjection({ routes: [] }),
+    });
+
+    await screen.findByTestId('run-read-only-note');
+    expect(screen.getByLabelText('City')).toBeDisabled();
+    const controls = formControls();
+    expect(controls.length).toBeGreaterThan(3);
+    for (const control of controls) expect(control).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Subject/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sync', RUN_TOOL_ROUTE],
+    ['background', TOOL_RUNS_ROUTE],
+  ])('opens the form and the subject to a caller who reaches the %s door', async (_door, route) => {
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EVERY_CONTROL_SCHEMA} />, {
+      client: runClient(),
+      projection: scopedProjection({ routes: [route] }),
+    });
+
+    await findEnabled(route === RUN_TOOL_ROUTE ? 'Run' : 'Run in background');
+    expect(screen.getByLabelText('City')).toBeEnabled();
+    for (const control of formControls()) expect(control).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Subject/ })).toBeEnabled();
   });
 
   it('fails safe while the projection is not ready — both doors render disabled', async () => {

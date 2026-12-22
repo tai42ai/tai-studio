@@ -2,11 +2,12 @@
  * Connect and Reconnect are offered where the session's access reaches the route each sends: by
  * the connect page's link, and by the service's card.
  */
-import { apiRoutes, type ConnectionView } from '@tai42/api-client';
+import { apiRoutes, type ConnectionView, type ConnectorView } from '@tai42/api-client';
 import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectionsPage } from './connections-page';
+import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
   connectionsAnswer,
@@ -27,6 +28,8 @@ const CONNECTING =
   'Connecting Acme Files is outside your access — it needs write access to connections.';
 const RECONNECTING =
   'Reconnecting Acme Files is outside your access — it needs write access to connections.';
+const CONNECTING_ANY =
+  'Connecting a service is outside your access — it needs write access to connections.';
 
 interface Route {
   readonly path: string;
@@ -38,10 +41,11 @@ async function renderFor(
   admitted: readonly Route[],
   owned: readonly ConnectionView[],
   search: { readonly connect?: string } = {},
+  services: readonly ConnectorView[] = [connector()],
 ): Promise<void> {
   renderWithProviders(<ConnectionsPage search={search} />, {
     client: makeClient({
-      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([...services])),
       listConnections: vi.fn().mockResolvedValue(connectionsAnswer([...owned])),
       completeOAuth: signInFailed(),
     }),
@@ -53,7 +57,9 @@ async function renderFor(
     }),
   });
   // An open dialog hides the page behind it from the roles.
-  await screen.findByRole('list', { name: 'Services', hidden: true });
+  await (services.length === 0
+    ? screen.findByText(SERVICES_EMPTY)
+    : screen.findByRole('list', { name: 'Services', hidden: true }));
   await readsDelivered();
 }
 
@@ -109,5 +115,30 @@ describe("a service card's Connect", () => {
     expect(within(services).queryAllByRole('button', { name: 'Connect Acme Files' })).toHaveLength(
       offered ? 1 : 0,
     );
+    expect(screen.queryAllByText(CONNECTING_ANY)).toHaveLength(offered ? 0 : 1);
+  });
+
+  it('is one of several services a session may connect: no line stands for the others', async () => {
+    await renderFor([START], [connection()], {}, [
+      connector(),
+      connector({ id: 'acme_mail', display_name: 'Acme Mail' }),
+    ]);
+    const services = screen.getByRole('list', { name: 'Services' });
+    expect(within(services).getAllByRole('button', { name: /^Connect / })).toHaveLength(1);
+    expect(screen.queryByText(CONNECTING_ANY)).not.toBeInTheDocument();
+  });
+
+  it('missing from every service leaves one line for them all', async () => {
+    await renderFor([], [], {}, [
+      connector(),
+      connector({ id: 'acme_mail', display_name: 'Acme Mail' }),
+    ]);
+    expect(screen.getAllByText(CONNECTING_ANY)).toHaveLength(1);
+  });
+
+  it('is not spoken of where no service is listed', async () => {
+    await renderFor([], [], {}, []);
+    expect(screen.getByText(SERVICES_EMPTY)).toBeInTheDocument();
+    expect(screen.queryByText(CONNECTING_ANY)).not.toBeInTheDocument();
   });
 });

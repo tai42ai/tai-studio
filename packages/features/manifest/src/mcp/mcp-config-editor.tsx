@@ -205,11 +205,11 @@ function McpConfigEditor(props: {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      <ConfigViewToggle view={draft.view} onSelect={draft.requestView} />
+      {draft.canSave ? <ConfigViewToggle view={draft.view} onSelect={draft.requestView} /> : null}
 
       {draft.conflict ? <ConflictBanner onLoadServerVersion={draft.loadServerVersion} /> : null}
 
-      {draft.view === 'form' ? (
+      {draft.view === 'form' || !draft.canSave ? (
         <FormReadyScope value={readiness.hold}>
           <EntryList
             schema={props.schema}

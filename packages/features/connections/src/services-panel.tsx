@@ -18,6 +18,7 @@ import {
   EntityCardGrid,
   errorMessage,
   ErrorState,
+  OutsideAccessNote,
   Skeleton,
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
@@ -160,6 +161,7 @@ export function ServicesPanel({
   const { connectors, installed, listings, signInKinds } = reads;
   const wordsOf = connectionWordsOf(signInKinds);
   const listingRows = listings.status === 'ready' ? listings.data : [];
+  const services = connectors.status === 'ready' ? connectors.data : [];
   let body: ReactNode;
   if (connectors.status === 'loading') {
     body = <Skeleton height={120} />;
@@ -198,6 +200,11 @@ export function ServicesPanel({
       <h2 id={headingId} className="tai-section-title" style={{ margin: 0 }}>
         Services
       </h2>
+      {services.length > 0 && !services.some(mayConnect) ? (
+        <OutsideAccessNote>
+          Connecting a service is outside your access — it needs write access to connections.
+        </OutsideAccessNote>
+      ) : null}
       <ReadFailure lead="Could not load the agent kinds" state={signInKinds} />
       {body}
       {listings.status === 'refused' ? (

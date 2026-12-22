@@ -113,11 +113,13 @@ function draftReady(draft: DeclarationDraft): boolean {
 function SubjectSection({
   subjectKinds,
   defaultKind,
+  disabled,
   onKinds,
   onDefault,
 }: {
   readonly subjectKinds: string[];
   readonly defaultKind: string;
+  readonly disabled: boolean;
   readonly onKinds: (next: string[]) => void;
   readonly onDefault: (next: string) => void;
 }): ReactNode {
@@ -131,12 +133,18 @@ function SubjectSection({
             : 'The subject families this state serves.'
         }
       >
-        <TagsInput value={subjectKinds} onChange={onKinds} aria-label="Subject kinds" />
+        <TagsInput
+          value={subjectKinds}
+          onChange={onKinds}
+          disabled={disabled}
+          aria-label="Subject kinds"
+        />
       </Field>
       <Field label="Default subject kind">
         <Select
           value={defaultKind}
           onValueChange={onDefault}
+          disabled={disabled}
           aria-label="Default subject kind"
           placeholder="Choose a kind"
           options={subjectKinds.map((kind) => ({ value: kind, label: kind }))}
@@ -149,9 +157,11 @@ function SubjectSection({
 /** The retention field: an optional positive day count; blank keeps records forever. */
 function RetentionField({
   value,
+  disabled,
   onChange,
 }: {
   readonly value: string;
+  readonly disabled: boolean;
   readonly onChange: (next: string) => void;
 }): ReactNode {
   return (
@@ -162,6 +172,7 @@ function RetentionField({
       <NumberInput
         value={value}
         min={1}
+        disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -250,12 +261,15 @@ export function DeclareStateDialog({
 /** The schema + subject + retention editor body, shared by the dialog and the tab. */
 function DeclarationEditorBody({
   draft,
+  disabled = false,
   onDraft,
   attachments,
   resolvedSchema,
   belowSchema,
 }: {
   readonly draft: DeclarationDraft;
+  /** The fields show the declaration and take no edit. */
+  readonly disabled?: boolean;
   readonly onDraft: (updater: (d: DeclarationDraft) => DeclarationDraft) => void;
   readonly attachments?: readonly { template: string; path: string[] }[];
   /**
@@ -286,6 +300,7 @@ function DeclarationEditorBody({
         label="Base schema"
         description="The document shape for a subject before any template is attached."
         value={draft.schema}
+        disabled={disabled}
         onChange={onSchema}
         catalog={catalog}
       />
@@ -319,6 +334,7 @@ function DeclarationEditorBody({
       <SubjectSection
         subjectKinds={draft.subjectKinds}
         defaultKind={draft.defaultKind}
+        disabled={disabled}
         onKinds={(next) => {
           onDraft((d) => ({
             ...d,
@@ -336,6 +352,7 @@ function DeclarationEditorBody({
       />
       <RetentionField
         value={draft.retentionDays}
+        disabled={disabled}
         onChange={(next) => {
           onDraft((d) => ({ ...d, retentionDays: next }));
         }}
@@ -449,6 +466,7 @@ export function DeclarationTab({
       {statsQuery.isPending ? <Skeleton height={16} /> : null}
       <DeclarationEditorBody
         draft={draft}
+        disabled={!canSave}
         onDraft={setDraft}
         attachments={state.attachments.map((a) => ({ template: a.template, path: a.path }))}
         resolvedSchema={state.effective_schema}

@@ -45,15 +45,21 @@ import { type AutoFormRun, useAutoFormRun } from './useAutoFormRun';
 /** The distinct, loud "run still executing server-side" state (honest limit).
  * Deliberately NOT the generic `ErrorState`: a different heading, colour, and a
  * `do-not-retry` warning so the operator can tell a live run from a safe retry. */
-function TimeoutNotice(): ReactNode {
+function TimeoutNotice({ canStart }: { readonly canStart: boolean }): ReactNode {
   return (
     <div role="alert" data-testid="tool-run-timeout" className="tai-warn-state">
       <strong className="tai-status-warn">Run still executing server-side</strong>
       <p style={{ margin: 'var(--tai-space-2) 0 0', whiteSpace: 'pre-wrap' }}>
         This run is still executing on the server; a synchronous run&apos;s result cannot be
-        retrieved once the client disconnects. For a long or interactive tool, use{' '}
-        <strong>Run in background</strong> below — a background run survives a disconnect and its
-        result is retrievable from the recent-runs list.
+        retrieved once the client disconnects.
+        {canStart ? (
+          <>
+            {' '}
+            For a long or interactive tool, use <strong>Run in background</strong> below — a
+            background run survives a disconnect and its result is retrievable from the recent-runs
+            list.
+          </>
+        ) : null}
       </p>
       <p style={{ margin: 'var(--tai-space-2) 0 0', whiteSpace: 'pre-wrap' }}>
         Do not retry — the tool&apos;s side effects may still be completing.
@@ -120,7 +126,7 @@ function RunOutcome({ run }: { readonly run: AutoFormRun }): ReactNode {
       ) : null}
 
       {run.timedOut ? (
-        <TimeoutNotice />
+        <TimeoutNotice canStart={run.showBackgroundButton} />
       ) : run.run.isError ? (
         run.run.error instanceof ApiSchemaError ? (
           <UnreadableAnswer
@@ -172,30 +178,37 @@ export function AutoFormRunPanel({
 
       <form onSubmit={run.onSubmit} className="tai-stack">
         <FormReadyScope value={run.readyHold}>
-          <SchemaForm
-            schema={schema}
-            value={run.value}
-            onChange={run.setValue}
-            errors={run.errors}
-          />
+          <fieldset
+            disabled={run.noRunDoor}
+            style={{ border: 'none', margin: 0, padding: 0, minWidth: 0 }}
+          >
+            <SchemaForm
+              schema={schema}
+              value={run.value}
+              onChange={run.setValue}
+              errors={run.errors}
+            />
+          </fieldset>
         </FormReadyScope>
-        <SubjectSection
-          open={run.subject.open}
-          onToggle={() => {
-            run.subject.setOpen((open) => !open);
-          }}
-          target={run.subject.target}
-          onTargetChange={run.subject.setTarget}
-          kind={run.subject.kind}
-          onKindChange={run.subject.setKind}
-          subjectKey={run.subject.key}
-          onKeyChange={run.subject.setKey}
-          error={run.subject.error}
-          targets={run.subject.targets}
-          caption="Track this run’s result on a conversation subject so a later run can pick it up."
-          targetPlaceholder="No subject"
-          subjectKeyDescription="A literal key within the subject family."
-        />
+        {run.noRunDoor ? null : (
+          <SubjectSection
+            open={run.subject.open}
+            onToggle={() => {
+              run.subject.setOpen((open) => !open);
+            }}
+            target={run.subject.target}
+            onTargetChange={run.subject.setTarget}
+            kind={run.subject.kind}
+            onKindChange={run.subject.setKind}
+            subjectKey={run.subject.key}
+            onKeyChange={run.subject.setKey}
+            error={run.subject.error}
+            targets={run.subject.targets}
+            caption="Track this run’s result on a conversation subject so a later run can pick it up."
+            targetPlaceholder="No subject"
+            subjectKeyDescription="A literal key within the subject family."
+          />
+        )}
         <RunActions run={run} />
       </form>
 

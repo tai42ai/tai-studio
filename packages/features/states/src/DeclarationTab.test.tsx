@@ -6,7 +6,7 @@
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
 import { heldWrite, unheldLineEnds } from '@tai42/test-support';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -59,6 +59,17 @@ function withStorage(
 }
 
 describe('DeclareStateDialog', () => {
+  it('opens with its declaration fields open to edit', async () => {
+    renderWithProviders(
+      <DeclareStateDialog onFailed={vi.fn()} onClose={vi.fn()} onCreated={vi.fn()} />,
+      { client: withStorage({}), projection: fullProjection() },
+    );
+    expect(await screen.findByLabelText('Base schema JSON')).toBeEnabled();
+    expect(screen.getByLabelText('Subject kinds')).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Default subject kind' })).toBeEnabled();
+    expect(screen.getByLabelText('Retention (days)')).toBeEnabled();
+  });
+
   it('PUTs a new state and reports the created name', async () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn().mockResolvedValue(saved());
@@ -104,6 +115,26 @@ describe('DeclareStateDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+/** A declaration using every field: an inline schema, two subject kinds and a retention. */
+const DECLARED = detail({
+  schema: { type: 'object', properties: { nickname: { type: 'string' } } },
+  subject_kinds: ['person', 'team'],
+  retention_days: 30,
+});
+
+/** Every control that edits the declaration; the schema's preview is a sample and edits nothing. */
+function declarationFields(): HTMLElement[] {
+  return [
+    screen.getByLabelText('Base schema JSON'),
+    screen.getByLabelText('Subject kinds'),
+    screen.getByRole('button', { name: 'Add tag' }),
+    screen.getByRole('button', { name: 'Remove tag person' }),
+    screen.getByRole('button', { name: 'Remove tag team' }),
+    screen.getByRole('combobox', { name: 'Default subject kind' }),
+    screen.getByLabelText('Retention (days)'),
+  ];
+}
 
 describe('DeclarationTab', () => {
   // A schema that adds a property, forcing a dirty base-schema change in the editor.
@@ -287,6 +318,43 @@ describe('DeclarationTab', () => {
     expect(await screen.findByText('profile-schema')).toBeInTheDocument();
     expect(screen.getByText('Resolved from the stored template.')).toBeInTheDocument();
     expect(screen.getByText('Resolved schema')).toBeInTheDocument();
+  });
+
+  it('shows a caller without the write every field of the declaration disabled', async () => {
+    renderWithProviders(<DeclarationTab state={DECLARED} writeEnds={unheldLineEnds} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+      projection: fullProjection({ admin: false }),
+    });
+    expect(
+      await screen.findByText('Saving a declaration is outside your access.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByLabelText('Base schema JSON')).toHaveTextContent('nickname');
+    for (const field of declarationFields()) expect(field).toBeDisabled();
+  });
+
+  it('keeps the resolved schema of a stored reference usable to a caller without the write', async () => {
+    const state = detail({
+      schema: { id: 'profile-schema' },
+      effective_schema: { type: 'object', properties: { nickname: { type: 'string' } } },
+    });
+    renderWithProviders(<DeclarationTab state={state} writeEnds={unheldLineEnds} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+      projection: fullProjection({ admin: false }),
+    });
+    expect(await screen.findByText('profile-schema')).toBeInTheDocument();
+    const resolved = screen.getByRole('group', { name: 'Resolved schema' });
+    expect(within(resolved).getByRole('button', { name: 'Expand all' })).toBeEnabled();
+    expect(within(resolved).getByRole('button', { name: 'Copy' })).toBeEnabled();
+  });
+
+  it('keeps every field open to a caller with the write', async () => {
+    renderWithProviders(<DeclarationTab state={DECLARED} writeEnds={unheldLineEnds} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+      projection: fullProjection(),
+    });
+    await screen.findByRole('button', { name: 'Save' });
+    await screen.findByLabelText('Base schema JSON');
+    for (const field of declarationFields()) expect(field).toBeEnabled();
   });
 });
 

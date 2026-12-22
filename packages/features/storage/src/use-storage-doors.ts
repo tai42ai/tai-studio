@@ -4,10 +4,12 @@
  * (`storageInfo.surfaces`). The storage doors win where both reach; the templates
  * doors serve a caller holding only the templates grant.
  *
- * Each write reads the grant of its own route, a templated route by its template. Opening
- * and downloading a file read the list's grant: the projection decides a templated route on
- * one sample path, so it holds neither route for a key fenced to one folder, whose files the
- * server does serve. The server stays the authority: a refusal shows as a loud error.
+ * Each write reads the grant of its own route, a templated route by its template. On the
+ * storage door, opening and downloading a file read the list's grant: the projection decides
+ * a templated route on one sample path, so it holds neither route for a key fenced to one
+ * folder, whose files the server does serve. On the templates door, opening a file reads the
+ * grant of the route it sends. The server stays the authority: a refusal shows as a loud
+ * error.
  */
 import { apiRoutes, type StorageInfo } from '@tai42/api-client';
 import { coversWrite, useCapabilities } from '@tai42/studio-sdk';

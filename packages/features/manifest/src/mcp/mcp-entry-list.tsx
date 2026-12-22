@@ -1,5 +1,6 @@
 /** The form-view list of MCP entries: managed + installed entries render read-only,
- *  hand-authored entries editable, plus the Add server affordance. */
+ *  hand-authored entries editable, plus the Add server affordance. A session that may not
+ *  save the config reads every entry and is offered no act on one. */
 import type { Extension, McpEnvRef } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 import {
@@ -19,7 +20,12 @@ import {
   stripSchemaFields,
 } from './mcp-config-parse';
 import type { DraftEntries } from './mcp-draft-entries';
-import { EditableEntryCard, InstalledEntryCard, ManagedEntryCard } from './mcp-entry-cards';
+import {
+  EditableEntryCard,
+  InstalledEntryCard,
+  ManagedEntryCard,
+  ReadOnlyEntryCard,
+} from './mcp-entry-cards';
 import { type InstalledItems, installedRefOf } from './mcp-installed-items';
 import type { McpStatusRead } from './mcp-server-tools';
 
@@ -51,7 +57,7 @@ export function EntryList({
   readonly installedItems: InstalledItems;
   // title → its `!ENV` marker refs, keyed off the SAVED manifest's entry titles.
   readonly refsByTitle: ReadonlyMap<string, readonly McpEnvRef[]>;
-  /** Whether the editor offers Save config. */
+  /** Whether the session may save the config: without it every entry is read-only. */
   readonly canSave: boolean;
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
 }): ReactNode {
@@ -113,6 +119,7 @@ export function EntryList({
                 itemName === undefined ? undefined : installedRefOf(installedItems, itemName)
               }
               refs={refsFor(entry)}
+              canSave={canSave}
             />
           );
         }
@@ -128,8 +135,12 @@ export function EntryList({
               index={index}
               installedRef={installedRef}
               refs={refsFor(entry)}
+              canSave={canSave}
             />
           );
+        }
+        if (!canSave) {
+          return <ReadOnlyEntryCard key={id} entry={entry} index={index} refs={refsFor(entry)} />;
         }
         return (
           <EditableEntryCard
@@ -157,16 +168,18 @@ export function EntryList({
           />
         );
       })}
-      <div>
-        <Button ref={focus.addRef} type="button" variant="secondary" onClick={addEntry}>
-          Add server
-        </Button>
-        {addFailure?.schema === schema ? (
-          <p role="alert" className="tai-field-error">
-            {addFailure.message}
-          </p>
-        ) : null}
-      </div>
+      {canSave ? (
+        <div>
+          <Button ref={focus.addRef} type="button" variant="secondary" onClick={addEntry}>
+            Add server
+          </Button>
+          {addFailure?.schema === schema ? (
+            <p role="alert" className="tai-field-error">
+              {addFailure.message}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
