@@ -279,7 +279,7 @@ function JqTab({ document }: { readonly document: StateTemplateDocument }): Reac
   }
 
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <ScrollRegion label="Template jq">
       <Table>
         <THead>
           <TR>
@@ -312,7 +312,7 @@ function JqTab({ document }: { readonly document: StateTemplateDocument }): Reac
           ))}
         </TBody>
       </Table>
-    </div>
+    </ScrollRegion>
   );
 }
 

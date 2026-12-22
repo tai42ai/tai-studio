@@ -185,7 +185,7 @@ describe('PendingSavesCard', () => {
   });
 
   it('scrolls the table in its own named region', async () => {
-    renderWithProviders(<PendingSavesCard writeEnds={unheldWriteEnds} />, { client: client() });
+    renderWithProviders(<PendingSavesCard writeEnds={unheldLineEnds} />, { client: client() });
     expectInScrollRegion(await screen.findByRole('table'), 'Pending saves');
   });
 

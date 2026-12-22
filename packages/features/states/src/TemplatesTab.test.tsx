@@ -29,6 +29,7 @@ import { TemplatesTab } from './TemplatesTab';
 import {
   clickWhenInteractable,
   expectCancelHeld,
+  expectInScrollRegion,
   fullProjection,
   grantedProjection,
   heldWrite,
@@ -125,6 +126,21 @@ describe('TemplatesTab', () => {
     // so a screen reader (and every by-name query) still finds them.
     expect(await screen.findByRole('button', { name: 'Edit declarations' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Detach' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Attachments', 'Path'],
+    ['State templates', 'Shipped'],
+  ])('scrolls the %s table in its own named region', async (name, column) => {
+    renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldLineEnds}
+        state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
+      />,
+      { client: client() },
+    );
+    const header = await screen.findByRole('columnheader', { name: column });
+    expectInScrollRegion(header.closest('table') as HTMLElement, name);
   });
 
   it('the catalog Shipped column badges a shipped default and dashes the rest', async () => {

@@ -190,6 +190,15 @@ describe('StateTemplateDetail', () => {
     expect(screen.getByLabelText('Show jq for bump')).toBeInTheDocument();
   });
 
+  it('scrolls the Jq tab table in its own named region', async () => {
+    const user = userEvent.setup({ delay: null });
+    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    await screen.findByTestId('state-template-detail');
+    await user.click(screen.getByRole('tab', { name: 'Jq' }));
+    expectInScrollRegion(screen.getByRole('table'), 'Template jq');
+  });
+
   it('shows the empty jq state when the template declares none', async () => {
     const user = userEvent.setup({ delay: null });
     const client: StubApiClient = {

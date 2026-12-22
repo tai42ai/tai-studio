@@ -16,6 +16,7 @@ import {
   Button,
   EditIcon,
   EmptyState,
+  ScrollRegion,
   Table,
   TBody,
   TD,
@@ -164,10 +165,9 @@ export function AttachmentsTable({
           action={attachButton}
         />
       ) : (
-        // Wide content scrolls INSIDE the card rather than clipping the split-view pane.
-        <div style={{ overflowX: 'auto' }}>
+        <ScrollRegion label="Attachments">
           <AttachmentRows attachments={state.attachments} onEdit={onEdit} onDetach={setDetach} />
-        </div>
+        </ScrollRegion>
       )}
 
       {detach !== null ? (

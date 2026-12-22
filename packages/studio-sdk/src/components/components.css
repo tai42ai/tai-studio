@@ -606,9 +606,9 @@
      popper — see `completion-input.tsx`). */
   .tai-select-content {
     z-index: var(--tai-z-popover);
-    /* Capped against the VIEWPORT as well as its own content, like every other
-       floating surface: the width is set by the longest option label, which is
-       caller data and can exceed a 320 px screen on its own. */
+    /* Capped against the VIEWPORT as well as its own content: the width is set by
+       the longest option label, which is caller data and can exceed a 320 px
+       screen on its own. */
     max-width: min(20rem, calc(100vw - 2 * var(--tai-space-4)));
     max-height: min(18rem, var(--radix-select-content-available-height, 60vh));
     overflow-y: auto;

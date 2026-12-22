@@ -7,6 +7,7 @@ import {
   AppLink,
   Badge,
   Button,
+  ScrollRegion,
   Table,
   TBody,
   TD,
@@ -28,7 +29,7 @@ export function TemplateCatalogTable({
 }: TemplateCatalogTableProps): ReactNode {
   const canDelete = useCanWrite(apiRoutes.delete_api_state_templates_name.path, 'DELETE');
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <ScrollRegion label="State templates">
       <Table>
         <THead>
           <TR>
@@ -79,6 +80,6 @@ export function TemplateCatalogTable({
           ))}
         </TBody>
       </Table>
-    </div>
+    </ScrollRegion>
   );
 }

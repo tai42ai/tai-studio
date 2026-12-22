@@ -677,7 +677,12 @@ describe('RecordPage', () => {
 
   it('the Writes table scrolls in its own named region', async () => {
     renderWithProviders(
-      <RecordPage stateName="profile" subjectParam="person:p-1" targetParam="agent:assistant" />,
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
       {
         client: client({
           listStateWrites: vi.fn().mockResolvedValue({
