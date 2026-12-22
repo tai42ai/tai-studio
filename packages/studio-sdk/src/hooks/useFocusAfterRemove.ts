@@ -2,7 +2,8 @@
  * Where a list of removable rows puts the focus when a row is removed: its pressed button
  * leaves the page with it, so the focus goes to the remove button now at that place, else
  * the last one, else the add button; with no add button either, it places nothing and the
- * pressed button's own landing holds.
+ * pressed button's own landing holds. A key still held from the removal presses nothing
+ * where the focus lands.
  */
 import { type Ref, type RefObject, useLayoutEffect, useRef } from 'react';
 
@@ -13,6 +14,11 @@ export interface FocusAfterRemove {
   readonly removeRef: (id: number) => Ref<HTMLButtonElement>;
   /** Call when a row is removed, with the position it held among the row ids. */
   readonly removed: (position: number) => void;
+}
+
+/** Refuses a held Enter's repeats, each of which would press the button. */
+function refuseRepeatedEnter(event: KeyboardEvent): void {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
 }
 
 /** `rowIds` are the ids, in order, of the rows whose remove button can take the focus. */
@@ -26,6 +32,7 @@ export function useFocusAfterRemove(rowIds: readonly number[]): FocusAfterRemove
     removedPosition.current = undefined;
     const next = rowIds[Math.min(position, rowIds.length - 1)];
     const button = next === undefined ? addRef.current : removeButtons.current.get(next);
+    button?.addEventListener('keydown', refuseRepeatedEnter);
     button?.focus();
   });
   return {

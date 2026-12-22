@@ -1,6 +1,7 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import {
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -175,7 +176,7 @@ describe('SettingsTab', () => {
     async function press(answer: ApiClient['setEnvConfig']) {
       const user = userEvent.setup();
       const setEnvConfig = vi.fn(answer);
-      renderWithProviders(<SettingsTab readOnly={false} />, {
+      renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, {
         client: stubClient({
           getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
           setEnvConfig,
@@ -202,7 +203,12 @@ describe('SettingsTab', () => {
     });
 
     it('stays on the button on a refusal, free to press again', async () => {
-      const { save } = await press(() => Promise.reject(new ApiError('refused', 409)));
+      const write = heldWrite();
+      const { save } = await press(write.write);
+      await waitFor(() => {
+        expect(save).toHaveAttribute('aria-disabled', 'true');
+      });
+      await write.refuse(new ApiError('refused', 409));
       expect(await screen.findByText('refused')).toBeInTheDocument();
       expect(save).toHaveFocus();
       expect(save).toBeEnabled();

@@ -547,9 +547,9 @@ describe('RolesTab', () => {
 
   it('keeps the focus on Save grants, free to press again, after a refusal', async () => {
     const user = userEvent.setup();
-    const updateRole = vi.fn(() => Promise.reject(new ApiError('refused', 409)));
-    renderWithProviders(<RolesTab readOnly={false} />, {
-      client: baseStub([role({ grants: { tools: 'write' } })], { updateRole }),
+    const write = heldWrite();
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([role({ grants: { tools: 'write' } })], { updateRole: write.write }),
     });
     await selectRole(user, 'editor');
     const tools = within(screen.getByRole('group', { name: 'tools' })).getByRole('radiogroup');
@@ -557,6 +557,10 @@ describe('RolesTab', () => {
     const save = screen.getByRole('button', { name: 'Save grants' });
     save.focus();
     await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(save).toHaveAttribute('aria-disabled', 'true');
+    });
+    await write.refuse(new ApiError('refused', 409));
 
     expect(await screen.findByText('refused')).toBeInTheDocument();
     expect(save).toHaveFocus();

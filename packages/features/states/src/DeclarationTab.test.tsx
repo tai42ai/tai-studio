@@ -5,7 +5,7 @@
  * records it rewrote or which record it failed on. Any other refusal shows by Save.
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
-import { unheldLineEnds } from '@tai42/test-support';
+import { heldWrite, unheldLineEnds } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -134,7 +134,7 @@ describe('DeclarationTab', () => {
       const [state, setState] = useState(detail());
       return (
         <>
-          <DeclarationTab state={state} />
+          <DeclarationTab state={state} writeEnds={unheldLineEnds} />
           <button
             type="button"
             onClick={() => {
@@ -168,15 +168,22 @@ describe('DeclarationTab', () => {
 
   it('keeps the focus on Save, free to press again, after a refusal', async () => {
     const user = userEvent.setup({ delay: null });
-    const putState = vi.fn().mockRejectedValue(new ApiError('refused', 409));
-    renderWithProviders(<DeclarationTab state={detail()} />, {
-      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
+    const write = heldWrite();
+    renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
+      client: withStorage({
+        getStateStats: vi.fn().mockResolvedValue({ records: 0 }),
+        putState: write.write,
+      }),
       projection: fullProjection(),
     });
     await user.type(await screen.findByLabelText('Retention (days)'), '30');
     const save = screen.getByRole('button', { name: 'Save' });
     save.focus();
     await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(save).toHaveAttribute('aria-disabled', 'true');
+    });
+    await write.refuse(new ApiError('refused', 409));
 
     expect(await screen.findByText('refused')).toBeInTheDocument();
     expect(save).toHaveFocus();

@@ -1,6 +1,7 @@
 /** A scope's "Add route" while its own add runs, and while another row's add does. */
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
+import { unheldLineEnds } from '@tai42/test-support';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
@@ -25,7 +26,12 @@ it('keeps the focus on the pressed "Add route" while it runs, and adds once', as
     addUrlToScope,
   };
   renderWithProviders(
-    <ScopesMapper scopes={{ '/a': 's1', '/b': 's2' }} readOnly={false} publicId="public" />,
+    <ScopesMapper
+      lineEnds={unheldLineEnds}
+      scopes={{ '/a': 's1', '/b': 's2' }}
+      readOnly={false}
+      publicId="public"
+    />,
     { client: client as unknown as ApiClient },
   );
   await user.type(await screen.findByLabelText('Add route to s1'), '/x');

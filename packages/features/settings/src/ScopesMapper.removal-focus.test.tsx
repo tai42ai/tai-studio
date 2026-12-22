@@ -4,6 +4,7 @@
  */
 import type { ApiClient } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
+import { unheldLineEnds } from '@tai42/test-support';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -20,7 +21,9 @@ function renderMapper(client: Partial<Record<keyof ApiClient, unknown>> = {}) {
   function Host() {
     const [scopes, setScopes] = useState<Record<string, string>>(SCOPES);
     show = setScopes;
-    return <ScopesMapper scopes={scopes} readOnly={false} publicId="public" />;
+    return (
+      <ScopesMapper lineEnds={unheldLineEnds} scopes={scopes} readOnly={false} publicId="public" />
+    );
   }
   renderWithProviders(<Host />, {
     client: {

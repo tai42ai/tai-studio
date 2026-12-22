@@ -433,7 +433,7 @@ describe('PendingSavesCard', () => {
       .mockResolvedValueOnce(page([save(), other]))
       .mockResolvedValueOnce(page([save({ status: 'pending' }), other]))
       .mockResolvedValue(page([other]));
-    const { queryClient } = renderWithProviders(<PendingSavesCard writeEnds={unheldWriteEnds} />, {
+    const { queryClient } = renderWithProviders(<PendingSavesCard writeEnds={unheldLineEnds} />, {
       client: client({
         listPendingSaves: list,
         retryPendingSave: vi
