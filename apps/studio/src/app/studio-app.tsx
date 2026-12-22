@@ -17,7 +17,6 @@ import {
   CapabilityProvider,
   ExpressionFieldContext,
   type NavigationContextValue,
-  NavigationProvider,
   SystemKindsProvider,
   TemplatedTextCatalogContext,
   ThemeProvider,
@@ -32,6 +31,7 @@ import { AppErrorBoundary } from './error-boundary';
 import { JqPrimitivesProvider } from './jq-primitives';
 import type { PluginLoader } from './plugin-loader';
 import type { AppRouter } from './router';
+import { ShellNavigationProvider } from './shell-navigation-provider';
 import { useShellTemplatedTextCatalog } from './templated-text-catalog';
 
 /** The already-wired runtime pieces the App tree renders around. */
@@ -78,7 +78,7 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
     }, [auth.token]);
 
     return (
-      <NavigationProvider value={navigation}>
+      <ShellNavigationProvider navigation={navigation}>
         {/* Injects the Studio design system into @tai42/jq-studio once for the whole
             routed tree, so every JqField — a host feature's or a plugin page's —
             paints in the SDK look off the single shared jq-studio instance the import
@@ -101,7 +101,7 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
             </TemplatedTextCatalogContext.Provider>
           </ExpressionFieldContext.Provider>
         </JqPrimitivesProvider>
-      </NavigationProvider>
+      </ShellNavigationProvider>
     );
   }
 
