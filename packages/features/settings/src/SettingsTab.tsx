@@ -95,8 +95,13 @@ export function SettingsTab({ readOnly, lineEnds }: SettingsTabProps): ReactNode
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (env: Record<string, string>) => api.setEnvConfig({ env }),
-    onSuccess: () => {
-      setPending({});
+    onSuccess: (_reply, sent) => {
+      // An edit made while the save ran is the next save's.
+      setPending((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([envVar, value]) => sent[envVar] !== value),
+        ),
+      );
       void queryClient.invalidateQueries({ queryKey: settingsSchemaKey });
       void queryClient.invalidateQueries({ queryKey: envConfigKey });
     },

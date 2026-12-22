@@ -93,13 +93,12 @@ export function RoleGrantEditor({
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const save = useMutation({
     mutationFn: (grants: RoleGrants) => api.updateRole(role.name, { grants }),
-    onSuccess: (updated) => {
-      // The saved body is the new baseline: re-seed the draft so the dirty check
-      // clears at once rather than waiting on the list refetch, and refresh the
-      // list (the effective-access view reads the same key).
+    onSuccess: async (updated) => {
       setDraft(effectiveLevelsOf(updated.grants, grantableTags));
-      void queryClient.invalidateQueries({ queryKey: rolesKey });
       void queryClient.invalidateQueries({ queryKey: roleVersionsKey(role.name) });
+      // The draft is taken whole from the list's re-read, so the save, which holds the
+      // levels, ends with it.
+      await queryClient.invalidateQueries({ queryKey: rolesKey });
     },
     onError: (error) => {
       failedOnceGone({

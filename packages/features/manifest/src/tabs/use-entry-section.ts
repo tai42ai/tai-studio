@@ -55,10 +55,12 @@ export function useEntrySection(
   const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: manifestKey });
 
   const addMutation = useMutation({
-    mutationFn: (args: { entries: unknown[]; replace: boolean }) => add(args.entries, args.replace),
-    onSuccess: async () => {
+    mutationFn: (args: { text: string; entries: unknown[]; replace: boolean }) =>
+      add(args.entries, args.replace),
+    onSuccess: async (_reply, sent) => {
       await invalidate();
-      setText('');
+      // Text typed while the add ran is the next add's.
+      setText((current) => (current === sent.text ? '' : current));
     },
   });
 
@@ -71,7 +73,7 @@ export function useEntrySection(
       return;
     }
     setParseError(undefined);
-    addMutation.mutate({ entries: parsed.entries, replace });
+    addMutation.mutate({ text, entries: parsed.entries, replace });
   };
 
   return {

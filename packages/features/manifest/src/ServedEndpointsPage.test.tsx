@@ -1,5 +1,7 @@
 import { ApiError } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { heldWrite } from '@tai42/test-support';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -289,5 +291,54 @@ describe('ServedEndpointsPage', () => {
     const rowDelete = screen.getByRole('button', { name: 'Delete' });
     expect(rowDelete).toHaveClass('tai-btn-ghost');
     expect(rowDelete).not.toHaveClass('tai-btn-danger');
+  });
+});
+
+describe('ServedEndpointsPage — the create form after its create', () => {
+  async function sendByEnter() {
+    const user = userEvent.setup();
+    const create = heldWrite();
+    const listSubMcp = vi.fn(() => Promise.resolve({}));
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client: {
+        listSubMcp,
+        listTools: vi.fn().mockResolvedValue(TOOLS),
+        createSubMcp: create.write,
+      },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'sum' }));
+    const slug = screen.getByRole('textbox', { name: 'Slug' });
+    await user.type(slug, 'beta{Enter}');
+    expect(create.write).toHaveBeenCalledExactlyOnceWith('beta', ['sum'], 'http');
+    return { user, create, listSubMcp, slug };
+  }
+  const created = { slug: 'beta', tools: ['sum'], transport: 'http' };
+
+  it('stands whole with an edit made since the press, and is sent again', async () => {
+    const { user, create, slug } = await sendByEnter();
+    await user.type(slug, 'x');
+    await create.land(created);
+    expect(slug).toHaveValue('betax');
+    expect(slug).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'sum' })).toBeChecked();
+    await user.keyboard('{Enter}');
+    expect(create.write).toHaveBeenLastCalledWith('betax', ['sum'], 'http');
+  });
+
+  it('is emptied of what it sent, and keeps what is typed while the list is read again', async () => {
+    const { user, create, listSubMcp, slug } = await sendByEnter();
+    const reread = deferred<Record<string, never>>();
+    listSubMcp.mockReturnValueOnce(reread.promise);
+    await create.land(created);
+    expect(slug).toHaveValue('');
+    expect(screen.getByRole('checkbox', { name: 'sum' })).not.toBeChecked();
+
+    await user.type(slug, 'next');
+    await act(async () => {
+      reread.resolve({});
+      await reread.promise;
+    });
+    expect(slug).toHaveValue('next');
   });
 });

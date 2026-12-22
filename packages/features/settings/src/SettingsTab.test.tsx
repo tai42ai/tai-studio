@@ -216,6 +216,46 @@ describe('SettingsTab', () => {
     });
   });
 
+  describe('an edit made while a save runs', () => {
+    async function pressSave() {
+      const user = userEvent.setup();
+      const save = heldWrite();
+      renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, {
+        client: stubClient({
+          getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+          setEnvConfig: save.write,
+        }),
+      });
+      await user.type(await screen.findByLabelText('port'), '1');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save.write).toHaveBeenLastCalledWith({ env: { TAI_PORT: '1001' } });
+      return { user, save };
+    }
+
+    it('stands after it, on the sent field and on another, and is the next save', async () => {
+      const { user, save } = await pressSave();
+      await user.type(screen.getByLabelText('port'), '2');
+      await user.click(screen.getByRole('checkbox', { name: 'debug' }));
+      await save.land(await saved());
+
+      expect(screen.getByLabelText('port')).toHaveValue(10012);
+      expect(screen.getByRole('checkbox', { name: 'debug' })).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save.write).toHaveBeenLastCalledWith({
+        env: { TAI_PORT: '10012', TAI_DEBUG: 'true' },
+      });
+    });
+
+    it('is all that is left: the value sent is no longer an edit', async () => {
+      const { user, save } = await pressSave();
+      await user.click(screen.getByRole('checkbox', { name: 'debug' }));
+      await save.land(await saved());
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save.write).toHaveBeenLastCalledWith({ env: { TAI_DEBUG: 'true' } });
+    });
+  });
+
   it('reports the recycle roll a save ran', async () => {
     const user = userEvent.setup();
     const client = stubClient({

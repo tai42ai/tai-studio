@@ -174,6 +174,7 @@ function OwnerForm({
           ref={displayNameRef}
           type="text"
           autoComplete="name"
+          readOnly={form.submitting}
           value={form.displayName}
           onChange={(event) => {
             form.setDisplayName(event.target.value);
@@ -258,6 +259,7 @@ function OwnerLoginFields({
         <Field label={SETUP_COPY.emailLabel}>
           <TextInput
             type="email"
+            readOnly={form.submitting}
             autoComplete="email"
             value={form.email}
             onChange={(event) => {
@@ -272,6 +274,7 @@ function OwnerLoginFields({
           label={SETUP_COPY.ownerLoginLabel}
           options={options}
           value={form.loginChoice}
+          disabled={form.submitting}
           onValueChange={(value) => {
             form.setLoginChoice(value as LoginChoice);
           }}
@@ -284,6 +287,7 @@ function OwnerLoginFields({
             <TextInput
               type="password"
               autoComplete="new-password"
+              readOnly={form.submitting}
               value={form.password}
               onChange={(event) => {
                 form.setPassword(event.target.value);

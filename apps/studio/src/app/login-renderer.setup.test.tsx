@@ -183,6 +183,67 @@ describe('login renderer setup mode', () => {
     expect(await screen.findByText('sk-in-flight')).toBeInTheDocument();
   });
 
+  it('setup in flight holds the fields sent, and the success page names them', async () => {
+    const user = userEvent.setup();
+    let answer: (() => void) | undefined;
+    let body: unknown;
+    server.use(
+      methods({
+        needs_setup: true,
+        claim_fragment_key: 'claim',
+        setup_login: { kinds: ['password', 'invite'] },
+        methods: [],
+      }),
+      http.post('*/api/setup', async ({ request }) => {
+        body = await request.json();
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({
+          data: {
+            owner_user_id: 'u',
+            key_user_id: 'k',
+            api_key: 'sk-in-flight',
+            key_fingerprint: 'fp',
+            login_attached: true,
+          },
+        });
+      }),
+      okPlugins,
+    );
+    renderStudio({ initialPath: '/login' });
+
+    await user.type(await screen.findByLabelText('Setup token', { selector: 'input' }), 'tok');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    const name = await screen.findByLabelText('Display name');
+    const email = screen.getByLabelText('Email');
+    const password = screen.getByLabelText('Password');
+    await user.type(email, 'a@b.co');
+    await user.type(password, 'super-secret-pw');
+    await user.type(name, 'Owner{Enter}');
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+
+    expect(name).toHaveFocus();
+    await user.keyboard('x');
+    await user.type(email, 'm');
+    await user.type(password, 'x');
+    expect(name).toHaveValue('Owner');
+    expect(email).toHaveValue('a@b.co');
+    expect(password).toHaveValue('super-secret-pw');
+    for (const choice of screen.getAllByRole('radio')) expect(choice).toBeDisabled();
+    expect(screen.getByRole('checkbox')).toBeEnabled();
+
+    answer?.();
+    expect(await screen.findByText('Signed-in owner: Owner')).toBeInTheDocument();
+    expect(screen.getByText('Password set for a@b.co.')).toBeInTheDocument();
+    expect(body).toMatchObject({
+      owner_display_name: 'Owner',
+      login: { email: 'a@b.co', password: 'super-secret-pw' },
+    });
+  });
+
   it('setup invite option carries kind invite and shows the invite link', async () => {
     const user = userEvent.setup();
     let body: unknown;

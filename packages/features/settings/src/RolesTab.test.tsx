@@ -13,8 +13,15 @@ import {
   type RoleBody,
   type RoleGrants,
 } from '@tai42/api-client';
-import { cancelDialog, heldWrite, refocusWindow, unheldLineEnds } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { deferred } from '@tai42/studio-sdk/testing';
+import {
+  cancelDialog,
+  heldWrite,
+  refocusWindow,
+  settleReads,
+  unheldLineEnds,
+} from '@tai42/test-support';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -554,6 +561,59 @@ describe('RolesTab', () => {
     expect(save).toHaveAttribute('aria-disabled', 'true');
     await user.keyboard('{Enter}');
     expect(updateRole).toHaveBeenCalledOnce();
+  });
+
+  describe('the levels while the re-read after a save runs', () => {
+    async function saveToolsRead() {
+      const user = userEvent.setup();
+      const reread = deferred<RoleBody[]>();
+      const listRoles = vi
+        .fn(() => reread.promise)
+        .mockResolvedValueOnce([role({ grants: { tools: 'write' } })]);
+      const saved = role({ grants: { tools: 'read', config: 'none', hooks: 'none' } });
+      const updateRole = vi.fn().mockResolvedValue(saved);
+      renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+        client: baseStub([], { listRoles, updateRole }),
+      });
+      await selectRole(user, 'editor');
+      const level = (group: string): HTMLElement =>
+        within(screen.getByRole('group', { name: group })).getByRole('radio', {
+          name: 'read',
+        });
+      await user.click(level('tools'));
+      await user.click(screen.getByRole('button', { name: 'Save grants' }));
+      await waitFor(() => {
+        expect(listRoles).toHaveBeenCalledTimes(2);
+      });
+      await settleReads();
+      return { user, reread, saved, config: level('config') };
+    }
+
+    it('take no pick the re-read would take back', async () => {
+      const { user, reread, saved, config } = await saveToolsRead();
+      expect(config).toBeDisabled();
+      await user.click(config);
+      const picked = config.getAttribute('aria-checked');
+      await act(async () => {
+        reread.resolve([saved]);
+        await reread.promise;
+      });
+      await settleReads();
+      expect(config).toHaveAttribute('aria-checked', picked);
+      await user.click(config);
+      expect(config).toBeChecked();
+    });
+
+    it('are free again after a re-read that failed', async () => {
+      const { user, reread, config } = await saveToolsRead();
+      await act(async () => {
+        reread.reject(new ApiError('bad gateway', 502));
+        await reread.promise.catch(() => undefined);
+      });
+      await settleReads();
+      await user.click(config);
+      expect(config).toBeChecked();
+    });
   });
 
   it('keeps the focus on Save grants, free to press again, after a refusal', async () => {

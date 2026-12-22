@@ -1379,3 +1379,83 @@ describe('a write that ends after its dialog was cancelled', () => {
     },
   );
 });
+
+describe('HooksPage — a form after its write', () => {
+  async function sendHook() {
+    const user = userEvent.setup({ delay: null });
+    const register = heldWrite();
+    renderWithProviders(<HooksPage search={{}} />, {
+      client: {
+        listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+        listHookVerifiers: vi.fn().mockResolvedValue([]),
+        listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+        registerHook: register.write,
+      },
+      projection: accountSessionProjection(),
+    });
+    await screen.findByText('No hooks registered');
+    await fillRegisterRequired(user);
+    const name = screen.getByLabelText('Name');
+    await user.type(name, '{Enter}');
+    expect(register.write).toHaveBeenCalledOnce();
+    return { user, write: register, field: name };
+  }
+
+  async function sendVerifier() {
+    const user = userEvent.setup({ delay: null });
+    const bind = heldWrite();
+    renderWithProviders(<HooksPage search={{}} />, {
+      client: {
+        listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+        listHookVerifiers: vi.fn().mockResolvedValue(['shared_secret']),
+        listHooks: vi.fn().mockResolvedValue({ items: [], total: 0, topic_verifiers: {} }),
+        setTopicVerifier: bind.write,
+      },
+      projection: TOPIC_BINDER,
+    });
+    const form = await screen.findByRole('form', { name: 'Bind topic verifier' });
+    const topic = within(form).getByLabelText('Topic');
+    await openSelect(user, 'Verifier');
+    await user.click(await screen.findByRole('option', { name: 'shared_secret' }));
+    await user.type(topic, 'events.created{Enter}');
+    expect(bind.write).toHaveBeenCalledOnce();
+    return { user, write: bind, field: topic };
+  }
+
+  it('keeps the whole hook with an edit made since the press, and sends it again', async () => {
+    const { user, write, field } = await sendHook();
+    await user.type(field, 'x');
+    await write.land({ registered: true, name: 'greet' });
+    expect(field).toHaveValue('greetx');
+    expect(field).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveTextContent('svc-events');
+    await user.keyboard('{Enter}');
+    expect(write.write).toHaveBeenCalledTimes(2);
+    expect(write.write).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'greetx', topic: 'events.created', target_name: 'notify' }),
+    );
+  });
+
+  it('empties the hook it sent', async () => {
+    const { write, field } = await sendHook();
+    await write.land({ registered: true, name: 'greet' });
+    expect(field).toHaveValue('');
+  });
+
+  it('keeps the whole binding with an edit made since the press, and sends it again', async () => {
+    const { user, write, field } = await sendVerifier();
+    await user.type(field, 'x');
+    await write.land({ topic: 'events.created', verifier: 'shared_secret' });
+    expect(field).toHaveValue('events.createdx');
+    expect(field).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Verifier' })).toHaveTextContent('shared_secret');
+    await user.keyboard('{Enter}');
+    expect(write.write).toHaveBeenLastCalledWith('events.createdx', { verifier: 'shared_secret' });
+  });
+
+  it('empties the binding it sent', async () => {
+    const { write, field } = await sendVerifier();
+    await write.land({ topic: 'events.created', verifier: 'shared_secret' });
+    expect(field).toHaveValue('');
+  });
+});

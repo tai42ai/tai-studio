@@ -231,11 +231,13 @@ export interface ConfigDraft {
  * drives `text`; a view switch converts one into the other so neither goes stale. A
  * server-side move (a save that normalizes the config, or a background refetch) is
  * ADOPTED only when it is safe — the draft carries no unsaved edits, or already equals
- * the new server config; a move landing under differing unsaved edits is a CONFLICT the
- * draft keeps and surfaces rather than clobbering.
+ * the new server config; a move landing under differing unsaved edits keeps the draft, and
+ * is a CONFLICT it surfaces unless the server moved to `savedEntries`, what this editor's
+ * latest save sent.
  */
 export function useConfigDraftState(
   initialEntries: readonly Record<string, unknown>[],
+  savedEntries: readonly unknown[] | undefined,
 ): ConfigDraft {
   const baseline = JSON.stringify(initialEntries);
   const [view, setView] = useState<ConfigView>('form');
@@ -277,7 +279,7 @@ export function useConfigDraftState(
     if (adopt) {
       servers.follow(initialEntries);
       seedText();
-    } else setConflict(true);
+    } else setConflict(baseline !== JSON.stringify(savedEntries));
   }
 
   const dirty = draftSignature !== baseline;
@@ -360,7 +362,7 @@ export function useMcpConfigDraft({
   const sessionGeneratedKeysRef = useRef<Set<string>>(new Set());
   const paste = useSecretPasteMutation(sessionGeneratedKeysRef);
   const save = useMcpSaveMutation();
-  const draft = useConfigDraftState(initialEntries);
+  const draft = useConfigDraftState(initialEntries, save.variables?.mcp);
 
   useRegisterDirty(draft.dirty);
 

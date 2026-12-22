@@ -38,6 +38,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import type { AddRoute } from './AddRouteRow';
 import { CreateScopeRow } from './CreateScopeRow';
 import { authRoutesKey, publicRoutesKey, subMcpKey } from './keys';
 import { MapperZones } from './MapperZones';
@@ -89,7 +90,7 @@ function useMapperActions(
   readonly anyPending: boolean;
   readonly mutationError: Error | null;
   readonly clearVerdict: () => void;
-  readonly assign: (body: AddUrlToScopeBody, onSettled: () => void) => void;
+  readonly assign: AddRoute;
   readonly onDragEnd: (event: DragEndEvent) => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
 } {
@@ -150,8 +151,8 @@ function useMapperActions(
 
   const anyPending = assignMutation.isPending || removeUrlMutation.isPending;
   const mutationError = assignMutation.error ?? removeUrlMutation.error ?? null;
-  const assign = (body: AddUrlToScopeBody, onSettled: () => void): void => {
-    assignMutation.mutate(body, { onSettled });
+  const assign: AddRoute = (body, ends) => {
+    assignMutation.mutate(body, ends);
   };
 
   return { anyPending, mutationError, clearVerdict, assign, onDragEnd, onRemoveScopeChip };

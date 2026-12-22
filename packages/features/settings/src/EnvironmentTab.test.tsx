@@ -1,5 +1,6 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import { GuardedTabs } from '@tai42/studio-sdk';
+import { deferred } from '@tai42/studio-sdk/testing';
 import {
   failureWithRoll,
   heldWrite,
@@ -940,5 +941,94 @@ describe('EnvironmentTab — a failed save that carries a recycle roll', () => {
       await screen.findByText(reportHeading(`${ROLL_FAILURE_HEADING} — environment`)),
     ).toBeInTheDocument();
     expect(screen.getByText(ROLL_FAILURE_MESSAGE)).toBeInTheDocument();
+  });
+});
+
+describe('EnvironmentTab — the rows while a save runs', () => {
+  async function pressSave() {
+    const user = userEvent.setup();
+    const save = heldWrite();
+    const getEnvConfig = vi.fn(() => Promise.resolve(envFixture()));
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig,
+        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+        setEnvConfig: save.write,
+      }),
+    });
+    await user.type(await screen.findByLabelText('Value of variable TAI_PORT'), '1');
+    const button = screen.getByRole('button', { name: 'Save' });
+    button.focus();
+    await user.keyboard('{Enter}');
+    return { user, save, getEnvConfig, button };
+  }
+
+  function rowControls(): HTMLElement[] {
+    return [
+      screen.getByRole('button', { name: 'Add variable' }),
+      screen.getByLabelText('Name of variable TAI_PORT'),
+      screen.getByLabelText('Value of variable TAI_PORT'),
+      screen.getByRole('button', { name: 'Remove variable TAI_PORT' }),
+    ];
+  }
+
+  it('are held until the re-read it starts lands, the focus on Save', async () => {
+    const { user, save, getEnvConfig, button } = await pressSave();
+    for (const control of rowControls()) expect(control).toBeDisabled();
+    expect(button).toHaveFocus();
+    await user.type(screen.getByLabelText('Value of variable TAI_PORT'), '2');
+    expect(screen.getByLabelText('Value of variable TAI_PORT')).toHaveValue('80001');
+    button.focus();
+
+    const reread = deferred<EnvConfig>();
+    getEnvConfig.mockReturnValueOnce(reread.promise);
+    await save.land(await saved());
+    expect(button).toHaveAccessibleName('Save');
+    for (const control of rowControls()) expect(control).toBeDisabled();
+    expect(button).toHaveFocus();
+
+    await act(async () => {
+      reread.resolve({ ...envFixture(), env: { ...envFixture().env, TAI_PORT: '80001' } });
+      await reread.promise;
+    });
+    await waitFor(() => {
+      for (const control of rowControls()) expect(control).toBeEnabled();
+    });
+    expect(screen.getByLabelText('Value of variable TAI_PORT')).toHaveValue('80001');
+    expect(button).toHaveFocus();
+  });
+
+  it('are free again after a refusal, the edit kept', async () => {
+    const { save, button } = await pressSave();
+    for (const control of rowControls()) expect(control).toBeDisabled();
+    await save.refuse(new ApiError('refused', 409));
+    for (const control of rowControls()) expect(control).toBeEnabled();
+    expect(screen.getByLabelText('Value of variable TAI_PORT')).toHaveValue('80001');
+    expect(button).toHaveFocus();
+  });
+
+  it('are free again after a re-read that failed', async () => {
+    const { save, getEnvConfig } = await pressSave();
+    getEnvConfig.mockRejectedValueOnce(new ApiError('bad gateway', 502));
+    await save.land(await saved());
+    expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
+    for (const control of rowControls()) expect(control).toBeEnabled();
+  });
+
+  it('are not held by a re-read no save started', async () => {
+    const getEnvConfig = vi.fn(() => Promise.resolve(envFixture()));
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig,
+        getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+      }),
+    });
+    await screen.findByLabelText('Value of variable TAI_PORT');
+    getEnvConfig.mockReturnValueOnce(new Promise<never>(() => undefined));
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    });
+    for (const control of rowControls()) expect(control).toBeEnabled();
   });
 });

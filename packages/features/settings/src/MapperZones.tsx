@@ -5,11 +5,11 @@
  * and its chips are not draggable). Presentational over the derived chip surface;
  * every action is a callback.
  */
-import type { AddUrlToScopeBody, AuthRoute } from '@tai42/api-client';
+import type { AuthRoute } from '@tai42/api-client';
 import { Badge, Button, EmptyState } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { AddRouteRow } from './AddRouteRow';
+import { type AddRoute, AddRouteRow } from './AddRouteRow';
 import { chipFor, type MapperChips, scopeUrls, type SubMcpMounts } from './scope-mapping';
 import type { ChipData } from './ScopeItemChip';
 import { ScopeZone } from './ScopeZone';
@@ -100,7 +100,7 @@ export interface MapperZonesProps {
   readonly pendingScopes: readonly string[];
   readonly interactive: boolean;
   readonly readOnly: boolean;
-  readonly onAssign: (body: AddUrlToScopeBody, onSettled: () => void) => void;
+  readonly onAssign: AddRoute;
   /** An add-route submit began, before the row's own checks. */
   readonly onSubmitStart: () => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;

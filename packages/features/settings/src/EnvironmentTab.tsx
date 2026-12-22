@@ -30,6 +30,7 @@
  * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
  * of a read on screen is said above the screen's content, the draft kept. Save waits while
  * the copy is being read again, its re-read is paused offline, or its last re-read failed.
+ * The rows are held while a save runs and until the re-read it starts has ended.
  * Read-only config mode disables every control.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
@@ -51,7 +52,7 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { type EnvVarRow, EnvVarRows, useEnvVarRows } from './env-var-rows';
 import { envConfigKey, settingsSchemaKey } from './keys';
@@ -64,6 +65,8 @@ const headerStyle: CSSProperties = {
   gap: 'var(--tai-space-3)',
   marginBottom: 'var(--tai-space-4)',
 };
+
+const heldRowsStyle: CSSProperties = { border: 'none', margin: 0, padding: 0, minWidth: 0 };
 
 const headingStyle: CSSProperties = {
   margin: 0,
@@ -216,11 +219,16 @@ function EnvironmentEditor({
     },
   );
 
+  // The rows are taken whole from the re-read a save ends in, so none is edited until it lands.
+  const [rereading, setRereading] = useState(false);
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (body: EnvSave) => api.setEnvConfig(body),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: envConfigKey });
+      setRereading(true);
+      void queryClient.invalidateQueries({ queryKey: envConfigKey }).finally(() => {
+        setRereading(false);
+      });
     },
     onError: (error) => {
       failedOnceGone({ error, scope: 'environment', about: 'save the environment' });
@@ -264,45 +272,47 @@ function EnvironmentEditor({
 
   return (
     <Card>
-      <div style={headerStyle}>
-        <h3 style={headingStyle}>Environment variables</h3>
-        {readOnly ? null : (
-          <Button type="button" onClick={editor.addRow}>
-            Add variable
-          </Button>
+      <fieldset disabled={mutation.isPending || rereading} style={heldRowsStyle}>
+        <div style={headerStyle}>
+          <h3 style={headingStyle}>Environment variables</h3>
+          {readOnly ? null : (
+            <Button type="button" onClick={editor.addRow}>
+              Add variable
+            </Button>
+          )}
+        </div>
+
+        {readOnly ? (
+          <p role="note" style={noticeStyle}>
+            Configuration is read-only for this deployment. Environment variables cannot be edited
+            here.
+          </p>
+        ) : null}
+
+        {editor.rows.length === 0 ? (
+          <EmptyState
+            title="No environment variables"
+            description={
+              readOnly
+                ? 'This deployment exposes no configured environment variables.'
+                : 'Add a variable to configure this deployment.'
+            }
+          />
+        ) : (
+          <EnvVarRows
+            rows={editor.rows}
+            readOnly={readOnly}
+            secretIdPrefix="env-secret"
+            isSecret={isSecret}
+            isOwned={isOwned}
+            isDeploymentSet={isDeploymentSet}
+            onKeyChange={editor.setKey}
+            onValueChange={editor.setValue}
+            onRemove={editor.removeRow}
+            onToggleSecret={editor.toggleSecret}
+          />
         )}
-      </div>
-
-      {readOnly ? (
-        <p role="note" style={noticeStyle}>
-          Configuration is read-only for this deployment. Environment variables cannot be edited
-          here.
-        </p>
-      ) : null}
-
-      {editor.rows.length === 0 ? (
-        <EmptyState
-          title="No environment variables"
-          description={
-            readOnly
-              ? 'This deployment exposes no configured environment variables.'
-              : 'Add a variable to configure this deployment.'
-          }
-        />
-      ) : (
-        <EnvVarRows
-          rows={editor.rows}
-          readOnly={readOnly}
-          secretIdPrefix="env-secret"
-          isSecret={isSecret}
-          isOwned={isOwned}
-          isDeploymentSet={isDeploymentSet}
-          onKeyChange={editor.setKey}
-          onValueChange={editor.setValue}
-          onRemove={editor.removeRow}
-          onToggleSecret={editor.toggleSecret}
-        />
-      )}
+      </fieldset>
 
       {!readOnly && editor.rows.length > 0 && !isValid ? (
         <p role="alert" style={validationStyle}>

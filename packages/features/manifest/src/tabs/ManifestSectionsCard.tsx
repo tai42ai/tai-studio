@@ -273,9 +273,10 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
       const field = `${args.list}_${args.action}` as const;
       return api.updateApiTools({ [field]: [args.name] });
     },
-    onSuccess: async () => {
+    onSuccess: async (_reply, sent) => {
       await queryClient.invalidateQueries({ queryKey: manifestKey });
-      setName('');
+      // A name typed while the edit ran is the next edit's.
+      setName((current) => (current.trim() === sent.name ? '' : current));
     },
   });
 

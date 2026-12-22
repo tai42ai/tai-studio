@@ -83,10 +83,39 @@ export function RegisterHookForm({
     subjectOpen: fields.subjectOpen,
     stateBinding: fields.stateBinding,
   });
-  const mutation = useRegisterHook({ onClose, onFailed, onReset: fields.reset });
 
   const trimmedName = fields.name.trim();
   const executionKey = boundExecutionKey(fields.executionKey, data.binding);
+  /** What a submit of the form as it stands makes. */
+  const built = (targetKind: TargetKind): ReturnType<typeof buildHookParams> =>
+    buildHookParams({
+      name: fields.name,
+      topic: fields.topic,
+      targetKind,
+      targetName: fields.target.target_name ?? '',
+      executionKey,
+      toolKwargs: fields.toolKwargs,
+      input: fields.input,
+      subjectTarget: fields.subjectTarget,
+      subjectKind: fields.subjectKind,
+      subjectKeyExpr: fields.subjectKeyExpr,
+      condition: fields.condition,
+      startExpr: fields.startExpr,
+      cancelExpr: fields.cancelExpr,
+      resumeExpr: fields.resumeExpr,
+      extrasExpr: fields.extrasExpr,
+      sessionStartExpr: fields.sessionStartExpr,
+      stateBinding: fields.stateBinding,
+    });
+  const mutation = useRegisterHook({
+    onClose,
+    onFailed,
+    onRegistered: (sent) => {
+      // A form edited while the create ran is the next hook's.
+      const now = kind === undefined ? undefined : built(kind);
+      if (now?.ok === true && JSON.stringify(now.params) === JSON.stringify(sent)) fields.reset();
+    },
+  });
   const missing = {
     name: trimmedName === '',
     topic: fields.topic.trim() === '',
@@ -114,25 +143,7 @@ export function RegisterHookForm({
     if (kind === undefined || missing.name || missing.topic || missing.target || unsatisfiable) {
       return;
     }
-    const result = buildHookParams({
-      name: fields.name,
-      topic: fields.topic,
-      targetKind: kind,
-      targetName: fields.target.target_name ?? '',
-      executionKey,
-      toolKwargs: fields.toolKwargs,
-      input: fields.input,
-      subjectTarget: fields.subjectTarget,
-      subjectKind: fields.subjectKind,
-      subjectKeyExpr: fields.subjectKeyExpr,
-      condition: fields.condition,
-      startExpr: fields.startExpr,
-      cancelExpr: fields.cancelExpr,
-      resumeExpr: fields.resumeExpr,
-      extrasExpr: fields.extrasExpr,
-      sessionStartExpr: fields.sessionStartExpr,
-      stateBinding: fields.stateBinding,
-    });
+    const result = built(kind);
     if (!result.ok) {
       if (result.field === 'kwargs') fields.setKwargsError(result.message);
       else if (result.field === 'input') fields.setInputError(result.message);

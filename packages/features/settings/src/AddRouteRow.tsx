@@ -14,6 +14,12 @@ const inlineFormStyle: CSSProperties = {
   marginTop: 'var(--tai-space-3)',
 };
 
+/** Send one route's add, and tell the row how it ended. */
+export type AddRoute = (
+  body: AddUrlToScopeBody,
+  ends: { readonly onSuccess: () => void; readonly onSettled: () => void },
+) => void;
+
 export function AddRouteRow({
   scopeId,
   disabled,
@@ -24,7 +30,7 @@ export function AddRouteRow({
   readonly disabled: boolean;
   /** A submit began, before the row's own checks. */
   readonly onSubmitStart: () => void;
-  readonly onAdd: (body: AddUrlToScopeBody, onSettled: () => void) => void;
+  readonly onAdd: AddRoute;
 }): ReactNode {
   const [url, setUrl] = useState('');
   const [usePattern, setUsePattern] = useState(false);
@@ -45,13 +51,18 @@ export function AddRouteRow({
         ? { scope_id: scopeId, url: trimmed, pattern: pattern.trim() }
         : { scope_id: scopeId, url: trimmed };
     setAdding(true);
-    onAdd(body, () => {
-      setAdding(false);
-    });
-    setUrl('');
-    setPattern('');
-    setUsePattern(false);
     setError(null);
+    onAdd(body, {
+      // A refused route stays in the row, to be corrected and sent again.
+      onSuccess: () => {
+        setUrl('');
+        setPattern('');
+        setUsePattern(false);
+      },
+      onSettled: () => {
+        setAdding(false);
+      },
+    });
   };
 
   return (

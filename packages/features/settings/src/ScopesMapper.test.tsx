@@ -472,6 +472,7 @@ describe('ScopesMapper add-route row', () => {
     await user.click(within(zoneEl('zone-scope-s1')).getByRole('button', { name: 'Add route' }));
     expect(await screen.findByText(refusal)).toBeInTheDocument();
 
+    await user.clear(screen.getByLabelText('Add route to s1'));
     await user.type(screen.getByLabelText('Add route to s1'), 'noslash');
     await user.click(within(zoneEl('zone-scope-s1')).getByRole('button', { name: 'Add route' }));
 

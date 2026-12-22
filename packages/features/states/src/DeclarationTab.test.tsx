@@ -653,6 +653,27 @@ describe('DeclarationTab migration program', () => {
     expect(notRefreshed()).toEqual([]);
   });
 
+  it('keeps the program typed on while the save runs, which the next save sends', async () => {
+    const user = userEvent.setup({ delay: null });
+    const put = heldWrite();
+    renderTab(put.write);
+    await narrow();
+    await user.click(screen.getByText('Migration program · none'));
+    const program = screen.getByLabelText('Migration program');
+    await user.type(program, '.a');
+    await save();
+    await user.type(program, 'b');
+    await put.land(saved({ version: 2, migrated: 2 }));
+
+    expect(screen.getByText('Saved. 2 records rewritten to version 2.')).toBeInTheDocument();
+    expect(program).toHaveValue('.ab');
+    await save();
+    expect(put.write.mock.calls.map((call) => call[2])).toEqual([
+      { program: '.a' },
+      { program: '.ab' },
+    ]);
+  });
+
   it('says one record in the singular', async () => {
     renderTab(vi.fn().mockResolvedValue(saved({ version: 4, migrated: 1 })));
     await narrow();
