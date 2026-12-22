@@ -1396,7 +1396,11 @@
     white-space: nowrap;
   }
 
+  /* The table is the containing block of what its cells take out of flow — a
+     visually hidden status or header text — so the box that scrolls the table
+     clips it and it never widens the page. */
   .tai-table {
+    position: relative;
     width: 100%;
     border-collapse: collapse;
     font-family: var(--tai-font-sans);

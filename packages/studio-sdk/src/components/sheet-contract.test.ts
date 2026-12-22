@@ -790,6 +790,13 @@ describe('component sheet contract', () => {
       expect(declaredValues('.tai-code-block', 'margin')).toEqual(['0']);
     });
 
+    it('makes the table the containing block of what its cells take out of flow', () => {
+      // A visually hidden status or header text is `position: absolute`. Without a
+      // positioned table its containing block is the page's, so the box that scrolls
+      // the table does not clip it and a wide table makes the page scroll sideways.
+      expect(declaredValues('.tai-table', 'position')).toEqual(['relative']);
+    });
+
     it('gives the field group the field formatting context itself, not a copy', () => {
       // The copy claimed to reproduce `.tai-field` exactly while carrying a
       // `min-width: 0` that is a measured no-op — the automatic minimum size

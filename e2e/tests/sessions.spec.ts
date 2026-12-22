@@ -41,7 +41,7 @@ import {
   stubWorkspaceListing,
   turnEntries,
 } from './agent-session-stubs';
-import { API_KEY, gone, ok, seedCredential } from './helpers';
+import { API_KEY, gone, horizontalOverflow, ok, seedCredential } from './helpers';
 import {
   bodyOf,
   nextRequest,
@@ -1083,6 +1083,30 @@ test.describe('the workspace of a session', () => {
     await expect(entry).toHaveCount(0);
     await list.click();
     await expect(entry).toBeVisible();
+  });
+
+  test.describe('at 320 px', () => {
+    test.use({ viewport: { width: 320, height: 800 } });
+
+    test('scrolls a long file name in its own region, never the page', async ({ page }) => {
+      const name = 'a'.repeat(120);
+      await openStubbedSession(page);
+      await stubWorkspaceListing(page, 'ses-e2e', '', [{ name, kind: 'file', bytes: 1536 }]);
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+
+      const region = page
+        .locator('.tai-scroll-region')
+        .filter({ has: page.getByRole('cell', { name, exact: true }) });
+      await expect(region.locator('table')).toBeVisible();
+      expect(
+        await region.evaluate((box) => box.scrollWidth - box.clientWidth),
+        'the files table does not overflow its region',
+      ).toBeGreaterThan(0);
+      expect(
+        await horizontalOverflow(page),
+        'the files table pushed the document sideways',
+      ).toBeLessThanOrEqual(0);
+    });
   });
 });
 

@@ -25,6 +25,7 @@ import { expect, type Page } from '@playwright/test';
 import { needs, test } from '../needs';
 import {
   FEATURE_ROUTES,
+  horizontalOverflow,
   openConnectDialog,
   openHeldPresetDelete,
   openRouteDialog,
@@ -32,16 +33,6 @@ import {
 } from './helpers';
 
 needs();
-
-/** The document's horizontal overflow in CSS px (<= 0 means it does not scroll
- * sideways). `clientWidth` already excludes the vertical scrollbar, so a page
- * that only scrolls DOWN reports 0 here. */
-async function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const root = document.documentElement;
-    return root.scrollWidth - root.clientWidth;
-  });
-}
 
 /** Wait for the authed shell to have committed a routed page: every feature page
  * renders its title through `PageHeader`, so its `<h1>` inside `#main-content` is

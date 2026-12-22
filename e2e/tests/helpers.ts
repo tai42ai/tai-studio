@@ -42,6 +42,16 @@ export const FEATURE_ROUTES = [
   '/system',
 ] as const;
 
+/** The document's horizontal overflow in CSS px (<= 0 means it does not scroll
+ * sideways). `clientWidth` already excludes the vertical scrollbar, so a page
+ * that only scrolls DOWN reports 0 here. */
+export async function horizontalOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const root = document.documentElement;
+    return root.scrollWidth - root.clientWidth;
+  });
+}
+
 /** Raise unless `res` is a 2xx, naming the step `what`, the status and the body. */
 export async function ok(res: APIResponse, what: string): Promise<void> {
   if (!res.ok()) throw new Error(`${what} failed (${String(res.status())}): ${await res.text()}`);
