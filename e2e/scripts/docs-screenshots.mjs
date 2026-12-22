@@ -2581,9 +2581,15 @@ const AUTHED_PAGES = [
     },
     action: async (page) => {
       await page.getByRole('button', { name: 'Limits…' }).click();
-      await page
+      const dialog = page.getByRole('dialog');
+      await dialog
         .getByRole('textbox', { name: 'Disk class' })
         .waitFor({ state: 'visible', timeout: 8000 });
+      await fitInDialogBody(
+        page,
+        dialog.getByRole('heading', { name: 'Limits for' }),
+        dialog.getByRole('button', { name: 'Save' }),
+      );
     },
     frame: (page) => page.getByRole('dialog'),
   },
