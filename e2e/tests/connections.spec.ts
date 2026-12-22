@@ -28,7 +28,7 @@ import {
   SERVER_NAME,
 } from './added-server-stubs';
 import { horizontalOverflow, seedCredential, TWO_WAY_CONNECTOR } from './helpers';
-import { stubSession } from './session-stubs';
+import { actingAsSession, stubSession } from './session-stubs';
 
 needs();
 
@@ -84,14 +84,10 @@ interface Scene {
   readonly kinds?: readonly unknown[];
 }
 
-/** Sign in as {@link ADMIN}, an administrator acting as a principal of its own. */
+/** Sign in as an administrator's key owned by {@link ADMIN}, so the rows served as {@link ADMIN}'s are its own. */
 async function signInAsAdmin(page: Page): Promise<void> {
   await seedCredential(page);
-  await stubSession(page, () => ({
-    access_control_enabled: true,
-    admin: true,
-    principal: { user_id: ADMIN, display_name: ADMIN, kind: 'human' },
-  }));
+  await stubSession(page, () => ({ ...actingAsSession(ADMIN)(), admin: true }));
 }
 
 /** Serve the two reads from `scene`; every write falls through to a stub the test adds. */
